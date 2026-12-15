@@ -8,7 +8,7 @@ use crate::clip::VideoClipLoader;
 use crate::filesystem::VideoFilesystemSettings;
 use crate::instance::VideoState;
 #[cfg(feature = "ui")]
-use crate::ui::VideoUiExtension;
+use crate::ui::VideoUIExtension;
 
 /// Marker resource: the `VideoClipLoader` has been registered with the asset
 /// server (guards against double-registration across plugin reinstalls).
@@ -73,13 +73,13 @@ impl Plugin for VideoPlugin {
         // has not registered. Installing the plugin is what registers it.
         #[cfg(feature = "ui")]
         {
-            if app.world.get_resource::<acacia_ui_mount::UiPackageRegistry>().is_none() {
-                app.add_resource(acacia_ui_mount::UiPackageRegistry::new());
+            if app.world.get_resource::<acacia_ui_mount::UIPackageRegistry>().is_none() {
+                app.add_resource(acacia_ui_mount::UIPackageRegistry::new());
             }
             app.world
-                .get_resource_mut::<acacia_ui_mount::UiPackageRegistry>()
+                .get_resource_mut::<acacia_ui_mount::UIPackageRegistry>()
                 .expect("the registry was just inserted when absent")
-                .register(acacia_ui_mount::UiPackageDescriptor::from_fragment(
+                .register(acacia_ui_mount::UIPackageDescriptor::from_fragment(
                     &crate::authoring::video_authoring_fragment(),
                 ));
         }
@@ -91,15 +91,15 @@ impl Plugin for VideoPlugin {
         {
             if app
                 .world
-                .get_resource::<acacia_ui_mount::UiMountedExtensions>()
+                .get_resource::<acacia_ui_mount::UIMountedExtensions>()
                 .is_none()
             {
-                app.add_resource(acacia_ui_mount::UiMountedExtensions::new());
+                app.add_resource(acacia_ui_mount::UIMountedExtensions::new());
             }
             app.world
-                .get_resource_mut::<acacia_ui_mount::UiMountedExtensions>()
+                .get_resource_mut::<acacia_ui_mount::UIMountedExtensions>()
                 .expect("the extensions were just inserted when absent")
-                .register(Box::new(VideoUiExtension));
+                .register(Box::new(VideoUIExtension));
         }
 
         // Frames reach paint through its pump registry rather than through a
@@ -109,13 +109,13 @@ impl Plugin for VideoPlugin {
         if app.schedule.insert_marker::<VideoSystemsRegistered>() {
             if app
                 .world
-                .get_resource::<acacia_ui_paint::UiDynamicFramePumps>()
+                .get_resource::<acacia_ui_paint::UIDynamicFramePumps>()
                 .is_none()
             {
-                app.add_resource(acacia_ui_paint::UiDynamicFramePumps::new());
+                app.add_resource(acacia_ui_paint::UIDynamicFramePumps::new());
             }
             app.world
-                .get_resource_mut::<acacia_ui_paint::UiDynamicFramePumps>()
+                .get_resource_mut::<acacia_ui_paint::UIDynamicFramePumps>()
                 .expect("the pumps were just inserted when absent")
                 .register(crate::ui::video_ui_bind_pump);
         }

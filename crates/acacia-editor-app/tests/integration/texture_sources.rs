@@ -7,8 +7,8 @@ use acacia_editor_host::viewport_contract::Presentation;
 use acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS;
 use acacia_ui_api::UiElementId;
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId,
-    UiDynamicTextureFrame,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId,
+    UIDynamicTextureFrame,
 };
 use acacia_window::WindowId;
 
@@ -21,9 +21,9 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
         eprintln!("skipping viewport texture source test: no GPU adapter available");
         return;
     };
-    let source = UiDynamicSourceId::new(WindowId(1), UiElementId::new(1, 1));
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(source, UiDynamicSourceFormat::Texture);
+    let source = UIDynamicSourceId::new(WindowId(1), UiElementId::new(1, 1));
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(source, UIDynamicSourceFormat::Texture);
     for surface in [ViewportSurfaceKind::EditorWorld, ViewportSurfaceKind::RuntimeGameView] {
         let mut renderer = ViewportRenderer::new_with_gpu(WIDTH, HEIGHT, gpu.clone());
         let published = renderer.published_frames();
@@ -37,18 +37,18 @@ fn every_presented_frame_is_a_texture_the_ui_samples() {
                 .expect("the presented frame's exchange is published");
             let frame = frames.latest().expect("the presented frame is shown");
             assert_eq!(frame.device, gpu.id(), "{surface:?} drew on another device");
-            let offered = UiDynamicFrame {
+            let offered = UIDynamicFrame {
                 width: frame.width,
                 height: frame.height,
                 revision: frame.generation,
-                payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
+                payload: UIDynamicFramePayload::Texture(UIDynamicTextureFrame {
                     frame: &frame,
                     consumer: &frames,
                 }),
             };
             let admitted = sources.admit(source, &offered);
             assert!(
-                matches!(admitted, Ok(UiDynamicSourceFormat::Texture)),
+                matches!(admitted, Ok(UIDynamicSourceFormat::Texture)),
                 "the UI refused {surface:?}'s {:?} frame: {admitted:?}",
                 frame.format
             );

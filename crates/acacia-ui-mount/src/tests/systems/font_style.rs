@@ -32,7 +32,7 @@ fn a_span_is_set_in_its_own_slant_inside_a_shared_paragraph() {
     );
     let (world, entity) = input_canvas(html, 640, 320);
     let element = node_index(&world, entity, "#t");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
@@ -59,7 +59,7 @@ fn the_measure_key_records_the_slant() {
         "<div id=\"a\">handgloves</div><div id=\"b\">handgloves</div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");

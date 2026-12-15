@@ -14,18 +14,18 @@ use acacia_gpu::{
     TextureStore,
 };
 use acacia_rhi::Handle;
-use acacia_ui_core::{CompiledUiDocument, DomTree};
-use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceId, UiImageSource};
+use acacia_ui_core::{CompiledUIDocument, DomTree};
+use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceId, UIImageSource};
 
-use super::{UiElementImage, UiElementImageRefusal, UiElementImages, set_element_image, ui_element_image_system};
+use super::{UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_system};
 use crate::UiElementId;
-use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
+use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
 /// The node of the one element the document holds.
 const IMAGE: u32 = 2;
 
 /// A body holding one image element.
-fn built() -> Arc<CompiledUiDocument> {
+fn built() -> Arc<CompiledUIDocument> {
     let mut dom = DomTree::new();
     let root = dom.root;
     let body = dom.add_node(root, "body");
@@ -45,9 +45,9 @@ impl Harness {
     fn new() -> Self {
         let mut world = World::new();
         let canvas = world.spawn();
-        let instance = MountedUiInstance::new(built(), None);
+        let instance = MountedUIInstance::new(built(), None);
         let element = instance.identify(IMAGE);
-        let mut store = UiDocumentStore::new();
+        let mut store = UIDocumentStore::new();
         store.insert(canvas, instance);
         world.insert_resource(store);
         world.insert_resource(RenderTextureRegistry::new());
@@ -93,37 +93,37 @@ impl Harness {
         );
     }
 
-    fn set(&mut self, image: Option<UiElementImage>) -> Result<(), UiElementImageRefusal> {
+    fn set(&mut self, image: Option<UIElementImage>) -> Result<(), UIElementImageRefusal> {
         set_element_image(&mut self.world, self.canvas, self.element, image)
     }
 
-    fn show(&mut self, bits: u64) -> Result<(), UiElementImageRefusal> {
-        self.set(Some(UiElementImage::RenderTexture(bits)))
+    fn show(&mut self, bits: u64) -> Result<(), UIElementImageRefusal> {
+        self.set(Some(UIElementImage::RenderTexture(bits)))
     }
 
     /// What the element draws in place of its content.
-    fn drawn(&self) -> Option<UiImageSource> {
-        let store = self.world.resource::<UiDocumentStore>();
+    fn drawn(&self) -> Option<UIImageSource> {
+        let store = self.world.resource::<UIDocumentStore>();
         let instance = store.get(self.canvas)?;
         let node = instance.resolve(self.element).ok()?;
         instance.view().live_node(node)?.state().image_source.clone()
     }
 
-    fn source(&self) -> UiDynamicSourceId {
-        let store = self.world.resource::<UiDocumentStore>();
+    fn source(&self) -> UIDynamicSourceId {
+        let store = self.world.resource::<UIDocumentStore>();
         let instance = store.get(self.canvas).expect("the canvas is mounted");
-        UiDynamicSourceId::new(instance.target_window, self.element)
+        UIDynamicSourceId::new(instance.target_window, self.element)
     }
 
     fn sources(&self) -> usize {
         self.world
-            .get_resource::<UiDynamicImageSources>()
+            .get_resource::<UIDynamicImageSources>()
             .map_or(0, |sources| sources.len())
     }
 
-    fn shown(&self) -> Option<UiElementImage> {
+    fn shown(&self) -> Option<UIElementImage> {
         self.world
-            .get_resource::<UiElementImages>()
+            .get_resource::<UIElementImages>()
             .and_then(|images| images.image(self.canvas, self.element))
     }
 }
@@ -135,9 +135,9 @@ fn an_element_shows_a_render_texture_until_it_is_cleared() {
 
     assert_eq!(harness.show(target), Ok(()));
     let source = harness.source();
-    assert_eq!(harness.drawn(), Some(UiImageSource::Dynamic(source)));
+    assert_eq!(harness.drawn(), Some(UIImageSource::Dynamic(source)));
     assert_eq!(harness.sources(), 1);
-    assert_eq!(harness.shown(), Some(UiElementImage::RenderTexture(target)));
+    assert_eq!(harness.shown(), Some(UIElementImage::RenderTexture(target)));
 
     assert_eq!(harness.set(None), Ok(()));
     assert_eq!(harness.drawn(), None);
@@ -161,7 +161,7 @@ fn another_render_texture_replaces_the_one_shown_through_the_same_source() {
 
     assert_eq!(harness.drawn(), drawn);
     assert_eq!(harness.sources(), 1);
-    assert_eq!(harness.shown(), Some(UiElementImage::RenderTexture(second)));
+    assert_eq!(harness.shown(), Some(UIElementImage::RenderTexture(second)));
 }
 
 #[test]
@@ -171,10 +171,10 @@ fn refusals_leave_the_element_as_it_was() {
     harness.destroy(destroyed);
     assert_eq!(
         harness.show(destroyed),
-        Err(UiElementImageRefusal::UnknownRenderTexture)
+        Err(UIElementImageRefusal::UnknownRenderTexture)
     );
     let hdr = harness.target(RenderTextureFormat::RGBA16Float);
-    assert_eq!(harness.show(hdr), Err(UiElementImageRefusal::UnsupportedFormat));
+    assert_eq!(harness.show(hdr), Err(UIElementImageRefusal::UnsupportedFormat));
     assert_eq!(harness.drawn(), None);
 
     let target = harness.target(RenderTextureFormat::Default);
@@ -184,9 +184,9 @@ fn refusals_leave_the_element_as_it_was() {
             &mut harness.world,
             harness.canvas,
             stale,
-            Some(UiElementImage::RenderTexture(target)),
+            Some(UIElementImage::RenderTexture(target)),
         ),
-        Err(UiElementImageRefusal::Handle(UiHandleRefusal::Stale))
+        Err(UIElementImageRefusal::Handle(UIHandleRefusal::Stale))
     );
     let unmounted = harness.world.spawn();
     assert_eq!(
@@ -194,24 +194,24 @@ fn refusals_leave_the_element_as_it_was() {
             &mut harness.world,
             unmounted,
             harness.element,
-            Some(UiElementImage::RenderTexture(target)),
+            Some(UIElementImage::RenderTexture(target)),
         ),
-        Err(UiElementImageRefusal::Handle(UiHandleRefusal::ForeignInstance))
+        Err(UIElementImageRefusal::Handle(UIHandleRefusal::ForeignInstance))
     );
     assert_eq!(harness.drawn(), None);
     assert_eq!(harness.sources(), 0);
 
     // An image something else attached stays.
-    let attached = UiImageSource::Asset("catalog.png".to_owned());
+    let attached = UIImageSource::Asset("catalog.png".to_owned());
     harness
         .world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(harness.canvas)
         .expect("the canvas is mounted")
         .live_node_mut(IMAGE)
         .expect("image node is live")
         .set_image_source(Some(attached.clone()));
-    assert_eq!(harness.show(target), Err(UiElementImageRefusal::AlreadyAttached));
+    assert_eq!(harness.show(target), Err(UIElementImageRefusal::AlreadyAttached));
     assert_eq!(harness.set(None), Ok(()));
     assert_eq!(harness.drawn(), Some(attached));
     assert_eq!(harness.sources(), 0);
@@ -242,9 +242,9 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
     // script hands it an image again.
     assert_eq!(harness.show(target), Ok(()));
     let shown_before = harness.element;
-    let mut reloaded = MountedUiInstance::new(built(), None);
+    let mut reloaded = MountedUIInstance::new(built(), None);
     {
-        let store = harness.world.resource_mut::<UiDocumentStore>();
+        let store = harness.world.resource_mut::<UIDocumentStore>();
         reloaded.adopt_identity_of(store.get(harness.canvas).expect("mounted"));
         harness.element = reloaded.identify(IMAGE);
         store.insert(harness.canvas, reloaded);
@@ -254,7 +254,7 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
     assert!(
         harness
             .world
-            .resource::<UiElementImages>()
+            .resource::<UIElementImages>()
             .image(harness.canvas, shown_before)
             .is_none()
     );
@@ -265,7 +265,7 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
     assert_eq!(harness.show(target), Ok(()));
     harness
         .world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(harness.canvas)
         .expect("the canvas is mounted")
         .live_node_mut(IMAGE)
@@ -277,7 +277,7 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
 
     // Unmounting lets go of everything the canvas showed.
     assert_eq!(harness.show(target), Ok(()));
-    harness.world.resource_mut::<UiDocumentStore>().remove(harness.canvas);
+    harness.world.resource_mut::<UIDocumentStore>().remove(harness.canvas);
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.sources(), 0);
     assert_eq!(harness.shown(), None);
@@ -292,14 +292,14 @@ fn an_element_shows_an_uploaded_texture_until_the_texture_is_destroyed() {
     // A texture replaces a render texture through the same source.
     assert_eq!(harness.show(target), Ok(()));
     let drawn = harness.drawn();
-    assert_eq!(harness.set(Some(UiElementImage::Texture(texture))), Ok(()));
+    assert_eq!(harness.set(Some(UIElementImage::Texture(texture))), Ok(()));
     assert_eq!(harness.drawn(), drawn);
-    assert_eq!(harness.drawn(), Some(UiImageSource::Dynamic(harness.source())));
+    assert_eq!(harness.drawn(), Some(UIImageSource::Dynamic(harness.source())));
     assert_eq!(harness.sources(), 1);
-    assert_eq!(harness.shown(), Some(UiElementImage::Texture(texture)));
+    assert_eq!(harness.shown(), Some(UIElementImage::Texture(texture)));
 
     ui_element_image_system(&mut harness.world);
-    assert_eq!(harness.shown(), Some(UiElementImage::Texture(texture)));
+    assert_eq!(harness.shown(), Some(UIElementImage::Texture(texture)));
 
     harness.destroy_texture(texture);
     ui_element_image_system(&mut harness.world);
@@ -317,17 +317,17 @@ fn a_texture_paint_cannot_show_is_refused() {
     let half = harness.texture(RuntimeTextureFormat::RGBA16F, true);
     let pending = harness.texture(RuntimeTextureFormat::RGBA8Srgb, false);
     for (bits, refusal) in [
-        (destroyed, UiElementImageRefusal::UnknownTexture),
-        (linear, UiElementImageRefusal::UnsupportedFormat),
-        (half, UiElementImageRefusal::UnsupportedFormat),
-        (pending, UiElementImageRefusal::NotUploaded),
+        (destroyed, UIElementImageRefusal::UnknownTexture),
+        (linear, UIElementImageRefusal::UnsupportedFormat),
+        (half, UIElementImageRefusal::UnsupportedFormat),
+        (pending, UIElementImageRefusal::NotUploaded),
     ] {
-        assert_eq!(harness.set(Some(UiElementImage::Texture(bits))), Err(refusal));
+        assert_eq!(harness.set(Some(UIElementImage::Texture(bits))), Err(refusal));
     }
     harness.world.remove_resource::<RuntimeTextureRegistry>();
     assert_eq!(
-        harness.set(Some(UiElementImage::Texture(pending))),
-        Err(UiElementImageRefusal::UnknownTexture)
+        harness.set(Some(UIElementImage::Texture(pending))),
+        Err(UIElementImageRefusal::UnknownTexture)
     );
     assert_eq!(harness.drawn(), None);
     assert_eq!(harness.sources(), 0);

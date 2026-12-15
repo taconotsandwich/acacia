@@ -3,18 +3,18 @@ use std::sync::Mutex;
 
 use acacia_core::AssetId;
 use acacia_ecs::Resource;
-use acacia_ui_mount::UiExtensionElement;
-use acacia_ui_paint::{UiDynamicSourceFormat, UiDynamicSourceId};
+use acacia_ui_mount::UIExtensionElement;
+use acacia_ui_paint::{UIDynamicSourceFormat, UIDynamicSourceId};
 
 use super::resolve::{FailedSource, WatchedSource};
 use crate::instance::{VideoState, VideoSurfaceId};
 
 #[derive(Default)]
-pub(crate) struct VideoUiScratch {
+pub(crate) struct VideoUIScratch {
     pub(super) seen_surfaces: HashSet<VideoSurfaceId>,
-    pub(super) showing_picture: HashMap<VideoSurfaceId, UiDynamicSourceId>,
-    pub(super) attached_formats: HashMap<VideoSurfaceId, UiDynamicSourceFormat>,
-    pub(super) elements: HashMap<VideoSurfaceId, UiExtensionElement>,
+    pub(super) showing_picture: HashMap<VideoSurfaceId, UIDynamicSourceId>,
+    pub(super) attached_formats: HashMap<VideoSurfaceId, UIDynamicSourceFormat>,
+    pub(super) elements: HashMap<VideoSurfaceId, UIExtensionElement>,
     pub(super) surface_keys: HashMap<VideoSurfaceId, u32>,
     pub(super) failures: HashMap<VideoSurfaceId, FailedSource>,
     pub(super) transient: HashSet<VideoSurfaceId>,
@@ -24,7 +24,7 @@ pub(crate) struct VideoUiScratch {
     next_voice_key: u32,
 }
 
-impl Resource for VideoUiScratch {}
+impl Resource for VideoUIScratch {}
 
 #[derive(Default)]
 pub(super) struct Uploads {
@@ -40,7 +40,7 @@ pub(super) struct UploadedFrame {
     pub(super) revision: u64,
 }
 
-impl VideoUiScratch {
+impl VideoUIScratch {
     pub(super) fn key_for(&mut self, id: &VideoSurfaceId) -> u32 {
         if let Some(&key) = self.surface_keys.get(id) {
             return key;

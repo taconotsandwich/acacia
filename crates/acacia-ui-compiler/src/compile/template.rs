@@ -14,8 +14,8 @@ use acacia_ui_core::compiled::{
 
 use crate::compile::component::{NAME_ATTRIBUTE, identity};
 use crate::compile::{DocumentBuilder, is_authoring_identity};
-use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
+use crate::diagnostic::UICompileErrorKind;
+use crate::source::{UISourceDocument, UISourceElement, UISourceRange};
 
 /// The tag that declares an item template.
 pub(crate) const TEMPLATE_TAG: &str = "template";
@@ -38,7 +38,7 @@ pub(crate) struct ItemTemplateDefinition {
     /// The name `acacia-item-template` names it by.
     pub(crate) name: String,
     /// The authored lines the `<template>` covers.
-    pub(crate) range: UiSourceRange,
+    pub(crate) range: UISourceRange,
     /// The source nodes its body is made of, in authored order.
     pub(crate) body: Vec<u32>,
 }
@@ -69,8 +69,8 @@ impl ItemTemplateDefinitions {
 /// Definitions are collected before anything is compiled, so `acacia-items` may
 /// name a template declared below the element that repeats it.
 pub(crate) fn collect_item_templates(
-    source: &UiSourceDocument,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    source: &UISourceDocument,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> ItemTemplateDefinitions {
     let mut definitions = ItemTemplateDefinitions::default();
     for index in source.elements_by_tag(TEMPLATE_TAG) {
@@ -85,7 +85,7 @@ pub(crate) fn collect_item_templates(
             continue;
         };
         if definitions.position(&name).is_some() {
-            errors.push((range, UiCompileErrorKind::DuplicateItemTemplate { name }));
+            errors.push((range, UICompileErrorKind::DuplicateItemTemplate { name }));
             continue;
         }
         let body: Vec<u32> = node
@@ -96,12 +96,12 @@ pub(crate) fn collect_item_templates(
             .collect();
         match body.len() {
             0 => {
-                errors.push((range, UiCompileErrorKind::EmptyItemTemplate { name }));
+                errors.push((range, UICompileErrorKind::EmptyItemTemplate { name }));
                 continue;
             }
             1 => {}
             count => {
-                errors.push((range, UiCompileErrorKind::ItemTemplateHoldsMany { name, count }));
+                errors.push((range, UICompileErrorKind::ItemTemplateHoldsMany { name, count }));
                 continue;
             }
         }
@@ -120,7 +120,7 @@ impl DocumentBuilder<'_> {
     /// second pass, and so that a template's nodes exist whether or not any
     /// element projects them: the editor describes a template a document does
     /// not yet use, and a document that stops using one still compiles.
-    pub(crate) fn compile_item_templates(&mut self, source: &UiSourceDocument) {
+    pub(crate) fn compile_item_templates(&mut self, source: &UISourceDocument) {
         for position in 0..self.templates.all().len() {
             let definition = self.templates.all()[position].clone();
             let name = self.strings.intern(&definition.name);
@@ -143,7 +143,7 @@ impl DocumentBuilder<'_> {
     /// one way there is to say it.
     fn require_item_key(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         definition: &ItemTemplateDefinition,
         root: CompiledNodeId,
     ) {
@@ -157,10 +157,10 @@ impl DocumentBuilder<'_> {
         let range = self.range_of(root, definition.range);
         match declared {
             Some(value) if value == KEY_REFERENCE => {}
-            Some(value) => self.error(range, UiCompileErrorKind::InvalidItemKey { value }),
+            Some(value) => self.error(range, UICompileErrorKind::InvalidItemKey { value }),
             None => self.error(
                 range,
-                UiCompileErrorKind::MissingItemKey {
+                UICompileErrorKind::MissingItemKey {
                     name: definition.name.clone(),
                 },
             ),
@@ -169,7 +169,7 @@ impl DocumentBuilder<'_> {
 
     /// The authored lines a compiled node covers, falling back to `whole` for
     /// a node the source table does not reach.
-    fn range_of(&self, node: CompiledNodeId, whole: UiSourceRange) -> UiSourceRange {
+    fn range_of(&self, node: CompiledNodeId, whole: UISourceRange) -> UISourceRange {
         self.source_ranges.get(node.value() as usize).copied().unwrap_or(whole)
     }
 
@@ -181,9 +181,9 @@ impl DocumentBuilder<'_> {
     /// rather than half-applied.
     pub(crate) fn record_collection_view(
         &mut self,
-        element: &UiSourceElement,
+        element: &UISourceElement,
         id: CompiledNodeId,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) {
         let items = element
             .attribute(ITEMS_ATTRIBUTE)
@@ -193,20 +193,20 @@ impl DocumentBuilder<'_> {
             .map(|value| self.substitute(value, range));
         let (Some(items), Some(template)) = (items.as_deref(), template.as_deref()) else {
             match (items.is_some(), template.is_some()) {
-                (true, false) => self.error(range, UiCompileErrorKind::MissingItemTemplate),
-                (false, true) => self.error(range, UiCompileErrorKind::MissingItems),
+                (true, false) => self.error(range, UICompileErrorKind::MissingItemTemplate),
+                (false, true) => self.error(range, UICompileErrorKind::MissingItems),
                 _ => {}
             }
             return;
         };
         if self.template.is_some() {
-            self.error(range, UiCompileErrorKind::CollectionInsideTemplate);
+            self.error(range, UICompileErrorKind::CollectionInsideTemplate);
             return;
         }
         if !is_authoring_identity(items) {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidCollectionName {
+                UICompileErrorKind::InvalidCollectionName {
                     value: items.to_owned(),
                 },
             );
@@ -215,7 +215,7 @@ impl DocumentBuilder<'_> {
         let Some(position) = self.templates.position(template) else {
             self.error(
                 range,
-                UiCompileErrorKind::UnknownItemTemplate {
+                UICompileErrorKind::UnknownItemTemplate {
                     name: template.to_owned(),
                 },
             );
@@ -238,7 +238,7 @@ impl DocumentBuilder<'_> {
                 _ => {
                     self.error(
                         range,
-                        UiCompileErrorKind::InvalidSelectOptions {
+                        UICompileErrorKind::InvalidSelectOptions {
                             reason: "collection template root must be an option or optgroup".to_owned(),
                         },
                     );
@@ -253,7 +253,7 @@ impl DocumentBuilder<'_> {
             if !is_option {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidSelectOptions {
+                    UICompileErrorKind::InvalidSelectOptions {
                         reason: "optgroup collection template root must be an option".to_owned(),
                     },
                 );
@@ -269,7 +269,7 @@ impl DocumentBuilder<'_> {
             let other = self.strings.get(known.name).unwrap_or_default().to_owned();
             self.error(
                 range,
-                UiCompileErrorKind::CollectionNameCollision {
+                UICompileErrorKind::CollectionNameCollision {
                     name: items.to_owned(),
                     other,
                 },
@@ -286,20 +286,20 @@ impl DocumentBuilder<'_> {
         });
     }
 
-    fn collection_overscan(&mut self, element: &UiSourceElement, range: UiSourceRange) -> Option<u32> {
+    fn collection_overscan(&mut self, element: &UISourceElement, range: UISourceRange) -> Option<u32> {
         let overscan = element
             .attribute(OVERSCAN_ATTRIBUTE)
             .map(|value| self.substitute(value, range));
         if !matches!(element.tag.as_str(), "acacia-list-view" | "acacia-tree-view" | "table") {
             if overscan.is_some() {
-                self.error(range, UiCompileErrorKind::InvalidListLayout);
+                self.error(range, UICompileErrorKind::InvalidListLayout);
             }
             return None;
         }
         match overscan.as_deref().unwrap_or("2").parse::<u32>() {
             Ok(value) => Some(value),
             Err(_) => {
-                self.error(range, UiCompileErrorKind::InvalidListLayout);
+                self.error(range, UICompileErrorKind::InvalidListLayout);
                 None
             }
         }
@@ -314,7 +314,7 @@ impl DocumentBuilder<'_> {
         &mut self,
         name: &str,
         kind: acacia_ui_core::compiled::CompiledBindingKind,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) -> Option<UiCollectionFieldId> {
         let id = UiCollectionFieldId::from_name(name);
         let interned = self.strings.intern(name);
@@ -336,7 +336,7 @@ impl DocumentBuilder<'_> {
             let other = self.strings.get(field.name).unwrap_or_default().to_owned();
             self.error(
                 range,
-                UiCompileErrorKind::ItemFieldNameCollision {
+                UICompileErrorKind::ItemFieldNameCollision {
                     name: name.to_owned(),
                     other,
                 },
@@ -346,7 +346,7 @@ impl DocumentBuilder<'_> {
         if field.kind != kind {
             self.error(
                 range,
-                UiCompileErrorKind::ConflictingItemFieldKind {
+                UICompileErrorKind::ConflictingItemFieldKind {
                     name: name.to_owned(),
                     carries: field.kind.name(),
                     bound: kind.name(),

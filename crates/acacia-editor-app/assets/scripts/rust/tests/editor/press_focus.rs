@@ -15,12 +15,12 @@ pub(super) fn focused(app: &App) -> Option<UiElementId> {
 }
 
 fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle(list).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
@@ -31,7 +31,7 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
 pub(super) fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> UiElementId {
     click_at(app, menus::point(app, entity, "hierarchy-filter", None));
     let filter = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
     };
     assert_eq!(focused(app), Some(filter), "a click focuses the filter");
@@ -84,7 +84,7 @@ fn a_press_on_a_log_row_selects_it_and_leaves_the_command_field_focused() {
     activity::show(&mut app, "log");
     run_until_idle(&mut app);
     let field = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().element_handle("console-command").unwrap()
     };
     assert_eq!(focused(&app), Some(field), "showing the log focuses its field");

@@ -50,12 +50,12 @@ fn follow_until(fixture: &mut Fixture, project: &Path, done: impl Fn(&OpeningPro
 }
 
 fn number(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> f64 {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_number(store.get(fixture.canvas).unwrap(), element).unwrap()
 }
 
 fn enabled(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     !document.view().is_disabled(document.resolve(element).unwrap())
 }
@@ -73,7 +73,7 @@ fn segment(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UiElemen
 }
 
 fn segment_grow_and_width(fixture: &Fixture, index: usize) -> (f32, f32) {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let node = document.resolve(segment(fixture, index, "segment")).unwrap();
     (
@@ -112,7 +112,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     // Without a last start there is no time left to tell.
     assert_eq!(text(&fixture, "opening-summary"), "Step 4 of 9");
     let bar_width = {
-        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let store = fixture.app.world.resource::<UIDocumentStore>();
         let document = store.get(fixture.canvas).unwrap();
         let node = document.resolve(fixture.element("opening-segments")).unwrap();
         document.layout_rect(node).unwrap().width
@@ -286,7 +286,7 @@ fn a_long_failure_scrolls_and_keeps_what_can_be_done_in_view() {
     follow_until(&mut fixture, &project, |progress| progress.outcome.is_some());
     select(&mut fixture, &project);
 
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let rect =
         |id| acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, fixture.element(id)).unwrap();

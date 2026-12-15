@@ -15,7 +15,7 @@ use acacia_ui_style::selector::participates_in_auto_directionality;
 use acacia_ui_style::{CanonicalSelector, Declaration, Direction, DomAccess, PseudoState};
 use acacia_ui_text::direction::first_strong_direction;
 
-use super::{MountedDom, MountedUiInstance};
+use super::{MountedDom, MountedUIInstance};
 
 /// How many selector sources one instance keeps parsed.
 pub(crate) const SELECTOR_CACHE_CAPACITY: usize = 256;
@@ -52,7 +52,7 @@ impl SelectorCache {
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The first element `source` matches among the nodes local to `origin`:
     /// the record `origin` was projected into, or the authored document.
     pub(crate) fn find_local_selector(&self, origin: u32, source: &str) -> Option<u32> {

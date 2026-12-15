@@ -2,7 +2,7 @@ pub(crate) mod panels {
 use crate::test_support::panels::*;
 
     use super::*;
-    use acacia_ui_mount::{set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UiBindingValue, UiSelectionKey};
+    use acacia_ui_mount::{set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UIBindingValue, UISelectionKey};
 
     #[test]
     fn tab_home_end_and_disclosure_directions_use_the_canonical_selection() {
@@ -54,25 +54,25 @@ crate::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_v
         assert!(canvas(&world, entity).view().is_selected(a));
         let count = canvas(&world, entity).node_count();
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         let handle = state.element_handle("tabs").unwrap();
         assert!(set_presentation_selected_index(state, handle, Some(2)).unwrap());
         assert_eq!(
             state.selection_at(tabs).keys,
-            vec![UiSelectionKey::Text("b".into())]
+            vec![UISelectionKey::Text("b".into())]
         );
         assert!(set_presentation_selected_key(
             state,
             handle,
-            Some(UiSelectionKey::Text("missing".into()))
+            Some(UISelectionKey::Text("missing".into()))
         )
         .is_err());
         assert!(set_presentation_binding(
             state,
             acacia_ui_api::UiBindingId::from_name("chosen"),
-            UiBindingValue::CollectionKey(UiSelectionKey::Text("a".into()))
+            UIBindingValue::CollectionKey(UISelectionKey::Text("a".into()))
         )
         .unwrap());
         assert_eq!(state.selection_at(tabs).index, Some(0));
@@ -92,7 +92,7 @@ crate::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_v
         let a = node_index(&world, entity, "#a");
         let pa = node_index(&world, entity, "#pa");
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         state.live_node_mut(pa).unwrap().set_visible(false);
@@ -142,7 +142,7 @@ summary, p { height: 15px; }
         };
 
         let toggles = |world: &acacia_ecs::World| -> Vec<(u32, UiEventPhase)> {
-            acacia_ui_mount::UiActionQueueExt::ui_actions(&*world.resource::<acacia_events::EngineEventQueue>())
+            acacia_ui_mount::UIActionQueueExt::ui_actions(&*world.resource::<acacia_events::EngineEventQueue>())
                 .into_iter()
                 .filter(|action| action.event.event == UiEventId::Popup)
                 .map(|action| (action.node, action.event.phase))

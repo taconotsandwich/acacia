@@ -5,7 +5,7 @@ use crate::graph_surface::GraphPanel;
 use crate::session::GraphEditing;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::UiActionPayloadData;
-use acacia_ui_script::{UiActionEvent, UiCollectionRow};
+use acacia_ui_script::{UICollectionRow, UiActionEvent};
 
 use super::Graph;
 
@@ -15,13 +15,13 @@ pub(super) fn nested(panel: &GraphPanel) -> bool {
 }
 
 /// One row per step of the path, keyed by its depth.
-pub(super) fn crumbs(panel: &GraphPanel) -> Vec<UiCollectionRow> {
+pub(super) fn crumbs(panel: &GraphPanel) -> Vec<UICollectionRow> {
     panel
         .breadcrumbs
         .iter()
         .enumerate()
         .map(|(depth, crumb)| {
-            UiCollectionRow::new(depth.to_string())
+            UICollectionRow::new(depth.to_string())
                 .text("label", &crumb.label)
                 .text("class", if crumb.current { "current" } else { "" })
                 .flag("inner", depth > 0)

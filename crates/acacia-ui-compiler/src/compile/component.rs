@@ -5,8 +5,8 @@
 //! body with its parameters resolved, so a runtime mounts ordinary elements
 //! and has no idea a component was written.
 
-use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceRange};
+use crate::diagnostic::UICompileErrorKind;
+use crate::source::{LOCAL_ID_ATTRIBUTE, UISourceDocument, UISourceElement, UISourceRange};
 
 /// The tag that declares a component.
 pub(crate) const COMPONENT_TAG: &str = "acacia-component";
@@ -102,7 +102,7 @@ pub(crate) struct ComponentParam {
     /// parameter is required.
     pub(crate) default: Option<String>,
     /// The authored lines the `<acacia-param>` covers.
-    pub(crate) range: UiSourceRange,
+    pub(crate) range: UISourceRange,
 }
 
 /// One place a component holds the content its use site writes.
@@ -113,7 +113,7 @@ pub(crate) struct ComponentSlot {
     /// naming a slot.
     pub(crate) name: Option<String>,
     /// The authored lines the `<slot>` covers.
-    pub(crate) range: UiSourceRange,
+    pub(crate) range: UISourceRange,
 }
 
 /// One component definition.
@@ -122,7 +122,7 @@ pub(crate) struct ComponentDefinition {
     /// The custom tag name a use site instantiates it by.
     pub(crate) name: String,
     /// The authored lines the `<acacia-component>` covers.
-    pub(crate) range: UiSourceRange,
+    pub(crate) range: UISourceRange,
     /// Its declared parameters, in authored order.
     pub(crate) params: Vec<ComponentParam>,
     /// The source nodes its body is made of, in authored order.
@@ -171,8 +171,8 @@ impl ComponentDefinitions {
 /// Definitions are collected before anything is compiled, so a component may
 /// be used above the line it is declared on.
 pub(crate) fn collect_definitions(
-    source: &UiSourceDocument,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    source: &UISourceDocument,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> ComponentDefinitions {
     let mut definitions = ComponentDefinitions::default();
     for index in source.elements_by_tag(COMPONENT_TAG) {
@@ -187,7 +187,7 @@ pub(crate) fn collect_definitions(
             continue;
         };
         if definitions.get(&name).is_some() {
-            errors.push((range, UiCompileErrorKind::DuplicateComponent { name }));
+            errors.push((range, UICompileErrorKind::DuplicateComponent { name }));
             continue;
         }
         let (params, body) = split_body(source, index, errors);
@@ -211,10 +211,10 @@ pub(crate) fn collect_definitions(
 /// into another component, which is how a component forwards its own content
 /// into another. A definition nested in the body keeps its own slots.
 fn collect_slots(
-    source: &UiSourceDocument,
+    source: &UISourceDocument,
     body: &[u32],
     component: &str,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> Vec<ComponentSlot> {
     let mut slots: Vec<ComponentSlot> = Vec::new();
     let mut open: Vec<u32> = body.iter().rev().copied().collect();
@@ -239,7 +239,7 @@ fn collect_slots(
         if slots.iter().any(|slot| slot.name == name) {
             errors.push((
                 range,
-                UiCompileErrorKind::DuplicateSlot {
+                UICompileErrorKind::DuplicateSlot {
                     component: component.to_owned(),
                     name,
                 },
@@ -257,7 +257,7 @@ fn collect_slots(
 /// Silent: a definition's slots are read once, before anything is compiled, so
 /// reporting again while a body expands would repeat the same message at every
 /// use site.
-pub(crate) fn slot_named(element: &UiSourceElement, attribute: &str) -> Option<Option<String>> {
+pub(crate) fn slot_named(element: &UISourceElement, attribute: &str) -> Option<Option<String>> {
     let value = element.attribute(attribute).unwrap_or_default();
     if value.is_empty() {
         return Some(None);
@@ -268,16 +268,16 @@ pub(crate) fn slot_named(element: &UiSourceElement, attribute: &str) -> Option<O
 /// The slot `element` names on `attribute`, reporting a name that is no
 /// identity.
 pub(crate) fn slot_identity(
-    element: &UiSourceElement,
+    element: &UISourceElement,
     attribute: &str,
-    range: UiSourceRange,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    range: UISourceRange,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> Option<Option<String>> {
     let named = slot_named(element, attribute);
     if named.is_none() {
         errors.push((
             range,
-            UiCompileErrorKind::InvalidComponentName {
+            UICompileErrorKind::InvalidComponentName {
                 attribute: attribute.to_owned(),
                 value: element.attribute(attribute).unwrap_or_default().to_owned(),
             },
@@ -288,16 +288,16 @@ pub(crate) fn slot_identity(
 
 /// The identity `element` writes on `attribute`, or the reason it has none.
 pub(crate) fn identity(
-    element: &UiSourceElement,
+    element: &UISourceElement,
     attribute: &str,
-    range: UiSourceRange,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    range: UISourceRange,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> Option<String> {
     let value = element.attribute(attribute).unwrap_or_default();
     if value.is_empty() {
         errors.push((
             range,
-            UiCompileErrorKind::MissingComponentName {
+            UICompileErrorKind::MissingComponentName {
                 tag: element.tag.clone(),
                 attribute: attribute.to_owned(),
             },
@@ -307,7 +307,7 @@ pub(crate) fn identity(
     if !crate::compile::is_authoring_identity(value) {
         errors.push((
             range,
-            UiCompileErrorKind::InvalidComponentName {
+            UICompileErrorKind::InvalidComponentName {
                 attribute: attribute.to_owned(),
                 value: value.to_owned(),
             },
@@ -322,16 +322,16 @@ pub(crate) fn identity(
 /// Component names expand as HTML custom element tags, so each must contain `-`,
 /// stay lowercase, and avoid the engine-reserved `acacia-` prefix.
 fn component_identity(
-    element: &UiSourceElement,
+    element: &UISourceElement,
     attribute: &str,
-    range: UiSourceRange,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    range: UISourceRange,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> Option<String> {
     let value = identity(element, attribute, range, errors)?;
     if !value.contains('-') || value.starts_with("acacia-") || value.chars().any(|c| c.is_ascii_uppercase()) {
         errors.push((
             range,
-            UiCompileErrorKind::InvalidComponentName {
+            UICompileErrorKind::InvalidComponentName {
                 attribute: attribute.to_owned(),
                 value,
             },
@@ -343,9 +343,9 @@ fn component_identity(
 
 /// Split a definition's children into its parameters and its body.
 fn split_body(
-    source: &UiSourceDocument,
+    source: &UISourceDocument,
     index: u32,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> (Vec<ComponentParam>, Vec<u32>) {
     let mut params: Vec<ComponentParam> = Vec::new();
     let mut body = Vec::new();
@@ -369,7 +369,7 @@ fn split_body(
             .iter()
             .any(|held| source.node(*held).is_some_and(|held| held.element().is_some()))
         {
-            errors.push((child_node.range(), UiCompileErrorKind::ParamHoldsContent));
+            errors.push((child_node.range(), UICompileErrorKind::ParamHoldsContent));
             continue;
         }
         if let Some(param) = compile_param(element, child_node.range(), &params, errors) {
@@ -381,16 +381,16 @@ fn split_body(
 
 /// Read one `<acacia-param>`.
 fn compile_param(
-    element: &UiSourceElement,
-    range: UiSourceRange,
+    element: &UISourceElement,
+    range: UISourceRange,
     declared: &[ComponentParam],
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) -> Option<ComponentParam> {
     let name = element.attribute(NAME_ATTRIBUTE).unwrap_or_default();
     if name.is_empty() {
         errors.push((
             range,
-            UiCompileErrorKind::MissingComponentName {
+            UICompileErrorKind::MissingComponentName {
                 tag: element.tag.clone(),
                 attribute: NAME_ATTRIBUTE.to_owned(),
             },
@@ -400,20 +400,20 @@ fn compile_param(
     if !is_parameter_identity(name) {
         errors.push((
             range,
-            UiCompileErrorKind::InvalidComponentParamName { value: name.to_owned() },
+            UICompileErrorKind::InvalidComponentParamName { value: name.to_owned() },
         ));
         return None;
     }
     let name = name.to_owned();
     if declared.iter().any(|param| param.name == name) {
-        errors.push((range, UiCompileErrorKind::DuplicateComponentParam { name }));
+        errors.push((range, UICompileErrorKind::DuplicateComponentParam { name }));
         return None;
     }
     let declared_type = element.attribute(TYPE_ATTRIBUTE).unwrap_or("string");
     let Some(param_type) = ParamType::parse(declared_type) else {
         errors.push((
             range,
-            UiCompileErrorKind::UnknownComponentParamType {
+            UICompileErrorKind::UnknownComponentParamType {
                 name,
                 value: declared_type.to_owned(),
                 available: ParamType::NAMES,
@@ -427,7 +427,7 @@ fn compile_param(
     {
         errors.push((
             range,
-            UiCompileErrorKind::InvalidComponentArgument {
+            UICompileErrorKind::InvalidComponentArgument {
                 name,
                 expected: param_type.name(),
                 value: default.clone(),
@@ -444,7 +444,7 @@ fn compile_param(
 }
 
 /// Report every `<acacia-param>` written where no definition can read it.
-fn report_stray_params(source: &UiSourceDocument, errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>) {
+fn report_stray_params(source: &UISourceDocument, errors: &mut Vec<(UISourceRange, UICompileErrorKind)>) {
     for index in source.elements_by_tag(PARAM_TAG) {
         let Some(node) = source.node(index) else {
             continue;
@@ -455,23 +455,23 @@ fn report_stray_params(source: &UiSourceDocument, errors: &mut Vec<(UiSourceRang
             .and_then(|parent| parent.element())
             .is_some_and(|parent| parent.tag == COMPONENT_TAG);
         if !inside_definition {
-            errors.push((node.range(), UiCompileErrorKind::ParamOutsideComponent));
+            errors.push((node.range(), UICompileErrorKind::ParamOutsideComponent));
         }
     }
 }
 
 /// Report every `<slot>` and `slot="..."` written where nothing reads it.
 fn report_stray_slots(
-    source: &UiSourceDocument,
+    source: &UISourceDocument,
     definitions: &ComponentDefinitions,
-    errors: &mut Vec<(UiSourceRange, UiCompileErrorKind)>,
+    errors: &mut Vec<(UISourceRange, UICompileErrorKind)>,
 ) {
     for index in source.elements_by_tag(SLOT_TAG) {
         let Some(node) = source.node(index) else {
             continue;
         };
         if !stands_inside(source, node.parent, COMPONENT_TAG) {
-            errors.push((node.range(), UiCompileErrorKind::SlotOutsideComponent));
+            errors.push((node.range(), UICompileErrorKind::SlotOutsideComponent));
         }
     }
     for index in 0..source.nodes().len() as u32 {
@@ -490,13 +490,13 @@ fn report_stray_slots(
             .and_then(|parent| parent.element())
             .is_some_and(|parent| definitions.contains(&parent.tag));
         if !held {
-            errors.push((node.range(), UiCompileErrorKind::FillOutsideInstance));
+            errors.push((node.range(), UICompileErrorKind::FillOutsideInstance));
         }
     }
 }
 
 /// Whether `tag` stands at `index` or anywhere above it.
-fn stands_inside(source: &UiSourceDocument, index: Option<u32>, tag: &str) -> bool {
+fn stands_inside(source: &UISourceDocument, index: Option<u32>, tag: &str) -> bool {
     let mut next = index;
     while let Some(index) = next {
         let Some(node) = source.node(index) else {

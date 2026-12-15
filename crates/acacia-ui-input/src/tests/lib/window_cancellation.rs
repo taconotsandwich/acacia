@@ -1,4 +1,4 @@
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 // What losing focus does to the pointer: nothing. Focus loss hands the keyboard
 // to another window, and a press held through it stays held, so the capture,
 // drag, pan or pinch it drives completes on the release the platform reports
@@ -71,7 +71,7 @@ fn button_doc() -> String {
 }
 
 fn bound(world: &World, window: acacia_window::WindowId) -> usize {
-    world.resource::<crate::UiPointerCapture>().bound_on(window).count()
+    world.resource::<crate::UIPointerCapture>().bound_on(window).count()
 }
 
 /// The commands this frame published, by the canvas each came from.

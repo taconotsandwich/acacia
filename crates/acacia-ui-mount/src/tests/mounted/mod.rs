@@ -25,7 +25,7 @@ mod select;
 const MARKUP: &str = r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
 
 /// The node an authored id names.
-fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
+fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
     state
         .find_authored_node(authored_id)
         .expect("test document authors this id")
@@ -33,15 +33,15 @@ fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
 
 /// One mount of a document the runtime built itself, so a tag the authoring
 /// surface does not publish can still be mounted.
-fn mount_built(dom: DomTree) -> MountedUiInstance {
-    MountedUiInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None)
+fn mount_built(dom: DomTree) -> MountedUIInstance {
+    MountedUIInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None)
 }
 
 #[test]
 fn two_mounts_of_one_document_keep_their_own_runtime_state() {
     let document = Arc::new(crate::test_support::document(MARKUP));
-    let mut first = MountedUiInstance::new(Arc::clone(&document), None);
-    let second = MountedUiInstance::new(Arc::clone(&document), None);
+    let mut first = MountedUIInstance::new(Arc::clone(&document), None);
+    let second = MountedUIInstance::new(Arc::clone(&document), None);
     let panel = node(&first, "panel");
     let label = node(&first, "label");
 
@@ -94,17 +94,17 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
 
 #[test]
 fn a_handle_from_before_a_remount_is_stale_and_the_new_one_resolves() {
-    let first = MountedUiInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
+    let first = MountedUIInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
     let panel = node(&first, "panel");
     let before = first.identify(panel);
     assert_eq!(first.resolve(before), Ok(panel));
 
-    let mut second = MountedUiInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
+    let mut second = MountedUIInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
     second.adopt_identity_of(&first);
 
     assert_eq!(
         second.resolve(before),
-        Err(UiHandleRefusal::Stale),
+        Err(UIHandleRefusal::Stale),
         "a handle from the mount this one replaced names nothing here"
     );
     let after = second.identify(panel);
@@ -116,20 +116,20 @@ fn a_handle_from_before_a_remount_is_stale_and_the_new_one_resolves() {
 #[test]
 fn a_handle_from_another_canvas_is_refused_as_foreign() {
     let document = Arc::new(crate::test_support::document(MARKUP));
-    let first = MountedUiInstance::new(Arc::clone(&document), None);
-    let second = MountedUiInstance::new(Arc::clone(&document), None);
+    let first = MountedUIInstance::new(Arc::clone(&document), None);
+    let second = MountedUIInstance::new(Arc::clone(&document), None);
     let panel = node(&first, "panel");
     let handle = first.identify(panel);
 
     assert_eq!(
         second.resolve(handle),
-        Err(UiHandleRefusal::ForeignInstance),
+        Err(UIHandleRefusal::ForeignInstance),
         "the same document mounted twice is two sets of elements"
     );
     assert_eq!(first.resolve(handle), Ok(panel));
     assert_eq!(
         first.resolve(UiElementId::NONE),
-        Err(UiHandleRefusal::ForeignInstance),
+        Err(UIHandleRefusal::ForeignInstance),
         "the reserved empty identity names nothing anywhere"
     );
     assert_eq!(first.element_handle("panel"), Some(handle));
@@ -141,7 +141,7 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
     let document = Arc::new(crate::test_support::document(
         r#"<html><body><span id="label">authored</span><div id="empty"></div></body></html>"#,
     ));
-    let mut state = MountedUiInstance::new(Arc::clone(&document), None);
+    let mut state = MountedUIInstance::new(Arc::clone(&document), None);
     let label = node(&state, "label");
     let empty = node(&state, "empty");
     let node_count = crate::test_support::fixture_dom(&document).nodes.len();
@@ -203,7 +203,7 @@ fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored()
         .push(("checked".to_owned(), "false".to_owned()));
     let mut state = mount_built(dom);
     let sheet = parse_stylesheet("input:checked { opacity: 0.5; }").expect("test css must parse");
-    let opacity = |state: &MountedUiInstance| {
+    let opacity = |state: &MountedUIInstance| {
         StyleResolver::resolve(
             &state.view(),
             switch,
@@ -238,7 +238,7 @@ fn a_state_a_surface_set_matches_while_the_document_authors_none() {
     let panel = dom.add_node(dom.root, "div");
     let mut state = mount_built(dom);
     let sheet = parse_stylesheet("div:state(expanded) { opacity: 0.5; }").expect("test css must parse");
-    let opacity = |state: &MountedUiInstance| {
+    let opacity = |state: &MountedUIInstance| {
         StyleResolver::resolve(
             &state.view(),
             panel,
@@ -300,8 +300,8 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
 #[test]
 fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
     let document = Arc::new(crate::test_support::document(MARKUP));
-    let mut first = MountedUiInstance::new(Arc::clone(&document), None);
-    let mut second = MountedUiInstance::new(Arc::clone(&document), None);
+    let mut first = MountedUIInstance::new(Arc::clone(&document), None);
+    let mut second = MountedUIInstance::new(Arc::clone(&document), None);
     let panel = node(&first, "panel");
     let handle = first.identify(panel);
     let expanded = intern_custom_state("expanded");
@@ -310,18 +310,18 @@ fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
     assert_eq!(first.custom_state(handle, expanded), Ok(true));
     assert_eq!(
         second.write_custom_state(handle, expanded, true),
-        Err(UiHandleRefusal::ForeignInstance)
+        Err(UIHandleRefusal::ForeignInstance)
     );
     assert_eq!(
         second.custom_state(handle, expanded),
-        Err(UiHandleRefusal::ForeignInstance)
+        Err(UIHandleRefusal::ForeignInstance)
     );
 
-    let mut remounted = MountedUiInstance::new(Arc::clone(&document), None);
+    let mut remounted = MountedUIInstance::new(Arc::clone(&document), None);
     remounted.adopt_identity_of(&first);
     assert_eq!(
         remounted.write_custom_state(handle, expanded, true),
-        Err(UiHandleRefusal::Stale)
+        Err(UIHandleRefusal::Stale)
     );
     assert!(
         remounted.nodes.iter().all(|node| node.custom_states.is_empty()),
@@ -339,7 +339,7 @@ fn mounted_dom_attributes_merges_authored_and_written_values() {
     let document = Arc::new(crate::test_support::document(
         r#"<html><body><div id="panel" data-a="one"></div></body></html>"#,
     ));
-    let mut state = MountedUiInstance::new(document, None);
+    let mut state = MountedUIInstance::new(document, None);
     let panel = node(&state, "panel");
     assert_eq!(
         state.view().attributes(panel),

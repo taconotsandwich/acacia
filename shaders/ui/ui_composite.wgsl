@@ -22,7 +22,7 @@
 
 #import "ui_common.wgsl"
 
-struct UiComposite {
+struct UIComposite {
     // The parent's own view matrix: the layer lands where its batches would.
     view: mat4x4<f32>,
     // The layer's bounds in the parent's space: origin then size.
@@ -59,7 +59,7 @@ struct UiComposite {
     mask_flags: vec4<u32>,
 }
 
-@group(0) @binding(0) var<uniform> composite: UiComposite;
+@group(0) @binding(0) var<uniform> composite: UIComposite;
 @group(0) @binding(1) var layer_texture: texture_2d<f32>;
 @group(0) @binding(2) var layer_sampler: sampler;
 // The mask, when there is one, a shadow's blurred coverage, or the copy of the

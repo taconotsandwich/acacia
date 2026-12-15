@@ -10,15 +10,15 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_core::{CompiledUiDocument, DomTree};
+use acacia_ui_core::{CompiledUIDocument, DomTree};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId};
+use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId};
 
 use crate::extension::{
-    UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame, UiExtensionRefusal,
-    UiMountedExtension, UiMountedExtensions, ui_extension_system,
+    UIExtensionAttachments, UIExtensionElement, UIExtensionElements, UIExtensionFrame, UIExtensionRefusal,
+    UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
-use crate::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
+use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
 include!("elements.rs");
 
@@ -32,9 +32,9 @@ const FIXTURE_VALUES: &[&str] = &["src", "loop"];
 /// One thing the fixture package was asked to do.
 #[derive(Clone, Debug, PartialEq)]
 enum Call {
-    Mount(UiExtensionElement),
-    Update(Vec<UiExtensionElement>),
-    Unmount(UiExtensionElement),
+    Mount(UIExtensionElement),
+    Update(Vec<UIExtensionElement>),
+    Unmount(UIExtensionElement),
 }
 
 /// What the fixture does to each of its elements when it updates.
@@ -49,7 +49,7 @@ enum Action {
 #[derive(Debug, Default)]
 struct Log {
     calls: Vec<Call>,
-    refusals: Vec<UiExtensionRefusal>,
+    refusals: Vec<UIExtensionRefusal>,
 }
 
 /// A package that does nothing but remember what it was asked.
@@ -60,7 +60,7 @@ struct Fixture {
     action: Arc<Mutex<Action>>,
 }
 
-impl UiMountedExtension for Fixture {
+impl UIMountedExtension for Fixture {
     fn key(&self) -> &'static str {
         self.key
     }
@@ -73,13 +73,13 @@ impl UiMountedExtension for Fixture {
         FIXTURE_VALUES
     }
 
-    fn on_mount(&self, frame: &mut UiExtensionFrame<'_>, element: UiExtensionElement) {
+    fn on_mount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         let _ = frame;
         self.record(Call::Mount(element));
     }
 
-    fn update(&self, frame: &mut UiExtensionFrame<'_>) {
-        let live: Vec<UiExtensionElement> = frame.elements.iter().collect();
+    fn update(&self, frame: &mut UIExtensionFrame<'_>) {
+        let live: Vec<UIExtensionElement> = frame.elements.iter().collect();
         self.record(Call::Update(live.clone()));
         let action = *self.action.lock().expect("the fixture action is readable");
         for element in live {
@@ -87,7 +87,7 @@ impl UiMountedExtension for Fixture {
                 Action::Nothing => continue,
                 Action::Attach => frame
                     .elements
-                    .attach_dynamic_image(element, UiDynamicSourceFormat::Rgba8)
+                    .attach_dynamic_image(element, UIDynamicSourceFormat::Rgba8)
                     .map(|_| ()),
                 Action::Detach => frame.elements.detach_dynamic_image(element).map(|_| ()),
             };
@@ -101,7 +101,7 @@ impl UiMountedExtension for Fixture {
         }
     }
 
-    fn on_unmount(&self, frame: &mut UiExtensionFrame<'_>, element: UiExtensionElement) {
+    fn on_unmount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         // A departing element's handle no longer resolves, which is the whole
         // point of retiring it: reads through it are refused rather than
         // addressing whatever now sits at that index.
@@ -120,7 +120,7 @@ impl Fixture {
 
 /// A document whose `<body>` holds `tags` in order. A tag starting with `#` is
 /// a text run, so a test can pin that text nodes are never claimed.
-fn built(tags: &[&str]) -> Arc<CompiledUiDocument> {
+fn built(tags: &[&str]) -> Arc<CompiledUIDocument> {
     let mut dom = DomTree::new();
     let root = dom.root;
     let body = dom.add_node(root, "body");
@@ -143,10 +143,10 @@ struct Harness {
 impl Harness {
     fn new() -> Self {
         let mut world = World::new();
-        world.insert_resource(UiDocumentStore::new());
+        world.insert_resource(UIDocumentStore::new());
         let log = Arc::new(Mutex::new(Log::default()));
         let action = Arc::new(Mutex::new(Action::Nothing));
-        let mut extensions = UiMountedExtensions::new();
+        let mut extensions = UIMountedExtensions::new();
         extensions.register(Box::new(Fixture {
             key: FIXTURE_KEY,
             tags: &[FIXTURE_TAG],
@@ -162,7 +162,7 @@ impl Harness {
         let log = Arc::new(Mutex::new(Log::default()));
         let mut extensions = self
             .world
-            .remove_resource::<UiMountedExtensions>()
+            .remove_resource::<UIMountedExtensions>()
             .expect("the harness installs the extensions");
         extensions.register(Box::new(Fixture {
             key,
@@ -183,7 +183,7 @@ impl Harness {
     /// Replace what `canvas` mounted, the way a document reload does: the slot
     /// range is kept and the generation moves on.
     fn remount(&mut self, canvas: Entity, tags: &[&str]) {
-        let mut instance = MountedUiInstance::new(built(tags), None);
+        let mut instance = MountedUIInstance::new(built(tags), None);
         let store = self.store_mut();
         if let Some(previous) = store.get(canvas) {
             instance.adopt_identity_of(previous);
@@ -195,9 +195,9 @@ impl Harness {
         self.store_mut().remove(canvas);
     }
 
-    fn store_mut(&mut self) -> &mut UiDocumentStore {
+    fn store_mut(&mut self) -> &mut UIDocumentStore {
         self.world
-            .get_resource_mut::<UiDocumentStore>()
+            .get_resource_mut::<UIDocumentStore>()
             .expect("the harness installs the store")
     }
 
@@ -209,7 +209,7 @@ impl Harness {
         std::mem::take(&mut self.log.lock().expect("the fixture log is readable").calls)
     }
 
-    fn refusals(&self) -> Vec<UiExtensionRefusal> {
+    fn refusals(&self) -> Vec<UIExtensionRefusal> {
         self.log.lock().expect("the fixture log is readable").refusals.clone()
     }
 
@@ -219,14 +219,14 @@ impl Harness {
 
     fn source_count(&self) -> usize {
         self.world
-            .get_resource::<UiDynamicImageSources>()
+            .get_resource::<UIDynamicImageSources>()
             .map_or(0, |sources| sources.len())
     }
 
     /// The dynamic source attached to one node of one canvas.
-    fn attached(&self, canvas: Entity, node: u32) -> Option<UiDynamicSourceId> {
+    fn attached(&self, canvas: Entity, node: u32) -> Option<UIDynamicSourceId> {
         self.world
-            .get_resource::<UiDocumentStore>()
+            .get_resource::<UIDocumentStore>()
             .expect("the harness installs the store")
             .get(canvas)?
             .dynamic_image_at(node)
@@ -363,7 +363,7 @@ fn each_package_is_handed_only_the_elements_it_claims() {
 
 #[test]
 fn registering_a_key_twice_keeps_one_package() {
-    let mut extensions = UiMountedExtensions::new();
+    let mut extensions = UIMountedExtensions::new();
     let log = Arc::new(Mutex::new(Log::default()));
     for _ in 0..2 {
         extensions.register(Box::new(Fixture {
@@ -382,15 +382,15 @@ fn registering_a_key_twice_keeps_one_package() {
 fn a_world_with_no_packages_leaves_the_mount_alone() {
     let mut world = World::new();
     let canvas = world.spawn();
-    let mut store = UiDocumentStore::new();
-    store.insert(canvas, MountedUiInstance::new(built(&[FIXTURE_TAG]), None));
+    let mut store = UIDocumentStore::new();
+    store.insert(canvas, MountedUIInstance::new(built(&[FIXTURE_TAG]), None));
     world.insert_resource(store);
-    world.insert_resource(UiMountedExtensions::new());
+    world.insert_resource(UIMountedExtensions::new());
 
     ui_extension_system(&mut world);
 
-    assert!(world.get_resource::<UiDocumentStore>().is_some());
-    assert!(world.get_resource::<UiExtensionAttachments>().is_none());
+    assert!(world.get_resource::<UIDocumentStore>().is_some());
+    assert!(world.get_resource::<UIExtensionAttachments>().is_none());
 }
 
 #[test]
@@ -402,7 +402,7 @@ fn attaching_a_source_registers_it_and_repaints_the_element() {
 
     assert_eq!(harness.source_count(), 1);
     let id = harness.attached(canvas, 2).expect("the element presents one");
-    let store = harness.world.get_resource::<UiDocumentStore>().expect("installed");
+    let store = harness.world.get_resource::<UIDocumentStore>().expect("installed");
     let instance = store.get(canvas).expect("mounted");
     assert_eq!(id.element, instance.identify(2));
     assert_eq!(id.window, instance.target_window);
@@ -427,7 +427,7 @@ fn a_second_source_on_one_element_is_refused() {
 
     // The second frame attaches again over the same element.
     harness.run();
-    assert_eq!(harness.refusals(), vec![UiExtensionRefusal::AlreadyAttached]);
+    assert_eq!(harness.refusals(), vec![UIExtensionRefusal::AlreadyAttached]);
     assert_eq!(harness.source_count(), 1);
 }
 
@@ -496,7 +496,7 @@ fn a_fresh_mount_with_the_same_generation_replaces_its_attachment_rows() {
     // can restart at generation one while owning different slots.
     harness
         .store_mut()
-        .insert(canvas, MountedUiInstance::new(built(&["div", FIXTURE_TAG]), None));
+        .insert(canvas, MountedUIInstance::new(built(&["div", FIXTURE_TAG]), None));
     harness.run();
     let after = harness.attached(canvas, 3).unwrap();
     assert_eq!(before.element.generation, after.element.generation);

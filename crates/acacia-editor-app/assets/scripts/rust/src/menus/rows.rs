@@ -1,7 +1,7 @@
 //! The rows of a menu: their keys, how they publish, and how the arrow keys
 //! step over them.
 
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
 /// The row Slint's arrow keys move to from `current`: they wrap, and step
@@ -42,7 +42,7 @@ pub(super) fn entry_key(index: usize, entry: &WindowMenuEntry) -> String {
 }
 
 /// The rows of `menu`, the one at `current` highlighted.
-pub(super) fn records(menu: Option<&WindowMenu>, current: Option<usize>, text_focused: bool) -> Vec<UiCollectionRow> {
+pub(super) fn records(menu: Option<&WindowMenu>, current: Option<usize>, text_focused: bool) -> Vec<UICollectionRow> {
     let Some(menu) = menu else {
         return Vec::new();
     };
@@ -72,7 +72,7 @@ pub(crate) fn shortcut_text(shortcut: &acacia_window::WindowShortcut) -> String 
     )
 }
 
-fn row_with(index: usize, entry: &WindowMenuEntry, text_focused: bool, class: &str) -> UiCollectionRow {
+fn row_with(index: usize, entry: &WindowMenuEntry, text_focused: bool, class: &str) -> UICollectionRow {
     let (label, enabled, checked, shortcut) = match entry {
         WindowMenuEntry::Item(item) => {
             let shortcut = item.shortcut.as_ref().map(shortcut_text).unwrap_or_default();
@@ -88,7 +88,7 @@ fn row_with(index: usize, entry: &WindowMenuEntry, text_focused: bool, class: &s
         WindowMenuEntry::Separator => ("", false, false, String::new()),
     };
     let separator = matches!(entry, WindowMenuEntry::Separator);
-    UiCollectionRow::new(entry_key(index, entry))
+    UICollectionRow::new(entry_key(index, entry))
         .text("label", label)
         .flag("enabled", enabled)
         .flag("checked", checked)

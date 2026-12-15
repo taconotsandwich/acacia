@@ -11,9 +11,9 @@ use acacia_ui_api::{
 };
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{CompiledBindingSurface, binding_attributes, binding_selection_mode, bound_property};
-use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
+use acacia_ui_core::{UIAuthoredElementRole, authored_element_is_void, authored_element_role};
 use acacia_ui_style::property::registry::{
-    UiDamage, UiPropertyDescriptor, descriptor_by_name, longhand_css_name, shorthand_longhands,
+    UIDamage, UIPropertyDescriptor, descriptor_by_name, longhand_css_name, shorthand_longhands,
 };
 
 use super::{Content, Entry, Language, NameList, site_link};
@@ -195,7 +195,7 @@ fn package_facts(manifest: &UiAuthoringManifest, entry: &UiAuthoringEntry) -> Ve
 /// so what this answers is the name alone. A tag that never mounts has nothing for
 /// a binding to drive. Each is answered as the attribute that declares it.
 fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {
-    let mounts = authored_element_role(tag) == UiAuthoredElementRole::Mounted;
+    let mounts = authored_element_role(tag) == UIAuthoredElementRole::Mounted;
     let surface = CompiledBindingSurface {
         tag,
         input_type: None,
@@ -209,11 +209,11 @@ fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {
 
 fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
     let role = match authored_element_role(tag) {
-        UiAuthoredElementRole::Document => {
+        UIAuthoredElementRole::Document => {
             "The document's own frame: read for structure and stylesheets, never mounted."
         }
-        UiAuthoredElementRole::Definition => "A compiler definition: expanded away before a runtime sees it.",
-        UiAuthoredElementRole::Mounted => "An element that mounts.",
+        UIAuthoredElementRole::Definition => "A compiler definition: expanded away before a runtime sees it.",
+        UIAuthoredElementRole::Mounted => "An element that mounts.",
     };
     let bindings = bindings_on(tag)
         .map(|attribute| link(manifest, Kind::Attribute, attribute))
@@ -259,7 +259,7 @@ fn attribute_body(manifest: &UiAuthoringManifest, name: &str) -> Body {
     }
 }
 
-fn property_body(manifest: &UiAuthoringManifest, descriptor: &UiPropertyDescriptor) -> Body {
+fn property_body(manifest: &UiAuthoringManifest, descriptor: &UIPropertyDescriptor) -> Body {
     let kinds: Vec<String> = descriptor
         .value_kinds()
         .iter()
@@ -287,8 +287,8 @@ fn property_body(manifest: &UiAuthoringManifest, descriptor: &UiPropertyDescript
     }
 }
 
-fn damage_text(damage: UiDamage) -> String {
-    if damage == UiDamage::NONE {
+fn damage_text(damage: UIDamage) -> String {
+    if damage == UIDamage::NONE {
         return "nothing".to_string();
     }
     let names: Vec<String> = damage.iter_names().map(|(name, _)| name.to_lowercase()).collect();

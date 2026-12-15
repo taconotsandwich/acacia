@@ -19,5 +19,5 @@ fn a_normally_blended_box_is_not_isolated() {
         "mix-blend-mode: normal;",
     );
     let (world, _) = layered_canvas(&doc, &[]);
-    assert!(world.resource::<UiDrawList>().layers.is_empty());
+    assert!(world.resource::<UIDrawList>().layers.is_empty());
 }

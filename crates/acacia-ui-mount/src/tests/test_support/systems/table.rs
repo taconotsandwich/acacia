@@ -1,5 +1,5 @@
-use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::{MountedUiInstance, UiBindingValue, UiCollectionRecord, UiSelectionKey, UiSemanticRole};
+use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
+use crate::{MountedUIInstance, UIBindingValue, UISelectionKey, UISemanticRole, UiCollectionRecord};
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
 pub const MARKUP: &str = r#"<html><head><style>
@@ -17,8 +17,8 @@ thead { height: 24px; }
 </tr></thead>
 </table></body></html>"#;
 
-pub fn key(value: i64) -> UiSelectionKey {
-    UiSelectionKey::Integer(value)
+pub fn key(value: i64) -> UISelectionKey {
+    UISelectionKey::Integer(value)
 }
 pub fn record(value: i64, label: &str) -> UiCollectionRecord {
     UiCollectionRecord::new(
@@ -26,29 +26,29 @@ pub fn record(value: i64, label: &str) -> UiCollectionRecord {
         vec![
             (
                 UiCollectionFieldId::from_name("label"),
-                UiBindingValue::text(label.to_owned()),
+                UIBindingValue::text(label.to_owned()),
             ),
             (
                 UiCollectionFieldId::from_name("status"),
-                UiBindingValue::text("Ready".to_owned()),
+                UIBindingValue::text("Ready".to_owned()),
             ),
         ],
     )
 }
-pub fn fill(state: &mut MountedUiInstance, records: Vec<UiCollectionRecord>) {
+pub fn fill(state: &mut MountedUIInstance, records: Vec<UiCollectionRecord>) {
     crate::replace_presentation_collection(state, UiCollectionId::from_name("rows"), records).unwrap();
 }
 pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     let (mut world, entity) = input_canvas(MARKUP, 400, 300);
     fill(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         (0..1000).map(|index| record(index, &index.to_string())).collect(),
     );
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let stale;
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let table = state.element_handle("table").unwrap();
         let row = state.collection_item_handle(table, &key(0), "row").unwrap();
         let label = state.collection_item_handle(table, &key(0), "label").unwrap();
@@ -62,17 +62,17 @@ pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
         assert_eq!(state.collections.projection(0).unwrap().rows.total(), 20_024.0);
         assert!(state.collections.projection(0).unwrap().total_copies() <= 8);
         let semantics = state.derive_semantics();
-        assert_eq!(semantics.get(table).unwrap().role, UiSemanticRole::Table);
+        assert_eq!(semantics.get(table).unwrap().role, UISemanticRole::Table);
         assert_eq!(semantics.get(table).unwrap().table.unwrap().row_count, Some(1001));
-        assert_eq!(semantics.get(status).unwrap().role, UiSemanticRole::Cell);
+        assert_eq!(semantics.get(status).unwrap().role, UISemanticRole::Cell);
         assert_eq!(semantics.get(status).unwrap().table.unwrap().column_index, Some(1));
         assert_eq!(semantics.get(status).unwrap().parent, Some(row));
         crate::systems::scroll::scroll_to(state, state.resolve(table).unwrap(), [0.0, 2024.0]).unwrap();
     }
     ui_layout_system(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert_eq!(state.resolve(stale), Err(crate::UiHandleRefusal::Stale));
+    assert_eq!(state.resolve(stale), Err(crate::UIHandleRefusal::Stale));
     let row = state
         .collection_item_handle(state.element_handle("table").unwrap(), &key(100), "row")
         .unwrap();

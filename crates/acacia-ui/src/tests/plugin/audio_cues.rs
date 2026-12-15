@@ -51,7 +51,7 @@ fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {
     app.add_plugin(InputPlugin);
     let probe = PluginCueProbe::default();
     app.add_resource(UiAudioCuePlayer::with_port(probe.clone()));
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let canvas = app.world.spawn();
     app.world
@@ -110,7 +110,7 @@ fn ui_plugin_runs_cues_as_noop_when_audio_port_is_absent_and_skips_cue_scene_ass
         ..WindowState::default()
     });
     app.add_plugin(InputPlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     assert!(!app.world.resource::<UiAudioCuePlayer>().has_port());
 
@@ -119,7 +119,7 @@ fn ui_plugin_runs_cues_as_noop_when_audio_port_is_absent_and_skips_cue_scene_ass
     let doc = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<CompiledUiDocument>(doc_id, &bytes);
+        .load_from_bytes::<CompiledUIDocument>(doc_id, &bytes);
     let canvas = app.world.spawn();
     app.world.add_component(canvas, overlay_canvas(doc));
 

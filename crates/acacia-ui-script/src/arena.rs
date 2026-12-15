@@ -14,11 +14,11 @@ use acacia_ui_api::{AbiType, UiSliceRef, UiStringRef};
 /// `UiStringRef::offset` and `UiSliceRef::offset` mean for every record this
 /// module writes.
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
-pub struct UiMessageArena {
+pub struct UIMessageArena {
     bytes: Vec<u8>,
 }
 
-impl UiMessageArena {
+impl UIMessageArena {
     /// An empty arena.
     pub fn new() -> Self {
         Self::default()

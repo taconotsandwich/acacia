@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use crate::dom::DomTree;
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::controls::radio;
 
 /// A document that writes an element first and then two forms, each holding a
 /// checked and an unchecked radio named `g`. Answers the radios in document
 /// order: the first form's two, then the second's.
-fn two_forms() -> (MountedUiInstance, [u32; 4]) {
+fn two_forms() -> (MountedUIInstance, [u32; 4]) {
     let mut dom = DomTree::new();
     dom.add_node(dom.root, "div");
     let ids = ["first-on", "first-off", "second-on", "second-off"];
@@ -27,7 +27,7 @@ fn two_forms() -> (MountedUiInstance, [u32; 4]) {
             }
         }
     }
-    let state = MountedUiInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None);
+    let state = MountedUIInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None);
     let radios = ids.map(|id| {
         state
             .dom()
@@ -73,7 +73,7 @@ fn unchecked_radio_group_enters_at_first_or_last_and_exits_from_focused_member()
     let after = dom.add_node(dom.root, "button");
     dom.nodes[after as usize].id = Some("after".into());
 
-    let mut state = MountedUiInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None);
+    let mut state = MountedUIInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None);
     state.focused_node = Some(before);
     assert_eq!(
         crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Next),

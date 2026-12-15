@@ -2,18 +2,18 @@ use acacia_ecs::Resource;
 use acacia_gpu::GpuDevice;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
-use super::UiPipelineRes;
+use super::UIPipelineRes;
 
 /// The UI pipelines for every color format the frame draws UI into. Each set
 /// shares the first one's layouts and samplers, so the bind groups the upload
 /// builds against it serve them all. ECS Resource.
-pub struct UiPipelines {
-    sets: Vec<UiPipelineRes>,
+pub struct UIPipelines {
+    sets: Vec<UIPipelineRes>,
 }
 
-impl Resource for UiPipelines {}
+impl Resource for UIPipelines {}
 
-impl UiPipelines {
+impl UIPipelines {
     /// Pipelines drawing into each of `target_formats`, which must not be
     /// empty.
     pub fn new(
@@ -23,7 +23,7 @@ impl UiPipelines {
         depth_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
         let (&first, rest) = target_formats.split_first().expect("UI pipelines need a target format");
-        let first = UiPipelineRes::new(gpu, shaders, first, depth_format)?;
+        let first = UIPipelineRes::new(gpu, shaders, first, depth_format)?;
         let mut sets = Vec::with_capacity(target_formats.len());
         for &format in rest {
             sets.push(first.with_target_format(gpu, shaders, format)?);
@@ -33,11 +33,11 @@ impl UiPipelines {
     }
 
     /// The set whose layouts the frame's bind groups are built against.
-    pub fn bindings(&self) -> &UiPipelineRes {
+    pub fn bindings(&self) -> &UIPipelineRes {
         &self.sets[0]
     }
 
-    pub fn for_format(&self, format: acacia_rhi::TextureFormat) -> Option<&UiPipelineRes> {
+    pub fn for_format(&self, format: acacia_rhi::TextureFormat) -> Option<&UIPipelineRes> {
         self.sets.iter().find(|set| set.target_format == format)
     }
 

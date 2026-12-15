@@ -2,7 +2,7 @@
 fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: source,
             ..Default::default()
@@ -30,7 +30,7 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
     // the event they would be delivered as.
     let mut world = World::new();
     world.insert_resource(EngineEventQueue::new());
-    world.insert_resource(UiScriptActionCursor::new());
+    world.insert_resource(UIScriptActionCursor::new());
     world.resource_mut::<EngineEventQueue>().begin_frame();
     push_click(&mut world, Entity::new(1, 1), UiElementId::NONE);
 
@@ -42,7 +42,7 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
          into one is skipped rather than attempted"
     );
     assert_eq!(
-        world.resource::<UiScriptActionCursor>().cursor().value(),
+        world.resource::<UIScriptActionCursor>().cursor().value(),
         0,
         "and the cursor is left where it was, so a host that registers the \
          event later still reads what the stream retained"
@@ -75,11 +75,11 @@ fn an_action_is_published_once_in_the_frame_that_produced_it() {
         "an action carries the frame that produced it"
     );
     assert_eq!(
-        world.resource::<UiScriptActionCursor>().cursor().value(),
+        world.resource::<UIScriptActionCursor>().cursor().value(),
         events[0].sequence() + 1,
         "the cursor moves past what was published"
     );
-    assert_eq!(world.resource::<UiScriptActionCursor>().overrun(), None);
+    assert_eq!(world.resource::<UIScriptActionCursor>().overrun(), None);
 
     frame(&mut world);
     assert!(
@@ -105,7 +105,7 @@ fn script_action_event_exposes_dispatch_phase_edited_and_wheel_payload() {
     };
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: go,
             ..Default::default()
@@ -119,7 +119,7 @@ fn script_action_event_exposes_dispatch_phase_edited_and_wheel_payload() {
     let text_prop = acacia_ui_api::UiPropertyId::TEXT;
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: go,
             ..Default::default()
@@ -153,11 +153,11 @@ fn script_action_event_exposes_subject_and_copied_text_payload() {
     world.swap_events();
     world.resource_mut::<EngineEventQueue>().begin_frame();
     {
-        let mut sink = acacia_ui_mount::action_events::UiActionSink::new(world.resource_mut::<EngineEventQueue>());
+        let mut sink = acacia_ui_mount::action_events::UIActionSink::new(world.resource_mut::<EngineEventQueue>());
         let text = sink.push_text("updated").expect("arena holds text");
         let pushed = sink.push(
             canvas,
-            acacia_ui_mount::UiActionSource {
+            acacia_ui_mount::UIActionSource {
                 node: 0,
                 element: field,
                 ..Default::default()
@@ -187,11 +187,11 @@ fn script_action_event_copies_drag_payload_value_into_its_arena() {
     world.swap_events();
     world.resource_mut::<EngineEventQueue>().begin_frame();
     {
-        let mut sink = acacia_ui_mount::action_events::UiActionSink::new(world.resource_mut::<EngineEventQueue>());
+        let mut sink = acacia_ui_mount::action_events::UIActionSink::new(world.resource_mut::<EngineEventQueue>());
         let dragged = sink.push_text("dragged-item").expect("arena holds drag payload");
         let pushed = sink.push(
             canvas,
-            acacia_ui_mount::UiActionSource {
+            acacia_ui_mount::UIActionSource {
                 node: 0,
                 element: go,
                 authored_id: "dragger".to_owned(),
@@ -252,7 +252,7 @@ fn ui_event_prevent_default_cancels_active_cancelable_dispatch() {
         action,
         arena: &[],
     };
-    let mut event = UiEvent::new(&world, call, &mut outcome).expect("listener event constructs");
+    let mut event = UIEvent::new(&world, call, &mut outcome).expect("listener event constructs");
     assert!(!event.default_prevented());
     event.prevent_default();
     assert!(event.default_prevented());

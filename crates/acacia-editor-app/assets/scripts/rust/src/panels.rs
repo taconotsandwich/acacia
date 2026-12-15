@@ -7,7 +7,7 @@
 use acacia_editor::{dock::controller::DockWindow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
 use crate::{
@@ -196,7 +196,7 @@ pub trait ShellPanel: Send + Sync {
         _generation: u32,
         _snapshot: &EditorPanelSnapshot,
         _elements: &Elements,
-        _collections: &mut UiCollectionRows,
+        _collections: &mut UICollectionRows,
     ) {
     }
 

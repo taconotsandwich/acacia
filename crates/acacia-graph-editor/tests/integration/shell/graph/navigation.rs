@@ -4,7 +4,7 @@ use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::WindowInputFrames;
 
 fn canvas(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(
         &app.world,
@@ -77,7 +77,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
     );
     let node = item(&app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
     let position = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, node).unwrap();
         [rect.x + 40.0, rect.y + 12.0]
@@ -85,7 +85,7 @@ fn graph_navigation_selects_pans_zooms_and_frames_without_authoring() {
     click_at(&mut app, position);
     let canvas_id = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .element_handle("graph-canvas")
@@ -288,7 +288,7 @@ fn graph_minimap_viewport_moves_vertically_opposite_to_negative_pan_y() {
         .unwrap();
     run_until_idle(&mut app);
     let vp_rect = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let el = document.element_handle("graph-minimap-viewport").unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, el).unwrap()

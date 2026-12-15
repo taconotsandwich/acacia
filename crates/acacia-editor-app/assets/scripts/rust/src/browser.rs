@@ -7,7 +7,7 @@ use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
 };
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 use crate::{
     component_icons::{self, IconImages, IconView},
@@ -26,7 +26,7 @@ pub fn publish(
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     press: Option<(&str, Option<TreeDropTarget>)>,
-    collections: &mut UiCollectionRows,
+    collections: &mut UICollectionRows,
     icons: &mut IconImages,
     elements: &Elements,
 ) {
@@ -55,7 +55,7 @@ pub fn publish(
             } else {
                 ""
             };
-            UiCollectionRow::new(&row.id)
+            UICollectionRow::new(&row.id)
                 .text("icon", component_icons::token(&row.icon_token, EditorIcons::DOCUMENT))
                 .text("name", &row.name)
                 .text("fill", fill)

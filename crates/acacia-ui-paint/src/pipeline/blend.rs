@@ -11,7 +11,7 @@ use acacia_rhi::{BlendComponent, BlendFactor, BlendOperation, BlendState};
 use acacia_ui_api::UiBlendMode;
 
 /// One blend's composite, in each kind of pass a layer is composited in.
-pub struct UiCompositeFlavours {
+pub struct UICompositeFlavours {
     /// Into a parent layer's surface, reapplying through the stencil the
     /// clips the layer inherits.
     pub stencil: acacia_gpu::api::RenderPipeline,
@@ -23,13 +23,13 @@ pub struct UiCompositeFlavours {
     pub depth_always: acacia_gpu::api::RenderPipeline,
 }
 
-pub struct UiCompositePipelines {
-    over: UiCompositeFlavours,
-    multiply: UiCompositeFlavours,
-    screen: UiCompositeFlavours,
-    plus_lighter: UiCompositeFlavours,
-    darken: UiCompositeFlavours,
-    lighten: UiCompositeFlavours,
+pub struct UICompositePipelines {
+    over: UICompositeFlavours,
+    multiply: UICompositeFlavours,
+    screen: UICompositeFlavours,
+    plus_lighter: UICompositeFlavours,
+    darken: UICompositeFlavours,
+    lighten: UICompositeFlavours,
 }
 
 /// Colour as it lands under OVER, which every blend's alpha follows but one.
@@ -45,7 +45,7 @@ const fn both(operation: BlendOperation) -> BlendComponent {
     }
 }
 
-impl UiCompositePipelines {
+impl UICompositePipelines {
     pub(super) fn new(
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::PipelineLayout,
@@ -67,7 +67,7 @@ impl UiCompositePipelines {
                 )
             };
             let depth = |compare| Some(super::depth_state(depth_format, compare));
-            Ok::<_, GpuError>(UiCompositeFlavours {
+            Ok::<_, GpuError>(UICompositeFlavours {
                 stencil: pipeline("_stencil", Some(super::stencil::test_state()))?,
                 plain: pipeline("", None)?,
                 depth: pipeline("_depth", depth(acacia_core::CompareFunction::LessEqual))?,
@@ -131,7 +131,7 @@ impl UiCompositePipelines {
     ///
     /// Every mode the shader blends itself is laid down with OVER, as an
     /// unblended layer is.
-    pub fn for_blend(&self, mode: UiBlendMode) -> &UiCompositeFlavours {
+    pub fn for_blend(&self, mode: UiBlendMode) -> &UICompositeFlavours {
         match mode {
             UiBlendMode::Multiply => &self.multiply,
             UiBlendMode::Screen => &self.screen,

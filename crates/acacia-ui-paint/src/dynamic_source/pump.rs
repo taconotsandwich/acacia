@@ -11,13 +11,13 @@
 
 use acacia_ecs::{Resource, World};
 
-use super::{UiDynamicFrame, UiDynamicImageSources, UiDynamicSourceId, UiDynamicSourceRefusal};
-use crate::gpu_buffers::UiGpuBuffers;
-use crate::pipeline::UiPipelineRes;
+use super::{UIDynamicFrame, UIDynamicImageSources, UIDynamicSourceId, UiDynamicSourceRefusal};
+use crate::gpu_buffers::UIGpuBuffers;
+use crate::pipeline::UIPipelineRes;
 
 /// A package's per-frame handover: read whatever the package knows out of the
 /// world, offer the frames it has, and let the sink decide.
-pub type UiDynamicFramePump = fn(&World, &mut UiDynamicFrameSink<'_>);
+pub type UIDynamicFramePump = fn(&World, &mut UIDynamicFrameSink<'_>);
 
 /// Every package that produces frames for a dynamic image source.
 ///
@@ -25,20 +25,20 @@ pub type UiDynamicFramePump = fn(&World, &mut UiDynamicFrameSink<'_>);
 /// registration order from paint's upload, after the pipeline exists and after
 /// retired sources have lost their textures.
 #[derive(Default)]
-pub struct UiDynamicFramePumps {
-    pumps: Vec<UiDynamicFramePump>,
+pub struct UIDynamicFramePumps {
+    pumps: Vec<UIDynamicFramePump>,
 }
 
-impl Resource for UiDynamicFramePumps {}
+impl Resource for UIDynamicFramePumps {}
 
-impl UiDynamicFramePumps {
+impl UIDynamicFramePumps {
     /// A world with no frame producers.
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Add `pump` to the end of the run order.
-    pub fn register(&mut self, pump: UiDynamicFramePump) {
+    pub fn register(&mut self, pump: UIDynamicFramePump) {
         self.pumps.push(pump);
     }
 
@@ -52,27 +52,27 @@ impl UiDynamicFramePumps {
     }
 
     /// The producers, in the order they were registered.
-    pub(crate) fn pumps(&self) -> &[UiDynamicFramePump] {
+    pub(crate) fn pumps(&self) -> &[UIDynamicFramePump] {
         &self.pumps
     }
 }
 
 /// What a pump may do with paint's device: offer frames, and ask what has
 /// already been taken.
-pub struct UiDynamicFrameSink<'a> {
+pub struct UIDynamicFrameSink<'a> {
     gpu: &'a acacia_gpu::GpuDevice,
-    pipeline_res: &'a UiPipelineRes,
-    sources: &'a UiDynamicImageSources,
-    buffers: &'a mut UiGpuBuffers,
+    pipeline_res: &'a UIPipelineRes,
+    sources: &'a UIDynamicImageSources,
+    buffers: &'a mut UIGpuBuffers,
 }
 
-impl<'a> UiDynamicFrameSink<'a> {
+impl<'a> UIDynamicFrameSink<'a> {
     /// Lend a host's device and image cache to frame producers for this pass.
     pub fn new(
         gpu: &'a acacia_gpu::GpuDevice,
-        pipeline_res: &'a UiPipelineRes,
-        sources: &'a UiDynamicImageSources,
-        buffers: &'a mut UiGpuBuffers,
+        pipeline_res: &'a UIPipelineRes,
+        sources: &'a UIDynamicImageSources,
+        buffers: &'a mut UIGpuBuffers,
     ) -> Self {
         Self {
             gpu,
@@ -84,14 +84,14 @@ impl<'a> UiDynamicFrameSink<'a> {
 
     /// The revision resident for `id`, when anything is. A pump that already
     /// knows its own revision can skip building a frame at all.
-    pub fn uploaded_revision(&self, id: UiDynamicSourceId) -> Option<u64> {
+    pub fn uploaded_revision(&self, id: UIDynamicSourceId) -> Option<u64> {
         self.buffers.dynamic_revision(id)
     }
 
     /// Offer `frame` for `id`. The pixels are borrowed, so nothing is copied
     /// beyond the device write itself, and a frame whose revision is already
     /// resident is taken as an accepted no-op.
-    pub fn submit(&mut self, id: UiDynamicSourceId, frame: UiDynamicFrame<'_>) -> Result<(), UiDynamicSourceRefusal> {
+    pub fn submit(&mut self, id: UIDynamicSourceId, frame: UIDynamicFrame<'_>) -> Result<(), UiDynamicSourceRefusal> {
         self.buffers
             .submit_dynamic_frame(self.gpu, self.pipeline_res, self.sources, id, frame)
     }

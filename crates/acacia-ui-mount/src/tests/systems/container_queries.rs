@@ -71,7 +71,7 @@ fn a_named_query_reads_the_container_it_names() {
     );
     let node = node_index(&world, entity, ".panel");
     let height = world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .unwrap()
         .get(entity)
         .unwrap()

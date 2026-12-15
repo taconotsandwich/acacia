@@ -1,6 +1,6 @@
 //! The shell's test helpers the Graph panel's tests use.
 
-use super::{App, PRIMARY_WINDOW_ID, UiDocumentStore, host_frame, run_until_idle};
+use super::{App, PRIMARY_WINDOW_ID, UIDocumentStore, host_frame, run_until_idle};
 
 pub(crate) fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
     let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
@@ -28,14 +28,14 @@ pub(crate) fn window_focus(app: &mut App, focused: bool) {
 pub(crate) fn type_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: &acacia_ui_mount::UiActionSource,
+    source: &acacia_ui_mount::UIActionSource,
     value: &str,
 ) {
-    let store = app.world.resource_mut::<UiDocumentStore>();
+    let store = app.world.resource_mut::<UIDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
-    let mut stream = acacia_ui_mount::UiActionSink::new(queue);
+    let mut stream = acacia_ui_mount::UIActionSink::new(queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
@@ -55,7 +55,7 @@ pub(crate) mod activity {
     use acacia_ui_api::UiCollectionId;
 
     pub(crate) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UiCollectionRecord> {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name)).unwrap()
     }
 }
@@ -81,7 +81,7 @@ pub(crate) mod menu_items {
         let rows = super::activity::rows(app, entity, group);
         let row = rows
             .iter()
-            .find(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(key.into()))
+            .find(|row| row.key == acacia_ui_mount::UISelectionKey::Text(key.into()))
             .unwrap_or_else(|| panic!("{group} has no row {key}"));
         match row.field(UiCollectionFieldId::from_name(field)) {
             Some(value) if value.as_text().is_some() => value.as_text().unwrap().to_owned(),
@@ -92,16 +92,16 @@ pub(crate) mod menu_items {
 
 pub(crate) mod menus {
     use super::*;
-    use acacia_ui_mount::UiSelectionKey;
+    use acacia_ui_mount::UISelectionKey;
 
     pub(crate) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = document.element_handle(popup).unwrap();
         let element = item
             .map(|key| {
                 document
-                    .collection_item_handle(element, &UiSelectionKey::Text(key.into()), "menu-command")
+                    .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
                     .unwrap()
             })
             .unwrap_or(element);
@@ -126,7 +126,7 @@ pub(crate) mod tooltips {
 
     /// The words of the tooltip open on `entity`, and its classes, when one is.
     pub(crate) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, Vec<String>)> {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let view = store.get(entity).unwrap().view();
         let mut open = (0..view.len() as u32)
             .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));

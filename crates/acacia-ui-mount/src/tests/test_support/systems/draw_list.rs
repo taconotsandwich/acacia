@@ -1,5 +1,5 @@
 use super::*;
-use crate::{UiDrawItem, presentation_draw_list, replace_presentation_draw_list};
+use crate::{UIDrawItem, presentation_draw_list, replace_presentation_draw_list};
 use acacia_core::Color;
 use acacia_ui_api::{UiCommandError, UiDrawKind, UiFillRule};
 
@@ -14,8 +14,8 @@ canvas { display: block; margin-left: 10px; margin-top: 20px; width: 100px; heig
 .bold { font-weight: 700; }
 </style></head><body><canvas id="draw"></canvas><div id="box"></div></body></html>"#;
 
-pub fn item(kind: UiDrawKind, bounds: [f32; 4], fill: Color, data: &str) -> UiDrawItem {
-    UiDrawItem {
+pub fn item(kind: UiDrawKind, bounds: [f32; 4], fill: Color, data: &str) -> UIDrawItem {
+    UIDrawItem {
         kind,
         fill_rule: UiFillRule::NonZero,
         bounds,
@@ -31,9 +31,9 @@ pub fn replace(
     world: &mut acacia_ecs::World,
     entity: acacia_core::Entity,
     id: &str,
-    items: Vec<UiDrawItem>,
+    items: Vec<UIDrawItem>,
 ) -> Result<bool, UiCommandError> {
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).unwrap();
     let element = state.element_handle(id).unwrap();
     replace_presentation_draw_list(state, element, items)
@@ -57,11 +57,11 @@ pub fn only_a_canvas_element_takes_a_list_it_can_draw() {
             Color::new(0.0, f32::INFINITY, 0.0, 1.0),
             "",
         ),
-        UiDrawItem {
+        UIDrawItem {
             stroke_width: -1.0,
             ..item(UiDrawKind::Path, [0.0; 4], LIME, "M 0 0 L 1 1")
         },
-        UiDrawItem {
+        UIDrawItem {
             font_size: 0.0,
             ..item(UiDrawKind::Text, [0.0; 4], WHITE, "Hi")
         },
@@ -73,7 +73,7 @@ pub fn only_a_canvas_element_takes_a_list_it_can_draw() {
             Err(UiCommandError::WrongValueKind)
         );
     }
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = state.element_handle("draw").unwrap();
     assert_eq!(presentation_draw_list(state, element), Ok(kept));

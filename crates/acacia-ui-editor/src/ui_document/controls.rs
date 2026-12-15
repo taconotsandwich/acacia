@@ -18,12 +18,12 @@
 
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation, UiPropertyId};
 use acacia_ui_compiler::{
-    CompiledBindingKind, UiAuthoredElementRole, UiComponentDescription, UiDocumentDescription, UiSourceDocument,
+    CompiledBindingKind, UIAuthoredElementRole, UIComponentDescription, UIDocumentDescription, UISourceDocument,
     authored_element_role, binding_attribute,
 };
 
 use super::UiElementTemplateRegistry;
-use crate::ui_style_properties::{UiEditorControl, ui_style_authoring_field};
+use crate::ui_style_properties::{UIEditorControl, ui_style_authoring_field};
 
 /// The attribute an element inside a component instance uses to name the slot it fills.
 const SLOT_ATTRIBUTE: &str = "slot";
@@ -151,7 +151,7 @@ pub struct UiPackageElementControl {
 /// this use site happens to pass. Every element offers one control per binding it
 /// can carry, which the engine decides from the tag and the authored selection
 /// mode -- so the inspector offers exactly the bindings the compiler accepts.
-pub fn ui_element_controls(description: &UiDocumentDescription, element: u32) -> Vec<UiElementControl> {
+pub fn ui_element_controls(description: &UIDocumentDescription, element: u32) -> Vec<UiElementControl> {
     let Some(described) = description.element(element) else {
         return Vec::new();
     };
@@ -202,7 +202,7 @@ pub fn ui_element_controls(description: &UiDocumentDescription, element: u32) ->
 /// Empty for an element that is not a use site, or one naming a component the
 /// document does not declare -- a slot is a place in a definition, so there is
 /// nothing to offer until the definition is there to read.
-pub fn ui_element_slots(description: &UiDocumentDescription, element: u32) -> Vec<UiSlotControl> {
+pub fn ui_element_slots(description: &UIDocumentDescription, element: u32) -> Vec<UiSlotControl> {
     let Some(component) = used_component(description, element) else {
         return Vec::new();
     };
@@ -234,7 +234,7 @@ pub fn ui_package_element_controls(
         .entries()
         .iter()
         .filter(|entry| entry.kind() == UiAuthoringEntryKind::Element)
-        .filter(|entry| authored_element_role(entry.name()) == UiAuthoredElementRole::Mounted)
+        .filter(|entry| authored_element_role(entry.name()) == UIAuthoredElementRole::Mounted)
         .map(|entry| UiPackageElementControl {
             tag: entry.name().to_owned(),
             owner: match entry.obligation() {
@@ -251,20 +251,20 @@ pub fn ui_package_element_controls(
 pub fn ui_style_property_control(css_name: &str) -> Option<UiAuthoringControl> {
     let field = ui_style_authoring_field(css_name)?;
     Some(match field.control() {
-        UiEditorControl::Keyword => {
+        UIEditorControl::Keyword => {
             UiAuthoringControl::Keyword(field.keywords().iter().map(|word| (*word).to_owned()).collect())
         }
-        UiEditorControl::Length => UiAuthoringControl::Length,
-        UiEditorControl::Number { min, max } => UiAuthoringControl::Number { min, max },
-        UiEditorControl::Integer => UiAuthoringControl::Integer,
-        UiEditorControl::Color => UiAuthoringControl::Color,
-        UiEditorControl::Text => UiAuthoringControl::Text,
+        UIEditorControl::Length => UiAuthoringControl::Length,
+        UIEditorControl::Number { min, max } => UiAuthoringControl::Number { min, max },
+        UIEditorControl::Integer => UiAuthoringControl::Integer,
+        UIEditorControl::Color => UiAuthoringControl::Color,
+        UIEditorControl::Text => UiAuthoringControl::Text,
     })
 }
 
 /// The component `element` expands, when it is a use site naming one the
 /// document declares.
-fn used_component(description: &UiDocumentDescription, element: u32) -> Option<&UiComponentDescription> {
+fn used_component(description: &UIDocumentDescription, element: u32) -> Option<&UIComponentDescription> {
     let named = description.element(element)?.tag.as_str();
     description
         .components()
@@ -277,7 +277,7 @@ fn used_component(description: &UiDocumentDescription, element: u32) -> Option<&
 /// A named slot is supplied by the direct child whose `slot` attribute names
 /// it. The default slot is supplied by the use site itself, whenever it holds
 /// anything that is not a fill for some other slot.
-fn fill_for_slot(source: &UiSourceDocument, element: u32, slot: Option<&str>) -> Option<u32> {
+fn fill_for_slot(source: &UISourceDocument, element: u32, slot: Option<&str>) -> Option<u32> {
     let children = source.node(element).map(|node| node.children.clone())?;
     match slot {
         Some(name) => children.into_iter().find(|child| {

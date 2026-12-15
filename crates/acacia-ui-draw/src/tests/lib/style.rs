@@ -77,7 +77,7 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
     let mut state = build_canvas_state_from_doc(
         &doc,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -117,17 +117,17 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
         scale_factor: 2.0,
         ..WindowState::default()
     });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
 
     ui_frame_context_system(&mut world);
@@ -136,7 +136,7 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
     ui_text_shaping_system(&mut world);
     ui_paint_system(&mut world);
 
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     assert!(
         draw_list.image_instances.iter().any(|image| {
                 image.instance.position == [253.0, 160.0]

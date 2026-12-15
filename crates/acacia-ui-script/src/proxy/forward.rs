@@ -6,27 +6,27 @@ use acacia_ecs::{Resource, World};
 use super::{PresentedCanvas, PresentedDocument};
 use crate::action::UiActionEvent;
 use acacia_events::EngineEventQueue;
-use acacia_ui_mount::UiDocumentStore;
-use acacia_ui_mount::action_events::{UiActionQueueExt, UiActionWindow};
+use acacia_ui_mount::UIDocumentStore;
+use acacia_ui_mount::action_events::{UIActionQueueExt, UIActionWindow};
 
 /// One delivery from the owning thread to a proxy: the canvases it presents,
 /// when they changed, and the actions they raised since the last delivery.
 ///
 /// It owns everything it names, so it can cross to the proxy's thread.
 #[derive(Clone, Debug)]
-pub struct UiPresentationForward {
+pub struct UIPresentationForward {
     canvases: Option<Vec<PresentedCanvas>>,
-    window: UiActionWindow,
+    window: UIActionWindow,
     actions: Vec<UiActionEvent>,
 }
 
-impl UiPresentationForward {
+impl UIPresentationForward {
     /// The actions this delivery carries, oldest first.
     pub fn actions(&self) -> &[UiActionEvent] {
         &self.actions
     }
 
-    pub(super) fn into_parts(self) -> (Option<Vec<PresentedCanvas>>, UiActionWindow, Vec<UiActionEvent>) {
+    pub(super) fn into_parts(self) -> (Option<Vec<PresentedCanvas>>, UIActionWindow, Vec<UiActionEvent>) {
         (self.canvases, self.window, self.actions)
     }
 }
@@ -38,15 +38,15 @@ impl UiPresentationForward {
 /// and calls [`Self::forward`] once a frame, after input has published its
 /// actions and before the other thread reads them.
 #[derive(Debug, Default)]
-pub struct UiPresentationForwarder {
+pub struct UIPresentationForwarder {
     presented: Vec<Entity>,
     cursor: Option<u64>,
     sent: Option<Vec<PresentedCanvas>>,
 }
 
-impl Resource for UiPresentationForwarder {}
+impl Resource for UIPresentationForwarder {}
 
-impl UiPresentationForwarder {
+impl UIPresentationForwarder {
     /// Present `canvas` to the other thread from the next delivery on.
     pub fn present(&mut self, canvas: Entity) {
         if !self.presented.contains(&canvas) {
@@ -67,10 +67,10 @@ impl UiPresentationForwarder {
     /// remounts it; otherwise the facts already sent stand. A stream that moved
     /// on is news even when none of its actions are presented: the proxy's
     /// readers follow the window, and one left behind would read as overrun.
-    pub fn forward(&mut self, world: &World) -> Option<UiPresentationForward> {
+    pub fn forward(&mut self, world: &World) -> Option<UIPresentationForward> {
         let resources = world.resources();
         let canvases = {
-            let store = resources.borrow::<UiDocumentStore>();
+            let store = resources.borrow::<UIDocumentStore>();
             self.canvases(world, store.as_deref())
         };
         let canvases = (self.sent.as_ref() != Some(&canvases)).then(|| {
@@ -80,9 +80,9 @@ impl UiPresentationForwarder {
         let forwarded = self.cursor;
         let (window, actions) = match resources.borrow::<EngineEventQueue>() {
             Some(queue) => self.actions(&queue),
-            None => (UiActionWindow::default(), Vec::new()),
+            None => (UIActionWindow::default(), Vec::new()),
         };
-        (canvases.is_some() || self.cursor != forwarded).then_some(UiPresentationForward {
+        (canvases.is_some() || self.cursor != forwarded).then_some(UIPresentationForward {
             canvases,
             window,
             actions,
@@ -91,7 +91,7 @@ impl UiPresentationForwarder {
 
     /// The facts describing every presented canvas still alive, reusing the
     /// ones already sent for a mount that has not changed.
-    fn canvases(&self, world: &World, store: Option<&UiDocumentStore>) -> Vec<PresentedCanvas> {
+    fn canvases(&self, world: &World, store: Option<&UIDocumentStore>) -> Vec<PresentedCanvas> {
         let sent = self.sent.as_deref().unwrap_or_default();
         self.presented
             .iter()
@@ -120,7 +120,7 @@ impl UiPresentationForwarder {
 
     /// The presented canvases' actions since the last delivery, each owning
     /// its bytes, and the window `stream` holds now.
-    fn actions(&mut self, queue: &EngineEventQueue) -> (UiActionWindow, Vec<UiActionEvent>) {
+    fn actions(&mut self, queue: &EngineEventQueue) -> (UIActionWindow, Vec<UiActionEvent>) {
         let window = queue.ui_action_window();
         let from = match self.cursor {
             Some(cursor) if cursor < window.oldest => {

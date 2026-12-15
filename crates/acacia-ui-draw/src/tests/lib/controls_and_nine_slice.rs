@@ -131,7 +131,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 160, 160);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let quad_count: u32 = list
         .batches
         .iter()

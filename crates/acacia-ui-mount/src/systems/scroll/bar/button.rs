@@ -5,7 +5,7 @@
 //! triangle is drawn as the hull of three circles: one at each corner of its
 //! base (`border-radius`) and one at its tip (`-acacia-scrollbar-glyph-radius`).
 
-use acacia_ui_paint::UiPathVertex;
+use acacia_ui_paint::UIPathVertex;
 use acacia_ui_style::{ComputedStyle, Display, PseudoElement, PseudoState, Visibility};
 
 use super::motion::{Icon, IconTransitions, part_motion};
@@ -230,7 +230,7 @@ fn rounded_triangle(circles: [([f32; 2], f32); 3], color: [f32; 4], push: &mut i
     }
     let sign = cross.signum();
     let mut vertex = |position: [f32; 2], center: [f32; 2], radius: f32| {
-        push(BarPaint::Path(UiPathVertex {
+        push(BarPaint::Path(UIPathVertex {
             position,
             center,
             color,

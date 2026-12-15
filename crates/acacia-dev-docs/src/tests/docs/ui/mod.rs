@@ -138,7 +138,7 @@ fn only_a_tag_that_mounts_lists_bindings() {
         elements.partition(|entry| entry.content.docs.contains("# Bindings"));
     assert!(!with.is_empty() && !without.is_empty());
     for entry in with {
-        assert_eq!(authored_element_role(&entry.name), UiAuthoredElementRole::Mounted);
+        assert_eq!(authored_element_role(&entry.name), UIAuthoredElementRole::Mounted);
     }
 }
 
@@ -212,8 +212,8 @@ fn a_shorthand_and_its_longhands_link_both_ways() {
 
 #[test]
 fn damage_reads_as_words() {
-    assert_eq!(damage_text(UiDamage::NONE), "nothing");
-    assert_eq!(damage_text(UiDamage::LAYOUT | UiDamage::PAINT), "layout, paint");
+    assert_eq!(damage_text(UIDamage::NONE), "nothing");
+    assert_eq!(damage_text(UIDamage::LAYOUT | UIDamage::PAINT), "layout, paint");
 }
 
 #[test]

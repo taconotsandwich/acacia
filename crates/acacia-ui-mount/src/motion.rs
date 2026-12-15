@@ -7,10 +7,10 @@ mod targets;
 use acacia_ecs::World;
 use acacia_ui_api::motion::UiPropertyPort;
 
-pub use backend::MountUiPropertyBackend;
+pub use backend::MountUIPropertyBackend;
 
 /// Global property backend registered on worlds driving UI motion.
-pub static UI_PROPERTY_BACKEND: MountUiPropertyBackend = MountUiPropertyBackend;
+pub static UI_PROPERTY_BACKEND: MountUIPropertyBackend = MountUIPropertyBackend;
 
 /// Register [`UI_PROPERTY_BACKEND`] as the world's [`UiPropertyPort`] if absent.
 pub fn ensure_property_port(world: &mut World) {

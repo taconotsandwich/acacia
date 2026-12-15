@@ -1,4 +1,4 @@
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
+use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::sync::Arc;
 
 use acacia_core::Resource;
@@ -110,7 +110,7 @@ impl Profiler {
         document: UiDocumentInstanceId,
         data: &EditorProfiler,
         view: &acacia_editor::presentation::ProfilerView,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let frame_data = data.frame.as_deref();
         let enabled = frame_data.is_some_and(|frame| frame.enabled);
@@ -165,7 +165,7 @@ impl Profiler {
             "profiler-frames",
             bars.iter()
                 .map(|bar| {
-                    UiCollectionRow::new(bar.frame.to_string())
+                    UICollectionRow::new(bar.frame.to_string())
                         .text(
                             "class",
                             if bar.selected {
@@ -188,7 +188,7 @@ impl Profiler {
             phases
                 .iter()
                 .map(|row| {
-                    UiCollectionRow::new(&row.name)
+                    UICollectionRow::new(&row.name)
                         .text("name", &row.name)
                         .text("duration", &row.ms_text)
                         .number("width-pct", f64::from(100.0 * row.frac))
@@ -204,7 +204,7 @@ impl Profiler {
                 .into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", row.name)
                         .text("scope", row.phase)
                         .text("duration", row.ms_text)
@@ -221,7 +221,7 @@ impl Profiler {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("duration", &row.ms_text)
                         .number(
@@ -247,7 +247,7 @@ impl Profiler {
             gpu.into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", row.name)
                         .text("duration", row.ms_text)
                 })
@@ -263,7 +263,7 @@ impl Profiler {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("value", &row.value_text)
                 })
@@ -279,7 +279,7 @@ impl Profiler {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("value", &row.value_text)
                 })

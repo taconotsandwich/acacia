@@ -1,6 +1,6 @@
 mod select_options {
     use super::*;
-    use acacia_ui_mount::{presentation_selected_index, presentation_selected_key, set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UiBindingValue, UiSelectionKey};
+    use acacia_ui_mount::{presentation_selected_index, presentation_selected_key, set_presentation_binding, set_presentation_selected_index, set_presentation_selected_key, UIBindingValue, UISelectionKey};
     use acacia_ui_api::{UiBindingId, UiCommandError};
 
     const PAGE: &str = r#"<html><head><style>
@@ -12,7 +12,7 @@ option:active { background-color: red; }
 </style></head><body><select id="pick" acacia-bind-selected-key="pick"><option id="a" value="a">Alpha</option><option id="b" value="b" disabled>Beta</option><option id="c" value="c">Charlie</option></select><button id="after"></button></body></html>"#;
 
     fn selection(world: &World, canvas: acacia_core::Entity) -> acacia_ui_mount::MountedSelection {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         state
             .selection_at(state.find_authored_node("pick").unwrap())
@@ -20,7 +20,7 @@ option:active { background-color: red; }
     }
 
     fn opened(world: &World, canvas: acacia_core::Entity) -> bool {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         state.popups.is_open(
             controls::select::popup(state.view(), state.find_authored_node("pick").unwrap())
@@ -40,7 +40,7 @@ option:active { background-color: red; }
         let (mut world, canvas) = navigation_world(PAGE);
         assert_eq!(
             selection(&world, canvas).keys,
-            vec![UiSelectionKey::Text("a".into())]
+            vec![UISelectionKey::Text("a".into())]
         );
         tab_key(&mut world);
         hold_keys(&mut world, &["ArrowDown"]);
@@ -146,7 +146,7 @@ option:active { background-color: red; }
     pub(super) fn select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys(
     ) {
         let (mut world, canvas) = navigation_world(PAGE);
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let pick = state.element_handle("pick").unwrap();
         assert_eq!(
@@ -155,13 +155,13 @@ option:active { background-color: red; }
         );
         assert_eq!(
             presentation_selected_key(state, pick),
-            Ok(Some(UiSelectionKey::Text("c".into())))
+            Ok(Some(UISelectionKey::Text("c".into())))
         );
         assert_eq!(
             set_presentation_selected_key(
                 state,
                 pick,
-                Some(UiSelectionKey::Text("missing".into()))
+                Some(UISelectionKey::Text("missing".into()))
             ),
             Err(UiCommandError::WrongValueKind)
         );
@@ -170,7 +170,7 @@ option:active { background-color: red; }
             set_presentation_binding(
                 state,
                 UiBindingId::from_name("pick"),
-                UiBindingValue::CollectionKey(UiSelectionKey::Text("a".into()))
+                UIBindingValue::CollectionKey(UISelectionKey::Text("a".into()))
             ),
             Ok(true)
         );
@@ -179,7 +179,7 @@ option:active { background-color: red; }
             set_presentation_binding(
                 state,
                 UiBindingId::from_name("pick"),
-                UiBindingValue::CollectionKey(UiSelectionKey::Text("missing".into()))
+                UIBindingValue::CollectionKey(UISelectionKey::Text("missing".into()))
             ),
             Err(UiCommandError::WrongValueKind)
         );
@@ -200,23 +200,23 @@ option:active { background-color: red; }
         assert_eq!(selection(&world, canvas).keys.len(), 2);
         assert!(opened(&world, canvas));
         ui_semantics_system(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let pick = state
             .semantics()
             .get(state.element_handle("pick").unwrap())
             .unwrap();
-        assert_eq!(pick.role, acacia_ui_mount::UiSemanticRole::ComboBox);
+        assert_eq!(pick.role, acacia_ui_mount::UISemanticRole::ComboBox);
         assert_eq!(pick.state.expanded, Some(true));
         assert_eq!(
             pick.value,
-            acacia_ui_mount::UiSemanticValue::Text("Alpha, Charlie".into())
+            acacia_ui_mount::UISemanticValue::Text("Alpha, Charlie".into())
         );
         let option = state
             .semantics()
             .get(state.element_handle("c").unwrap())
             .unwrap();
-        assert_eq!(option.role, acacia_ui_mount::UiSemanticRole::Option);
+        assert_eq!(option.role, acacia_ui_mount::UISemanticRole::Option);
         assert!(option.state.selected);
         assert!(option.actions.invoke);
     }
@@ -226,7 +226,7 @@ option:active { background-color: red; }
         let (mut world, canvas) = navigation_world(PAGE);
         let select = node_index(&world, canvas, "#pick");
         {
-            let store = world.resource::<UiDocumentStore>();
+            let store = world.resource::<UIDocumentStore>();
             assert_eq!(
                 store
                     .get(canvas)
@@ -243,13 +243,13 @@ option:active { background-color: red; }
         click_on(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0]);
         assert!(!opened(&world, canvas));
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let handle = state.element_handle("pick").unwrap();
             set_presentation_selected_index(state, handle, Some(2)).unwrap();
         }
         settle_documents(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         assert_eq!(
             store
                 .get(canvas)
@@ -275,7 +275,7 @@ option:active { background-color: red; }
         tap_key(&mut world, &[], "Space");
         assert_eq!(
             selection(&world, canvas).keys,
-            vec![UiSelectionKey::Text("a".into())]
+            vec![UISelectionKey::Text("a".into())]
         );
         tap_key(&mut world, &[], "ArrowDown");
         tap_key(&mut world, &[], "Space");
@@ -293,7 +293,7 @@ option:active { background-color: red; }
         layout_popups(&mut world);
         tap_key(&mut world, &[], "End");
         {
-            let store = world.resource::<UiDocumentStore>();
+            let store = world.resource::<UIDocumentStore>();
             let state = store.get(canvas).unwrap();
             let pick = state.element_handle("pick").unwrap();
             let option = state.element_handle("c").unwrap();
@@ -304,7 +304,7 @@ option:active { background-color: red; }
         }
         tap_key(&mut world, &[], "Escape");
         layout_popups(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let semantics = state.derive_semantics();
         assert_eq!(

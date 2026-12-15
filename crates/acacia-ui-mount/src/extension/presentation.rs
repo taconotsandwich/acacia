@@ -1,16 +1,16 @@
-use acacia_ui_paint::UiImageSource;
+use acacia_ui_paint::UIImageSource;
 use acacia_ui_style::{Display, Visibility};
 
-use super::{UiExtensionElement, UiExtensionElements, UiExtensionRefusal};
+use super::{UIExtensionElement, UIExtensionElements, UIExtensionRefusal};
 
-impl UiExtensionElements<'_> {
+impl UIExtensionElements<'_> {
     /// Select placement for package-provided content. `None` uses the
     /// element's object-fit and object-position styles.
     pub fn set_image_placement(
         &mut self,
-        element: UiExtensionElement,
-        placement: Option<acacia_ui_paint::UiImagePlacement>,
-    ) -> Result<bool, UiExtensionRefusal> {
+        element: UIExtensionElement,
+        placement: Option<acacia_ui_paint::UIImagePlacement>,
+    ) -> Result<bool, UIExtensionRefusal> {
         let instance = self.instance_mut(element)?;
         let mut live = instance.resolve_live_node_mut(element.element)?;
         if live.state().image_placement == placement {
@@ -22,7 +22,7 @@ impl UiExtensionElements<'_> {
     }
 
     /// The authored identity, resolved through the current mount's handle.
-    pub fn authored_id(&self, element: UiExtensionElement) -> Result<Option<&str>, UiExtensionRefusal> {
+    pub fn authored_id(&self, element: UIExtensionElement) -> Result<Option<&str>, UIExtensionRefusal> {
         let instance = self.instance(element)?;
         let node = instance.resolve(element.element)?;
         let authored = &instance.dom().nodes[node as usize];
@@ -44,15 +44,15 @@ impl UiExtensionElements<'_> {
     /// paint path; changing it does not write CSS or alter the document.
     pub fn set_catalog_image(
         &mut self,
-        element: UiExtensionElement,
+        element: UIExtensionElement,
         key: Option<&str>,
-    ) -> Result<bool, UiExtensionRefusal> {
+    ) -> Result<bool, UIExtensionRefusal> {
         let old = self.dynamic_image(element)?;
         let instance = self.instance_mut(element)?;
         let mut live = instance.resolve_live_node_mut(element.element)?;
         let mut changed = live.set_image_source(
             key.filter(|key| !key.is_empty())
-                .map(|key| UiImageSource::Asset(key.to_owned())),
+                .map(|key| UIImageSource::Asset(key.to_owned())),
         );
         if live.state_mut().image_placement.take().is_some() {
             live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
@@ -68,22 +68,22 @@ impl UiExtensionElements<'_> {
     /// is visible, so a newly mounted source can prepare its first frame.
     pub fn picture_is_visible(
         &self,
-        element: UiExtensionElement,
+        element: UIExtensionElement,
         windows: Option<&acacia_window::Windows>,
-    ) -> Result<bool, UiExtensionRefusal> {
+    ) -> Result<bool, UIExtensionRefusal> {
         let instance = self.instance(element)?;
         Ok(instance.picture_is_visible(element.element, windows)?)
     }
 }
 
-impl crate::mounted::MountedUiInstance {
+impl crate::mounted::MountedUIInstance {
     /// Computed object-fit and object-position for a live element. Packages
     /// can combine these with their source's display geometry without reading
     /// or changing the authored document.
     pub fn image_style(
         &self,
         element: acacia_ui_api::UiElementId,
-    ) -> Result<acacia_ui_paint::UiObjectImageLayout, crate::mounted::UiHandleRefusal> {
+    ) -> Result<acacia_ui_paint::UIObjectImageLayout, crate::mounted::UIHandleRefusal> {
         let node = self.resolve(element)?;
         Ok(crate::systems::geometry::image_values::ui_object_image_layout(
             self.style(node),
@@ -96,7 +96,7 @@ impl crate::mounted::MountedUiInstance {
         &self,
         element: acacia_ui_api::UiElementId,
         windows: Option<&acacia_window::Windows>,
-    ) -> Result<bool, crate::mounted::UiHandleRefusal> {
+    ) -> Result<bool, crate::mounted::UIHandleRefusal> {
         let node = self.resolve(element)?;
         if windows.is_some_and(|windows| windows.get(self.target_window).is_some_and(|window| window.minimized)) {
             return Ok(false);
@@ -105,7 +105,7 @@ impl crate::mounted::MountedUiInstance {
     }
 }
 
-fn element_is_drawn(instance: &crate::mounted::MountedUiInstance, node: u32) -> bool {
+fn element_is_drawn(instance: &crate::mounted::MountedUIInstance, node: u32) -> bool {
     let view = instance.view();
     if view.style(node).visibility != Visibility::Visible || view.style(node).opacity <= 0.0 {
         return false;

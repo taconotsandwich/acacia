@@ -1,6 +1,6 @@
 use super::*;
 // ---------------------------------------------------------------------------
-// UiCanvasMount: a canvas drawn inside another canvas at one of its elements
+// UICanvasMount: a canvas drawn inside another canvas at one of its elements
 // ---------------------------------------------------------------------------
 
 /// The mount of a canvas drawn on its own window.
@@ -24,7 +24,7 @@ pub extern "C" fn acacia_ui_canvas_mount_get(entity: FfiEntity, out_data: Out<'_
                 return status;
             }
             let mount = world
-                .get_component::<acacia_ui_mount::UiCanvasMount>(e)
+                .get_component::<acacia_ui_mount::UICanvasMount>(e)
                 .map_or(UNMOUNTED, |mount| FfiUiCanvasMount {
                     host: FfiEntity::from(mount.host).0,
                     element_slot: mount.element.slot,
@@ -62,7 +62,7 @@ pub extern "C" fn acacia_ui_canvas_mount_set(entity: FfiEntity, data: In<'_, Ffi
                 return status;
             }
             let ffi = data;
-            let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui_mount::UiCanvasMount {
+            let mount = bits_to_optional_entity(ffi.host).map(|host| acacia_ui_mount::UICanvasMount {
                 host,
                 element: acacia_ui_api::UiElementId::new(ffi.element_slot, ffi.element_generation),
             });

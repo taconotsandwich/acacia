@@ -34,60 +34,60 @@ pub enum WindowTestAction {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(tag = "scope", rename_all = "snake_case")]
-pub enum UiTestCanvas {
+pub enum UITestCanvas {
     Fixture { canvas: String },
     Window { window: TestWindow },
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
-pub enum UiTestKey {
+pub enum UITestKey {
     Text(String),
     Integer(i64),
 }
 
-impl From<&str> for UiTestKey {
+impl From<&str> for UITestKey {
     fn from(key: &str) -> Self {
         Self::Text(key.into())
     }
 }
-impl From<String> for UiTestKey {
+impl From<String> for UITestKey {
     fn from(key: String) -> Self {
         Self::Text(key)
     }
 }
-impl From<i64> for UiTestKey {
+impl From<i64> for UITestKey {
     fn from(key: i64) -> Self {
         Self::Integer(key)
     }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
-pub struct UiTestItem {
-    pub key: UiTestKey,
+pub struct UITestItem {
+    pub key: UITestKey,
     pub element: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
-pub struct UiTestTarget {
+pub struct UITestTarget {
     #[serde(flatten)]
-    pub canvas: UiTestCanvas,
+    pub canvas: UITestCanvas,
     pub element: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub item: Option<UiTestItem>,
+    pub item: Option<UITestItem>,
 }
 
-impl UiTestTarget {
+impl UITestTarget {
     pub fn fixture(canvas: impl Into<String>, element: impl Into<String>) -> Self {
         Self {
-            canvas: UiTestCanvas::Fixture { canvas: canvas.into() },
+            canvas: UITestCanvas::Fixture { canvas: canvas.into() },
             element: element.into(),
             item: None,
         }
     }
     pub fn window(window: impl Into<TestWindow>, element: impl Into<String>) -> Self {
         Self {
-            canvas: UiTestCanvas::Window { window: window.into() },
+            canvas: UITestCanvas::Window { window: window.into() },
             element: element.into(),
             item: None,
         }

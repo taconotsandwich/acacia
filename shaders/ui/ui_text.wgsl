@@ -2,7 +2,7 @@
 
 #import "ui_common.wgsl"
 
-struct UiTextInstance {
+struct UITextInstance {
     position: vec2<f32>,
     size: vec2<f32>,
     uv_min: vec2<f32>,
@@ -13,7 +13,7 @@ struct UiTextInstance {
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
-@group(0) @binding(1) var<storage, read> instances: array<UiTextInstance>;
+@group(0) @binding(1) var<storage, read> instances: array<UITextInstance>;
 @group(1) @binding(0) var glyph_atlas: texture_2d<f32>;
 @group(1) @binding(1) var atlas_sampler: sampler;
 

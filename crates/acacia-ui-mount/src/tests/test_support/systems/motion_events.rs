@@ -2,7 +2,7 @@
 //! `UiPropertyBackend::publish_motion_events` suppression/delivery contracts.
 
 use super::*;
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 use acacia_core::Entity;
 use acacia_ui_api::motion::{UiPropertyBackend, UiPropertyPort};
 use acacia_ui_api::{UiActionId, UiEventKey};
@@ -28,9 +28,9 @@ pub fn moving(outer: &str, inner: &str) -> (World, Entity, [u32; 3]) {
     (world, entity, nodes)
 }
 
-pub fn state(world: &mut World, entity: Entity) -> &mut MountedUiInstance {
+pub fn state(world: &mut World, entity: Entity) -> &mut MountedUIInstance {
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
 }
@@ -196,7 +196,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     );
     let mut world = World::new();
     let entity = world.spawn();
-    let mut store = UiDocumentStore::new();
+    let mut store = UIDocumentStore::new();
     store.insert(entity, build_test_state(&doc, None));
     world.insert_resource(store);
     world.insert_resource(UiMotionPort::new(&HOST));

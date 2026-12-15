@@ -39,7 +39,7 @@ fn ui_paint_preserves_image_then_child_text_order() {
     let state = build_canvas_state_from_doc(
         &doc,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -65,17 +65,17 @@ fn ui_paint_preserves_image_then_child_text_order() {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
 
     ui_frame_context_system(&mut world);
@@ -84,7 +84,7 @@ fn ui_paint_preserves_image_then_child_text_order() {
     ui_text_shaping_system(&mut world);
     ui_paint_system(&mut world);
 
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let image_batch = draw_list
         .batches
         .iter()

@@ -3,13 +3,13 @@ use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetEvent, Handle};
 use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
-use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
+use acacia_ui_paint::batch::{BatchKind, UIBatch, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
 use acacia_ui_paint::clip::{ClipId, ClipShape};
-use acacia_ui_paint::{UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
+use acacia_ui_paint::{UIColorMatrix, UIDrawList, UIEffect, UILayerId, UIRectInstance};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-use {acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UiDocumentStore};
+use {acacia_ui_core::CompiledUIDocument, acacia_ui_mount::UIDocumentStore};
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -33,7 +33,7 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                     effects.push(Vec::new());
                 }
                 if isolated {
-                    effects.push(vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]);
+                    effects.push(vec![UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5))]);
                 }
                 let mut list = scene(&effects);
                 let viewport = list.clips.push_shape(
@@ -55,10 +55,10 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                     list.layers.set_boundary_clip(layer, clip);
                 }
                 let pixels = render_configured(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode, |world| {
-                    if let Some(entries) = world.get_resource_mut::<UiOverlayDrawList>() {
+                    if let Some(entries) = world.get_resource_mut::<UIOverlayDrawList>() {
                         entries.entries[0].layout_size = layout_size;
                     }
-                    if let Some(entries) = world.get_resource_mut::<UiScreenCameraDrawList>() {
+                    if let Some(entries) = world.get_resource_mut::<UIScreenCameraDrawList>() {
                         entries.entries[0].layout_size = layout_size;
                     }
                 });
@@ -79,11 +79,11 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
 /// A red square with its edges between two layout pixels, in as many
 /// layers as `effects` names, each one bounded a little wider than the
 /// square so the square's edges fall inside the surface rather than on it.
-fn half_pixel_square(effects: &[Vec<UiEffect>]) -> UiDrawList {
-    let mut list = UiDrawList::new();
+fn half_pixel_square(effects: &[Vec<UIEffect>]) -> UIDrawList {
+    let mut list = UIDrawList::new();
     list.rect_instances
-        .push(UiRectInstance::solid([8.5, 8.5], [11.0, 11.0], [1.0, 0.0, 0.0, 1.0]));
-    list.batches.push(UiBatch {
+        .push(UIRectInstance::solid([8.5, 8.5], [11.0, 11.0], [1.0, 0.0, 0.0, 1.0]));
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
         instance_count: 1,
@@ -93,7 +93,7 @@ fn half_pixel_square(effects: &[Vec<UiEffect>]) -> UiDrawList {
         transform: None,
         view_slot: 0,
     });
-    let mut parent = UiLayerId::ROOT;
+    let mut parent = UILayerId::ROOT;
     let mut layers = Vec::new();
     for effect in effects {
         let layer = list.layers.open(parent, 0, 0.0);
@@ -101,7 +101,7 @@ fn half_pixel_square(effects: &[Vec<UiEffect>]) -> UiDrawList {
         layers.push(layer);
         parent = layer;
     }
-    if parent != UiLayerId::ROOT {
+    if parent != UILayerId::ROOT {
         list.layers.grow(parent, [8.0, 8.0, 12.0, 12.0]);
     }
     for layer in layers.into_iter().rev() {
@@ -112,7 +112,7 @@ fn half_pixel_square(effects: &[Vec<UiEffect>]) -> UiDrawList {
 
 /// The square on a window at twice the scale: SIZE pixels across, laid out
 /// at half as many layout pixels.
-fn render_at_twice_the_scale(gpu: &GpuDevice, list: UiDrawList, mode: CanvasMode) -> Vec<u8> {
+fn render_at_twice_the_scale(gpu: &GpuDevice, list: UIDrawList, mode: CanvasMode) -> Vec<u8> {
     let layout_size = [SIZE as f32 / 2.0; 2];
     render_configured(gpu, list, TextureFormat::Rgba8Unorm, mode, |world| {
         world.insert_resource(WindowState {
@@ -121,10 +121,10 @@ fn render_at_twice_the_scale(gpu: &GpuDevice, list: UiDrawList, mode: CanvasMode
             scale_factor: 2.0,
             ..Default::default()
         });
-        if let Some(entries) = world.get_resource_mut::<UiOverlayDrawList>() {
+        if let Some(entries) = world.get_resource_mut::<UIOverlayDrawList>() {
             entries.entries[0].layout_size = layout_size;
         }
-        if let Some(entries) = world.get_resource_mut::<UiScreenCameraDrawList>() {
+        if let Some(entries) = world.get_resource_mut::<UIScreenCameraDrawList>() {
             entries.entries[0].layout_size = layout_size;
         }
     })
@@ -185,7 +185,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         &manifest,
     )
     .unwrap();
-    let document = Handle::<CompiledUiDocument>::new(acacia_core::AssetId::new());
+    let document = Handle::<CompiledUIDocument>::new(acacia_core::AssetId::new());
     assert!(document.set_loading());
     assert!(document.set_loaded(compiled));
     let mut world = World::new();
@@ -198,14 +198,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         pixels_per_inch,
         ..Default::default()
     });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -234,8 +234,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
     ui_paint_system(&mut world);
-    let list = world.remove_resource::<UiDrawList>().unwrap();
-    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
+    let list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
     render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
         world.insert_resource(entries)
     })

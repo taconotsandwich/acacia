@@ -4,7 +4,7 @@ pub(crate) mod fixtures;
 mod native;
 use acacia_app::{App, ControlledClock, Time};
 use acacia_ecs::FixedTimestep;
-use acacia_test::{TestCommand, TestFailure, TestPresentation, UiTestAction};
+use acacia_test::{TestCommand, TestFailure, TestPresentation, UITestAction};
 #[cfg(feature = "player")]
 pub(crate) use native::append_driver;
 #[cfg(feature = "native")]
@@ -199,8 +199,8 @@ impl Host for ApplicationHost {
     fn execute_ui(
         &mut self,
         aliases: &BTreeMap<String, NodeRef>,
-        target: &acacia_test::UiTestTarget,
-        action: UiTestAction,
+        target: &acacia_test::UITestTarget,
+        action: UITestAction,
     ) -> Result<(), TestFailure> {
         #[cfg(feature = "ui")]
         {

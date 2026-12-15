@@ -175,7 +175,7 @@ fn scroll_offset_and_read_only_control_properties_honor_their_wire_contracts() {
         Err(UiCommandError::WrongValueKind),
         "a scroll distance is in local pixels; a percentage has no reference"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let scrolled = state.resolve(view).expect("the handle is live");
     assert_eq!(
@@ -243,7 +243,7 @@ fn text_ranges_are_written_through_typed_commands_and_never_read() {
         )]
     });
     assert_eq!(read, vec![Err(UiCommandError::PropertyNotReadable)]);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let node = state.resolve(field).unwrap();
     assert_eq!(
@@ -500,7 +500,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
     world.insert_resource(server);
     let card = element(&world, canvas, "card");
     let read_prop = |world: &World, name: &str| {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let node = state.resolve(card).unwrap();
         state.material_property_in_world(node, world, name)

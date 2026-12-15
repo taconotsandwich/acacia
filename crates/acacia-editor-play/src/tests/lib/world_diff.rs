@@ -5,7 +5,7 @@ use acacia_binary::{Table, Value};
 use acacia_node::{COMPONENT_METADATA_TABLE, NodeData};
 use uuid::Uuid;
 
-use crate::{PlayUiCanvasSnapshot, PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView};
+use crate::{PlayUICanvasSnapshot, PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView};
 
 const HEALTH: &str = "Game.Health";
 
@@ -215,11 +215,11 @@ fn the_whole_world_names_the_next_revision() {
 
 #[test]
 fn ui_canvases_travel_and_update_the_mirror_when_requested() {
-    let first = PlayUiCanvasSnapshot {
+    let first = PlayUICanvasSnapshot {
         node_id: Uuid::from_u128(10),
         presentation: vec![1, 2, 3],
     };
-    let second = PlayUiCanvasSnapshot {
+    let second = PlayUICanvasSnapshot {
         node_id: Uuid::from_u128(10),
         presentation: vec![4, 5, 6],
     };

@@ -5,7 +5,7 @@
 //! session thread, presenting into the shell's world on the main thread --
 //! still speaks the one presentation surface every caller speaks: the same
 //! command batches, the same handles, the same action reads. What it reaches
-//! instead of the world is a [`UiPresentationProxy`] bound to its thread.
+//! instead of the world is a [`UIPresentationProxy`] bound to its thread.
 //!
 //! The proxy answers only what it can answer without the world, and is
 //! explicit about the rest:
@@ -17,10 +17,10 @@
 //!   reported there.
 //! - Finding a canvas's document instance and an authored element is answered
 //!   from the facts the owning thread forwarded with
-//!   [`UiPresentationForwarder`]; resolving a custom state needs no mount.
+//!   [`UIPresentationForwarder`]; resolving a custom state needs no mount.
 //! - Every other read -- text, rectangles, bindings, collection records -- is
 //!   the live presentation, which only the owning world holds. A batch that
-//!   reads one is refused whole with [`UiProxyError::NeedsWorld`], so nothing
+//!   reads one is refused whole with [`UIProxyError::NeedsWorld`], so nothing
 //!   in it is recorded and the caller is never answered with a guess.
 //!
 //! Actions travel the other way. The owning thread forwards every action its
@@ -50,19 +50,19 @@ use acacia_ui_api::{
     UiPresentationCommandKind,
 };
 
-pub use forward::{UiPresentationForward, UiPresentationForwarder};
+pub use forward::{UIPresentationForward, UIPresentationForwarder};
 
 use super::action::UiActionEvent;
-use super::arena::UiMessageArena;
+use super::arena::UIMessageArena;
 use super::value::arena_text;
-use acacia_ui_mount::action_events::{UiActionWindow, action_batch, encode_ui_event_for_engine_arena};
+use acacia_ui_mount::action_events::{UIActionWindow, action_batch, encode_ui_event_for_engine_arena};
 
 /// The presentation surface of canvases whose world runs on another thread.
 ///
 /// Cheap to clone; every clone is the same proxy. It is confined to the thread
 /// that made it, which is the thread that binds it.
 #[derive(Clone, Default)]
-pub struct UiPresentationProxy(Rc<RefCell<Proxy>>);
+pub struct UIPresentationProxy(Rc<RefCell<Proxy>>);
 
 #[derive(Default)]
 struct Proxy {
@@ -89,7 +89,7 @@ struct PresentedDocument {
 
 /// Why a proxy did not answer a batch.
 #[derive(Debug, Clone, PartialEq)]
-pub enum UiProxyError {
+pub enum UIProxyError {
     /// The batch does not decode.
     Decode(AbiDecodeError),
     /// The batch reads the live presentation, which only the thread holding
@@ -97,7 +97,7 @@ pub enum UiProxyError {
     NeedsWorld(UiPresentationCommandKind),
 }
 
-impl fmt::Display for UiProxyError {
+impl fmt::Display for UIProxyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Decode(error) => write!(formatter, "invalid UI command message: {error}"),
@@ -110,7 +110,7 @@ impl fmt::Display for UiProxyError {
     }
 }
 
-impl std::error::Error for UiProxyError {
+impl std::error::Error for UIProxyError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Decode(error) => Some(error),
@@ -119,24 +119,24 @@ impl std::error::Error for UiProxyError {
     }
 }
 
-impl From<AbiDecodeError> for UiProxyError {
+impl From<AbiDecodeError> for UIProxyError {
     fn from(error: AbiDecodeError) -> Self {
         Self::Decode(error)
     }
 }
 
 thread_local! {
-    static BOUND: RefCell<Option<UiPresentationProxy>> = const { RefCell::new(None) };
+    static BOUND: RefCell<Option<UIPresentationProxy>> = const { RefCell::new(None) };
 }
 
 /// Keeps a proxy bound to the current thread; dropping it restores whatever
 /// was bound before.
-pub struct UiPresentationProxyBinding {
-    previous_proxy: Option<UiPresentationProxy>,
+pub struct UIPresentationProxyBinding {
+    previous_proxy: Option<UIPresentationProxy>,
     previous_event_reader: Option<ThreadEventProxyReader>,
 }
 
-impl Drop for UiPresentationProxyBinding {
+impl Drop for UIPresentationProxyBinding {
     fn drop(&mut self) {
         let previous = self.previous_proxy.take();
         BOUND.with(|bound| *bound.borrow_mut() = previous);
@@ -149,7 +149,7 @@ fn read_bound_proxy_events(
     out_events: &mut [MaybeUninit<FfiEngineEvent>],
     out_arena: &mut [MaybeUninit<u8>],
 ) -> Option<FfiEngineEventBatchInfo> {
-    UiPresentationProxy::bound().map(|proxy| {
+    UIPresentationProxy::bound().map(|proxy| {
         proxy
             .0
             .borrow()
@@ -158,13 +158,13 @@ fn read_bound_proxy_events(
     })
 }
 
-impl UiPresentationProxy {
+impl UIPresentationProxy {
     /// Have the presentation surface reach this proxy from the current thread
     /// for as long as the binding lives, wherever no world is entered.
-    pub fn bind(&self) -> UiPresentationProxyBinding {
+    pub fn bind(&self) -> UIPresentationProxyBinding {
         let previous_proxy = BOUND.with(|bound| bound.replace(Some(self.clone())));
         let previous_event_reader = set_thread_event_proxy(Some(read_bound_proxy_events));
-        UiPresentationProxyBinding {
+        UIPresentationProxyBinding {
             previous_proxy,
             previous_event_reader,
         }
@@ -186,7 +186,7 @@ impl UiPresentationProxy {
 
     /// Answer one canonical command batch with a `DirectResult` message, the
     /// way executing it against the world would, or say why it cannot.
-    pub fn execute(&self, input: &[u8]) -> Result<Vec<u8>, UiProxyError> {
+    pub fn execute(&self, input: &[u8]) -> Result<Vec<u8>, UIProxyError> {
         let message = UiMessage::parse(input)?;
         let commands = message.presentation_commands()?;
         let mut proxy = self.0.borrow_mut();
@@ -205,7 +205,7 @@ impl UiPresentationProxy {
                         writes = true;
                         Ok(UiCommandResultValue::none())
                     }
-                    Reach::Live => return Err(UiProxyError::NeedsWorld(data.kind())),
+                    Reach::Live => return Err(UIProxyError::NeedsWorld(data.kind())),
                 },
                 Err(_) => Err(UiCommandError::WrongValueKind),
             };
@@ -217,7 +217,7 @@ impl UiPresentationProxy {
         if writes {
             proxy.recorded.push(input.to_vec());
         }
-        Ok(super::direct::direct_result(results, &UiMessageArena::new())?)
+        Ok(super::direct::direct_result(results, &UIMessageArena::new())?)
     }
 
     /// Read the forwarded actions of `canvas` from `cursor` as one
@@ -233,7 +233,7 @@ impl UiPresentationProxy {
     }
 
     /// Take in what the owning thread forwarded.
-    pub fn receive(&self, forward: UiPresentationForward) {
+    pub fn receive(&self, forward: UIPresentationForward) {
         let mut proxy = self.0.borrow_mut();
         let (canvases, window, actions) = forward.into_parts();
         if let Some(canvases) = canvases {
@@ -326,7 +326,7 @@ enum Reach {
 /// stream retains them.
 #[derive(Default)]
 struct ForwardedActions {
-    window: UiActionWindow,
+    window: UIActionWindow,
     events: VecDeque<UiActionEvent>,
 }
 
@@ -334,7 +334,7 @@ impl ForwardedActions {
     /// Take in one forward: its actions, and the window the owning stream
     /// held when it was made. Whatever that stream no longer serves, this does
     /// not serve either.
-    fn receive(&mut self, window: UiActionWindow, actions: Vec<UiActionEvent>) {
+    fn receive(&mut self, window: UIActionWindow, actions: Vec<UiActionEvent>) {
         self.events.extend(actions);
         self.window.next = self.window.next.max(window.next);
         if window.oldest > self.window.oldest {

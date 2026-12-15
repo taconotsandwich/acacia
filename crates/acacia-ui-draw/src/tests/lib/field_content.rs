@@ -8,7 +8,7 @@ fn field_content_width_wraps_multiline_text_inside_padding() {
     let (mut world, entity) = input_canvas(html, 300, 200);
     let input = node_index(&world, entity, "#f");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let element = state.element_handle("f").unwrap();
         acacia_ui_mount::set_presentation_text(state, element, "one two three four five").unwrap();
@@ -35,7 +35,7 @@ fn field_content_transform_keeps_pointer_and_platform_caret_on_the_painted_text(
     let (mut world, entity) = input_canvas(html, 600, 300);
     let input = node_index(&world, entity, "#f");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let element = state.element_handle("f").unwrap();
         acacia_ui_mount::set_presentation_text(state, element, "abcdef").unwrap();

@@ -24,7 +24,7 @@ fn a_single_selection_holds_one_spelling_at_a_time() {
         Ok(false)
     );
 
-    let key = UiSelectionKey::Text("second".to_owned());
+    let key = UISelectionKey::Text("second".to_owned());
     assert_eq!(
         set_presentation_selected_key(&mut state, menu, Some(key.clone())),
         Ok(true)
@@ -70,7 +70,7 @@ fn a_negative_position_is_refused_rather_than_stored() {
 fn a_multiple_selection_holds_the_keys_it_was_given() {
     let mut state = controls_state();
     let tags = handle(&state, "tags");
-    let keys = [UiSelectionKey::Integer(4), UiSelectionKey::Integer(9)];
+    let keys = [UISelectionKey::Integer(4), UISelectionKey::Integer(9)];
 
     assert_eq!(presentation_selected_keys(&state, tags), Ok(Vec::new()));
     assert_eq!(
@@ -83,7 +83,7 @@ fn a_multiple_selection_holds_the_keys_it_was_given() {
         Ok(false)
     );
 
-    let repeated = [UiSelectionKey::Integer(4), UiSelectionKey::Integer(4)];
+    let repeated = [UISelectionKey::Integer(4), UISelectionKey::Integer(4)];
     assert_eq!(
         set_presentation_selected_keys(&mut state, tags, &repeated),
         Err(UiCommandError::WrongValueKind)
@@ -103,7 +103,7 @@ fn the_declared_mode_decides_which_selection_facets_exist() {
     let menu = handle(&state, "menu");
     let tags = handle(&state, "tags");
     let plain = handle(&state, "plain");
-    let keys = [UiSelectionKey::Integer(1)];
+    let keys = [UISelectionKey::Integer(1)];
 
     assert_eq!(
         presentation_selected_keys(&state, menu),

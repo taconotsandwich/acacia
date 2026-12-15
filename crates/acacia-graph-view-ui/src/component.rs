@@ -2,16 +2,16 @@ use acacia_core::AssetId;
 use acacia_ecs::{Component, ComponentClone, World};
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewer};
 use acacia_loader::Handle;
-use {acacia_ui_api::UiElementId, acacia_ui_core::CompiledUiDocument, acacia_ui_mount::UiCanvas};
+use {acacia_ui_api::UiElementId, acacia_ui_core::CompiledUIDocument, acacia_ui_mount::UiCanvas};
 
 #[derive(Clone)]
-pub struct GraphViewUi {
-    document: Handle<CompiledUiDocument>,
+pub struct GraphViewUI {
+    document: Handle<CompiledUIDocument>,
     pub(crate) identities: Vec<(UiElementId, GraphViewElementId)>,
     interactive: bool,
 }
 
-impl GraphViewUi {
+impl GraphViewUI {
     pub fn new() -> Self {
         let document = Handle::new(AssetId::new());
         let loaded = document.set_loading() && document.set_loaded(crate::projection::document().clone());
@@ -25,7 +25,7 @@ impl GraphViewUi {
     pub fn bind_canvas(&self, canvas: &mut UiCanvas) {
         canvas.document = self.document.clone();
     }
-    pub(crate) fn document(&self) -> &Handle<CompiledUiDocument> {
+    pub(crate) fn document(&self) -> &Handle<CompiledUIDocument> {
         &self.document
     }
     pub fn set_interactive(&mut self, interactive: bool) {
@@ -36,17 +36,17 @@ impl GraphViewUi {
     }
 }
 
-impl Default for GraphViewUi {
+impl Default for GraphViewUI {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Component for GraphViewUi {
+impl Component for GraphViewUI {
     const CLONE: ComponentClone<Self> = ComponentClone::copy();
 
     fn name() -> &'static str {
-        "GraphViewUi"
+        "GraphViewUI"
     }
 }
 
@@ -54,15 +54,15 @@ impl Component for GraphViewUi {
 ///
 /// Authored scenes can use the `GraphViewer` node descriptor installed by the
 /// plugin; this helper is the equivalent direct Rust path.
-pub struct GraphViewUiBundle {
+pub struct GraphViewUIBundle {
     pub graph_view: GraphViewer,
-    pub surface: GraphViewUi,
+    pub surface: GraphViewUI,
     pub canvas: UiCanvas,
 }
 
-impl GraphViewUiBundle {
+impl GraphViewUIBundle {
     pub fn new(asset: Handle<GraphView>, mut canvas: UiCanvas) -> Self {
-        let surface = GraphViewUi::new();
+        let surface = GraphViewUI::new();
         surface.bind_canvas(&mut canvas);
         Self {
             graph_view: GraphViewer::new(asset),

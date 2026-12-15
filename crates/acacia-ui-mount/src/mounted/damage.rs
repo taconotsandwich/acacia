@@ -1,7 +1,7 @@
-use super::MountedUiInstance;
+use super::MountedUIInstance;
 use acacia_ui_layout::DirtyFlags;
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Mark what one change costs, and what it costs the nodes around it.
     ///
     /// A layout change resizes every ancestor's content, and a style change

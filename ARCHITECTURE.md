@@ -112,7 +112,7 @@ domain crates; then the hosts that compose them: `acacia-runtime`,
 | Rule | Held by |
 |---|---|
 | A package's code lives in the crates it lists. No crate is listed by two packages, except those in `ALLOWED_SHARED_CRATES` | The catalog parser in `crates/acacia-engine-packages/src/catalog.rs` |
-| A shared or core crate never names a package. Packages plug into hooks it defines: `APPLICATION_PLUGINS` (`acacia-runtime`), `EditorRegistry` (`acacia-editor-protocol`), `ShaderRegistry` (`acacia-shader-groups`), `UiPackageRegistry` (`acacia-ui-mount`), `InspectionRegistry` (`acacia-inspection`) | acacia-change skill |
+| A shared or core crate never names a package. Packages plug into hooks it defines: `APPLICATION_PLUGINS` (`acacia-runtime`), `EditorRegistry` (`acacia-editor-protocol`), `ShaderRegistry` (`acacia-shader-groups`), `UIPackageRegistry` (`acacia-ui-mount`), `InspectionRegistry` (`acacia-inspection`) | acacia-change skill |
 | A domain crate keeps no `mod ffi`; its C ABI lives in its `-ffi` crate | acacia-change skill |
 | A crate links unconditionally only the packages that own it and their `requires`, and any other package only through an optional dependency | `just packages`: `crate-ownership-closure`, `engine-dependency-model` |
 | Nothing reachable from `acacia-runtime` or `acacia` turns on an `authoring`, `*-authoring` or `editor*` feature of a workspace crate. Runtime projects leave authoring out; tool projects (`kind = "tool"`) host it | `just packages`: `edge-feature-purity` |

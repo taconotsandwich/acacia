@@ -8,7 +8,7 @@ use acacia_ui_style::RangeClass;
 use acacia_ui_text::ClassedRange;
 
 use super::element_of;
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use crate::systems::controls::is_text_input;
 
 /// Put `ranges` on a text field in place of the ones it had, reporting whether
@@ -22,7 +22,7 @@ use crate::systems::controls::is_text_input;
 /// class is read when it is put on, so a rule that changes after that changes
 /// nothing until the ranges are put on again.
 pub fn set_presentation_text_ranges(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
     ranges: &[(Range<usize>, &str)],
 ) -> Result<bool, UiCommandError> {
@@ -51,7 +51,7 @@ pub fn set_presentation_text_ranges(
         });
         reached = source.end;
     }
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     if live.state().text_ranges == classed {
         return Ok(false);
     }

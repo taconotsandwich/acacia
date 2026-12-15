@@ -113,7 +113,7 @@ fn a_vec4_uniform_packs_its_four_components_in_order() {
 #[test]
 fn ui_pass_phase_defaults_depth_write_off() {
     let phase: MaterialPassPhase = serde_json::from_str("\"ui\"").unwrap();
-    assert_eq!(phase, MaterialPassPhase::Ui);
+    assert_eq!(phase, MaterialPassPhase::UI);
     assert!(!phase.default_depth_write());
     assert!(MaterialPassPhase::Opaque.default_depth_write());
 }

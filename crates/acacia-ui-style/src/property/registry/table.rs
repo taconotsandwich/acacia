@@ -13,7 +13,7 @@
 
 use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 
-use super::{UiGrammar, UiPropertyDescriptor, control};
+use super::{UIGrammar, UIPropertyDescriptor, control};
 use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
 use crate::parser::animation::*;

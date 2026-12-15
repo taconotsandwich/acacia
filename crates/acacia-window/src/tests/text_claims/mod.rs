@@ -29,14 +29,14 @@ fn text_input_stays_on_until_the_last_owner_releases_it() {
     let window = PRIMARY_WINDOW_ID;
 
     claim_text_input(&mut world, window, TextInputOwner::Game, at(CHAT));
-    claim_text_input(&mut world, window, TextInputOwner::Ui, at(CARET));
+    claim_text_input(&mut world, window, TextInputOwner::UI, at(CARET));
     assert_eq!(
         world.resource::<WindowState>().ime_candidate_area,
         Some(CARET),
         "a focused field composes at its own caret"
     );
 
-    claim_text_input(&mut world, window, TextInputOwner::Ui, None);
+    claim_text_input(&mut world, window, TextInputOwner::UI, None);
     assert!(
         world.resource::<WindowState>().text_input_enabled,
         "the game still holds text input once the field lets go"
@@ -101,7 +101,7 @@ fn text_input_purpose_follows_highest_active_owner_and_emits_window_command() {
     claim_text_input(
         &mut world,
         window,
-        TextInputOwner::Ui,
+        TextInputOwner::UI,
         Some(TextInputClaim {
             candidate_area: Some(CARET),
             purpose: TextInputPurpose::Email,
@@ -113,7 +113,7 @@ fn text_input_purpose_follows_highest_active_owner_and_emits_window_command() {
     );
 
     // Releasing UI yields purpose cleanly back to Game's Search claim.
-    claim_text_input(&mut world, window, TextInputOwner::Ui, None);
+    claim_text_input(&mut world, window, TextInputOwner::UI, None);
     assert_eq!(
         world.resource::<WindowState>().text_input_purpose,
         TextInputPurpose::Search

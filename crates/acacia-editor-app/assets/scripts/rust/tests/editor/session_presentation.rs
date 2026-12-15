@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ui_api as api;
-use acacia_ui_script::{UiPresentationForwarder, UiPresentationProxy};
+use acacia_ui_script::{UIPresentationForwarder, UIPresentationProxy};
 
 #[test]
 fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
@@ -33,11 +33,11 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             clock: None,
         },
     );
-    app.world.resource_mut::<UiPresentationForwarder>().present(canvas);
+    app.world.resource_mut::<UIPresentationForwarder>().present(canvas);
     run_until_idle(&mut app);
     let status = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .element_handle("note")
@@ -62,7 +62,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
                     commands,
                 })
                 .unwrap();
-            UiPresentationProxy::bound().unwrap().execute(&batch).unwrap();
+            UIPresentationProxy::bound().unwrap().execute(&batch).unwrap();
         })
         .unwrap();
     // Run one session tick, then park until the test ends. The barrier runs
@@ -71,7 +71,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     handle.with_services(|_| ()).unwrap();
     host_frame(&mut app);
     assert_eq!(
-        acacia_ui_mount::presentation_text(app.world.resource::<UiDocumentStore>().get(canvas).unwrap(), status,)
+        acacia_ui_mount::presentation_text(app.world.resource::<UIDocumentStore>().get(canvas).unwrap(), status,)
             .as_deref(),
         Ok("ordinary session delivery")
     );

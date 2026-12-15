@@ -1,4 +1,4 @@
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 use acacia_ui_api::{UiActionScroll, UiElementId};
 
 use crate::action_events::UI_RETAINED_ACTION_FRAMES;
@@ -10,7 +10,7 @@ use crate::action_events::UI_RETAINED_ACTION_FRAMES;
 #[test]
 fn canvas_sync_reuses_entity_scratch_capacity() {
     let (mut world, _) = world_with_text_in_container(100.0, "scratch");
-    let mut scratch = UiCanvasSyncScratch::default();
+    let mut scratch = UICanvasSyncScratch::default();
     scratch.active_entities.reserve(64);
     scratch.stale_entities.reserve(64);
     let active_capacity = scratch.active_entities.capacity();
@@ -20,7 +20,7 @@ fn canvas_sync_reuses_entity_scratch_capacity() {
     ui_canvas_sync_system(&mut world);
 
     let scratch = world
-        .get_resource::<UiCanvasSyncScratch>()
+        .get_resource::<UICanvasSyncScratch>()
         .expect("canvas sync scratch should be restored after the sync pass");
     assert!(scratch.active_entities.is_empty());
     assert!(scratch.stale_entities.is_empty());
@@ -40,7 +40,7 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
         let stream = world.resource_mut::<acacia_events::EngineEventQueue>();
         assert!(stream.push_ui_action(
             canvas,
-            crate::UiActionSource {
+            crate::UIActionSource {
                 node: 0,
                 element: UiElementId::NONE,
                 ..Default::default()

@@ -15,7 +15,7 @@ use acacia_window::{
     WindowAccessibilityTextSelection, WindowAccessibilityValue,
 };
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::controls::{self, field_scroll, field_variant};
 
 use super::{AccessibilityNodeIds, PublishedTextRun};
@@ -40,7 +40,7 @@ struct BuiltRun {
 /// `control` (which must be a text input or textarea).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_field_text_runs(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     owner: UiElementId,
     control: u32,
     node_bounds: [f32; 4],

@@ -13,8 +13,8 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 
 use crate::css_loader::CascadingStyleSheets;
-use crate::mounted::{MountedUiInstance, UiCollectionRecord, UiDocumentStore, UiHandleRefusal, UiSelectionKey};
-use crate::systems::UiFontAssets;
+use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal, UISelectionKey, UiCollectionRecord};
+use crate::systems::UIFontAssets;
 use crate::systems::layout::ui_layout_system;
 use crate::systems::popup::ui_popup_state_system;
 use crate::systems::style::{ui_css_restyle_system, ui_style_resolution_system};
@@ -22,7 +22,7 @@ use crate::systems::text::{ui_font_asset_sync_system, ui_text_shaping_system};
 use crate::systems::{replace_canvas_state_document, ui_frame_context_system};
 use crate::test_support::systems::{canvas, input_canvas, node_index};
 use crate::test_support::{Work, take};
-use crate::{UiBindingValue, replace_presentation_collection};
+use crate::{UIBindingValue, replace_presentation_collection};
 
 #[derive(Default)]
 struct WarningBuffer {
@@ -78,12 +78,12 @@ fn collection() -> UiCollectionId {
     UiCollectionId::from_name("items")
 }
 
-fn key(id: i64) -> UiSelectionKey {
-    UiSelectionKey::Integer(id)
+fn key(id: i64) -> UISelectionKey {
+    UISelectionKey::Integer(id)
 }
 
-fn state_mut(world: &mut World, entity: Entity) -> &mut MountedUiInstance {
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap()
+fn state_mut(world: &mut World, entity: Entity) -> &mut MountedUIInstance {
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap()
 }
 
 fn settle(world: &mut World) {
@@ -128,7 +128,7 @@ fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_them
     );
     let label = UiCollectionFieldId::from_name("label");
     let make =
-        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UiBindingValue::text(text.to_owned()))]);
+        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 300);
     replace_presentation_collection(
@@ -183,7 +183,7 @@ fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_them
         for (&slot, &old_id) in parked.iter().zip(&old_handles[1..]) {
             assert!(state.view().live_node(slot).is_none(), "parked slot {slot} is not live");
             assert_eq!(state.identify(slot), UiElementId::NONE);
-            assert_eq!(state.resolve(old_id), Err(UiHandleRefusal::Stale));
+            assert_eq!(state.resolve(old_id), Err(UIHandleRefusal::Stale));
             assert!(!state.shaped_text.contains_key(&slot));
             assert!(!state.shaped_text_keys.contains_key(&slot));
             assert!(!state.inline_layout.contexts.contains_key(&slot));
@@ -235,7 +235,7 @@ fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_them
     {
         let state = canvas(&world, entity);
         for &old_id in &old_handles[1..] {
-            assert_eq!(state.resolve(old_id), Err(UiHandleRefusal::Stale));
+            assert_eq!(state.resolve(old_id), Err(UIHandleRefusal::Stale));
         }
         for id in [10, 11, 12] {
             let handle = state.collection_item_handle(list_id, &key(id), "row").unwrap();
@@ -279,7 +279,7 @@ fn parked_slots_are_isolated_from_resize_popups_tooltips_fonts_and_stylesheet_re
     );
     let label = UiCollectionFieldId::from_name("label");
     let make =
-        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UiBindingValue::text(text.to_owned()))]);
+        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 300);
     replace_presentation_collection(
@@ -349,7 +349,7 @@ fn parked_slots_are_isolated_from_resize_popups_tooltips_fonts_and_stylesheet_re
             "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
         )),
     );
-    let mut fonts = UiFontAssets::new();
+    let mut fonts = UIFontAssets::new();
     fonts.catalog_scanned = true;
     fonts.handles.insert(font_id, font_handle);
     world.insert_resource(server);
@@ -398,7 +398,7 @@ fn direct_rebind_within_reconcile_advances_identity_and_keeps_matching_shapes() 
     );
     let label = UiCollectionFieldId::from_name("label");
     let make =
-        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UiBindingValue::text(text.to_owned()))]);
+        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 200);
     replace_presentation_collection(
@@ -429,7 +429,7 @@ fn direct_rebind_within_reconcile_advances_identity_and_keeps_matching_shapes() 
     let rebound_id = canvas(&world, entity)
         .collection_item_handle(list_id, &key(3), "row")
         .unwrap();
-    assert_eq!(canvas(&world, entity).resolve(old_id), Err(UiHandleRefusal::Stale));
+    assert_eq!(canvas(&world, entity).resolve(old_id), Err(UIHandleRefusal::Stale));
     assert_eq!(canvas(&world, entity).resolve(rebound_id), Ok(slot));
     assert!(rebound_id.generation > old_id.generation);
     assert_eq!(
@@ -448,7 +448,7 @@ fn direct_rebind_within_reconcile_advances_identity_and_keeps_matching_shapes() 
     .unwrap();
     settle(&mut world);
     let work = take();
-    assert_eq!(canvas(&world, entity).resolve(rebound_id), Err(UiHandleRefusal::Stale));
+    assert_eq!(canvas(&world, entity).resolve(rebound_id), Err(UIHandleRefusal::Stale));
     assert!(
         work.iter()
             .any(|event| matches!(event, Work::Shape(idx) if *idx == slot)),
@@ -463,7 +463,7 @@ fn generation_high_water_mark_survives_pool_drop_on_document_reload() {
         "<template name=\"row\"><div id=\"row\" class=\"row\" acacia-item-key=\"$key\"></div></template>",
         "</head><body><div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div></body></html>",
     );
-    let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(markup)), None);
+    let mut state = MountedUIInstance::new(Arc::new(crate::test_support::document(markup)), None);
     let list_id = state.element_handle("list").unwrap();
     let rec = |id: i64| UiCollectionRecord::new(key(id), vec![]);
 
@@ -488,7 +488,7 @@ fn generation_high_water_mark_survives_pool_drop_on_document_reload() {
         state.generation(),
         highest_gen,
     );
-    assert_eq!(state.resolve(list_id), Err(UiHandleRefusal::Stale));
+    assert_eq!(state.resolve(list_id), Err(UIHandleRefusal::Stale));
     for handle in seen_handles {
         assert!(
             state.resolve(handle).is_err(),
@@ -620,7 +620,7 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
     );
     let cls = UiCollectionFieldId::from_name("cls");
     let make = |id: i64, classes: &str| {
-        UiCollectionRecord::new(key(id), vec![(cls, UiBindingValue::text(classes.to_owned()))])
+        UiCollectionRecord::new(key(id), vec![(cls, UIBindingValue::text(classes.to_owned()))])
     };
 
     *RECORDED.lock().unwrap() = Recorded::default();

@@ -5,11 +5,11 @@ use acacia_ui_api::{UiCommandDrawList, UiCommandError, UiDrawRecord};
 
 use super::arena::arena_slice;
 use super::value::arena_text;
-use acacia_ui_mount::MountedUiInstance;
-use acacia_ui_mount::presentation::{UiDrawItem, replace_presentation_draw_list};
+use acacia_ui_mount::MountedUIInstance;
+use acacia_ui_mount::presentation::{UIDrawItem, replace_presentation_draw_list};
 
 pub(super) fn replace(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     args: UiCommandDrawList,
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {
@@ -21,8 +21,8 @@ pub(super) fn replace(
     replace_presentation_draw_list(state, args.element, items)
 }
 
-fn item(record: UiDrawRecord, arena: &[u8]) -> Result<UiDrawItem, UiCommandError> {
-    Ok(UiDrawItem {
+fn item(record: UiDrawRecord, arena: &[u8]) -> Result<UIDrawItem, UiCommandError> {
+    Ok(UIDrawItem {
         kind: record.kind,
         fill_rule: record.fill_rule,
         bounds: record.bounds,

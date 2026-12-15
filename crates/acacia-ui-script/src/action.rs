@@ -8,8 +8,8 @@ use acacia_ui_api::{
     UiOptionValue, UiPropertyId, UiSliceRef, UiStringRef, UiValue, UiValueData,
 };
 
-use super::arena::{UiMessageArena, arena_slice, arena_str};
-use acacia_ui_mount::action_events::UiActionRecord;
+use super::arena::{UIMessageArena, arena_slice, arena_str};
+use acacia_ui_mount::action_events::UIActionRecord;
 
 /// One semantic UI action, delivered to a script as an ECS event.
 ///
@@ -30,15 +30,15 @@ pub struct UiActionEvent {
     /// The canonical action record. Every reference its payload carries names
     /// this action's own [`arena`](Self::arena).
     pub action: CanonicalAction,
-    arena: UiMessageArena,
+    arena: UIMessageArena,
 }
 
 impl Event for UiActionEvent {}
 
 impl UiActionEvent {
     /// Copy `record` and everything its payload names out of `source`.
-    pub(super) fn copied(record: &UiActionRecord, source: &[u8]) -> Self {
-        let mut arena = UiMessageArena::new();
+    pub(super) fn copied(record: &UIActionRecord, source: &[u8]) -> Self {
+        let mut arena = UIMessageArena::new();
         let payload = copy_payload(record.event.payload, source, &mut arena);
         Self {
             canvas: record.canvas,
@@ -166,7 +166,7 @@ impl UiActionEvent {
 /// A payload that does not decode is carried unchanged: it names nothing this
 /// can copy, and refusing to publish the action would lose the fact that it
 /// happened.
-fn copy_payload(payload: UiActionPayload, source: &[u8], out: &mut UiMessageArena) -> UiActionPayload {
+fn copy_payload(payload: UiActionPayload, source: &[u8], out: &mut UIMessageArena) -> UiActionPayload {
     let Ok(data) = payload.data() else {
         return payload;
     };
@@ -187,11 +187,11 @@ fn copy_payload(payload: UiActionPayload, source: &[u8], out: &mut UiMessageAren
     UiActionPayload::new(copied)
 }
 
-fn copy_str(text: UiStringRef, source: &[u8], out: &mut UiMessageArena) -> UiStringRef {
+fn copy_str(text: UiStringRef, source: &[u8], out: &mut UIMessageArena) -> UiStringRef {
     arena_str(source, text).map_or(UiStringRef::EMPTY, |text| out.push_str(text))
 }
 
-fn copy_value(value: UiValue, source: &[u8], out: &mut UiMessageArena) -> UiValue {
+fn copy_value(value: UiValue, source: &[u8], out: &mut UIMessageArena) -> UiValue {
     match value.data() {
         Ok(UiValueData::Text(text)) => UiValue::text(copy_str(text, source, out)),
         Ok(UiValueData::CollectionKey(key)) => UiValue::new(UiValueData::CollectionKey(copy_key(key, source, out))),
@@ -202,14 +202,14 @@ fn copy_value(value: UiValue, source: &[u8], out: &mut UiMessageArena) -> UiValu
     }
 }
 
-fn copy_option_value(value: UiOptionValue, source: &[u8], out: &mut UiMessageArena) -> UiOptionValue {
+fn copy_option_value(value: UiOptionValue, source: &[u8], out: &mut UIMessageArena) -> UiOptionValue {
     match value.get() {
         Some(value) => UiOptionValue::some(copy_value(value, source, out)),
         None => UiOptionValue::none(),
     }
 }
 
-fn copy_key(key: UiCollectionKey, source: &[u8], out: &mut UiMessageArena) -> UiCollectionKey {
+fn copy_key(key: UiCollectionKey, source: &[u8], out: &mut UIMessageArena) -> UiCollectionKey {
     UiCollectionKey {
         text: copy_str(key.text, source, out),
         ..key
@@ -219,7 +219,7 @@ fn copy_key(key: UiCollectionKey, source: &[u8], out: &mut UiMessageArena) -> Ui
 fn copy_keys(
     keys: UiSliceRef<UiCollectionKey>,
     source: &[u8],
-    out: &mut UiMessageArena,
+    out: &mut UIMessageArena,
 ) -> UiSliceRef<UiCollectionKey> {
     let copied: Vec<UiCollectionKey> = arena_slice(source, keys)
         .unwrap_or_default()
@@ -239,14 +239,14 @@ fn copy_keys(
 /// from the oldest action the stream can still serve, so actions are never
 /// dropped without the host being able to say that they were.
 #[derive(Default, Debug, Clone, PartialEq)]
-pub struct UiScriptActionCursor {
+pub struct UIScriptActionCursor {
     cursor: u64,
     overrun: Option<UiActionCursorOverrun>,
 }
 
-impl Resource for UiScriptActionCursor {}
+impl Resource for UIScriptActionCursor {}
 
-impl UiScriptActionCursor {
+impl UIScriptActionCursor {
     /// A cursor at the start of the stream.
     pub fn new() -> Self {
         Self::default()

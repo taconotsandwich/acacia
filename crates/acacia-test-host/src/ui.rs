@@ -1,20 +1,20 @@
 use acacia_script_rs::NodeRef;
-use acacia_test::{FailureKind, TestCommand, TestFailure, UiTestAction, UiTestCanvas, UiTestKey, UiTestTarget};
-use acacia_ui_mount::systems::window_hit::{UiCanvasTarget, hit_test_window};
-use acacia_ui_mount::{UiDocumentStore, presentation::*};
+use acacia_test::{FailureKind, TestCommand, TestFailure, UITestAction, UITestCanvas, UITestKey, UITestTarget};
+use acacia_ui_mount::systems::window_hit::{UICanvasTarget, hit_test_window};
+use acacia_ui_mount::{UIDocumentStore, presentation::*};
 use std::collections::BTreeMap;
 
 pub fn resolve(
     world: &acacia_ecs::World,
     aliases: &BTreeMap<String, NodeRef>,
-    locator: &UiTestTarget,
-    action: UiTestAction,
+    locator: &UITestTarget,
+    action: UITestAction,
 ) -> Result<Vec<TestCommand>, TestFailure> {
     let store = world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .ok_or_else(|| TestFailure::new(FailureKind::Capability, "the project has no UI runtime"))?;
     let canvas = match &locator.canvas {
-        UiTestCanvas::Fixture { canvas } => {
+        UITestCanvas::Fixture { canvas } => {
             let node = aliases
                 .get(canvas)
                 .ok_or_else(|| TestFailure::assertion(format!("unknown UI canvas fixture alias: {canvas}")))?;
@@ -22,7 +22,7 @@ pub fn resolve(
                 .lookup_by_id(node.value())
                 .ok_or_else(|| TestFailure::assertion("UI canvas node is no longer alive"))?
         }
-        UiTestCanvas::Window { window } => {
+        UITestCanvas::Window { window } => {
             let id = crate::windows::find(world, window)
                 .map_err(TestFailure::assertion)?
                 .ok_or_else(|| TestFailure::assertion(format!("test window {window:?} is not open")))?;
@@ -61,8 +61,8 @@ pub fn resolve(
         .ok_or_else(|| TestFailure::assertion(format!("UI element is not mounted: {element}")))?;
     if let Some(item) = &locator.item {
         let key = match &item.key {
-            UiTestKey::Text(text) => acacia_ui_mount::UiSelectionKey::Text(text.clone()),
-            UiTestKey::Integer(value) => acacia_ui_mount::UiSelectionKey::Integer(*value),
+            UITestKey::Text(text) => acacia_ui_mount::UISelectionKey::Text(text.clone()),
+            UITestKey::Integer(value) => acacia_ui_mount::UISelectionKey::Integer(*value),
         };
         target = document
             .collection_item_handle(target, &key, &item.element)
@@ -75,19 +75,19 @@ pub fn resolve(
     }
     let refused = |error| TestFailure::assertion(format!("UI element {locator:?} refused the operation: {error:?}"));
     let assertion = match &action {
-        UiTestAction::ExpectText { value } => Some((
+        UITestAction::ExpectText { value } => Some((
             serde_json::json!(value),
             serde_json::json!(presentation_text(document, target).map_err(refused)?),
         )),
-        UiTestAction::ExpectVisible { value } => Some((
+        UITestAction::ExpectVisible { value } => Some((
             serde_json::json!(value),
             serde_json::json!(presentation_visible(document, target).map_err(refused)?),
         )),
-        UiTestAction::ExpectEnabled { value } => Some((
+        UITestAction::ExpectEnabled { value } => Some((
             serde_json::json!(value),
             serde_json::json!(presentation_enabled(document, target).map_err(refused)?),
         )),
-        UiTestAction::ExpectChecked { value } => Some((
+        UITestAction::ExpectChecked { value } => Some((
             serde_json::json!(value),
             serde_json::json!(presentation_checked(document, target).map_err(refused)?),
         )),
@@ -108,7 +108,7 @@ pub fn resolve(
     let target_node = document
         .resolve(target)
         .map_err(|error| TestFailure::assertion(format!("UI element became invalid: {error:?}")))?;
-    if matches!(action, UiTestAction::TypeText { .. } | UiTestAction::Key { .. }) {
+    if matches!(action, UITestAction::TypeText { .. } | UITestAction::Key { .. }) {
         let window_focused = world
             .get_resource::<acacia_window::WindowInputFrames>()
             .and_then(|frames| frames.get(document.target_window).map(|frame| frame.focused()))
@@ -119,9 +119,9 @@ pub fn resolve(
             ));
         }
         return Ok(vec![match action {
-            UiTestAction::TypeText { text } => TestCommand::TypeText { window, text },
-            UiTestAction::Key { key, pressed: true } => TestCommand::Press { window, key },
-            UiTestAction::Key { key, pressed: false } => TestCommand::Release { window, key },
+            UITestAction::TypeText { text } => TestCommand::TypeText { window, text },
+            UITestAction::Key { key, pressed: true } => TestCommand::Press { window, key },
+            UITestAction::Key { key, pressed: false } => TestCommand::Release { window, key },
             _ => unreachable!(),
         }]);
     }
@@ -133,14 +133,14 @@ pub fn resolve(
     let y = rect.y + rect.height.get() * 0.5;
     if matches!(
         action,
-        UiTestAction::Click | UiTestAction::PointerDown | UiTestAction::Scroll { .. }
+        UITestAction::Click | UITestAction::PointerDown | UITestAction::Scroll { .. }
     ) {
         // Where the engine lands a press there: past mounted canvases and the
         // host boxes, scrollbars and popups drawn over them, as input does.
         let hit = hit_test_window(world, &store, document.target_window, [x, y]);
         let reached = hit.is_some_and(|hit| match hit.target {
-            UiCanvasTarget::Element(node) => hit.canvas == canvas && within(document, Some(node), target_node),
-            UiCanvasTarget::Scrollbar(_) => false,
+            UICanvasTarget::Element(node) => hit.canvas == canvas && within(document, Some(node), target_node),
+            UICanvasTarget::Scrollbar(_) => false,
         });
         if !reached {
             return Err(TestFailure::assertion(
@@ -167,7 +167,7 @@ pub fn resolve(
         return Err(TestFailure::assertion("test window has an invalid scale factor"));
     }
     let mut commands = Vec::new();
-    if matches!(action, UiTestAction::Click | UiTestAction::PointerDown) {
+    if matches!(action, UITestAction::Click | UITestAction::PointerDown) {
         commands.push(TestCommand::Window {
             window: window.into(),
             action: acacia_test::WindowTestAction::Focus { focused: true },
@@ -180,30 +180,30 @@ pub fn resolve(
         y: y * scale,
     });
     match action {
-        UiTestAction::Click | UiTestAction::PointerDown => {
+        UITestAction::Click | UITestAction::PointerDown => {
             commands.push(TestCommand::PressMouse {
                 window,
                 button: "LeftButton".into(),
             });
-            if action == UiTestAction::Click {
+            if action == UITestAction::Click {
                 commands.push(TestCommand::ReleaseMouse {
                     window,
                     button: "LeftButton".into(),
                 });
             }
         }
-        UiTestAction::PointerUp => commands.push(TestCommand::ReleaseMouse {
+        UITestAction::PointerUp => commands.push(TestCommand::ReleaseMouse {
             window,
             button: "LeftButton".into(),
         }),
-        UiTestAction::Scroll { x, y } => commands.push(TestCommand::Scroll { window, x, y }),
-        UiTestAction::MovePointer => {}
+        UITestAction::Scroll { x, y } => commands.push(TestCommand::Scroll { window, x, y }),
+        UITestAction::MovePointer => {}
         _ => unreachable!(),
     }
     Ok(commands)
 }
 
-fn within(document: &acacia_ui_mount::MountedUiInstance, mut node: Option<u32>, target: u32) -> bool {
+fn within(document: &acacia_ui_mount::MountedUIInstance, mut node: Option<u32>, target: u32) -> bool {
     while let Some(current) = node {
         if current == target {
             return true;

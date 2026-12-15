@@ -37,16 +37,16 @@ impl SkeletalClipFixture {
     }
 
     fn named(&self, id: &str) -> UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         store.get(self.entity).unwrap().element_handle(id).unwrap()
     }
 
     fn item(&self, view: &str, key: &str, local: &str) -> Option<UiElementId> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
     }
@@ -55,10 +55,10 @@ impl SkeletalClipFixture {
         self.item(view, &row.to_string(), local).unwrap()
     }
 
-    fn source(&self, element: UiElementId) -> acacia_ui_mount::UiActionSource {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn source(&self, element: UiElementId) -> acacia_ui_mount::UIActionSource {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
-        acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
+        acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
     }
 
     fn scroll_panel(&mut self, offset: f32) {
@@ -76,7 +76,7 @@ impl SkeletalClipFixture {
     fn reveal(&mut self, element: UiElementId) -> [f32; 2] {
         self.scroll_panel(0.0);
         let top = |fixture: &Self, element| {
-            let store = fixture.app.world.resource::<UiDocumentStore>();
+            let store = fixture.app.world.resource::<UIDocumentStore>();
             let document = store.get(fixture.entity).unwrap();
             acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, element)
                 .unwrap()
@@ -144,14 +144,14 @@ impl SkeletalClipFixture {
     }
 
     fn cell_text(&self, view: &str, row: usize, local: &str) -> String {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_text(document, self.cell(view, row, local)).unwrap()
     }
 
     fn diagnostic(&self, key: &str) -> Option<String> {
         let row = self.item("retarget-diagnostics", key, "retarget-diagnostic")?;
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), row).ok()
     }
 

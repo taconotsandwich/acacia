@@ -12,7 +12,7 @@ pub(super) fn rest(app: &mut App, point: [f32; 2]) {
 
 /// The words of the tooltip open on `entity`, and its classes, when one is.
 pub(super) fn shown(app: &App, entity: acacia_core::Entity) -> Option<(String, Vec<String>)> {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let view = store.get(entity).unwrap().view();
     let mut open = (0..view.len() as u32)
         .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
@@ -46,19 +46,19 @@ pub(super) fn hint(app: &mut App, entity: acacia_core::Entity, element: acacia_u
 
 /// The element `local` of the item `key` of the collection `view`.
 fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
 }
 
 fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
@@ -184,7 +184,7 @@ fn splitters_offer_to_resize_on_their_own_side() {
         let (words, _) = shown(&app, entity).unwrap();
         assert_eq!(words, "Drag to resize panels");
         let side = {
-            let store = app.world.resource::<UiDocumentStore>();
+            let store = app.world.resource::<UIDocumentStore>();
             let doc = store.get(entity).unwrap();
             let view = doc.view();
             doc.popups

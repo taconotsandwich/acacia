@@ -3,7 +3,7 @@
 use acacia_editor::panels::VIEWPORT;
 use acacia_editor_host::editor_services::PresentedOverlay;
 use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationCommands};
 
 /// One panel per overlay the world viewport holds, shown while the overlay
 /// is displayed and its `Visible` holds. A hidden panel keeps its item, so
@@ -12,7 +12,7 @@ pub(crate) fn publish(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     overlays: &[PresentedOverlay],
-    rows: &mut UiCollectionRows,
+    rows: &mut UICollectionRows,
 ) {
     rows.publish(
         commands,
@@ -22,7 +22,7 @@ pub(crate) fn publish(
             .iter()
             .filter(|overlay| overlay.viewport == VIEWPORT)
             .map(|overlay| {
-                UiCollectionRow::new(overlay.id.as_str())
+                UICollectionRow::new(overlay.id.as_str())
                     .text("title", &overlay.title)
                     .flag("shown", overlay.shown())
                     .flag("has-content", overlay.document.is_some())

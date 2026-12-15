@@ -111,7 +111,7 @@ pub struct EditorShell {
     last_action: u64,
     elements: elements::Elements,
     workflow: EditorWorkflow,
-    collections: acacia_ui_script::UiCollectionRows,
+    collections: acacia_ui_script::UICollectionRows,
     inspector: inspector::Inspector,
     dock: dock::view::DockView,
     activity: activity::Activity,
@@ -254,7 +254,7 @@ impl Update for EditorShell {
         // keyboard may claim it too, and leaves the editor its shortcuts.
         let text_focused = window.is_some_and(|window| {
             cx.resource::<TextInputClaims>()
-                .is_some_and(|claims| claims.get(window, acacia_window::TextInputOwner::Ui).is_some())
+                .is_some_and(|claims| claims.get(window, acacia_window::TextInputOwner::UI).is_some())
         });
         changed |= self.menu_text_focused != text_focused;
         self.menu_text_focused = text_focused;

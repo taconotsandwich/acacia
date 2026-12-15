@@ -31,7 +31,7 @@ use acacia_app::App;
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_inspection::{InspectToken, RemoteEndpoint};
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 
 const AUDIO_WINDOW: &str = "acacia-audio.window";
 const LINE: &str = "audio-live-status";
@@ -130,7 +130,7 @@ impl Editor {
     }
 
     fn shown(&self) -> String {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         store
             .iter()
             .find_map(|(_, document)| {

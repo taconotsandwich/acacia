@@ -4,8 +4,8 @@
 
 use acacia_ecs::World;
 use acacia_ui_api::{UiActionModifiers, UiEventKey, UiPropertyId};
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::systems::controls::file::{self, FileDialog};
 use acacia_window::WindowFileDialogs;
 
@@ -15,7 +15,7 @@ use acacia_window::WindowFileDialogs;
 /// no host showing file dialogs, an activation asks for nothing.
 pub(super) fn serve_dialogs(world: &World) {
     let pending: Vec<(acacia_core::Entity, u32, FileDialog)> = {
-        let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
             return;
         };
         store
@@ -28,11 +28,11 @@ pub(super) fn serve_dialogs(world: &World) {
     }
     let resources = world.resources();
     let mut dialogs = resources.borrow_mut::<WindowFileDialogs>();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
     for (entity, input, dialog) in pending {
         let Some(state) = store.get_mut(entity) else {
             continue;

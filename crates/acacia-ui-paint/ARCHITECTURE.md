@@ -8,8 +8,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Holds the frame records paint emits (`UiDrawList`, `ClipTree`,
-  `UiLayerTree`, instance types) and builds them with no device.
+- Holds the frame records paint emits (`UIDrawList`, `ClipTree`,
+  `UILayerTree`, instance types) and builds them with no device.
 - Owns the GPU side: pipelines, per-frame buffers, image textures, the
   text atlas binding and the material cache, all filled by
   `ui_gpu_upload_system`.
@@ -20,46 +20,46 @@ Package: `acacia-ui`. Zone: runtime.
   viewports, view projection, world canvas placement) with its own
   records, so `acacia-ui` never names a render type for them.
 - Takes per-frame images from package-owned dynamic sources and
-  catalog keys resolved by package `UiImageResolver`s.
+  catalog keys resolved by package `UIImageResolver`s.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/batch.rs`, `src/batcher.rs` | `UiDrawList`, `UiBatch`, canvas draw entries, `build_draw_list` |
-| `src/paint_list.rs`, `src/painter.rs` | `PaintList` and the `UiPainter` clip stack |
+| `src/batch.rs`, `src/batcher.rs` | `UIDrawList`, `UIBatch`, canvas draw entries, `build_draw_list` |
+| `src/paint_list.rs`, `src/painter.rs` | `PaintList` and the `UIPainter` clip stack |
 | `src/instance.rs` | CPU and GPU instance records for rects, text, shadows, images, gradients |
 | `src/clip.rs`, `src/clip/` | `ClipTree`, `ClipShape`, clip mask uniforms |
 | `src/layer.rs`, `src/layer/` | the layer graph, effects, layer plans and surface sizes |
 | `src/gradient.rs`, `src/gradient/` | `NormalizedGradient` and gradient lines |
 | `src/dynamic_source.rs`, `src/dynamic_source/` | dynamic image sources, admission and frame pumps |
 | `src/upload.rs`, `src/upload/` | `ui_gpu_upload_system`, image fit, gradients, text, resolvers |
-| `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UiGpuBuffers`: frame slots, image entries, planar and path data |
-| `src/pipeline.rs`, `src/pipeline/` | `UiPipelines`, layouts, blend and stencil flavours |
+| `src/gpu_buffers.rs`, `src/gpu_buffers/` | `UIGpuBuffers`: frame slots, image entries, planar and path data |
+| `src/pipeline.rs`, `src/pipeline/` | `UIPipelines`, layouts, blend and stencil flavours |
 | `src/feature.rs`, `src/feature/` | overlay, screen-camera and world features, backdrop, stencil cuts |
 | `src/renderer.rs` | camera viewports, view projection, world canvas transform |
 | `src/authored_features.rs` | `register_authored_feature_constructors` |
-| `src/material/` | authored UI material loading and `UiMaterialGpuCache` |
+| `src/material/` | authored UI material loading and `UIMaterialGpuCache` |
 | `src/image_metrics.rs`, `src/image_coverage.rs` | natural image sizes and alpha coverage for hit tests |
 | `src/pixel_grid.rs`, `src/color.rs` | canvas-to-pixel snapping, sRGB conversion |
 | `src/shader_registry.rs` | `VARIANT_SETS` for the eight UI shaders |
 
 ## Key types
 
-- `UiDrawList`: one frame's batches, clip tree, layer tree and instance
-  arrays; `UiOverlayDrawList`, `UiScreenCameraDrawList` and
-  `UiWorldSpaceDrawList` hold the canvas entries for each space.
-- `UiBatch`: a kind, an instance range, a `ClipId`, an optional image
+- `UIDrawList`: one frame's batches, clip tree, layer tree and instance
+  arrays; `UIOverlayDrawList`, `UIScreenCameraDrawList` and
+  `UIWorldSpaceDrawList` hold the canvas entries for each space.
+- `UIBatch`: a kind, an instance range, a `ClipId`, an optional image
   source and sampler, and a `view_slot`.
 - `ClipTree` / `ClipId`: nested frame clips read by draw and hit tests.
-- `UiLayerTree` / `UiLayerPlan`: subtrees drawn into a surface of their
-  own and the steps that composite them back. `UiLayerHandles` holds
+- `UILayerTree` / `UILayerPlan`: subtrees drawn into a surface of their
+  own and the steps that composite them back. `UILayerHandles` holds
   the graph handles of each isolated layer's surface, declared when the
   pass is built.
-- `UiGpuBuffers`, `UiPipelines`: device residency and pipelines.
-- `UiDynamicImageSources`, `UiDynamicFramePumps`: the contract between a
+- `UIGpuBuffers`, `UIPipelines`: device residency and pipelines.
+- `UIDynamicImageSources`, `UIDynamicFramePumps`: the contract between a
   package that produces pixels and paint.
-- `UiImageResolvers`: packages that turn a catalog key into UVs.
+- `UIImageResolvers`: packages that turn a catalog key into UVs.
 
 ## Flow
 
@@ -88,13 +88,13 @@ Package: `acacia-ui`. Zone: runtime.
    graph is built, from the same draw list, so slots and buffer sizes
    come from one calculation. An effect states only how far outside
    its subtree it reads; the layer tree sizes the surface.
-5. `UiDynamicSourceId` is a window plus a mounted element; `admit` settles
+5. `UIDynamicSourceId` is a window plus a mounted element; `admit` settles
    CPU checks first. Single-plane texture sources refuse two-plane views
-   with `UnsupportedFormat`, while `UiDynamicSourceFormat::Nv12` shares
+   with `UnsupportedFormat`, while `UIDynamicSourceFormat::Nv12` shares
    `SampledTexture` (`mark_lent` + `mark_sampled`) via `NV12_YUV` variants.
 6. `UiGradient` in `acacia-ui-api` stays the only gradient description;
    paint stores only `NormalizedGradient`, with positions resolved.
-7. A change of target formats rebuilds `UiPipelines`, and every bind
+7. A change of target formats rebuilds `UIPipelines`, and every bind
    group is rebuilt with the layout it belongs to.
 8. `acacia::ui_overlay` composites directly under a 3D renderer and
    targets the graph output under a 2D one; camera and world UI test

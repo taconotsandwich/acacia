@@ -2,32 +2,32 @@
 
 use std::fmt;
 
-use acacia_ui_core::compiled::CompiledUiDocumentError;
+use acacia_ui_core::compiled::CompiledUIDocumentError;
 use acacia_ui_style::CssDiagnostic;
 
-use crate::source::UiSourceRange;
+use crate::source::UISourceRange;
 
 /// One reason a document does not compile.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiCompileError {
+pub struct UICompileError {
     /// The originating file, when the diagnostic is attached to a source.
     pub document: Option<String>,
     /// The authored lines the problem covers: the element it is about, from
     /// its opening tag through its closing one, so a reader is pointed at the
     /// whole of what was rejected rather than at where it started.
-    pub range: UiSourceRange,
+    pub range: UISourceRange,
     /// What is wrong.
-    pub kind: UiCompileErrorKind,
+    pub kind: UICompileErrorKind,
 }
 
-impl UiCompileError {
+impl UICompileError {
     /// A problem on `line` alone.
-    pub fn at(line: u32, kind: UiCompileErrorKind) -> Self {
-        Self::over(UiSourceRange::line(line), kind)
+    pub fn at(line: u32, kind: UICompileErrorKind) -> Self {
+        Self::over(UISourceRange::line(line), kind)
     }
 
     /// A problem covering `range`.
-    pub fn over(range: UiSourceRange, kind: UiCompileErrorKind) -> Self {
+    pub fn over(range: UISourceRange, kind: UICompileErrorKind) -> Self {
         Self {
             document: None,
             range,
@@ -47,7 +47,7 @@ impl UiCompileError {
     }
 }
 
-impl fmt::Display for UiCompileError {
+impl fmt::Display for UICompileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(document) = &self.document {
             write!(f, "{document}: ")?;
@@ -61,7 +61,7 @@ impl fmt::Display for UiCompileError {
 
 /// Every way an authored document can be wrong.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
-pub enum UiCompileErrorKind {
+pub enum UICompileErrorKind {
     #[error("cannot compose UI source: {reason}")]
     InvalidSourceImport { reason: String },
     #[error("virtual collection requires nonnegative integer acacia-overscan")]
@@ -221,10 +221,10 @@ pub enum UiCompileErrorKind {
     #[error("dropped CSS: {diagnostic}")]
     DroppedCss { diagnostic: CssDiagnostic },
     #[error("{0}")]
-    InvalidDocument(CompiledUiDocumentError),
+    InvalidDocument(CompiledUIDocumentError),
 }
 
-impl UiCompileErrorKind {
+impl UICompileErrorKind {
     /// The value compilation refused, when one was written.
     ///
     /// The message already says it, but a reader that means to put the value
@@ -332,14 +332,14 @@ fn slot(name: &Option<String>) -> String {
 /// Compilation reports every problem it finds rather than the first, so an
 /// author fixes a document in one pass.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiCompileErrors {
+pub struct UICompileErrors {
     document: String,
-    errors: Vec<UiCompileError>,
+    errors: Vec<UICompileError>,
 }
 
-impl UiCompileErrors {
+impl UICompileErrors {
     /// The errors found in `document`.
-    pub fn new(document: impl Into<String>, errors: Vec<UiCompileError>) -> Self {
+    pub fn new(document: impl Into<String>, errors: Vec<UICompileError>) -> Self {
         Self {
             document: document.into(),
             errors,
@@ -352,12 +352,12 @@ impl UiCompileErrors {
     }
 
     /// Every error, in the order they were found.
-    pub fn errors(&self) -> &[UiCompileError] {
+    pub fn errors(&self) -> &[UICompileError] {
         &self.errors
     }
 }
 
-impl fmt::Display for UiCompileErrors {
+impl fmt::Display for UICompileErrors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {} error(s)", self.document, self.errors.len())?;
         for error in &self.errors {
@@ -367,4 +367,4 @@ impl fmt::Display for UiCompileErrors {
     }
 }
 
-impl std::error::Error for UiCompileErrors {}
+impl std::error::Error for UICompileErrors {}

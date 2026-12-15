@@ -1,18 +1,18 @@
 use acacia_app::App;
-use acacia_ui_paint::{ResolvedUiImage, UiImageResolveContext, UiImageResolvers};
+use acacia_ui_paint::{ResolvedUIImage, UIImageResolveContext, UIImageResolvers};
 
 use crate::{Sprite, TextureAtlas};
 
 pub fn register_ui_integration(app: &mut App) {
-    if app.world.get_resource::<UiImageResolvers>().is_none() {
-        app.add_resource(UiImageResolvers::new());
+    if app.world.get_resource::<UIImageResolvers>().is_none() {
+        app.add_resource(UIImageResolvers::new());
     }
     app.world
-        .resource_mut::<UiImageResolvers>()
+        .resource_mut::<UIImageResolvers>()
         .register(resolve_sprite_ui_image);
 }
 
-pub fn resolve_sprite_ui_image(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
+pub fn resolve_sprite_ui_image(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
     let handle = context.asset_server.load_key::<Sprite>(context.key()).ok()?;
     let sprite = handle.get()?;
     let (atlas, image) = resolve_sprite_dependencies(context.asset_server, &sprite)?;
@@ -32,10 +32,10 @@ fn resolve_sprite_dependencies(
     Some((atlas, image))
 }
 
-fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage {
+fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUIImage {
     let atlas_width = atlas.width.max(1) as f32;
     let atlas_height = atlas.height.max(1) as f32;
-    ResolvedUiImage {
+    ResolvedUIImage {
         uv_min: [sprite.rect.min.x / atlas_width, sprite.rect.min.y / atlas_height],
         uv_max: [sprite.rect.max.x / atlas_width, sprite.rect.max.y / atlas_height],
         // Natural (unpacked) source size in pixels, from the sprite's atlas rect.

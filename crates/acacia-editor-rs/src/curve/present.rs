@@ -1,5 +1,5 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
-use crate::{EditorGui, EditorGuiError, UiPresentation, UiPresentationError};
+use crate::{EditorGui, EditorGuiError, UIPresentation, UiPresentationError};
 use acacia_ui_api::{
     UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, presentation::UiActionEvent,
 };
@@ -8,14 +8,14 @@ use std::{fmt, rc::Rc};
 /// Why presenting a [`CurveEditor`] to its UI document failed.
 #[derive(Debug)]
 pub enum CurvePresentError {
-    UiPresentation(UiPresentationError),
+    UIPresentation(UiPresentationError),
     MissingElement { id: String },
 }
 
 impl fmt::Display for CurvePresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UiPresentation(error) => fmt::Display::fmt(error, f),
+            Self::UIPresentation(error) => fmt::Display::fmt(error, f),
             Self::MissingElement { id } => write!(f, "The curve document has no element '{id}'"),
         }
     }
@@ -24,7 +24,7 @@ impl fmt::Display for CurvePresentError {
 impl std::error::Error for CurvePresentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::UiPresentation(error) => Some(error),
+            Self::UIPresentation(error) => Some(error),
             Self::MissingElement { .. } => None,
         }
     }
@@ -32,7 +32,7 @@ impl std::error::Error for CurvePresentError {
 
 impl From<UiPresentationError> for CurvePresentError {
     fn from(error: UiPresentationError) -> Self {
-        Self::UiPresentation(error)
+        Self::UIPresentation(error)
     }
 }
 
@@ -49,7 +49,7 @@ pub(super) struct Presented {
     readout: Option<String>,
 }
 
-fn pool(ui: &UiPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UiElementId>, CurvePresentError> {
+fn pool(ui: &UIPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UiElementId>, CurvePresentError> {
     (0..count)
         .map(|index| {
             let name = format!("{id}-{part}-{index}");
@@ -64,7 +64,7 @@ impl<D: CurveDomain> CurveEditor<D> {
     /// calls this once its document can have mounted, as from `on_update`; a
     /// control bound with [`bind_curve`] then keeps itself current. Before the
     /// document mounts there is nothing to write.
-    pub fn present(&mut self, ui: &UiPresentation) -> Result<(), CurvePresentError> {
+    pub fn present(&mut self, ui: &UIPresentation) -> Result<(), CurvePresentError> {
         let Some(document) = ui.document_instance()? else {
             return Ok(());
         };

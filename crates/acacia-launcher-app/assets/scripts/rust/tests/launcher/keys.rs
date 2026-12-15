@@ -48,7 +48,7 @@ fn selection(fixture: &Fixture) -> Option<String> {
 
 /// Whether focus is on `container` or inside it.
 fn focus_within(fixture: &Fixture, container: acacia_ui_api::UiElementId) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let container = document.resolve(container).unwrap();
     let view = document.view();
@@ -57,7 +57,7 @@ fn focus_within(fixture: &Fixture, container: acacia_ui_api::UiElementId) -> boo
 
 /// Whether focus is drawn with the focus ring.
 fn ring(fixture: &Fixture) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     document.focused_node.is_some_and(|node| {
         let style = document.view().style(node);

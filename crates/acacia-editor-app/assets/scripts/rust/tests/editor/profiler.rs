@@ -62,7 +62,7 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
     assert_eq!(rows(&app, canvas, "profiler-systems").len(), 1);
     assert_eq!(rows(&app, canvas, "profiler-spans").len(), 1);
     let click = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let status = document.element_handle("profiler-status").unwrap();
         assert!(
@@ -71,7 +71,7 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
                 .contains(&frame.to_string())
         );
         let chart = document.element_handle("profiler-frames").unwrap();
-        let key = acacia_ui_mount::UiSelectionKey::Text(frame.to_string());
+        let key = acacia_ui_mount::UISelectionKey::Text(frame.to_string());
         let bar = document.collection_item_handle(chart, &key, "profiler-bar").unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_element_rect(&app.world, document, bar)
@@ -151,12 +151,12 @@ fn item_rect(
     key: &str,
     local: &str,
 ) -> acacia_ui_api::UiElementRect {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let element = document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
@@ -450,7 +450,7 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
 
     let gpu_toggle = source(&app, canvas, "profiler-gpu-toggle");
     {
-        use acacia_ui_mount::UiActionQueueExt;
+        use acacia_ui_mount::UIActionQueueExt;
         let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
         stream.begin_frame();
         assert!(stream.push_ui_action(
@@ -510,7 +510,7 @@ fn a_press_on_a_toolbar_toggle_icon_changes_its_checkbox() {
     let profiler = |thread: &SessionThread| thread.handle().read().snapshot.presentation.profiler.clone();
     for id in ["profiler-enabled", "profiler-live", "profiler-gpu-toggle"] {
         let icon = {
-            let store = app.world.resource::<UiDocumentStore>();
+            let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(canvas).unwrap();
             let toggle = document.element_handle(id).unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toggle).unwrap();
@@ -558,7 +558,7 @@ fn widen(app: &mut App, panel: &str, width: f32) {
 
 fn shares_from(app: &App, canvas: acacia_core::Entity, gpu_least: f32) {
     let [phases, systems, spans, gpu] = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         ["profiler-phases", "profiler-systems", "profiler-spans", "profiler-gpu"].map(|id| {
             let element = document.element_handle(id).unwrap();

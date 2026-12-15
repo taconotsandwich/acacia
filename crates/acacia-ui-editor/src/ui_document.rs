@@ -8,7 +8,7 @@
 //! still compiles against the assembled authoring manifest, so an edit can
 //! never leave a document the project cannot import.
 
-pub use acacia_ui_compiler::{LOCAL_ID_ATTRIBUTE, UiSourceDocument};
+pub use acacia_ui_compiler::{LOCAL_ID_ATTRIBUTE, UISourceDocument};
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,7 +63,7 @@ pub use templates::{
 #[derive(Debug, thiserror::Error)]
 pub enum UiDocumentError {
     #[error("{0}")]
-    Compile(acacia_ui_compiler::UiCompileErrors),
+    Compile(acacia_ui_compiler::UICompileErrors),
     #[error("the authoring manifest does not assemble: {0}")]
     Manifest(String),
     #[error("UI HTML document must contain a body element")]
@@ -108,7 +108,7 @@ impl From<html_spans::HtmlSpanError> for UiDocumentError {
 }
 
 /// The element children of `index`, in source order.
-pub(crate) fn element_children(source: &UiSourceDocument, index: u32) -> impl Iterator<Item = u32> + '_ {
+pub(crate) fn element_children(source: &UISourceDocument, index: u32) -> impl Iterator<Item = u32> + '_ {
     source
         .node(index)
         .map(|node| node.children.clone())
@@ -118,14 +118,14 @@ pub(crate) fn element_children(source: &UiSourceDocument, index: u32) -> impl It
 }
 
 /// The element's authoring identity, when it has one.
-pub(crate) fn local_id(source: &UiSourceDocument, index: u32) -> Option<&str> {
+pub(crate) fn local_id(source: &UISourceDocument, index: u32) -> Option<&str> {
     source
         .attribute(index, LOCAL_ID_ATTRIBUTE)
         .filter(|value| !value.is_empty())
 }
 
 /// The element `element_id` names, searched from the document element.
-pub(crate) fn element_with_local_id(source: &UiSourceDocument, element_id: &str) -> Option<u32> {
+pub(crate) fn element_with_local_id(source: &UISourceDocument, element_id: &str) -> Option<u32> {
     (0..source.nodes().len() as u32).find(|index| local_id(source, *index) == Some(element_id))
 }
 

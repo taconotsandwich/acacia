@@ -2,8 +2,8 @@
 //! strictly over the generic Play inspection routes (`InspectionTransport`).
 
 use acacia_ui_mount::inspection::{
-    UI_INSPECTION_DOMAIN, UiCanvasInspection, UiComputedStyleEntry, UiElementInspection, UiInspectionCodecError,
-    UiInspectionQuery, UiStyleInspectionMode, decode_ui_canvas, encode_ui_query,
+    UI_INSPECTION_DOMAIN, UICanvasInspection, UIComputedStyleEntry, UIElementInspection, UIInspectionCodecError,
+    UIInspectionQuery, UIStyleInspectionMode, decode_ui_canvas, encode_ui_query,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
@@ -24,7 +24,7 @@ pub enum LiveDebuggerError {
         source: Box<dyn std::error::Error + Send + Sync>,
     },
     #[error("{0}")]
-    EncodeQuery(#[source] UiInspectionCodecError),
+    EncodeQuery(#[source] UIInspectionCodecError),
     #[error("Play inspection response missing records array")]
     MissingRecords,
     #[error("UI inspection record missing base64 payload")]
@@ -32,7 +32,7 @@ pub enum LiveDebuggerError {
     #[error("decode UI inspection base64 payload: {0}")]
     DecodePayload(#[source] base64::DecodeError),
     #[error("{0}")]
-    DecodeCanvas(#[source] UiInspectionCodecError),
+    DecodeCanvas(#[source] UIInspectionCodecError),
 }
 
 /// Route callback matching `EditorContext::invoke` and test dispatchers.
@@ -76,7 +76,7 @@ pub struct UiLiveDebuggerModel {
     session: Option<String>,
     frame: Option<u64>,
     status: String,
-    canvases: Vec<UiCanvasInspection>,
+    canvases: Vec<UICanvasInspection>,
     selected_canvas: Option<Uuid>,
     selected_node: Option<u32>,
     include_hidden: bool,
@@ -119,7 +119,7 @@ impl UiLiveDebuggerModel {
         &self.status
     }
 
-    pub fn canvases(&self) -> &[UiCanvasInspection] {
+    pub fn canvases(&self) -> &[UICanvasInspection] {
         &self.canvases
     }
 
@@ -135,7 +135,7 @@ impl UiLiveDebuggerModel {
         &self.selected_view
     }
 
-    pub fn selected_canvas(&self) -> Option<&UiCanvasInspection> {
+    pub fn selected_canvas(&self) -> Option<&UICanvasInspection> {
         if let Some(id) = self.selected_canvas
             && let Some(canvas) = self.canvases.iter().find(|c| c.canvas_entity == id)
         {
@@ -221,14 +221,14 @@ impl UiLiveDebuggerModel {
             self.selected_node = None;
         }
 
-        let query = UiInspectionQuery {
+        let query = UIInspectionQuery {
             canvas_entity: None,
             selected_node: self.selected_node,
             selected_element_id: None,
             style_mode: if self.show_initial_styles {
-                UiStyleInspectionMode::All
+                UIStyleInspectionMode::All
             } else {
-                UiStyleInspectionMode::NonInitial
+                UIStyleInspectionMode::NonInitial
             },
             style_property_filter: {
                 let trimmed = self.style_filter.trim();
@@ -396,7 +396,7 @@ impl UiLiveDebuggerModel {
                         .as_deref()
                         .map_or_else(|| "Text: (none)".to_string(), |t| format!("Text: \"{t}\"")),
                 };
-                let entries: &[UiComputedStyleEntry] = if let Some(detail) = &canvas.selected_computed_styles
+                let entries: &[UIComputedStyleEntry] = if let Some(detail) = &canvas.selected_computed_styles
                     && detail.node_index == el.node_index
                 {
                     &detail.entries
@@ -430,7 +430,7 @@ impl UiLiveDebuggerModel {
     }
 }
 
-fn format_element_label(el: &UiElementInspection) -> String {
+fn format_element_label(el: &UIElementInspection) -> String {
     let indent = "  ".repeat(el.depth as usize);
     let mut name = format!("{indent}<{}>", el.tag);
     if let Some(id_attr) = &el.id_attr {
@@ -445,7 +445,7 @@ fn format_element_label(el: &UiElementInspection) -> String {
     name
 }
 
-fn format_element_flags(el: &UiElementInspection) -> String {
+fn format_element_flags(el: &UIElementInspection) -> String {
     let mut tags = Vec::new();
     if el.display_none || !el.visible {
         tags.push("hidden");

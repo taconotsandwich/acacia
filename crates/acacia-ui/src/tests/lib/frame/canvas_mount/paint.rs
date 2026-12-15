@@ -22,8 +22,8 @@ pub(super) struct Fill {
 }
 
 pub(super) fn fills(world: &World, color: [f32; 4]) -> Vec<Fill> {
-    let list = world.resource::<UiDrawList>();
-    let list: &UiDrawList = &list;
+    let list = world.resource::<UIDrawList>();
+    let list: &UIDrawList = &list;
     list.batches
         .iter()
         .enumerate()
@@ -50,7 +50,7 @@ pub(super) fn fills(world: &World, color: [f32; 4]) -> Vec<Fill> {
 
 /// The batches `canvas`'s overlay entry draws.
 pub(super) fn entry_batches(world: &World, canvas: acacia_core::Entity) -> std::ops::Range<usize> {
-    let list = world.resource::<UiOverlayDrawList>();
+    let list = world.resource::<UIOverlayDrawList>();
     let entry = list
         .entries
         .iter()
@@ -111,7 +111,7 @@ fn a_mounted_canvas_is_clipped_by_what_clips_its_element() {
     assert_eq!(fill[0].clip, Some([600.0, 80.0, 100.0, 20.0]));
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(host).expect("host mounted");
         let scroller = state.dom().query_selector("#scroller").expect("scroller");
         acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 30.0]);

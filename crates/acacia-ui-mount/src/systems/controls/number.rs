@@ -1,5 +1,5 @@
 use super::absolute_layout_rect;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 use acacia_ui_layout::DirtyFlags;
 
 fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> f32 {
@@ -86,7 +86,7 @@ pub(crate) fn slider_fraction(view: MountedDom<'_>, idx: u32) -> f32 {
 /// Reports the value it wrote, and `None` when the slider already held it, so a
 /// caller publishes one change action per actual change rather than one per
 /// frame the pointer is held still.
-fn write_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
+fn write_control_value(state: &mut MountedUIInstance, idx: u32, value: f32) -> Option<f32> {
     let formatted = acacia_ui_controls::format_canonical(value);
     let is_numeric = super::field_variant::is_numeric(state.view(), idx);
     let mut live = state.live_node_mut(idx)?;
@@ -117,7 +117,7 @@ fn control_step(view: MountedDom<'_>, idx: u32) -> Option<f32> {
 /// write the resulting value back to the `value` attribute, on the slider's
 /// step. Pointer positions past either end clamp to `min`/`max`, which is what
 /// gives click-on-track and drag-past-the-edge their expected behaviour.
-pub fn set_slider_value_from_pointer(state: &mut MountedUiInstance, idx: u32, pointer_x: f32) -> Option<f32> {
+pub fn set_slider_value_from_pointer(state: &mut MountedUIInstance, idx: u32, pointer_x: f32) -> Option<f32> {
     let rect = absolute_layout_rect(state, idx)?;
     let node = state.view().live_node(idx)?.state().taffy_node?;
     let content = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
@@ -140,7 +140,7 @@ pub fn set_slider_value_from_pointer(state: &mut MountedUiInstance, idx: u32, po
 /// input, onto its step, through the same write a pointer drag and a keyboard
 /// step end in. Reports the value it wrote,
 /// and `None` when the slider already held it.
-pub fn set_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
+pub fn set_control_value(state: &mut MountedUIInstance, idx: u32, value: f32) -> Option<f32> {
     if !value.is_finite() {
         return None;
     }
@@ -159,7 +159,7 @@ pub fn set_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) ->
 
 /// Nudge a focused slider's value by a keyboard step and write the clamped
 /// result back through the same streaming path as the pointer driver.
-pub fn step_slider_value(state: &mut MountedUiInstance, idx: u32, op: acacia_ui_controls::StepOp) -> Option<f32> {
+pub fn step_slider_value(state: &mut MountedUIInstance, idx: u32, op: acacia_ui_controls::StepOp) -> Option<f32> {
     let view = state.view();
     let (min, max) = control_range(view, idx);
     let step = control_step(view, idx);

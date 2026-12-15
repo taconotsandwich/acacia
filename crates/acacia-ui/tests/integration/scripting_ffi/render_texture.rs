@@ -21,9 +21,9 @@ fn shown(
     world: &World,
     canvas: acacia_core::Entity,
     element: acacia_ui_api::UiElementId,
-) -> Option<acacia_ui_mount::UiElementImage> {
+) -> Option<acacia_ui_mount::UIElementImage> {
     world
-        .get_resource::<acacia_ui_mount::UiElementImages>()
+        .get_resource::<acacia_ui_mount::UIElementImages>()
         .and_then(|images| images.image(canvas, element))
 }
 
@@ -36,7 +36,7 @@ fn element_render_texture_set_shows_a_texture_until_zero_clears_it() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui_mount::UiElementImage::RenderTexture(texture))
+                Some(acacia_ui_mount::UIElementImage::RenderTexture(texture))
             );
         });
 
@@ -112,7 +112,7 @@ fn element_texture_set_shows_an_uploaded_texture_until_zero_clears_it() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui_mount::UiElementImage::Texture(texture))
+                Some(acacia_ui_mount::UIElementImage::Texture(texture))
             );
         });
 
@@ -200,7 +200,7 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
         scope.with_mut(|world| {
             assert_eq!(
                 shown(world, canvas, element),
-                Some(acacia_ui_mount::UiElementImage::Texture(texture))
+                Some(acacia_ui_mount::UIElementImage::Texture(texture))
             );
         });
     })

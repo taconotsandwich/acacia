@@ -13,7 +13,7 @@ fn sample(name: &str) -> &'static str {
 }
 
 /// A style with one longhand set from its pinned sample value.
-fn style_with(row: &UiPropertyDescriptor) -> ComputedStyle {
+fn style_with(row: &UIPropertyDescriptor) -> ComputedStyle {
     let value = sample(row.name());
     let parsed = row
         .parse_value(value)
@@ -79,7 +79,7 @@ fn initial_values_round_trip_through_the_grammar_and_the_cascade() {
 #[test]
 fn a_style_that_did_not_change_damages_nothing() {
     let style = ComputedStyle::default();
-    assert_eq!(damage_between(&style, &style), UiDamage::NONE);
+    assert_eq!(damage_between(&style, &style), UIDamage::NONE);
 }
 
 /// One property's change damages exactly what its own row declares, so the
@@ -101,7 +101,7 @@ fn every_longhand_damages_exactly_what_its_row_declares() {
         } else {
             assert_eq!(
                 damage,
-                UiDamage::NONE,
+                UIDamage::NONE,
                 "`{}` did not change, so nothing may be rebuilt",
                 row.name()
             );
@@ -114,103 +114,103 @@ fn every_longhand_damages_exactly_what_its_row_declares() {
 /// costs nothing, and only a promoted property costs compositing.
 #[test]
 fn damage_classes_match_documented_css_behavior() {
-    let expected: &[(&str, UiDamage)] = &[
-        ("display", UiDamage::LAYOUT | UiDamage::PAINT),
-        ("position", UiDamage::LAYOUT | UiDamage::PAINT),
-        ("width", UiDamage::LAYOUT),
-        ("margin-top", UiDamage::LAYOUT),
-        ("padding-left", UiDamage::LAYOUT),
-        ("align-content", UiDamage::LAYOUT),
-        ("row-gap", UiDamage::LAYOUT),
-        ("column-gap", UiDamage::LAYOUT),
-        ("box-sizing", UiDamage::LAYOUT),
-        ("aspect-ratio", UiDamage::LAYOUT),
-        ("grid-auto-columns", UiDamage::LAYOUT),
-        ("grid-auto-rows", UiDamage::LAYOUT),
-        ("grid-auto-flow", UiDamage::LAYOUT),
+    let expected: &[(&str, UIDamage)] = &[
+        ("display", UIDamage::LAYOUT | UIDamage::PAINT),
+        ("position", UIDamage::LAYOUT | UIDamage::PAINT),
+        ("width", UIDamage::LAYOUT),
+        ("margin-top", UIDamage::LAYOUT),
+        ("padding-left", UIDamage::LAYOUT),
+        ("align-content", UIDamage::LAYOUT),
+        ("row-gap", UIDamage::LAYOUT),
+        ("column-gap", UIDamage::LAYOUT),
+        ("box-sizing", UIDamage::LAYOUT),
+        ("aspect-ratio", UIDamage::LAYOUT),
+        ("grid-auto-columns", UIDamage::LAYOUT),
+        ("grid-auto-rows", UIDamage::LAYOUT),
+        ("grid-auto-flow", UIDamage::LAYOUT),
         // A border occupies space as well as ink.
-        ("border-top-width", UiDamage::LAYOUT | UiDamage::PAINT),
-        ("font-size", UiDamage::LAYOUT | UiDamage::PAINT),
-        ("line-height", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("border-top-width", UIDamage::LAYOUT | UIDamage::PAINT),
+        ("font-size", UIDamage::LAYOUT | UIDamage::PAINT),
+        ("line-height", UIDamage::LAYOUT | UIDamage::PAINT),
         // A rounded corner clips ink; it never moves a box.
-        ("border-top-left-radius", UiDamage::PAINT),
+        ("border-top-left-radius", UIDamage::PAINT),
         // An outline is drawn outside every edge a box has, so however thick
         // or far out it is drawn, it takes no space from anything.
-        ("outline-width", UiDamage::PAINT),
-        ("outline-offset", UiDamage::PAINT),
-        ("outline-style", UiDamage::PAINT),
+        ("outline-width", UIDamage::PAINT),
+        ("outline-offset", UIDamage::PAINT),
+        ("outline-style", UIDamage::PAINT),
         // A clip path cuts ink and decides what the pointer can reach; it takes
         // no room from anything, so it never costs layout.
-        ("clip-path", UiDamage::PAINT),
+        ("clip-path", UIDamage::PAINT),
         // A mask scales what a subtree already drew: the boxes keep the room
         // and the positions they were given, so it costs no layout either.
-        ("mask-image", UiDamage::PAINT),
+        ("mask-image", UIDamage::PAINT),
         // A blend changes how a drawn subtree lands, never where.
-        ("mix-blend-mode", UiDamage::PAINT),
-        ("-acacia-material", UiDamage::PAINT),
-        ("background-color", UiDamage::PAINT),
+        ("mix-blend-mode", UIDamage::PAINT),
+        ("-acacia-material", UIDamage::PAINT),
+        ("background-color", UIDamage::PAINT),
         // A stroke is drawn along the glyphs the text already has.
-        ("-webkit-text-stroke-width", UiDamage::PAINT),
-        ("-webkit-text-stroke-color", UiDamage::PAINT),
-        ("-webkit-text-fill-color", UiDamage::PAINT),
-        ("text-shadow", UiDamage::PAINT),
-        ("text-fit", UiDamage::LAYOUT | UiDamage::PAINT),
-        ("text-rendering", UiDamage::PAINT),
-        ("box-shadow", UiDamage::PAINT),
-        ("visibility", UiDamage::PAINT),
-        ("z-index", UiDamage::PAINT),
+        ("-webkit-text-stroke-width", UIDamage::PAINT),
+        ("-webkit-text-stroke-color", UIDamage::PAINT),
+        ("-webkit-text-fill-color", UIDamage::PAINT),
+        ("text-shadow", UIDamage::PAINT),
+        ("text-fit", UIDamage::LAYOUT | UIDamage::PAINT),
+        ("text-rendering", UIDamage::PAINT),
+        ("box-shadow", UIDamage::PAINT),
+        ("visibility", UIDamage::PAINT),
+        ("z-index", UIDamage::PAINT),
         // `order` moves a box in the one traversal layout and paint share.
-        ("order", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("order", UIDamage::LAYOUT | UIDamage::PAINT),
         // An overflow axis both makes the box a scroll container and cuts
         // what its descendants paint.
-        ("overflow-x", UiDamage::LAYOUT | UiDamage::PAINT),
-        ("overflow-y", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("overflow-x", UIDamage::LAYOUT | UIDamage::PAINT),
+        ("overflow-y", UIDamage::LAYOUT | UIDamage::PAINT),
         // A box has to be laid out to be measured, and it is measured to be
         // asked; the name it is asked by moves nothing on screen.
-        ("container-type", UiDamage::LAYOUT),
-        ("opacity", UiDamage::PAINT | UiDamage::COMPOSITE),
+        ("container-type", UIDamage::LAYOUT),
+        ("opacity", UIDamage::PAINT | UIDamage::COMPOSITE),
         // Hit testing and the pointer read these live.
-        ("cursor", UiDamage::NONE),
-        ("pointer-events", UiDamage::NONE),
-        ("user-select", UiDamage::NONE),
-        ("container-name", UiDamage::NONE),
+        ("cursor", UIDamage::NONE),
+        ("pointer-events", UIDamage::NONE),
+        ("user-select", UIDamage::NONE),
+        ("container-name", UIDamage::NONE),
         // Gesture arbitration reads this when a gesture starts.
-        ("touch-action", UiDamage::NONE),
+        ("touch-action", UIDamage::NONE),
         // Scroll routing reads these when a wheel or a pan is routed.
-        ("overscroll-behavior-x", UiDamage::NONE),
-        ("overscroll-behavior-y", UiDamage::NONE),
+        ("overscroll-behavior-x", UIDamage::NONE),
+        ("overscroll-behavior-y", UIDamage::NONE),
         // Tip radius paints onto button glyphs.
-        ("-acacia-scrollbar-glyph-radius", UiDamage::PAINT),
+        ("-acacia-scrollbar-glyph-radius", UIDamage::PAINT),
         // What a press on the bar does or how far a button steps is read when
         // the pointer event lands.
-        ("-acacia-scrollbar-step", UiDamage::NONE),
-        ("-acacia-scrollbar-track-press", UiDamage::NONE),
+        ("-acacia-scrollbar-step", UIDamage::NONE),
+        ("-acacia-scrollbar-track-press", UIDamage::NONE),
         // Declaring a transition changes nothing on screen by itself.
-        ("transition-property", UiDamage::NONE),
-        ("transition-duration", UiDamage::NONE),
-        ("transition-delay", UiDamage::NONE),
-        ("transition-timing-function", UiDamage::NONE),
+        ("transition-property", UIDamage::NONE),
+        ("transition-duration", UIDamage::NONE),
+        ("transition-delay", UIDamage::NONE),
+        ("transition-timing-function", UIDamage::NONE),
         // Nor does declaring an animation: what its keys move is what costs.
-        ("animation-name", UiDamage::NONE),
-        ("animation-duration", UiDamage::NONE),
-        ("animation-delay", UiDamage::NONE),
-        ("animation-iteration-count", UiDamage::NONE),
-        ("animation-direction", UiDamage::NONE),
-        ("animation-fill-mode", UiDamage::NONE),
-        ("animation-play-state", UiDamage::NONE),
-        ("animation-timing-function", UiDamage::NONE),
+        ("animation-name", UIDamage::NONE),
+        ("animation-duration", UIDamage::NONE),
+        ("animation-delay", UIDamage::NONE),
+        ("animation-iteration-count", UIDamage::NONE),
+        ("animation-direction", UIDamage::NONE),
+        ("animation-fill-mode", UIDamage::NONE),
+        ("animation-play-state", UIDamage::NONE),
+        ("animation-timing-function", UIDamage::NONE),
         // A transform maps a subtree that has already been laid out, so it
         // costs the ink and never the boxes.
-        ("transform", UiDamage::PAINT),
-        ("transform-origin", UiDamage::PAINT),
-        ("translate", UiDamage::PAINT),
-        ("scale", UiDamage::PAINT),
-        ("rotate", UiDamage::PAINT),
+        ("transform", UIDamage::PAINT),
+        ("transform-origin", UIDamage::PAINT),
+        ("translate", UIDamage::PAINT),
+        ("scale", UIDamage::PAINT),
+        ("rotate", UIDamage::PAINT),
         // So does the eye a subtree is seen from, and which way it faces.
-        ("perspective", UiDamage::PAINT),
-        ("perspective-origin", UiDamage::PAINT),
-        ("backface-visibility", UiDamage::PAINT),
-        ("-acacia-hit-test-alpha", UiDamage::NONE),
+        ("perspective", UIDamage::PAINT),
+        ("perspective-origin", UIDamage::PAINT),
+        ("backface-visibility", UIDamage::PAINT),
+        ("-acacia-hit-test-alpha", UIDamage::NONE),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");
@@ -219,8 +219,8 @@ fn damage_classes_match_documented_css_behavior() {
 
     let free: Vec<&str> = longhands()
         .iter()
-        .filter(|row| row.damage() == UiDamage::NONE)
-        .map(UiPropertyDescriptor::name)
+        .filter(|row| row.damage() == UIDamage::NONE)
+        .map(UIPropertyDescriptor::name)
         .collect();
     assert_eq!(
         free,
@@ -305,7 +305,7 @@ fn damage_classes_match_documented_css_behavior() {
 
     for row in longhands() {
         assert!(
-            !row.damage().contains(UiDamage::COMPOSITE) || row.damage().contains(UiDamage::PAINT),
+            !row.damage().contains(UIDamage::COMPOSITE) || row.damage().contains(UIDamage::PAINT),
             "`{}` is composited, so a cascade change must still repaint",
             row.name()
         );
@@ -329,7 +329,7 @@ fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
         .iter()
         .filter(|row| row.is_inherited())
-        .map(UiPropertyDescriptor::name)
+        .map(UIPropertyDescriptor::name)
         .collect();
     assert_eq!(
         inherited,
@@ -410,98 +410,98 @@ fn only_inheriting_longhands_reach_a_child() {
 /// nothing applies at once.
 #[test]
 fn interpolation_covers_every_animatable_longhand() {
-    let animated: Vec<(&str, UiInterpolation)> = longhands()
+    let animated: Vec<(&str, UIInterpolation)> = longhands()
         .iter()
-        .filter(|row| row.interpolation() != UiInterpolation::Discrete)
+        .filter(|row| row.interpolation() != UIInterpolation::Discrete)
         .map(|row| (row.name(), row.interpolation()))
         .collect();
     assert_eq!(
         animated,
         [
-            ("z-index", UiInterpolation::Number),
-            ("flex-grow", UiInterpolation::Number),
-            ("flex-shrink", UiInterpolation::Number),
-            ("flex-basis", UiInterpolation::Length),
-            ("row-gap", UiInterpolation::Length),
-            ("column-gap", UiInterpolation::Length),
-            ("order", UiInterpolation::Number),
-            ("width", UiInterpolation::Length),
-            ("height", UiInterpolation::Length),
-            ("min-width", UiInterpolation::Length),
-            ("min-height", UiInterpolation::Length),
-            ("max-width", UiInterpolation::Length),
-            ("max-height", UiInterpolation::Length),
-            ("aspect-ratio", UiInterpolation::Number),
-            ("top", UiInterpolation::Length),
-            ("right", UiInterpolation::Length),
-            ("bottom", UiInterpolation::Length),
-            ("left", UiInterpolation::Length),
-            ("margin-top", UiInterpolation::Length),
-            ("margin-right", UiInterpolation::Length),
-            ("margin-bottom", UiInterpolation::Length),
-            ("margin-left", UiInterpolation::Length),
-            ("padding-top", UiInterpolation::Length),
-            ("padding-right", UiInterpolation::Length),
-            ("padding-bottom", UiInterpolation::Length),
-            ("padding-left", UiInterpolation::Length),
-            ("border-top-width", UiInterpolation::Length),
-            ("border-right-width", UiInterpolation::Length),
-            ("border-bottom-width", UiInterpolation::Length),
-            ("border-left-width", UiInterpolation::Length),
-            ("border-top-color", UiInterpolation::Color),
-            ("border-right-color", UiInterpolation::Color),
-            ("border-bottom-color", UiInterpolation::Color),
-            ("border-left-color", UiInterpolation::Color),
-            ("border-top-left-radius", UiInterpolation::Length),
-            ("border-top-right-radius", UiInterpolation::Length),
-            ("border-bottom-right-radius", UiInterpolation::Length),
-            ("border-bottom-left-radius", UiInterpolation::Length),
-            ("background-color", UiInterpolation::Color),
-            ("background-position", UiInterpolation::Vector),
-            ("color", UiInterpolation::Color),
-            ("font-size", UiInterpolation::Number),
-            ("font-weight", UiInterpolation::Number),
-            ("line-height", UiInterpolation::Number),
-            ("letter-spacing", UiInterpolation::Length),
-            ("word-spacing", UiInterpolation::Length),
-            ("text-decoration-color", UiInterpolation::Color),
-            ("text-decoration-thickness", UiInterpolation::Length),
-            ("opacity", UiInterpolation::Number),
-            ("box-shadow", UiInterpolation::Shadow),
-            ("object-position", UiInterpolation::Vector),
-            ("transform", UiInterpolation::Transform),
-            ("transform-origin", UiInterpolation::Vector),
-            ("translate", UiInterpolation::Vector),
-            ("scale", UiInterpolation::Vector),
-            ("rotate", UiInterpolation::Number),
-            ("outline-width", UiInterpolation::Length),
-            ("outline-color", UiInterpolation::Color),
-            ("outline-offset", UiInterpolation::Length),
-            ("clip-path", UiInterpolation::ClipPath),
-            ("mask-position", UiInterpolation::Vector),
-            ("filter", UiInterpolation::Filter),
-            ("backdrop-filter", UiInterpolation::Filter),
-            ("fill", UiInterpolation::Color),
-            ("-webkit-text-stroke-width", UiInterpolation::Length),
-            ("-webkit-text-stroke-color", UiInterpolation::Color),
-            ("text-shadow", UiInterpolation::Shadow),
-            ("text-underline-offset", UiInterpolation::Length),
-            ("stroke", UiInterpolation::Color),
-            ("-webkit-text-fill-color", UiInterpolation::Color),
-            ("perspective", UiInterpolation::Length),
-            ("perspective-origin", UiInterpolation::Vector),
-            ("-acacia-hit-test-alpha", UiInterpolation::Number),
-            ("text-indent", UiInterpolation::Length),
-            ("accent-color", UiInterpolation::Color),
-            ("scroll-padding-top", UiInterpolation::Length),
-            ("scroll-padding-right", UiInterpolation::Length),
-            ("scroll-padding-bottom", UiInterpolation::Length),
-            ("scroll-padding-left", UiInterpolation::Length),
-            ("scroll-margin-top", UiInterpolation::Length),
-            ("scroll-margin-right", UiInterpolation::Length),
-            ("scroll-margin-bottom", UiInterpolation::Length),
-            ("scroll-margin-left", UiInterpolation::Length),
-            ("border-spacing", UiInterpolation::Vector),
+            ("z-index", UIInterpolation::Number),
+            ("flex-grow", UIInterpolation::Number),
+            ("flex-shrink", UIInterpolation::Number),
+            ("flex-basis", UIInterpolation::Length),
+            ("row-gap", UIInterpolation::Length),
+            ("column-gap", UIInterpolation::Length),
+            ("order", UIInterpolation::Number),
+            ("width", UIInterpolation::Length),
+            ("height", UIInterpolation::Length),
+            ("min-width", UIInterpolation::Length),
+            ("min-height", UIInterpolation::Length),
+            ("max-width", UIInterpolation::Length),
+            ("max-height", UIInterpolation::Length),
+            ("aspect-ratio", UIInterpolation::Number),
+            ("top", UIInterpolation::Length),
+            ("right", UIInterpolation::Length),
+            ("bottom", UIInterpolation::Length),
+            ("left", UIInterpolation::Length),
+            ("margin-top", UIInterpolation::Length),
+            ("margin-right", UIInterpolation::Length),
+            ("margin-bottom", UIInterpolation::Length),
+            ("margin-left", UIInterpolation::Length),
+            ("padding-top", UIInterpolation::Length),
+            ("padding-right", UIInterpolation::Length),
+            ("padding-bottom", UIInterpolation::Length),
+            ("padding-left", UIInterpolation::Length),
+            ("border-top-width", UIInterpolation::Length),
+            ("border-right-width", UIInterpolation::Length),
+            ("border-bottom-width", UIInterpolation::Length),
+            ("border-left-width", UIInterpolation::Length),
+            ("border-top-color", UIInterpolation::Color),
+            ("border-right-color", UIInterpolation::Color),
+            ("border-bottom-color", UIInterpolation::Color),
+            ("border-left-color", UIInterpolation::Color),
+            ("border-top-left-radius", UIInterpolation::Length),
+            ("border-top-right-radius", UIInterpolation::Length),
+            ("border-bottom-right-radius", UIInterpolation::Length),
+            ("border-bottom-left-radius", UIInterpolation::Length),
+            ("background-color", UIInterpolation::Color),
+            ("background-position", UIInterpolation::Vector),
+            ("color", UIInterpolation::Color),
+            ("font-size", UIInterpolation::Number),
+            ("font-weight", UIInterpolation::Number),
+            ("line-height", UIInterpolation::Number),
+            ("letter-spacing", UIInterpolation::Length),
+            ("word-spacing", UIInterpolation::Length),
+            ("text-decoration-color", UIInterpolation::Color),
+            ("text-decoration-thickness", UIInterpolation::Length),
+            ("opacity", UIInterpolation::Number),
+            ("box-shadow", UIInterpolation::Shadow),
+            ("object-position", UIInterpolation::Vector),
+            ("transform", UIInterpolation::Transform),
+            ("transform-origin", UIInterpolation::Vector),
+            ("translate", UIInterpolation::Vector),
+            ("scale", UIInterpolation::Vector),
+            ("rotate", UIInterpolation::Number),
+            ("outline-width", UIInterpolation::Length),
+            ("outline-color", UIInterpolation::Color),
+            ("outline-offset", UIInterpolation::Length),
+            ("clip-path", UIInterpolation::ClipPath),
+            ("mask-position", UIInterpolation::Vector),
+            ("filter", UIInterpolation::Filter),
+            ("backdrop-filter", UIInterpolation::Filter),
+            ("fill", UIInterpolation::Color),
+            ("-webkit-text-stroke-width", UIInterpolation::Length),
+            ("-webkit-text-stroke-color", UIInterpolation::Color),
+            ("text-shadow", UIInterpolation::Shadow),
+            ("text-underline-offset", UIInterpolation::Length),
+            ("stroke", UIInterpolation::Color),
+            ("-webkit-text-fill-color", UIInterpolation::Color),
+            ("perspective", UIInterpolation::Length),
+            ("perspective-origin", UIInterpolation::Vector),
+            ("-acacia-hit-test-alpha", UIInterpolation::Number),
+            ("text-indent", UIInterpolation::Length),
+            ("accent-color", UIInterpolation::Color),
+            ("scroll-padding-top", UIInterpolation::Length),
+            ("scroll-padding-right", UIInterpolation::Length),
+            ("scroll-padding-bottom", UIInterpolation::Length),
+            ("scroll-padding-left", UIInterpolation::Length),
+            ("scroll-margin-top", UIInterpolation::Length),
+            ("scroll-margin-right", UIInterpolation::Length),
+            ("scroll-margin-bottom", UIInterpolation::Length),
+            ("scroll-margin-left", UIInterpolation::Length),
+            ("border-spacing", UIInterpolation::Vector),
         ]
     );
 
@@ -523,7 +523,7 @@ fn interpolation_covers_every_animatable_longhand() {
 #[test]
 fn a_discrete_longhand_has_no_interpolated_value() {
     for row in longhands() {
-        if row.interpolation() != UiInterpolation::Discrete {
+        if row.interpolation() != UIInterpolation::Discrete {
             continue;
         }
         assert!(
@@ -542,7 +542,7 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
     let missing: Vec<&str> = longhands()
         .iter()
         .filter(|row| row.value_kinds().is_empty())
-        .map(UiPropertyDescriptor::name)
+        .map(UIPropertyDescriptor::name)
         .collect();
     assert_eq!(
         missing,
@@ -596,30 +596,30 @@ fn editor_controls_offer_values_the_grammar_accepts() {
             assert_eq!(parsed.id(), row.id());
         }
         match row.editor_control() {
-            UiEditorControl::Keyword => {
+            UIEditorControl::Keyword => {
                 assert!(
                     !row.keywords().is_empty(),
                     "`{name}` offers keywords, so it must publish them"
                 );
             }
-            UiEditorControl::Length => {
+            UIEditorControl::Length => {
                 row.parse_value("10px")
                     .unwrap_or_else(|error| panic!("`{name}` edits a length: {error}"));
             }
-            UiEditorControl::Color => {
+            UIEditorControl::Color => {
                 row.parse_value("red")
                     .unwrap_or_else(|error| panic!("`{name}` edits a color: {error}"));
             }
-            UiEditorControl::Integer => {
+            UIEditorControl::Integer => {
                 row.parse_value("3")
                     .unwrap_or_else(|error| panic!("`{name}` edits an integer: {error}"));
             }
-            UiEditorControl::Number { min, max } => {
+            UIEditorControl::Number { min, max } => {
                 assert!(min <= max, "`{name}` has an empty range");
                 row.parse_value(&format!("{min}"))
                     .unwrap_or_else(|error| panic!("`{name}` edits a number from {min}: {error}"));
             }
-            UiEditorControl::Text => {}
+            UIEditorControl::Text => {}
         }
     }
 }
@@ -630,7 +630,7 @@ fn an_unparsable_value_is_refused() {
     for row in longhands() {
         assert_eq!(
             row.parse_value("!"),
-            Err(UiPropertyParseError::InvalidValue { property: row.name() })
+            Err(UIPropertyParseError::InvalidValue { property: row.name() })
         );
     }
 }
@@ -640,7 +640,7 @@ fn a_complete_value_rejects_trailing_input() {
     let row = descriptor_by_name("width").unwrap();
     assert_eq!(
         row.parse_value("10px junk"),
-        Err(UiPropertyParseError::TrailingInput { property: "width" })
+        Err(UIPropertyParseError::TrailingInput { property: "width" })
     );
     assert_eq!(
         row.parse_value("10px /* accepted trailing comment */"),

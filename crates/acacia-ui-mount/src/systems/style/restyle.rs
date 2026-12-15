@@ -13,7 +13,7 @@ use std::borrow::Cow;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{MediaEnvironment, SafeArea, Viewport, condition_flip_readers};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 /// Mark every descendant of `node` whose own winning declarations read one of
 /// the custom properties in `changed` for restyling.
@@ -22,7 +22,7 @@ use crate::mounted::MountedUiInstance;
 /// it: an element that declares the name itself gives its whole subtree its
 /// own value, which the change above never reached.
 pub(super) fn restyle_custom_property_readers(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     changed: &[&str],
     environment: &std::sync::Arc<acacia_ui_style::CustomProperties>,
@@ -64,7 +64,7 @@ pub(super) fn restyle_custom_property_readers(
 }
 
 fn restyle_tooltip_custom_property_reader(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     owner: u32,
     changed: &[&str],
     environment: &std::sync::Arc<acacia_ui_style::CustomProperties>,
@@ -106,7 +106,7 @@ fn restyle_tooltip_custom_property_reader(
 /// lengths in its declarations were measured against it. Recomputing the child
 /// says whether its own font size changed in turn, which is what carries the
 /// walk further down: a child that pins its font size stops it.
-pub(super) fn restyle_inherited_font_size(state: &mut MountedUiInstance, node: u32) {
+pub(super) fn restyle_inherited_font_size(state: &mut MountedUIInstance, node: u32) {
     let mut slot = 0;
     while let Some(&child) = state.view().children(node).get(slot) {
         slot += 1;
@@ -126,7 +126,7 @@ pub(super) fn restyle_inherited_font_size(state: &mut MountedUiInstance, node: u
 /// is asked separately, because a surface rarely moves in more than one way at
 /// once.
 pub(super) fn restyle_surface_readers(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     previous: Option<MediaEnvironment>,
     media: MediaEnvironment,
 ) {
@@ -167,7 +167,7 @@ pub(super) fn restyle_surface_readers(
 /// pass over the document rather than a walk down it, and each axis is asked
 /// separately: a window that grew only wider leaves the `vh` lengths alone.
 /// A canvas that had no viewport yet has both axes to answer for.
-fn restyle_viewport_readers(state: &mut MountedUiInstance, previous: Option<Viewport>, viewport: Viewport) {
+fn restyle_viewport_readers(state: &mut MountedUIInstance, previous: Option<Viewport>, viewport: Viewport) {
     let (width_changed, height_changed) = match previous {
         Some(previous) => (previous.width != viewport.width, previous.height != viewport.height),
         None => (true, true),
@@ -190,7 +190,7 @@ fn restyle_viewport_readers(state: &mut MountedUiInstance, previous: Option<View
 /// about together: an element that read any of them is read again when any of
 /// them moves, which is a single pass over the document rather than a walk down
 /// it, because an `env()` says nothing about where its element sits.
-fn restyle_safe_area_readers(state: &mut MountedUiInstance, previous: Option<SafeArea>, safe_area: SafeArea) {
+fn restyle_safe_area_readers(state: &mut MountedUIInstance, previous: Option<SafeArea>, safe_area: SafeArea) {
     if previous == Some(safe_area) {
         return;
     }
@@ -201,7 +201,7 @@ fn restyle_safe_area_readers(state: &mut MountedUiInstance, previous: Option<Saf
     });
 }
 
-fn restyle_keyboard_inset_readers(state: &mut MountedUiInstance, previous: Option<f32>, keyboard_inset: f32) {
+fn restyle_keyboard_inset_readers(state: &mut MountedUIInstance, previous: Option<f32>, keyboard_inset: f32) {
     if previous == Some(keyboard_inset) {
         return;
     }
@@ -214,7 +214,7 @@ fn restyle_keyboard_inset_readers(state: &mut MountedUiInstance, previous: Optio
 
 /// Mark elements declaring animations or transitions for restyling when the
 /// user's reduced-motion preference flips.
-fn restyle_reduced_motion_readers(state: &mut MountedUiInstance, previous: bool, current: bool) {
+fn restyle_reduced_motion_readers(state: &mut MountedUIInstance, previous: bool, current: bool) {
     if previous == current {
         return;
     }
@@ -234,7 +234,7 @@ fn restyle_reduced_motion_readers(state: &mut MountedUiInstance, previous: bool,
 /// are carried down to all of them while only the elements that used them are
 /// read again.
 pub(super) fn restyle_root_font_readers(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     root_font_size: f32,
     root_line_height: f32,
@@ -263,7 +263,7 @@ pub(super) fn restyle_root_font_readers(
 ///
 /// Which fonts are available says nothing about where an element sits, so
 /// this is a pass over the document rather than a walk down it.
-pub(crate) fn restyle_font_metric_readers(state: &mut MountedUiInstance, fonts: &acacia_ui_text::FontMetricsSource) {
+pub(crate) fn restyle_font_metric_readers(state: &mut MountedUIInstance, fonts: &acacia_ui_text::FontMetricsSource) {
     if state.font_metrics.same_fonts(fonts) {
         return;
     }

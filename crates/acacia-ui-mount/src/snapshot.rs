@@ -5,29 +5,29 @@ mod capture;
 mod model;
 mod restore;
 
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 
 const SCHEMA: u32 = 0;
 const MAGIC: &[u8; 8] = b"ACUIVIEW";
 
 /// A refused presentation snapshot. The receiving mount remains unchanged.
 #[derive(Debug)]
-pub struct UiSnapshotError(String);
+pub struct UISnapshotError(String);
 
-impl std::fmt::Display for UiSnapshotError {
+impl std::fmt::Display for UISnapshotError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(formatter)
     }
 }
 
-impl std::error::Error for UiSnapshotError {}
+impl std::error::Error for UISnapshotError {}
 
-fn invalid(message: impl std::fmt::Display) -> UiSnapshotError {
-    UiSnapshotError(message.to_string())
+fn invalid(message: impl std::fmt::Display) -> UISnapshotError {
+    UISnapshotError(message.to_string())
 }
 
 /// Capture the compiled asset and the live presentation it owns as opaque bytes.
-pub fn capture(state: &MountedUiInstance) -> Result<Vec<u8>, UiSnapshotError> {
+pub fn capture(state: &MountedUIInstance) -> Result<Vec<u8>, UISnapshotError> {
     let snapshot = capture::capture(state)?;
     let mut bytes = MAGIC.to_vec();
     bytes.extend(postcard::to_allocvec(&snapshot).map_err(invalid)?);
@@ -35,7 +35,7 @@ pub fn capture(state: &MountedUiInstance) -> Result<Vec<u8>, UiSnapshotError> {
 }
 
 /// Validate and restore through the compiled loader and canonical projector.
-pub fn restore(state: &mut MountedUiInstance, bytes: &[u8]) -> Result<(), UiSnapshotError> {
+pub fn restore(state: &mut MountedUIInstance, bytes: &[u8]) -> Result<(), UISnapshotError> {
     let payload = bytes
         .strip_prefix(MAGIC)
         .ok_or_else(|| invalid("invalid UI snapshot magic"))?;

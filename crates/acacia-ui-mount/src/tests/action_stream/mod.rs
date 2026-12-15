@@ -1,4 +1,4 @@
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 use acacia_core::Entity;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
@@ -36,7 +36,7 @@ fn facts(x: f32, y: f32) -> UiPointerFacts {
 fn push_click(stream: &mut EngineEventQueue, canvas: Entity, node: u32) -> bool {
     stream.push_ui_action(
         canvas,
-        crate::UiActionSource {
+        crate::UIActionSource {
             node,
             element: UiElementId::NONE,
             ..Default::default()
@@ -49,13 +49,13 @@ fn push_click(stream: &mut EngineEventQueue, canvas: Entity, node: u32) -> bool 
 }
 
 fn push_text(stream: &mut EngineEventQueue, canvas: Entity, node: u32, text: &str) -> bool {
-    let mut sink = crate::action_events::UiActionSink::new(stream);
+    let mut sink = crate::action_events::UIActionSink::new(stream);
     let Some(text) = sink.push_text(text) else {
         return false;
     };
     sink.push(
         canvas,
-        crate::UiActionSource {
+        crate::UIActionSource {
             node,
             element: UiElementId::NONE,
             ..Default::default()
@@ -206,7 +206,7 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
     assert!(
         !stream.push_ui_action(
             canvas_entity(),
-            crate::UiActionSource {
+            crate::UIActionSource {
                 node: 1,
                 element: UiElementId::NONE,
                 ..Default::default()
@@ -235,7 +235,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
     assert!(
         !stream.push_ui_action(
             canvas_entity(),
-            crate::UiActionSource {
+            crate::UIActionSource {
                 node: 1,
                 element: UiElementId::NONE,
                 ..Default::default()
@@ -250,7 +250,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
     assert!(
         !stream.push_ui_action(
             canvas_entity(),
-            crate::UiActionSource {
+            crate::UIActionSource {
                 node: 1,
                 element: UiElementId::NONE,
                 ..Default::default()
@@ -298,7 +298,7 @@ fn mount_actions_stay_readable_from_a_later_frame() {
     let generation = 2;
     assert!(stream.push_ui_action(
         canvas_entity(),
-        crate::UiActionSource {
+        crate::UIActionSource {
             node: 0,
             element: UiElementId::NONE,
             ..Default::default()
@@ -328,19 +328,19 @@ fn mount_actions_stay_readable_from_a_later_frame() {
 #[test]
 fn a_copy_for_a_listening_ancestor_reads_back_whole() {
     let mut stream = acacia_events::EngineEventQueue::new();
-    let mut sink = crate::action_events::UiActionSink::new(&mut stream);
+    let mut sink = crate::action_events::UIActionSink::new(&mut stream);
     let text = sink.push_text("héllo").expect("the text fits");
     let heard_at = UiElementId::new(7, 1);
     let happened_at = UiElementId::new(3, 1);
     assert!(sink.push(
         canvas_entity(),
-        crate::UiActionSource {
+        crate::UIActionSource {
             node: 3,
             element: happened_at,
             authored_id: "field".to_owned(),
-            listeners: vec![crate::action_events::UiActionListener {
+            listeners: vec![crate::action_events::UIActionListener {
                 hears: UiEventSet::of(UiEventId::Change, UiEventPhase::End),
-                source: crate::UiActionSource {
+                source: crate::UIActionSource {
                     node: 7,
                     element: heard_at,
                     authored_id: "form".to_owned(),
@@ -393,7 +393,7 @@ fn a_copy_for_a_listening_ancestor_reads_back_whole() {
 fn a_sink_reads_the_stream_it_stages_for() {
     let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_click(&mut stream, canvas_entity(), 4));
-    let sink = crate::action_events::UiActionSink::new(&mut stream);
+    let sink = crate::action_events::UIActionSink::new(&mut stream);
     let published = sink.queue().current_frame_ui_actions();
     assert_eq!(published.len(), 1, "the click an earlier pass published is there");
     assert_eq!(published[0].node, 4);
@@ -404,10 +404,10 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     let mut world = acacia_ecs::World::new();
     crate::canvas::register_canvas_components(&mut world);
     world.insert_resource(acacia_events::EngineEventQueue::new());
-    world.insert_resource(crate::UiDocumentStore::new());
+    world.insert_resource(crate::UIDocumentStore::new());
     let doc = crate::test_support::document(r#"<html><body acacia-id="point-overlay"><div>hello</div></body></html>"#);
     let doc_id = acacia_core::AssetId::new();
-    let mut assets = crate::UiDocumentAssets::new();
+    let mut assets = crate::UIDocumentAssets::new();
     assets.insert(doc_id, doc);
     world.insert_resource(assets);
     let entity = world.spawn();
@@ -468,7 +468,7 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     );
 }
 
-fn mounted(html: &str) -> crate::MountedUiInstance {
+fn mounted(html: &str) -> crate::MountedUIInstance {
     let doc = crate::test_support::document(html);
     let canvas = crate::canvas::UiCanvas {
         document: acacia_loader::Handle::new(acacia_core::AssetId::new()),
@@ -488,7 +488,7 @@ fn mounted(html: &str) -> crate::MountedUiInstance {
         face_camera: false,
         clock: None,
     };
-    crate::systems::build_canvas_state_from_doc(&doc, None, crate::systems::UiCanvasBuildConfig::from_canvas(&canvas))
+    crate::systems::build_canvas_state_from_doc(&doc, None, crate::systems::UICanvasBuildConfig::from_canvas(&canvas))
 }
 
 #[test]
@@ -509,7 +509,7 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
             .unwrap() as u32
     });
     let mut queue = EngineEventQueue::new();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
 
     // Bubbling click: Capture(outer) -> Capture(middle) -> Target(inner) -> Bubble(middle) -> Bubble(outer).
     assert!(sink.push_node(
@@ -540,7 +540,7 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
 
     // Non-bubbling scroll: Capture(outer) -> Capture(middle) -> Target(inner); NO bubble!
     queue.begin_frame();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
     assert!(sink.push_node(
         &state,
         canvas_entity(),
@@ -584,7 +584,7 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
             .unwrap() as u32
     });
     queue.begin_frame();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
     assert!(sink.push_node(
         &stopped_state,
         canvas_entity(),
@@ -621,15 +621,15 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
     });
     let (a_id, b_id) = (state.identify(a), state.identify(b));
     let mut queue = EngineEventQueue::new();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
     crate::systems::focus::push_focus_change(
         &state,
         Some(&mut sink),
         canvas_entity(),
         acacia_window::PRIMARY_WINDOW_ID,
         UiActionModifiers::EMPTY,
-        Some(crate::UiActionSource::new(&state, a)),
-        Some(crate::UiActionSource::new(&state, b)),
+        Some(crate::UIActionSource::new(&state, a)),
+        Some(crate::UIActionSource::new(&state, b)),
     );
     let actions: Vec<_> = queue
         .current_frame_ui_actions()

@@ -113,7 +113,7 @@ impl Editor {
 
     fn click_element(&mut self, element: acacia_ui_api::UiElementId) {
         let at = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
             [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
@@ -128,12 +128,12 @@ impl Editor {
     }
 
     fn collection_item(&self, view: &str, key: &str, local: &str) -> acacia_ui_api::UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle(view).unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 local,
             )
             .unwrap()
@@ -141,7 +141,7 @@ impl Editor {
 
     /// The text the element `id` shows.
     fn text(&self, id: &str) -> String {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
     }
@@ -169,7 +169,7 @@ impl Editor {
         let clip = &view.clips[0];
         let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
         let body = self.collection_item("timeline-clips", &key, "timeline-clip-body");
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_text(document, body).unwrap()
     }
@@ -244,7 +244,7 @@ impl Editor {
     /// Press the ruler at `time` and let go.
     fn scrub(&mut self, time: f32) {
         let at = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let ruler = document.element_handle("timeline-ruler").unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, ruler).unwrap();
@@ -360,7 +360,7 @@ fn an_audio_clip_goes_from_the_picker_to_a_reopened_project() {
         editor
             .app
             .world
-            .resource::<acacia_ui_mount::UiDocumentStore>()
+            .resource::<acacia_ui_mount::UIDocumentStore>()
             .get(editor.entity)
             .unwrap()
             .focused_node,

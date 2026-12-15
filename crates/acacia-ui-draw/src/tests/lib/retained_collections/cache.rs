@@ -71,7 +71,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     let record = |value| {
         UiCollectionRecord::new(
             key(value),
-            vec![(label, acacia_ui_mount::UiBindingValue::text("same label".into()))],
+            vec![(label, acacia_ui_mount::UIBindingValue::text("same label".into()))],
         )
     };
     let (mut world, entity) = fixture_with(&markup, 0);
@@ -95,7 +95,7 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
     settle(&mut world);
     assert_eq!(
         canvas(&world, entity).resolve(old),
-        Err(acacia_ui_mount::UiHandleRefusal::Stale)
+        Err(acacia_ui_mount::UIHandleRefusal::Stale)
     );
     assert_eq!(
         canvas(&world, entity)

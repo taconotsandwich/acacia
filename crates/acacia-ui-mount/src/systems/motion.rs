@@ -15,8 +15,8 @@ use acacia_ui_api::motion::UiMotionPort;
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase};
 use acacia_window::{WindowInputFrame, WindowInputFrames};
 
-use crate::action_events::UiActionSource;
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::action_events::UIActionSource;
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
 /// Step every canvas's scrollbars and caret to this frame, say which boxes
 /// came to rest in it, and ask for the next frame while any canvas still has
@@ -30,8 +30,8 @@ pub fn ui_motion_frame_system(world: &mut World) {
         let time = resources.borrow::<Time>();
         let frames = resources.borrow::<WindowInputFrames>();
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
-        if let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() {
+        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
+        if let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() {
             for (&canvas, state) in store.iter_mut() {
                 let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
                 state.scroll_clock_secs = time_secs;
@@ -70,7 +70,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
                         state,
                         stream.as_mut(),
                         canvas,
-                        UiActionSource::new(state, node),
+                        UIActionSource::new(state, node),
                         state.target_window,
                         UiEventId::Scroll.at(UiEventPhase::End),
                         UiActionModifiers::EMPTY,
@@ -106,6 +106,6 @@ pub fn ui_motion_frame_system(world: &mut World) {
 }
 
 /// Whether a later frame writes something new on `state` from UI scroll physics.
-pub(crate) fn still_moving(state: &MountedUiInstance, time_secs: f64) -> bool {
+pub(crate) fn still_moving(state: &MountedUIInstance, time_secs: f64) -> bool {
     super::scroll::wheel::moving(state, time_secs)
 }

@@ -7,9 +7,9 @@
 
 use acacia_ui_api::{UiElementId, UiStateId};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UiDynamicSourceId;
+use acacia_ui_paint::UIDynamicSourceId;
 
-use super::{MountedUiInstance, UiHandleRefusal};
+use super::{MountedUIInstance, UIHandleRefusal};
 
 mod view;
 pub(crate) use view::{format_inline_style, node_audio_cue};
@@ -20,14 +20,14 @@ pub(crate) use view::{format_inline_style, node_audio_cue};
 /// message arena it travelled in. This is the same key owned by the mounted
 /// instance, so a selection outlives the message that set it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum UiSelectionKey {
+pub enum UISelectionKey {
     /// A stable integer key.
     Integer(i64),
     /// A stable text key.
     Text(String),
 }
 
-impl UiSelectionKey {
+impl UISelectionKey {
     /// Canonical `acacia-value` shape carried by this selection key.
     pub const fn value_shape(&self) -> acacia_value::ValueShape {
         match self {
@@ -50,10 +50,10 @@ pub struct MountedSelection {
     pub index: Option<i64>,
     /// The selected keys, when the selection was written as keys. At most one
     /// while the element selects a single record.
-    pub keys: Vec<UiSelectionKey>,
+    pub keys: Vec<UISelectionKey>,
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// One value of a mounted element, by node index.
     pub fn value_at(&self, idx: u32, name: &str) -> Option<&str> {
         self.view().value(idx, name)
@@ -160,7 +160,7 @@ impl MountedUiInstance {
     }
 
     /// The dynamic image source attached to the element at `idx`.
-    pub fn dynamic_image_at(&self, idx: u32) -> Option<UiDynamicSourceId> {
+    pub fn dynamic_image_at(&self, idx: u32) -> Option<UIDynamicSourceId> {
         self.view().dynamic_image(idx)
     }
 
@@ -170,8 +170,8 @@ impl MountedUiInstance {
     /// The node repaints when it changes: what it draws is a different image
     /// from what it drew, and its box is unchanged, so this costs a repaint and
     /// no relayout.
-    pub(super) fn set_dynamic_image_slot(&mut self, idx: u32, source: Option<UiDynamicSourceId>) -> bool {
-        self.set_image_source_slot(idx, source.map(acacia_ui_paint::UiImageSource::Dynamic))
+    pub(super) fn set_dynamic_image_slot(&mut self, idx: u32, source: Option<UIDynamicSourceId>) -> bool {
+        self.set_image_source_slot(idx, source.map(acacia_ui_paint::UIImageSource::Dynamic))
     }
 
     /// Write or clear an element's runtime display text override directly.
@@ -193,7 +193,7 @@ impl MountedUiInstance {
         true
     }
 
-    pub(super) fn set_image_source_slot(&mut self, idx: u32, source: Option<acacia_ui_paint::UiImageSource>) -> bool {
+    pub(super) fn set_image_source_slot(&mut self, idx: u32, source: Option<acacia_ui_paint::UIImageSource>) -> bool {
         if self.nodes[idx as usize].image_source == source {
             return false;
         }
@@ -424,8 +424,8 @@ impl MountedUiInstance {
     /// write is refused before anything is stored, because there is no single
     /// run it could be. The slot's authored run is where the text goes when the
     /// document holds one; an element authored empty keeps it on itself.
-    pub(super) fn write_text_slot(&mut self, element: u32, value: &str) -> Result<bool, UiHandleRefusal> {
-        let slot = self.text_slot_of(element).ok_or(UiHandleRefusal::NotWritableText)?;
+    pub(super) fn write_text_slot(&mut self, element: u32, value: &str) -> Result<bool, UIHandleRefusal> {
+        let slot = self.text_slot_of(element).ok_or(UIHandleRefusal::NotWritableText)?;
         if self.view().direct_text_content(element).as_deref() == Some(value) {
             return Ok(false);
         }
@@ -528,25 +528,25 @@ impl MountedUiInstance {
     }
 
     /// One value of the element `handle` names.
-    pub fn value(&self, handle: UiElementId, name: &str) -> Result<Option<&str>, UiHandleRefusal> {
+    pub fn value(&self, handle: UiElementId, name: &str) -> Result<Option<&str>, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.view().value(element, name))
     }
 
     /// Write one value onto the element `handle` names.
-    pub fn set_value(&mut self, handle: UiElementId, name: &str, value: &str) -> Result<bool, UiHandleRefusal> {
+    pub fn set_value(&mut self, handle: UiElementId, name: &str, value: &str) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.set_value_slot(element, name, value))
     }
 
     /// The text of the element `handle` names.
-    pub fn read_text(&self, handle: UiElementId) -> Result<Option<String>, UiHandleRefusal> {
+    pub fn read_text(&self, handle: UiElementId) -> Result<Option<String>, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.view().direct_text_content(element))
     }
 
     /// Replace the text of the writable text slot `handle` names.
-    pub fn write_text(&mut self, handle: UiElementId, value: &str) -> Result<bool, UiHandleRefusal> {
+    pub fn write_text(&mut self, handle: UiElementId, value: &str) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         self.write_text_slot(element, value)
     }
@@ -557,7 +557,7 @@ impl MountedUiInstance {
         handle: UiElementId,
         class_name: &str,
         enabled: bool,
-    ) -> Result<bool, UiHandleRefusal> {
+    ) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.write_class_slot(element, class_name, enabled))
     }
@@ -567,7 +567,7 @@ impl MountedUiInstance {
     /// This is what the presentation `TryGetState` command reads: the state is
     /// the identifier `acacia_ui_style::intern_custom_state` handed out for a
     /// name, so a caller asks about exactly what `:state()` matches.
-    pub fn custom_state(&self, handle: UiElementId, state: UiStateId) -> Result<bool, UiHandleRefusal> {
+    pub fn custom_state(&self, handle: UiElementId, state: UiStateId) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.custom_state_at(element, state))
     }
@@ -581,7 +581,7 @@ impl MountedUiInstance {
         handle: UiElementId,
         state: UiStateId,
         enabled: bool,
-    ) -> Result<bool, UiHandleRefusal> {
+    ) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.write_custom_state_slot(element, state, enabled))
     }

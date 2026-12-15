@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ui_api::UiElementId;
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::WindowInputFrames;
 
 pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
@@ -75,7 +75,7 @@ pub(crate) fn click(world: &mut World, event: UiEventId) -> Vec<(u32, UiElementI
 }
 
 pub(crate) fn element(world: &World, node: u32) -> UiElementId {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let (_, state) = store.iter().next().unwrap();
     state.identify(node)
 }

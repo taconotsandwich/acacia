@@ -8,7 +8,7 @@
 //! frames it already holds, and paint decides whether each one is admissible.
 //!
 //! Registration is CPU-only and lives here; the texture and bind group a frame
-//! lands in live in [`crate::UiGpuBuffers`]. Keeping the two apart means a
+//! lands in live in [`crate::UIGpuBuffers`]. Keeping the two apart means a
 //! world with no GPU can still register sources, paint them into a draw list,
 //! and retire them.
 
@@ -21,7 +21,7 @@ use acacia_window::WindowId;
 
 mod pump;
 
-pub use pump::{UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink};
+pub use pump::{UIDynamicFramePump, UIDynamicFramePumps, UIDynamicFrameSink};
 
 /// Which dynamic source a draw refers to.
 ///
@@ -30,12 +30,12 @@ pub use pump::{UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink};
 /// owner was given, so a remount produces a different source and a frame for
 /// the retired one can never land on the element that replaced it.
 #[derive(Clone, Copy, Debug)]
-pub struct UiDynamicSourceId {
+pub struct UIDynamicSourceId {
     pub window: WindowId,
     pub element: UiElementId,
 }
 
-impl UiDynamicSourceId {
+impl UIDynamicSourceId {
     /// The source one mounted element owns on `window`.
     pub fn new(window: WindowId, element: UiElementId) -> Self {
         Self { window, element }
@@ -44,7 +44,7 @@ impl UiDynamicSourceId {
 
 // `UiElementId` is an ABI record and carries a reserved field that is always
 // zero, so identity is the two fields that name the occupant.
-impl PartialEq for UiDynamicSourceId {
+impl PartialEq for UIDynamicSourceId {
     fn eq(&self, other: &Self) -> bool {
         self.window == other.window
             && self.element.slot == other.element.slot
@@ -52,9 +52,9 @@ impl PartialEq for UiDynamicSourceId {
     }
 }
 
-impl Eq for UiDynamicSourceId {}
+impl Eq for UIDynamicSourceId {}
 
-impl Hash for UiDynamicSourceId {
+impl Hash for UIDynamicSourceId {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.window.hash(state);
         self.element.slot.hash(state);
@@ -66,7 +66,7 @@ impl Hash for UiDynamicSourceId {
 ///
 /// Planar and packed sources share registration and retirement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum UiDynamicSourceFormat {
+pub enum UIDynamicSourceFormat {
     /// Eight bits per channel, sRGB-encoded, tightly packed rows.
     Rgba8,
     /// Three eight-bit planes with 4:2:0 chroma subsampling.
@@ -79,7 +79,7 @@ pub enum UiDynamicSourceFormat {
     Texture,
 }
 
-impl UiDynamicSourceFormat {
+impl UIDynamicSourceFormat {
     /// How many bytes one frame of `width` by `height` occupies. A texture
     /// stays on the device and occupies none.
     pub fn frame_bytes(self, width: u32, height: u32) -> usize {
@@ -101,25 +101,25 @@ impl UiDynamicSourceFormat {
 /// a frame copies nothing. `revision` is the owner's own counter: paint skips
 /// a submit whose revision it already uploaded, which is what makes calling
 /// this every frame free for a source that has not produced a new frame.
-pub struct UiDynamicFrame<'a> {
+pub struct UIDynamicFrame<'a> {
     pub width: u32,
     pub height: u32,
     pub revision: u64,
-    pub payload: UiDynamicFramePayload<'a>,
+    pub payload: UIDynamicFramePayload<'a>,
 }
 
 #[derive(Clone, Copy)]
-pub enum UiDynamicFramePayload<'a> {
+pub enum UIDynamicFramePayload<'a> {
     Rgba8(&'a [u8]),
-    Yuv420Planar(UiDynamicPlanarFrame<'a>),
-    Nv12(UiDynamicNv12Frame<'a>),
-    Texture(UiDynamicTextureFrame<'a>),
+    Yuv420Planar(UIDynamicPlanarFrame<'a>),
+    Nv12(UIDynamicNv12Frame<'a>),
+    Texture(UIDynamicTextureFrame<'a>),
 }
 
 /// An NV12 GPU frame published through a two-plane texture exchange, paired
 /// with the same color and sample transforms used for planar YUV frames.
 #[derive(Clone, Copy)]
-pub struct UiDynamicNv12Frame<'a> {
+pub struct UIDynamicNv12Frame<'a> {
     pub frame: &'a acacia_gpu::ExchangeFrame,
     /// Told which submission sampled the frame, so the producer can write
     /// its slot again.
@@ -132,7 +132,7 @@ pub struct UiDynamicNv12Frame<'a> {
 
 /// A frame its producer published through a texture exchange.
 #[derive(Clone, Copy)]
-pub struct UiDynamicTextureFrame<'a> {
+pub struct UIDynamicTextureFrame<'a> {
     pub frame: &'a acacia_gpu::ExchangeFrame,
     /// Told which submission sampled the frame, so the producer can write
     /// its slot again.
@@ -140,7 +140,7 @@ pub struct UiDynamicTextureFrame<'a> {
 }
 
 #[derive(Clone, Copy)]
-pub struct UiDynamicPlanarFrame<'a> {
+pub struct UIDynamicPlanarFrame<'a> {
     pub y: &'a [u8],
     pub u: &'a [u8],
     pub v: &'a [u8],
@@ -234,35 +234,35 @@ impl std::error::Error for UiDynamicSourceRefusal {
 /// no longer here. Nothing in this registry touches a device, so it is present
 /// and meaningful in a world assembled without one.
 #[derive(Debug, Default)]
-pub struct UiDynamicImageSources {
-    sources: HashMap<UiDynamicSourceId, UiDynamicSourceFormat>,
+pub struct UIDynamicImageSources {
+    sources: HashMap<UIDynamicSourceId, UIDynamicSourceFormat>,
 }
 
-impl Resource for UiDynamicImageSources {}
+impl Resource for UIDynamicImageSources {}
 
-impl UiDynamicImageSources {
+impl UIDynamicImageSources {
     /// A world with no dynamic sources.
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Register `id` as a source of `format`, reporting whether it is new.
-    pub fn register(&mut self, id: UiDynamicSourceId, format: UiDynamicSourceFormat) -> bool {
+    pub fn register(&mut self, id: UIDynamicSourceId, format: UIDynamicSourceFormat) -> bool {
         self.sources.insert(id, format).is_none()
     }
 
     /// Retire `id`, reporting whether it was registered.
-    pub fn unregister(&mut self, id: UiDynamicSourceId) -> bool {
+    pub fn unregister(&mut self, id: UIDynamicSourceId) -> bool {
         self.sources.remove(&id).is_some()
     }
 
     /// The format `id` produces, when it is registered.
-    pub fn format(&self, id: UiDynamicSourceId) -> Option<UiDynamicSourceFormat> {
+    pub fn format(&self, id: UIDynamicSourceId) -> Option<UIDynamicSourceFormat> {
         self.sources.get(&id).copied()
     }
 
     /// Whether `id` is registered.
-    pub fn contains(&self, id: UiDynamicSourceId) -> bool {
+    pub fn contains(&self, id: UIDynamicSourceId) -> bool {
         self.sources.contains_key(&id)
     }
 
@@ -279,12 +279,12 @@ impl UiDynamicImageSources {
     /// This is how a source outlives nothing: the owner of the elements decides
     /// which identities are still live, and everything else stops being
     /// drawable here and loses its GPU objects at the next upload.
-    pub fn retain<F: FnMut(UiDynamicSourceId) -> bool>(&mut self, mut keep: F) {
+    pub fn retain<F: FnMut(UIDynamicSourceId) -> bool>(&mut self, mut keep: F) {
         self.sources.retain(|id, _| keep(*id));
     }
 
     /// Every registered source.
-    pub fn iter(&self) -> impl Iterator<Item = (UiDynamicSourceId, UiDynamicSourceFormat)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (UIDynamicSourceId, UIDynamicSourceFormat)> + '_ {
         self.sources.iter().map(|(id, format)| (*id, *format))
     }
 
@@ -299,9 +299,9 @@ impl UiDynamicImageSources {
     /// gets the same refusal in a world assembled without one.
     pub fn admit(
         &self,
-        id: UiDynamicSourceId,
-        frame: &UiDynamicFrame<'_>,
-    ) -> Result<UiDynamicSourceFormat, UiDynamicSourceRefusal> {
+        id: UIDynamicSourceId,
+        frame: &UIDynamicFrame<'_>,
+    ) -> Result<UIDynamicSourceFormat, UiDynamicSourceRefusal> {
         let Some(format) = self.format(id) else {
             return Err(UiDynamicSourceRefusal::Unregistered);
         };
@@ -309,7 +309,7 @@ impl UiDynamicImageSources {
             return Err(UiDynamicSourceRefusal::ZeroSized);
         }
         match (format, frame.payload) {
-            (UiDynamicSourceFormat::Rgba8, UiDynamicFramePayload::Rgba8(pixels)) => {
+            (UIDynamicSourceFormat::Rgba8, UIDynamicFramePayload::Rgba8(pixels)) => {
                 let expected = (frame.width as usize)
                     .saturating_mul(frame.height as usize)
                     .saturating_mul(4);
@@ -320,7 +320,7 @@ impl UiDynamicImageSources {
                     });
                 }
             }
-            (UiDynamicSourceFormat::Yuv420Planar, UiDynamicFramePayload::Yuv420Planar(planes)) => {
+            (UIDynamicSourceFormat::Yuv420Planar, UIDynamicFramePayload::Yuv420Planar(planes)) => {
                 let cw = frame.width.div_ceil(2);
                 let ch = frame.height.div_ceil(2);
                 for (plane, bytes, stride, width, height) in [
@@ -347,7 +347,7 @@ impl UiDynamicImageSources {
                     return Err(UiDynamicSourceRefusal::NonFiniteTransform);
                 }
             }
-            (UiDynamicSourceFormat::Nv12, UiDynamicFramePayload::Nv12(nv12)) => {
+            (UIDynamicSourceFormat::Nv12, UIDynamicFramePayload::Nv12(nv12)) => {
                 let texture = &nv12.frame.texture;
                 admit_nv12_metadata(
                     texture.format(),
@@ -360,7 +360,7 @@ impl UiDynamicImageSources {
                     &nv12.sample_transform,
                 )?;
             }
-            (UiDynamicSourceFormat::Texture, UiDynamicFramePayload::Texture(texture)) => {
+            (UIDynamicSourceFormat::Texture, UIDynamicFramePayload::Texture(texture)) => {
                 let frame_tex = &texture.frame.texture;
                 let format = frame_tex.format();
                 if !matches!(

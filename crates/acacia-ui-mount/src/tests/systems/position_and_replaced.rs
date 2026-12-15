@@ -35,7 +35,7 @@ fn static_and_scrolled_dom_parents_do_not_trap_or_scroll_absolute_children() {
     );
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(crate::systems::scroll::scroll_to(state, scroller, [0.0, 50.0]).is_some());
     }
@@ -81,7 +81,7 @@ fn fixed_pins_to_viewport_while_transformed_and_filtered_ancestors_capture_fixed
     assert!((fx0.x - 5.0).abs() < 0.5 && (fx0.y - 324.0).abs() < 0.5 && (fx0.width - 80.0).abs() < 0.5);
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(crate::systems::scroll::scroll_to(state, root, [0.0, 150.0]).is_some());
     }
@@ -98,7 +98,7 @@ fn fixed_pins_to_viewport_while_transformed_and_filtered_ancestors_capture_fixed
 
     // Toggling `transform` off re-homes `#trapped` back to the viewport ICB.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         store
             .get_mut(entity)
             .unwrap()
@@ -177,7 +177,7 @@ fn sticky_clamps_to_scrollport_and_containing_block_bounds() {
     assert!((h0.y - 20.0).abs() < 0.5, "before scroll, sticky sits at normal flow 20: {h0:?}");
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(crate::systems::scroll::scroll_to(state, scroller, [0.0, 100.0]).is_some());
     }
@@ -188,7 +188,7 @@ fn sticky_clamps_to_scrollport_and_containing_block_bounds() {
     );
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(crate::systems::scroll::scroll_to(state, scroller, [0.0, 280.0]).is_some());
     }
@@ -205,7 +205,7 @@ fn sticky_clamps_to_scrollport_and_containing_block_bounds() {
         "before scrolling direct-scroller, sticky sits at 120 + 20 = 140: {ds0:?}"
     );
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(crate::systems::scroll::scroll_to(state, direct_scroller, [0.0, 200.0]).is_some());
     }
@@ -221,8 +221,8 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     use acacia_core::{Asset, AssetId};
     use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
     use acacia_loader::{AssetServer, DevelopmentCatalog};
-    use acacia_ui_core::{UiVectorImage, UiVectorImageLoader};
-    use acacia_ui_paint::{ResolvedUiImage, UiImageMetrics, UiImageSource};
+    use acacia_ui_core::{UIVectorImage, UIVectorImageLoader};
+    use acacia_ui_paint::{ResolvedUIImage, UIImageMetrics, UIImageSource};
 
     let html = r#"
         <style>
@@ -253,23 +253,23 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     "#;
     let (mut world, entity) = input_canvas(html, 400, 600);
 
-    let mut metrics = UiImageMetrics::default();
-    let resolved = |size_px| ResolvedUiImage {
+    let mut metrics = UIImageMetrics::default();
+    let resolved = |size_px| ResolvedUIImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
         size_px,
     };
     metrics.replace_resolved(&std::collections::HashMap::from([(
-        UiImageSource::Asset("pic.png".into()),
+        UIImageSource::Asset("pic.png".into()),
         resolved([160.0, 80.0]),
     )]));
     world.insert_resource(metrics);
 
     let mut server = AssetServer::new();
-    server.register_loader(UiVectorImageLoader);
+    server.register_loader(UIVectorImageLoader);
     let svg_id = AssetId::new();
     let mut catalog = DevelopmentCatalog::new();
-    catalog.register(svg_id, UiVectorImage::TYPE_NAME, "icon.svg", Some("icon.svg"));
+    catalog.register(svg_id, UIVectorImage::TYPE_NAME, "icon.svg", Some("icon.svg"));
     server.add_catalog(catalog);
     world.insert_resource(server);
 
@@ -288,7 +288,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
         &mut world,
         entity,
         elem_img_id,
-        Some(crate::element_image::UiElementImage::RenderTexture(rt_bits)),
+        Some(crate::element_image::UIElementImage::RenderTexture(rt_bits)),
     )
     .unwrap();
 
@@ -314,7 +314,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     assert!(r_svg_before.width.abs() < 0.5);
 
     // Load vector image bytes asynchronously and ensure layout updates automatically.
-    let svg_bytes = UiVectorImage {
+    let svg_bytes = UIVectorImage {
         size: [120.0, 40.0],
         shapes: Vec::new(),
     }
@@ -322,7 +322,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
     .unwrap();
     let _svg_handle = world
         .resource::<AssetServer>()
-        .load_from_bytes::<UiVectorImage>(svg_id, &svg_bytes);
+        .load_from_bytes::<UIVectorImage>(svg_id, &svg_bytes);
     crate::systems::layout::ui_layout_system(&mut world);
 
     let state = canvas(&world, entity);
@@ -342,7 +342,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
 fn video_poster_reports_intrinsic_size_and_updates_layout() {
     use acacia_api_desc::DescriptorKey;
     use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
-    use acacia_ui_paint::{ResolvedUiImage, UiImageMetrics, UiImageSource};
+    use acacia_ui_paint::{ResolvedUIImage, UIImageMetrics, UIImageSource};
 
     let fragment = UiAuthoringFragment::new(DescriptorKey::new("acacia-video").unwrap(), 1)
         .package_entry(UiAuthoringEntryKind::Element, "video", "video_ui")
@@ -363,7 +363,7 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     let state = crate::systems::canvas_sync::build_canvas_state_from_doc(
         &doc,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -390,15 +390,15 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     });
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(acacia_window::WindowInputFrames::default());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
-    let mut metrics = UiImageMetrics::default();
+    let mut metrics = UIImageMetrics::default();
     metrics.replace_resolved(&std::collections::HashMap::from([(
-        UiImageSource::Asset("poster.png".into()),
-        ResolvedUiImage {
+        UIImageSource::Asset("poster.png".into()),
+        ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             size_px: [96.0, 54.0],
@@ -407,7 +407,7 @@ fn video_poster_reports_intrinsic_size_and_updates_layout() {
     world.insert_resource(metrics);
 
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
     crate::systems::ui_frame_context_system(&mut world);
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);
@@ -520,7 +520,7 @@ fn sticky_percentage_top_inset_resolves_against_scrollport_height() {
     let scroller = node_index(&world, entity, "#scroller");
     let sticky = node_index(&world, entity, "#sticky");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(crate::systems::scroll::scroll_to(state, scroller, [0.0, 100.0]).is_some());
     }

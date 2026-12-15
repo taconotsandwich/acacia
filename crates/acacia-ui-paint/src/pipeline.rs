@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
-use crate::clip::UiClipMaskUniform;
-use crate::instance::{UiCompositeUniform, UiGradientStopGpu};
+use crate::clip::UIClipMaskUniform;
+use crate::instance::{UICompositeUniform, UIGradientStopGpu};
 
 mod formats;
 mod layouts;
@@ -13,19 +13,19 @@ mod path;
 mod planar;
 mod stencil;
 
-pub use formats::UiPipelines;
-pub use stencil::{UI_STENCIL_FORMAT, UiStencilPipelines};
+pub use formats::UIPipelines;
+pub use stencil::{UI_STENCIL_FORMAT, UIStencilPipelines};
 
-pub struct UiPipelineRes {
+pub struct UIPipelineRes {
     pub target_format: acacia_rhi::TextureFormat,
     pub depth_format: acacia_rhi::TextureFormat,
     pub view_matrix_stride: u32,
     pub rect_pipeline: acacia_gpu::api::RenderPipeline,
     pub text_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
-    pub planar: planar::UiYuvPipelines,
-    pub nv12: planar::UiYuvPipelines,
-    pub path: path::UiPathPipelines,
+    pub planar: planar::UIYuvPipelines,
+    pub nv12: planar::UIYuvPipelines,
+    pub path: path::UIPathPipelines,
     pub image_pipeline: acacia_gpu::api::RenderPipeline,
     /// The analytic gradient pipeline reading instances and colour stops directly.
     pub gradient_pipeline: acacia_gpu::api::RenderPipeline,
@@ -40,10 +40,10 @@ pub struct UiPipelineRes {
     pub image_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub gradient_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     /// A layer's composite, one set per blend state.
-    pub composite: blend::UiCompositePipelines,
+    pub composite: blend::UICompositePipelines,
     /// The flavour of every pipeline above that a pass carrying a stencil
     /// attachment draws through, and the two the marking itself is done with.
-    pub stencil: UiStencilPipelines,
+    pub stencil: UIStencilPipelines,
     pub view_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub text_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub gradient_stops_bg_layout: acacia_gpu::api::BindGroupLayout,
@@ -67,15 +67,15 @@ pub struct UiPipelineRes {
     pub sampler_pixelated: acacia_gpu::api::Sampler,
 }
 
-/// The size of one [`UiCompositeUniform`], which the composite bind group
+/// The size of one [`UICompositeUniform`], which the composite bind group
 /// layout states as its minimum binding size.
-const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
+const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UICompositeUniform>() as u64;
 
-/// The size of one [`UiClipMaskUniform`], stated the same way.
-const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
+/// The size of one [`UIClipMaskUniform`], stated the same way.
+const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UIClipMaskUniform>() as u64;
 
-/// The size of one [`UiGradientStopGpu`] element in the stop storage buffer.
-const GRADIENT_STOP_SIZE: u64 = std::mem::size_of::<UiGradientStopGpu>() as u64;
+/// The size of one [`UIGradientStopGpu`] element in the stop storage buffer.
+const GRADIENT_STOP_SIZE: u64 = std::mem::size_of::<UIGradientStopGpu>() as u64;
 
 /// One view matrix, which is what the view binding of a group holds.
 const VIEW_MATRIX_SIZE: u64 = 64;
@@ -189,7 +189,7 @@ fn create_ui_pipeline(
 /// What a pipeline set binds through, whatever format it draws into. The
 /// upload builds the frame's bind groups against these, so every set that
 /// shares them draws from the same groups.
-struct UiSharedBindings {
+struct UISharedBindings {
     view_bg_layout: acacia_gpu::api::BindGroupLayout,
     text_bg_layout: acacia_gpu::api::BindGroupLayout,
     gradient_stops_bg_layout: acacia_gpu::api::BindGroupLayout,
@@ -201,14 +201,14 @@ struct UiSharedBindings {
     sampler_pixelated: acacia_gpu::api::Sampler,
 }
 
-impl UiPipelineRes {
+impl UIPipelineRes {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         target_format: acacia_rhi::TextureFormat,
         depth_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
-        let shared = UiSharedBindings {
+        let shared = UISharedBindings {
             view_bg_layout: layouts::view_bg_layout(gpu)?,
             text_bg_layout: layouts::text_bg_layout(gpu)?,
             gradient_stops_bg_layout: layouts::gradient_stops_bg_layout(gpu)?,
@@ -240,7 +240,7 @@ impl UiPipelineRes {
         shaders: &ShaderLibrary,
         target_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
-        let shared = UiSharedBindings {
+        let shared = UISharedBindings {
             view_bg_layout: self.view_bg_layout.clone(),
             text_bg_layout: self.text_bg_layout.clone(),
             gradient_stops_bg_layout: self.gradient_stops_bg_layout.clone(),
@@ -257,11 +257,11 @@ impl UiPipelineRes {
     fn build(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        shared: UiSharedBindings,
+        shared: UISharedBindings,
         target_format: acacia_rhi::TextureFormat,
         depth_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
-        let UiSharedBindings {
+        let UISharedBindings {
             view_bg_layout,
             text_bg_layout,
             gradient_stops_bg_layout,
@@ -453,7 +453,7 @@ impl UiPipelineRes {
             bind_group_layouts: &[],
             immediate_size: 0,
         })?;
-        let composite = blend::UiCompositePipelines::new(
+        let composite = blend::UICompositePipelines::new(
             gpu,
             &composite_pipeline_layout,
             &composite_module,
@@ -471,9 +471,9 @@ impl UiPipelineRes {
             bind_group_layouts: &[Some(&clip_mask_bg_layout)],
             immediate_size: 0,
         })?;
-        let stencil = UiStencilPipelines::new(
+        let stencil = UIStencilPipelines::new(
             gpu,
-            stencil::UiStencilInputs {
+            stencil::UIStencilInputs {
                 target_format,
                 rect: (&rect_pipeline_layout, &rect_module),
                 text: (&text_pipeline_layout, &text_module),
@@ -486,13 +486,13 @@ impl UiPipelineRes {
             },
         )?;
 
-        let planar = planar::UiYuvPipelines::new(
+        let planar = planar::UIYuvPipelines::new(
             gpu,
             shaders,
             &view_bg_layout,
             target_format,
             depth_format,
-            planar::UiYuvPipelineInputs {
+            planar::UIYuvPipelineInputs {
                 layout: planar_layout,
                 variant_define: "PLANAR_YUV",
                 labels: [
@@ -503,13 +503,13 @@ impl UiPipelineRes {
                 ],
             },
         )?;
-        let nv12 = planar::UiYuvPipelines::new(
+        let nv12 = planar::UIYuvPipelines::new(
             gpu,
             shaders,
             &view_bg_layout,
             target_format,
             depth_format,
-            planar::UiYuvPipelineInputs {
+            planar::UIYuvPipelineInputs {
                 layout: nv12_layout,
                 variant_define: "NV12_YUV",
                 labels: [
@@ -521,7 +521,7 @@ impl UiPipelineRes {
             },
         )?;
 
-        let path = path::UiPathPipelines::new(gpu, shaders, &view_bg_layout, target_format, depth_format)?;
+        let path = path::UIPathPipelines::new(gpu, shaders, &view_bg_layout, target_format, depth_format)?;
         Ok(Self {
             path,
             target_format,
@@ -564,7 +564,7 @@ impl UiPipelineRes {
         })
     }
 
-    pub(crate) fn yuv(&self, kind: crate::gpu_buffers::YuvSourceKind) -> &planar::UiYuvPipelines {
+    pub(crate) fn yuv(&self, kind: crate::gpu_buffers::YuvSourceKind) -> &planar::UIYuvPipelines {
         match kind {
             crate::gpu_buffers::YuvSourceKind::Planar => &self.planar,
             crate::gpu_buffers::YuvSourceKind::Nv12 => &self.nv12,

@@ -19,7 +19,7 @@ use acacia_ui_api::UiPropertyId;
 use acacia_value::Value;
 
 use crate::computed::ComputedStyle;
-use crate::property::registry::{self, UiDamage};
+use crate::property::registry::{self, UIDamage};
 pub(crate) use effects::{box_shadows_to_animatable, filter_list_to_animatable, text_shadow_to_animatable};
 pub use values::interpolate;
 pub(crate) use values::{color_or_current_read, color_or_current_write, svg_paint_read, svg_paint_write};
@@ -143,7 +143,7 @@ pub enum Composited {
 pub struct Sample {
     /// What the node must redo for the value to show. Empty for as long as
     /// the compositor is carrying the value instead.
-    pub damage: UiDamage,
+    pub damage: UIDamage,
     /// What the compositor does with the value.
     pub composited: Composited,
     /// Whether the segment has more values to give after this one.
@@ -163,7 +163,7 @@ pub fn sample(style: &mut ComputedStyle, segment: &Segment, elapsed_secs: f32) -
         AnimationTarget::MaterialProperty(property) => {
             style.material_properties.insert(property.clone(), value);
             Sample {
-                damage: UiDamage::PAINT,
+                damage: UIDamage::PAINT,
                 composited: Composited::No,
                 running,
             }
@@ -171,18 +171,18 @@ pub fn sample(style: &mut ComputedStyle, segment: &Segment, elapsed_secs: f32) -
         AnimationTarget::Longhand(property) => {
             let Some(row) = registry::descriptor(*property) else {
                 return Sample {
-                    damage: UiDamage::NONE,
+                    damage: UIDamage::NONE,
                     composited: Composited::No,
                     running: false,
                 };
             };
             row.set_keyframe_value(style, &value);
-            if row.damage().contains(UiDamage::COMPOSITE)
+            if row.damage().contains(UIDamage::COMPOSITE)
                 && let Value::Float(multiplier) = value
             {
                 return match running {
                     true => Sample {
-                        damage: UiDamage::NONE,
+                        damage: UIDamage::NONE,
                         composited: Composited::Multiply(multiplier as f32),
                         running,
                     },

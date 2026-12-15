@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ffi_abi::{ArgError, Out, slice};
-use acacia_ui_mount::screen_flow::{UiScreenDescriptor, UiScreenStack};
+use acacia_ui_mount::screen_flow::{UIScreenDescriptor, UIScreenStack};
 use acacia_window::WindowId;
 
 fn read_optional_utf8(name: &'static str, ptr: *const u8, len: i32) -> Result<Option<String>, StatusCode> {
@@ -56,7 +56,7 @@ fn push_or_replace(args: ScreenPushArgs, out_screen_id: Out<'_, u64>, replace: b
         if let Err(status) = require_canvas(world, canvas) {
             return status;
         }
-        let descriptor = UiScreenDescriptor {
+        let descriptor = UIScreenDescriptor {
             canvas,
             modal: bool::from(modal),
             cancel_pops: bool::from(cancel_pops),
@@ -66,9 +66,9 @@ fn push_or_replace(args: ScreenPushArgs, out_screen_id: Out<'_, u64>, replace: b
             manage_visibility: bool::from(manage_visibility),
         };
         let screen_id = if replace {
-            UiScreenStack::replace_screen(world, descriptor)
+            UIScreenStack::replace_screen(world, descriptor)
         } else {
-            UiScreenStack::push_screen(world, descriptor)
+            UIScreenStack::push_screen(world, descriptor)
         };
         out_screen_id.write(screen_id);
         StatusCode::Ok
@@ -164,7 +164,7 @@ pub extern "C" fn acacia_ui_screen_pop(window_id: u64, out_popped: Out<'_, u8>) 
             return report("out_popped", ArgError::Null { len: None });
         }
         match with_world_mut(|world| {
-            let popped = UiScreenStack::pop_screen(world, WindowId(window_id)).is_some();
+            let popped = UIScreenStack::pop_screen(world, WindowId(window_id)).is_some();
             out_popped.write(u8::from(popped));
             StatusCode::Ok
         }) {
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_ui_screen_depth(window_id: u64, out_depth: Out<'_, i32>
         }
         match with_world(|world| {
             let depth = world
-                .get_resource::<UiScreenStack>()
+                .get_resource::<UIScreenStack>()
                 .map_or(0, |stack| stack.depth(WindowId(window_id)));
             out_depth.write(i32::try_from(depth).unwrap_or(i32::MAX));
             StatusCode::Ok
@@ -218,7 +218,7 @@ pub extern "C" fn acacia_ui_screen_top(
         }
         match with_world(|world| {
             let (canvas_bits, screen_id) = world
-                .get_resource::<UiScreenStack>()
+                .get_resource::<UIScreenStack>()
                 .and_then(|stack| {
                     stack
                         .top(WindowId(window_id))

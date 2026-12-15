@@ -9,7 +9,7 @@ use acacia_core::Asset;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 use acacia_editor_ui::{
     presentation::{flag, text},
@@ -144,7 +144,7 @@ pub(super) fn publish(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
-    collections: &mut UiCollectionRows,
+    collections: &mut UICollectionRows,
 ) {
     flag(commands, document, "animation-clip-choosable", true);
     text(
@@ -175,7 +175,7 @@ pub(super) fn publish(
         clip_output_rows(snapshot)
             .iter()
             .map(|row| {
-                UiCollectionRow::new(&row.id)
+                UICollectionRow::new(&row.id)
                     .text("label", &row.label)
                     .text("value", &row.value)
             })

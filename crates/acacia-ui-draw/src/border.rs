@@ -2,19 +2,19 @@
 
 use std::collections::HashMap;
 
-use acacia_ui_paint::{UiBorderStyle, UiRectBorder, UiRectInstance};
+use acacia_ui_paint::{UIBorderStyle, UIRectBorder, UIRectInstance};
 use acacia_ui_style::{BorderStyle, ComputedStyle};
 
 use super::srgb_rgba;
 use acacia_ui_mount::systems::geometry::boxes::effective_border_widths;
 
-pub(super) const fn paint_border_style(style: BorderStyle) -> UiBorderStyle {
+pub(super) const fn paint_border_style(style: BorderStyle) -> UIBorderStyle {
     match style {
-        BorderStyle::None | BorderStyle::Hidden => UiBorderStyle::None,
-        BorderStyle::Solid => UiBorderStyle::Solid,
-        BorderStyle::Dotted => UiBorderStyle::Dotted,
-        BorderStyle::Dashed => UiBorderStyle::Dashed,
-        BorderStyle::Double => UiBorderStyle::Double,
+        BorderStyle::None | BorderStyle::Hidden => UIBorderStyle::None,
+        BorderStyle::Solid => UIBorderStyle::Solid,
+        BorderStyle::Dotted => UIBorderStyle::Dotted,
+        BorderStyle::Dashed => UIBorderStyle::Dashed,
+        BorderStyle::Double => UIBorderStyle::Double,
     }
 }
 
@@ -33,8 +33,8 @@ pub(super) fn emit_borders_to_geo(
     cb_width: f32,
     opacity: f32,
     corner_radii: [f32; 4],
-    rects: &mut Vec<UiRectInstance>,
-    rect_borders: &mut HashMap<usize, UiRectBorder>,
+    rects: &mut Vec<UIRectInstance>,
+    rect_borders: &mut HashMap<usize, UIRectBorder>,
 ) {
     if !style.border_image.source.is_empty() || w <= 0.0 || h <= 0.0 || opacity <= 0.0 {
         return;
@@ -61,11 +61,11 @@ pub(super) fn emit_borders_to_geo(
     let mut all_uniform_color = true;
     let mut all_solid = true;
     for i in 0..4 {
-        if raw_widths[i] <= 0.0 || styles[i] == UiBorderStyle::None || colors[i][3] <= 0.0 {
+        if raw_widths[i] <= 0.0 || styles[i] == UIBorderStyle::None || colors[i][3] <= 0.0 {
             continue;
         }
         visible_widths[i] = raw_widths[i];
-        if styles[i] != UiBorderStyle::Solid {
+        if styles[i] != UIBorderStyle::Solid {
             all_solid = false;
         }
         match uniform_color {
@@ -80,7 +80,7 @@ pub(super) fn emit_borders_to_geo(
     };
 
     let index = rects.len();
-    rects.push(UiRectInstance::border_ring(
+    rects.push(UIRectInstance::border_ring(
         [x, y],
         [w, h],
         base_color,
@@ -88,6 +88,6 @@ pub(super) fn emit_borders_to_geo(
         visible_widths,
     ));
     if !all_uniform_color || !all_solid {
-        rect_borders.insert(index, UiRectBorder::per_side(colors, styles));
+        rect_borders.insert(index, UIRectBorder::per_side(colors, styles));
     }
 }

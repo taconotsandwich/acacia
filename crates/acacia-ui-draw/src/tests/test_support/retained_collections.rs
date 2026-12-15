@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ui_api::{UiCollectionId, UiElementId};
 use acacia_ui_mount::test_support::take;
-use acacia_ui_mount::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
+use acacia_ui_mount::{UISelectionKey, UiCollectionChange, UiCollectionRecord};
 
 pub const MARKUP: &str = r#"<html><head><style>
 html, body { margin:0; padding:0; width:100%; height:100%; }
@@ -26,8 +26,8 @@ pub fn record(value: i64) -> UiCollectionRecord {
     UiCollectionRecord::new(key(value), vec![])
 }
 
-pub fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUiInstance {
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap()
+pub fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUIInstance {
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap()
 }
 
 pub fn settle(world: &mut World) {
@@ -71,12 +71,12 @@ pub fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i6
     .unwrap();
 }
 
-pub fn item(state: &MountedUiInstance, value: i64) -> UiElementId {
+pub fn item(state: &MountedUIInstance, value: i64) -> UiElementId {
     state
         .collection_item_handle(state.element_handle("chart").unwrap(), &key(value), "bar")
         .unwrap()
 }
 
-pub(crate) fn key(value: i64) -> UiSelectionKey {
-    UiSelectionKey::Integer(value)
+pub(crate) fn key(value: i64) -> UISelectionKey {
+    UISelectionKey::Integer(value)
 }

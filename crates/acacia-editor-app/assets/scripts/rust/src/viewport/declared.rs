@@ -1,6 +1,6 @@
 use acacia_editor::state::{EditorPanelSnapshot, ToolIcon};
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 
 use crate::{
     collection_elements::CollectionElements,
@@ -26,7 +26,7 @@ impl DeclaredTools {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         view: i32,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
         elements: &Elements,
     ) {
         let dimension = snapshot.tool_dimension(view);
@@ -44,7 +44,7 @@ impl DeclaredTools {
             tools
                 .iter()
                 .map(|tool| {
-                    UiCollectionRow::new(tool.id.as_str())
+                    UICollectionRow::new(tool.id.as_str())
                         .text("label", &tool.display_name)
                         .text(
                             "builtin-icon",

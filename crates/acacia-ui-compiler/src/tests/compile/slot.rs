@@ -1,7 +1,7 @@
 //! Slots: where a component holds content, and what a use site puts there.
 
 use super::{body_children, compile, document, kinds, tags, texts};
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 
 /// A component with one unnamed slot.
 const CARD: &str = "<acacia-component name=\"x-card\">\
@@ -171,7 +171,7 @@ fn projected_content_cannot_read_the_parameters_of_the_component_holding_it() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownComponentParam {
+        [UICompileErrorKind::UnknownComponentParam {
             name: "tone".to_owned()
         }]
     );
@@ -228,7 +228,7 @@ fn content_a_component_declares_nowhere_to_hold_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownSlot {
+        [UICompileErrorKind::UnknownSlot {
             component: "x-badge".to_owned(),
             name: None,
         }]
@@ -242,7 +242,7 @@ fn a_fill_naming_a_slot_the_component_does_not_declare_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownSlot {
+        [UICompileErrorKind::UnknownSlot {
             component: "x-card".to_owned(),
             name: Some("foot".to_owned()),
         }]
@@ -262,7 +262,7 @@ fn one_slot_is_filled_once() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateFill {
+        [UICompileErrorKind::DuplicateFill {
             name: Some("head".to_owned())
         }]
     );
@@ -277,7 +277,7 @@ fn a_component_declares_each_slot_once() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateSlot {
+        [UICompileErrorKind::DuplicateSlot {
             component: "x-card".to_owned(),
             name: Some("body".to_owned()),
         }]
@@ -292,8 +292,8 @@ fn a_slot_and_a_fill_are_rejected_where_nothing_reads_them() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::SlotOutsideComponent,
-            UiCompileErrorKind::FillOutsideInstance,
+            UICompileErrorKind::SlotOutsideComponent,
+            UICompileErrorKind::FillOutsideInstance,
         ]
     );
 }
@@ -308,7 +308,7 @@ fn a_slot_name_that_is_no_identity_is_reported_once() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::InvalidComponentName {
+        [UICompileErrorKind::InvalidComponentName {
             attribute: "name".to_owned(),
             value: "9lives".to_owned(),
         }],

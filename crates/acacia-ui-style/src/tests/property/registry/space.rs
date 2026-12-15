@@ -104,7 +104,7 @@ fn a_longhand_allows_only_animation_from_outside_the_cascade() {
         assert!(!access.allows(UiPropertyAccess::CLEAR), "{}", row.name());
         assert_eq!(
             access.allows(UiPropertyAccess::ANIMATE),
-            row.interpolation() != UiInterpolation::Discrete,
+            row.interpolation() != UIInterpolation::Discrete,
             "{}",
             row.name()
         );

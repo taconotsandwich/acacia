@@ -90,7 +90,7 @@ fn durations_repeat_and_direction_feed_the_total_and_the_preview() {
     }
 
     let (forward, reverse) = {
-        let store = project.app.world.resource::<UiDocumentStore>();
+        let store = project.app.world.resource::<UIDocumentStore>();
         let document = store.get(project.entity).unwrap();
         (
             document.element_handle("animation-direction-forward").unwrap(),

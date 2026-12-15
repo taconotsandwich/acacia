@@ -1,12 +1,12 @@
 use super::*;
-impl UiGpuBuffers {
+impl UIGpuBuffers {
     /// Upload `image` as the pixels `source` names, replacing whatever was
     /// resident under it.
     pub fn load_image_source_texture(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-        source: &UiImageSource,
+        pipeline_res: &UIPipelineRes,
+        source: &UIImageSource,
         image: &Texture,
     ) -> Result<(), acacia_gpu::GpuError> {
         let Some((texture, view)) = acacia_render::texture_upload::upload_owned_image_texture(
@@ -39,8 +39,8 @@ impl UiGpuBuffers {
     pub fn ensure_image_source_texture(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-        source: &UiImageSource,
+        pipeline_res: &UIPipelineRes,
+        source: &UIImageSource,
         image: &Texture,
     ) -> Result<bool, acacia_gpu::GpuError> {
         if self.sources.contains_key(source) {
@@ -60,7 +60,7 @@ impl UiGpuBuffers {
     pub(super) fn rebuild_image_texture_bind_groups(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         for entry in self.sources.values_mut() {
             if entry.yuv.is_some() {
@@ -75,7 +75,7 @@ impl UiGpuBuffers {
     /// names, filtered however the batch asks.
     pub fn image_bind_group(
         &self,
-        source: &UiImageSource,
+        source: &UIImageSource,
         sampler: UiImageSampler,
     ) -> Option<&acacia_gpu::api::BindGroup> {
         self.sources
@@ -86,7 +86,7 @@ impl UiGpuBuffers {
     /// The pixel size of the texture `source`'s pixels live in, when they are
     /// resident. For a dynamic source this is the size of the last frame its
     /// owner had admitted, which is the only place that size survives.
-    pub fn image_source_size(&self, source: &UiImageSource) -> Option<[u32; 2]> {
+    pub fn image_source_size(&self, source: &UIImageSource) -> Option<[u32; 2]> {
         self.sources
             .get(source)
             .map(|entry| [entry.texture.width(), entry.texture.height()])
@@ -97,12 +97,12 @@ impl UiGpuBuffers {
     /// A mask is bound beside a layer's surface rather than in a group of its
     /// own, so it is the view that is wanted here and not the bind group an
     /// image batch would sample.
-    pub fn image_source_view(&self, source: &UiImageSource) -> Option<&acacia_gpu::api::TextureView> {
+    pub fn image_source_view(&self, source: &UIImageSource) -> Option<&acacia_gpu::api::TextureView> {
         self.sources.get(source).map(|entry| &entry.view)
     }
 
     /// Whether `source`'s pixels are resident on the device.
-    pub fn has_image_source(&self, source: &UiImageSource) -> bool {
+    pub fn has_image_source(&self, source: &UIImageSource) -> bool {
         self.sources.contains_key(source)
     }
 }
@@ -116,7 +116,7 @@ impl UiGpuBuffers {
 /// immutable lookup.
 pub(crate) fn image_source_bind_groups(
     gpu: &acacia_gpu::GpuDevice,
-    pipeline_res: &UiPipelineRes,
+    pipeline_res: &UIPipelineRes,
     view: &acacia_gpu::api::TextureView,
     label: &'static str,
 ) -> Result<[acacia_gpu::api::BindGroup; 2], acacia_gpu::GpuError> {
@@ -127,7 +127,7 @@ pub(crate) fn image_source_bind_groups(
 
 fn image_source_bind_group(
     gpu: &acacia_gpu::GpuDevice,
-    pipeline_res: &UiPipelineRes,
+    pipeline_res: &UIPipelineRes,
     view: &acacia_gpu::api::TextureView,
     label: &'static str,
     sampler: &acacia_gpu::api::Sampler,

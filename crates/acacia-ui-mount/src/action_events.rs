@@ -2,8 +2,8 @@
 //!
 //! UI actions are stored directly inside [`EngineEventQueue`] under the `0x0500`
 //! UI domain block (`0x0500..=0x05FF`). This module provides zero-retention
-//! staging helpers (`UiActionSink`) and non-draining cursor/codec helpers
-//! (`UiActionQueueExt`, `action_batch`) without maintaining any secondary
+//! staging helpers (`UIActionSink`) and non-draining cursor/codec helpers
+//! (`UIActionQueueExt`, `action_batch`) without maintaining any secondary
 //! stream resource in the ECS world.
 
 mod arena;
@@ -34,7 +34,7 @@ pub const UI_ACTION_FRAME_ARENA_BYTES: usize = acacia_events::MAX_FRAME_ARENA_BY
 /// One published UI action with the runtime coordinates a direct in-process
 /// consumer addresses it by.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiActionRecord {
+pub struct UIActionRecord {
     pub canvas: Entity,
     pub node: u32,
     pub event: UiActionEvent,
@@ -43,25 +43,25 @@ pub struct UiActionRecord {
 /// The element one action is addressed to: the node a direct in-process
 /// consumer reads, and the handle every language surface reads.
 #[derive(Clone, Debug)]
-pub struct UiActionSource {
+pub struct UIActionSource {
     pub node: u32,
     pub element: UiElementId,
     pub authored_id: String,
-    pub collection: Option<(UiElementId, crate::UiSelectionKey)>,
+    pub collection: Option<(UiElementId, crate::UISelectionKey)>,
     pub stop: UiEventSet,
-    pub listeners: Vec<UiActionListener>,
+    pub listeners: Vec<UIActionListener>,
 }
 
 /// An ancestor on the path between the root and the element an action happened at.
 #[derive(Clone, Debug, Default)]
-pub struct UiActionListener {
+pub struct UIActionListener {
     pub hears: UiEventSet,
     pub hears_capture: UiEventSet,
     pub capture_stop: UiEventSet,
-    pub source: UiActionSource,
+    pub source: UIActionSource,
 }
 
-impl Default for UiActionSource {
+impl Default for UIActionSource {
     fn default() -> Self {
         Self {
             node: 0,
@@ -75,14 +75,14 @@ impl Default for UiActionSource {
 }
 
 /// Whether an active code listener hears this event on the mounted path.
-pub fn has_listener(instance: &crate::MountedUiInstance, node: u32, key: UiEventKey) -> bool {
-    instance.needs_code_path(key) && instance.has_code_listener(&UiActionSource::new(instance, node), key, true)
+pub fn has_listener(instance: &crate::MountedUIInstance, node: u32, key: UiEventKey) -> bool {
+    instance.needs_code_path(key) && instance.has_code_listener(&UIActionSource::new(instance, node), key, true)
 }
 
 /// The sequences a reader can be served: from `oldest`, produced in
 /// `oldest_frame`, up to but not including `next`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct UiActionWindow {
+pub struct UIActionWindow {
     pub oldest: u64,
     pub oldest_frame: u64,
     pub next: u64,
@@ -91,7 +91,7 @@ pub struct UiActionWindow {
 /// Scoped staging writer over [`EngineEventQueue`] for UI passes that intern
 /// strings/slices before publishing one or more [`UiActionEvent`] records.
 /// Holds no persistent queue or retained frames.
-pub struct UiActionSink<'a> {
+pub struct UIActionSink<'a> {
     queue: &'a mut EngineEventQueue,
     staging: Vec<u8>,
     scratch_ancestors: Vec<u32>,
@@ -99,7 +99,7 @@ pub struct UiActionSink<'a> {
     pending: Option<u64>,
 }
 
-impl<'a> UiActionSink<'a> {
+impl<'a> UIActionSink<'a> {
     pub fn new(queue: &'a mut EngineEventQueue) -> Self {
         Self {
             queue,
@@ -161,14 +161,14 @@ impl<'a> UiActionSink<'a> {
     pub fn push(
         &mut self,
         canvas: Entity,
-        source: UiActionSource,
+        source: UIActionSource,
         window: u64,
         key: UiEventKey,
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
         self.pending = None;
-        let action = UiAction {
+        let action = UIAction {
             canvas,
             window,
             key,
@@ -234,7 +234,7 @@ impl<'a> UiActionSink<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn push_node(
         &mut self,
-        instance: &crate::mounted::MountedUiInstance,
+        instance: &crate::mounted::MountedUIInstance,
         canvas: Entity,
         node: u32,
         window: u64,
@@ -244,12 +244,12 @@ impl<'a> UiActionSink<'a> {
     ) -> bool {
         self.pending = None;
         if instance.needs_code_path(key) || instance.dispatch_queue.dispatching() {
-            let source = UiActionSource::new(instance, node);
+            let source = UIActionSource::new(instance, node);
             return self.push_mounted(instance, canvas, source, window, key, modifiers, payload);
         }
         let dom = instance.dom();
         let origin = instance.identify(node);
-        let action = UiAction {
+        let action = UIAction {
             canvas,
             window,
             key,
@@ -346,9 +346,9 @@ impl<'a> UiActionSink<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn push_mounted(
         &mut self,
-        instance: &crate::MountedUiInstance,
+        instance: &crate::MountedUIInstance,
         canvas: Entity,
-        source: UiActionSource,
+        source: UIActionSource,
         window: u64,
         key: UiEventKey,
         modifiers: UiActionModifiers,
@@ -361,7 +361,7 @@ impl<'a> UiActionSink<'a> {
             if key.id.payload_kind(key.phase) != Some(payload.kind()) {
                 return false;
             }
-            let action = UiAction {
+            let action = UIAction {
                 canvas,
                 window,
                 key,
@@ -386,50 +386,50 @@ impl<'a> UiActionSink<'a> {
         self.pending
     }
 
-    pub fn current_frame_actions(&self) -> Vec<UiActionRecord> {
+    pub fn current_frame_actions(&self) -> Vec<UIActionRecord> {
         self.queue.current_frame_ui_actions()
     }
 }
 
 /// Extension helpers reading and writing UI `0x0500` events inside [`EngineEventQueue`].
-pub trait UiActionQueueExt {
+pub trait UIActionQueueExt {
     fn push_ui_action(
         &mut self,
         canvas: Entity,
-        source: UiActionSource,
+        source: UIActionSource,
         window: u64,
         key: UiEventKey,
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool;
 
-    fn ui_action_window(&self) -> UiActionWindow;
+    fn ui_action_window(&self) -> UIActionWindow;
     fn ui_oldest_cursor(&self) -> u64;
     fn ui_oldest_frame(&self) -> u64;
     fn ui_next_cursor(&self) -> u64;
     fn ui_frame(&self) -> u64;
-    fn ui_actions(&self) -> Vec<UiActionRecord>;
-    fn ui_actions_with_arena(&self) -> Vec<(UiActionRecord, &[u8])>;
-    fn current_frame_ui_actions(&self) -> Vec<UiActionRecord>;
+    fn ui_actions(&self) -> Vec<UIActionRecord>;
+    fn ui_actions_with_arena(&self) -> Vec<(UIActionRecord, &[u8])>;
+    fn current_frame_ui_actions(&self) -> Vec<UIActionRecord>;
     fn read_ui_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError>;
 }
 
-impl UiActionQueueExt for EngineEventQueue {
+impl UIActionQueueExt for EngineEventQueue {
     fn push_ui_action(
         &mut self,
         canvas: Entity,
-        source: UiActionSource,
+        source: UIActionSource,
         window: u64,
         key: UiEventKey,
         modifiers: UiActionModifiers,
         payload: UiActionPayload,
     ) -> bool {
-        let mut sink = UiActionSink::new(self);
+        let mut sink = UIActionSink::new(self);
         sink.push(canvas, source, window, key, modifiers, payload)
     }
 
-    fn ui_action_window(&self) -> UiActionWindow {
-        UiActionWindow {
+    fn ui_action_window(&self) -> UIActionWindow {
+        UIActionWindow {
             oldest: self.oldest_cursor(),
             oldest_frame: self.oldest_frame(),
             next: self.next_cursor(),
@@ -452,19 +452,19 @@ impl UiActionQueueExt for EngineEventQueue {
         self.frame()
     }
 
-    fn ui_actions(&self) -> Vec<UiActionRecord> {
+    fn ui_actions(&self) -> Vec<UIActionRecord> {
         self.iter_from(EventBlock::UI_MASK, 0)
             .filter_map(|entry| decode_ui_action_entry(entry).map(|(record, _)| record))
             .collect()
     }
 
-    fn ui_actions_with_arena(&self) -> Vec<(UiActionRecord, &[u8])> {
+    fn ui_actions_with_arena(&self) -> Vec<(UIActionRecord, &[u8])> {
         self.iter_from(EventBlock::UI_MASK, 0)
             .filter_map(decode_ui_action_entry)
             .collect()
     }
 
-    fn current_frame_ui_actions(&self) -> Vec<UiActionRecord> {
+    fn current_frame_ui_actions(&self) -> Vec<UIActionRecord> {
         let frame = self.frame();
         self.iter_from(EventBlock::UI_MASK, 0)
             .filter(|entry| entry.record.frame == frame)
@@ -486,13 +486,13 @@ impl UiActionQueueExt for EngineEventQueue {
 }
 
 /// Decodes one stored engine event entry from the UI block (`0x0500..=0x05FF`) into its
-/// [`UiActionRecord`] alongside its trailing self-contained payload arena slice.
-pub fn decode_ui_action_entry(entry: EngineEventEntry<'_>) -> Option<(UiActionRecord, &'_ [u8])> {
+/// [`UIActionRecord`] alongside its trailing self-contained payload arena slice.
+pub fn decode_ui_action_entry(entry: EngineEventEntry<'_>) -> Option<(UIActionRecord, &'_ [u8])> {
     decode_ui_engine_record(entry.record, entry.payload)
 }
 
 /// Decodes an [`FfiEngineEvent`] record and arena payload from the UI block (`0x0500..=0x05FF`).
-pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -> Option<(UiActionRecord, &'a [u8])> {
+pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -> Option<(UIActionRecord, &'a [u8])> {
     if EventBlock::base(EventId(record.event_id)) != EventBlock::UI {
         return None;
     }
@@ -504,7 +504,7 @@ pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -
     event.frame = record.frame;
     event.sequence = record.sequence;
     Some((
-        UiActionRecord {
+        UIActionRecord {
             canvas: u64_to_entity(record.source_entity),
             node: record.u32_2,
             event,
@@ -513,8 +513,8 @@ pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -
     ))
 }
 
-/// Encodes one [`UiActionRecord`] and its local payload arena into an [`EventDraft`] and byte buffer
-/// ready for `EngineEventQueue` or off-thread `UiPresentationProxy` FFI draining.
+/// Encodes one [`UIActionRecord`] and its local payload arena into an [`EventDraft`] and byte buffer
+/// ready for `EngineEventQueue` or off-thread `UIPresentationProxy` FFI draining.
 pub fn encode_ui_event_for_engine_arena(
     canvas: Entity,
     node: u32,
@@ -564,7 +564,7 @@ pub fn encode_ui_event_for_engine_arena(
     Some((draft, out))
 }
 
-struct UiAction {
+struct UIAction {
     canvas: Entity,
     window: u64,
     key: UiEventKey,
@@ -578,11 +578,11 @@ struct BorrowedSource<'a> {
     node: u32,
     element: UiElementId,
     authored_id: &'a str,
-    collection: Option<(UiElementId, &'a crate::UiSelectionKey)>,
+    collection: Option<(UiElementId, &'a crate::UISelectionKey)>,
 }
 
-impl<'a> From<&'a UiActionSource> for BorrowedSource<'a> {
-    fn from(source: &'a UiActionSource) -> Self {
+impl<'a> From<&'a UIActionSource> for BorrowedSource<'a> {
+    fn from(source: &'a UIActionSource) -> Self {
         Self {
             node: source.node,
             element: source.element,
@@ -595,8 +595,8 @@ impl<'a> From<&'a UiActionSource> for BorrowedSource<'a> {
 fn deliver_source_to_queue(
     queue: &mut EngineEventQueue,
     scratch_arena: &mut Vec<u8>,
-    source: &UiActionSource,
-    action: &UiAction,
+    source: &UIActionSource,
+    action: &UIAction,
     dispatch_phase: UiDispatchPhase,
     staging: &[u8],
 ) -> bool {
@@ -613,9 +613,9 @@ fn deliver_source_to_queue(
 fn deliver_node_to_queue(
     queue: &mut EngineEventQueue,
     scratch_arena: &mut Vec<u8>,
-    instance: &crate::mounted::MountedUiInstance,
+    instance: &crate::mounted::MountedUIInstance,
     node: u32,
-    action: &UiAction,
+    action: &UIAction,
     dispatch_phase: UiDispatchPhase,
     staging: &[u8],
 ) -> bool {
@@ -643,7 +643,7 @@ fn deliver_borrowed_to_queue(
     queue: &mut EngineEventQueue,
     scratch_arena: &mut Vec<u8>,
     source: BorrowedSource<'_>,
-    action: &UiAction,
+    action: &UIAction,
     dispatch_phase: UiDispatchPhase,
     staging: &[u8],
 ) -> bool {
@@ -706,7 +706,7 @@ fn action_for_source(
     frame: u64,
     sequence: u64,
     source: BorrowedSource<'_>,
-    action: &UiAction,
+    action: &UIAction,
     dispatch_phase: UiDispatchPhase,
     staging: &[u8],
     mut bytes: Vec<u8>,
@@ -726,8 +726,8 @@ fn action_for_source(
     let (collection_view, collection_key) = match source.collection {
         Some((view, key)) => {
             let key = match key {
-                crate::UiSelectionKey::Integer(value) => UiCollectionKey::integer(*value),
-                crate::UiSelectionKey::Text(value) => {
+                crate::UISelectionKey::Integer(value) => UiCollectionKey::integer(*value),
+                crate::UISelectionKey::Text(value) => {
                     let text = arena.push_str(value)?;
                     UiCollectionKey::text(text)
                 }
@@ -767,7 +767,7 @@ fn encodes(event: &UiActionEvent) -> bool {
 
 /// Answer a read of `records` from `cursor` as one `ActionBatch` message.
 pub fn action_batch<'a>(
-    window: UiActionWindow,
+    window: UIActionWindow,
     cursor: UiActionCursor,
     canvas: Option<Entity>,
     records: impl Iterator<Item = (Entity, &'a UiActionEvent, &'a [u8])>,

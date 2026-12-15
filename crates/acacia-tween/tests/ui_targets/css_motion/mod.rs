@@ -10,12 +10,12 @@ use acacia_core::{AssetId, ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_tween::TweenPlugin;
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 use acacia_ui_api::{UiActionId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiCanvas, UiDocumentStore,
-    systems::UiMediaPreferences,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIDocumentStore, UiCanvas,
+    systems::UIMediaPreferences,
 };
 use acacia_ui_style::LengthPercentageAuto as Auto;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -30,12 +30,12 @@ pub(super) fn opacity_id() -> UiPropertyId {
     prop("opacity")
 }
 
-pub(super) struct UiAppHarness {
+pub(super) struct UIAppHarness {
     pub(super) app: App,
     pub(super) canvas: Entity,
 }
 
-impl UiAppHarness {
+impl UIAppHarness {
     pub(super) fn new(html: &str) -> Self {
         let mut app = App::new();
         app.add_resource(Time::new());
@@ -45,14 +45,14 @@ impl UiAppHarness {
             scale_factor: 1.0,
             ..Default::default()
         });
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
         app.add_plugin(TweenPlugin::default());
 
         let doc = acacia_ui_mount::test_support::compile(html);
         let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
             Arc::new(doc),
             None,
-            acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
+            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -92,7 +92,7 @@ impl UiAppHarness {
                 clock: None,
             },
         );
-        app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+        app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
         app.update();
         Self { app, canvas }
     }
@@ -106,13 +106,13 @@ impl UiAppHarness {
     }
 
     pub(super) fn node(&self, selector: &str) -> u32 {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let state = store.get(self.canvas).unwrap();
         state.dom().query_selector(selector).unwrap()
     }
 
     pub(super) fn element(&self, selector: &str) -> UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let state = store.get(self.canvas).unwrap();
         state.identify(state.dom().query_selector(selector).unwrap())
     }
@@ -121,7 +121,7 @@ impl UiAppHarness {
         let node = self.node(selector);
         self.app
             .world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(self.canvas)
             .unwrap()
             .live_node_mut(node)
@@ -169,7 +169,7 @@ impl UiAppHarness {
         let node = self.node(selector);
         self.app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
             .style(node)
@@ -180,7 +180,7 @@ impl UiAppHarness {
         let node = self.node(selector);
         self.app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
             .compositor_opacity
@@ -193,7 +193,7 @@ impl UiAppHarness {
         match self
             .app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
             .style(node)
@@ -208,7 +208,7 @@ impl UiAppHarness {
         let node = self.node(selector);
         self.app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
             .style(node)
@@ -219,7 +219,7 @@ impl UiAppHarness {
         let node = self.node(selector);
         self.app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
             .view()
@@ -235,7 +235,7 @@ impl UiAppHarness {
         let state = self
             .app
             .world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(self.canvas)
             .unwrap();
         let mut live = state.live_node_mut(node).unwrap();
@@ -244,7 +244,7 @@ impl UiAppHarness {
     }
 
     pub(super) fn set_reduced_motion(&mut self, reduced: bool) {
-        self.app.world.insert_resource(UiMediaPreferences {
+        self.app.world.insert_resource(UIMediaPreferences {
             reduced_motion: reduced,
             ..Default::default()
         });

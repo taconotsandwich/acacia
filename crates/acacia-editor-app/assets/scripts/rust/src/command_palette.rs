@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
 };
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
@@ -203,7 +203,7 @@ impl CommandPalette {
         document: UiDocumentInstanceId,
         _window: Option<u64>,
         elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
         follow_up: &mut FollowUp,
     ) {
         self.dirty = false;
@@ -241,7 +241,7 @@ impl CommandPalette {
             .iter()
             .enumerate()
             .map(|(index, item)| {
-                UiCollectionRow::new(&item.key)
+                UICollectionRow::new(&item.key)
                     .text("palette-state", if index == selected { "selected" } else { "" })
                     .text("palette-icon", item.icon)
                     .text("palette-label", &item.label)

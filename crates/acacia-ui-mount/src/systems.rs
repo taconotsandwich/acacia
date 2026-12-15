@@ -6,11 +6,11 @@ use acacia_ui_api::{
     UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventKey, UiEventPhase,
     UiPropertyId, UiValue,
 };
-use acacia_ui_paint::UiScreenCameraAuthoringPreview;
+use acacia_ui_paint::UIScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::action_events::{UiActionListener, UiActionSink, UiActionSource};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::action_events::{UIActionListener, UIActionSink, UIActionSource};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 pub mod accessibility;
 pub mod canvas_sync;
@@ -86,7 +86,7 @@ pub fn for_each_child_in_paint_order(view: MountedDom<'_>, parent: u32, mut visi
 #[cfg(test)]
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 #[cfg(test)]
-use crate::canvas_state::UiFontAssets;
+use crate::canvas_state::UIFontAssets;
 #[cfg(test)]
 use crate::css_loader::CascadingStyleSheets;
 #[cfg(test)]
@@ -94,7 +94,7 @@ use crate::dom::DomTree;
 #[cfg(test)]
 use crate::geometry_cache::NodeGeometry;
 #[cfg(test)]
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]
@@ -107,14 +107,14 @@ use acacia_ui_text::{GlyphAtlas, ShapedText};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 pub use accessibility::ui_accessibility_publish_system;
 #[cfg(test)]
-use canvas_sync::UiCanvasSyncScratch;
+use canvas_sync::UICanvasSyncScratch;
 use canvas_sync::mark_canvas_layout_dirty;
 pub use canvas_sync::resolve_css_href;
 pub use canvas_sync::{
-    UiCanvasBuildConfig, build_canvas_state_from_doc, notify_retired_listeners, replace_canvas_state_document,
+    UICanvasBuildConfig, build_canvas_state_from_doc, notify_retired_listeners, replace_canvas_state_document,
     ui_canvas_sync_system,
 };
-pub use focus::{UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind};
+pub use focus::{UIFocusModality, UIFocusScopeFrame, UIFocusScopeKind};
 pub use hit_test::{canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window};
 pub use layout::ui_layout_system;
 use layout::{
@@ -129,7 +129,7 @@ pub use popup::{ui_popup_placement_system, ui_popup_state_system};
 pub use semantics::ui_semantics_system;
 #[cfg(test)]
 use style::resolve_styles_for_canvas;
-pub use style::{UiMediaPreferences, ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system};
+pub use style::{UIMediaPreferences, ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system};
 pub use surface::ui_surface_layout_system;
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
 
@@ -147,19 +147,19 @@ pub fn ui_selection_actions_flush_system(world: &mut World) {
 }
 
 #[derive(Default, Clone)]
-pub struct UiFrameContext {
+pub struct UIFrameContext {
     pub window_sizes: HashMap<WindowId, (f32, f32)>,
     window_scales: HashMap<WindowId, f32>,
     window_safe_areas: HashMap<WindowId, acacia_ui_style::SafeArea>,
     window_keyboard_insets: HashMap<WindowId, f32>,
     window_color_schemes: HashMap<WindowId, acacia_ui_style::ColorScheme>,
-    pub camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UiCameraViewport>,
-    pub authoring_preview: Option<UiScreenCameraAuthoringPreview>,
+    pub camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UICameraViewport>,
+    pub authoring_preview: Option<UIScreenCameraAuthoringPreview>,
 }
 
-impl Resource for UiFrameContext {}
+impl Resource for UIFrameContext {}
 
-impl UiFrameContext {
+impl UIFrameContext {
     fn rebuild(&mut self, world: &World) {
         window_logical_sizes_into(world, &mut self.window_sizes);
         window_scale_factors_into(world, &mut self.window_scales);
@@ -168,7 +168,7 @@ impl UiFrameContext {
         layout::window_color_schemes_into(world, &mut self.window_color_schemes);
         screen_camera_viewports_into(world, &mut self.camera_viewports);
         self.authoring_preview = world
-            .get_resource::<UiScreenCameraAuthoringPreview>()
+            .get_resource::<UIScreenCameraAuthoringPreview>()
             .map(|preview| preview.clone());
     }
 
@@ -205,25 +205,25 @@ impl UiFrameContext {
 }
 
 pub fn ui_frame_context_system(world: &mut World) {
-    let mut context = world.remove_resource::<UiFrameContext>().unwrap_or_default();
+    let mut context = world.remove_resource::<UIFrameContext>().unwrap_or_default();
     context.rebuild(world);
     world.insert_resource(context);
     let resources = world.resources();
     let time = resources.borrow::<acacia_app::Time>();
-    if let Some(mut store) = resources.borrow_mut::<crate::mounted::UiDocumentStore>() {
+    if let Some(mut store) = resources.borrow_mut::<crate::mounted::UIDocumentStore>() {
         for (_, state) in store.iter_mut() {
             state.scroll_clock_secs = clock_time_secs(time.as_deref(), state.clock);
         }
     }
 }
 
-enum UiFrameContextRead<'a> {
-    Guard(Borrow<'a, UiFrameContext>),
-    Owned(Box<UiFrameContext>),
+enum UIFrameContextRead<'a> {
+    Guard(Borrow<'a, UIFrameContext>),
+    Owned(Box<UIFrameContext>),
 }
 
-impl Deref for UiFrameContextRead<'_> {
-    type Target = UiFrameContext;
+impl Deref for UIFrameContextRead<'_> {
+    type Target = UIFrameContext;
 
     fn deref(&self) -> &Self::Target {
         match self {
@@ -233,10 +233,10 @@ impl Deref for UiFrameContextRead<'_> {
     }
 }
 
-pub fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameContext> + '_ {
-    match world.get_resource::<UiFrameContext>() {
-        Some(context) => UiFrameContextRead::Guard(context),
-        None => UiFrameContextRead::Owned(Box::new(UiFrameContext::from_world(world))),
+pub fn ui_frame_context(world: &World) -> impl Deref<Target = UIFrameContext> + '_ {
+    match world.get_resource::<UIFrameContext>() {
+        Some(context) => UIFrameContextRead::Guard(context),
+        None => UIFrameContextRead::Owned(Box::new(UIFrameContext::from_world(world))),
     }
 }
 
@@ -247,7 +247,7 @@ pub fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameContext> + 
 /// back out for a box the layout already placed. A world-space canvas is not a
 /// rectangle on any window and answers nothing, which is the same answer the
 /// pointer path gives it, and so does a node the layout has not placed.
-pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUiInstance, node: u32) -> Option<[f32; 4]> {
+pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUIInstance, node: u32) -> Option<[f32; 4]> {
     let layout = state.layout_rect(node)?;
     let (placement, (layout_width, layout_height)) = canvas_window_frame(world, state)?;
     if layout_width <= 0.0 || layout_height <= 0.0 {
@@ -265,7 +265,7 @@ pub fn node_window_rect(world: &World, state: &crate::mounted::MountedUiInstance
 
 /// Where a canvas sits on its window, and the size its layout was measured
 /// against: the two things that carry a laid-out box onto the window.
-pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUiInstance) -> Option<([f32; 4], (f32, f32))> {
+pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUIInstance) -> Option<([f32; 4], (f32, f32))> {
     let frame_context = ui_frame_context(world);
     let (placement, (viewport_width, viewport_height)) = canvas_window_placement(
         state,
@@ -287,10 +287,10 @@ pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUiInsta
 /// accept.
 #[allow(clippy::too_many_arguments)]
 pub fn push_ui_event(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    source: UiActionSource,
+    source: UIActionSource,
     window: WindowId,
     key: UiEventKey,
     modifiers: UiActionModifiers,
@@ -314,8 +314,8 @@ pub fn push_ui_event(
 /// snapshots on hot per-frame paths.
 #[allow(clippy::too_many_arguments)]
 pub fn push_node_event(
-    stream: Option<&mut UiActionSink<'_>>,
-    state: &MountedUiInstance,
+    stream: Option<&mut UIActionSink<'_>>,
+    state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     node: u32,
     window: WindowId,
@@ -347,9 +347,9 @@ pub fn push_node_event(
 /// box published here is followed by one `End` once nothing moves or holds
 /// it.
 pub fn push_scroll(
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -375,10 +375,10 @@ pub fn push_scroll(
 /// producing frame's arena; a frame whose arena is full publishes no action
 /// rather than one naming bytes it does not hold.
 pub fn push_text_input(
-    state: &MountedUiInstance,
-    stream: &mut UiActionSink<'_>,
+    state: &MountedUIInstance,
+    stream: &mut UIActionSink<'_>,
     canvas: acacia_core::Entity,
-    source: UiActionSource,
+    source: UIActionSource,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     text: &str,
@@ -402,10 +402,10 @@ pub fn push_text_input(
 /// producing frame's arena; a frame whose arena is full publishes no action
 /// rather than one naming bytes it does not hold.
 pub fn push_text_changed(
-    state: &MountedUiInstance,
-    stream: &mut UiActionSink<'_>,
+    state: &MountedUIInstance,
+    stream: &mut UIActionSink<'_>,
     canvas: acacia_core::Entity,
-    source: UiActionSource,
+    source: UIActionSource,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     text: &str,
@@ -441,14 +441,14 @@ pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UiActionMod
     modifiers
 }
 
-impl UiActionSource {
+impl UIActionSource {
     /// The source `node` of `instance` is, and the ancestors that hear its
     /// events or end their way up.
-    pub fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+    pub fn new(instance: &crate::mounted::MountedUIInstance, node: u32) -> Self {
         Self::path(instance, node, false)
     }
 
-    pub(crate) fn path(instance: &MountedUiInstance, node: u32, include_all: bool) -> Self {
+    pub(crate) fn path(instance: &MountedUIInstance, node: u32, include_all: bool) -> Self {
         let view = instance.view();
         let mut source = Self::addressed(instance, node);
         let mut ancestor = view.live_node(node).and_then(|live| live.parent());
@@ -465,7 +465,7 @@ impl UiActionSource {
                     || !authored.capture_stop_events.is_empty()
                     || !instance.code_listeners.on(instance.identify(index)).is_empty())
             {
-                source.listeners.push(UiActionListener {
+                source.listeners.push(UIActionListener {
                     hears: authored.on_events,
                     hears_capture: authored.capture_events,
                     capture_stop: authored.capture_stop_events,
@@ -478,7 +478,7 @@ impl UiActionSource {
     }
 
     /// `node` of `instance` as the element a record is addressed to.
-    fn addressed(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
+    fn addressed(instance: &crate::mounted::MountedUIInstance, node: u32) -> Self {
         let view = instance.view();
         let authored = view.node(node);
         let collection = instance.projected_item(node).and_then(|(view_idx, item)| {

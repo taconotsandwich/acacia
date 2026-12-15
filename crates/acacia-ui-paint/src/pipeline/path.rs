@@ -1,12 +1,12 @@
 use super::*;
-pub struct UiPathPipelines {
+pub struct UIPathPipelines {
     pub plain: acacia_gpu::api::RenderPipeline,
     pub depth: acacia_gpu::api::RenderPipeline,
     pub depth_always: acacia_gpu::api::RenderPipeline,
     pub stencil: acacia_gpu::api::RenderPipeline,
 }
 
-impl UiPathPipelines {
+impl UIPathPipelines {
     pub(super) fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,

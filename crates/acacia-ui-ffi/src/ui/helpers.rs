@@ -33,7 +33,7 @@ pub struct FfiUiCanvas {
     pub face_camera: u8,
 }
 
-/// FFI-safe UiCanvasMount data: the canvas `host` (an entity handle, 0 for a
+/// FFI-safe UICanvasMount data: the canvas `host` (an entity handle, 0 for a
 /// canvas drawn on its own window) and the element of it, by slot and
 /// generation, whose content box the mounted canvas fills.
 #[repr(C)]
@@ -110,7 +110,7 @@ pub(crate) fn bits_to_optional_entity(bits: u64) -> Option<acacia_core::Entity> 
 pub(crate) fn ui_document_handle(
     world: &acacia_ecs::World,
     document_id: [u8; 16],
-) -> acacia_loader::Handle<acacia_ui_core::CompiledUiDocument> {
+) -> acacia_loader::Handle<acacia_ui_core::CompiledUIDocument> {
     let asset_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(document_id));
     if asset_id == acacia_core::AssetId::NIL {
         return acacia_loader::Handle::new(asset_id);
@@ -118,7 +118,7 @@ pub(crate) fn ui_document_handle(
 
     world
         .get_resource::<acacia_loader::AssetServer>()
-        .map(|server| server.load::<acacia_ui_core::CompiledUiDocument>(asset_id))
+        .map(|server| server.load::<acacia_ui_core::CompiledUIDocument>(asset_id))
         .unwrap_or_else(|| acacia_loader::Handle::new(asset_id))
 }
 

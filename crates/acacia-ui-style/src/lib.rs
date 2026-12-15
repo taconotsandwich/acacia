@@ -53,8 +53,8 @@ pub use parser::{
     parse_stylesheet_with_diagnostics, rebase_css_urls,
 };
 pub use property::registry::{
-    UI_PROPERTY_BLOCKS, UiDamage, UiEditorControl, UiInterpolation, UiPropertyBlock, UiPropertyDescriptor,
-    UiPropertyParseError, damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand,
+    UI_PROPERTY_BLOCKS, UIDamage, UIEditorControl, UIInterpolation, UIPropertyBlock, UIPropertyDescriptor,
+    UIPropertyParseError, damage_between, descriptor, descriptor_by_name, descriptor_of, is_shorthand,
     longhand_css_name, longhand_id, longhands, shorthand_css_names, shorthand_longhands,
 };
 pub use property::{

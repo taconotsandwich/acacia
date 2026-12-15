@@ -23,9 +23,9 @@ pub fn context_click_opens_at_the_pointer_without_dismissing_its_own_menu() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &["RightButton"]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &[]);
     settle(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let popup = store.get(canvas).unwrap().popups.entry(menu).unwrap();
-    assert_eq!(popup.anchor, acacia_ui_mount::UiPopupAnchor::Point([20.0, 10.0]));
+    assert_eq!(popup.anchor, acacia_ui_mount::UIPopupAnchor::Point([20.0, 10.0]));
     assert_eq!(popup.origin(), Some([20.0, 10.0]));
     drop(store);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [180.0, 90.0], &[]);
@@ -53,18 +53,18 @@ pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
     };
     let origin = |world: &mut World, node, point, placement| {
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             state.close_popup(node);
             state.open_popup(
                 node,
-                acacia_ui_mount::UiPopupAnchor::Point(point),
+                acacia_ui_mount::UIPopupAnchor::Point(point),
                 placement,
-                acacia_ui_mount::UiPopupBehavior::menu(),
+                acacia_ui_mount::UIPopupBehavior::menu(),
             );
         }
         settle(world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         store.get(canvas).unwrap().popups.entry(node).unwrap().origin()
     };
     let (bottom, right) = (
@@ -118,7 +118,7 @@ pub fn authored_dialog_submission_closes_and_restores_focus() {
     // the opener.
     tab_key(&mut world);
     assert_eq!(
-        world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
+        world.resource::<UIDocumentStore>().get(canvas).unwrap().focused_node,
         Some(opener)
     );
     hold_keys(&mut world, &["Enter"]);
@@ -126,7 +126,7 @@ pub fn authored_dialog_submission_closes_and_restores_focus() {
     hold_keys(&mut world, &[]);
     assert!(up(&world, canvas, dialog));
     assert_eq!(
-        world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
+        world.resource::<UIDocumentStore>().get(canvas).unwrap().focused_node,
         Some(accept)
     );
     hold_keys(&mut world, &["Enter"]);
@@ -134,7 +134,7 @@ pub fn authored_dialog_submission_closes_and_restores_focus() {
     assert!(!up(&world, canvas, dialog));
     assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::End)).contains(&(canvas, dialog)));
     assert_eq!(
-        world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
+        world.resource::<UIDocumentStore>().get(canvas).unwrap().focused_node,
         Some(opener)
     );
 }

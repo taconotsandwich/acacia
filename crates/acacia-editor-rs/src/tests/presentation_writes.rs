@@ -12,7 +12,7 @@ use crate::ui::{
         UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord, UiValue,
     },
 };
-use crate::{EditorGui, EditorPluginSession, EditorWindow, UiPresentation, editor_window, json};
+use crate::{EditorGui, EditorPluginSession, EditorWindow, UIPresentation, editor_window, json};
 use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
@@ -33,7 +33,7 @@ impl EditorWindow for WriterWindow {
 const ELEMENT: UiElementId = UiElementId::new(7, 1);
 const INSTANCE: UiDocumentInstanceId = UiDocumentInstanceId::new(9);
 
-fn presentation() -> UiPresentation {
+fn presentation() -> UIPresentation {
     GUI.with(|held| held.borrow().as_ref().unwrap().presentation().unwrap().unwrap())
 }
 

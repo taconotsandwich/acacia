@@ -13,7 +13,7 @@ pub mod collection;
 mod collection_focus;
 pub use collection_focus::try_presentation_collection_focus;
 mod draw;
-pub use draw::{DRAW_ELEMENT, UiDrawItem, presentation_draw_list, replace_presentation_draw_list};
+pub use draw::{DRAW_ELEMENT, UIDrawItem, presentation_draw_list, replace_presentation_draw_list};
 pub use draw::{DrawList, DrawShapes};
 mod focus;
 mod geometry;
@@ -28,11 +28,11 @@ mod value_number;
 
 use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiStateId};
 
-use crate::mounted::UiHandleRefusal;
-use crate::{DomTree, MountedUiInstance, UiDocumentStore};
+use crate::mounted::UIHandleRefusal;
+use crate::{DomTree, MountedUIInstance, UIDocumentStore};
 
 pub use binding::{
-    UiBindingValue, UiBindingWrite, apply_presentation_bindings, presentation_binding, set_presentation_binding,
+    UIBindingValue, UiBindingWrite, apply_presentation_bindings, presentation_binding, set_presentation_binding,
 };
 pub use collection::{apply_presentation_collection_diff, presentation_collection, replace_presentation_collection};
 pub use focus::{FocusPath, focus_paths};
@@ -55,32 +55,32 @@ pub use value::{
 };
 pub use value_number::{presentation_value_as_number, set_presentation_value_as_number};
 
-impl From<UiHandleRefusal> for UiCommandError {
+impl From<UIHandleRefusal> for UiCommandError {
     /// The mounted layer refuses in its own terms; every caller of this surface
     /// is answered from the one closed set, so a refusal is always something a
     /// script can branch on rather than a message it has to read.
-    fn from(refusal: UiHandleRefusal) -> Self {
+    fn from(refusal: UIHandleRefusal) -> Self {
         match refusal {
-            UiHandleRefusal::Stale => Self::StaleGeneration,
-            UiHandleRefusal::ForeignInstance => Self::UnknownElement,
+            UIHandleRefusal::Stale => Self::StaleGeneration,
+            UIHandleRefusal::ForeignInstance => Self::UnknownElement,
             // Replacing the text of an element that holds element children or
             // several authored runs would delete what the author wrote, which
             // is the one thing this surface never does.
-            UiHandleRefusal::NotWritableText => Self::TopologyMutation,
-            UiHandleRefusal::NotALonghand => Self::PropertyNotWritable,
-            UiHandleRefusal::UnsupportedValue => Self::WrongValueKind,
+            UIHandleRefusal::NotWritableText => Self::TopologyMutation,
+            UIHandleRefusal::NotALonghand => Self::PropertyNotWritable,
+            UIHandleRefusal::UnsupportedValue => Self::WrongValueKind,
         }
     }
 }
 
 /// The canvas whose mount answers for `element`.
 /// Slot ranges are unique, and a known slot at another generation is stale.
-pub fn element_owner(store: &UiDocumentStore, element: UiElementId) -> Result<acacia_core::Entity, UiCommandError> {
+pub fn element_owner(store: &UIDocumentStore, element: UiElementId) -> Result<acacia_core::Entity, UiCommandError> {
     let mut stale = false;
     for (&canvas, state) in store.iter() {
         match state.resolve(element) {
             Ok(_) => return Ok(canvas),
-            Err(UiHandleRefusal::ForeignInstance) => continue,
+            Err(UIHandleRefusal::ForeignInstance) => continue,
             Err(_) => stale = true,
         }
     }
@@ -91,7 +91,7 @@ pub fn element_owner(store: &UiDocumentStore, element: UiElementId) -> Result<ac
 }
 
 /// The node `element` names on this instance, or why it names none.
-pub fn element_of(state: &MountedUiInstance, element: UiElementId) -> Result<u32, UiCommandError> {
+pub fn element_of(state: &MountedUIInstance, element: UiElementId) -> Result<u32, UiCommandError> {
     state.resolve(element).map_err(Into::into)
 }
 
@@ -100,7 +100,7 @@ pub fn element_of(state: &MountedUiInstance, element: UiElementId) -> Result<u32
 /// An element holds one when the document holds a single run for it, or none
 /// at all; one with element children or several runs holds no slot and has no
 /// text to answer with.
-pub fn presentation_text(state: &MountedUiInstance, element: UiElementId) -> Result<String, UiCommandError> {
+pub fn presentation_text(state: &MountedUIInstance, element: UiElementId) -> Result<String, UiCommandError> {
     let node = element_of(state, element)?;
     if state.text_slot_of(node).is_none() {
         return Err(UiCommandError::WrongValueKind);
@@ -112,13 +112,13 @@ pub fn presentation_text(state: &MountedUiInstance, element: UiElementId) -> Res
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_text(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
     value: &str,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     let changed = {
-        let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+        let mut live = state.live_node_mut(node).ok_or(UIHandleRefusal::Stale)?;
         live.write_text(value).map_err(UiCommandError::from)?
     };
     crate::systems::controls::field_edit::sync_committed_baseline(state, node);
@@ -129,13 +129,13 @@ pub fn set_presentation_text(
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_class(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
     class_name: &str,
     enabled: bool,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(UIHandleRefusal::Stale)?;
     Ok(live.write_class(class_name, enabled))
 }
 
@@ -148,14 +148,14 @@ pub fn set_presentation_class(
 ///
 /// Returns whether the mutation changed anything.
 pub fn set_presentation_state(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
     state_name: &str,
     enabled: bool,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     let custom_state: UiStateId = acacia_ui_style::intern_custom_state(state_name);
-    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(UIHandleRefusal::Stale)?;
     Ok(live.write_custom_state(custom_state, enabled))
 }
 
@@ -165,7 +165,7 @@ pub fn set_presentation_state(
 /// answers `false` without interning it: reading is not how a state comes into
 /// being.
 pub fn presentation_state(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
     state_name: &str,
 ) -> Result<bool, UiCommandError> {

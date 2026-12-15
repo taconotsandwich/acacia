@@ -25,7 +25,7 @@ impl PointEditor {
 
     fn click(&mut self, id: &str) {
         let (canvas, source) = self.control(id);
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let rect =
             acacia_ui_mount::presentation_element_rect(&self.app.world, store.get(canvas).unwrap(), source.element)
                 .unwrap();
@@ -36,7 +36,7 @@ impl PointEditor {
     }
 
     fn assert_controls_fit(&self) {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let (_, shell) = store
             .iter()
             .find(|(_, document)| document.element_handle("viewport-overlays").is_some())
@@ -45,7 +45,7 @@ impl PointEditor {
         let content = shell
             .collection_item_handle(
                 view,
-                &acacia_ui_mount::UiSelectionKey::Text(OVERLAY.into()),
+                &acacia_ui_mount::UISelectionKey::Text(OVERLAY.into()),
                 "viewport-overlay-content",
             )
             .unwrap();

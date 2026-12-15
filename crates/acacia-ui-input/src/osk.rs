@@ -2,8 +2,8 @@
 //!
 //! When a non-keyboard controller activates an editable text control and no
 //! platform native touch OSK is active, this opens a modal screen onto
-//! [`UiScreenStack`] with layout/character sets tailored to [`UiTextInputPurpose`],
-//! publishes [`UiKeyboardInsets`] so CSS `env(keyboard-inset-bottom)` responds,
+//! [`UIScreenStack`] with layout/character sets tailored to [`UiTextInputPurpose`],
+//! publishes [`UIKeyboardInsets`] so CSS `env(keyboard-inset-bottom)` responds,
 //! supports `UI/Navigate`, `UI/Submit`, and `UI/Cancel`, and commits edited text
 //! back into the claimed input field while restoring focus on close.
 
@@ -14,15 +14,15 @@ use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
 use acacia_ui_api::input_port::{UiInputPort, UiTextInputPurpose};
 use acacia_ui_api::{UiActionModifiers, UiElementId};
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::action_events::{UiActionSink, UiActionSource};
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::action_events::{UIActionSink, UIActionSource};
 use acacia_ui_mount::canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, register_canvas_components,
 };
-use acacia_ui_mount::canvas_state::UiDocumentAssets;
-use acacia_ui_mount::mounted::UiDocumentStore;
-use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenDescriptor, UiScreenStack};
-use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::canvas_state::UIDocumentAssets;
+use acacia_ui_mount::mounted::UIDocumentStore;
+use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenDescriptor, UIScreenStack};
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::systems::controls::{field_edit, field_variant};
 use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
 use acacia_ui_text::{TextEditKeys, TextFieldOp};
@@ -59,13 +59,13 @@ struct ActiveOskSession {
 
 /// Manages active per-window modal on-screen keyboard sessions.
 #[derive(Debug, Default)]
-pub struct UiOnScreenKeyboard {
+pub struct UIOnScreenKeyboard {
     sessions: HashMap<WindowId, ActiveOskSession>,
 }
 
-impl Resource for UiOnScreenKeyboard {}
+impl Resource for UIOnScreenKeyboard {}
 
-impl UiOnScreenKeyboard {
+impl UIOnScreenKeyboard {
     pub fn is_open_on(&self, window: WindowId) -> bool {
         self.sessions.contains_key(&window)
     }
@@ -109,13 +109,13 @@ pub fn open_for_field(
     purpose: UiTextInputPurpose,
 ) {
     if world
-        .get_resource::<UiOnScreenKeyboard>()
+        .get_resource::<UIOnScreenKeyboard>()
         .is_some_and(|osk| osk.is_open_on(window))
     {
         return;
     }
     let initial_draft = world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .and_then(|store| {
             store
                 .get(target_canvas)
@@ -124,25 +124,25 @@ pub fn open_for_field(
         .unwrap_or_default();
 
     let bytes = template_bytes_for_purpose(purpose);
-    let doc = CompiledUiDocument::from_bytes(bytes).expect("embedded OSK document decodes cleanly");
+    let doc = CompiledUIDocument::from_bytes(bytes).expect("embedded OSK document decodes cleanly");
     let doc_id = AssetId::new();
     register_canvas_components(world);
-    if !world.resources().contains::<UiDocumentAssets>() {
-        world.insert_resource(UiDocumentAssets::default());
+    if !world.resources().contains::<UIDocumentAssets>() {
+        world.insert_resource(UIDocumentAssets::default());
     }
-    if !world.resources().contains::<UiDocumentStore>() {
-        world.insert_resource(UiDocumentStore::new());
+    if !world.resources().contains::<UIDocumentStore>() {
+        world.insert_resource(UIDocumentStore::new());
     }
     let handle = Handle::new(doc_id);
     let _ = handle.set_loading();
     let _ = handle.set_loaded(doc.clone());
-    world.resource_mut::<UiDocumentAssets>().insert(doc_id, doc.clone());
+    world.resource_mut::<UIDocumentAssets>().insert(doc_id, doc.clone());
 
-    if !world.resources().contains::<UiKeyboardInsets>() {
-        world.insert_resource(UiKeyboardInsets::default());
+    if !world.resources().contains::<UIKeyboardInsets>() {
+        world.insert_resource(UIKeyboardInsets::default());
     }
-    if !world.resources().contains::<UiOnScreenKeyboard>() {
-        world.insert_resource(UiOnScreenKeyboard::default());
+    if !world.resources().contains::<UIOnScreenKeyboard>() {
+        world.insert_resource(UIOnScreenKeyboard::default());
     }
 
     let ui_canvas = UiCanvas {
@@ -163,18 +163,18 @@ pub fn open_for_field(
         face_camera: false,
         clock: None,
     };
-    let build_cfg = UiCanvasBuildConfig {
+    let build_cfg = UICanvasBuildConfig {
         target_window: window,
-        ..UiCanvasBuildConfig::from_canvas(&ui_canvas)
+        ..UICanvasBuildConfig::from_canvas(&ui_canvas)
     };
     let osk_canvas = world.spawn();
     world.insert(osk_canvas, ui_canvas);
     let mounted = build_canvas_state_from_doc(&doc, None, build_cfg);
-    world.resource_mut::<UiDocumentStore>().insert(osk_canvas, mounted);
+    world.resource_mut::<UIDocumentStore>().insert(osk_canvas, mounted);
 
-    let screen_id = UiScreenStack::push_screen(
+    let screen_id = UIScreenStack::push_screen(
         world,
-        UiScreenDescriptor {
+        UIScreenDescriptor {
             canvas: osk_canvas,
             modal: true,
             cancel_pops: true,
@@ -186,14 +186,14 @@ pub fn open_for_field(
     );
 
     world
-        .resource_mut::<UiKeyboardInsets>()
+        .resource_mut::<UIKeyboardInsets>()
         .0
         .insert(window, OSK_KEYBOARD_INSET_HEIGHT);
 
-    UiScreenStack::seat_pending_initial_focus(world);
+    UIScreenStack::seat_pending_initial_focus(world);
 
     let alpha_slots = collect_alpha_slots(world, osk_canvas);
-    world.resource_mut::<UiOnScreenKeyboard>().sessions.insert(
+    world.resource_mut::<UIOnScreenKeyboard>().sessions.insert(
         window,
         ActiveOskSession {
             screen_id,
@@ -221,7 +221,7 @@ pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
     }
 
     let outcome = {
-        let Some(osk) = world.get_resource_mut::<UiOnScreenKeyboard>() else {
+        let Some(osk) = world.get_resource_mut::<UIOnScreenKeyboard>() else {
             return;
         };
         let Some(session) = osk.sessions.get_mut(&window) else {
@@ -280,10 +280,10 @@ pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
 /// Clean up any active OSK session whose screen was popped externally (e.g. via `UI/Cancel`).
 pub fn reconcile_closed_screens(world: &mut World) {
     let closed_windows: Vec<WindowId> = {
-        let Some(osk) = world.get_resource::<UiOnScreenKeyboard>() else {
+        let Some(osk) = world.get_resource::<UIOnScreenKeyboard>() else {
             return;
         };
-        let stack = world.get_resource::<UiScreenStack>();
+        let stack = world.get_resource::<UIScreenStack>();
         osk.sessions
             .iter()
             .filter_map(|(&window, session)| {
@@ -301,7 +301,7 @@ pub fn reconcile_closed_screens(world: &mut World) {
 
 fn close_session(world: &mut World, window: WindowId, commit: bool, pop_screen: bool) {
     let Some(session) = world
-        .get_resource_mut::<UiOnScreenKeyboard>()
+        .get_resource_mut::<UIOnScreenKeyboard>()
         .and_then(|osk| osk.sessions.remove(&window))
     else {
         return;
@@ -312,16 +312,16 @@ fn close_session(world: &mut World, window: WindowId, commit: bool, pop_screen: 
     }
 
     if pop_screen {
-        let _ = UiScreenStack::pop_screen(world, window);
+        let _ = UIScreenStack::pop_screen(world, window);
     }
 
-    if let Some(insets) = world.get_resource_mut::<UiKeyboardInsets>() {
+    if let Some(insets) = world.get_resource_mut::<UIKeyboardInsets>() {
         insets.0.remove(&window);
     }
-    if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {
+    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
         store.remove(session.canvas);
     }
-    if let Some(assets) = world.get_resource_mut::<UiDocumentAssets>() {
+    if let Some(assets) = world.get_resource_mut::<UIDocumentAssets>() {
         assets.remove(session.doc_id);
     }
     let _ = world.despawn(session.canvas);
@@ -329,7 +329,7 @@ fn close_session(world: &mut World, window: WindowId, commit: bool, pop_screen: 
 
 fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveOskSession) {
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let Some(state) = store.get_mut(session.target_canvas) else {
@@ -359,9 +359,9 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
 
     let final_text = state.direct_text_content(control).unwrap_or(committed);
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
     if let Some(sink) = stream.as_mut() {
-        let source = UiActionSource::new(state, control);
+        let source = UIActionSource::new(state, control);
         acacia_ui_mount::systems::push_text_input(
             state,
             sink,
@@ -386,7 +386,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
         state,
         stream.as_mut(),
         session.target_canvas,
-        UiActionSource::new(state, control),
+        UIActionSource::new(state, control),
         window,
         acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
         UiActionModifiers::EMPTY,
@@ -399,7 +399,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
 }
 
 fn sync_draft_preview(world: &mut World, window: WindowId) {
-    let Some((canvas, preview_text)) = world.get_resource::<UiOnScreenKeyboard>().and_then(|osk| {
+    let Some((canvas, preview_text)) = world.get_resource::<UIOnScreenKeyboard>().and_then(|osk| {
         osk.sessions.get(&window).map(|session| {
             let shown = if session.purpose == UiTextInputPurpose::Password {
                 "*".repeat(session.draft.chars().count())
@@ -413,7 +413,7 @@ fn sync_draft_preview(world: &mut World, window: WindowId) {
     }) else {
         return;
     };
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
         return;
     };
     let Some(state) = store.get_mut(canvas) else {
@@ -428,7 +428,7 @@ fn sync_draft_preview(world: &mut World, window: WindowId) {
 }
 
 fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
-    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+    let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return Vec::new();
     };
     let Some(state) = store.get(canvas) else {
@@ -451,12 +451,12 @@ fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
 
 fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbols: bool) {
     let Some((canvas, alpha_slots)) = world
-        .get_resource::<UiOnScreenKeyboard>()
+        .get_resource::<UIOnScreenKeyboard>()
         .and_then(|osk| osk.sessions.get(&window).map(|s| (s.canvas, s.alpha_slots.clone())))
     else {
         return;
     };
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
         return;
     };
     let Some(state) = store.get_mut(canvas) else {

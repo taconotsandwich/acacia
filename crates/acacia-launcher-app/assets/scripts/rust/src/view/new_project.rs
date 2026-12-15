@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use acacia_launcher::project::slug_from_project_name;
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 use super::View;
 use crate::state::LauncherState;
@@ -46,7 +46,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
             } else {
                 row.id.clone()
             };
-            UiCollectionRow::new(key)
+            UICollectionRow::new(key)
                 .text(
                     "class",
                     if row.is_header {
@@ -78,7 +78,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         .iter()
         .map(|(id, label)| {
             let (subtitle, is_3d, is_2d, is_empty) = template_presentation(id);
-            UiCollectionRow::new(id)
+            UICollectionRow::new(id)
                 .text("label", label)
                 .text("subtitle", subtitle)
                 .flag("icon-3d", is_3d)

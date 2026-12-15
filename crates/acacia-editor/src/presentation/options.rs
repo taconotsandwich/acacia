@@ -401,7 +401,7 @@ fn component_category_label(category: &ComponentCategory) -> String {
         ComponentCategory::Audio => "Audio".to_string(),
         ComponentCategory::Animation => "Animation".to_string(),
         ComponentCategory::Input => "Input".to_string(),
-        ComponentCategory::Ui => "UI".to_string(),
+        ComponentCategory::UI => "UI".to_string(),
         ComponentCategory::Scripting => "Script".to_string(),
         ComponentCategory::Editor => "Editor".to_string(),
         ComponentCategory::Tooling => "Tooling".to_string(),

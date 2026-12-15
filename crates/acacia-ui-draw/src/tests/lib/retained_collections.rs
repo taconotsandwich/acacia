@@ -41,7 +41,7 @@ fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
         replace_oldest(&mut world, entity, oldest, 600);
         let state = canvas(&world, entity);
         assert!(state.resolve(kept).is_ok());
-        assert_eq!(state.resolve(retired), Err(acacia_ui_mount::UiHandleRefusal::Stale));
+        assert_eq!(state.resolve(retired), Err(acacia_ui_mount::UIHandleRefusal::Stale));
         assert!(state.resolve(item(&state, oldest + 600)).is_ok());
     }
     let immediate = take();

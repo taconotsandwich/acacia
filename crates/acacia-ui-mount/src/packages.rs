@@ -10,11 +10,11 @@
 
 use acacia_core::Resource;
 use acacia_ui_api::UiAuthoringFragment;
-use acacia_ui_core::{CompiledUiDocument, compiled::CompiledPackageRequirement};
+use acacia_ui_core::{CompiledUIDocument, compiled::CompiledPackageRequirement};
 
 /// One engine package a runtime has registered.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiPackageDescriptor {
+pub struct UIPackageDescriptor {
     /// The package's owner key.
     pub owner: String,
     /// The authoring schema version this runtime's package implements.
@@ -23,7 +23,7 @@ pub struct UiPackageDescriptor {
     pub runtime_extension: Option<String>,
 }
 
-impl UiPackageDescriptor {
+impl UIPackageDescriptor {
     /// The descriptor a package's authoring fragment describes.
     pub fn from_fragment(fragment: &UiAuthoringFragment) -> Self {
         Self {
@@ -36,7 +36,7 @@ impl UiPackageDescriptor {
 
 /// Why a runtime cannot mount a document.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiPackageRefusal {
+pub enum UIPackageRefusal {
     /// The runtime has no package with this owner.
     MissingPackage { owner: String },
     /// The runtime's package implements a different authoring schema version.
@@ -46,7 +46,7 @@ pub enum UiPackageRefusal {
     MissingExtension { owner: String, extension: String },
 }
 
-impl std::fmt::Display for UiPackageRefusal {
+impl std::fmt::Display for UIPackageRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingPackage { owner } => {
@@ -72,13 +72,13 @@ impl std::fmt::Display for UiPackageRefusal {
 
 /// Every engine package registered with this runtime.
 #[derive(Debug, Default)]
-pub struct UiPackageRegistry {
-    packages: Vec<UiPackageDescriptor>,
+pub struct UIPackageRegistry {
+    packages: Vec<UIPackageDescriptor>,
 }
 
-impl Resource for UiPackageRegistry {}
+impl Resource for UIPackageRegistry {}
 
-impl UiPackageRegistry {
+impl UIPackageRegistry {
     /// A runtime with no engine packages.
     pub fn new() -> Self {
         Self::default()
@@ -86,7 +86,7 @@ impl UiPackageRegistry {
 
     /// Register `descriptor`, replacing the entry a previous registration of
     /// the same owner left.
-    pub fn register(&mut self, descriptor: UiPackageDescriptor) {
+    pub fn register(&mut self, descriptor: UIPackageDescriptor) {
         match self.packages.iter_mut().find(|known| known.owner == descriptor.owner) {
             Some(known) => *known = descriptor,
             None => self.packages.push(descriptor),
@@ -94,33 +94,33 @@ impl UiPackageRegistry {
     }
 
     /// The package `owner` registered, when it did.
-    pub fn get(&self, owner: &str) -> Option<&UiPackageDescriptor> {
+    pub fn get(&self, owner: &str) -> Option<&UIPackageDescriptor> {
         self.packages.iter().find(|known| known.owner == owner)
     }
 
     /// Every registered package.
-    pub fn packages(&self) -> &[UiPackageDescriptor] {
+    pub fn packages(&self) -> &[UIPackageDescriptor] {
         &self.packages
     }
 
     /// Why this runtime cannot mount a document that needs `required`, or
     /// `None` when it can.
-    pub fn refusal(&self, document: &CompiledUiDocument) -> Option<UiPackageRefusal> {
+    pub fn refusal(&self, document: &CompiledUIDocument) -> Option<UIPackageRefusal> {
         document
             .packages()
             .iter()
             .find_map(|package| self.refuse(document, package))
     }
 
-    fn refuse(&self, document: &CompiledUiDocument, package: &CompiledPackageRequirement) -> Option<UiPackageRefusal> {
+    fn refuse(&self, document: &CompiledUIDocument, package: &CompiledPackageRequirement) -> Option<UIPackageRefusal> {
         let owner = document.string(package.owner);
         let Some(registered) = self.get(owner) else {
-            return Some(UiPackageRefusal::MissingPackage {
+            return Some(UIPackageRefusal::MissingPackage {
                 owner: owner.to_owned(),
             });
         };
         if registered.schema_version != package.schema_version {
-            return Some(UiPackageRefusal::SchemaVersion {
+            return Some(UIPackageRefusal::SchemaVersion {
                 owner: owner.to_owned(),
                 document: package.schema_version,
                 runtime: registered.schema_version,
@@ -128,7 +128,7 @@ impl UiPackageRegistry {
         }
         match package.runtime_extension.map(|id| document.string(id)) {
             Some(extension) if registered.runtime_extension.as_deref() != Some(extension) => {
-                Some(UiPackageRefusal::MissingExtension {
+                Some(UIPackageRefusal::MissingExtension {
                     owner: owner.to_owned(),
                     extension: extension.to_owned(),
                 })

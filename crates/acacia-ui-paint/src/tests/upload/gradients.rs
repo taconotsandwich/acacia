@@ -3,12 +3,12 @@ use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
 use crate::gradient::{GradientColorSpace, GradientGeometry};
 use crate::instance::{
-    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
-    UiGradientStopGpu,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UIGradientDrawInstance, UIGradientGpuInstance,
+    UIGradientStopGpu,
 };
 
-fn draw_instance(geometry: GradientGeometry, stop_start: u32, stop_count: u32) -> UiGradientDrawInstance {
-    UiGradientDrawInstance {
+fn draw_instance(geometry: GradientGeometry, stop_start: u32, stop_count: u32) -> UIGradientDrawInstance {
+    UIGradientDrawInstance {
         position: [10.0, 20.0],
         size: [100.0, 60.0],
         corner_radii: [4.0, 5.0, 6.0, 7.0],
@@ -25,14 +25,14 @@ fn draw_instance(geometry: GradientGeometry, stop_start: u32, stop_count: u32) -
 /// the WGSL storage buffer layouts without implicit padding.
 #[test]
 fn gradient_gpu_structs_match_shader_storage_layouts() {
-    assert_eq!(std::mem::size_of::<UiGradientGpuInstance>(), 96);
-    assert_eq!(std::mem::size_of::<UiGradientStopGpu>(), 32);
-    assert_eq!(std::mem::offset_of!(UiGradientStopGpu, color), 0);
-    assert_eq!(std::mem::offset_of!(UiGradientStopGpu, offset), 16);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, stop_start), 68);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, stop_count), 72);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, repeating), 76);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, color_space), 80);
+    assert_eq!(std::mem::size_of::<UIGradientGpuInstance>(), 96);
+    assert_eq!(std::mem::size_of::<UIGradientStopGpu>(), 32);
+    assert_eq!(std::mem::offset_of!(UIGradientStopGpu, color), 0);
+    assert_eq!(std::mem::offset_of!(UIGradientStopGpu, offset), 16);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, stop_start), 68);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, stop_count), 72);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, repeating), 76);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, color_space), 80);
 }
 
 #[test]

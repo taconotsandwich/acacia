@@ -1,6 +1,6 @@
 use acacia_core::AssetId;
 use acacia_ecs::Transform2D;
-use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor_test_support::ui_fixtures::screen_space_canvas;
 use acacia_editor_test_support::world_view::node_2d;
 use acacia_editor_test_support::world_view::test_world;
@@ -23,7 +23,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     let authored_doc = acacia_editor_test_support::ui_documents::document(
         r#"<html><body><div id="state">static edit document</div></body></html>"#,
     );
-    let handle = Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new());
+    let handle = Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(authored_doc);
     renderer.app.world.add_component(entity, screen_space_canvas(handle));
@@ -48,7 +48,7 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     let store = renderer
         .app
         .world
-        .get_resource::<acacia_ui_mount::UiDocumentStore>()
+        .get_resource::<acacia_ui_mount::UIDocumentStore>()
         .expect("UI document store");
     let state = store.get(entity).expect("mounted canvas");
     let node = state
@@ -60,9 +60,9 @@ fn runtime_snapshot_applies_transform_and_runtime_ui_document_together() {
     );
 }
 
-fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui_core::CompiledUiDocument) -> PlayUiCanvasSnapshot {
-    let state = acacia_ui_mount::MountedUiInstance::new(std::sync::Arc::new(document), None);
-    PlayUiCanvasSnapshot {
+fn play_ui_canvas_snapshot(node_id: Uuid, document: acacia_ui_core::CompiledUIDocument) -> PlayUICanvasSnapshot {
+    let state = acacia_ui_mount::MountedUIInstance::new(std::sync::Arc::new(document), None);
+    PlayUICanvasSnapshot {
         node_id,
         presentation: acacia_ui_mount::snapshot::capture(&state).expect("capture compiled presentation"),
     }

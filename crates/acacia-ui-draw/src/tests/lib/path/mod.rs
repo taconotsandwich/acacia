@@ -52,7 +52,7 @@ fn interpolated_offsets_vanish_along_every_edge_of_a_sharp_shape() {
 
 /// The length of the offset from the interpolated center, and the
 /// interpolated radius, in every triangle that holds `[x, y]`.
-fn interpolated(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<(f32, f32)> {
+fn interpolated(vertices: &[UIPathVertex], [x, y]: [f32; 2]) -> Vec<(f32, f32)> {
     let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
     vertices
         .as_chunks::<3>()
@@ -97,7 +97,7 @@ fn invalid_or_invisible_paths_cannot_reach_gpu() {
 /// one local unit wide, summed over every triangle that holds it, so a point
 /// covered twice reads as more than one. The point is nudged off the edges
 /// triangles share, where it would be counted once for each side.
-fn fill_coverage(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> f32 {
+fn fill_coverage(vertices: &[UIPathVertex], [x, y]: [f32; 2]) -> f32 {
     interpolated(vertices, [x + 1e-3, y + 2e-3])
         .into_iter()
         .map(|(offset, radius)| (0.5 - (offset - radius)).clamp(0.0, 1.0))
@@ -106,7 +106,7 @@ fn fill_coverage(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> f32 {
 
 /// Coverage at a point the nudge moves at most its own length nearer to or
 /// further from the edge.
-fn assert_coverage(vertices: &[UiPathVertex], point: [f32; 2], expected: f32) {
+fn assert_coverage(vertices: &[UIPathVertex], point: [f32; 2], expected: f32) {
     let coverage = fill_coverage(vertices, point);
     assert!(
         (coverage - expected).abs() < 3e-3,

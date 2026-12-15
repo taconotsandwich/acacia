@@ -14,9 +14,9 @@ use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiPopupReason};
 
 use super::element_of;
-use crate::MountedUiInstance;
-use crate::action_events::UiActionSink;
-use crate::popup::UiPopupAnchor;
+use crate::MountedUIInstance;
+use crate::action_events::UIActionSink;
+use crate::popup::UIPopupAnchor;
 use crate::systems::popup::{PopupOpening, close, open_as};
 
 /// Open the popup `element` names, against `anchor` where one is given.
@@ -25,8 +25,8 @@ use crate::systems::popup::{PopupOpening, close, open_as};
 /// against the same anchor is not opening it again, and does not disturb what
 /// is over it.
 pub fn try_presentation_open_popup(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     anchor: Option<UiElementId>,
@@ -36,8 +36,8 @@ pub fn try_presentation_open_popup(
 
 /// Open the popup `element` names modally (`showModal()` semantics), against `anchor` where one is given.
 pub fn try_presentation_open_modal(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     anchor: Option<UiElementId>,
@@ -46,8 +46,8 @@ pub fn try_presentation_open_modal(
 }
 
 fn try_open(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     anchor: Option<UiElementId>,
@@ -62,7 +62,7 @@ fn try_open(
     };
     if let Some(anchor) = anchor {
         let anchor = element_of(state, anchor)?;
-        opening.anchor = UiPopupAnchor::Element(anchor);
+        opening.anchor = UIPopupAnchor::Element(anchor);
         opening.within = Some(anchor);
     }
     Ok(open_as(
@@ -81,8 +81,8 @@ fn try_open(
 /// nothing and is not a refusal, because the caller asked for a state the
 /// document is already in.
 pub fn try_presentation_close_popup(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
 ) -> Result<bool, UiCommandError> {

@@ -7,7 +7,7 @@ use acacia_ui_text::{
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 use super::bidi::BidiText;
 use super::edges::{
@@ -64,7 +64,7 @@ pub(super) enum InlineItem {
 }
 
 impl InlineItem {
-    pub(super) fn effective_owners(&self, state: &MountedUiInstance, root: u32) -> Vec<BoxKey> {
+    pub(super) fn effective_owners(&self, state: &MountedUIInstance, root: u32) -> Vec<BoxKey> {
         match self {
             Self::Text {
                 node, owners, pseudo, ..
@@ -86,7 +86,7 @@ pub(super) struct LineEdgeSpan {
 }
 
 pub(super) struct Formatter<'a> {
-    pub(super) state: &'a MountedUiInstance,
+    pub(super) state: &'a MountedUIInstance,
     pub(super) root: u32,
     pub(super) width: f32,
     /// The definite height percentages on the lines resolve against, or
@@ -130,7 +130,7 @@ pub(super) struct LineSpace<'f> {
 }
 
 pub(super) fn format_context(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     space: LineSpace<'_>,
     items: Vec<InlineItem>,
@@ -154,7 +154,7 @@ pub(super) fn format_context(
     format_scaled(state, root, space, items, bidi, size / font_size, true, font_system)
 }
 
-fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> HashMap<BoxKey, (usize, usize)> {
+fn compute_owner_spans(state: &MountedUIInstance, root: u32, items: &[InlineItem]) -> HashMap<BoxKey, (usize, usize)> {
     let mut spans: HashMap<BoxKey, (usize, usize)> = HashMap::new();
     for (idx, item) in items.iter().enumerate() {
         if !matches!(item, InlineItem::Text { .. } | InlineItem::Box { .. }) {
@@ -175,7 +175,7 @@ fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem
 
 #[allow(clippy::too_many_arguments)]
 fn format_scaled(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     space: LineSpace<'_>,
     mut items: Vec<InlineItem>,

@@ -119,7 +119,7 @@ fn nearest_alignment_scrolls_only_when_the_element_crosses_an_edge() {
 
     let viewport = node_index(&world, entity, "#viewport");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         crate::systems::scroll::scroll_to(state, viewport, [0.0, 100.0]).unwrap();
     }

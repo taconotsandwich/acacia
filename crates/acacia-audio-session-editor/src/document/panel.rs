@@ -7,7 +7,7 @@ use std::fmt;
 
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{AbiDecodeError, UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_editor_rs::{CurveEditorError, CurvePresentError, EditorContextError, UiPresentation, UiPresentationError};
+use acacia_editor_rs::{CurveEditorError, CurvePresentError, EditorContextError, UIPresentation, UiPresentationError};
 
 use super::DocumentError;
 use super::check::Diagnostic;
@@ -24,7 +24,7 @@ pub enum PanelError {
     Live(LiveError),
     Audio(AudioError),
     EditorContext(EditorContextError),
-    UiPresentation(UiPresentationError),
+    UIPresentation(UiPresentationError),
     ActionDecode(AbiDecodeError),
     CurveEditor(CurveEditorError),
     CurvePresent(CurvePresentError),
@@ -65,7 +65,7 @@ impl From<EditorContextError> for PanelError {
 
 impl From<UiPresentationError> for PanelError {
     fn from(error: UiPresentationError) -> Self {
-        Self::UiPresentation(error)
+        Self::UIPresentation(error)
     }
 }
 
@@ -95,7 +95,7 @@ impl fmt::Display for PanelError {
             Self::Live(error) => write!(f, "{error}"),
             Self::Audio(error) => write!(f, "{error}"),
             Self::EditorContext(error) => write!(f, "{error}"),
-            Self::UiPresentation(error) => write!(f, "{error}"),
+            Self::UIPresentation(error) => write!(f, "{error}"),
             Self::ActionDecode(error) => write!(f, "{error}"),
             Self::CurveEditor(error) => write!(f, "{error}"),
             Self::CurvePresent(error) => write!(f, "{error}"),
@@ -114,7 +114,7 @@ impl std::error::Error for PanelError {
             Self::Live(error) => Some(error),
             Self::Audio(error) => Some(error),
             Self::EditorContext(error) => Some(error),
-            Self::UiPresentation(error) => Some(error),
+            Self::UIPresentation(error) => Some(error),
             Self::ActionDecode(error) => Some(error),
             Self::CurveEditor(error) => Some(error),
             Self::CurvePresent(error) => Some(error),
@@ -126,7 +126,7 @@ impl std::error::Error for PanelError {
 /// What a panel works on while it presents or handles an action.
 pub struct PanelHost<'a> {
     pub document: &'a mut DocumentSession,
-    pub presentation: &'a UiPresentation,
+    pub presentation: &'a UIPresentation,
 }
 
 impl PanelHost<'_> {

@@ -6,7 +6,7 @@
 
 /// One `<surface>` holding `children`: `#text` for a run, anything else for an
 /// element child.
-fn surface_with(children: &[&str]) -> Arc<CompiledUiDocument> {
+fn surface_with(children: &[&str]) -> Arc<CompiledUIDocument> {
     let mut dom = DomTree::new();
     let root = dom.root;
     let body = dom.add_node(root, "body");
@@ -23,21 +23,21 @@ fn surface_with(children: &[&str]) -> Arc<CompiledUiDocument> {
 /// What the driver lends a package for one frame.
 struct Lent {
     world: World,
-    store: UiDocumentStore,
-    sources: UiDynamicImageSources,
-    rows: Vec<UiExtensionElement>,
+    store: UIDocumentStore,
+    sources: UIDynamicImageSources,
+    rows: Vec<UIExtensionElement>,
     canvas: Entity,
 }
 
-fn lent_document(document: Arc<CompiledUiDocument>) -> Lent {
+fn lent_document(document: Arc<CompiledUIDocument>) -> Lent {
     let mut world = World::new();
     let canvas = world.spawn();
-    let mut store = UiDocumentStore::new();
-    store.insert(canvas, MountedUiInstance::new(document, None));
+    let mut store = UIDocumentStore::new();
+    store.insert(canvas, MountedUIInstance::new(document, None));
     let instance = store.get(canvas).expect("the canvas was just inserted");
     let rows = (0..instance.node_count() as u32)
         .filter(|node| instance.dom().nodes[*node as usize].tag == FIXTURE_TAG)
-        .map(|node| UiExtensionElement {
+        .map(|node| UIExtensionElement {
             canvas,
             element: instance.identify(node),
             node,
@@ -46,7 +46,7 @@ fn lent_document(document: Arc<CompiledUiDocument>) -> Lent {
     Lent {
         world,
         store,
-        sources: UiDynamicImageSources::new(),
+        sources: UIDynamicImageSources::new(),
         rows,
         canvas,
     }
@@ -57,8 +57,8 @@ fn lent(tags: &[&str]) -> Lent {
 }
 
 impl Lent {
-    fn elements(&mut self) -> UiExtensionElements<'_> {
-        UiExtensionElements {
+    fn elements(&mut self) -> UIExtensionElements<'_> {
+        UIExtensionElements {
             store: &mut self.store,
             sources: &mut self.sources,
             rows: &self.rows,
@@ -69,7 +69,7 @@ impl Lent {
     /// Reload the document, the way a canvas does: the slot range is kept and
     /// the generation moves on, so every handle from before is stale.
     fn remount(&mut self) {
-        let mut instance = MountedUiInstance::new(built(&[FIXTURE_TAG]), None);
+        let mut instance = MountedUIInstance::new(built(&[FIXTURE_TAG]), None);
         if let Some(previous) = self.store.get(self.canvas) {
             instance.adopt_identity_of(previous);
         }
@@ -115,7 +115,7 @@ fn a_value_the_package_did_not_publish_is_refused() {
 
     assert_eq!(
         elements.set_value(element, "class", "active"),
-        Err(UiExtensionRefusal::NotOwned {
+        Err(UIExtensionRefusal::NotOwned {
             name: "class".to_owned()
         })
     );
@@ -131,15 +131,15 @@ fn a_handle_from_before_a_reload_names_nothing() {
 
     assert_eq!(
         elements.value(element, "src"),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::Stale))
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::Stale))
     );
     assert_eq!(
         elements.set_value(element, "src", "clip.mp4"),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::Stale))
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::Stale))
     );
     assert_eq!(
-        elements.attach_dynamic_image(element, UiDynamicSourceFormat::Rgba8),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::Stale))
+        elements.attach_dynamic_image(element, UIDynamicSourceFormat::Rgba8),
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::Stale))
     );
     assert!(
         lent.sources.is_empty(),
@@ -152,13 +152,13 @@ fn a_handle_from_another_canvas_is_refused() {
     let mut mine = lent(&[FIXTURE_TAG]);
     // A handle another mount issued: slots are allocated per mount, so it
     // falls outside this canvas's range.
-    let theirs = MountedUiInstance::new(built(&[FIXTURE_TAG]), None);
-    let foreign = UiExtensionElement {
+    let theirs = MountedUIInstance::new(built(&[FIXTURE_TAG]), None);
+    let foreign = UIExtensionElement {
         canvas: mine.canvas,
         element: theirs.identify(2),
         node: 2,
     };
-    let unmounted = UiExtensionElement {
+    let unmounted = UIExtensionElement {
         canvas: mine.world.spawn(),
         element: mine.rows[0].element,
         node: 2,
@@ -167,11 +167,11 @@ fn a_handle_from_another_canvas_is_refused() {
 
     assert_eq!(
         elements.value(foreign, "src"),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::ForeignInstance))
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::ForeignInstance))
     );
     assert_eq!(
         elements.value(unmounted, "src"),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::ForeignInstance)),
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::ForeignInstance)),
         "a canvas this store never mounted is refused before the handle is read"
     );
 }
@@ -196,7 +196,7 @@ fn an_element_with_element_children_holds_no_writable_text() {
 
     assert_eq!(
         elements.set_text(element, "written"),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::NotWritableText))
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::NotWritableText))
     );
 }
 
@@ -208,13 +208,13 @@ fn one_element_presents_one_source() {
     let mut elements = lent.elements();
 
     let id = elements
-        .attach_dynamic_image(element, UiDynamicSourceFormat::Rgba8)
+        .attach_dynamic_image(element, UIDynamicSourceFormat::Rgba8)
         .expect("the element had none");
-    assert_eq!(id, UiDynamicSourceId::new(window, element.element));
+    assert_eq!(id, UIDynamicSourceId::new(window, element.element));
     assert_eq!(elements.dynamic_image(element), Ok(Some(id)));
     assert_eq!(
-        elements.attach_dynamic_image(element, UiDynamicSourceFormat::Rgba8),
-        Err(UiExtensionRefusal::AlreadyAttached)
+        elements.attach_dynamic_image(element, UIDynamicSourceFormat::Rgba8),
+        Err(UIExtensionRefusal::AlreadyAttached)
     );
 
     assert_eq!(elements.detach_dynamic_image(element), Ok(true));
@@ -234,15 +234,15 @@ fn two_elements_of_one_canvas_present_different_sources() {
     let mut elements = lent.elements();
 
     let one = elements
-        .attach_dynamic_image(first, UiDynamicSourceFormat::Rgba8)
+        .attach_dynamic_image(first, UIDynamicSourceFormat::Rgba8)
         .expect("attached");
     let two = elements
-        .attach_dynamic_image(second, UiDynamicSourceFormat::Rgba8)
+        .attach_dynamic_image(second, UIDynamicSourceFormat::Rgba8)
         .expect("attached");
 
     assert_ne!(one, two);
     assert_eq!(lent.sources.len(), 2);
-    assert_eq!(lent.sources.format(one), Some(UiDynamicSourceFormat::Rgba8));
+    assert_eq!(lent.sources.format(one), Some(UIDynamicSourceFormat::Rgba8));
 }
 
 #[test]
@@ -262,7 +262,7 @@ fn the_rows_a_package_is_given_are_its_own_elements() {
 
 #[test]
 fn a_catalog_poster_retires_the_dynamic_source_without_changing_css() {
-    use acacia_ui_paint::{UiImagePlacement, UiImageSource};
+    use acacia_ui_paint::{UIImagePlacement, UIImageSource};
     let mut lent = lent(&[FIXTURE_TAG]);
     let element = lent.rows[0];
     let background = lent
@@ -274,10 +274,10 @@ fn a_catalog_poster_retires_the_dynamic_source_without_changing_css() {
         .clone();
     let mut elements = lent.elements();
     let source = elements
-        .attach_dynamic_image(element, UiDynamicSourceFormat::Yuv420Planar)
+        .attach_dynamic_image(element, UIDynamicSourceFormat::Yuv420Planar)
         .unwrap();
     elements
-        .set_image_placement(element, Some(UiImagePlacement::Authored))
+        .set_image_placement(element, Some(UIImagePlacement::Authored))
         .unwrap();
     assert_eq!(
         elements.set_catalog_image(element, Some("posters/it's (ready).png")),
@@ -288,7 +288,7 @@ fn a_catalog_poster_retires_the_dynamic_source_without_changing_css() {
     let instance = lent.store.get(lent.canvas).unwrap();
     assert_eq!(
         instance.view().image_source(element.node),
-        Some(&UiImageSource::Asset("posters/it's (ready).png".into()))
+        Some(&UIImageSource::Asset("posters/it's (ready).png".into()))
     );
     assert_eq!(instance.view().image_placement(element.node), None);
     assert_eq!(instance.style(element.node).background_image, background);
@@ -304,11 +304,11 @@ fn a_catalog_poster_retires_the_dynamic_source_without_changing_css() {
     assert_eq!(
         lent.elements()
             .set_catalog_image(element, Some("stale.png")),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::Stale))
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::Stale))
     );
     assert_eq!(
         lent.elements()
-            .set_image_placement(element, Some(UiImagePlacement::Authored)),
-        Err(UiExtensionRefusal::Handle(UiHandleRefusal::Stale))
+            .set_image_placement(element, Some(UIImagePlacement::Authored)),
+        Err(UIExtensionRefusal::Handle(UIHandleRefusal::Stale))
     );
 }

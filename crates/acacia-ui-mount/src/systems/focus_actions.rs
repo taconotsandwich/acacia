@@ -1,8 +1,8 @@
-use crate::{MountedUiInstance, UiActionSink};
+use crate::{MountedUIInstance, UIActionSink};
 use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiEventId, UiEventPhase};
 
-pub fn flush(state: &mut MountedUiInstance, stream: &mut UiActionSink<'_>, canvas: Entity) {
+pub fn flush(state: &mut MountedUIInstance, stream: &mut UIActionSink<'_>, canvas: Entity) {
     let Some(pending) = state.pending_focus.take() else {
         return;
     };

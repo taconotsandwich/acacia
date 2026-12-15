@@ -135,7 +135,7 @@ fn acacia_focusable_false_excludes_focus_and_true_does_not_grant_it() {
     let disabled_by_attr = node_index(&world, canvas, "#disabled_by_attr");
     let tab_and_off = node_index(&world, canvas, "#tab_and_off");
 
-    let store = world.resource::<crate::UiDocumentStore>();
+    let store = world.resource::<crate::UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let view = state.view();
 
@@ -163,13 +163,13 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
     let th_plain = node_index(&world, canvas, "#th_plain");
     let div_sort = node_index(&world, canvas, "#div_sort");
     let item_outside = {
-        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let store = world.resource_mut::<crate::UIDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         crate::replace_presentation_collection(
             state,
             acacia_ui_api::UiCollectionId::from_name("rows"),
             vec![crate::UiCollectionRecord::new(
-                crate::UiSelectionKey::Integer(1),
+                crate::UISelectionKey::Integer(1),
                 Vec::new(),
             )],
         )
@@ -178,13 +178,13 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
         state
             .resolve(
                 state
-                    .collection_item_handle(list, &crate::UiSelectionKey::Integer(1), "item_outside")
+                    .collection_item_handle(list, &crate::UISelectionKey::Integer(1), "item_outside")
                     .unwrap(),
             )
             .unwrap()
     };
 
-    let store = world.resource::<crate::UiDocumentStore>();
+    let store = world.resource::<crate::UIDocumentStore>();
     let view = store.get(canvas).unwrap().view();
     assert!(crate::systems::focus::is_focusable(view, th_sort));
     assert!(!crate::systems::focus::is_focusable(view, th_plain));
@@ -204,7 +204,7 @@ fn a_link_takes_focus_and_an_anchor_without_an_href_does_not() {
 <div id="div" href="next.html">Div</div>
 </body></html>"#;
     let (world, canvas) = navigation_world(doc);
-    let store = world.resource::<crate::UiDocumentStore>();
+    let store = world.resource::<crate::UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let view = state.view();
     for (selector, link) in [("#link", true), ("#empty", true), ("#plain", false), ("#div", false)] {

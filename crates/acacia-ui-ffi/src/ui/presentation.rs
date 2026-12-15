@@ -8,7 +8,7 @@ pub extern "C" fn acacia_ui_presentation_canvas_alive(canvas_entity: FfiEntity) 
     acacia_ffi_abi::guard(|| {
         let canvas = acacia_core::Entity::from(canvas_entity);
         with_world(|world| world.is_alive(canvas))
-            .or_else(|| acacia_ui_script::UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas)))
+            .or_else(|| acacia_ui_script::UIPresentationProxy::bound().map(|proxy| proxy.presents(canvas)))
             .map(acacia_scripting_core::FfiBool::from)
             .unwrap_or(acacia_scripting_core::FfiBool::FALSE)
     })

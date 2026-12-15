@@ -27,11 +27,11 @@ use super::*;
 /// numbers each window's contacts from zero, because the window is half of
 /// the key.
 #[derive(Debug, Default)]
-pub struct UiPointerCapture {
+pub struct UIPointerCapture {
     held: BTreeMap<(WindowId, UiPointerId), Capture>,
 }
 
-impl acacia_ecs::Resource for UiPointerCapture {}
+impl acacia_ecs::Resource for UIPointerCapture {}
 
 /// The element one pointer is bound to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,7 +65,7 @@ pub(super) struct Press {
     pub(super) menu: Option<UiPointerButton>,
 }
 
-impl UiPointerCapture {
+impl UIPointerCapture {
     /// A world where nothing is being pressed.
     pub fn new() -> Self {
         Self::default()
@@ -194,10 +194,10 @@ impl UiPointerCapture {
 
 pub(super) fn release_stale(world: &mut World) {
     let resources = world.resources();
-    let Some(store) = resources.borrow::<UiDocumentStore>() else {
+    let Some(store) = resources.borrow::<UIDocumentStore>() else {
         return;
     };
-    let Some(mut captures) = resources.borrow_mut::<UiPointerCapture>() else {
+    let Some(mut captures) = resources.borrow_mut::<UIPointerCapture>() else {
         return;
     };
     captures.retain(|window, _, capture| {
@@ -221,10 +221,10 @@ pub(super) fn release_stale(world: &mut World) {
 /// so nothing on it is being pressed.
 pub(super) fn release_spent(world: &mut World, held: &[(WindowId, &[UiPointerId])]) {
     let resources = world.resources();
-    let Some(store) = resources.borrow::<UiDocumentStore>() else {
+    let Some(store) = resources.borrow::<UIDocumentStore>() else {
         return;
     };
-    let Some(mut captures) = resources.borrow_mut::<UiPointerCapture>() else {
+    let Some(mut captures) = resources.borrow_mut::<UIPointerCapture>() else {
         return;
     };
     captures.retain(|window, pointer, capture| {

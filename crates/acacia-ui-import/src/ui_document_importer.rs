@@ -18,15 +18,15 @@ use acacia_asset::{
 };
 use acacia_ui_authoring::ui_authoring_manifest;
 use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
-use acacia_ui_core::{COMPILED_UI_DECLARATIONS, CompiledUiDocument};
+use acacia_ui_core::{COMPILED_UI_DECLARATIONS, CompiledUIDocument};
 
 /// Names the stored declarations, so a change to how any declaration is stored
 /// reimports every document compiled before it.
 static ALGORITHM_VERSION: LazyLock<String> = LazyLock::new(|| algorithm_version(COMPILED_UI_DECLARATIONS));
 
-pub struct UiDocumentImporter;
+pub struct UIDocumentImporter;
 
-impl Importer for UiDocumentImporter {
+impl Importer for UIDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "ui-document",
@@ -71,7 +71,7 @@ impl Importer for UiDocumentImporter {
         let manifest = ui_authoring_manifest().map_err(|error| {
             AssetRegistryError::Import(format!("the authoring manifest does not assemble: {error}"))
         })?;
-        let document: CompiledUiDocument = compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
+        let document: CompiledUIDocument = compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
             .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
 
         acacia_import_core::typed::write_payload(

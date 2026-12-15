@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{WindowEvent, WindowEventKind, WindowTextEvent};
 
 fn begin(world: &mut World) {

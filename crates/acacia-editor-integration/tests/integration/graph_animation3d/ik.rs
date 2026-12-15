@@ -59,17 +59,17 @@ fn leaf_of(app: &App, panel: &str) -> usize {
 }
 
 fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> Option<UiElementId> {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
         document.element_handle(view).unwrap(),
-        &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+        &acacia_ui_mount::UISelectionKey::Text(key.into()),
         local,
     )
 }
 
 fn shown(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, element)
         .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)

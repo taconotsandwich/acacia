@@ -30,8 +30,8 @@ use acacia_ui_api::UiActionModifiers;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::OverflowAnchor;
 
-use crate::action_events::UiActionSink;
-use crate::mounted::MountedUiInstance;
+use crate::action_events::UIActionSink;
+use crate::mounted::MountedUIInstance;
 
 use super::{AXES, ScrollArea, area, rect_within};
 
@@ -51,7 +51,7 @@ pub struct ScrollAnchor {
 
 /// What every box that has scrolled is holding on to, measured against the
 /// layout that is about to be replaced.
-pub fn capture(state: &MountedUiInstance) -> Vec<ScrollAnchor> {
+pub fn capture(state: &MountedUIInstance) -> Vec<ScrollAnchor> {
     let view = state.scroll_view();
     let mut anchors = Vec::new();
     for live in view.dom.live_nodes() {
@@ -81,8 +81,8 @@ pub fn capture(state: &MountedUiInstance) -> Vec<ScrollAnchor> {
 /// Put each anchored box back where its anchor is now and emit `Scroll` events
 /// for any offset adjustments.
 pub fn restore(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     anchors: &[ScrollAnchor],
 ) {
@@ -140,7 +140,7 @@ pub fn restore(
 /// The walk stops at a box that cuts its own overflow off or carries
 /// `overflow-anchor: none`, because neither that box nor its descendants can
 /// be selected as an anchor.
-fn choose(state: &MountedUiInstance, container: u32, area: &ScrollArea) -> Option<ScrollAnchor> {
+fn choose(state: &MountedUIInstance, container: u32, area: &ScrollArea) -> Option<ScrollAnchor> {
     let view = state.scroll_view();
     let start = area.offset[1];
     let end = start + area.viewport[1];

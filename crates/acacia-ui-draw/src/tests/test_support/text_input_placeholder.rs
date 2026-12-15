@@ -22,7 +22,7 @@ pub fn placeholder_frame(world: &mut World) {
 /// Glyphs painted for `node` itself. A text input's display text is derived and
 /// shaped under the control's own index, so for an `<input>` this is exactly
 /// what the field showed: its preedit, its value, or its hint.
-pub fn node_glyphs(world: &World, entity: acacia_core::Entity, node: u32) -> Vec<UiTextInstance> {
+pub fn node_glyphs(world: &World, entity: acacia_core::Entity, node: u32) -> Vec<UITextInstance> {
     canvas(world, entity)
         .geometry_cache
         .get(node)
@@ -30,7 +30,7 @@ pub fn node_glyphs(world: &World, entity: acacia_core::Entity, node: u32) -> Vec
         .unwrap_or_default()
 }
 
-pub fn is_muted(glyph: &UiTextInstance) -> bool {
+pub fn is_muted(glyph: &UITextInstance) -> bool {
     (glyph.color[3] - MUTED_ALPHA).abs() < 1e-4
 }
 
@@ -69,7 +69,7 @@ pub fn empty_input_paints_its_placeholder_without_entering_the_document() {
     );
     assert!(glyphs.iter().all(is_muted), "the hint paints muted");
     assert!(
-        !world.resource::<UiDrawList>().text_instances.is_empty(),
+        !world.resource::<UIDrawList>().text_instances.is_empty(),
         "the hint reaches the draw list, not just the geometry cache"
     );
 }

@@ -1,8 +1,8 @@
-use super::UiSemanticNode;
-use crate::MountedUiInstance;
+use super::UISemanticNode;
+use crate::MountedUIInstance;
 
 /// A flattened visual row still belongs to its visible logical parent for AT.
-pub fn parents(state: &MountedUiInstance, nodes: &mut [UiSemanticNode]) {
+pub fn parents(state: &MountedUIInstance, nodes: &mut [UISemanticNode]) {
     for index in 0..nodes.len() {
         let Some((view, item)) = state.tree_item(nodes[index].node) else {
             continue;

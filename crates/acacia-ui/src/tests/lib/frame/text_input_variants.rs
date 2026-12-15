@@ -41,7 +41,7 @@ fn password_concealment_keeps_source_caret_and_semantic_value_separate() {
         .unwrap();
     assert_eq!(
         field.value,
-        acacia_ui_mount::semantics::UiSemanticValue::Text("•••".into())
+        acacia_ui_mount::semantics::UISemanticValue::Text("•••".into())
     );
     tap_keys(&mut world, &[], &["Home"]);
     tap_keys(&mut world, &[], &["ArrowRight"]);
@@ -118,7 +118,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 1);
     let handle = canvas(&world, entity).identify(input);
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap();
     assert_eq!(

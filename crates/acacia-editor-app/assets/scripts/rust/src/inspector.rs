@@ -7,7 +7,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
 };
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 use crate::{
     actions,
@@ -122,7 +122,7 @@ impl Inspector {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         gui_heights: &std::collections::BTreeMap<String, f32>,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
         elements: &crate::elements::Elements,
         follow_up: &mut crate::follow_up::FollowUp,
     ) {

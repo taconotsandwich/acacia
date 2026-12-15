@@ -1,10 +1,10 @@
 use acacia_ui_api::{UiEventId, UiEventPhase, UiStateId};
-use acacia_ui_paint::UiDynamicSourceId;
+use acacia_ui_paint::UIDynamicSourceId;
 
 use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_style::{Declaration, MaterialSource};
 
-use super::{super::MountedDom, MountedSelection, UiSelectionKey};
+use super::{super::MountedDom, MountedSelection, UISelectionKey};
 use crate::mounted::MountedNode;
 
 impl<'a> MountedDom<'a> {
@@ -145,8 +145,8 @@ impl<'a> MountedDom<'a> {
             return false;
         };
         selection.keys.iter().any(|key| match key {
-            UiSelectionKey::Text(text) => text == value,
-            UiSelectionKey::Integer(number) => value.parse::<i64>().is_ok_and(|parsed| parsed == *number),
+            UISelectionKey::Text(text) => text == value,
+            UISelectionKey::Integer(number) => value.parse::<i64>().is_ok_and(|parsed| parsed == *number),
         })
     }
 
@@ -216,19 +216,19 @@ impl<'a> MountedDom<'a> {
 
     /// The dynamic image source attached to this element, when a package
     /// attached one.
-    pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {
+    pub fn dynamic_image(self, idx: u32) -> Option<UIDynamicSourceId> {
         match self.image_source(idx) {
-            Some(acacia_ui_paint::UiImageSource::Dynamic(id)) => Some(*id),
+            Some(acacia_ui_paint::UIImageSource::Dynamic(id)) => Some(*id),
             _ => None,
         }
     }
 
     /// The package-owned image replacing this element's authored content.
-    pub fn image_source(self, idx: u32) -> Option<&'a acacia_ui_paint::UiImageSource> {
+    pub fn image_source(self, idx: u32) -> Option<&'a acacia_ui_paint::UIImageSource> {
         self.nodes[idx as usize].image_source.as_ref()
     }
 
-    pub fn image_placement(self, idx: u32) -> Option<acacia_ui_paint::UiImagePlacement> {
+    pub fn image_placement(self, idx: u32) -> Option<acacia_ui_paint::UIImagePlacement> {
         self.nodes[idx as usize].image_placement
     }
 

@@ -14,7 +14,7 @@ use acacia_ui_mount::systems::geometry::stacking::{
     StackingContextPlan, StackingSources, Step6Entry, collect_stacking_context, effective_opacity, is_backdrop_root,
     subtree_reads_backdrop,
 };
-use acacia_ui_paint::{UiColorMatrix, UiEffect};
+use acacia_ui_paint::{UIColorMatrix, UIEffect};
 use acacia_ui_style::{BackgroundImage, ComputedStyle, Display, Visibility};
 use acacia_ui_text::{ShapedText, TextFieldState};
 
@@ -203,9 +203,9 @@ fn scope_has_children(view: MountedDom<'_>, plan: &StackingContextPlan) -> bool 
         })
 }
 
-fn push_opacity_before_blend(chain: &mut Vec<UiEffect>, opacity: f32) {
-    let effect = UiEffect::ColorMatrix(UiColorMatrix::opacity(opacity.clamp(0.0, 1.0)));
-    if let Some(pos) = chain.iter().position(|e| matches!(e, UiEffect::Blend(_))) {
+fn push_opacity_before_blend(chain: &mut Vec<UIEffect>, opacity: f32) {
+    let effect = UIEffect::ColorMatrix(UIColorMatrix::opacity(opacity.clamp(0.0, 1.0)));
+    if let Some(pos) = chain.iter().position(|e| matches!(e, UIEffect::Blend(_))) {
         chain.insert(pos, effect);
     } else {
         chain.push(effect);
@@ -277,13 +277,13 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
                 .is_some_and(|geo| has_overlapping_primitives(ctx.view, idx, geo, style));
 
         let effect_depends_on_alpha = chain.iter().any(|e| match e {
-            UiEffect::DropShadow { .. } => true,
-            UiEffect::ColorMatrix(matrix) => matrix.color != acacia_ui_paint::COLOR_IDENTITY,
-            UiEffect::Blur(_)
-            | UiEffect::Mask { .. }
-            | UiEffect::Backdrop
-            | UiEffect::Shader(_)
-            | UiEffect::Blend(_) => false,
+            UIEffect::DropShadow { .. } => true,
+            UIEffect::ColorMatrix(matrix) => matrix.color != acacia_ui_paint::COLOR_IDENTITY,
+            UIEffect::Blur(_)
+            | UIEffect::Mask { .. }
+            | UIEffect::Backdrop
+            | UIEffect::Shader(_)
+            | UIEffect::Blend(_) => false,
         });
         let needs_group_opacity = (style.opacity < 1.0 && (has_children || overlapping || effect_depends_on_alpha))
             || (promoted.is_some()
@@ -535,13 +535,13 @@ fn paint_generated_placement(ctx: &PaintContext<'_>, placed: &GeneratedBoxPlacem
         );
         let (reach, mut chain) = subtree_effects(style, mask_gradient_size, None);
         let effect_depends_on_alpha = chain.iter().any(|e| match e {
-            UiEffect::DropShadow { .. } => true,
-            UiEffect::ColorMatrix(matrix) => matrix.color != acacia_ui_paint::COLOR_IDENTITY,
-            UiEffect::Blur(_)
-            | UiEffect::Mask { .. }
-            | UiEffect::Backdrop
-            | UiEffect::Shader(_)
-            | UiEffect::Blend(_) => false,
+            UIEffect::DropShadow { .. } => true,
+            UIEffect::ColorMatrix(matrix) => matrix.color != acacia_ui_paint::COLOR_IDENTITY,
+            UIEffect::Blur(_)
+            | UIEffect::Mask { .. }
+            | UIEffect::Backdrop
+            | UIEffect::Shader(_)
+            | UIEffect::Blend(_) => false,
         });
         let has_bg = style.background_color.a > 0.0
             || style

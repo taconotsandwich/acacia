@@ -9,7 +9,7 @@ use acacia_editor_rs::{EditorContextError, EditorGuiError, EditorWindowError, Ui
 pub enum DocumentError {
     EditorContext(EditorContextError),
     EditorGui(EditorGuiError),
-    UiPresentation(UiPresentationError),
+    UIPresentation(UiPresentationError),
     EditorWindow(EditorWindowError),
     UnexpectedReply {
         route: &'static str,
@@ -63,7 +63,7 @@ impl From<EditorGuiError> for DocumentError {
 
 impl From<UiPresentationError> for DocumentError {
     fn from(error: UiPresentationError) -> Self {
-        Self::UiPresentation(error)
+        Self::UIPresentation(error)
     }
 }
 
@@ -114,7 +114,7 @@ impl fmt::Display for DocumentError {
         match self {
             Self::EditorContext(error) => write!(f, "{error}"),
             Self::EditorGui(error) => write!(f, "{error}"),
-            Self::UiPresentation(error) => write!(f, "{error}"),
+            Self::UIPresentation(error) => write!(f, "{error}"),
             Self::EditorWindow(error) => write!(f, "{error}"),
             Self::MissingGui(message) | Self::SettingsTable(message) => {
                 write!(f, "{message}")
@@ -155,7 +155,7 @@ impl std::error::Error for DocumentError {
         match self {
             Self::EditorContext(error) => Some(error),
             Self::EditorGui(error) => Some(error),
-            Self::UiPresentation(error) => Some(error),
+            Self::UIPresentation(error) => Some(error),
             Self::EditorWindow(error) => Some(error),
             Self::InvalidBase64 { source, .. } => Some(source),
             Self::SerializeToml(error) => Some(error),

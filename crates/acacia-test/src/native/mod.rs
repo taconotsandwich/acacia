@@ -18,7 +18,7 @@ pub use faults::{clear_gameplay_fault_observer, drain_gameplay_faults, install_g
 pub use input::TestInput;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
-pub use ui::{TestUiElement, TestUiWindow};
+pub use ui::{TestUIElement, TestUIWindow};
 
 pub type EditorRouteCallback = std::rc::Rc<dyn Fn(&str, serde_json::Value) -> Result<serde_json::Value, TestFailure>>;
 

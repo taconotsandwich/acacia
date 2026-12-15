@@ -10,13 +10,13 @@ use acacia_ui_style::{
 };
 
 use crate::compile::DocumentBuilder;
-use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceRange};
+use crate::diagnostic::UICompileErrorKind;
+use crate::source::{UISourceDocument, UISourceRange};
 
 impl DocumentBuilder<'_> {
     /// Compile every `<style>` block and record every linked stylesheet, in
     /// cascade order.
-    pub(crate) fn compile_styles(&mut self, source: &UiSourceDocument) {
+    pub(crate) fn compile_styles(&mut self, source: &UISourceDocument) {
         self.compile_document_styles(source, 0);
     }
 
@@ -24,7 +24,7 @@ impl DocumentBuilder<'_> {
     /// styles are compiled where its `<link rel="acacia-component">` is
     /// written, as HTML Imports apply an imported document's styles, so a
     /// later style outranks an earlier one wherever each was authored.
-    fn compile_document_styles(&mut self, source: &UiSourceDocument, document: u32) {
+    fn compile_document_styles(&mut self, source: &UISourceDocument, document: u32) {
         for (index, node) in source.nodes().iter().enumerate() {
             let index = index as u32;
             if node.document != document {
@@ -51,7 +51,7 @@ impl DocumentBuilder<'_> {
     }
 
     /// Compile one `<style>` block's rules, `@keyframes` and `@font-face`.
-    fn compile_style_block(&mut self, source: &UiSourceDocument, index: u32) {
+    fn compile_style_block(&mut self, source: &UISourceDocument, index: u32) {
         let range = source.range(index).unwrap_or_default();
         let Some(css) = source.direct_text(index) else {
             return;
@@ -99,7 +99,7 @@ impl DocumentBuilder<'_> {
 
     /// Record one `<link rel="stylesheet">` at its place after the inline
     /// styles compiled so far.
-    fn link_stylesheet(&mut self, source: &UiSourceDocument, index: u32) {
+    fn link_stylesheet(&mut self, source: &UISourceDocument, index: u32) {
         let Some(href) = source
             .attribute(index, "href")
             .map(str::trim)
@@ -119,7 +119,7 @@ impl DocumentBuilder<'_> {
 
     /// Compile one `style` attribute, rebasing relative `url()` targets from
     /// imported component documents against the entry document.
-    pub(crate) fn compile_inline_style(&mut self, style: &str, range: UiSourceRange) -> Vec<Declaration> {
+    pub(crate) fn compile_inline_style(&mut self, style: &str, range: UISourceRange) -> Vec<Declaration> {
         let rebased;
         let style = if range.document != 0 {
             rebased = rebase_css_urls(style, |href| self.resource_href(href, range));
@@ -131,7 +131,7 @@ impl DocumentBuilder<'_> {
         for diagnostic in &diagnostics {
             self.error(
                 range,
-                UiCompileErrorKind::DroppedCss {
+                UICompileErrorKind::DroppedCss {
                     diagnostic: diagnostic.clone(),
                 },
             );
@@ -140,19 +140,19 @@ impl DocumentBuilder<'_> {
     }
 
     /// Report what the style parser dropped, on the authored line it was on.
-    fn report_css(&mut self, diagnostics: &[CssDiagnostic], block: UiSourceRange) {
+    fn report_css(&mut self, diagnostics: &[CssDiagnostic], block: UISourceRange) {
         for diagnostic in diagnostics {
             let line = block.start.saturating_add(diagnostic.location.line.saturating_sub(1));
             self.error(
-                UiSourceRange::line(line).in_document(block.document),
-                UiCompileErrorKind::DroppedCss {
+                UISourceRange::line(line).in_document(block.document),
+                UICompileErrorKind::DroppedCss {
                     diagnostic: diagnostic.clone(),
                 },
             );
         }
     }
 
-    pub(crate) fn resource_href(&self, href: &str, range: UiSourceRange) -> String {
+    pub(crate) fn resource_href(&self, href: &str, range: UISourceRange) -> String {
         if range.document == 0 {
             return href.to_owned();
         }

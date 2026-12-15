@@ -10,10 +10,10 @@ use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_editor_ui::ui_designer::{UiDesignerElementBox, UiDesignerLength, UiDesignerPosition};
 use acacia_loader::Handle;
 use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::systems::{notify_retired_listeners, replace_canvas_state_document};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UiCanvas, UiCanvasMount, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UICanvasMount, UIDocumentStore, UiCanvas,
 };
 use acacia_ui_style::Stylesheet;
 
@@ -48,7 +48,7 @@ impl Resource for UiDesignerMount {}
 impl UiDesignerMount {
     /// Whether `state` shows the document the designer presented, rather than
     /// the one it replaced on the canvas before the canvas sync ran.
-    fn shows_presented(&self, state: &acacia_ui_mount::MountedUiInstance) -> bool {
+    fn shows_presented(&self, state: &acacia_ui_mount::MountedUIInstance) -> bool {
         Some(state.document_instance()) != self.replaced_instance
     }
 }
@@ -111,11 +111,11 @@ fn sync_designer_canvas(world: &mut World) {
 
     let host = request.canvas_host.unwrap();
     let target = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         store
             .get(host)
             .and_then(|doc| doc.element_handle("ui-designer-canvas"))
-            .map(|element| UiCanvasMount { host, element })
+            .map(|element| UICanvasMount { host, element })
     };
     let Some(target) = target else {
         *world.resource_mut::<UiDesignerMount>() = mount;
@@ -197,14 +197,14 @@ fn sync_designer_canvas(world: &mut World) {
             mount.reference_resolution = request.reference_resolution;
             dirty = true;
         }
-        if world.get_component::<UiCanvasMount>(canvas).as_deref() != Some(&target) {
+        if world.get_component::<UICanvasMount>(canvas).as_deref() != Some(&target) {
             acacia_ui_mount::set_canvas_mount(world, canvas, Some(target))
                 .expect("ui-designer-canvas is a valid canvas mount target");
             dirty = true;
         }
 
         if !mount.stylesheets_applied {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             if let Some(state) = store.get_mut(canvas).filter(|state| mount.shows_presented(state)) {
                 if !mount.external_stylesheets.is_empty() {
                     attach_external_stylesheets(state, &mount.external_stylesheets);
@@ -223,7 +223,7 @@ fn sync_designer_canvas(world: &mut World) {
     }
 
     let extracted = mount.canvas.filter(|&c| world.is_alive(c)).and_then(|canvas| {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).filter(|state| mount.shows_presented(state))?;
         state.last_layout_size?;
         Some((
@@ -276,7 +276,7 @@ fn present_preview_document(
     world: &mut World,
     existing: Option<Entity>,
     asset: AssetId,
-    document: CompiledUiDocument,
+    document: CompiledUIDocument,
     reference_resolution: [f32; 2],
 ) -> (Entity, Option<UiDocumentInstanceId>) {
     let handle = Handle::new(asset);
@@ -287,7 +287,7 @@ fn present_preview_document(
         let switched = component.document.id() != asset;
         component.document = handle.clone();
         component.reference_resolution = reference_resolution;
-        let (replaced, retired) = match world.resource_mut::<UiDocumentStore>().get_mut(canvas) {
+        let (replaced, retired) = match world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
             Some(state) if switched => (Some(state.document_instance()), Vec::new()),
             Some(state) => (
                 None,
@@ -325,7 +325,7 @@ fn present_preview_document(
 
 /// Give the canvas the sheet of each of its document's stylesheet links, so
 /// each cascades at its link's place.
-fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUiInstance, stylesheets: &[Option<Stylesheet>]) {
+fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUIInstance, stylesheets: &[Option<Stylesheet>]) {
     state.pending_css_keys.clear();
     state.css_handles.clear();
     state.css_asset_orders.clear();
@@ -345,7 +345,7 @@ fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUiInstance, s
     }
 }
 
-type LoadedPreview = Option<(AssetId, CompiledUiDocument, Vec<Option<Stylesheet>>, u64, Vec<String>)>;
+type LoadedPreview = Option<(AssetId, CompiledUIDocument, Vec<Option<Stylesheet>>, u64, Vec<String>)>;
 
 fn load_preview_from_session(
     project_path: &str,
@@ -375,7 +375,7 @@ fn load_preview_from_session(
 fn load_session_stylesheets(
     project_root: &std::path::Path,
     doc_path: &str,
-    document: &CompiledUiDocument,
+    document: &CompiledUIDocument,
 ) -> Result<(Vec<String>, Vec<Option<Stylesheet>>), String> {
     let mut paths = Vec::new();
     let mut stylesheets = Vec::new();

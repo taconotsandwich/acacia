@@ -2,12 +2,12 @@ use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
     UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
 };
-use crate::{ComponentEditor, EditorPluginSession, InspectorGui, UiPresentation, Value, component_editor, json};
+use crate::{ComponentEditor, EditorPluginSession, InspectorGui, UIPresentation, Value, component_editor, json};
 use std::cell::{Cell, RefCell};
 
 thread_local! {
     static KEPT: RefCell<Option<InspectorGui<Retiring>>> = const { RefCell::new(None) };
-    static PRESENTATION: RefCell<Option<UiPresentation>> = const { RefCell::new(None) };
+    static PRESENTATION: RefCell<Option<UIPresentation>> = const { RefCell::new(None) };
     static DROPS: Cell<usize> = const { Cell::new(0) };
 }
 struct DropAction(InspectorGui<Retiring>);

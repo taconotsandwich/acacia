@@ -21,7 +21,7 @@ fn bound(editor: &Documents, name: &str) -> String {
     editor
         .app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .iter()
         .find_map(|(_, document)| match presentation_binding(document, id) {
             Ok(Some(value)) => value.as_text().map(str::to_owned),

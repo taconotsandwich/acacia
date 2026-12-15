@@ -20,11 +20,11 @@ use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiActionPopup, UiEventId, UiEventPhase, UiPopupPlacement, UiPopupReason,
 };
 
-use crate::action_events::UiActionSink;
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
-use crate::popup::{UiPopupAnchor, UiPopupBehavior, authored};
+use crate::action_events::UIActionSink;
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
+use crate::popup::{UIPopupAnchor, UIPopupBehavior, authored};
 
-use super::{UiActionSource, push_ui_event};
+use super::{UIActionSource, push_ui_event};
 
 /// Open and close the popups the document says are open or closed.
 ///
@@ -34,8 +34,8 @@ use super::{UiActionSource, push_ui_event};
 pub fn ui_popup_state_system(world: &mut World) {
     let resources = world.resources();
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     for (&canvas, state) in store.iter_mut() {
@@ -45,7 +45,7 @@ pub fn ui_popup_state_system(world: &mut World) {
 
 /// Place the open popups of every canvas.
 pub fn ui_popup_placement_system(world: &mut World) {
-    let Some(mut store) = world.resources().borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = world.resources().borrow_mut::<UIDocumentStore>() else {
         return;
     };
     for (_entity, state) in store.iter_mut() {
@@ -57,7 +57,7 @@ pub fn ui_popup_placement_system(world: &mut World) {
 
 /// Bring one canvas's layer into line with what its popup elements say, and
 /// show each of them exactly while it is up.
-fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionSink<'_>>, canvas: Entity) {
+fn reconcile(state: &mut MountedUIInstance, mut stream: Option<&mut UIActionSink<'_>>, canvas: Entity) {
     let mut cursor = 0u32;
     while let Some(node) = state.next_live_index(cursor) {
         cursor = node + 1;
@@ -95,7 +95,7 @@ fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionSink
 #[derive(Clone, Copy)]
 pub struct PopupOpening {
     /// What the popup is placed against.
-    pub anchor: UiPopupAnchor,
+    pub anchor: UIPopupAnchor,
     /// The node it was raised from, whose innermost popup owns it.
     pub within: Option<u32>,
     /// Why it is opening.
@@ -103,7 +103,7 @@ pub struct PopupOpening {
     /// Where it opens relative to its anchor.
     pub placement: UiPopupPlacement,
     /// What it owns while it is up, and what closes it.
-    pub behavior: UiPopupBehavior,
+    pub behavior: UIPopupBehavior,
 }
 
 impl PopupOpening {
@@ -113,23 +113,23 @@ impl PopupOpening {
     /// itself, which is the only box a popup with no anchor can be placed by.
     /// Collision handling then settles it, so it lands somewhere on screen
     /// rather than nowhere.
-    pub fn authored(state: &MountedUiInstance, node: u32, reason: UiPopupReason) -> Self {
+    pub fn authored(state: &MountedUIInstance, node: u32, reason: UiPopupReason) -> Self {
         Self::with_behavior(state, node, reason, authored::behavior(state.view(), node))
     }
 
     /// What the document says about opening `node` as a modal popup (`open_modal`,
     /// `TryOpenModal`, `command="show-modal"`).
-    pub fn authored_modal(state: &MountedUiInstance, node: u32, reason: UiPopupReason) -> Self {
+    pub fn authored_modal(state: &MountedUIInstance, node: u32, reason: UiPopupReason) -> Self {
         Self::with_behavior(state, node, reason, authored::modal_behavior(state.view(), node))
     }
 
-    fn with_behavior(state: &MountedUiInstance, node: u32, reason: UiPopupReason, behavior: UiPopupBehavior) -> Self {
-        let anchor = authored::anchor(state, node).unwrap_or(UiPopupAnchor::Element(state.root()));
+    fn with_behavior(state: &MountedUIInstance, node: u32, reason: UiPopupReason, behavior: UIPopupBehavior) -> Self {
+        let anchor = authored::anchor(state, node).unwrap_or(UIPopupAnchor::Element(state.root()));
         Self {
             anchor,
             within: match anchor {
-                UiPopupAnchor::Element(anchor) => Some(anchor),
-                UiPopupAnchor::Point(_) => None,
+                UIPopupAnchor::Element(anchor) => Some(anchor),
+                UIPopupAnchor::Point(_) => None,
             },
             reason,
             placement: authored::placement(state.view(), node),
@@ -140,8 +140,8 @@ impl PopupOpening {
 
 /// Open one popup the way it is written, and say that it opened.
 pub fn open(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     node: u32,
     modifiers: UiActionModifiers,
@@ -153,8 +153,8 @@ pub fn open(
 /// Open one popup as `opening` asks, and say that it opened. Answers whether
 /// anything changed.
 pub fn open_as(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     node: u32,
     opening: PopupOpening,
@@ -192,7 +192,7 @@ pub fn open_as(
         return true;
     }
     let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
-    let source = UiActionSource::new(state, reported);
+    let source = UIActionSource::new(state, reported);
     let element = source.element;
     push_ui_event(
         state,
@@ -216,8 +216,8 @@ pub fn open_as(
 /// written inside and the one it is opened from, `owner`, with each of their
 /// owners in turn. Manual and hint popovers, dialogs and menus stay.
 fn hide_other_auto_popovers(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     node: u32,
     owner: Option<u32>,
@@ -261,22 +261,22 @@ fn hide_other_auto_popovers(
 /// opened close because it did: a submenu is not escaped or pressed away from,
 /// it goes because the menu it hangs off went.
 pub fn close(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     node: u32,
     reason: UiPopupReason,
     modifiers: UiActionModifiers,
 ) -> bool {
     let window = state.target_window;
-    let sources: Vec<(u32, UiActionSource)> = state
+    let sources: Vec<(u32, UIActionSource)> = state
         .popups
         .owned_by(node)
         .into_iter()
         .chain(std::iter::once(node))
         .map(|node| {
             let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
-            (node, UiActionSource::new(state, reported))
+            (node, UIActionSource::new(state, reported))
         })
         .collect();
     let closed = state.close_popup_tree(node);

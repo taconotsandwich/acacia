@@ -8,7 +8,7 @@ const UNCHANGED: &str = "Editable copy of ";
 
 impl SkeletalClipFixture {
     fn visible(&self, id: &str) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
     }
@@ -42,12 +42,12 @@ impl SkeletalClipFixture {
             .unwrap();
         let index = lane.keys.last().unwrap().index;
         let point = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let key = document
                 .collection_item_handle(
                     document.element_handle("animation-keys").unwrap(),
-                    &acacia_ui_mount::UiSelectionKey::Text(index.to_string()),
+                    &acacia_ui_mount::UISelectionKey::Text(index.to_string()),
                     "animation-key",
                 )
                 .unwrap();

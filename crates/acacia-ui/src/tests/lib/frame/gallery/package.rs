@@ -1,7 +1,7 @@
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringObligation};
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_ui_core::compiled::CompiledUiDocument;
+use acacia_ui_core::compiled::CompiledUIDocument;
 
 #[test]
 fn package_gallery_checks_compile_ownership_and_schema_without_claiming_behavior() {
@@ -20,7 +20,7 @@ fn package_gallery_checks_compile_ownership_and_schema_without_claiming_behavior
         matches!(entry.obligation(), UiAuthoringObligation::Package { owner, .. } if owner.as_str() == "acacia-video")
     );
     let compiled = compile_ui_document("gallery.html", markup, &manifest).unwrap();
-    let loaded = CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap();
+    let loaded = CompiledUIDocument::from_bytes(&compiled.to_bytes()).unwrap();
     assert_eq!(loaded.manifest_digest(), manifest.digest());
     let requirement = loaded
         .packages()

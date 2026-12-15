@@ -11,7 +11,7 @@ const SELECTABLE: &str = concat!(
 
 /// The value a field holds, read straight from the mounted document.
 fn field_value(world: &World, canvas: Entity, field: UiElementId) -> String {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let node = state.resolve(field).unwrap();
     state.direct_text_content(node).unwrap_or_default()
@@ -109,7 +109,7 @@ fn a_text_selection_naming_a_class_is_refused() {
     let root: acacia_ui_api::UiDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
     assert_eq!(result.error.get(), Some(UiCommandError::WrongValueKind));
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let node = state.resolve(field).unwrap();
     assert_eq!(

@@ -7,31 +7,31 @@ use acacia_editor_ui::dock::{DockAction, DockAvatar, EditorDock};
 use acacia_ui_api::UiElementId;
 
 fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle(list).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
 }
 
 fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
 fn rect(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
 fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.is_visible_at(document.resolve(element).unwrap())
 }
@@ -123,7 +123,7 @@ fn a_dragged_tab_shows_its_panel_at_the_pointer_until_the_drag_ends() {
 }
 
 fn red(app: &App, entity: acacia_core::Entity, element: UiElementId) -> f32 {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.style(document.resolve(element).unwrap()).background_color.r
 }
@@ -211,7 +211,7 @@ fn a_narrow_leaf_keeps_its_active_tab_marked_while_its_titles_shrink() {
     run_until_idle(&mut app);
     let tab = item(&app, entity, "dock-tabs", &panel, "dock-tab");
     let title = item(&app, entity, "dock-tabs", &panel, "dock-tab-title");
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let style = |element| document.style(document.resolve(element).unwrap());
     let panel_r = f32::from(acacia_editor_theme::PANEL_BG.red) / 255.0;

@@ -49,8 +49,8 @@ fn open_for(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
     picker::open_owner(&canvas_state(world, canvas))
 }
 
-fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borrow<'_, MountedUiInstance> {
-    acacia_ecs::Borrow::map(world.get_resource::<UiDocumentStore>().unwrap(), |store| {
+fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borrow<'_, MountedUIInstance> {
+    acacia_ecs::Borrow::map(world.get_resource::<UIDocumentStore>().unwrap(), |store| {
         store.get(canvas).unwrap()
     })
 }

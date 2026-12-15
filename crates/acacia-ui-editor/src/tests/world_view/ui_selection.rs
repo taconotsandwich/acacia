@@ -99,10 +99,10 @@ fn preview_selection_highlight_paints_accent_outline_into_draw_list() {
     // path stores colours.
     let accent =
         acacia_editor_theme::viewport::rgba_f32(acacia_editor_theme::viewport::ViewportPalette::from_theme().accent);
-    let outline: Vec<acacia_ui_paint::UiRectInstance> = renderer
+    let outline: Vec<acacia_ui_paint::UIRectInstance> = renderer
         .app
         .world
-        .get_resource::<acacia_ui_paint::UiDrawList>()
+        .get_resource::<acacia_ui_paint::UIDrawList>()
         .expect("UI draw list present")
         .rect_instances
         .iter()

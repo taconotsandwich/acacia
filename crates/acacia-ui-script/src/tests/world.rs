@@ -16,13 +16,13 @@ fn world(html: &str) -> (World, Entity) {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    world.insert_resource(acacia_ui_mount::systems::UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(acacia_ui_mount::systems::UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
     world.insert_resource(UiPresentationCommands::new());
     world.insert_resource(UiPresentationSnapshot::new());
-    world.insert_resource(UiScriptActionCursor::new());
-    world.insert_resource(UiScriptCommandResults::default());
+    world.insert_resource(UIScriptActionCursor::new());
+    world.insert_resource(UIScriptCommandResults::default());
     world.register_event::<UiActionEvent>();
     let canvas = add_canvas(&mut world, html, PRIMARY_WINDOW_ID, 0);
     frame(&mut world);
@@ -36,7 +36,7 @@ fn add_canvas(world: &mut World, html: &str, window: WindowId, sort_order: i16) 
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,
@@ -55,7 +55,7 @@ fn add_canvas(world: &mut World, html: &str, window: WindowId, sort_order: i16) 
         },
     );
     let canvas = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+    world.resource_mut::<UIDocumentStore>().insert(canvas, state);
     canvas
 }
 
@@ -85,7 +85,7 @@ fn queue<T>(world: &mut World, write: impl FnOnce(&mut UiPresentationCommands) -
 /// The identity of the element an authored id names on `canvas`.
 fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
         .element_handle(authored_id)
@@ -95,7 +95,7 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
 /// The document instance `canvas` mounts.
 fn instance(world: &World, canvas: Entity) -> UiDocumentInstanceId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
         .document_instance()

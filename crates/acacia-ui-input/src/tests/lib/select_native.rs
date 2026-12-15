@@ -4,7 +4,7 @@
 // context menus of the window keep theirs.
 
 use super::*;
-use acacia_ui_mount::UiSelectionKey;
+use acacia_ui_mount::UISelectionKey;
 use acacia_ui_mount::systems::controls::select as control;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus};
 
@@ -30,7 +30,7 @@ fn native_world() -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
-fn active(world: &World, entity: acacia_core::Entity, select: u32) -> Option<UiSelectionKey> {
+fn active(world: &World, entity: acacia_core::Entity, select: u32) -> Option<UISelectionKey> {
     canvas(world, entity)
         .view()
         .live_node(select)
@@ -52,7 +52,7 @@ fn a_native_picker_lists_the_eligible_options_and_applies_the_one_chosen() {
     assert!(!canvas(&world, entity).view().is_open_popup(popup));
     assert_eq!(
         active(&world, entity, select),
-        Some(UiSelectionKey::Text("alpha".into()))
+        Some(UISelectionKey::Text("alpha".into()))
     );
     let requests = world.resource_mut::<WindowMenus>().take_context_requests();
     assert_eq!(requests.len(), 1);
@@ -83,7 +83,7 @@ fn a_native_picker_lists_the_eligible_options_and_applies_the_one_chosen() {
     let state = canvas(&world, entity);
     assert_eq!(
         state.selection_at(select).keys,
-        vec![UiSelectionKey::Text("beta".into())]
+        vec![UISelectionKey::Text("beta".into())]
     );
     assert_eq!(state.view().live_node(select).unwrap().state().select.active, None);
     drop(state);
@@ -106,7 +106,7 @@ fn a_dismissed_native_picker_only_clears_the_active_option() {
 
     assert_eq!(
         canvas(&world, entity).selection_at(select).keys,
-        vec![UiSelectionKey::Text("alpha".into())]
+        vec![UISelectionKey::Text("alpha".into())]
     );
     assert_eq!(active(&world, entity, select), None);
     assert!(!frame_kinds(&world).contains(&(UiEventId::Change, UiEventPhase::End)));
@@ -228,7 +228,7 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     let mut hosts = UiListenerHosts::default();
     hosts.set(UiListenerHostKind::Rust, Observe(seen.clone()));
     world.insert_resource(hosts);
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     for (id, event) in [(1, UiEventId::Input), (2, UiEventId::Change)] {
         state
             .add_event_listener(UiCommandListener {

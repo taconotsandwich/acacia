@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::{App, Plugin};
 use acacia_core::AssetId;
-use acacia_ui_paint::{UiDrawList, UiWorldSpaceDrawList};
+use acacia_ui_paint::{UIDrawList, UIWorldSpaceDrawList};
 
 mod canvas_fields;
 mod scene_readiness;
@@ -14,46 +14,46 @@ fn frame(world: &mut acacia_ecs::World) {
 #[test]
 fn standalone_text_changes_from_empty_without_a_document_and_retires_on_removal() {
     let mut app = App::new();
-    crate::UiPlugin.build(&mut app);
+    crate::UIPlugin.build(&mut app);
     let entity = app.world.spawn();
     app.world.add_component(entity, TextRenderer::default());
     frame(&mut app.world);
-    assert!(app.world.resource::<UiWorldSpaceDrawList>().entries.is_empty());
+    assert!(app.world.resource::<UIWorldSpaceDrawList>().entries.is_empty());
     {
         let renderer = app.world.get_component_mut::<TextRenderer>(entity).unwrap();
         renderer.text = "120".into();
         renderer.color = acacia_core::Color::new(1.0, 0.0, 0.0, 0.5);
     }
     frame(&mut app.world);
-    assert_eq!(app.world.resource::<UiDrawList>().text_instances.len(), 3);
+    assert_eq!(app.world.resource::<UIDrawList>().text_instances.len(), 3);
     assert!(
         app.world
-            .resource::<UiDrawList>()
+            .resource::<UIDrawList>()
             .text_instances
             .iter()
             .all(|glyph| glyph.color == [1.0, 0.0, 0.0, 0.5])
     );
     app.world.get_component_mut::<TextRenderer>(entity).unwrap().text = "1200".into();
     frame(&mut app.world);
-    assert_eq!(app.world.resource::<UiDrawList>().text_instances.len(), 4);
+    assert_eq!(app.world.resource::<UIDrawList>().text_instances.len(), 4);
     app.world.set_active(entity, false);
     frame(&mut app.world);
-    assert!(app.world.resource::<UiDrawList>().text_instances.is_empty());
+    assert!(app.world.resource::<UIDrawList>().text_instances.is_empty());
     app.world.set_active(entity, true);
     frame(&mut app.world);
-    assert_eq!(app.world.resource::<UiDrawList>().text_instances.len(), 4);
+    assert_eq!(app.world.resource::<UIDrawList>().text_instances.len(), 4);
     app.world.get_component_mut::<TextRenderer>(entity).unwrap().visible = false;
     frame(&mut app.world);
-    assert!(app.world.resource::<UiDrawList>().text_instances.is_empty());
+    assert!(app.world.resource::<UIDrawList>().text_instances.is_empty());
     app.world.remove_component::<TextRenderer>(entity);
     frame(&mut app.world);
-    assert!(app.world.resource::<UiWorldSpaceDrawList>().entries.is_empty());
+    assert!(app.world.resource::<UIWorldSpaceDrawList>().entries.is_empty());
 }
 
 #[test]
 fn standalone_text_wraps_and_sorts_in_the_world_ui_layer() {
     let mut app = App::new();
-    crate::UiPlugin.build(&mut app);
+    crate::UIPlugin.build(&mut app);
     let front = app.world.spawn();
     let back = app.world.spawn();
     app.world.add_component(
@@ -76,7 +76,7 @@ fn standalone_text_wraps_and_sorts_in_the_world_ui_layer() {
         },
     );
     frame(&mut app.world);
-    let entries = &app.world.resource::<UiWorldSpaceDrawList>().entries;
+    let entries = &app.world.resource::<UIWorldSpaceDrawList>().entries;
     assert_eq!(entries.len(), 2);
     assert_eq!([entries[0].entity, entries[1].entity], [back, front]);
     assert!(entries[1].layout_size[1] > 48.0);
@@ -86,7 +86,7 @@ fn standalone_text_wraps_and_sorts_in_the_world_ui_layer() {
 #[test]
 fn assigned_font_is_registered_through_the_same_ui_font_store() {
     let mut app = App::new();
-    crate::UiPlugin.build(&mut app);
+    crate::UIPlugin.build(&mut app);
     let font_id = AssetId::new();
     let bytes = include_bytes!("../../../../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf");
     app.world
@@ -104,17 +104,17 @@ fn assigned_font_is_registered_through_the_same_ui_font_store() {
     frame(&mut app.world);
     assert!(
         app.world
-            .resource::<acacia_ui_mount::canvas_state::UiFontAssets>()
+            .resource::<acacia_ui_mount::canvas_state::UIFontAssets>()
             .registered
             .contains_key(&font_id)
     );
-    assert!(!app.world.resource::<UiDrawList>().text_instances.is_empty());
+    assert!(!app.world.resource::<UIDrawList>().text_instances.is_empty());
 }
 
 #[test]
 fn changing_typed_font_between_real_faces_changes_the_world_glyphs() {
     let mut app = App::new();
-    crate::UiPlugin.build(&mut app);
+    crate::UIPlugin.build(&mut app);
     let server = app.world.resource::<acacia_loader::AssetServer>();
     let regular = server.load_from_bytes::<acacia_ui_text::Font>(
         AssetId::new(),
@@ -140,7 +140,7 @@ fn changing_typed_font_between_real_faces_changes_the_world_glyphs() {
         frame(&mut app.world);
         let glyphs: Vec<_> = app
             .world
-            .resource::<UiDrawList>()
+            .resource::<UIDrawList>()
             .text_instances
             .iter()
             .map(|glyph| (glyph.uv_min, glyph.uv_max, glyph.size))

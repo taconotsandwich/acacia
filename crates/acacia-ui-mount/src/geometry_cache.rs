@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
-    NineSliceSource, UiColorMatrix, UiEffect, UiGradientQuad, UiImageInstance, UiRectBorder, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    NineSliceSource, UIColorMatrix, UIEffect, UIGradientQuad, UIImageInstance, UIRectBorder, UIRectInstance,
+    UIShadowInstance, UITextInstance,
 };
 use acacia_ui_style::BackgroundBox;
 
@@ -19,8 +19,8 @@ pub struct BackgroundLayerGeometry {
 /// back-to-front paint order.
 #[derive(Debug, Clone)]
 pub enum BackgroundLayerKind {
-    Gradient(UiGradientQuad),
-    Image(UiImageInstance),
+    Gradient(UIGradientQuad),
+    Image(UIImageInstance),
 }
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
@@ -34,7 +34,7 @@ pub struct NineSliceGeometry {
     /// How the source's texels are filtered, cached alongside the quads so a
     /// replayed border image is sampled the way its element asked for.
     pub sampler: UiImageSampler,
-    pub quads: [UiTextInstance; 9],
+    pub quads: [UITextInstance; 9],
 }
 
 /// The glyphs a blurred `text-shadow` is cast by, and how it is drawn.
@@ -48,7 +48,7 @@ pub struct TextEffect {
     pub glyphs: std::ops::Range<usize>,
     /// How far past the glyphs the effect reads.
     pub reach: f32,
-    pub effects: Vec<UiEffect>,
+    pub effects: Vec<UIEffect>,
     /// True when the layer draws opaque shadow casters rather than foreground
     /// glyphs, keeping caster alpha at 1.0 before the blur and carrying shadow
     /// opacity in `effects`.
@@ -56,7 +56,7 @@ pub struct TextEffect {
 }
 
 impl TextEffect {
-    pub fn effects_for_opacity(&self, opacity: f32, apply: bool) -> Vec<UiEffect> {
+    pub fn effects_for_opacity(&self, opacity: f32, apply: bool) -> Vec<UIEffect> {
         if !apply {
             return self.effects.clone();
         }
@@ -68,17 +68,17 @@ impl TextEffect {
         if self.shadow_only {
             let mut scaled = false;
             for effect in &mut effects {
-                if let UiEffect::ColorMatrix(matrix) = effect {
+                if let UIEffect::ColorMatrix(matrix) = effect {
                     matrix.alpha = (matrix.alpha * opacity).clamp(0.0, 1.0);
                     scaled = true;
                 }
             }
             if !scaled {
-                effects.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(opacity)));
+                effects.push(UIEffect::ColorMatrix(UIColorMatrix::opacity(opacity)));
             }
         } else {
             for effect in &mut effects {
-                if let UiEffect::DropShadow { color, .. } = effect {
+                if let UIEffect::DropShadow { color, .. } = effect {
                     color[3] *= opacity;
                 }
             }
@@ -110,27 +110,27 @@ pub struct ControlPartGeometry {
 pub struct NodeGeometry {
     pub cb_width: f32,
     pub replaced_vector: bool,
-    pub shadows: Vec<UiShadowInstance>,
-    pub rects: Vec<UiRectInstance>,
-    pub rect_borders: HashMap<usize, UiRectBorder>,
-    pub path_vertices: Vec<acacia_ui_paint::UiPathVertex>,
+    pub shadows: Vec<UIShadowInstance>,
+    pub rects: Vec<UIRectInstance>,
+    pub rect_borders: HashMap<usize, UIRectBorder>,
+    pub path_vertices: Vec<acacia_ui_paint::UIPathVertex>,
     /// Authored gradient backgrounds, drawn after the background colour and
     /// before any image, which is the order CSS paints an element's background
     /// layers in.
-    pub gradients: Vec<UiGradientQuad>,
-    pub images: Vec<UiImageInstance>,
+    pub gradients: Vec<UIGradientQuad>,
+    pub images: Vec<UIImageInstance>,
     /// Multi-layer CSS backgrounds in back-to-front paint order, each carrying
     /// its own resolved `background-clip` box.
     pub background_layers: Vec<BackgroundLayerGeometry>,
     pub nine_slices: Vec<NineSliceGeometry>,
     /// Native control chrome painted after image-backed box art but before
     /// text, so toggles/sliders/carets stay visible over backgrounds.
-    pub control_rects: Vec<UiRectInstance>,
+    pub control_rects: Vec<UIRectInstance>,
     /// Full-box styled control pseudo-element parts (`::slider-track`,
     /// `::slider-fill`, `::slider-thumb`, `::checkmark`) painted in part order
     /// after the owner's own box.
     pub control_parts: Vec<ControlPartGeometry>,
-    pub text: Vec<UiTextInstance>,
+    pub text: Vec<UITextInstance>,
     pub text_effects: Vec<TextEffect>,
     pub text_baselines: HashMap<usize, f32>,
     pub text_sdf_ranges: HashMap<usize, f32>,
@@ -140,11 +140,11 @@ pub struct NodeGeometry {
     /// Rules drawn over the glyphs. CSS paints `line-through` after the text it
     /// strikes, while `underline` and `overline` go behind it with the other
     /// rects, so this is the one bucket that replays last.
-    pub over_text_rects: Vec<UiRectInstance>,
+    pub over_text_rects: Vec<UIRectInstance>,
     /// The outline, which is the one part of a box drawn outside the box. It
     /// replays before the box pushes its own overflow clip, so a box that clips
     /// its content still shows the ring around it.
-    pub outline_rects: Vec<UiRectInstance>,
+    pub outline_rects: Vec<UIRectInstance>,
 }
 
 impl NodeGeometry {

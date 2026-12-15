@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::Entity;
-use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor_theme::viewport::ViewportPalette;
 use glam::Mat4;
 
@@ -106,7 +106,7 @@ impl ContributionView {
 
     pub fn apply_runtime_ui_snapshots(
         &mut self,
-        snapshots: &[PlayUiCanvasSnapshot],
+        snapshots: &[PlayUICanvasSnapshot],
     ) -> Result<(), super::WorldViewError> {
         for extension in &mut self.extensions {
             extension.restore_ui(&mut self.app.world, &self.entity_to_node, &mut self.skipped, snapshots)?;

@@ -55,8 +55,8 @@ pub(super) struct PlatformKeyHost<'a> {
 /// text editing, panel and split stepping, slider stepping, select keys,
 /// scrolling by key, focus navigation, and commands.
 pub(super) fn route(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
     scrolling: &mut Scrolling<'_>,
@@ -102,7 +102,7 @@ pub(super) fn route(
 
     panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
     if let Some((owner, value)) = split::keyboard(state, keyboard) {
-        let source = UiActionSource::new(state, owner);
+        let source = UIActionSource::new(state, owner);
         push_number_input(
             state,
             stream.as_deref_mut(),
@@ -119,7 +119,7 @@ pub(super) fn route(
     if let (Some(op), Some(focused)) = (step, state.focused_node) {
         let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider) && !state.is_disabled(focused);
         if is_slider && let Some(value) = controls::step_slider_value(state, focused, op) {
-            let source = UiActionSource::new(state, focused);
+            let source = UIActionSource::new(state, focused);
             push_number_input(
                 state,
                 stream.as_deref_mut(),
@@ -169,8 +169,8 @@ pub(super) fn route(
 
 /// Run the step's command or activate its focused element.
 fn command(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
@@ -194,10 +194,10 @@ fn command(
 /// menu the author gave it against it. No pointer asked: the facts name none
 /// and stand at the middle of the element's box.
 pub(super) fn context_menu(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
-    frame_context: &UiFrameContext,
+    frame_context: &UIFrameContext,
     runtime_viewport: Option<[f32; 4]>,
     witness: &mut super::super::popup::PressWitness,
 ) {

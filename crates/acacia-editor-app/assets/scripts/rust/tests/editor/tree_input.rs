@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 
 fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, disclosure: bool) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let local = match (tree, disclosure) {
         ("hierarchy", true) => "hierarchy-disclosure",
@@ -12,7 +12,7 @@ fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, disclosu
     let element = document
         .collection_item_handle(
             document.element_handle(tree).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();

@@ -18,8 +18,8 @@ fn at(position: [f32; 2]) -> UiInputPointerFrame {
 }
 
 /// A capture of a press at `origin` that asked for a menu with `menu`.
-fn pressed(origin: [f32; 2], menu: Option<UiPointerButton>) -> UiPointerCapture {
-    let mut captures = UiPointerCapture::new();
+fn pressed(origin: [f32; 2], menu: Option<UiPointerButton>) -> UIPointerCapture {
+    let mut captures = UIPointerCapture::new();
     let press = Press {
         disclosure: false,
         menu,

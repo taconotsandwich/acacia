@@ -2,17 +2,17 @@
 //! image is at least that opaque.
 //!
 //! The alpha is the image's own, read from the mask the upload built beside
-//! its natural size (see [`acacia_ui_paint::UiImageCoverage`]), at the texel
+//! its natural size (see [`acacia_ui_paint::UIImageCoverage`]), at the texel
 //! drawn under the pointer: the pointer is already in the box's own space,
 //! past every transform above it, and from there it goes through the same
 //! `object-fit` and `object-position` the image was drawn with. A pointer on
 //! the part of the box the fit leaves uncovered is on no image at all.
 
 use acacia_ui_layout::LayoutTree;
-use acacia_ui_paint::{UiCoverageMasks, UiImageCoverage, UiImagePlacement};
+use acacia_ui_paint::{UICoverageMasks, UIImageCoverage, UIImagePlacement};
 
 use super::boxes::{containing_block_width, content_paint_box};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 /// The catalog image `idx` shows as its own content, when it shows one.
 ///
@@ -32,7 +32,7 @@ fn content_image(tree: MountedDom<'_>, idx: u32) -> Option<&str> {
 /// Runs once a frame, before the upload, so a mask asked for this frame is
 /// built from the texture the upload decodes this frame and hit-tested
 /// against from the next.
-pub fn share_coverage<'a>(canvases: impl Iterator<Item = &'a mut MountedUiInstance>, coverage: &mut UiImageCoverage) {
+pub fn share_coverage<'a>(canvases: impl Iterator<Item = &'a mut MountedUIInstance>, coverage: &mut UIImageCoverage) {
     coverage.begin_frame();
     for state in canvases {
         let tree = state.view();
@@ -57,7 +57,7 @@ pub fn share_coverage<'a>(canvases: impl Iterator<Item = &'a mut MountedUiInstan
 pub(crate) fn is_opaque_at(
     tree: MountedDom<'_>,
     layout_tree: &LayoutTree,
-    masks: &UiCoverageMasks,
+    masks: &UICoverageMasks,
     idx: u32,
     [x, y, width, height]: [f32; 4],
     point: [f32; 2],
@@ -72,8 +72,8 @@ pub(crate) fn is_opaque_at(
     };
     let layout = match tree.image_placement(idx) {
         None => super::image_values::ui_object_image_layout(style),
-        Some(UiImagePlacement::Object(layout)) => layout,
-        Some(UiImagePlacement::Background(_) | UiImagePlacement::Authored) => return true,
+        Some(UIImagePlacement::Object(layout)) => layout,
+        Some(UIImagePlacement::Background(_) | UIImagePlacement::Authored) => return true,
     };
     let border_rect = acacia_core::Rect { x, y, width, height };
     let cb_width = containing_block_width(tree, layout_tree, idx, width);

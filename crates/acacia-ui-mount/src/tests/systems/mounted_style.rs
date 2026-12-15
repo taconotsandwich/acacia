@@ -119,7 +119,7 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
 
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     let mut state =
         resolved(r#"<html><body><div><div><span id="deep"></span></div></div></body></html>"#);
@@ -130,12 +130,12 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     });
     state.css_handles.push(handle);
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
 
     ui_css_restyle_system(&mut world);
 
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("mounted canvas");
     assert!(
         state
@@ -209,7 +209,7 @@ fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_defau
 
 #[test]
 fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
-    use crate::{UiPopupAnchor, UiPopupBehavior};
+    use crate::{UIPopupAnchor, UIPopupBehavior};
     use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
 
     let placement = UiPopupPlacement {
@@ -248,13 +248,13 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
     assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
 
     state.live_node_mut(det).unwrap().set_value("open", "true");
-    state.open_popup(dlg, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
-    state.open_popup(pop, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
+    state.open_popup(dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
+    state.open_popup(pop, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::menu());
     state.open_popup_owned(
         picker,
-        UiPopupAnchor::Element(sel),
+        UIPopupAnchor::Element(sel),
         placement,
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
         Some(sel),
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -266,7 +266,7 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
     assert_eq!(state.style(opt).opacity, 0.3);
 
     // Promoting #dlg to modal restyles `:modal` even though `:open` stays true.
-    state.open_popup(dlg, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::modal());
+    state.open_popup(dlg, UIPopupAnchor::Point([0.0, 0.0]), placement, UIPopupBehavior::modal());
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(dlg).opacity, 0.5);
 
@@ -285,7 +285,7 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
 /// the picker after it, so a change on either side restyles the picker.
 #[test]
 fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
-    use crate::{UiPopupAnchor, UiPopupBehavior};
+    use crate::{UIPopupAnchor, UIPopupBehavior};
     use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
     use acacia_ui_style::ZIndex;
 
@@ -312,9 +312,9 @@ fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
     };
     state.open_popup_owned(
         picker,
-        UiPopupAnchor::Element(sel),
+        UIPopupAnchor::Element(sel),
         placement,
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
         Some(sel),
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);

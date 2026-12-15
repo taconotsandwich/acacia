@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::Name;
 use acacia_ui_api::UiAuthoringEntryKind;
-use acacia_ui_mount::{UiMountedExtensions, UiPackageRegistry};
+use acacia_ui_mount::{UIMountedExtensions, UIPackageRegistry};
 
 use super::*;
 use crate::VfxPlugin;
@@ -40,7 +40,7 @@ fn vfx_plugin_registers_ui_package_and_extension() {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(VfxPlugin);
 
-    let registry = app.world.resource::<UiPackageRegistry>();
+    let registry = app.world.resource::<UIPackageRegistry>();
     let package = registry
         .get(VFX_AUTHORING_OWNER)
         .expect("VfxPlugin registers UI package descriptor");
@@ -49,9 +49,9 @@ fn vfx_plugin_registers_ui_package_and_extension() {
 
     assert!(
         app.world
-            .resource::<UiMountedExtensions>()
+            .resource::<UIMountedExtensions>()
             .contains(VFX_RUNTIME_EXTENSION),
-        "VfxPlugin registers VfxUiExtension"
+        "VfxPlugin registers VfxUIExtension"
     );
 }
 

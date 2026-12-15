@@ -6,7 +6,7 @@ use acacia_ui_mount::mounted::interaction::{DefaultAction, HeldDefault, PointerA
 
 use super::*;
 
-pub(super) fn hold(state: &mut MountedUiInstance, event: u64, modifiers: UiActionModifiers, action: DefaultAction) {
+pub(super) fn hold(state: &mut MountedUIInstance, event: u64, modifiers: UiActionModifiers, action: DefaultAction) {
     state.held_defaults.push(HeldDefault {
         event,
         modifiers,
@@ -18,7 +18,7 @@ pub(super) fn hold(state: &mut MountedUiInstance, event: u64, modifiers: UiActio
 /// checkedness of the checkbox or radio it activates as the click is
 /// dispatched (HTML §4.10.5.5, legacy-pre-activation behaviour).
 pub(super) fn hold_activation(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     event: u64,
     modifiers: UiActionModifiers,
     target: u32,
@@ -43,7 +43,7 @@ pub(super) fn hold_activation(
 /// Check or flip the checkbox or radio a click at `target` activates,
 /// remembering what it was. Anything else a click activates changes nothing
 /// before its default runs.
-fn pre_activate(state: &mut MountedUiInstance, target: u32) -> Option<PreActivation> {
+fn pre_activate(state: &mut MountedUIInstance, target: u32) -> Option<PreActivation> {
     let view = state.view();
     let target = controls::label::activatable_target(view, target).unwrap_or(target);
     let activatable = controls::nearest_activatable_ancestor(view, target);
@@ -79,7 +79,7 @@ fn pre_activate(state: &mut MountedUiInstance, target: u32) -> Option<PreActivat
 
 /// Put back the checkedness a canceled click changed (HTML §4.10.5.5,
 /// legacy-canceled-activation behaviour).
-fn restore(state: &mut MountedUiInstance, pre_activation: PreActivation) {
+fn restore(state: &mut MountedUIInstance, pre_activation: PreActivation) {
     match pre_activation {
         PreActivation::Toggle { control, was_checked } => {
             if let Ok(control) = state.resolve(control) {
@@ -121,7 +121,7 @@ fn run_pending_default(world: &World, canvas: acacia_core::Entity, event: u64, c
         return;
     }
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let Some(state) = store.get_mut(canvas) else {
@@ -134,7 +134,7 @@ fn run_pending_default(world: &World, canvas: acacia_core::Entity, event: u64, c
     let context = ui_frame_context(world);
     let runtime_viewport = screen_camera_viewport_for_state(state, &context.camera_viewports);
     let mut queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = queue.as_deref_mut().map(UiActionSink::new);
+    let mut stream = queue.as_deref_mut().map(UIActionSink::new);
     let mut menus = resources.borrow_mut::<acacia_window::WindowMenus>();
     let mut select_host = menus.as_deref_mut().map(|menus| select::SelectMenuHost {
         menus,
@@ -147,8 +147,8 @@ fn run_pending_default(world: &World, canvas: acacia_core::Entity, event: u64, c
 /// Run one held default, or undo what its click changed when it was
 /// canceled. A default whose element is gone does nothing.
 fn run(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     held: HeldDefault,
     canceled: bool,
@@ -156,7 +156,7 @@ fn run(
 ) {
     let HeldDefault { modifiers, action, .. } = held;
     let window = state.target_window;
-    let resolve = |state: &MountedUiInstance, element: UiElementId| state.resolve(element).ok();
+    let resolve = |state: &MountedUIInstance, element: UiElementId| state.resolve(element).ok();
     match action {
         DefaultAction::Activate {
             pre_activation: Some(pre_activation),
@@ -186,7 +186,7 @@ fn run(
                     modifiers,
                     UiActionPayloadData::Pointer(facts),
                 );
-                if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+                if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
                     hold_activation(state, event, modifiers, target, pointer);
                     return;
                 }

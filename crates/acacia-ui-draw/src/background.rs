@@ -11,7 +11,7 @@
 use super::*;
 
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiRadialGradientShape};
-use acacia_ui_paint::{NormalizedGradient, UiGradientQuad};
+use acacia_ui_paint::{NormalizedGradient, UIGradientQuad};
 use acacia_ui_style::{BackgroundPosition, Gradient, GradientGeometry, LinearDirection};
 
 const MAX_GRADIENT_TILES_PER_AXIS: i32 = 256;
@@ -61,10 +61,10 @@ pub(super) fn emit_background_layers(
             BackgroundImage::Url(key) => {
                 geo.background_layers.push(BackgroundLayerGeometry {
                     clip: clip_kind,
-                    kind: BackgroundLayerKind::Image(UiImageInstance {
-                        source: UiImageSource::Asset(key.clone()),
+                    kind: BackgroundLayerKind::Image(UIImageInstance {
+                        source: UIImageSource::Asset(key.clone()),
                         instance: image_quad(&origin.rect, opacity),
-                        placement: UiImagePlacement::Background(ui_background_image_layout_at(style, layer)),
+                        placement: UIImagePlacement::Background(ui_background_image_layout_at(style, layer)),
                         sampler,
                     }),
                 });
@@ -214,7 +214,7 @@ fn gradient_quad_with_origin(
     origin: &PaintedBox,
     clip: &PaintedBox,
     opacity: f32,
-) -> Option<UiGradientQuad> {
+) -> Option<UIGradientQuad> {
     if boxes_equal(&origin.rect, &clip.rect) {
         return gradient_quad(gradient, clip, opacity);
     }
@@ -246,7 +246,7 @@ fn project_gradient_to_clip(
     origin: &PaintedBox,
     clip: &PaintedBox,
     opacity: f32,
-) -> Option<UiGradientQuad> {
+) -> Option<UIGradientQuad> {
     let orig_size = [origin.rect.width, origin.rect.height];
     let clip_size = [clip.rect.width, clip.rect.height];
     if orig_size[0] <= 0.0 || orig_size[1] <= 0.0 || clip_size[0] <= 0.0 || clip_size[1] <= 0.0 {
@@ -335,7 +335,7 @@ fn project_gradient_to_clip(
             } => return None,
         };
 
-    Some(UiGradientQuad {
+    Some(UIGradientQuad {
         position: [clip.rect.x, clip.rect.y],
         size: clip_size,
         corner_radii: clip.corner_radii,
@@ -353,11 +353,11 @@ fn project_gradient_to_clip(
 /// colour line whose length the box decides. Nothing is resolved twice -- the
 /// normalized gradient that comes out is the whole of what the ramp cache and
 /// the shader are given.
-pub(super) fn gradient_quad(gradient: &Gradient, box_: &PaintedBox, opacity: f32) -> Option<UiGradientQuad> {
+pub(super) fn gradient_quad(gradient: &Gradient, box_: &PaintedBox, opacity: f32) -> Option<UIGradientQuad> {
     let size = [box_.rect.width, box_.rect.height];
     let geometry = paint_geometry(gradient.geometry, size);
     let stops = paint_stops(gradient, geometry, size);
-    Some(UiGradientQuad {
+    Some(UIGradientQuad {
         position: [box_.rect.x, box_.rect.y],
         size,
         corner_radii: box_.corner_radii,
@@ -370,11 +370,11 @@ pub(super) fn gradient_quad(gradient: &Gradient, box_: &PaintedBox, opacity: f32
 ///
 /// Resolved against the box exactly as a background gradient is, so a gradient
 /// masks the exact shape it would paint without allocating a 2D mask texture.
-pub(super) fn gradient_mask(gradient: &Gradient, size: [f32; 2]) -> Option<UiMaskSource> {
+pub(super) fn gradient_mask(gradient: &Gradient, size: [f32; 2]) -> Option<UIMaskSource> {
     let geometry = paint_geometry(gradient.geometry, size);
     let stops = paint_stops(gradient, geometry, size);
     let gradient = NormalizedGradient::normalize(geometry, &stops)?;
-    UiGradientMask::new(gradient, size).map(UiMaskSource::Gradient)
+    UIGradientMask::new(gradient, size).map(UIMaskSource::Gradient)
 }
 
 /// The authored stops, each placed as a fraction of the colour line `geometry`

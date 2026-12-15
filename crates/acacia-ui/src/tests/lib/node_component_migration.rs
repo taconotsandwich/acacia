@@ -10,17 +10,17 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_node::node_component::equivalence::descriptor_report;
 use acacia_node::{EditorIcons, NodeComponent, NodeComponentRegistry, NodePlugin, load_node, save_world_node};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, TextRenderer, UiCanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, Windows};
 use std::path::Path;
 
-use crate::{UiPlugin, register_text_renderer_descriptor, register_ui_canvas_descriptor};
+use crate::{UIPlugin, register_text_renderer_descriptor, register_ui_canvas_descriptor};
 
 fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
     let key = DescriptorKey::new("acacia.ui.Canvas").unwrap();
     let mut descriptor = ComponentDescriptor::new(key, "UiCanvas", ComponentDimension::Any)
-        .with_authoring("UI Canvas", ComponentCategory::Ui, ComponentClassification::default())
+        .with_authoring("UI Canvas", ComponentCategory::UI, ComponentClassification::default())
         .with_icon(EditorIcons::RECTANGLE_GROUP);
     descriptor.fields = vec![
         desc::field_descriptor!("Document", "Document", FieldType::AssetRef { asset_type: None }),
@@ -71,7 +71,7 @@ fn expected_text_renderer_descriptor() -> ComponentDescriptor {
     let key = DescriptorKey::new("acacia.ui.TextRenderer").unwrap();
     let font_key = DescriptorKey::new("acacia.uitext.font").unwrap();
     let mut descriptor = ComponentDescriptor::new(key, "TextRenderer", ComponentDimension::Any)
-        .with_authoring("World Text", ComponentCategory::Ui, ComponentClassification::default())
+        .with_authoring("World Text", ComponentCategory::UI, ComponentClassification::default())
         .with_icon(EditorIcons::DOCUMENT_TEXT);
     descriptor.fields = vec![
         desc::field_descriptor!("Text", "Text", FieldType::String),
@@ -95,7 +95,7 @@ fn expected_text_renderer_descriptor() -> ComponentDescriptor {
 
 fn sample_canvas() -> UiCanvas {
     UiCanvas {
-        document: Handle::<CompiledUiDocument>::new(AssetId::NIL),
+        document: Handle::<CompiledUIDocument>::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,
@@ -218,7 +218,7 @@ fn ui_node_component_descriptors_match_expected_contracts() {
 fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     app.world.insert_resource(Windows::default());
 
     let entity = app.world.spawn();
@@ -357,7 +357,7 @@ fn text_renderer_validation_rejects_invalid_values_without_mutating_existing() {
 fn saved_acacia_scenes_with_ui_components_load_cleanly() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
 
     let crates_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -370,7 +370,7 @@ fn saved_acacia_scenes_with_ui_components_load_cleanly() {
         let without_scripts = raw.split("\n[node.scripts").next().unwrap();
         let mut world_app = App::new();
         world_app.add_plugin(NodePlugin);
-        world_app.add_plugin(UiPlugin);
+        world_app.add_plugin(UIPlugin);
         let loaded = load_node(&mut world_app.world, &registry, without_scripts)
             .unwrap_or_else(|error| panic!("failed to load {scene_rel}: {error}"));
         let canvas = world_app
@@ -455,7 +455,7 @@ MaxWidth = 12.5
     let resaved_toml = acacia_node::to_toml_string(&saved).unwrap();
     let mut roundtrip_app = App::new();
     roundtrip_app.add_plugin(NodePlugin);
-    roundtrip_app.add_plugin(UiPlugin);
+    roundtrip_app.add_plugin(UIPlugin);
     let reloaded = load_node(&mut roundtrip_app.world, &registry, &resaved_toml).unwrap();
     assert_eq!(
         *roundtrip_app

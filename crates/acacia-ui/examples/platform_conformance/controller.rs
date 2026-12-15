@@ -6,7 +6,7 @@ use acacia_input::{
 };
 use {
     acacia_ui_api::{UiEventId, UiEventPhase, UiFocusDirection},
-    acacia_ui_mount::{UiActionSink, UiDocumentStore, move_presentation_focus},
+    acacia_ui_mount::{UIActionSink, UIDocumentStore, move_presentation_focus},
 };
 
 use super::fixture::Fixture;
@@ -145,11 +145,11 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
             .world
             .remove_resource::<acacia_events::EngineEventQueue>()
             .unwrap();
-        let mut sink = UiActionSink::new(&mut queue);
+        let mut sink = UIActionSink::new(&mut queue);
         let state = fixture
             .app
             .world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(fixture.secondary)
             .unwrap();
         let moved = move_presentation_focus(state, Some(&mut sink), fixture.secondary, UiFocusDirection::Up);

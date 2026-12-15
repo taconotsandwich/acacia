@@ -70,7 +70,7 @@ fn preedit_in_the_game_view_reaches_the_game_session() {
         play.app
             .world
             .resource::<TextInputClaims>()
-            .get(PRIMARY_WINDOW_ID, TextInputOwner::Ui),
+            .get(PRIMARY_WINDOW_ID, TextInputOwner::UI),
         None,
         "the game's text is not an editor field's, so the editor keeps its shortcuts"
     );

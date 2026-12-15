@@ -405,7 +405,7 @@ impl ShellPanel for Timeline {
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui_script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UICollectionRows,
     ) {
         Timeline::publish(self, commands, document, generation, snapshot, elements, collections);
     }

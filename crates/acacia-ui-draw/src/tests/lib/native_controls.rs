@@ -14,7 +14,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     ui_paint_system(&mut world);
 
-    let batches = &world.resource::<UiDrawList>().batches;
+    let batches = &world.resource::<UIDrawList>().batches;
     let final_image = batches
         .iter()
         .rposition(|batch| batch.kind == BatchKind::Image)
@@ -127,7 +127,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let s = node_index(&world, entity, "#s");
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(
         !list.gradient_stops.is_empty(),
         "range ::slider-fill gradient must emit gradient stops"
@@ -183,7 +183,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let ind = node_index(&world, entity, "#ind");
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(
         !list.gradient_stops.is_empty(),
         "progress ::slider-fill gradient must emit gradient stops"

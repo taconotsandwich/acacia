@@ -15,10 +15,10 @@ use acacia_ui_api::{
 };
 use acacia_window::WindowId;
 
-use super::arena::UiMessageArena;
-use super::snapshot::UiDocumentSnapshot;
+use super::arena::UIMessageArena;
+use super::snapshot::UIDocumentSnapshot;
 use super::value::{collection_key, wire_value};
-use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use acacia_ui_mount::presentation::{
     FocusPath, focus_paths, presentation_binding, presentation_checked, presentation_element_rect,
     presentation_enabled, presentation_number, presentation_selected_index, presentation_selected_keys,
@@ -34,22 +34,22 @@ use acacia_ui_mount::systems::{canvas_window_frame, scroll};
 /// same declarations and with no command retired, would project exactly the
 /// documents already published.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct UiMountMark {
+pub(super) struct UIMountMark {
     canvas: Entity,
     instance: UiDocumentInstanceId,
     generation: u32,
     revision: u64,
     focused: Option<u32>,
-    mount: Option<acacia_ui_mount::UiCanvasMount>,
+    mount: Option<acacia_ui_mount::UICanvasMount>,
     window: WindowId,
     frame: Option<([f32; 4], (f32, f32))>,
 }
 
 /// The mark every mounted instance carries now, in store order.
-pub(super) fn mount_marks(world: &World, store: &UiDocumentStore) -> Vec<UiMountMark> {
+pub(super) fn mount_marks(world: &World, store: &UIDocumentStore) -> Vec<UIMountMark> {
     store
         .iter()
-        .map(|(&canvas, state)| UiMountMark {
+        .map(|(&canvas, state)| UIMountMark {
             canvas,
             instance: state.document_instance(),
             generation: state.generation(),
@@ -71,10 +71,10 @@ pub(super) fn mount_marks(world: &World, store: &UiDocumentStore) -> Vec<UiMount
 /// declarations that fall inside its own ranges.
 pub(super) fn project(
     world: &World,
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     declared: &[UiElementId],
-    out: &mut UiMessageArena,
-) -> Vec<UiDocumentSnapshot> {
+    out: &mut UIMessageArena,
+) -> Vec<UIDocumentSnapshot> {
     let focus = focus_paths(store);
     store
         .iter()
@@ -91,7 +91,7 @@ pub(super) fn project(
                     Some(project_element(world, state, element, node, &focus, out))
                 })
                 .collect();
-            UiDocumentSnapshot {
+            UIDocumentSnapshot {
                 canvas,
                 document_instance: state.document_instance(),
                 generation: state.generation(),
@@ -108,11 +108,11 @@ pub(super) fn project(
 /// Everything one declared element publishes for the frame.
 fn project_element(
     world: &World,
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
     node: u32,
     focus: &[FocusPath],
-    out: &mut UiMessageArena,
+    out: &mut UIMessageArena,
 ) -> UiElementSnapshot {
     let keys: Vec<UiCollectionKey> = presentation_selected_keys(state, element)
         .unwrap_or_default()
@@ -159,7 +159,7 @@ fn project_element(
 /// is: a toggle's value is whether it is checked, a slider's is its number, and
 /// an element that holds a writable text run has that text. Anything else has
 /// no value, which is a value of its own rather than a refusal.
-fn element_value(state: &MountedUiInstance, element: UiElementId, out: &mut UiMessageArena) -> UiValue {
+fn element_value(state: &MountedUIInstance, element: UiElementId, out: &mut UIMessageArena) -> UiValue {
     if let Ok(checked) = presentation_checked(state, element) {
         return UiValue::boolean(checked);
     }
@@ -177,7 +177,7 @@ fn element_value(state: &MountedUiInstance, element: UiElementId, out: &mut UiMe
 /// An element bound several times reads several slots; a slot nothing has
 /// committed into publishes nothing, because a slot with no value says only
 /// that the document was never told one.
-fn element_bindings(state: &MountedUiInstance, node: u32, out: &mut UiMessageArena) -> Vec<UiBindingReadback> {
+fn element_bindings(state: &MountedUIInstance, node: u32, out: &mut UIMessageArena) -> Vec<UiBindingReadback> {
     let mut slots: Vec<u32> = state
         .bound_elements
         .iter()

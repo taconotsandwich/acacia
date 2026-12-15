@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `src/system.rs` | `ui_input_system`, `publish_ui_context_claims` |
 | `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
-| `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
+| `src/capture.rs` | `UIPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor (a custom command's id hashes it with its `--`) while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button reports `reset` at it and then resets it, and Enter in a single-line field submits implicitly |
 | `src/default_action.rs`, `src/dispatch/key_defaults.rs` | drain listeners and click-family continuations between steps; publish keys before applying their defaults |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
@@ -34,13 +34,13 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
 | `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title`, or keyboard focus on an `interestfor` invoker; the `command` event a built-in command fires at its target before it runs; the authored context menu raised after `contextmenu` |
 | `src/window.rs`, `src/cancel.rs`, `src/platform.rs` | cursor requests; what a window losing focus lets go of; `ui_accessibility_action_system` |
-| `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |
+| `src/osk.rs`, `build.rs` | `UIOnScreenKeyboard` and its compiled layouts |
 
 ## Key types
 
 - `ui_input_system`: the one routing pass per frame; `ui_event_dispatch_system` drains pending events and defaults.
-- `UiPointerCapture`: pointer to element bindings while pressed.
-- `UiOnScreenKeyboard`: the open on-screen keyboard per window.
+- `UIPointerCapture`: pointer to element bindings while pressed.
+- `UIOnScreenKeyboard`: the open on-screen keyboard per window.
 
 ## Flow
 
@@ -100,7 +100,7 @@ Package: `acacia-ui`. Zone: runtime.
     context results: a choice selects the option and publishes `change`,
     and a dismissal only clears the select's active option.
 12. Shift-range selection rules live in `src/collection.rs`; the anchor
-    lives on `MountedUiInstance` (`selection_anchor`). Input passes walk
+    lives on `MountedUIInstance` (`selection_anchor`). Input passes walk
     and mutate mounted nodes through `LiveNode`, whose interaction
     pseudo-state writes notify relational selector readers.
 13. Events keep the browser's order: hover leaves innermost-first and

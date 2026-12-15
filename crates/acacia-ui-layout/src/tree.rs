@@ -13,7 +13,7 @@ use table::TableSlot;
 use taffy_view::LayoutTreeView;
 
 #[derive(Debug)]
-pub struct UiNodeData {
+pub struct UINodeData {
     pub dom_index: u32,
     pub dirty: DirtyFlags,
     /// Revision of the rounded border size read by embedded inline boxes.
@@ -44,7 +44,7 @@ struct LayoutNode {
     calc: Option<Box<NodeCalc>>,
     establishes_fixed_containing_block: bool,
     is_top_layer: bool,
-    data: UiNodeData,
+    data: UINodeData,
     children: Vec<taffy::NodeId>,
     parent: Option<taffy::NodeId>,
     hoisted_children: Vec<taffy::NodeId>,
@@ -78,7 +78,7 @@ pub struct LayoutTree {
 // workspace builds `taffy` without its `calc` feature, which compiles out
 // those constructors so no value of `taffy::Style` can carry a pointer at all.
 // Deferred mixed `calc()` expressions live separately in `NodeCalc` as
-// `Send + Sync` `CalcId` integer handles, and `UiNodeData` and all tree storage
+// `Send + Sync` `CalcId` integer handles, and `UINodeData` and all tree storage
 // fields are `Send + Sync` on their own.
 unsafe impl Send for LayoutTree {}
 // SAFETY: see the `Send` impl above.
@@ -139,7 +139,7 @@ impl LayoutTree {
             calc,
             establishes_fixed_containing_block: false,
             is_top_layer: false,
-            data: UiNodeData {
+            data: UINodeData {
                 dom_index,
                 dirty: DirtyFlags::all(),
                 size_revision: 0,
@@ -411,7 +411,7 @@ impl LayoutTree {
             taffy::Size<Option<f32>>,
             taffy::Size<taffy::AvailableSpace>,
             taffy::NodeId,
-            Option<&mut UiNodeData>,
+            Option<&mut UINodeData>,
             &taffy::Style,
         ) -> taffy::Size<f32>,
     {
@@ -553,11 +553,11 @@ impl LayoutTree {
         std::mem::take(&mut self.changed)
     }
 
-    pub fn node_data(&self, node: taffy::NodeId) -> &UiNodeData {
+    pub fn node_data(&self, node: taffy::NodeId) -> &UINodeData {
         &self.node(node).data
     }
 
-    pub fn node_data_mut(&mut self, node: taffy::NodeId) -> &mut UiNodeData {
+    pub fn node_data_mut(&mut self, node: taffy::NodeId) -> &mut UINodeData {
         &mut self.node_mut(node).data
     }
 
@@ -589,7 +589,7 @@ where
         taffy::Size<Option<f32>>,
         taffy::Size<taffy::AvailableSpace>,
         taffy::NodeId,
-        Option<&mut UiNodeData>,
+        Option<&mut UINodeData>,
         &taffy::Style,
     ) -> taffy::Size<f32>,
 {
@@ -598,7 +598,7 @@ where
         known: taffy::Size<Option<f32>>,
         available: taffy::Size<taffy::AvailableSpace>,
         node: taffy::NodeId,
-        data: Option<&mut UiNodeData>,
+        data: Option<&mut UINodeData>,
         style: &taffy::Style,
     ) -> taffy::Size<f32> {
         (self.0)(known, available, node, data, style)

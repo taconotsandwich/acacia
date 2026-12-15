@@ -1,6 +1,6 @@
 use super::*;
 fn write(world: &mut World, entity: acacia_core::Entity, value: &str) {
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     let target = state.element_handle("label").unwrap();
     acacia_ui_mount::set_presentation_text(state, target, value).unwrap();
     placeholder_frame(world);
@@ -8,7 +8,7 @@ fn write(world: &mut World, entity: acacia_core::Entity, value: &str) {
 
 fn quads(world: &World) -> Vec<[f32; 4]> {
     world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .text_instances
         .iter()
         .map(|glyph| [glyph.position[0], glyph.position[1], glyph.size[0], glyph.size[1]])
@@ -82,7 +82,7 @@ fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
     let label = node_index(&world, entity, "#label");
     let shapes = canvas(&world, entity).shaped_text.len();
     assert!(shapes > 0);
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     let target = state.element_handle("label").unwrap();
     acacia_ui_mount::set_presentation_text(state, target, "Camera").unwrap();
 
@@ -110,7 +110,7 @@ fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
     let placed = quads(&world);
     assert!(!placed.is_empty());
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .rebuild_layout_scaffold();
@@ -141,7 +141,7 @@ fn writable_text_slots_survive_font_and_dpi_invalidation() {
             "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
         )),
     );
-    let mut pending = UiFontAssets::new();
+    let mut pending = UIFontAssets::new();
     pending.catalog_scanned = true;
     pending.handles.insert(id, handle);
     world.insert_resource(server);

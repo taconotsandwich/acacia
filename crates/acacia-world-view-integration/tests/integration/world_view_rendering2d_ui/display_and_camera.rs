@@ -12,7 +12,7 @@ fn viewport_renderer_enables_screen_camera_authoring_preview() {
     assert!(
         r.app
             .world
-            .get_resource::<acacia_ui_paint::UiScreenCameraAuthoringPreview>()
+            .get_resource::<acacia_ui_paint::UIScreenCameraAuthoringPreview>()
             .is_some()
     );
 }
@@ -42,7 +42,7 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
     let preview = r
         .app
         .world
-        .get_resource::<acacia_ui_paint::UiScreenCameraAuthoringPreview>()
+        .get_resource::<acacia_ui_paint::UIScreenCameraAuthoringPreview>()
         .expect("preview resource should exist");
     let target = preview
         .target_for(Some(camera))
@@ -74,7 +74,7 @@ fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
     r.configure_editor_camera_2d();
 
-    let canvas = screen_space_canvas(Handle::<acacia_ui_core::CompiledUiDocument>::new(AssetId::new()));
+    let canvas = screen_space_canvas(Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new()));
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, canvas);
     let guides = r.screen_guide_rectangles();

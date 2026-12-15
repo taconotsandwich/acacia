@@ -7,7 +7,7 @@ use acacia_ui_text::{
     FontSystem, InlineFragment, InlinePreparation, PreparedText, ShapedLine, ShapedText, prepare_inline_fragments,
 };
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
 use super::edges::{box_metrics, effective_owners, item_style};
@@ -31,7 +31,7 @@ pub(super) fn deepest_common_ancestor(owners_a: &[u32], owners_b: &[u32], root: 
 /// CSS Text 3 §5.1: whether a soft wrap opportunity is permitted at the
 /// boundary between two adjacent inline items, governed by the `white-space`
 /// property of their deepest common ancestor.
-pub(super) fn can_wrap_between(state: &MountedUiInstance, root: u32, owners_a: &[u32], owners_b: &[u32]) -> bool {
+pub(super) fn can_wrap_between(state: &MountedUIInstance, root: u32, owners_a: &[u32], owners_b: &[u32]) -> bool {
     let lca = deepest_common_ancestor(owners_a, owners_b, root);
     state.style(lca).white_space.wraps()
 }
@@ -45,7 +45,7 @@ pub(super) fn item_owners(item: &InlineItem) -> &[u32] {
     }
 }
 
-pub(super) fn item_wraps_internally(state: &MountedUiInstance, root: u32, item: &InlineItem) -> bool {
+pub(super) fn item_wraps_internally(state: &MountedUIInstance, root: u32, item: &InlineItem) -> bool {
     match item {
         InlineItem::Box { .. } => false,
         InlineItem::Break { .. } => true,
@@ -54,7 +54,7 @@ pub(super) fn item_wraps_internally(state: &MountedUiInstance, root: u32, item: 
     }
 }
 
-pub(super) fn item_has_forced_break(state: &MountedUiInstance, item: &InlineItem) -> bool {
+pub(super) fn item_has_forced_break(state: &MountedUIInstance, item: &InlineItem) -> bool {
     match item {
         InlineItem::Break { .. } => true,
         InlineItem::Text { node, pseudo, text, .. } => {
@@ -68,7 +68,7 @@ pub(super) fn item_has_forced_break(state: &MountedUiInstance, item: &InlineItem
 /// spanning adjacent boxes and non-wrapping text runs whose boundaries forbid
 /// soft line breaks.
 pub(super) fn find_glued_cluster_end(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     items: &[InlineItem],
     start: usize,
@@ -94,7 +94,7 @@ pub(super) fn find_glued_cluster_end(
 /// start index of that indivisible tail so the formatter can wrap it together
 /// with the box as one cluster.
 pub(super) fn find_glued_tail_start(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     items: &[InlineItem],
     start: usize,
@@ -193,7 +193,7 @@ pub(super) fn trim_leading_space(items: &mut Vec<InlineItem>) {
     }
 }
 
-pub(super) fn prepare_text_items(state: &MountedUiInstance, items: &mut [InlineItem], options: InlinePreparation) {
+pub(super) fn prepare_text_items(state: &MountedUIInstance, items: &mut [InlineItem], options: InlinePreparation) {
     let prepared = {
         let fragments: Vec<InlineFragment<'_>> = items
             .iter()
@@ -238,7 +238,7 @@ pub(super) fn prepared_of(item: &InlineItem) -> Option<&PreparedText> {
     }
 }
 
-pub(super) fn max_item_line_height(state: &MountedUiInstance, items: &[InlineItem], scale: f32) -> f32 {
+pub(super) fn max_item_line_height(state: &MountedUIInstance, items: &[InlineItem], scale: f32) -> f32 {
     items
         .iter()
         .filter_map(|item| match item {

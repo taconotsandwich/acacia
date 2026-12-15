@@ -2,7 +2,7 @@
 
 #import "ui_common.wgsl"
 
-struct UiGradientInstance {
+struct UIGradientInstance {
     position: vec2<f32>,
     size: vec2<f32>,
     corner_radii: vec4<f32>,
@@ -20,7 +20,7 @@ struct UiGradientInstance {
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
-@group(0) @binding(1) var<storage, read> instances: array<UiGradientInstance>;
+@group(0) @binding(1) var<storage, read> instances: array<UIGradientInstance>;
 @group(1) @binding(0) var<storage, read> gradient_stops: array<UiGradientStop>;
 
 struct VertexOutput {

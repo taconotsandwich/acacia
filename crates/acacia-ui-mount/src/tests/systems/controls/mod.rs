@@ -67,7 +67,7 @@ fn a_label_labels_no_hidden_input() {
         r#"<html><body><label id="a" for="h">A</label><input id="h" type="hidden">"#,
         r#"<label id="b" for="s">B</label><input id="s" type="submit"></body></html>"#,
     );
-    let state = crate::MountedUiInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
+    let state = crate::MountedUIInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
     let id = |name: &str| state.find_authored_node(name).expect(name);
     assert_eq!(label::labeled_control(state.view(), id("a")), None);
     assert_eq!(label::labeled_control(state.view(), id("b")), Some(id("s")));
@@ -251,7 +251,7 @@ fn label_activatable_target_skips_nested_controls_and_command_elements() {
         r#"<button id="target"></button><span id="outside"></span>"#,
         r#"</body></html>"#,
     );
-    let state = crate::MountedUiInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
+    let state = crate::MountedUIInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
     let view = state.view();
     let id = |name: &str| state.find_authored_node(name).expect(name);
     assert_eq!(label::activatable_target(view, id("inside")), Some(id("target")));

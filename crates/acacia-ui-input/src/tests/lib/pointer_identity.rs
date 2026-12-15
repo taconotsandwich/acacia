@@ -44,7 +44,7 @@ fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressur
 }
 
 /// The pointer facts one published action carries.
-fn pointer_facts(record: &acacia_ui_mount::action_events::UiActionRecord) -> acacia_ui_api::UiPointerFacts {
+fn pointer_facts(record: &acacia_ui_mount::action_events::UIActionRecord) -> acacia_ui_api::UiPointerFacts {
     match record.event.payload.data() {
         Ok(UiActionPayloadData::Pointer(facts)) => facts,
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),
@@ -419,7 +419,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     pointer_frame(&mut world, [10.0, 20.0], &["LeftButton"]);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas_entity).unwrap();
         let _ = acacia_ui_mount::systems::popup::open(
             state,

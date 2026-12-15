@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .view()
@@ -36,7 +36,7 @@ pub(super) fn quit_requested(app: &App) -> bool {
 
 pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<u32> {
     app.world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .focused_node
@@ -101,7 +101,7 @@ fn highlighted(app: &App, entity: acacia_core::Entity, group: &str) -> Option<St
         .into_iter()
         .find(|row| {
             row.field(acacia_ui_api::UiCollectionFieldId::from_name("class"))
-                .and_then(acacia_ui_mount::UiBindingValue::as_text)
+                .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 == Some("current")
         })
         .map(|row| format!("{:?}", row.key))

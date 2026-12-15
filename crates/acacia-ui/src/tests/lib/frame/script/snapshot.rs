@@ -75,7 +75,7 @@ fn declaring_an_element_does_not_publish_the_document_around_it() {
     assert_eq!(
         document.document_instance,
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .expect("the canvas is mounted")
             .document_instance(),
@@ -157,7 +157,7 @@ fn a_record_carries_the_gates_selection_and_custom_states_of_its_element() {
     assert_eq!(
         record.mounted_generation,
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .expect("the canvas is mounted")
             .generation(),
@@ -269,7 +269,7 @@ fn a_declared_element_of_a_mount_that_is_gone_is_absent_rather_than_stale() {
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
     let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas is mounted"),
         &replacement,
@@ -471,7 +471,7 @@ fn a_scroll_no_command_asked_for_is_republished() {
     // the script's queue.
     let moved = acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas is mounted"),
         None,
@@ -506,8 +506,8 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
     });
     frame(&mut world);
 
-    let write = |world: &mut World, write: &dyn Fn(&mut acacia_ui_mount::MountedUiInstance)| {
-        let store = world.resource_mut::<UiDocumentStore>();
+    let write = |world: &mut World, write: &dyn Fn(&mut acacia_ui_mount::MountedUIInstance)| {
+        let store = world.resource_mut::<UIDocumentStore>();
         write(store.get_mut(canvas).expect("the canvas is mounted"));
         frame(world);
     };
@@ -519,7 +519,7 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
             acacia_ui_mount::presentation::set_presentation_binding(
                 state,
                 UiBindingId::from_name("score"),
-                acacia_ui_mount::presentation::UiBindingValue::text("0".to_owned()),
+                acacia_ui_mount::presentation::UIBindingValue::text("0".to_owned()),
             ),
             Ok(false),
             "the label already shows what the slot was told"
@@ -537,7 +537,7 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
 
     // An element with no children restyles nothing when its selection changes.
     write(&mut world, &|state| {
-        let keys = [acacia_ui_mount::UiSelectionKey::Integer(3)];
+        let keys = [acacia_ui_mount::UISelectionKey::Integer(3)];
         assert_eq!(
             acacia_ui_mount::presentation::set_presentation_selected_keys(state, tags, &keys),
             Ok(true)

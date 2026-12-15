@@ -82,7 +82,7 @@ impl TearoffWorkload {
         let (app, thread, _) = driver::fixture_with_document(
             thread,
             |app| {
-                app.add_plugin(acacia_ui::UiPlugin);
+                app.add_plugin(acacia_ui::UIPlugin);
             },
             driver::load_compiled_document(document),
         );
@@ -117,7 +117,7 @@ impl TearoffWorkload {
                 self.app.run_frame(FrameExecution::RenderOnly);
                 observed(TearoffEvent::End(TearoffPhase::Render));
                 self.app.world.resource_mut::<WindowCommands>().queue.clear();
-                let store = self.app.world.resource::<acacia_ui_mount::UiDocumentStore>();
+                let store = self.app.world.resource::<acacia_ui_mount::UIDocumentStore>();
                 let document = store.get(canvas);
                 let chrome = document.is_some_and(|document| {
                     document
@@ -127,7 +127,7 @@ impl TearoffWorkload {
                 let laid_out = document
                     .and_then(|document| document.layout_rect(document.root()))
                     .is_some_and(|rect| rect.width > 0.0 && rect.height > 0.0);
-                let entries = &self.app.world.resource::<acacia_ui_paint::UiOverlayDrawList>().entries;
+                let entries = &self.app.world.resource::<acacia_ui_paint::UIOverlayDrawList>().entries;
                 let batches = |target| {
                     entries
                         .iter()

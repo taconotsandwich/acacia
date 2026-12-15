@@ -271,7 +271,7 @@ fn load_linked_stylesheet_buffers(
     project_dir: &Path,
     ui_document_file: &Path,
     asset_id: &str,
-    source: &acacia_ui_compiler::UiSourceDocument,
+    source: &acacia_ui_compiler::UISourceDocument,
 ) -> Result<Vec<LinkedStylesheetBuffer>, UiAuthoringError> {
     let mut buffers = Vec::new();
     for href in source.stylesheet_links() {

@@ -6,14 +6,14 @@ use super::*;
 /// [`UiInputPort`], and runs UI accessibility requests.
 pub fn ui_input_system(world: &mut World) {
     acacia_ui_mount::systems::selection_actions::flush_world(world);
-    if world.get_resource::<UiPointerCapture>().is_none() {
-        world.insert_resource(UiPointerCapture::new());
+    if world.get_resource::<UIPointerCapture>().is_none() {
+        world.insert_resource(UIPointerCapture::new());
     }
-    if world.get_resource::<window::UiCursorPictures>().is_none() {
-        world.insert_resource(window::UiCursorPictures::default());
+    if world.get_resource::<window::UICursorPictures>().is_none() {
+        world.insert_resource(window::UICursorPictures::default());
     }
-    if world.get_resource::<window::UiReportedCursors>().is_none() {
-        world.insert_resource(window::UiReportedCursors::default());
+    if world.get_resource::<window::UIReportedCursors>().is_none() {
+        world.insert_resource(window::UIReportedCursors::default());
     }
     capture::release_stale(world);
     focus::settle::settle(world);
@@ -21,7 +21,7 @@ pub fn ui_input_system(world: &mut World) {
     ui_event_dispatch_system(world);
 
     let mut port = world.remove_resource::<UiInputPort>().unwrap_or_default();
-    if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {
+    if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
         for (&entity, state) in store.iter_mut() {
             if !state.forgotten_gesture_nodes.is_empty() {
                 let forgotten = std::mem::take(&mut state.forgotten_gesture_nodes);
@@ -58,7 +58,7 @@ pub fn ui_input_system(world: &mut World) {
             topology_changed = true;
         }
         if answer.cancel_unconsumed
-            && acacia_ui_mount::screen_flow::UiScreenStack::pop_if_cancel_allowed(world, answer.window).is_some()
+            && acacia_ui_mount::screen_flow::UIScreenStack::pop_if_cancel_allowed(world, answer.window).is_some()
         {
             topology_changed = true;
         }
@@ -99,7 +99,7 @@ pub fn ui_input_system(world: &mut World) {
     }
 
     let active_windows: Vec<WindowId> = order.iter().map(|(window, _)| *window).collect();
-    if let Some(cursors) = world.get_resource_mut::<window::UiReportedCursors>() {
+    if let Some(cursors) = world.get_resource_mut::<window::UIReportedCursors>() {
         cursors.retain_windows(&active_windows);
         for answer in &answers {
             cursors.set(answer.window, answer.owns_pointer, answer.cursor_request.clone());
@@ -140,12 +140,12 @@ pub fn publish_ui_context_claims(world: &mut World) {
 }
 
 fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Entity>)]) -> Vec<UiWindowReport> {
-    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+    let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return Vec::new();
     };
-    let cursors = world.get_resource::<window::UiReportedCursors>();
-    let screen_stack = world.get_resource::<acacia_ui_mount::screen_flow::UiScreenStack>();
-    let osk_res = world.get_resource::<osk::UiOnScreenKeyboard>();
+    let cursors = world.get_resource::<window::UIReportedCursors>();
+    let screen_stack = world.get_resource::<acacia_ui_mount::screen_flow::UIScreenStack>();
+    let osk_res = world.get_resource::<osk::UIOnScreenKeyboard>();
     order
         .iter()
         .map(|(window, canvases)| {
@@ -195,14 +195,14 @@ trait StoreCanvasesExt {
     fn canvases_iter_for<'a>(
         &'a self,
         canvases: &'a [acacia_core::Entity],
-    ) -> impl Iterator<Item = &'a MountedUiInstance>;
+    ) -> impl Iterator<Item = &'a MountedUIInstance>;
 }
 
-impl StoreCanvasesExt for UiDocumentStore {
+impl StoreCanvasesExt for UIDocumentStore {
     fn canvases_iter_for<'a>(
         &'a self,
         canvases: &'a [acacia_core::Entity],
-    ) -> impl Iterator<Item = &'a MountedUiInstance> {
+    ) -> impl Iterator<Item = &'a MountedUIInstance> {
         canvases.iter().filter_map(|&entity| self.get(entity))
     }
 }
@@ -213,13 +213,13 @@ fn apply_pending_text_edits(
     edits: &[(u64, acacia_ui_api::input_port::UiInputTextEditCommand)],
 ) {
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue
         .as_deref_mut()
-        .map(acacia_ui_mount::action_events::UiActionSink::new);
+        .map(acacia_ui_mount::action_events::UIActionSink::new);
     let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
     let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
 
@@ -251,7 +251,7 @@ fn apply_pending_text_edits(
     }
 }
 
-fn focused_key_claims(answering: Option<&MountedUiInstance>) -> (bool, Vec<String>) {
+fn focused_key_claims(answering: Option<&MountedUIInstance>) -> (bool, Vec<String>) {
     let Some(state) = answering else {
         return (false, Vec::new());
     };
@@ -276,7 +276,7 @@ fn focused_key_claims(answering: Option<&MountedUiInstance>) -> (bool, Vec<Strin
 
 /// Ask for the frame the earliest waiting tooltip opens on.
 fn request_tooltip_frame(world: &World, time: Option<&acacia_app::Time>) {
-    let wait = world.get_resource::<UiDocumentStore>().and_then(|store| {
+    let wait = world.get_resource::<UIDocumentStore>().and_then(|store| {
         store
             .iter()
             .filter_map(|(_, state)| {

@@ -4,7 +4,7 @@
 // paths drive, so these build a real canvas, drive it the ordinary way, and
 // then read what the derivation made of it.
 
-use acacia_ui_mount::semantics::UiSemanticValue;
+use acacia_ui_mount::semantics::UISemanticValue;
 
 #[test]
 pub(crate) fn control_state_and_value_are_the_mounted_state_input_drives() {
@@ -28,5 +28,5 @@ fn focus_and_typed_text_are_reported_where_the_ordinary_paths_put_them() {
     let name = named(&tree, "name");
     assert_eq!(tree.focus, Some(name.id));
     assert!(name.state.focused);
-    assert_eq!(name.value, UiSemanticValue::Text("hi".to_owned()));
+    assert_eq!(name.value, UISemanticValue::Text("hi".to_owned()));
 }

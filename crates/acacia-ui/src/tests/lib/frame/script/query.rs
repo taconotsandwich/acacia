@@ -123,7 +123,7 @@ fn a_proxy_leaves_find_all_to_the_world() {
     let read = batch(|writer| vec![find_all_command(writer, instance, ".row")]);
     assert_eq!(
         proxy.execute(&read),
-        Err(UiProxyError::NeedsWorld(
+        Err(UIProxyError::NeedsWorld(
             acacia_ui_api::UiPresentationCommandKind::FindAll
         ))
     );

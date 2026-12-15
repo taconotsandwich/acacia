@@ -2,8 +2,8 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
-    UiDrawList, UiDynamicFramePumps, UiDynamicImageSources, UiGpuBuffers, UiImageResolvers, UiOverlayDrawList,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList, ensure_ui_camera_viewports, insert_ui_features,
+    UIDrawList, UIDynamicFramePumps, UIDynamicImageSources, UIGpuBuffers, UIImageResolvers, UIOverlayDrawList,
+    UIScreenCameraDrawList, UIWorldSpaceDrawList, ensure_ui_camera_viewports, insert_ui_features,
     install_authored_feature_constructors, register_ui_image_loader, ui_gpu_upload_system,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
@@ -17,23 +17,23 @@ use acacia_ui_api::input_port::{
     UI_WINDOW_INPUT_FEED_SET, UiInputPort,
 };
 use acacia_ui_api::motion::{TWEEN_LATE_ADVANCE_SET, UI_POST_STYLE_SET, UI_PRE_STYLE_SET, UI_STYLE_SET};
-use acacia_ui_core::CompiledUiDocumentLoader;
+use acacia_ui_core::CompiledUIDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
 use acacia_ui_mount::audio_cue::ui_audio_cue_system;
-use acacia_ui_mount::canvas_state::{UiDocumentAssets, UiFontAssets};
-use acacia_ui_mount::element_image::{UiElementImages, ui_element_image_pump, ui_element_image_system};
-use acacia_ui_mount::extension::{UiExtensionAttachments, UiMountedExtensions, ui_extension_system};
-use acacia_ui_mount::mounted::UiDocumentStore;
-use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenStack};
+use acacia_ui_mount::canvas_state::{UIDocumentAssets, UIFontAssets};
+use acacia_ui_mount::element_image::{UIElementImages, ui_element_image_pump, ui_element_image_system};
+use acacia_ui_mount::extension::{UIExtensionAttachments, UIMountedExtensions, ui_extension_system};
+use acacia_ui_mount::mounted::UIDocumentStore;
+use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenStack};
 use acacia_ui_script::{
-    UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
+    UIScriptActionCursor, UIScriptCommandResults, UiPresentationCommands, UiPresentationSnapshot,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_input::UiOnScreenKeyboard, acacia_ui_input::UiPointerCapture,
+    acacia_ui_draw::ui_paint_system, acacia_ui_input::UIOnScreenKeyboard, acacia_ui_input::UIPointerCapture,
     acacia_ui_input::publish_ui_context_claims, acacia_ui_input::ui_accessibility_action_system,
     acacia_ui_input::ui_event_dispatch_system, acacia_ui_input::ui_input_system,
-    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
+    acacia_ui_mount::systems::UIFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::motion::ui_motion_frame_system,
     acacia_ui_mount::systems::popup::ui_popup_placement_system, acacia_ui_mount::systems::popup::ui_popup_state_system,
@@ -46,17 +46,17 @@ use {
     acacia_ui_mount::systems::ui_frame_context_system, acacia_ui_mount::systems::ui_selection_actions_flush_system,
 };
 
-pub struct UiPlugin;
+pub struct UIPlugin;
 
-impl Plugin for UiPlugin {
+impl Plugin for UIPlugin {
     fn build(&self, app: &mut App) {
         // Idempotency guard, matching `PhysicsPlugin3D`. `App::add_plugin`
         // does not deduplicate, so an app assembled from more than one plugin
         // list can add this plugin twice, and a second `build` would push
         // every UI system into its set twice.
-        // Only the default-target plugin guards -- `UiPluginWithOverlayTarget`
+        // Only the default-target plugin guards -- `UIPluginWithOverlayTarget`
         // is an explicit re-target and must still run.
-        if app.world.get_resource::<UiFrameContext>().is_some() {
+        if app.world.get_resource::<UIFrameContext>().is_some() {
             return;
         }
         build_ui_plugin(app, "ldr");
@@ -64,17 +64,17 @@ impl Plugin for UiPlugin {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct UiPluginWithOverlayTarget {
+pub struct UIPluginWithOverlayTarget {
     overlay_target: &'static str,
 }
 
-impl UiPlugin {
-    pub fn with_overlay_target(overlay_target: &'static str) -> UiPluginWithOverlayTarget {
-        UiPluginWithOverlayTarget { overlay_target }
+impl UIPlugin {
+    pub fn with_overlay_target(overlay_target: &'static str) -> UIPluginWithOverlayTarget {
+        UIPluginWithOverlayTarget { overlay_target }
     }
 }
 
-impl Plugin for UiPluginWithOverlayTarget {
+impl Plugin for UIPluginWithOverlayTarget {
     fn build(&self, app: &mut App) {
         build_ui_plugin(app, self.overlay_target);
     }
@@ -86,12 +86,12 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         acacia_inspection::InspectionProviderFactory(crate::inspection::ui_inspection_provider),
     );
     acacia_node::plugin::SceneAssetReferences::register(&mut app.world, crate::scene_assets::collect);
-    app.add_resource(UiDocumentStore::new());
+    app.add_resource(UIDocumentStore::new());
     EngineEventQueue::ensure_mut(&mut app.world);
-    app.add_resource(UiPointerCapture::new());
-    app.add_resource(UiScreenStack::default());
-    app.add_resource(UiKeyboardInsets::default());
-    app.add_resource(UiOnScreenKeyboard::default());
+    app.add_resource(UIPointerCapture::new());
+    app.add_resource(UIScreenStack::default());
+    app.add_resource(UIKeyboardInsets::default());
+    app.add_resource(UIOnScreenKeyboard::default());
     // The script-facing presentation surface: a queue commands are written
     // into, the snapshot the frame publishes back, and one consumer's position
     // in the action stream. They exist whether or not a script host is
@@ -99,25 +99,25 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // does and the two are never two different things.
     app.add_resource(UiPresentationCommands::new());
     app.add_resource(UiPresentationSnapshot::new());
-    app.add_resource(UiScriptActionCursor::new());
-    app.add_resource(UiScriptCommandResults::default());
+    app.add_resource(UIScriptActionCursor::new());
+    app.add_resource(UIScriptCommandResults::default());
     app.world.register_event::<acacia_ui_script::UiActionEvent>();
-    if app.world.get_resource::<UiDocumentAssets>().is_none() {
-        app.add_resource(UiDocumentAssets::new());
+    if app.world.get_resource::<UIDocumentAssets>().is_none() {
+        app.add_resource(UIDocumentAssets::new());
     }
-    app.add_resource(UiFontAssets::new());
-    app.add_resource(UiDrawList::new());
-    app.add_resource(UiOverlayDrawList::new());
+    app.add_resource(UIFontAssets::new());
+    app.add_resource(UIDrawList::new());
+    app.add_resource(UIOverlayDrawList::new());
     app.add_resource(FontSystem::new());
     app.add_resource(GlyphAtlas::new());
-    app.add_resource(UiGpuBuffers::default());
-    app.add_resource(acacia_ui_paint::UiMaterialGpuCache::default());
-    app.add_resource(UiScreenCameraDrawList::new());
-    app.add_resource(UiWorldSpaceDrawList::new());
+    app.add_resource(UIGpuBuffers::default());
+    app.add_resource(acacia_ui_paint::UIMaterialGpuCache::default());
+    app.add_resource(UIScreenCameraDrawList::new());
+    app.add_resource(UIWorldSpaceDrawList::new());
     if app.world.get_resource::<acacia_render::SortLayers>().is_none() {
         app.add_resource(acacia_render::SortLayers::defaults());
     }
-    app.add_resource(UiFrameContext::default());
+    app.add_resource(UIFrameContext::default());
     // Routing reads the pointers a window reports and exchanges input claims
     // and cursor requests with `acacia-input` through `UiInputPort` when
     // `InputPlugin` is installed; a headless or render-only world still owns
@@ -139,32 +139,32 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         app.add_resource(WindowAccessibility::default());
     }
     ensure_ui_camera_viewports(&mut app.world);
-    if app.world.get_resource::<UiImageResolvers>().is_none() {
-        app.add_resource(UiImageResolvers::new());
+    if app.world.get_resource::<UIImageResolvers>().is_none() {
+        app.add_resource(UIImageResolvers::new());
     }
     // Packages hand paint frames through this registry rather than through the
     // asset catalog; it is CPU-only, so a world assembled without a device
     // still attaches, paints and retires sources.
-    if app.world.get_resource::<UiDynamicImageSources>().is_none() {
-        app.add_resource(UiDynamicImageSources::new());
+    if app.world.get_resource::<UIDynamicImageSources>().is_none() {
+        app.add_resource(UIDynamicImageSources::new());
     }
     // Where those packages hand the frames over: upload runs each pump once
     // per frame, holding the device the package never has to name.
-    if app.world.get_resource::<UiDynamicFramePumps>().is_none() {
-        app.add_resource(UiDynamicFramePumps::new());
+    if app.world.get_resource::<UIDynamicFramePumps>().is_none() {
+        app.add_resource(UIDynamicFramePumps::new());
     }
     // The render textures scripts hand elements reach paint the same way.
-    app.add_resource(UiElementImages::new());
+    app.add_resource(UIElementImages::new());
     app.world
-        .resource_mut::<UiDynamicFramePumps>()
+        .resource_mut::<UIDynamicFramePumps>()
         .register(ui_element_image_pump);
     // Engine packages register the behaviour of the elements they own here;
     // the driver below attaches those elements at mount and runs them.
-    if app.world.get_resource::<UiMountedExtensions>().is_none() {
-        app.add_resource(UiMountedExtensions::new());
+    if app.world.get_resource::<UIMountedExtensions>().is_none() {
+        app.add_resource(UIMountedExtensions::new());
     }
-    if app.world.get_resource::<UiExtensionAttachments>().is_none() {
-        app.add_resource(UiExtensionAttachments::new());
+    if app.world.get_resource::<UIExtensionAttachments>().is_none() {
+        app.add_resource(UIExtensionAttachments::new());
     }
     // Engine packages register their descriptors here; a canvas refuses to
     // mount a document that needs a package this runtime was not assembled
@@ -174,15 +174,15 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
     if app
         .world
-        .get_resource::<acacia_ui_mount::packages::UiPackageRegistry>()
+        .get_resource::<acacia_ui_mount::packages::UIPackageRegistry>()
         .is_none()
     {
-        app.add_resource(acacia_ui_mount::packages::UiPackageRegistry::new());
+        app.add_resource(acacia_ui_mount::packages::UIPackageRegistry::new());
     }
 
-    // Ensure AssetServer exists and register the CompiledUiDocument loader so the
+    // Ensure AssetServer exists and register the CompiledUIDocument loader so the
     // compiled documents an import writes with
-    // `type_name = "acacia.uicore.compileduidocument"` hydrate into `CompiledUiDocument`
+    // `type_name = "acacia.uicore.compileduidocument"` hydrate into `CompiledUIDocument`
     // handles at runtime.
     if app.world.get_resource::<AssetServer>().is_none() {
         app.add_resource(AssetServer::new());
@@ -190,9 +190,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     {
         let server = app.world.resource_mut::<AssetServer>();
         register_ui_image_loader(server);
-        server.register_loader(CompiledUiDocumentLoader);
+        server.register_loader(CompiledUIDocumentLoader);
         server.register_loader(CssLoader);
-        server.register_loader(acacia_ui_core::UiVectorImageLoader);
+        server.register_loader(acacia_ui_core::UIVectorImageLoader);
         server.register_loader(acacia_ui_text::FontLoader);
         server.register_loader(acacia_render::material::MaterialShaderLoader);
         server.register_loader(acacia_render::material::MaterialInstanceLoader);
@@ -254,7 +254,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_exclusive_system_to_set(
         Phase::LateUpdate,
         UI_PRE_STYLE_SET,
-        UiScreenStack::seat_pending_initial_focus,
+        UIScreenStack::seat_pending_initial_focus,
     );
     // Straight after the mount, so a package element runs on the frame it
     // appeared and whatever its extension writes is styled, laid out and
@@ -368,7 +368,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
 
     // Register the three UI overlay constructors this package owns. Hosted in
     // acacia-ui-paint (which owns the concrete feature types) and called from the
-    // shared build path so both UiPlugin variants register the same set.
+    // shared build path so both UIPlugin variants register the same set.
     install_authored_feature_constructors(&mut app.world);
 
     insert_ui_features(&mut app.world, overlay_target);

@@ -20,7 +20,7 @@ fn derived_box_style(color: [f32; 3], size: f32) -> acacia_ui_style::ComputedSty
 }
 
 /// Where the first rect of `color` sits in the draw list.
-fn rect_position(rects: &[acacia_ui_paint::UiRectInstance], color: [f32; 3]) -> usize {
+fn rect_position(rects: &[acacia_ui_paint::UIRectInstance], color: [f32; 3]) -> usize {
     rects
         .iter()
         .position(|rect| {
@@ -42,7 +42,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let panel = node_index(&world, entity, "#panel");
 
     {
-        let store = world.resource_mut::<acacia_ui_mount::mounted::UiDocumentStore>();
+        let store = world.resource_mut::<acacia_ui_mount::mounted::UIDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         let mut live = state.live_node_mut(panel).unwrap();
         assert!(live.reconcile_generated_box(
@@ -57,7 +57,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     ui_layout_system(&mut world);
     ui_paint_system(&mut world);
 
-    let rects = &world.resource::<acacia_ui_paint::UiDrawList>().rect_instances;
+    let rects = &world.resource::<acacia_ui_paint::UIDrawList>().rect_instances;
     let before = rect_position(rects, [1.0, 0.0, 0.0]);
     let child = rect_position(rects, [0.0, 1.0, 0.0]);
     let after = rect_position(rects, [1.0, 1.0, 1.0]);
@@ -68,7 +68,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
     // The derived boxes are laid out as the owner's first and last children,
     // so the authored child sits between them along the main axis.
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(entity).expect("the canvas is mounted");
     let before_box = state
         .generated
@@ -119,7 +119,7 @@ fn pseudo_elements_paint_in_z_index_order_with_oof_hoisting_and_opacity() {
     let (mut world, _entity) = input_canvas(doc, 200, 200);
     ui_paint_system(&mut world);
 
-    let draw_list = world.resource::<acacia_ui_paint::UiDrawList>();
+    let draw_list = world.resource::<acacia_ui_paint::UIDrawList>();
     let rects = &draw_list.rect_instances;
     let neg_before = rect_position(rects, [1.0, 0.0, 0.0]);
     let owner_bg = rect_position(rects, [0.0, 0.0, 1.0]);
@@ -166,7 +166,7 @@ fn visibility_hidden_generated_box_paints_nothing() {
             .is_some(),
         "visibility:hidden generated box still exists in layout"
     );
-    let draw_list = world.resource::<acacia_ui_paint::UiDrawList>();
+    let draw_list = world.resource::<acacia_ui_paint::UIDrawList>();
     assert!(
         draw_list.rect_instances.is_empty(),
         "visibility:hidden generated box must paint no rect"

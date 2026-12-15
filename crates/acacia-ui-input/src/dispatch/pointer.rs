@@ -44,8 +44,8 @@ impl Primary {
 }
 
 fn push_pointer(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     node: u32,
     key: UiEventKey,
@@ -67,8 +67,8 @@ fn push_pointer(
 /// for each left ancestor below the lowest common ancestor, then `pointerenter`
 /// outermost-first for each entered ancestor (Pointer Events Level 3 §5.2.6/8).
 pub(super) fn cross(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     pointer: &UiInputPointerFrame,
     hovering: Option<u32>,
@@ -122,8 +122,8 @@ pub(super) fn cross(
 /// crossings report leaving an element, this reports movement a held element
 /// is entitled to hear about even once the pointer has left it.
 pub(super) fn report(
-    state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
 ) {
@@ -155,8 +155,8 @@ pub(super) fn report(
 /// routed. Nothing takes focus on a canvas a modal scope up on one of its
 /// hosts has `covered`.
 pub(super) fn press(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
     covered: bool,
@@ -173,7 +173,7 @@ pub(super) fn press(
                 // moves focus nowhere.
                 if !covered
                     && focus::may_take(state.view(), Some(target))
-                    && let Some(previous) = focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
+                    && let Some(previous) = focus::seat_focus(state, Some(target), focus::UIFocusModality::Pointer)
                 {
                     focused = true;
                     focus::flush_field_commit(
@@ -189,8 +189,8 @@ pub(super) fn press(
                         routed.canvas,
                         routed.window,
                         routed.modifiers,
-                        previous.map(|node| UiActionSource::new(state, node)),
-                        Some(UiActionSource::new(state, target)),
+                        previous.map(|node| UIActionSource::new(state, node)),
+                        Some(UIActionSource::new(state, target)),
                     );
                 }
             }
@@ -198,7 +198,7 @@ pub(super) fn press(
             reduce::PressFocus::Blur => {
                 if pointer.down == Some(UiPointerButton::Primary) && !covered && focus::may_take(state.view(), None) {
                     focused = true;
-                    if let Some(Some(previous)) = focus::seat_focus(state, None, focus::UiFocusModality::Pointer) {
+                    if let Some(Some(previous)) = focus::seat_focus(state, None, focus::UIFocusModality::Pointer) {
                         focus::flush_field_commit(
                             state,
                             stream.as_deref_mut(),
@@ -212,7 +212,7 @@ pub(super) fn press(
                             routed.canvas,
                             routed.window,
                             routed.modifiers,
-                            Some(UiActionSource::new(state, previous)),
+                            Some(UIActionSource::new(state, previous)),
                             None,
                         );
                     }
@@ -243,8 +243,8 @@ pub(super) fn press(
 /// `extend` is held shift, the modifier that turns keyboard navigation into
 /// selection.
 pub(super) fn hold(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
     extend: bool,
@@ -256,7 +256,7 @@ pub(super) fn hold(
                     state,
                     stream.as_deref_mut(),
                     routed.canvas,
-                    UiActionSource::new(state, owner),
+                    UIActionSource::new(state, owner),
                     routed.window,
                     routed.modifiers,
                     value,
@@ -267,7 +267,7 @@ pub(super) fn hold(
                     state,
                     stream.as_deref_mut(),
                     routed.canvas,
-                    UiActionSource::new(state, owner),
+                    UIActionSource::new(state, owner),
                     routed.window,
                     routed.modifiers,
                     value,
@@ -319,7 +319,7 @@ pub(super) fn hold(
                 state,
                 stream,
                 routed.canvas,
-                UiActionSource::new(state, slider),
+                UIActionSource::new(state, slider),
                 routed.window,
                 routed.modifiers,
                 value,
@@ -351,8 +351,8 @@ pub(super) fn hold(
 /// `clickless` release, one that ended a drag or asked for a context menu,
 /// completes none, and a cancelled press is no release.
 pub(super) fn release(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
     clickless: bool,
@@ -391,7 +391,7 @@ pub(super) fn release(
                 state,
                 stream.as_deref_mut(),
                 routed.canvas,
-                UiActionSource::new(state, commit.control),
+                UIActionSource::new(state, commit.control),
                 routed.window,
                 routed.modifiers,
                 current,
@@ -410,7 +410,7 @@ pub(super) fn release(
         .and_then(|point| release_click_target(state, target, point))?;
     let key = UiEventId::Click.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
-    let click = stream.as_deref().and_then(UiActionSink::pending_default);
+    let click = stream.as_deref().and_then(UIActionSink::pending_default);
     let activation = PointerActivation {
         position: primary.position,
         pressed_disclosure,
@@ -437,7 +437,7 @@ pub(super) fn release(
     if let Some(control) = labelled {
         push_pointer(state, stream.as_deref_mut(), routed, control, key, facts);
     }
-    let listened = click.or_else(|| stream.as_deref().and_then(UiActionSink::pending_default));
+    let listened = click.or_else(|| stream.as_deref().and_then(UIActionSink::pending_default));
     let invoked = match listened {
         Some(event) => {
             default_action::hold_activation(state, event, routed.modifiers, click_target, Some(activation));
@@ -465,8 +465,8 @@ pub(super) fn release(
 /// §4.3.3). Every even click of a streak completes a pair; the platform's
 /// double-click limits decide how long the streak runs.
 pub(super) fn double_click(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     target: u32,
     facts: UiPointerFacts,
@@ -502,8 +502,8 @@ pub(super) fn menu_button(
 /// Report `contextmenu` on the element the pointer asked about with
 /// `button`, then raise the menu the author gave it at the pointer.
 pub(super) fn context_menu(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
     button: UiPointerButton,
@@ -536,8 +536,8 @@ pub(super) fn context_menu(
 /// wheel.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn wheel(
-    state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: UiActionModifiers,
@@ -575,8 +575,8 @@ pub(super) fn wheel(
 /// takes the place of `pointerup` and the click, and the slider the pointer
 /// was dragging keeps the value it reached without committing it.
 pub(super) fn cancel(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     pointer: &UiInputPointerFrame,
     button: UiPointerButton,

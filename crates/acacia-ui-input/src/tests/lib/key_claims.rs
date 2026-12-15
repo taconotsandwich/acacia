@@ -26,7 +26,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
         let target = node_index(&world, canvas, "#target");
         let element = self::canvas(&world, canvas).identify(target);
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             acacia_ui_mount::try_presentation_focus(store.get_mut(canvas).unwrap(), None, canvas, element).unwrap();
         }
         let held = if shift { vec!["ShiftLeft", key] } else { vec![key] };
@@ -42,7 +42,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
         let (mut world, canvas) = navigation_world(&html);
         let target = node_index(&world, canvas, "#target");
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let element = state.identify(target);
             acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
@@ -65,7 +65,7 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
     let (mut world, canvas) = navigation_world(&html);
     let target = node_index(&world, canvas, "#target");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let element = state.identify(target);
         acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
@@ -109,7 +109,7 @@ fn the_window_reports_the_keys_its_focused_element_claims() {
 
         let target = node_index(&world, canvas, "#target");
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let element = state.identify(target);
             acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();

@@ -24,12 +24,12 @@ use acacia_gpu::{
 };
 use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources, UiDynamicSourceFormat,
-    UiDynamicSourceId, UiDynamicTextureFrame,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicFrameSink, UIDynamicImageSources, UIDynamicSourceFormat,
+    UIDynamicSourceId, UIDynamicTextureFrame,
 };
 
 use crate::UiElementId;
-use crate::mounted::{UiDocumentStore, UiHandleRefusal};
+use crate::mounted::{UIDocumentStore, UIHandleRefusal};
 
 /// The format paint samples a copy in: the color format of a render texture
 /// made with the default format, and of an RGBA8Srgb runtime texture. A copy
@@ -46,7 +46,7 @@ const EXCHANGE: TextureExchangeDescriptor = TextureExchangeDescriptor {
 
 /// What an element can be handed to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiElementImage {
+pub enum UIElementImage {
     /// A render texture, by the raw bits of its handle in the
     /// [`RenderTextureRegistry`].
     RenderTexture(u64),
@@ -57,9 +57,9 @@ pub enum UiElementImage {
 
 /// Why an element was not handed an image.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiElementImageRefusal {
+pub enum UIElementImageRefusal {
     /// The canvas has no mount, or the handle names no element of it.
-    Handle(UiHandleRefusal),
+    Handle(UIHandleRefusal),
     /// No render texture is registered under the handle.
     UnknownRenderTexture,
     /// No runtime texture is registered under the handle.
@@ -76,13 +76,13 @@ pub enum UiElementImageRefusal {
     AlreadyAttached,
 }
 
-impl From<UiHandleRefusal> for UiElementImageRefusal {
-    fn from(refusal: UiHandleRefusal) -> Self {
+impl From<UIHandleRefusal> for UIElementImageRefusal {
+    fn from(refusal: UIHandleRefusal) -> Self {
         Self::Handle(refusal)
     }
 }
 
-impl std::fmt::Display for UiElementImageRefusal {
+impl std::fmt::Display for UIElementImageRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Handle(refusal) => write!(f, "the handle names no live element: {refusal:?}"),
@@ -101,8 +101,8 @@ impl std::fmt::Display for UiElementImageRefusal {
 
 /// One element showing an image, and the exchange its copies go through.
 struct Shown {
-    source: UiDynamicSourceId,
-    image: UiElementImage,
+    source: UIDynamicSourceId,
+    image: UIElementImage,
     exchange: Option<(TextureProducer, TextureConsumer)>,
     /// The revision of the copy published last, or zero before the first.
     revision: u64,
@@ -117,16 +117,16 @@ fn element_key(canvas: Entity, element: UiElementId) -> ElementKey {
 
 /// The elements scripts handed an image, by canvas and element.
 #[derive(Default)]
-pub struct UiElementImages {
+pub struct UIElementImages {
     shown: HashMap<ElementKey, Shown>,
     /// Every copy gets the next revision, so a source never offers paint an
     /// earlier revision than one it uploaded.
     revision: u64,
 }
 
-impl Resource for UiElementImages {}
+impl Resource for UIElementImages {}
 
-impl UiElementImages {
+impl UIElementImages {
     pub fn new() -> Self {
         Self::default()
     }
@@ -141,7 +141,7 @@ impl UiElementImages {
     }
 
     /// The image `element` of `canvas` was handed, while it still shows it.
-    pub fn image(&self, canvas: Entity, element: UiElementId) -> Option<UiElementImage> {
+    pub fn image(&self, canvas: Entity, element: UiElementId) -> Option<UIElementImage> {
         self.shown.get(&element_key(canvas, element)).map(|shown| shown.image)
     }
 }
@@ -158,15 +158,15 @@ pub fn set_element_image(
     world: &mut World,
     canvas: Entity,
     element: UiElementId,
-    image: Option<UiElementImage>,
-) -> Result<(), UiElementImageRefusal> {
-    if !world.resources().contains::<UiDynamicImageSources>() {
-        world.insert_resource(UiDynamicImageSources::new());
+    image: Option<UIElementImage>,
+) -> Result<(), UIElementImageRefusal> {
+    if !world.resources().contains::<UIDynamicImageSources>() {
+        world.insert_resource(UIDynamicImageSources::new());
     }
-    let Some(mut store) = world.remove_resource::<UiDocumentStore>() else {
-        return Err(UiHandleRefusal::ForeignInstance.into());
+    let Some(mut store) = world.remove_resource::<UIDocumentStore>() else {
+        return Err(UIHandleRefusal::ForeignInstance.into());
     };
-    let mut sources = world.remove_resource::<UiDynamicImageSources>().unwrap_or_default();
+    let mut sources = world.remove_resource::<UIDynamicImageSources>().unwrap_or_default();
     let result = set_element_image_with(world, &mut store, &mut sources, canvas, element, image);
     world.insert_resource(sources);
     world.insert_resource(store);
@@ -177,27 +177,27 @@ pub fn set_element_image(
 /// [`crate::extension::ui_extension_system`].
 pub(crate) fn set_element_image_with(
     world: &mut World,
-    store: &mut UiDocumentStore,
-    sources: &mut UiDynamicImageSources,
+    store: &mut UIDocumentStore,
+    sources: &mut UIDynamicImageSources,
     canvas: Entity,
     element: UiElementId,
-    image: Option<UiElementImage>,
-) -> Result<(), UiElementImageRefusal> {
+    image: Option<UIElementImage>,
+) -> Result<(), UIElementImageRefusal> {
     if let Some(image) = image {
         check(world, image)?;
     }
-    if !world.resources().contains::<UiElementImages>() {
-        world.insert_resource(UiElementImages::new());
+    if !world.resources().contains::<UIElementImages>() {
+        world.insert_resource(UIElementImages::new());
     }
     let resources = world.resources();
-    let mut images = resources.borrow_mut::<UiElementImages>().expect("inserted above");
+    let mut images = resources.borrow_mut::<UIElementImages>().expect("inserted above");
     let key = element_key(canvas, element);
     let Some(instance) = store.get_mut(canvas) else {
         if image.is_none() {
             clear_unmounted_image(images.shown.remove(&key), sources);
             return Ok(());
         }
-        return Err(UiHandleRefusal::ForeignInstance.into());
+        return Err(UIHandleRefusal::ForeignInstance.into());
     };
     let node = match instance.resolve(element) {
         Ok(node) => node,
@@ -215,7 +215,7 @@ pub(crate) fn set_element_image_with(
         .shown
         .get(&key)
         .map(|shown| shown.source)
-        .filter(|source| current == Some(acacia_ui_paint::UiImageSource::Dynamic(*source)));
+        .filter(|source| current == Some(acacia_ui_paint::UIImageSource::Dynamic(*source)));
     if ours.is_none()
         && let Some(stale) = images.shown.remove(&key)
     {
@@ -238,13 +238,13 @@ pub(crate) fn set_element_image_with(
         }
         (None, Some(image)) => {
             if current.is_some() {
-                return Err(UiElementImageRefusal::AlreadyAttached);
+                return Err(UIElementImageRefusal::AlreadyAttached);
             }
-            let source = UiDynamicSourceId::new(instance.target_window, element);
+            let source = UIDynamicSourceId::new(instance.target_window, element);
             if let Some(mut live) = instance.live_node_mut(node) {
                 live.set_dynamic_image(Some(source));
             }
-            sources.register(source, UiDynamicSourceFormat::Texture);
+            sources.register(source, UIDynamicSourceFormat::Texture);
             images.shown.insert(
                 key,
                 Shown {
@@ -262,40 +262,40 @@ pub(crate) fn set_element_image_with(
 
 /// Release a cleared entry's dynamic image source after its canvas or element
 /// already departed the live document store.
-fn clear_unmounted_image(shown: Option<Shown>, sources: &mut UiDynamicImageSources) {
+fn clear_unmounted_image(shown: Option<Shown>, sources: &mut UIDynamicImageSources) {
     if let Some(stale) = shown {
         sources.unregister(stale.source);
     }
 }
 
 /// Refuse `image` unless it names a live texture paint can show.
-fn check(world: &World, image: UiElementImage) -> Result<(), UiElementImageRefusal> {
+fn check(world: &World, image: UIElementImage) -> Result<(), UIElementImageRefusal> {
     match image {
-        UiElementImage::RenderTexture(bits) => {
+        UIElementImage::RenderTexture(bits) => {
             let targets = world.get_resource::<RenderTextureRegistry>();
             let target = targets
                 .as_deref()
                 .and_then(|targets| {
                     targets.get(Handle::<RenderTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 })
-                .ok_or(UiElementImageRefusal::UnknownRenderTexture)?;
+                .ok_or(UIElementImageRefusal::UnknownRenderTexture)?;
             if target.format.color_format() != IMAGE_FORMAT || target.sample_count != 1 {
-                return Err(UiElementImageRefusal::UnsupportedFormat);
+                return Err(UIElementImageRefusal::UnsupportedFormat);
             }
         }
-        UiElementImage::Texture(bits) => {
+        UIElementImage::Texture(bits) => {
             let textures = world.get_resource::<RuntimeTextureRegistry>();
             let texture = textures
                 .as_deref()
                 .and_then(|textures| {
                     textures.get(Handle::<RuntimeTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 })
-                .ok_or(UiElementImageRefusal::UnknownTexture)?;
+                .ok_or(UIElementImageRefusal::UnknownTexture)?;
             if texture.format != RuntimeTextureFormat::RGBA8Srgb {
-                return Err(UiElementImageRefusal::UnsupportedFormat);
+                return Err(UIElementImageRefusal::UnsupportedFormat);
             }
             if texture.gpu_texture.is_none() {
-                return Err(UiElementImageRefusal::NotUploaded);
+                return Err(UIElementImageRefusal::NotUploaded);
             }
         }
     }
@@ -311,14 +311,14 @@ struct Registries<'a> {
 
 impl Registries<'_> {
     /// Whether the texture `image` names is still registered.
-    fn holds(&self, image: UiElementImage) -> bool {
+    fn holds(&self, image: UIElementImage) -> bool {
         match image {
-            UiElementImage::RenderTexture(bits) => self.targets.is_some_and(|targets| {
+            UIElementImage::RenderTexture(bits) => self.targets.is_some_and(|targets| {
                 targets
                     .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                     .is_some()
             }),
-            UiElementImage::Texture(bits) => self.textures.is_some_and(|textures| {
+            UIElementImage::Texture(bits) => self.textures.is_some_and(|textures| {
                 textures
                     .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                     .is_some()
@@ -328,14 +328,14 @@ impl Registries<'_> {
 
     /// The GPU texture holding `image`'s pixels, once there is one: a render
     /// texture no camera has drawn into yet has none.
-    fn gpu_texture(&self, image: UiElementImage) -> Option<GpuTextureId> {
+    fn gpu_texture(&self, image: UIElementImage) -> Option<GpuTextureId> {
         match image {
-            UiElementImage::RenderTexture(bits) => {
+            UIElementImage::RenderTexture(bits) => {
                 self.targets?
                     .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?
                     .color_texture
             }
-            UiElementImage::Texture(bits) => {
+            UIElementImage::Texture(bits) => {
                 self.textures?
                     .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?
                     .gpu_texture
@@ -352,15 +352,15 @@ impl Registries<'_> {
 /// document says. Something else replacing the element's image takes it over.
 pub fn ui_element_image_system(world: &mut World) {
     let resources = world.resources();
-    let Some(mut images) = resources.borrow_mut::<UiElementImages>() else {
+    let Some(mut images) = resources.borrow_mut::<UIElementImages>() else {
         return;
     };
     if images.shown.is_empty() {
         return;
     }
     let (Some(mut store), Some(mut sources)) = (
-        resources.borrow_mut::<UiDocumentStore>(),
-        resources.borrow_mut::<UiDynamicImageSources>(),
+        resources.borrow_mut::<UIDocumentStore>(),
+        resources.borrow_mut::<UIDynamicImageSources>(),
     ) else {
         return;
     };
@@ -398,7 +398,7 @@ pub fn ui_element_image_system(world: &mut World) {
     let (Some(gpu), Some(gpu_textures)) = (resources.borrow::<GpuDevice>(), resources.borrow::<TextureStore>()) else {
         return;
     };
-    let UiElementImages { shown, revision } = &mut *images;
+    let UIElementImages { shown, revision } = &mut *images;
     for shown in shown.values_mut() {
         let Some(texture) = registries
             .gpu_texture(shown.image)
@@ -455,8 +455,8 @@ fn whole(texture: &Texture) -> TexelCopyTextureInfo<'_> {
 
 /// Offer paint the latest copy of every element's image. Paint binds a copy
 /// again only when its revision is new.
-pub fn ui_element_image_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    let Some(images) = world.resources().borrow::<UiElementImages>() else {
+pub fn ui_element_image_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
+    let Some(images) = world.resources().borrow::<UIElementImages>() else {
         return;
     };
     for shown in images.shown.values() {
@@ -466,11 +466,11 @@ pub fn ui_element_image_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         let Some(frame) = consumer.latest() else {
             continue;
         };
-        let offered = UiDynamicFrame {
+        let offered = UIDynamicFrame {
             width: frame.width,
             height: frame.height,
             revision: shown.revision,
-            payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
+            payload: UIDynamicFramePayload::Texture(UIDynamicTextureFrame {
                 frame: &frame,
                 consumer,
             }),

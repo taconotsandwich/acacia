@@ -44,11 +44,11 @@ fn retained_locator_queues_in_order_and_keeps_the_authored_call_site() {
     locator.expect_checked(true);
     let commands = context.drain_commands();
     assert_eq!(commands.len(), 3);
-    let TestCommand::Ui { target, action, source } = &commands[1] else {
+    let TestCommand::UI { target, action, source } = &commands[1] else {
         panic!("expected UI command");
     };
-    assert_eq!(target, &UiTestTarget::fixture("Hud", "choice"));
-    assert_eq!(*action, UiTestAction::Click);
+    assert_eq!(target, &UITestTarget::fixture("Hud", "choice"));
+    assert_eq!(*action, UITestAction::Click);
     assert_eq!(source.as_ref().unwrap().line, line);
     assert_eq!(source.as_ref().unwrap().file, file!());
     let wire = serde_json::to_value(&commands[0]).unwrap();

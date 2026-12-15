@@ -15,11 +15,11 @@
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiElementId, UiSelectionMode};
 
 use super::element_of;
-use crate::MountedUiInstance;
-use crate::mounted::{MountedSelection, UiSelectionKey};
+use crate::MountedUIInstance;
+use crate::mounted::{MountedSelection, UISelectionKey};
 
 /// How many records the element at `node` may have selected.
-fn selection_mode(state: &MountedUiInstance, node: u32) -> UiSelectionMode {
+fn selection_mode(state: &MountedUIInstance, node: u32) -> UiSelectionMode {
     UiSelectionMode::for_element(
         &state.view().node(node).tag,
         state.value_at(node, SELECTION_MODE_ATTRIBUTE),
@@ -29,7 +29,7 @@ fn selection_mode(state: &MountedUiInstance, node: u32) -> UiSelectionMode {
 
 /// The node `element` names, when it selects in `mode`.
 fn element_selecting(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
     mode: UiSelectionMode,
     refusal: UiCommandError,
@@ -43,7 +43,7 @@ fn element_selecting(
 
 /// The position of the record a single-selection element has selected.
 pub fn presentation_selected_index(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
 ) -> Result<Option<i64>, UiCommandError> {
     let node = element_selecting(state, element, UiSelectionMode::Single, UiCommandError::WrongValueKind)?;
@@ -52,7 +52,7 @@ pub fn presentation_selected_index(
 
 /// Select the record at `index`, or nothing, reporting whether it changed.
 pub fn set_presentation_selected_index(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
     index: Option<i64>,
 ) -> Result<bool, UiCommandError> {
@@ -72,24 +72,24 @@ pub fn set_presentation_selected_index(
         keys: Vec::new(),
     };
     let selection = state.normalized_selection(node, selection)?;
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     Ok(live.set_selection(selection))
 }
 
 /// The key of the record a single-selection element has selected.
 pub fn presentation_selected_key(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
-) -> Result<Option<UiSelectionKey>, UiCommandError> {
+) -> Result<Option<UISelectionKey>, UiCommandError> {
     let node = element_selecting(state, element, UiSelectionMode::Single, UiCommandError::WrongValueKind)?;
     Ok(state.selection_at(node).keys.first().cloned())
 }
 
 /// Select the record `key` names, or nothing, reporting whether it changed.
 pub fn set_presentation_selected_key(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
-    key: Option<UiSelectionKey>,
+    key: Option<UISelectionKey>,
 ) -> Result<bool, UiCommandError> {
     let node = element_selecting(
         state,
@@ -102,16 +102,16 @@ pub fn set_presentation_selected_key(
         keys: key.into_iter().collect(),
     };
     let selection = state.normalized_selection(node, selection)?;
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     Ok(live.set_selection(selection))
 }
 
 /// The keys of the records a multiple-selection element has selected, in the
 /// order they were written.
 pub fn presentation_selected_keys(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
-) -> Result<Vec<UiSelectionKey>, UiCommandError> {
+) -> Result<Vec<UISelectionKey>, UiCommandError> {
     let node = element_selecting(
         state,
         element,
@@ -123,9 +123,9 @@ pub fn presentation_selected_keys(
 
 /// Select exactly the records `keys` names, reporting whether it changed.
 pub fn set_presentation_selected_keys(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
-    keys: &[UiSelectionKey],
+    keys: &[UISelectionKey],
 ) -> Result<bool, UiCommandError> {
     let node = element_selecting(
         state,
@@ -147,6 +147,6 @@ pub fn set_presentation_selected_keys(
         keys: keys.to_vec(),
     };
     let selection = state.normalized_selection(node, selection)?;
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     Ok(live.set_selection(selection))
 }

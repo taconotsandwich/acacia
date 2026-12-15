@@ -1,7 +1,7 @@
 # acacia-ui-compiler
 
 The UI document compiler: parses authored markup, checks it against
-the assembled authoring manifest and produces the `CompiledUiDocument`
+the assembled authoring manifest and produces the `CompiledUIDocument`
 a runtime mounts.
 
 Package: `acacia-ui`. Zone: runtime.
@@ -15,7 +15,7 @@ Package: `acacia-ui`. Zone: runtime.
   document (`load_ui_source`, `resolve_ui_source`).
 - Compiles elements, identities, bindings, components, slots, item
   templates, tables, select popups and inline CSS into compiled parts,
-  and reports every problem as `UiCompileErrors`. Authored event
+  and reports every problem as `UICompileErrors`. Authored event
   attributes compile to listener and stop masks for capture and bubbling.
 - Describes a document for the editor (`describe_ui_document`): its
   elements, attributes, bindings, components and packages.
@@ -33,18 +33,18 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/compile/template.rs`, `src/compile/table.rs` | item templates and tables |
 | `src/compile/select.rs`, `src/compile/panels.rs` | select option and optgroup popups and a select's leading `button`, `acacia-tabs` and `acacia-split-view` checks |
 | `src/compile/styles.rs` | inline `<style>` and stylesheet links in tree order, `style` attributes |
-| `src/descriptor.rs` | `UiDocumentDescription`, `UiAttributeRole`, `UiBindingTargetDescription` |
-| `src/diagnostic.rs` | `UiCompileError`, `UiCompileErrorKind`, `UiCompileErrors` |
+| `src/descriptor.rs` | `UIDocumentDescription`, `UIAttributeRole`, `UIBindingTargetDescription` |
+| `src/diagnostic.rs` | `UICompileError`, `UICompileErrorKind`, `UICompileErrors` |
 | `src/manifest.rs` | `assemble_authoring_manifest`, `AUTHORING_MANIFEST_PATH` |
 | `authoring/manifest.txt` | the committed engine authoring surface |
 
 ## Key types
 
-- `UiSourceDocument` / `UiSourceElement`: what the markup says.
-- `UiCompileErrors`: every rejection, each with its source location.
-- `UiDocumentDescription`: the compiler's answer to what a document
+- `UISourceDocument` / `UISourceElement`: what the markup says.
+- `UICompileErrors`: every rejection, each with its source location.
+- `UIDocumentDescription`: the compiler's answer to what a document
   offers an author.
-- `CompiledUiDocument`, re-exported from `acacia-ui-core` so a caller
+- `CompiledUIDocument`, re-exported from `acacia-ui-core` so a caller
   of the compiler alone can name its result.
 
 ## Flow

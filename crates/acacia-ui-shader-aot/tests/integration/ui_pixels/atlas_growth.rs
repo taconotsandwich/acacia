@@ -4,15 +4,15 @@ use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
-use acacia_ui_paint::UiDrawList;
+use acacia_ui_paint::UIDrawList;
 use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui::UiPlugin,
-    acacia_ui_mount::{TextRenderer, UiDocumentStore},
+    acacia_ui::UIPlugin,
+    acacia_ui_mount::{TextRenderer, UIDocumentStore},
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -21,7 +21,7 @@ use {
 fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
     render_configured(
         gpu,
-        UiDrawList::new(),
+        UIDrawList::new(),
         TextureFormat::Rgba8Unorm,
         CanvasMode::World {
             projection: glam::Mat4::IDENTITY,
@@ -31,7 +31,7 @@ fn draw(gpu: &GpuDevice, growth_frames: usize) -> Vec<u8> {
         |world| {
             let mut app = acacia_app::App::new();
             app.world = std::mem::replace(world, World::new());
-            UiPlugin.build(&mut app);
+            UIPlugin.build(&mut app);
             app.world.insert_resource(WindowState {
                 width: SIZE,
                 height: SIZE,
@@ -57,7 +57,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             let state = build_canvas_state_from_doc(
                 &compiled,
                 None,
-                UiCanvasBuildConfig {
+                UICanvasBuildConfig {
                     mode: RenderMode::WorldSpace,
                     scale_mode: CanvasScaleMode::ConstantPixelSize,
                     target_window: PRIMARY_WINDOW_ID,
@@ -75,7 +75,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     clock: acacia_core::ClockId::GAME,
                 },
             );
-            app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+            app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
             let label = app.world.spawn();
             app.world.add_component(label, WorldTransform2D::identity());
             app.world.add_component(
@@ -97,7 +97,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             ui_paint_system(&mut app.world);
             assert_eq!(
                 app.world
-                    .resource::<UiDrawList>()
+                    .resource::<UIDrawList>()
                     .text_instances
                     .iter()
                     .filter(|glyph| glyph.color[0] > 0.5)

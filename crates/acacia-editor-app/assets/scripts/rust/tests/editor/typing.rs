@@ -85,7 +85,7 @@ fn typed_in(id: &str, first: &[Vec<Report>], rest: &[Vec<Report>]) -> String {
 }
 
 fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
@@ -136,7 +136,7 @@ fn escape_in_a_new_project_field_closes_the_dialog() {
         let before = text(&app, entity, id);
         assert!(before.contains("abc"), "{id}: {before}");
         let field = {
-            let store = app.world.resource::<UiDocumentStore>();
+            let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
             document.resolve(document.element_handle(id).unwrap()).ok()
         };
@@ -152,7 +152,7 @@ fn escape_in_a_new_project_field_closes_the_dialog() {
             "{id}: Escape closes the New Project dialog"
         );
         {
-            let store = app.world.resource::<UiDocumentStore>();
+            let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
             let dialog = document
                 .resolve(document.element_handle("new-project-dialog").unwrap())

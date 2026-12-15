@@ -45,17 +45,17 @@ fn script_tree_parent_records_and_expansion_use_the_canonical_command_arena() {
     assert!(
         matches!(served(&world, read), UiCommandResultValueData::Boolean(value) if value.get())
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let records = state
         .collection_records(UiCollectionId::from_name("rows"))
         .unwrap();
     assert_eq!(
         records[1].parent,
-        Some(acacia_ui_mount::UiSelectionKey::Text("parent".into()))
+        Some(acacia_ui_mount::UISelectionKey::Text("parent".into()))
     );
     let child = state
-        .collection_item_handle(list, &acacia_ui_mount::UiSelectionKey::Text("child".into()), "label")
+        .collection_item_handle(list, &acacia_ui_mount::UISelectionKey::Text("child".into()), "label")
         .unwrap();
     assert_eq!(state.read_text(child), Ok(Some("Child".into())));
 }

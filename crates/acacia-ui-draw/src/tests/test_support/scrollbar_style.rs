@@ -26,7 +26,7 @@ pub const STYLED_HOVER_TRACK: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 /// radius of its corners.
 pub fn painted_in(world: &World, fill: [f32; 4]) -> Vec<([f32; 4], f32)> {
     world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .rect_instances
         .iter()
         .filter(|rect| rect.color == fill)

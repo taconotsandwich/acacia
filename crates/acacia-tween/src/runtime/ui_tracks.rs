@@ -29,11 +29,11 @@ pub(crate) fn element_from_key((slot, generation): ElementKey) -> UiElementId {
     UiElementId::new(slot, generation)
 }
 
-pub(crate) static UI_MOTION_HOST: TweenUiMotionHost = TweenUiMotionHost;
+pub(crate) static UI_MOTION_HOST: TweenUIMotionHost = TweenUIMotionHost;
 
-pub(crate) struct TweenUiMotionHost;
+pub(crate) struct TweenUIMotionHost;
 
-impl UiMotionHost for TweenUiMotionHost {
+impl UiMotionHost for TweenUIMotionHost {
     fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UiElementId>) {
         out.clear();
         if let Some(runtime) = world.get_resource::<TweenRuntime>()
@@ -119,7 +119,7 @@ impl UiMotionHost for TweenUiMotionHost {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct UiAnimationTrack {
+pub(crate) struct UIAnimationTrack {
     pub(crate) name: String,
     pub(crate) tracks: Arc<[UiPropertyTrackCurve]>,
     pub(crate) duration_secs: f32,
@@ -139,7 +139,7 @@ pub(crate) struct UiAnimationTrack {
     pub(crate) costs_this_tick: bool,
 }
 
-impl UiAnimationTrack {
+impl UIAnimationTrack {
     pub(crate) fn progress_at(&self, elapsed_secs: f32) -> Option<f32> {
         let local_secs = elapsed_secs - self.delay_secs;
         if local_secs < 0.0 {
@@ -235,7 +235,7 @@ impl UiAnimationTrack {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct UiTransitionTrack {
+pub(crate) struct UITransitionTrack {
     pub(crate) target: UiAnimTarget,
     pub(crate) event_property: UiPropertyId,
     pub(crate) start: Value,
@@ -249,7 +249,7 @@ pub(crate) struct UiTransitionTrack {
     pub(crate) begun: bool,
 }
 
-impl UiTransitionTrack {
+impl UITransitionTrack {
     pub(crate) fn local_elapsed(&self) -> f32 {
         self.elapsed_since_mount - self.delay_secs
     }
@@ -294,8 +294,8 @@ impl UiTransitionTrack {
 #[derive(Default)]
 pub(crate) struct CanvasTracks {
     pub(crate) clock: TweenClock,
-    pub(crate) animations: HashMap<ElementKey, Vec<UiAnimationTrack>>,
-    pub(crate) transitions: HashMap<ElementKey, Vec<UiTransitionTrack>>,
+    pub(crate) animations: HashMap<ElementKey, Vec<UIAnimationTrack>>,
+    pub(crate) transitions: HashMap<ElementKey, Vec<UITransitionTrack>>,
     pub(crate) pending_finalize: Vec<UiElementId>,
     pub(crate) needs_flush_elements: Vec<UiElementId>,
 }
@@ -311,7 +311,7 @@ struct ElementPropState {
 }
 
 #[derive(Default)]
-pub(crate) struct UiTrackBank {
+pub(crate) struct UITrackBank {
     pub(crate) canvases: HashMap<Entity, CanvasTracks>,
     canvases_scratch: Vec<Entity>,
     elements_scratch: Vec<UiElementId>,
@@ -322,7 +322,7 @@ pub(crate) struct UiTrackBank {
     event_scratch: Vec<(UiElementId, UiEventKey)>,
 }
 
-impl UiTrackBank {
+impl UITrackBank {
     pub(crate) fn is_empty(&self) -> bool {
         self.canvases.is_empty()
     }
@@ -359,7 +359,7 @@ impl UiTrackBank {
         let Some(tracks) = self.canvases.get(&canvas) else {
             return false;
         };
-        !tracks.transitions.is_empty() || tracks.animations.values().flatten().any(UiAnimationTrack::moving)
+        !tracks.transitions.is_empty() || tracks.animations.values().flatten().any(UIAnimationTrack::moving)
     }
 
     pub(crate) fn append_custom_clocks(&self, out: &mut smallvec::SmallVec<[ClockId; 4]>) {

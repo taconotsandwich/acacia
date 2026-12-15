@@ -1,7 +1,7 @@
 use acacia_core::Rect;
 use acacia_ui_api::UiFillRule;
 use acacia_ui_layout::LayoutTree;
-use acacia_ui_paint::UiPathVertex;
+use acacia_ui_paint::UIPathVertex;
 use acacia_ui_style::{StrokeLinecap, StrokeLinejoin};
 use lyon_tessellation::{
     BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions, StrokeTessellator,
@@ -22,7 +22,7 @@ enum ViewBoxMapping {
     Empty,
 }
 
-pub(super) fn bounds(vertices: &[UiPathVertex]) -> Option<[f32; 4]> {
+pub(super) fn bounds(vertices: &[UIPathVertex]) -> Option<[f32; 4]> {
     let first = vertices.first()?.position;
     let (mut min, mut max) = (first, first);
     for vertex in vertices {
@@ -159,7 +159,7 @@ pub(super) fn stroke_path(
     width: f32,
     origin: [f32; 2],
     color: [f32; 4],
-) -> Result<Vec<UiPathVertex>, String> {
+) -> Result<Vec<UIPathVertex>, String> {
     if !width.is_finite() || width < 0.0 {
         return Err("stroke-width must be finite and nonnegative".into());
     }
@@ -177,7 +177,7 @@ fn stroke_parsed_path(
     join: StrokeLinejoin,
     origin: [f32; 2],
     color: [f32; 4],
-) -> Result<Vec<UiPathVertex>, String> {
+) -> Result<Vec<UIPathVertex>, String> {
     if !width.is_finite() || width < 0.0 {
         return Err("stroke-width must be finite and nonnegative".into());
     }
@@ -209,7 +209,7 @@ fn stroke_parsed_path(
         }
         return Ok(corners
             .into_iter()
-            .map(|[position, center]| UiPathVertex {
+            .map(|[position, center]| UIPathVertex {
                 position: [position.x + origin[0], position.y + origin[1]],
                 center: [center.x + origin[0], center.y + origin[1]],
                 color,
@@ -247,7 +247,7 @@ fn stroke_parsed_path(
         .map(|index| {
             let p = mesh.vertices[*index as usize];
             let pos = [p.x + origin[0], p.y + origin[1]];
-            UiPathVertex {
+            UIPathVertex {
                 position: pos,
                 center: pos,
                 color,
@@ -277,7 +277,7 @@ pub(super) fn fill_path(
     rule: UiFillRule,
     origin: [f32; 2],
     color: [f32; 4],
-) -> Result<Vec<UiPathVertex>, String> {
+) -> Result<Vec<UIPathVertex>, String> {
     if color[3] <= 0.0 || data.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -290,7 +290,7 @@ pub(super) fn fill_contours(
     rule: UiFillRule,
     origin: [f32; 2],
     color: [f32; 4],
-) -> Result<Vec<UiPathVertex>, String> {
+) -> Result<Vec<UIPathVertex>, String> {
     // The inside and its fringe share the flattened outline, so they meet
     // along the same edges and neither leaves a crack for the other.
     let mut outline = Path::builder();
@@ -313,7 +313,7 @@ pub(super) fn fill_contours(
             &mut BuffersBuilder::new(&mut mesh, |vertex: FillVertex<'_>| vertex.position()),
         )
         .map_err(|error| error.to_string())?;
-    let vertex = |position: Point, center: Point, radius: f32| UiPathVertex {
+    let vertex = |position: Point, center: Point, radius: f32| UIPathVertex {
         position: [position.x + origin[0], position.y + origin[1]],
         center: [center.x + origin[0], center.y + origin[1]],
         color,
@@ -322,7 +322,7 @@ pub(super) fn fill_contours(
     };
     // A vertex on its own center with a positive radius is covered wherever
     // it is interpolated: the inside is solid up to its edge.
-    let mut vertices: Vec<UiPathVertex> = mesh
+    let mut vertices: Vec<UIPathVertex> = mesh
         .indices
         .iter()
         .map(|index| {

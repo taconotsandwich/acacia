@@ -1,35 +1,35 @@
-use acacia_ui_mount::{UiExtensionElement, UiExtensionElements};
-use acacia_ui_paint::{UiDynamicSourceFormat, UiImagePlacement};
+use acacia_ui_mount::{UIExtensionElement, UIExtensionElements};
+use acacia_ui_paint::{UIDynamicSourceFormat, UIImagePlacement};
 
-use super::VideoUiScratch;
+use super::VideoUIScratch;
 use crate::decode::FramePayload;
 use crate::instance::{VideoState, VideoSurfaceId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Showing {
-    Picture(UiDynamicSourceFormat),
+    Picture(UIDynamicSourceFormat),
     Nothing,
     Failed,
 }
 
-pub(super) fn dynamic_format(payload: &FramePayload) -> UiDynamicSourceFormat {
+pub(super) fn dynamic_format(payload: &FramePayload) -> UIDynamicSourceFormat {
     match payload {
-        FramePayload::Yuv420Planar(_) => UiDynamicSourceFormat::Yuv420Planar,
-        FramePayload::GpuNv12(_) => UiDynamicSourceFormat::Nv12,
+        FramePayload::Yuv420Planar(_) => UIDynamicSourceFormat::Yuv420Planar,
+        FramePayload::GpuNv12(_) => UIDynamicSourceFormat::Nv12,
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DynamicSourceAction {
-    Reuse(acacia_ui_paint::UiDynamicSourceId),
+    Reuse(acacia_ui_paint::UIDynamicSourceId),
     Reattach,
     Attach,
 }
 
 pub(super) fn dynamic_source_action(
-    existing: Option<acacia_ui_paint::UiDynamicSourceId>,
-    attached_format: Option<UiDynamicSourceFormat>,
-    format: UiDynamicSourceFormat,
+    existing: Option<acacia_ui_paint::UIDynamicSourceId>,
+    attached_format: Option<UIDynamicSourceFormat>,
+    format: UIDynamicSourceFormat,
 ) -> DynamicSourceAction {
     match existing {
         Some(source) if attached_format == Some(format) => DynamicSourceAction::Reuse(source),
@@ -39,13 +39,13 @@ pub(super) fn dynamic_source_action(
 }
 
 pub(super) fn show(
-    elements: &mut UiExtensionElements<'_>,
-    element: UiExtensionElement,
+    elements: &mut UIExtensionElements<'_>,
+    element: UIExtensionElement,
     id: &VideoSurfaceId,
     showing: Showing,
     visible: bool,
     state: &VideoState,
-    scratch: &mut VideoUiScratch,
+    scratch: &mut VideoUIScratch,
 ) {
     let outcome = if let (Showing::Picture(format), true) = (showing, visible) {
         let attached = elements.dynamic_image(element).and_then(|existing| {
@@ -61,7 +61,7 @@ pub(super) fn show(
         attached.and_then(|source| {
             // Media combines fit, crop and display geometry in the sample
             // transform. Paint keeps this quad's authored UVs.
-            elements.set_image_placement(element, Some(UiImagePlacement::Authored))?;
+            elements.set_image_placement(element, Some(UIImagePlacement::Authored))?;
             scratch.attached_formats.insert(id.clone(), format);
             scratch.showing_picture.insert(id.clone(), source);
             Ok(())

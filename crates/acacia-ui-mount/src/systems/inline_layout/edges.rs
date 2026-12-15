@@ -4,7 +4,7 @@ use acacia_ui_style::{
     BoxDecorationBreak, ComputedStyle, Direction, Display, Overflow, Position, PseudoElement, VerticalAlign,
 };
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
 use super::geometry::{resolve_dimension, resolve_length, resolve_margin};
@@ -102,7 +102,7 @@ pub(super) fn owner_edges(style: &ComputedStyle, basis: f32) -> OwnerEdgeInsets 
     }
 }
 
-pub(super) fn item_style(state: &MountedUiInstance, node: u32, pseudo: Option<PseudoElement>) -> &ComputedStyle {
+pub(super) fn item_style(state: &MountedUIInstance, node: u32, pseudo: Option<PseudoElement>) -> &ComputedStyle {
     if let Some(slot) = pseudo
         && let Some(style) = state.inline_layout.inline_pseudos.get(&(node, slot))
     {
@@ -112,7 +112,7 @@ pub(super) fn item_style(state: &MountedUiInstance, node: u32, pseudo: Option<Ps
 }
 
 pub(super) fn parent_style<'a>(
-    state: &'a MountedUiInstance,
+    state: &'a MountedUIInstance,
     root: u32,
     owners: &[u32],
     node: u32,
@@ -133,7 +133,7 @@ pub(super) fn parent_style<'a>(
 /// first: the elements that form a box, then, for generated content, the
 /// `pseudo` box of `node` that holds it.
 pub(super) fn effective_owners(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     node: u32,
     owners: &[u32],
@@ -159,7 +159,7 @@ pub(super) fn effective_owners(
 }
 
 /// The computed style of the inline box `key`.
-pub(super) fn box_style(state: &MountedUiInstance, key: BoxKey) -> &ComputedStyle {
+pub(super) fn box_style(state: &MountedUIInstance, key: BoxKey) -> &ComputedStyle {
     match key {
         BoxKey::Element(node) => state.style(node),
         BoxKey::Generated { owner, slot } => item_style(state, owner, Some(slot)),
@@ -193,7 +193,7 @@ pub(super) fn atomic_baseline(laid_out: &acacia_ui_layout::AtomicLayout) -> Opti
 }
 
 pub(super) fn box_metrics(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     node: u32,
     size: [f32; 2],
     baseline: Option<f32>,
@@ -249,7 +249,7 @@ impl FontBox {
 
 /// The [`FontBox`] of a box styled `style`, with its text drawn `scale`
 /// times its computed size.
-pub(super) fn font_box(state: &MountedUiInstance, style: &ComputedStyle, scale: f32) -> FontBox {
+pub(super) fn font_box(state: &MountedUIInstance, style: &ComputedStyle, scale: f32) -> FontBox {
     use acacia_ui_style::units::FontMetrics;
 
     let metrics = state
@@ -294,7 +294,7 @@ pub(super) fn baseline_relative_top(
 /// §10.8.1); a box aligned to the line box instead ends the chain, and its
 /// `top` or `bottom` is returned.
 pub(super) fn chain_baseline_shift(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     owners: &[u32],
     pseudo: Option<(u32, PseudoElement)>,
@@ -333,7 +333,7 @@ fn relative_offset(style: &ComputedStyle, direction: Direction, basis_w: f32, ba
 
 /// Visual offset from `position: relative` along `node`'s ancestor chain inside `root`.
 pub(super) fn chain_relative_offset(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     node: u32,
     basis_w: f32,

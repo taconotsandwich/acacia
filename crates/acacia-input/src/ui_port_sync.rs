@@ -33,7 +33,7 @@ use self::key_steps::{
     CHORD_MODIFIERS, FrameArbitration, binding_mentions_path, composition_from_feed, vector2_to_direction,
 };
 use self::key_steps::{build_key_steps_common, modifiers_from_feed};
-use crate::gesture::SharedUiGesturePort;
+use crate::gesture::SharedUIGesturePort;
 use crate::plugin::InputResource;
 
 #[cfg(not(feature = "action-maps"))]
@@ -50,8 +50,8 @@ pub(crate) struct FallbackCursorEntry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FallbackCursorRole {
     ScriptCursor,
-    UiPointer,
-    UiModal,
+    UIPointer,
+    UIModal,
 }
 
 /// Converts a UI cursor icon enum into `acacia-input-core`'s [`CursorIcon`].
@@ -162,7 +162,7 @@ fn wheel_from_feed(wheel: &acacia_input_core::window_feed::FeedWheel, scale: f32
 
 #[cfg(feature = "action-maps")]
 #[derive(Clone, Copy, Debug, Default)]
-struct ExtraUiActions {
+struct ExtraUIActions {
     navigation: Option<UiFocusDirection>,
     submit: bool,
     submit_from_keyboard: bool,
@@ -226,11 +226,11 @@ impl InputResource {
                 .iter()
                 .filter_map(|ctx| match &ctx.system_role {
                     Some(
-                        role @ (SystemContextRole::UiPointer { window }
-                        | SystemContextRole::UiFocus { window }
-                        | SystemContextRole::UiTextInput { window }
-                        | SystemContextRole::UiModal { window }
-                        | SystemContextRole::UiScreen { window, .. }),
+                        role @ (SystemContextRole::UIPointer { window }
+                        | SystemContextRole::UIFocus { window }
+                        | SystemContextRole::UITextInput { window }
+                        | SystemContextRole::UIModal { window }
+                        | SystemContextRole::UIScreen { window, .. }),
                     ) if !active_windows.contains(window) => Some(role.clone()),
                     _ => None,
                 })
@@ -247,7 +247,7 @@ impl InputResource {
                     .context_stack
                     .iter()
                     .filter_map(|ctx| match &ctx.system_role {
-                        Some(role @ SystemContextRole::UiScreen { window: w, screen_id })
+                        Some(role @ SystemContextRole::UIScreen { window: w, screen_id })
                             if *w == window && !report.screens.iter().any(|s| s.screen_id == *screen_id) =>
                         {
                             Some(role.clone())
@@ -280,7 +280,7 @@ impl InputResource {
                         screen.name.clone()
                     };
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiScreen {
+                        SystemContextRole::UIScreen {
                             window,
                             screen_id: screen.screen_id,
                         },
@@ -306,7 +306,7 @@ impl InputResource {
                         .any(|s| s.modal && !s.map.is_empty() && s.map != "UI");
                 if effective_modal {
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiModal { window },
+                        SystemContextRole::UIModal { window },
                         InputContextDescriptor {
                             name: format!("ui.modal.{window}"),
                             priority: 300,
@@ -325,13 +325,13 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiModal { window });
+                        .remove_system(&SystemContextRole::UIModal { window });
                 }
 
                 if report.text_input_claimed {
                     any_ui_text_input = true;
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiTextInput { window },
+                        SystemContextRole::UITextInput { window },
                         InputContextDescriptor {
                             name: format!("ui.text_input.{window}"),
                             priority: 200,
@@ -349,12 +349,12 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiTextInput { window });
+                        .remove_system(&SystemContextRole::UITextInput { window });
                 }
 
                 if report.focused || report.claims_all_keys || !report.claimed_keys.is_empty() {
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiFocus { window },
+                        SystemContextRole::UIFocus { window },
                         InputContextDescriptor {
                             name: format!("ui.focus.{window}"),
                             priority: 100,
@@ -373,14 +373,14 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiFocus { window });
+                        .remove_system(&SystemContextRole::UIFocus { window });
                 }
 
                 if report.owns_pointer {
                     let priority = if report.modal_active { 310 } else { 250 };
                     let cursor = report.cursor_request.as_ref().map(cursor_request_from_ui);
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiPointer { window },
+                        SystemContextRole::UIPointer { window },
                         InputContextDescriptor {
                             name: format!("ui.pointer.{window}"),
                             priority,
@@ -398,7 +398,7 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiPointer { window });
+                        .remove_system(&SystemContextRole::UIPointer { window });
                 }
             }
             let _ = any_ui_text_input;
@@ -411,11 +411,11 @@ impl InputResource {
             });
             for report in reports {
                 let window = report.window;
-                self.upsert_fallback_cursor(FallbackCursorRole::UiModal, 300, window, report.modal_active, None);
+                self.upsert_fallback_cursor(FallbackCursorRole::UIModal, 300, window, report.modal_active, None);
                 let pointer_priority = if report.modal_active { 310 } else { 250 };
                 let cursor = report.cursor_request.as_ref().map(cursor_request_from_ui);
                 self.upsert_fallback_cursor(
-                    FallbackCursorRole::UiPointer,
+                    FallbackCursorRole::UIPointer,
                     pointer_priority,
                     window,
                     report.owns_pointer,
@@ -481,7 +481,7 @@ impl InputResource {
     pub fn sync_ui_port(&mut self, feed: Option<&WindowFramesFeed>, port: &mut UiInputPort) {
         self.enable_ui_actions();
         if !port.backend_installed {
-            port.set_gesture_port(Box::new(SharedUiGesturePort::new(Arc::clone(&self.gestures))));
+            port.set_gesture_port(Box::new(SharedUIGesturePort::new(Arc::clone(&self.gestures))));
         }
         port.flush_forgotten_nodes();
         port.frames.clear();
@@ -697,8 +697,8 @@ impl InputResource {
     }
 
     #[cfg(feature = "action-maps")]
-    fn read_ui_intent_actions(&mut self) -> ExtraUiActions {
-        let mut out = ExtraUiActions::default();
+    fn read_ui_intent_actions(&mut self) -> ExtraUIActions {
+        let mut out = ExtraUIActions::default();
         let nav_id = self.action_maps.action_id(crate::ui_actions::UI_NAVIGATE_KEY);
         let submit_id = self.action_maps.action_id(crate::ui_actions::UI_SUBMIT_KEY);
         let cancel_id = self.action_maps.action_id(crate::ui_actions::UI_CANCEL_KEY);
@@ -762,7 +762,7 @@ impl InputResource {
     }
 
     #[cfg(feature = "action-maps")]
-    fn merge_extra_ui_actions(&self, win: &WindowFeedFrame, steps: &mut Vec<UiInputKeyStep>, extra: ExtraUiActions) {
+    fn merge_extra_ui_actions(&self, win: &WindowFeedFrame, steps: &mut Vec<UiInputKeyStep>, extra: ExtraUIActions) {
         let has_kb_presses = win.key_presses.iter().any(|p| {
             p.control_path
                 .strip_prefix("Keyboard/")

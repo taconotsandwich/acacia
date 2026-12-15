@@ -189,7 +189,7 @@ impl CustomEditor {
     }
 }
 
-pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UiCollectionRow> {
+pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UICollectionRow> {
     let custom = view.custom_entry(view.profile_index).is_some();
     [
         ("add", "Add custom size...", true),
@@ -198,7 +198,7 @@ pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UiColl
     ]
     .into_iter()
     .map(|(key, label, enabled)| {
-        acacia_ui_script::UiCollectionRow::new(key)
+        acacia_ui_script::UICollectionRow::new(key)
             .text("label", label)
             .text("state", "")
             .flag("enabled", enabled)

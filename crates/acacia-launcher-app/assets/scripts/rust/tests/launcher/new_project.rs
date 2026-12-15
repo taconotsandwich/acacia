@@ -15,7 +15,7 @@ fn the_new_project_sheet_opens_and_closes() {
     assert!(fixture.shows(dialog));
     assert!(fixture.state().controller.wizard().open);
     let sheet = {
-        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let store = fixture.app.world.resource::<UIDocumentStore>();
         let document = store.get(fixture.canvas).unwrap();
         acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, dialog).unwrap()
     };
@@ -44,7 +44,7 @@ fn the_open_sheet_and_its_draft_survive_a_document_reload() {
     fixture.text("project-name", "draft");
     fixture.reload_document();
     assert!(fixture.shows(fixture.element("new-project-sheet")));
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let name = acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element("project-name"))
         .unwrap();
     assert_eq!(name, "draft");

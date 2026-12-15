@@ -23,17 +23,17 @@ struct Exchanged {
 impl acacia_ecs::Resource for Exchanged {}
 
 /// Offers the exchange's latest frame every frame, as a viewport would.
-fn texture_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+fn texture_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
     let exchanged = world.resource::<Exchanged>();
     let Some(frame) = exchanged.consumer.latest() else {
         return;
     };
-    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
-        let offered = UiDynamicFrame {
+    for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
+        let offered = UIDynamicFrame {
             width: frame.width,
             height: frame.height,
             revision: frame.generation,
-            payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
+            payload: UIDynamicFramePayload::Texture(UIDynamicTextureFrame {
                 frame: &frame,
                 consumer: &exchanged.consumer,
             }),
@@ -44,15 +44,15 @@ fn texture_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
     }
 }
 
-fn pixels_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+fn pixels_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
+    for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
         sink.submit(
             source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 1,
-                payload: UiDynamicFramePayload::Rgba8(&FRAME),
+                payload: UIDynamicFramePayload::Rgba8(&FRAME),
             },
         )
         .unwrap();
@@ -102,28 +102,28 @@ fn produce(gpu: &GpuDevice, producer: &mut acacia_gpu::TextureProducer, pixels: 
 /// `format` and fed by `pump`.
 fn world_with(
     gpu: &GpuDevice,
-    format: UiDynamicSourceFormat,
-    pump: UiDynamicFramePump,
+    format: UIDynamicSourceFormat,
+    pump: UIDynamicFramePump,
     configure: impl FnOnce(&mut World),
-) -> (World, Box<dyn RenderFeature>, UiDynamicSourceId) {
+) -> (World, Box<dyn RenderFeature>, UIDynamicSourceId) {
     let mut authored = gallery::authored("", "", true, SIZE);
-    let list = authored.remove_resource::<UiDrawList>().unwrap();
-    let entries = authored.remove_resource::<UiOverlayDrawList>().unwrap();
+    let list = authored.remove_resource::<UIDrawList>().unwrap();
+    let entries = authored.remove_resource::<UIOverlayDrawList>().unwrap();
     let source = list
         .batches
         .iter()
         .find_map(|batch| match batch.image_source {
-            Some(UiImageSource::Dynamic(source)) => Some(source),
+            Some(UIImageSource::Dynamic(source)) => Some(source),
             _ => None,
         })
         .expect("the authored image is a dynamic source");
     let (world, feature) = configured_world(gpu, list, OUTPUT, CanvasMode::Overlay, |world| {
         world.insert_resource(entries);
         world.insert_resource(acacia_loader::AssetServer::new());
-        let mut sources = UiDynamicImageSources::new();
+        let mut sources = UIDynamicImageSources::new();
         sources.register(source, format);
         world.insert_resource(sources);
-        let mut pumps = UiDynamicFramePumps::new();
+        let mut pumps = UIDynamicFramePumps::new();
         pumps.register(pump);
         world.insert_resource(pumps);
         configure(world);
@@ -135,10 +135,10 @@ fn draw(gpu: &GpuDevice, world: &World, feature: &dyn RenderFeature) -> Vec<u8> 
     render_prepared(gpu, world, feature, OUTPUT, CanvasMode::Overlay, [SIZE; 2])
 }
 
-fn bind_group(world: &World, source: UiDynamicSourceId) -> acacia_gpu::api::BindGroup {
+fn bind_group(world: &World, source: UIDynamicSourceId) -> acacia_gpu::api::BindGroup {
     world
-        .resource::<UiGpuBuffers>()
-        .image_bind_group(&UiImageSource::Dynamic(source), UiImageSampler::Pixelated)
+        .resource::<UIGpuBuffers>()
+        .image_bind_group(&UIImageSource::Dynamic(source), UiImageSampler::Pixelated)
         .expect("the source is resident")
         .clone()
 }
@@ -148,7 +148,7 @@ fn a_texture_source_paints_the_pixels_an_uploaded_frame_does() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let (world, feature, _) = world_with(&gpu, UiDynamicSourceFormat::Rgba8, pixels_pump, |_| {});
+    let (world, feature, _) = world_with(&gpu, UIDynamicSourceFormat::Rgba8, pixels_pump, |_| {});
     let uploaded = draw(&gpu, &world, feature.as_ref());
     assert_pixel(&uploaded, [24, 16], [255, 0, 0, 255], 1);
     assert_pixel(&uploaded, [24, 32], [0, 128, 0, 255], 2);
@@ -164,7 +164,7 @@ fn a_texture_source_paints_the_pixels_an_uploaded_frame_does() {
     ] {
         let (mut producer, consumer) = exchange(&gpu, format);
         produce(&gpu, &mut producer, &texels);
-        let (world, feature, _) = world_with(&gpu, UiDynamicSourceFormat::Texture, texture_pump, |world| {
+        let (world, feature, _) = world_with(&gpu, UIDynamicSourceFormat::Texture, texture_pump, |world| {
             world.insert_resource(Exchanged {
                 consumer,
                 refusals: Mutex::new(Vec::new()),
@@ -183,7 +183,7 @@ fn a_texture_source_rebinds_only_for_a_new_frame_and_hands_the_old_one_back() {
     };
     let (mut producer, consumer) = exchange(&gpu, TextureFormat::Rgba8UnormSrgb);
     produce(&gpu, &mut producer, &FRAME);
-    let (mut world, feature, source) = world_with(&gpu, UiDynamicSourceFormat::Texture, texture_pump, |world| {
+    let (mut world, feature, source) = world_with(&gpu, UIDynamicSourceFormat::Texture, texture_pump, |world| {
         world.insert_resource(Exchanged {
             consumer,
             refusals: Mutex::new(Vec::new()),
@@ -211,7 +211,7 @@ fn a_texture_source_rebinds_only_for_a_new_frame_and_hands_the_old_one_back() {
         bind_group(&world, source) != first,
         "a new frame is sampled through a new bind group"
     );
-    assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(source), Some(2));
+    assert_eq!(world.resource::<UIGpuBuffers>().dynamic_revision(source), Some(2));
     let pixels = draw(&gpu, &world, feature.as_ref());
     assert_pixel(&pixels, [24, 16], [0, 255, 0, 255], 1);
 
@@ -231,7 +231,7 @@ fn a_texture_from_another_device_is_refused() {
         .expect("a second device on the test adapter");
     let (mut producer, consumer) = exchange(&other, TextureFormat::Rgba8UnormSrgb);
     produce(&other, &mut producer, &FRAME);
-    let (world, _, source) = world_with(&gpu, UiDynamicSourceFormat::Texture, texture_pump, |world| {
+    let (world, _, source) = world_with(&gpu, UIDynamicSourceFormat::Texture, texture_pump, |world| {
         world.insert_resource(Exchanged {
             consumer,
             refusals: Mutex::new(Vec::new()),
@@ -245,7 +245,7 @@ fn a_texture_from_another_device_is_refused() {
         "{:?}",
         refusals.iter().map(ToString::to_string).collect::<Vec<_>>()
     );
-    assert!(!world.resource::<UiGpuBuffers>().has_dynamic_source(source));
+    assert!(!world.resource::<UIGpuBuffers>().has_dynamic_source(source));
 }
 
 #[test]
@@ -276,15 +276,15 @@ fn an_nv12_exchange_source_matches_the_planar_yuv_reference() {
     const SRGB_TRANSFER: [f32; 4] = [1.055, 0.04045, 2.4, 12.92];
     const SAMPLE_TRANSFORM: [f32; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
-    fn planar_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-        for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+    fn planar_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
+        for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
             sink.submit(
                 source,
-                UiDynamicFrame {
+                UIDynamicFrame {
                     width: 4,
                     height: 2,
                     revision: 1,
-                    payload: UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
+                    payload: UIDynamicFramePayload::Yuv420Planar(UIDynamicPlanarFrame {
                         y: &Y_PLANE,
                         u: &U_PLANE,
                         v: &V_PLANE,
@@ -308,15 +308,15 @@ fn an_nv12_exchange_source_matches_the_planar_yuv_reference() {
     }
     impl acacia_ecs::Resource for PinnedNv12 {}
 
-    fn nv12_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+    fn nv12_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
         let pinned = world.resource::<PinnedNv12>();
         let frame = &pinned.frame;
-        for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
-            let offered = UiDynamicFrame {
+        for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
+            let offered = UIDynamicFrame {
                 width: frame.width,
                 height: frame.height,
                 revision: frame.generation,
-                payload: UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+                payload: UIDynamicFramePayload::Nv12(UIDynamicNv12Frame {
                     frame,
                     consumer: &pinned.consumer,
                     yuv_conversion_matrix: YUV_MATRIX,
@@ -331,7 +331,7 @@ fn an_nv12_exchange_source_matches_the_planar_yuv_reference() {
         }
     }
 
-    let (planar_world, planar_feature, _) = world_with(&gpu, UiDynamicSourceFormat::Yuv420Planar, planar_pump, |_| {});
+    let (planar_world, planar_feature, _) = world_with(&gpu, UIDynamicSourceFormat::Yuv420Planar, planar_pump, |_| {});
     let planar_pixels = draw(&gpu, &planar_world, planar_feature.as_ref());
 
     let (mut producer, consumer) = exchange(&gpu, TextureFormat::Nv12);
@@ -378,7 +378,7 @@ fn an_nv12_exchange_source_matches_the_planar_yuv_reference() {
     .unwrap();
     let published = producer.publish(slot);
 
-    let (mut nv12_world, nv12_feature, _) = world_with(&gpu, UiDynamicSourceFormat::Nv12, nv12_pump, |world| {
+    let (mut nv12_world, nv12_feature, _) = world_with(&gpu, UIDynamicSourceFormat::Nv12, nv12_pump, |world| {
         world.insert_resource(PinnedNv12 {
             frame: published,
             consumer,

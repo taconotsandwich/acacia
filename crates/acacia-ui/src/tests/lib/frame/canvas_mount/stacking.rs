@@ -45,19 +45,19 @@ fn a_popup_of_a_canvas_drawn_under_another_is_over_that_one() {
     let panel = element(&world, host, "panel");
     let under = world.spawn();
     world.add_component(under, overlay(loaded(LIST_DOC), OTHER_WINDOW));
-    world.add_component(under, UiCanvasMount { host, element: panel });
+    world.add_component(under, UICanvasMount { host, element: panel });
     settle(&mut world);
     mount_controls(&mut world, host, panel);
     let list = node_index(&world, under, "#list");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(under)
         .expect("the canvas is mounted")
         .open_popup(
             list,
-            UiPopupAnchor::Point([10.0, 10.0]),
+            UIPopupAnchor::Point([10.0, 10.0]),
             BELOW,
-            acacia_ui_mount::UiPopupBehavior::default(),
+            acacia_ui_mount::UIPopupBehavior::default(),
         );
     settle(&mut world);
 

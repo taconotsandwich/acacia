@@ -1,5 +1,5 @@
 use super::{CanvasMode, SIZE, gallery, render_configured};
-use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
+use acacia_ui_paint::{UIDrawList, UIOverlayDrawList};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -15,25 +15,25 @@ fn label(gpu: &acacia_gpu::GpuDevice, y: f32, scale: f64, mode: CanvasMode) -> V
     ui_layout_system(&mut fixture);
     ui_text_shaping_system(&mut fixture);
     ui_paint_system(&mut fixture);
-    let mut list = fixture.remove_resource::<UiDrawList>().unwrap();
+    let mut list = fixture.remove_resource::<UIDrawList>().unwrap();
     assert!(!list.text_instances.is_empty());
     if matches!(mode, CanvasMode::World { .. }) {
-        let layer = list.layers.open(acacia_ui_paint::UiLayerId::ROOT, 0, 0.0);
+        let layer = list.layers.open(acacia_ui_paint::UILayerId::ROOT, 0, 0.0);
         list.layers.grow(layer, [0.0, 0.0, SIZE as f32, SIZE as f32]);
         list.layers.close(layer, list.batches.len());
     }
-    let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
+    let entries = fixture.remove_resource::<UIOverlayDrawList>().unwrap();
     let atlas = fixture.remove_resource::<acacia_ui_text::GlyphAtlas>().unwrap();
     render_configured(gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode, |world| {
         match mode {
             CanvasMode::Overlay => world.insert_resource(entries),
             CanvasMode::Camera { .. } => {
-                let entry = &mut world.resource_mut::<acacia_ui_paint::UiScreenCameraDrawList>().entries[0];
+                let entry = &mut world.resource_mut::<acacia_ui_paint::UIScreenCameraDrawList>().entries[0];
                 entry.layout_size = entries.entries[0].layout_size;
                 entry.view_count = entries.entries[0].view_count;
             }
             CanvasMode::World { .. } => {
-                world.resource_mut::<acacia_ui_paint::UiWorldSpaceDrawList>().entries[0].view_count =
+                world.resource_mut::<acacia_ui_paint::UIWorldSpaceDrawList>().entries[0].view_count =
                     entries.entries[0].view_count;
             }
         }

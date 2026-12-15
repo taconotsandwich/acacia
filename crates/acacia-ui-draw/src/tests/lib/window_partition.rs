@@ -38,12 +38,12 @@ fn two_window_world() -> World {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     world
 }
 
@@ -64,7 +64,7 @@ fn mount_canvas(
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,
@@ -84,7 +84,7 @@ fn mount_canvas(
     );
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
     entity
 }
@@ -102,7 +102,7 @@ fn paint_frame(world: &mut World) {
 /// this is the same walk with the same test.
 fn overlay_drawn_for(world: &World, window: acacia_window::WindowId) -> Vec<acacia_core::Entity> {
     world
-        .resource::<UiOverlayDrawList>()
+        .resource::<UIOverlayDrawList>()
         .entries
         .iter()
         .filter(|entry| entry.target_window == window)
@@ -151,7 +151,7 @@ fn every_canvas_kind_carries_the_window_it_was_authored_for() {
     );
     paint_frame(&mut world);
 
-    let on_second = |entries: &[acacia_ui_paint::UiCanvasDrawEntry]| -> Vec<acacia_core::Entity> {
+    let on_second = |entries: &[acacia_ui_paint::UICanvasDrawEntry]| -> Vec<acacia_core::Entity> {
         entries
             .iter()
             .filter(|entry| entry.target_window == SECOND_WINDOW)
@@ -159,25 +159,25 @@ fn every_canvas_kind_carries_the_window_it_was_authored_for() {
             .collect()
     };
     assert_eq!(
-        on_second(&world.resource::<UiOverlayDrawList>().entries),
+        on_second(&world.resource::<UIOverlayDrawList>().entries),
         vec![overlay],
         "an overlay canvas is drawn on the window it names"
     );
     assert_eq!(
-        on_second(&world.resource::<UiScreenCameraDrawList>().entries),
+        on_second(&world.resource::<UIScreenCameraDrawList>().entries),
         vec![camera],
         "a camera canvas is drawn on the window it names"
     );
     assert_eq!(
-        on_second(&world.resource::<UiWorldSpaceDrawList>().entries),
+        on_second(&world.resource::<UIWorldSpaceDrawList>().entries),
         vec![in_world],
         "a world-space canvas is drawn on the window it names"
     );
 
     for list in [
-        &world.resource::<UiOverlayDrawList>().entries,
-        &world.resource::<UiScreenCameraDrawList>().entries,
-        &world.resource::<UiWorldSpaceDrawList>().entries,
+        &world.resource::<UIOverlayDrawList>().entries,
+        &world.resource::<UIScreenCameraDrawList>().entries,
+        &world.resource::<UIWorldSpaceDrawList>().entries,
     ] {
         assert_eq!(
             list.len(),
@@ -275,7 +275,7 @@ fn each_window_reads_its_own_batches_out_of_the_shared_draw_list() {
     );
     paint_frame(&mut world);
 
-    let entries = &world.resource::<UiOverlayDrawList>().entries;
+    let entries = &world.resource::<UIOverlayDrawList>().entries;
     let range = |entity: acacia_core::Entity| {
         let entry = entries
             .iter()
@@ -294,7 +294,7 @@ fn each_window_reads_its_own_batches_out_of_the_shared_draw_list() {
         "a window's pass replays its own batch range and nothing else: {primary:?} and {second:?} overlap"
     );
     assert!(
-        second.end <= world.resource::<UiDrawList>().batches.len(),
+        second.end <= world.resource::<UIDrawList>().batches.len(),
         "both ranges address the one draw list the frame built"
     );
 }

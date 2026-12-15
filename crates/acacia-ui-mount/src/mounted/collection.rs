@@ -6,11 +6,11 @@
 //! whether a change is allowed -- that is checked before any of it is applied,
 //! so a store that exists is a store that agrees with the tree beside it.
 
-use super::compiled::UiCollectionView;
+use super::compiled::UICollectionView;
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
-use super::{MountedUiInstance, UiSelectionKey};
-use crate::presentation::UiBindingValue;
+use super::{MountedUIInstance, UISelectionKey};
+use crate::presentation::UIBindingValue;
 
 /// One record of a collection.
 ///
@@ -19,16 +19,16 @@ use crate::presentation::UiBindingValue;
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UiCollectionRecord {
     /// What names this record, for as long as it is in the collection.
-    pub key: UiSelectionKey,
+    pub key: UISelectionKey,
     /// The parent record in a hierarchy; absent records are roots.
-    pub parent: Option<UiSelectionKey>,
+    pub parent: Option<UISelectionKey>,
     /// The fields the templates read, by the identity each name derives.
-    pub fields: Vec<(UiCollectionFieldId, UiBindingValue)>,
+    pub fields: Vec<(UiCollectionFieldId, UIBindingValue)>,
 }
 
 impl UiCollectionRecord {
     /// A record with a key and fields.
-    pub fn new(key: UiSelectionKey, fields: Vec<(UiCollectionFieldId, UiBindingValue)>) -> Self {
+    pub fn new(key: UISelectionKey, fields: Vec<(UiCollectionFieldId, UIBindingValue)>) -> Self {
         Self {
             key,
             parent: None,
@@ -37,13 +37,13 @@ impl UiCollectionRecord {
     }
 
     /// Place this record under another record with the given full typed key.
-    pub fn with_parent(mut self, parent: UiSelectionKey) -> Self {
+    pub fn with_parent(mut self, parent: UISelectionKey) -> Self {
         self.parent = Some(parent);
         self
     }
 
     /// What this record holds for `field`.
-    pub fn field(&self, field: UiCollectionFieldId) -> Option<&UiBindingValue> {
+    pub fn field(&self, field: UiCollectionFieldId) -> Option<&UIBindingValue> {
         self.fields
             .iter()
             .find(|(known, _)| *known == field)
@@ -61,7 +61,7 @@ pub enum UiCollectionChange {
     /// Insert a new record after `after`, or at the start when it names none.
     Insert {
         /// The sibling to insert after.
-        after: Option<UiSelectionKey>,
+        after: Option<UISelectionKey>,
         /// The record to insert.
         record: UiCollectionRecord,
     },
@@ -69,21 +69,21 @@ pub enum UiCollectionChange {
     /// what they held.
     Update {
         /// The record to update.
-        key: UiSelectionKey,
+        key: UISelectionKey,
         /// The field values to write.
-        fields: Vec<(UiCollectionFieldId, UiBindingValue)>,
+        fields: Vec<(UiCollectionFieldId, UIBindingValue)>,
     },
     /// Move an existing record after `after`, or to the start.
     Move {
         /// The record to move.
-        key: UiSelectionKey,
+        key: UISelectionKey,
         /// The sibling to move it after.
-        after: Option<UiSelectionKey>,
+        after: Option<UISelectionKey>,
     },
     /// Remove an existing record.
     Remove {
         /// The record to remove.
-        key: UiSelectionKey,
+        key: UISelectionKey,
     },
     /// Remove every record.
     Clear,
@@ -91,7 +91,7 @@ pub enum UiCollectionChange {
 
 /// One collection's records and the copies projecting them.
 #[derive(Clone, Debug, Default)]
-pub struct UiCollectionState {
+pub struct UICollectionState {
     /// The records, in the order they are projected.
     pub records: Vec<UiCollectionRecord>,
 }
@@ -150,7 +150,7 @@ pub(crate) struct ProjectedItem {
     /// the template's binding order. A copy taken for another record has to
     /// know what the previous one left on it: a bound class is worn until the
     /// binding that put it there takes it off.
-    pub(crate) bound: Vec<Option<UiBindingValue>>,
+    pub(crate) bound: Vec<Option<UIBindingValue>>,
 }
 
 impl ProjectedItem {
@@ -162,21 +162,21 @@ impl ProjectedItem {
 
 /// The copies one view projects through, and which record holds each.
 #[derive(Debug, Default)]
-pub(crate) struct UiProjection {
-    pub(crate) expanded: Vec<UiSelectionKey>,
+pub(crate) struct UIProjection {
+    pub(crate) expanded: Vec<UISelectionKey>,
     pub(crate) sort: Option<(acacia_ui_api::UiCollectionFieldId, bool)>,
     pub(crate) table_width: f32,
-    pub(crate) selection_anchor: Option<UiSelectionKey>,
+    pub(crate) selection_anchor: Option<UISelectionKey>,
     pub(crate) rows: super::virtual_list::VirtualRows,
     /// Attached copies in projected order, each paired with its record key.
-    pub(crate) mounted: Vec<(UiSelectionKey, ProjectedItem)>,
+    pub(crate) mounted: Vec<(UISelectionKey, ProjectedItem)>,
     /// Detached copies parked for reuse by this view's template.
     pool: Vec<PooledCopy>,
 }
 
-impl UiProjection {
+impl UIProjection {
     /// Position of `key` in [`Self::mounted`], when it is projected.
-    pub(crate) fn item_of(&self, key: &UiSelectionKey) -> Option<usize> {
+    pub(crate) fn item_of(&self, key: &UISelectionKey) -> Option<usize> {
         self.mounted.iter().position(|(known, _)| known == key)
     }
 
@@ -200,31 +200,31 @@ impl UiProjection {
 /// document does not project is not here and a write naming it is refused for
 /// naming nothing rather than quietly stored.
 #[derive(Debug, Default)]
-pub struct UiCollections {
+pub struct UICollections {
     /// One entry per collection the document projects, in document order.
-    collections: Vec<(UiCollectionId, UiCollectionState)>,
+    collections: Vec<(UiCollectionId, UICollectionState)>,
     /// One entry per collection view, parallel to the document's view table.
-    projections: Vec<UiProjection>,
+    projections: Vec<UIProjection>,
 }
 
-impl UiCollections {
+impl UICollections {
     /// The store a mount of `document` starts with: every collection it
     /// projects, holding nothing.
-    pub fn of(views: &[UiCollectionView]) -> Self {
-        let mut collections: Vec<(UiCollectionId, UiCollectionState)> = Vec::new();
+    pub fn of(views: &[UICollectionView]) -> Self {
+        let mut collections: Vec<(UiCollectionId, UICollectionState)> = Vec::new();
         for view in views {
             if !collections.iter().any(|(id, _)| *id == view.collection) {
-                collections.push((view.collection, UiCollectionState::default()));
+                collections.push((view.collection, UICollectionState::default()));
             }
         }
         Self {
             collections,
-            projections: (0..views.len()).map(|_| UiProjection::default()).collect(),
+            projections: (0..views.len()).map(|_| UIProjection::default()).collect(),
         }
     }
 
     /// What the collection `id` holds, when the document projects it.
-    pub fn get(&self, id: UiCollectionId) -> Option<&UiCollectionState> {
+    pub fn get(&self, id: UiCollectionId) -> Option<&UICollectionState> {
         self.collections
             .iter()
             .find(|(known, _)| *known == id)
@@ -232,7 +232,7 @@ impl UiCollections {
     }
 
     /// What the collection `id` holds, to write.
-    pub fn get_mut(&mut self, id: UiCollectionId) -> Option<&mut UiCollectionState> {
+    pub fn get_mut(&mut self, id: UiCollectionId) -> Option<&mut UICollectionState> {
         self.collections
             .iter_mut()
             .find(|(known, _)| *known == id)
@@ -240,17 +240,17 @@ impl UiCollections {
     }
 
     /// The copies this view projects through.
-    pub(crate) fn projection_mut(&mut self, view: usize) -> Option<&mut UiProjection> {
+    pub(crate) fn projection_mut(&mut self, view: usize) -> Option<&mut UIProjection> {
         self.projections.get_mut(view)
     }
 
     /// The copies the view at `view` projects through.
-    pub(crate) fn projection(&self, view: usize) -> Option<&UiProjection> {
+    pub(crate) fn projection(&self, view: usize) -> Option<&UIProjection> {
         self.projections.get(view)
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// What the collection `collection` holds, in projected order, or `None`
     /// when this document projects no such collection.
     pub fn collection_records(&self, collection: UiCollectionId) -> Option<&[UiCollectionRecord]> {
@@ -258,12 +258,12 @@ impl MountedUiInstance {
     }
 
     /// The range-selection anchor stored for the collection view at `view`, when set.
-    pub fn selection_anchor(&self, view: usize) -> Option<&UiSelectionKey> {
+    pub fn selection_anchor(&self, view: usize) -> Option<&UISelectionKey> {
         self.collections.projection(view)?.selection_anchor.as_ref()
     }
 
     /// Set or clear the range-selection anchor stored for the collection view at `view`.
-    pub fn set_selection_anchor(&mut self, view: usize, key: Option<UiSelectionKey>) {
+    pub fn set_selection_anchor(&mut self, view: usize, key: Option<UISelectionKey>) {
         if let Some(projection) = self.collections.projection_mut(view) {
             projection.selection_anchor = key;
         }

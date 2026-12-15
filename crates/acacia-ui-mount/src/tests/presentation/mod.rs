@@ -3,16 +3,16 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
-use crate::{UiBindingId, UiEventId, UiEventPhase, UiFocusDirection, UiSelectionKey};
+use crate::{UISelectionKey, UiBindingId, UiEventId, UiEventPhase, UiFocusDirection};
 
 /// One document, mounted on a constant-pixel overlay canvas. Every test here
 /// addresses what it mounted by identity, so what the canvas is never varies.
-fn mounted(html: &str) -> MountedUiInstance {
+fn mounted(html: &str) -> MountedUIInstance {
     let document = crate::test_support::document(html);
     crate::systems::build_canvas_state_from_doc(
         &document,
         None,
-        crate::systems::UiCanvasBuildConfig {
+        crate::systems::UICanvasBuildConfig {
             mode: crate::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -32,7 +32,7 @@ fn mounted(html: &str) -> MountedUiInstance {
     )
 }
 
-fn state() -> MountedUiInstance {
+fn state() -> MountedUIInstance {
     mounted(
         r#"<html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     )
@@ -40,7 +40,7 @@ fn state() -> MountedUiInstance {
 
 /// A document of the controls the runtime drives, one of each, plus the two
 /// selection modes an element can declare.
-fn controls_state() -> MountedUiInstance {
+fn controls_state() -> MountedUIInstance {
     mounted(
         r#"<html><body><input id="switch" type="checkbox"><input id="volume" type="range" min="0" max="10" value="4"><button id="go" disabled="true">Go</button><acacia-list-view id="menu" aria-multiselectable="false"></acacia-list-view><acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view><div id="plain"></div></body></html>"#,
     )
@@ -48,7 +48,7 @@ fn controls_state() -> MountedUiInstance {
 
 /// The node an authored id names, which every one of these tests writes to by
 /// that name.
-fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
+fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
     state
         .find_authored_node(authored_id)
         .expect("test document authors this id")
@@ -56,7 +56,7 @@ fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
 
 /// The identity of the element an authored id names. Every entry point on this
 /// surface is addressed by identity; a name is how a test says which one.
-fn handle(state: &MountedUiInstance, authored_id: &str) -> UiElementId {
+fn handle(state: &MountedUIInstance, authored_id: &str) -> UiElementId {
     state
         .element_handle(authored_id)
         .expect("test document authors this id")

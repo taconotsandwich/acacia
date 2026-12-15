@@ -9,9 +9,9 @@ use acacia_ui_api::{UiDispatchPhase, UiEventId, UiEventPhase};
 
 use crate::action_events::decode_ui_action_entry;
 use crate::dom::DomTree;
-use crate::mounted::{MountedDom, UiDocumentStore};
+use crate::mounted::{MountedDom, UIDocumentStore};
 
-struct PendingUiAudioCue {
+struct PendingUIAudioCue {
     canvas: Entity,
     node: u32,
     event: UiEventId,
@@ -65,7 +65,7 @@ pub fn ui_audio_cue_system(world: &mut World) {
         };
         let next = queue.next_cursor();
         if player.has_port()
-            && let Some(store) = resources.borrow::<UiDocumentStore>()
+            && let Some(store) = resources.borrow::<UIDocumentStore>()
         {
             let start = player.cursor().max(queue.oldest_cursor());
             for entry in queue.iter_from(EventBlock::UI_MASK, start) {
@@ -88,7 +88,7 @@ pub fn ui_audio_cue_system(world: &mut World) {
                     continue;
                 };
                 if volume.is_finite() && volume > 0.0 && !source.is_none() {
-                    pending.push(PendingUiAudioCue {
+                    pending.push(PendingUIAudioCue {
                         canvas: record.canvas,
                         node: cue_node,
                         event: record.event.event,

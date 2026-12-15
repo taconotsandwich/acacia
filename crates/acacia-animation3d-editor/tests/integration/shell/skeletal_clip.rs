@@ -108,11 +108,11 @@ impl SkeletalClipFixture {
     }
 
     fn output(&self, row: &str) -> Option<String> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let value = document.collection_item_handle(
             document.element_handle("animation-outputs").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(row.into()),
+            &acacia_ui_mount::UISelectionKey::Text(row.into()),
             "animation-output-value",
         )?;
         acacia_ui_mount::presentation_text(document, value).ok()
@@ -138,12 +138,12 @@ impl SkeletalClipFixture {
 
     fn click_item(&mut self, view: &str, key: &str, local: &str) {
         let point = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let item = document
                 .collection_item_handle(
                     document.element_handle(view).unwrap(),
-                    &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                    &acacia_ui_mount::UISelectionKey::Text(key.into()),
                     local,
                 )
                 .unwrap();
@@ -160,7 +160,7 @@ impl SkeletalClipFixture {
     /// Press the playhead ruler at `fraction` of the clip and let go.
     fn scrub(&mut self, fraction: f32) {
         let point = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(
                 &self.app.world,
@@ -177,7 +177,7 @@ impl SkeletalClipFixture {
 
     /// Where a press lands on the lowest notification, while one is showing.
     fn notification(&self) -> Option<[f32; 2]> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(
             &self.app.world,
@@ -238,7 +238,7 @@ fn the_shortest_animation_panel_keeps_a_lane_beside_the_clip_outputs() {
     let mut fixture = SkeletalClipFixture::new(&[("hero", 1.0)]);
     let clip = fixture.asset(CLIP, "hero");
     fixture.open_clip(&clip);
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.entity).unwrap();
     let rect = |id: &str| {
         let element = document.element_handle(id).unwrap();

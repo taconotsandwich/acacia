@@ -7,14 +7,14 @@ use acacia_shader_aot::PreparedVariant;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum MaterialShaderDomain {
     Scene3D,
-    Ui,
+    UI,
 }
 
 impl MaterialShaderDomain {
     pub(super) fn material_group(self) -> u32 {
         match self {
             Self::Scene3D => 3,
-            Self::Ui => 1,
+            Self::UI => 1,
         }
     }
 }
@@ -28,13 +28,13 @@ pub(super) fn compile_passes(
     if descriptors.is_empty() {
         return Err(MaterialShaderCompileError::NoPasses);
     }
-    let has_ui = descriptors.iter().any(|pass| pass.phase == MaterialPassPhase::Ui);
-    let has_3d = descriptors.iter().any(|pass| pass.phase != MaterialPassPhase::Ui);
+    let has_ui = descriptors.iter().any(|pass| pass.phase == MaterialPassPhase::UI);
+    let has_3d = descriptors.iter().any(|pass| pass.phase != MaterialPassPhase::UI);
     if has_ui && has_3d {
-        return Err(MaterialShaderCompileError::MixedUiAnd3DPasses);
+        return Err(MaterialShaderCompileError::MixedUIAnd3DPasses);
     }
     let domain = if has_ui {
-        MaterialShaderDomain::Ui
+        MaterialShaderDomain::UI
     } else {
         MaterialShaderDomain::Scene3D
     };
@@ -58,15 +58,15 @@ pub(super) fn compile_passes(
             require_entry(&entries, fragment, ShaderStage::Fragment)?;
         } else if matches!(
             pass.phase,
-            MaterialPassPhase::Opaque | MaterialPassPhase::Transparent | MaterialPassPhase::Ui
+            MaterialPassPhase::Opaque | MaterialPassPhase::Transparent | MaterialPassPhase::UI
         ) {
             return Err(MaterialShaderCompileError::PassRequiresFragmentEntry {
                 phase: pass.phase,
                 name: pass.name.clone(),
             });
         }
-        if pass.phase == MaterialPassPhase::Ui && pass.depth_write == Some(true) {
-            return Err(MaterialShaderCompileError::UiPassDepthWriteUnsupported {
+        if pass.phase == MaterialPassPhase::UI && pass.depth_write == Some(true) {
+            return Err(MaterialShaderCompileError::UIPassDepthWriteUnsupported {
                 name: pass.name.clone(),
             });
         }
@@ -118,7 +118,7 @@ fn validate_pass_blend(pass: &MaterialPassDescriptor) -> Result<(), MaterialShad
             })
         }
         MaterialPassPhase::Transparent
-        | MaterialPassPhase::Ui
+        | MaterialPassPhase::UI
         | MaterialPassPhase::Opaque
         | MaterialPassPhase::Shadow
         | MaterialPassPhase::DepthOnly => Ok(()),

@@ -1,19 +1,19 @@
-use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::{UiCollectionId, UiCollectionRecord, UiSelectionKey};
+use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
+use crate::{UISelectionKey, UiCollectionId, UiCollectionRecord};
 
 #[test]
 fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
     let (mut source_world, source_entity) = input_canvas(MARKUP, 300, 200);
     {
         let state = source_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(source_entity)
             .unwrap();
         crate::replace_presentation_collection(
             state,
             UiCollectionId::from_name("rows"),
             (0..1000)
-                .map(|key| UiCollectionRecord::new(UiSelectionKey::Integer(key), vec![]))
+                .map(|key| UiCollectionRecord::new(UISelectionKey::Integer(key), vec![]))
                 .collect(),
         )
         .unwrap();
@@ -23,12 +23,12 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
     let old;
     {
         let state = source_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(source_entity)
             .unwrap();
         let list = state.element_handle("list").unwrap();
         old = state
-            .collection_item_handle(list, &UiSelectionKey::Integer(0), "position")
+            .collection_item_handle(list, &UISelectionKey::Integer(0), "position")
             .unwrap();
         crate::systems::scroll::scroll_to(state, state.resolve(list).unwrap(), [0.0, 1007.0]).unwrap();
     }
@@ -36,7 +36,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
     let (bytes, key, offset, measured);
     {
         let state = source_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(source_entity)
             .unwrap();
         assert!(state.resolve(old).is_err());
@@ -59,7 +59,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
     let (mut target_world, target_entity) = input_canvas(MARKUP, 300, 200);
     {
         let state = target_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(target_entity)
             .unwrap();
         crate::snapshot::restore(state, &bytes).unwrap();
@@ -81,7 +81,7 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
     }
     ui_style_resolution_system(&mut target_world);
     ui_layout_system(&mut target_world);
-    let store = target_world.resource::<UiDocumentStore>();
+    let store = target_world.resource::<UIDocumentStore>();
     let state = store.get(target_entity).unwrap();
     let row = state
         .collection_item_handle(state.element_handle("list").unwrap(), &key, "position")
@@ -95,14 +95,14 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
     let (mut source_world, source_entity) = input_canvas(MARKUP, 300, 200);
     {
         let state = source_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(source_entity)
             .unwrap();
         crate::replace_presentation_collection(
             state,
             UiCollectionId::from_name("rows"),
             (0..1000)
-                .map(|key| UiCollectionRecord::new(UiSelectionKey::Integer(key), vec![]))
+                .map(|key| UiCollectionRecord::new(UISelectionKey::Integer(key), vec![]))
                 .collect(),
         )
         .unwrap();
@@ -111,28 +111,28 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
     ui_layout_system(&mut source_world);
     {
         let state = source_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(source_entity)
             .unwrap();
         let list = state.element_handle("list").unwrap();
         let row = state
-            .collection_item_handle(list, &UiSelectionKey::Integer(0), "position")
+            .collection_item_handle(list, &UISelectionKey::Integer(0), "position")
             .unwrap();
         crate::systems::focus::seat_focus(
             state,
             Some(state.resolve(row).unwrap()),
-            crate::UiFocusModality::Keyboard,
+            crate::UIFocusModality::Keyboard,
         );
-        crate::set_presentation_selected_keys(state, list, &[UiSelectionKey::Integer(0), UiSelectionKey::Integer(1)])
+        crate::set_presentation_selected_keys(state, list, &[UISelectionKey::Integer(0), UISelectionKey::Integer(1)])
             .unwrap();
-        state.collections.projection_mut(0).unwrap().selection_anchor = Some(UiSelectionKey::Integer(1));
+        state.collections.projection_mut(0).unwrap().selection_anchor = Some(UISelectionKey::Integer(1));
         crate::systems::scroll::scroll_to(state, state.resolve(list).unwrap(), [0.0, 2007.0]).unwrap();
     }
     ui_layout_system(&mut source_world);
     let bytes;
     {
         let state = source_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(source_entity)
             .unwrap();
         assert_eq!(state.focused_node, None);
@@ -140,35 +140,35 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
             state,
             UiCollectionId::from_name("rows"),
             &[crate::UiCollectionChange::Move {
-                key: UiSelectionKey::Integer(0),
-                after: Some(UiSelectionKey::Integer(999)),
+                key: UISelectionKey::Integer(0),
+                after: Some(UISelectionKey::Integer(999)),
             }],
         )
         .unwrap();
-        assert_eq!(state.logical_focus.as_ref().unwrap().key, UiSelectionKey::Integer(0));
+        assert_eq!(state.logical_focus.as_ref().unwrap().key, UISelectionKey::Integer(0));
         bytes = crate::snapshot::capture(state).unwrap();
     }
     let (mut target_world, target_entity) = input_canvas(MARKUP, 300, 200);
     {
         let state = target_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(target_entity)
             .unwrap();
         crate::snapshot::restore(state, &bytes).unwrap();
         assert_eq!(state.focused_node, None);
-        assert_eq!(state.logical_focus.as_ref().unwrap().key, UiSelectionKey::Integer(0));
+        assert_eq!(state.logical_focus.as_ref().unwrap().key, UISelectionKey::Integer(0));
         assert_eq!(
             state.collections.projection(0).unwrap().selection_anchor,
-            Some(UiSelectionKey::Integer(1))
+            Some(UISelectionKey::Integer(1))
         );
         let list = state.element_handle("list").unwrap();
         assert_eq!(
             crate::presentation_selected_keys(state, list).unwrap(),
-            vec![UiSelectionKey::Integer(0), UiSelectionKey::Integer(1)]
+            vec![UISelectionKey::Integer(0), UISelectionKey::Integer(1)]
         );
         assert!(
             state
-                .collection_item_handle(list, &UiSelectionKey::Integer(0), "position")
+                .collection_item_handle(list, &UISelectionKey::Integer(0), "position")
                 .is_none()
         );
     }
@@ -176,19 +176,19 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
     ui_layout_system(&mut target_world);
     {
         let state = target_world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(target_entity)
             .unwrap();
         let list = state.resolve(state.element_handle("list").unwrap()).unwrap();
         crate::systems::scroll::scroll_to(state, list, [0.0, 1_000_000.0]).unwrap();
     }
     ui_layout_system(&mut target_world);
-    let store = target_world.resource::<UiDocumentStore>();
+    let store = target_world.resource::<UIDocumentStore>();
     let state = store.get(target_entity).unwrap();
     let row = state
         .collection_item_handle(
             state.element_handle("list").unwrap(),
-            &UiSelectionKey::Integer(0),
+            &UISelectionKey::Integer(0),
             "position",
         )
         .unwrap();
@@ -196,7 +196,7 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
     assert_eq!(state.read_text(row).unwrap().as_deref(), Some("999"));
     assert_eq!(
         state.collections.projection(0).unwrap().selection_anchor,
-        Some(UiSelectionKey::Integer(1))
+        Some(UISelectionKey::Integer(1))
     );
 }
 

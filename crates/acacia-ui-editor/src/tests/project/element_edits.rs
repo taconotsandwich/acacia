@@ -102,7 +102,7 @@ fn move_ui_document_element_into_own_subtree_is_rejected() {
         InsertPosition::Into,
     )
     .unwrap_err();
-    assert!(matches!(error, UiAuthoringError::UiDocument(_)));
+    assert!(matches!(error, UiAuthoringError::UIDocument(_)));
     // A rejected move leaves the file byte-identical.
     assert_eq!(std::fs::read(&file).unwrap(), before);
 }

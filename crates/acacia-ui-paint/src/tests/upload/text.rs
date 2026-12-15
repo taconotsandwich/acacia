@@ -1,11 +1,11 @@
 use super::*;
-use crate::UiRectInstance;
+use crate::UIRectInstance;
 use crate::upload::text::resolve_text_instances_into;
 
-fn label(scale: f32, transform: Option<[f32; 16]>) -> (UiDrawList, UiGpuUploadScratch) {
-    let mut list = UiDrawList::new();
+fn label(scale: f32, transform: Option<[f32; 16]>) -> (UIDrawList, UIGpuUploadScratch) {
+    let mut list = UIDrawList::new();
     let baseline = 10.4 + 12.3;
-    list.text_instances.push(UiTextInstance {
+    list.text_instances.push(UITextInstance {
         position: [4.25, baseline - 10.0 / scale],
         size: [8.0 / scale, 10.0 / scale],
         uv_min: [0.0; 2],
@@ -15,13 +15,13 @@ fn label(scale: f32, transform: Option<[f32; 16]>) -> (UiDrawList, UiGpuUploadSc
     list.text_baselines.insert(0, baseline);
     for (top, height) in [(10.4, 16.0), (10.4, 16.0), (baseline + 1.3, 1.0), (0.0, 40.0)] {
         list.rect_instances
-            .push(UiRectInstance::solid([4.25, top], [1.0, height], [1.0; 4]));
+            .push(UIRectInstance::solid([4.25, top], [1.0, height], [1.0; 4]));
     }
     for index in 0..3 {
         list.rect_baselines.insert(index, baseline);
     }
     for (kind, count) in [(BatchKind::Text, 1), (BatchKind::Rect, 4)] {
-        list.batches.push(UiBatch {
+        list.batches.push(UIBatch {
             kind,
             instance_start: 0,
             instance_count: count,
@@ -32,9 +32,9 @@ fn label(scale: f32, transform: Option<[f32; 16]>) -> (UiDrawList, UiGpuUploadSc
             view_slot: u32::from(transform.is_some()),
         });
     }
-    let scratch = UiGpuUploadScratch {
+    let scratch = UIGpuUploadScratch {
         pixel_grids: vec![
-            UiPixelGrid {
+            UIPixelGrid {
                 scale: [scale; 2],
                 offset: [3.2, 5.35]
             };
@@ -89,8 +89,8 @@ fn caret_selection_and_underline_receive_the_glyph_lines_correction() {
 
 #[test]
 fn rect_borders_resolve_per_side_styles_and_colors_during_upload() {
-    let mut list = UiDrawList::new();
-    list.rect_instances.push(UiRectInstance::border_ring(
+    let mut list = UIDrawList::new();
+    list.rect_instances.push(UIRectInstance::border_ring(
         [10.0, 10.0],
         [40.0, 30.0],
         [1.0, 1.0, 1.0, 1.0],
@@ -99,7 +99,7 @@ fn rect_borders_resolve_per_side_styles_and_colors_during_upload() {
     ));
     list.rect_borders.insert(
         0,
-        crate::UiRectBorder::per_side(
+        crate::UIRectBorder::per_side(
             [
                 [1.0, 0.0, 0.0, 1.0],
                 [0.0, 1.0, 0.0, 1.0],
@@ -107,14 +107,14 @@ fn rect_borders_resolve_per_side_styles_and_colors_during_upload() {
                 [1.0, 1.0, 0.0, 1.0],
             ],
             [
-                crate::UiBorderStyle::Solid,
-                crate::UiBorderStyle::Dotted,
-                crate::UiBorderStyle::Dashed,
-                crate::UiBorderStyle::Double,
+                crate::UIBorderStyle::Solid,
+                crate::UIBorderStyle::Dotted,
+                crate::UIBorderStyle::Dashed,
+                crate::UIBorderStyle::Double,
             ],
         ),
     );
-    let mut scratch = UiGpuUploadScratch::default();
+    let mut scratch = UIGpuUploadScratch::default();
     resolve_text_instances_into(&World::new(), &list, &mut scratch);
     assert_eq!(scratch.resolved_rect_instances[0].border_styles, [0, 1, 2, 3]);
     assert_eq!(
@@ -186,7 +186,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
         );
     });
     world.insert_resource(providers);
-    let entry = UiCanvasDrawEntry {
+    let entry = UICanvasDrawEntry {
         entity,
         world_placement: Some(entity),
         layout_size: [64.0; 2],
@@ -195,7 +195,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
         batch_count: 2,
         ..entry_with_view(0)
     };
-    world.insert_resource(UiWorldSpaceDrawList {
+    world.insert_resource(UIWorldSpaceDrawList {
         entries: vec![entry.clone()],
     });
     let (list, mut scratch) = label(1.0, None);
@@ -233,7 +233,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
     );
     world.resource_mut::<CurrentRenderView>().view_projection = glam::Mat4::from_rotation_z(0.3);
     // Even a layer's orthographic surface must not hide the world rotation.
-    scratch.pixel_grids.fill(UiPixelGrid::CANVAS);
+    scratch.pixel_grids.fill(UIPixelGrid::CANVAS);
     resolve_text_instances_into(&world, &list, &mut scratch);
     assert_eq!(
         scratch.resolved_text_instances[0].position,
@@ -244,13 +244,13 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
 #[test]
 fn text_uses_final_target_rows_when_a_layer_rasterizes_at_reduced_density() {
     let (list, mut scratch) = label(1.0, None);
-    scratch.pixel_grids.fill(UiPixelGrid {
+    scratch.pixel_grids.fill(UIPixelGrid {
         scale: [0.5; 2],
         offset: [-2.0, -3.0],
     });
     let mut world = World::new();
-    world.insert_resource(UiOverlayDrawList {
-        entries: vec![UiCanvasDrawEntry {
+    world.insert_resource(UIOverlayDrawList {
+        entries: vec![UICanvasDrawEntry {
             layout_size: [64.0; 2],
             screen_rect: Some([8, 4, 80, 80]),
             batch_count: 2,

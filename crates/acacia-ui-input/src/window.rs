@@ -25,13 +25,13 @@ const MAX_CURSOR_SIZE: u32 = 256;
 /// Last UI hover cursor ownership/request per window so `LateUpdate` context
 /// refreshes preserve the settled hover cursor without re-hit-testing.
 #[derive(Default)]
-pub(super) struct UiReportedCursors {
+pub(super) struct UIReportedCursors {
     windows: HashMap<WindowId, (bool, Option<UiCursorRequest>)>,
 }
 
-impl acacia_ecs::Resource for UiReportedCursors {}
+impl acacia_ecs::Resource for UIReportedCursors {}
 
-impl UiReportedCursors {
+impl UIReportedCursors {
     pub(super) fn set(&mut self, window: WindowId, owns_pointer: bool, cursor: Option<UiCursorRequest>) {
         self.windows.insert(window, (owns_pointer, cursor));
     }
@@ -48,18 +48,18 @@ impl UiReportedCursors {
 /// Cursor pictures already converted for UI cursor requests, keyed by catalog
 /// asset path and deduplicated by `Arc::ptr_eq` on `Texture`.
 #[derive(Default)]
-pub(crate) struct UiCursorPictures {
+pub(crate) struct UICursorPictures {
     converted: HashMap<String, ConvertedPicture>,
 }
 
-impl acacia_ecs::Resource for UiCursorPictures {}
+impl acacia_ecs::Resource for UICursorPictures {}
 
 struct ConvertedPicture {
     texture: Arc<Texture>,
     rgba: Option<(Arc<[u8]>, u16, u16)>,
 }
 
-impl UiCursorPictures {
+impl UICursorPictures {
     fn converted(&mut self, key: &str, texture: Arc<Texture>) -> Option<(Arc<[u8]>, u16, u16)> {
         if let Some(cached) = self.converted.get(key)
             && Arc::ptr_eq(&cached.texture, &texture)
@@ -98,7 +98,7 @@ fn convert_cursor_texture(texture: &Texture) -> Option<(Arc<[u8]>, u16, u16)> {
 /// the pointer.
 pub(super) fn window_cursor_request(
     world: &World,
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     node: u32,
 ) -> (bool, Option<UiCursorRequest>) {
     let cursor = &state.style(node).cursor;
@@ -146,11 +146,11 @@ fn load_cursor_image(world: &World, key: &str) -> Option<(Arc<[u8]>, u16, u16)> 
         server.load_key::<Texture>(key).ok()?.get()?
     };
     let resources = world.resources();
-    let mut cache = resources.borrow_mut::<UiCursorPictures>()?;
+    let mut cache = resources.borrow_mut::<UICursorPictures>()?;
     cache.converted(key, texture)
 }
 
-fn fallback_icon(state: &MountedUiInstance, node: u32, cursor: &Cursor) -> UiCursorIcon {
+fn fallback_icon(state: &MountedUIInstance, node: u32, cursor: &Cursor) -> UiCursorIcon {
     match cursor {
         Cursor::Auto
             if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>

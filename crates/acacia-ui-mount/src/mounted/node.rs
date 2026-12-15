@@ -1,7 +1,7 @@
 use acacia_core::Color;
 use acacia_ui_api::UiStateId;
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UiImageSource;
+use acacia_ui_paint::UIImageSource;
 use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoState};
 
 use super::MountedSelection;
@@ -14,7 +14,7 @@ use super::MountedSelection;
 #[derive(Clone, Debug)]
 pub struct MountedNode {
     /// Stable record identity on a projected template root.
-    pub item_key: Option<super::UiSelectionKey>,
+    pub item_key: Option<super::UISelectionKey>,
     /// The logical level of a projected tree row, rooted at zero.
     pub(crate) item_depth: Option<u32>,
     pub item_expanded: Option<bool>,
@@ -69,8 +69,8 @@ pub struct MountedNode {
     /// The dynamic image source a package attached to this element, when one
     /// is attached. Paint draws it as replaced content over the background,
     /// so an element a package feeds frames to needs no CSS at all.
-    pub image_source: Option<UiImageSource>,
-    pub image_placement: Option<acacia_ui_paint::UiImagePlacement>,
+    pub image_source: Option<UIImageSource>,
+    pub image_placement: Option<acacia_ui_paint::UIImagePlacement>,
     /// Last resolved intrinsic pixel dimensions `[width, height]` for replaced
     /// elements (`<img>`, `<video>`, `<svg>`, dynamic/element images).
     pub(crate) last_replaced_size: Option<[f32; 2]>,
@@ -141,8 +141,8 @@ pub struct SelectionStyle {
 #[derive(Clone, Debug)]
 pub struct VectorImageSource {
     pub key: String,
-    pub handle: acacia_loader::Handle<acacia_ui_core::UiVectorImage>,
-    pub drawing: Option<std::sync::Arc<acacia_ui_core::UiVectorImage>>,
+    pub handle: acacia_loader::Handle<acacia_ui_core::UIVectorImage>,
+    pub drawing: Option<std::sync::Arc<acacia_ui_core::UIVectorImage>>,
 }
 
 impl MountedNode {

@@ -2,20 +2,20 @@ use std::time::Instant;
 
 use acacia_app::Time;
 use acacia_loader::AssetServer;
-use acacia_ui_mount::UiExtensionFrame;
+use acacia_ui_mount::UIExtensionFrame;
 
 use crate::error::PlaybackError;
 use crate::events::VideoEventKind;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 
-use super::VideoUiScratch;
+use super::VideoUIScratch;
 use super::markup::{authored_surface, surface_id};
 use super::presentation::{Showing, dynamic_format, show};
 use super::resolve::{FailedSource, load_clip};
 use super::session_lifecycle::remove_session;
 
-pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
+pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
     let world = &mut *frame.world;
     let elements = &mut frame.elements;
     let dt = world
@@ -24,7 +24,7 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
     let Some(mut state) = world.remove_resource::<VideoState>() else {
         return;
     };
-    let mut scratch = world.remove_resource::<VideoUiScratch>().unwrap_or_default();
+    let mut scratch = world.remove_resource::<VideoUIScratch>().unwrap_or_default();
     {
         let Some(server) = world.get_resource::<AssetServer>() else {
             world.insert_resource(state);

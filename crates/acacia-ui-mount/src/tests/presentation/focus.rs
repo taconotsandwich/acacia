@@ -1,11 +1,11 @@
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 // -----------------------------------------------------------------------
 // Focus: who may hold it, where it goes next, and what that publishes.
 // -----------------------------------------------------------------------
 
 /// A document with a known focus order: two text inputs around a slider, a
 /// button, and a disabled input, which holds no keyboard focus at all.
-fn focus_state() -> MountedUiInstance {
+fn focus_state() -> MountedUIInstance {
     mounted(
         r#"<html><body><input id="first" type="text"><input id="dial" type="range" min="0" max="10" value="4"><input id="second" type="text"><button id="press">Press</button><input id="off" type="text" disabled="true"></body></html>"#,
     )
@@ -34,7 +34,7 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     assert_eq!(
         try_presentation_focus(
             &mut state,
-            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
             first_handle,
         ),
@@ -54,7 +54,7 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     assert_eq!(
         try_presentation_focus(
             &mut state,
-            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
             first_handle,
         ),
@@ -71,7 +71,7 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     assert_eq!(
         try_presentation_focus(
             &mut state,
-            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
             second_handle,
         ),
@@ -141,7 +141,7 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
 
     assert!(clear_presentation_focus(
         &mut state,
-        Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+        Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
         focus_canvas()
     ));
     assert_eq!(state.focused_node, None);
@@ -156,7 +156,7 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
     assert!(
         !clear_presentation_focus(
             &mut state,
-            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             focus_canvas(),
         ),
         "a document with no focus is already clear"

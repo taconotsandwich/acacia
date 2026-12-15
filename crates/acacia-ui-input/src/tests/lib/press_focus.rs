@@ -5,7 +5,7 @@
 // preserve the existing focus.
 
 use super::*;
-use acacia_ui_mount::popup::UiPopupBehavior;
+use acacia_ui_mount::popup::UIPopupBehavior;
 use acacia_ui_style::PseudoState;
 
 /// One of each kind of thing a press can land on, down the left of the canvas,
@@ -176,10 +176,10 @@ fn a_press_on_an_open_menu_focuses_nothing_it_was_written_inside() {
     let menu = node_index(&world, canvas, "#menu");
     let anchor = node_index(&world, canvas, "#plain");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas is mounted")
-        .open_popup(menu, UiPopupAnchor::Element(anchor), BELOW, UiPopupBehavior::menu());
+        .open_popup(menu, UIPopupAnchor::Element(anchor), BELOW, UIPopupBehavior::menu());
     settle_documents(&mut world);
     ui_popup_placement_system(&mut world);
     let row = node_index(&world, canvas, "#row");
@@ -237,7 +237,7 @@ fn text_typed_with_the_press_that_focuses_a_field_lands_in_that_field() {
 /// The text `node` on `canvas` holds.
 fn canvas_text(world: &World, canvas: acacia_core::Entity, node: u32) -> Option<String> {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|state| state.direct_text_content(node))
 }

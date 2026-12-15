@@ -18,14 +18,14 @@ use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort,
 pub(super) fn install(app: &mut App) {
     if let Some(player) = app.world.get_resource_mut::<UiAudioCuePlayer>() {
         if !player.has_port() {
-            player.set_port(RuntimeUiAudioCuePort);
+            player.set_port(RuntimeUIAudioCuePort);
         }
     } else {
-        app.add_resource(UiAudioCuePlayer::with_port(RuntimeUiAudioCuePort));
+        app.add_resource(UiAudioCuePlayer::with_port(RuntimeUIAudioCuePort));
     }
 }
 
-struct RuntimeUiAudioCuePort;
+struct RuntimeUIAudioCuePort;
 
 enum ResolvedCueAsset {
     Event(Arc<AudioEvent>),
@@ -33,7 +33,7 @@ enum ResolvedCueAsset {
     Clip(Arc<AudioClip>),
 }
 
-impl UiAudioCuePort for RuntimeUiAudioCuePort {
+impl UiAudioCuePort for RuntimeUIAudioCuePort {
     fn play(&mut self, world: &World, request: UiAudioCueRequest<'_>) {
         if !request.volume.is_finite() || request.volume <= 0.0 {
             return;

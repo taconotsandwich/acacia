@@ -42,7 +42,7 @@ fn project(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_
 }
 
 fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementRect {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap()).unwrap()
 }
@@ -55,7 +55,7 @@ fn place(app: &App, entity: acacia_core::Entity, id: &str, outer: UiElementRect)
 
 /// Whether `id` shows, takes presses, and shows the active chip.
 fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let handle = document.element_handle(id).unwrap();
     let active = document
@@ -70,7 +70,7 @@ fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool)
 }
 
 fn text(app: &App, entity: acacia_core::Entity, id: &str) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
@@ -92,7 +92,7 @@ fn profile_index(thread: &SessionThread) -> i32 {
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
         document
@@ -115,12 +115,12 @@ pub(super) fn choose_profile(app: &mut App, entity: acacia_core::Entity, index: 
     assert_eq!(popup.width.get(), field.width.get().max(120.0));
     assert_eq!(popup.height.get(), 260.0);
     let option = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle("game-profile-options").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(index.into()),
+                &acacia_ui_mount::UISelectionKey::Text(index.into()),
                 "game-profile-option",
             )
             .unwrap()
@@ -233,7 +233,7 @@ fn view_chips_follow_the_host_view_even_when_it_refuses_one() {
     assert_eq!(host_view(&thread), 1, "the host refuses the view");
     assert!(state(&app, entity, "viewport-view-2d").2);
     assert!(!state(&app, entity, "viewport-view-3d").2);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let toasts = acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
         acacia_ui_api::UiCollectionId::from_name("notifications"),

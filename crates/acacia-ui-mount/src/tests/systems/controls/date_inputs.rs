@@ -4,8 +4,8 @@
 
 use acacia_ui_api::{UiActionModifiers, UiCommandError, UiPopupReason};
 
-use crate::UiDocumentStore;
-use crate::mounted::MountedUiInstance;
+use crate::UIDocumentStore;
+use crate::mounted::MountedUIInstance;
 use crate::systems::controls::calendar::{self, CalendarClick, CalendarMove};
 use crate::systems::controls::date_field::{self, Segment};
 use crate::systems::controls::date_time::{self, DateKind, DateRange};
@@ -29,8 +29,8 @@ html, body { margin: 0; padding: 0; width: 600px; height: 600px; }
 <input type="text" id="text" value="words">
 </body></html>"##;
 
-fn state(world: &mut acacia_ecs::World, canvas: acacia_core::Entity) -> &mut MountedUiInstance {
-    world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap()
+fn state(world: &mut acacia_ecs::World, canvas: acacia_core::Entity) -> &mut MountedUIInstance {
+    world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap()
 }
 
 #[test]

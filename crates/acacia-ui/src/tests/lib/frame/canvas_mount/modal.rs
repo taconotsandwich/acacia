@@ -36,7 +36,7 @@ fn menu_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
 fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UiElementId, markup: &str) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(markup), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element });
+    world.add_component(child, UICanvasMount { host, element });
     settle(world);
     child
 }
@@ -45,14 +45,14 @@ fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UiElementId,
 fn open_host_modal(world: &mut World, host: acacia_core::Entity) -> u32 {
     let menu = node_index(world, host, "#menu");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(host)
         .expect("host mounted")
         .open_popup(
             menu,
-            UiPopupAnchor::Point([0.0, 0.0]),
+            UIPopupAnchor::Point([0.0, 0.0]),
             BELOW,
-            acacia_ui_mount::UiPopupBehavior::modal(),
+            acacia_ui_mount::UIPopupBehavior::modal(),
         );
     settle(world);
     menu

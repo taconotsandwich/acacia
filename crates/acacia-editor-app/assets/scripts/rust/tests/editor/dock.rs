@@ -6,11 +6,11 @@ fn pointer_click_reaches_tabs_through_the_dock_layers() {
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     let point = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
         let tab = document
-            .collection_item_handle(tabs, &acacia_ui_mount::UiSelectionKey::Text("log".into()), "dock-tab")
+            .collection_item_handle(tabs, &acacia_ui_mount::UISelectionKey::Text("log".into()), "dock-tab")
             .unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
@@ -44,17 +44,17 @@ fn authored_tabs_address_their_panel_and_native_window() {
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     let source = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
         let tab = document
             .collection_item_handle(
                 tabs,
-                &acacia_ui_mount::UiSelectionKey::Text("viewport".into()),
+                &acacia_ui_mount::UISelectionKey::Text("viewport".into()),
                 "dock-tab",
             )
             .unwrap();
-        acacia_ui_mount::UiActionSource::new(document, document.resolve(tab).unwrap())
+        acacia_ui_mount::UIActionSource::new(document, document.resolve(tab).unwrap())
     };
     finish_field(
         &mut app,
@@ -84,7 +84,7 @@ fn dock_projection_hides_unselected_panels_without_destroying_documents() {
         }
     }
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let panel = document.element_handle("world-panel").unwrap();
     assert!(!document.is_visible_at(document.resolve(panel).unwrap()));
@@ -128,10 +128,10 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
     };
     run_until_idle(&mut app);
     let (panel, message) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let collection = document.element_handle("dock-extensions").unwrap();
-        let key = acacia_ui_mount::UiSelectionKey::Text("fixture.window".into());
+        let key = acacia_ui_mount::UISelectionKey::Text("fixture.window".into());
         let panel = document
             .collection_item_handle(collection, &key, "dock-extension")
             .unwrap();
@@ -158,7 +158,7 @@ fn extension_panels_show_lifecycle_errors_inside_their_selected_dock_bounds() {
     };
     app.world.resource_mut::<EditorAuthoring>().declarations.windows[0].error = None;
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(document.resolve(panel).is_ok());
     assert!(!document.is_visible_at(document.resolve(message).unwrap()));
@@ -240,7 +240,7 @@ fn a_new_panel_window_shows_nothing_until_it_is_laid_out() {
     // Once the window's document is mounted and described: whether a reader
     // perceives its dock-back button, which only a panel window shows.
     let redock_shown = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas)?;
         let button = document.element_handle("dock-redock")?;
         let semantics = document.semantics();
@@ -272,7 +272,7 @@ fn each_window_keeps_its_own_hover() {
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     let hovered = |app: &App, entity: acacia_core::Entity| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().hovered_node
     };
     let leave = |app: &mut App, window: acacia_window::WindowId| {
@@ -289,16 +289,16 @@ fn each_window_keeps_its_own_hover() {
         run_until_idle(app);
     };
     let tab_center = |app: &App, panel: &str| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(main).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
-        let key = acacia_ui_mount::UiSelectionKey::Text(panel.into());
+        let key = acacia_ui_mount::UISelectionKey::Text(panel.into());
         let tab = document.collection_item_handle(tabs, &key, "dock-tab").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, tab).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
     let (button, redock) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let handle = document.element_handle("dock-redock").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
@@ -321,7 +321,7 @@ fn each_window_keeps_its_own_hover() {
     app.update();
     run_until_idle(&mut app);
     let redock_hovered = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         document
             .view()
@@ -381,10 +381,10 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
         tooltips::shown(app, canvas).map(|(words, _)| words)
     };
     let (redock, tab) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let tabs = document.element_handle("dock-tabs").unwrap();
-        let key = acacia_ui_mount::UiSelectionKey::Text("inspector".into());
+        let key = acacia_ui_mount::UISelectionKey::Text("inspector".into());
         (
             document.element_handle("dock-redock").unwrap(),
             document.collection_item_handle(tabs, &key, "dock-tab").unwrap(),
@@ -408,14 +408,14 @@ fn a_panel_window_heads_its_panel_with_one_wide_tab_and_the_dock_back_button() {
     let (_, canvas) = open_panel_window(&mut app, main, "inspector");
     run_until_idle(&mut app);
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let rect = |element| {
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     };
     let tabs = document.element_handle("dock-tabs").unwrap();
-    let key = acacia_ui_mount::UiSelectionKey::Text("inspector".into());
+    let key = acacia_ui_mount::UISelectionKey::Text("inspector".into());
     let tab = rect(document.collection_item_handle(tabs, &key, "dock-tab").unwrap());
     let redock = rect(document.element_handle("dock-redock").unwrap());
     assert_eq!(tab[2], 180.0);

@@ -209,8 +209,8 @@ impl VideoPresentation {
     #[cfg(feature = "ui")]
     pub(crate) fn image_layout(
         self,
-        mut style: acacia_ui_paint::UiObjectImageLayout,
-    ) -> acacia_ui_paint::UiObjectImageLayout {
+        mut style: acacia_ui_paint::UIObjectImageLayout,
+    ) -> acacia_ui_paint::UIObjectImageLayout {
         let configured = self.configured_layout();
         if self.fit_override {
             style.fit = configured.fit;
@@ -222,10 +222,10 @@ impl VideoPresentation {
     }
 
     #[cfg(feature = "ui")]
-    fn configured_layout(self) -> acacia_ui_paint::UiObjectImageLayout {
+    fn configured_layout(self) -> acacia_ui_paint::UIObjectImageLayout {
         use acacia_ui_api::UiObjectFit;
-        use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength, UiObjectImageLayout};
-        UiObjectImageLayout {
+        use acacia_ui_paint::{UIBackgroundPositionAxis, UIImageLength, UIObjectImageLayout};
+        UIObjectImageLayout {
             fit: match self.fit {
                 VideoFit::Contain => UiObjectFit::Contain,
                 VideoFit::Cover => UiObjectFit::Cover,
@@ -234,7 +234,7 @@ impl VideoPresentation {
             },
             position: self
                 .align
-                .map(|value| UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value * 100.0))),
+                .map(|value| UIBackgroundPositionAxis::Offset(UIImageLength::Percent(value * 100.0))),
         }
     }
 }

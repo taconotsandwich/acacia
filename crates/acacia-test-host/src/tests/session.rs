@@ -32,8 +32,8 @@ impl Host for Backend {
     fn execute_ui(
         &mut self,
         _: &std::collections::BTreeMap<String, acacia_script_rs::NodeRef>,
-        _: &acacia_test::UiTestTarget,
-        _: acacia_test::UiTestAction,
+        _: &acacia_test::UITestTarget,
+        _: acacia_test::UITestAction,
     ) -> Result<(), acacia_test::TestFailure> {
         Err(acacia_test::TestFailure::new(
             acacia_test::FailureKind::Capability,
@@ -198,9 +198,9 @@ fn ui_failure_retains_its_call_site_and_still_finishes_scoped_cleanup() {
         &mut host,
         TestProgress {
             status: TestStatus::Passed,
-            commands: vec![TestCommand::Ui {
-                target: acacia_test::UiTestTarget::fixture("Hud", "choice"),
-                action: acacia_test::UiTestAction::Click,
+            commands: vec![TestCommand::UI {
+                target: acacia_test::UITestTarget::fixture("Hud", "choice"),
+                action: acacia_test::UITestAction::Click,
                 source: Some(SourceLocation {
                     file: "Cases.cs".into(),
                     line: 24,

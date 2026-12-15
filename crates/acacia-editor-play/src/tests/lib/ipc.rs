@@ -11,7 +11,7 @@ use crate::backend_contract::{ROOT_NODE_NAME, WORLD_NAME, minimal_node, minimal_
 use crate::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, encode};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError, PlayGamepadValue, PlayInput,
-    PlayInputState, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot,
+    PlayInputState, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot,
     PlayViewport, RenderedFrame, ScriptReloadResult,
 };
 use acacia_scripting_core::ScriptReloadMode;
@@ -160,8 +160,8 @@ fn error_of(response: Response) -> PlayError {
     }
 }
 
-fn ui_snapshot() -> PlayUiCanvasSnapshot {
-    PlayUiCanvasSnapshot {
+fn ui_snapshot() -> PlayUICanvasSnapshot {
+    PlayUICanvasSnapshot {
         node_id: uuid::Uuid::from_u128(0x00c0_ffee_0000_0003),
         presentation: vec![0, 1, 127, 255],
     }

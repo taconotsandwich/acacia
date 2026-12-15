@@ -13,7 +13,7 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -41,7 +41,7 @@ impl Retarget {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let view = snapshot.extensions.get::<RetargetEditorSnapshot>();
         self.fields.set_stamp(view.map(stamp).unwrap_or_default());
@@ -145,7 +145,7 @@ impl Retarget {
                         .root_motion
                         .as_ref()
                         .is_some_and(|root| root.source == mapping.source && root.target == mapping.target);
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("source", source)
                         .text("target", target)
                         .text(
@@ -184,7 +184,7 @@ impl Retarget {
             "retarget-diagnostics",
             diagnostics(view, &snapshot.diagnostics)
                 .into_iter()
-                .map(|row| UiCollectionRow::new(row.id).text("message", row.message))
+                .map(|row| UICollectionRow::new(row.id).text("message", row.message))
                 .collect(),
         );
     }

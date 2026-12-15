@@ -280,7 +280,7 @@ fn a_chord_does_what_invoking_the_element_does() {
     );
     assert!(
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .expect("the canvas should still be mounted")
             .is_checked(flip),

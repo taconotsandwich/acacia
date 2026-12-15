@@ -76,6 +76,6 @@ Package: `acacia-graph`. Zone: runtime.
 
 ## Entry points
 
-- `GraphViewPlugin`, added by `GraphViewUiPlugin` in
+- `GraphViewPlugin`, added by `GraphViewUIPlugin` in
   `acacia-graph-view-ui`.
 - `decode_graph_view_asset`.

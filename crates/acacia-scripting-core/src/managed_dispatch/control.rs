@@ -60,7 +60,7 @@ pub fn dispatch_ui_event(world: &mut World, payload: Vec<u8>) -> Option<u32> {
     let mut outcome = 0;
     dispatch_controls_owned(
         world,
-        vec![DispatchControlBatch::DispatchUiEvent { payload }],
+        vec![DispatchControlBatch::DispatchUIEvent { payload }],
         None,
         true,
         Some(&mut outcome),
@@ -235,7 +235,7 @@ fn defer_controls_during_active_dispatch(
 fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usize> {
     controls.iter().try_fold(controls.len(), |total, control| {
         let payload_items = match control {
-            DispatchControlBatch::DispatchUiEvent { payload } | DispatchControlBatch::Method { payload, .. } => {
+            DispatchControlBatch::DispatchUIEvent { payload } | DispatchControlBatch::Method { payload, .. } => {
                 1 + payload.len().div_ceil(8)
             }
             DispatchControlBatch::Empty(_) | DispatchControlBatch::EntityDestroyed { .. } => 0,
@@ -324,8 +324,8 @@ pub(super) fn drain_deferred_control_calls(world: &mut World) -> bool {
 
 fn control_layout(control: &DispatchControlBatch) -> (ScriptDispatchControl, usize, usize, usize, usize, u64) {
     match control {
-        DispatchControlBatch::DispatchUiEvent { payload } => {
-            (ScriptDispatchControl::DispatchUiEvent, 1, 8, 1, payload.len(), 0)
+        DispatchControlBatch::DispatchUIEvent { payload } => {
+            (ScriptDispatchControl::DispatchUIEvent, 1, 8, 1, payload.len(), 0)
         }
         DispatchControlBatch::Method { payload, .. } => (
             ScriptDispatchControl::InvokeMethod,

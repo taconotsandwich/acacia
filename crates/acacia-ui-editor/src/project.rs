@@ -14,7 +14,7 @@ pub enum UiAuthoringError {
     #[error(transparent)]
     Project(#[from] acacia_editor::project::EditorProjectError),
     #[error(transparent)]
-    UiDocument(#[from] crate::ui_document::UiDocumentError),
+    UIDocument(#[from] crate::ui_document::UiDocumentError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("asset '{0}' is not an editable UI document")]

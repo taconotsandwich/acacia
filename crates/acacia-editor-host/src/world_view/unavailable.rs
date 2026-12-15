@@ -7,7 +7,7 @@ use std::time::Duration;
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
 use acacia_core::{Aabb2D, AssetId, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
-use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
 use acacia_node::NodeFile;
@@ -118,7 +118,7 @@ impl WorldView for UnavailableWorldView {
     fn apply_runtime_snapshot(
         &mut self,
         _live: &[acacia_node::NodeData],
-        ui_snapshots: &[PlayUiCanvasSnapshot],
+        ui_snapshots: &[PlayUICanvasSnapshot],
     ) -> Result<(), super::WorldViewError> {
         if ui_snapshots.is_empty() {
             Ok(())

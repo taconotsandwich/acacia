@@ -2,10 +2,10 @@ use super::*;
 /// The frame the CPU writes, and two the GPU may still be drawing.
 const FRAMES_IN_FLIGHT: usize = 3;
 
-impl UiGpuBuffers {
+impl UIGpuBuffers {
     pub fn new() -> Self {
         Self {
-            frames: acacia_gpu::FrameSlots::new(UiFrameBuffers::default(), FRAMES_IN_FLIGHT),
+            frames: acacia_gpu::FrameSlots::new(UIFrameBuffers::default(), FRAMES_IN_FLIGHT),
             atlas_texture: None,
             atlas_view: None,
             atlas_size: (0, 0),
@@ -26,7 +26,7 @@ impl UiGpuBuffers {
     }
 
     /// What the current frame writes and draws through.
-    pub fn frame(&self) -> &UiFrameBuffers {
+    pub fn frame(&self) -> &UIFrameBuffers {
         self.frames.current()
     }
 
@@ -35,13 +35,13 @@ impl UiGpuBuffers {
     /// a frame, before anything of the frame is written.
     pub fn begin_frame(&mut self, gpu: &acacia_gpu::GpuDevice) -> Result<(), acacia_gpu::GpuError> {
         self.frames
-            .advance(|frame| frame.idle(gpu), || Ok(UiFrameBuffers::default()))?;
+            .advance(|frame| frame.idle(gpu), || Ok(UIFrameBuffers::default()))?;
         Ok(())
     }
 
     /// Rebuild every cached bind group whose layout has been replaced.
     ///
-    /// `UiPipelines` is recreated whenever the formats the UI draws into change
+    /// `UIPipelines` is recreated whenever the formats the UI draws into change
     /// -- a project whose authored renderer draws the UI overlay into the graph
     /// output adds a format once the authored pipeline is built -- and a bind
     /// group is only valid for the layout it was created from. Buffers and
@@ -50,7 +50,7 @@ impl UiGpuBuffers {
     pub fn rebind_for_pipeline(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         for frame in self.frames.iter_mut() {
             frame.rebind(gpu, pipeline_res)?;
@@ -81,7 +81,7 @@ impl UiGpuBuffers {
         shadow_count: usize,
         image_count: usize,
         gradient_count: usize,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<bool, acacia_gpu::GpuError> {
         self.frames.current_mut().ensure(
             gpu,
@@ -101,7 +101,7 @@ impl UiGpuBuffers {
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         stop_count: usize,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<bool, acacia_gpu::GpuError> {
         self.frames
             .current_mut()
@@ -113,7 +113,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         atlas_width: u32,
         atlas_height: u32,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<bool, acacia_gpu::GpuError> {
         if atlas_width == 0 || atlas_height == 0 {
             return Ok(false);
@@ -152,7 +152,7 @@ impl UiGpuBuffers {
     pub fn rebuild_text_atlas_bind_group(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         let Some(atlas_view) = &self.atlas_view else {
             return Ok(());

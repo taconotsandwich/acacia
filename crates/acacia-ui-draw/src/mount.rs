@@ -22,7 +22,7 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::{ComputedStyle, Display, PseudoElement, Transform, Visibility};
 
-use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
 use acacia_ui_mount::systems::coordinates::{ChildSpace, NodeCoordinates, content_rect};
 use acacia_ui_mount::systems::mount::MountLayers;
 
@@ -54,13 +54,13 @@ struct Pending {
     node: u32,
     entity: Entity,
     /// `None` only while it is being drawn.
-    state: Option<MountedUiInstance>,
+    state: Option<MountedUIInstance>,
 }
 
 impl Mounts {
     /// Take every mounted canvas that has a place out of `store`. One that has
     /// none stays, and is drawn nowhere.
-    pub(super) fn take(store: &mut UiDocumentStore) -> Self {
+    pub(super) fn take(store: &mut UIDocumentStore) -> Self {
         // Every mounted canvas is undrawn until this paint draws it.
         for (_, state) in store.iter_mut() {
             if let Some(mount) = state.mount.as_mut() {
@@ -101,7 +101,7 @@ impl Mounts {
     }
 
     /// Put every mounted canvas back where [`Self::take`] found it.
-    pub(super) fn restore(self, store: &mut UiDocumentStore) {
+    pub(super) fn restore(self, store: &mut UIDocumentStore) {
         for pending in self.pending {
             if let Some(state) = pending.state {
                 store.insert(pending.entity, state);
@@ -123,7 +123,7 @@ enum Part {
 /// popups over it, then the open popups of the canvases mounted in it.
 pub(super) fn paint_canvas(
     entity: Entity,
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     mounts: &mut Mounts,
     builder: &mut DrawListBuilder,
 ) {
@@ -160,7 +160,7 @@ pub(super) fn paint_canvas(
 /// written among.
 fn paint_part(
     entity: Entity,
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     part: Part,
     mounts: &mut Mounts,
     builder: &mut DrawListBuilder,

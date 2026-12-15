@@ -1,7 +1,7 @@
 //! The controls an inspector offers, and the edits they apply.
 
 use acacia_ui_api::{UiAuthoringEntryKind, UiPropertyId};
-use acacia_ui_compiler::{UiAuthoredElementRole, UiDocumentDescription, authored_element_role};
+use acacia_ui_compiler::{UIAuthoredElementRole, UIDocumentDescription, authored_element_role};
 
 use super::{
     UiAuthoringControl, UiControlSubject, ui_element_controls, ui_element_slots, ui_package_element_controls,
@@ -45,12 +45,12 @@ const SURFACES: &str = r#"<html>
 
 /// The description of `markup`, which the editor build always has a manifest
 /// to produce.
-fn described(markup: &str) -> UiDocumentDescription {
+fn described(markup: &str) -> UIDocumentDescription {
     describe(None, markup).expect("this editor build authors UI documents")
 }
 
 /// The source node of the element `identity` names.
-fn element(description: &UiDocumentDescription, identity: &str) -> u32 {
+fn element(description: &UIDocumentDescription, identity: &str) -> u32 {
     description
         .element_by_identity(identity)
         .unwrap_or_else(|| panic!("the document names {identity}"))
@@ -58,12 +58,12 @@ fn element(description: &UiDocumentDescription, identity: &str) -> u32 {
 }
 
 /// The source nodes of every component instance, in document order.
-fn use_sites(description: &UiDocumentDescription) -> Vec<u32> {
+fn use_sites(description: &UIDocumentDescription) -> Vec<u32> {
     description.source().elements_by_tag("x-row").collect()
 }
 
 /// The control driving `target` on `element`.
-fn binding(description: &UiDocumentDescription, element: u32, target: UiPropertyId) -> Option<UiAuthoringControl> {
+fn binding(description: &UIDocumentDescription, element: u32, target: UiPropertyId) -> Option<UiAuthoringControl> {
     ui_element_controls(description, element)
         .into_iter()
         .find(|control| control.subject == UiControlSubject::Binding(target))
@@ -235,7 +235,7 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
         .iter()
         .filter(|entry| entry.kind() == UiAuthoringEntryKind::Element)
         .map(|entry| entry.name())
-        .filter(|name| authored_element_role(name) == UiAuthoredElementRole::Mounted)
+        .filter(|name| authored_element_role(name) == UIAuthoredElementRole::Mounted)
         .collect::<Vec<_>>();
 
     assert_eq!(
@@ -333,7 +333,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
             .bindings()
             .iter()
             .filter(|binding| {
-                binding.target == acacia_ui_compiler::UiBindingTargetDescription::Property(UiPropertyId::VALUE)
+                binding.target == acacia_ui_compiler::UIBindingTargetDescription::Property(UiPropertyId::VALUE)
             })
             .map(|binding| binding.name.as_str())
             .collect::<Vec<_>>(),

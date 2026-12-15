@@ -42,7 +42,7 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
     let mut server = AssetServer::new();
     server.register_loader(acacia_ui_text::FontLoader);
     let handle = server.load_from_bytes::<acacia_ui_text::Font>(font_id, FONT_BYTES);
-    let mut fonts = UiFontAssets::new();
+    let mut fonts = UIFontAssets::new();
     fonts.catalog_scanned = true;
     fonts.handles.insert(font_id, handle);
     world.insert_resource(server);
@@ -115,7 +115,7 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
         let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
         let input = node_index(&world, entity, "#f");
         let handle = Handle::<Font>::new(acacia_core::AssetId::new());
-        let mut fonts = UiFontAssets::new();
+        let mut fonts = UIFontAssets::new();
         fonts.catalog_scanned = true;
         fonts.handles.insert(handle.id(), handle.clone());
         world.insert_resource(AssetServer::new());

@@ -10,7 +10,7 @@
 //! the editor does and take it again.
 
 use acacia_ui_api::UiAuthoringEntryKind;
-use acacia_ui_compiler::{CompiledBindingKind, CompiledUiDocument, compile_ui_document};
+use acacia_ui_compiler::{CompiledBindingKind, CompiledUIDocument, compile_ui_document};
 
 use acacia_ui_editor::ui_document::html_spans::{InsertPosition, delete_element, insert_element, set_text};
 use acacia_ui_editor::ui_document::{
@@ -118,14 +118,14 @@ fn shipped_bytes(markup: &str) -> Vec<u8> {
 }
 
 /// The document a runtime loads for `markup`: the import's bytes, read back.
-fn shipped(markup: &str) -> CompiledUiDocument {
-    CompiledUiDocument::from_bytes(&shipped_bytes(markup)).expect("the bytes an import wrote are a document")
+fn shipped(markup: &str) -> CompiledUIDocument {
+    CompiledUIDocument::from_bytes(&shipped_bytes(markup)).expect("the bytes an import wrote are a document")
 }
 
 /// The text each element named `name` carries, one entry per expansion that
 /// copied it, in document order. The lookup is the writable text slot, so an
 /// empty answer means the element has no text to write rather than no slot.
-fn texts_of<'a>(document: &'a CompiledUiDocument, name: &str) -> Vec<&'a str> {
+fn texts_of<'a>(document: &'a CompiledUIDocument, name: &str) -> Vec<&'a str> {
     document
         .local_ids()
         .iter()
@@ -143,7 +143,7 @@ fn texts_of<'a>(document: &'a CompiledUiDocument, name: &str) -> Vec<&'a str> {
 /// The expansion each element named `name` stands in, as the instance indices
 /// on its path, in document order. An identity written inside a component body
 /// answers once per expansion, and the path is what tells those answers apart.
-fn scopes_of(document: &CompiledUiDocument, name: &str) -> Vec<Vec<u32>> {
+fn scopes_of(document: &CompiledUIDocument, name: &str) -> Vec<Vec<u32>> {
     document
         .local_ids()
         .iter()
@@ -161,7 +161,7 @@ fn scopes_of(document: &CompiledUiDocument, name: &str) -> Vec<Vec<u32>> {
 /// The tags of the element children of each element named `name`, in document
 /// order. This is what a slot projected: the content a use site wrote, standing
 /// where the definition put the slot.
-fn children_of<'a>(document: &'a CompiledUiDocument, name: &str) -> Vec<Vec<&'a str>> {
+fn children_of<'a>(document: &'a CompiledUIDocument, name: &str) -> Vec<Vec<&'a str>> {
     document
         .local_ids()
         .iter()

@@ -8,7 +8,7 @@
 
 use acacia_ui_controls::{RadioMember, RadioPress};
 
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 use super::{ControlKind, control_kind, is_within_disabled_control};
 
@@ -31,7 +31,7 @@ pub fn members(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
         .collect()
 }
 
-pub fn initialize(state: &mut MountedUiInstance) {
+pub fn initialize(state: &mut MountedUIInstance) {
     let mut visited = vec![false; state.node_count()];
     let mut cursor = 0u32;
     while let Some(radio) = state.next_live_index(cursor) {
@@ -64,7 +64,7 @@ pub fn initialize(state: &mut MountedUiInstance) {
 /// other member is off -- so what a press produces is the newly selected
 /// `<input type="radio">` in its `name` group (and only among radios of the
 /// same form owner). Nameless radios act individually.
-pub fn select(state: &mut MountedUiInstance, radio: u32) -> Option<(u32, String)> {
+pub fn select(state: &mut MountedUIInstance, radio: u32) -> Option<(u32, String)> {
     let view = state.view();
     let members = members(view, radio);
     let pressed = members.iter().position(|&member| member == radio)?;

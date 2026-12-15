@@ -6,7 +6,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
 };
 
 use crate::{
@@ -75,7 +75,7 @@ impl Build {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         workflow: &EditorWorkflow,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
         elements: &Elements,
     ) {
         let panel = BuildPanel::from_snapshot(snapshot);
@@ -95,7 +95,7 @@ impl Build {
                 .enumerate()
                 .map(|(index, target)| {
                     let current = i32::try_from(index).is_ok_and(|index| index == panel.selected_index);
-                    UiCollectionRow::new(target.token)
+                    UICollectionRow::new(target.token)
                         .text("label", target.label)
                         .text("state", if current { "current" } else { "" })
                 })

@@ -3,7 +3,7 @@ use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_controls::value_edit::ValueContext;
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRow, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use super::editing::{Target, commit_value};
@@ -163,7 +163,7 @@ impl Sliders {
         Some(result)
     }
 
-    pub fn row(&self, key: &str, property: Option<&GraphPropertyProjection>, row: UiCollectionRow) -> UiCollectionRow {
+    pub fn row(&self, key: &str, property: Option<&GraphPropertyProjection>, row: UICollectionRow) -> UICollectionRow {
         let active = self.active.as_ref().filter(|active| active.key == key);
         let bound = property.map_or("", |property| property.value.as_str());
         let value = bound.parse().unwrap_or(0.0);

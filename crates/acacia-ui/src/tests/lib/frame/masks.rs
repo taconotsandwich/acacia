@@ -11,7 +11,7 @@ fn writing_the_start_angle_turns_the_filled_sector() {
         ),
     );
     let (mut world, entity) = layered_canvas(&html, &[]);
-    assert_eq!(filled_quarters(&world.resource::<UiDrawList>()), ["top right"]);
+    assert_eq!(filled_quarters(&world.resource::<UIDrawList>()), ["top right"]);
 
     for (class, filled) in [("from-180", "bottom left"), ("from-90", "bottom right")] {
         set_quarter_fill_class(&world, entity, class);
@@ -21,7 +21,7 @@ fn writing_the_start_angle_turns_the_filled_sector() {
         ui_text_shaping_system(&mut world);
         ui_paint_system(&mut world);
         assert_eq!(
-            filled_quarters(&world.resource::<UiDrawList>()),
+            filled_quarters(&world.resource::<UIDrawList>()),
             [filled],
             "class {class}"
         );
@@ -36,7 +36,7 @@ fn set_quarter_fill_class(world: &World, canvas: acacia_core::Entity, class_name
         UiPresentationCommandData, UiPresentationCommands,
     };
     let element = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
         .element_handle("outer")

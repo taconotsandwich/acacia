@@ -42,7 +42,7 @@ pub fn record(work: Work) {
     WORK.with(|events| events.borrow_mut().push(work));
 }
 
-pub fn record_layout(state: &crate::MountedUiInstance) {
+pub fn record_layout(state: &crate::MountedUIInstance) {
     for node in state.live_nodes() {
         if node.state().dirty.contains(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY) {
             record(Work::Layout(node.index()));
@@ -81,7 +81,7 @@ pub fn take_counters() -> BTreeMap<&'static str, u64> {
 // ships.
 
 /// Compile `markup` against the engine's authoring surface.
-pub fn compile(markup: &str) -> acacia_ui_core::CompiledUiDocument {
+pub fn compile(markup: &str) -> acacia_ui_core::CompiledUIDocument {
     let manifest =
         acacia_ui_compiler::assemble_authoring_manifest(&[]).expect("the engine's own authoring surface merges");
     acacia_ui_compiler::compile_ui_document("tests/document.html", markup, &manifest)
@@ -94,7 +94,7 @@ pub fn compiled_bytes(markup: &str) -> Vec<u8> {
 }
 
 /// The document a canvas mounts for `markup`.
-pub fn document(markup: &str) -> crate::CompiledUiDocument {
+pub fn document(markup: &str) -> crate::CompiledUIDocument {
     compile(markup)
 }
 

@@ -52,7 +52,7 @@ fn encode_control_payload(
     record: &DispatchControlRecord,
 ) {
     match control {
-        DispatchControlBatch::DispatchUiEvent { payload } => {
+        DispatchControlBatch::DispatchUIEvent { payload } => {
             let size = u32::try_from(payload.len()).expect("UI dispatch payload exceeds u32");
             let mut bytes = vec![0; 8 + align8(payload.len())];
             bytes[..4].copy_from_slice(&size.to_le_bytes());

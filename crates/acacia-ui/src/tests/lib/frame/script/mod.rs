@@ -18,14 +18,14 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_mount::UiActionQueueExt;
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::UIActionQueueExt;
+use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_script::test_support::*;
 use acacia_ui_script::*;
 use {
     acacia_ui_input::test_support::step_ui_input, acacia_ui_input::ui_event_dispatch_system,
-    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_mount::systems::UIFrameContext, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -68,7 +68,7 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -97,19 +97,19 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(acacia_input::InputResource::new());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiPresentationCommands::new());
     world.insert_resource(UiPresentationSnapshot::new());
-    world.insert_resource(UiScriptActionCursor::new());
-    world.insert_resource(UiScriptCommandResults::default());
+    world.insert_resource(UIScriptActionCursor::new());
+    world.insert_resource(UIScriptCommandResults::default());
     world.register_event::<UiActionEvent>();
 
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
     (world, entity)
 }
 
@@ -120,7 +120,7 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -139,7 +139,7 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
         },
     );
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
     entity
 }
 
@@ -184,7 +184,7 @@ fn queue<T>(world: &mut World, write: impl FnOnce(&mut UiPresentationCommands) -
 /// The identity of the element an authored id names on `canvas`.
 fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
         .element_handle(authored_id)

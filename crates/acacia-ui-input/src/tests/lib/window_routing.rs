@@ -238,7 +238,7 @@ fn pointer_capture_releases_when_canvas_retargets_to_another_window() {
 
     // Retarget on_primary while the pointer button is still held down on PRIMARY_WINDOW_ID.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(on_primary).unwrap();
         state.target_window = SECOND_WINDOW;
         state.sort_order = 1;
@@ -275,9 +275,9 @@ fn modal_and_menu_popups_stay_isolated_to_their_own_window() {
         on_primary,
         "#dialog",
         "#opener",
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
-    let menu = raise(&mut world, on_second, "#menu", "#field", UiPopupBehavior::menu());
+    let menu = raise(&mut world, on_second, "#menu", "#field", UIPopupBehavior::menu());
 
     // Primary's modal blocks hover behind it on primary, never on secondary.
     pointer_on(&mut world, PRIMARY_WINDOW_ID, [30.0, 10.0], &[]);
@@ -301,7 +301,7 @@ fn modal_and_menu_popups_stay_isolated_to_their_own_window() {
     );
 
     // Re-raise menu on secondary, then press Escape on primary: only primary modal closes.
-    let menu_again = raise(&mut world, on_second, "#menu", "#field", UiPopupBehavior::menu());
+    let menu_again = raise(&mut world, on_second, "#menu", "#field", UIPopupBehavior::menu());
     focus_window(&mut world, PRIMARY_WINDOW_ID);
     step_ui_input(&mut world);
     world

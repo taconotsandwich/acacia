@@ -276,7 +276,7 @@ fn a_source_that_stops_accepting_input_cancels_the_drag_it_started() {
     drag_frame(&mut world, [130.0, 30.0], true);
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(holder)
@@ -421,7 +421,7 @@ fn a_target_that_stops_accepting_input_still_hears_the_drag_leave() {
     drag_frame(&mut world, [130.0, 30.0], true);
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(holder)

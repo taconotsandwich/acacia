@@ -16,14 +16,14 @@ use acacia_ui_api::{
 use acacia_value::Value;
 
 use super::{owner, read, write};
-use crate::arena::{UiMessageArena, arena_slice, arena_str};
+use crate::arena::{UIMessageArena, arena_slice, arena_str};
 use crate::value::{binding_value, collection_key};
 use acacia_ui_mount::CompiledBindingTarget;
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};
 use acacia_ui_mount::presentation::{
-    UiBindingValue, element_of, presentation_checked, presentation_element_rect, presentation_enabled,
+    UIBindingValue, element_of, presentation_checked, presentation_element_rect, presentation_enabled,
     presentation_focus_within, presentation_number, presentation_selected_index, presentation_selected_key,
     presentation_selected_keys, presentation_text, presentation_text_selection, presentation_value_as_number,
     presentation_visible, set_presentation_checked, set_presentation_enabled, set_presentation_number,
@@ -52,10 +52,10 @@ fn row(
 /// A selection that holds nothing answers no value rather than a refusal.
 pub(super) fn get(
     world: &World,
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     element: UiElementId,
     property: UiPropertyId,
-    out: &mut UiMessageArena,
+    out: &mut UIMessageArena,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let _ = row(property, UiPropertyAccess::READ, UiCommandError::PropertyNotReadable)?;
     let value = state_value(world, store, element, property, out)?.map(UiPropertyValue::new);
@@ -67,10 +67,10 @@ pub(super) fn get(
 /// What one piece of element state holds, or `None` for an empty selection.
 fn state_value(
     world: &World,
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     element: UiElementId,
     property: UiPropertyId,
-    out: &mut UiMessageArena,
+    out: &mut UIMessageArena,
 ) -> Result<Option<UiPropertyValueData>, UiCommandError> {
     use UiPropertyValueData as Data;
     // Focus is held by a window rather than by one mounted instance, so it is
@@ -148,8 +148,8 @@ fn state_value(
 
 /// Write one control property of `element`, reporting whether anything changed.
 pub(super) fn set(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
     element: UiElementId,
     property: UiPropertyId,
     value: &UiPropertyValue,
@@ -161,8 +161,8 @@ pub(super) fn set(
 
 /// Write one piece of element state.
 fn set_state(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
     element: UiElementId,
     row: &UiStateProperty,
     value: &UiPropertyValue,
@@ -209,8 +209,8 @@ fn set_state(
         return Err(refused);
     }
     write(store, element, |state| match (property, &value) {
-        (UiPropertyId::TEXT, UiBindingValue::Value(Value::String(text))) => set_presentation_text(state, element, text),
-        (UiPropertyId::VALUE, UiBindingValue::Value(Value::String(text))) => {
+        (UiPropertyId::TEXT, UIBindingValue::Value(Value::String(text))) => set_presentation_text(state, element, text),
+        (UiPropertyId::VALUE, UIBindingValue::Value(Value::String(text))) => {
             let node = element_of(state, element)?;
             if picker::picks_for(state.view(), node) {
                 return Ok(picker::set_value(state, node, text));
@@ -223,28 +223,28 @@ fn set_state(
             }
             set_presentation_text(state, element, text)
         }
-        (UiPropertyId::VALUE, UiBindingValue::Value(Value::Float(number))) => {
+        (UiPropertyId::VALUE, UIBindingValue::Value(Value::Float(number))) => {
             set_presentation_number(state, element, *number)
         }
-        (UiPropertyId::VALUE_AS_NUMBER, UiBindingValue::Value(Value::Float(number))) => {
+        (UiPropertyId::VALUE_AS_NUMBER, UIBindingValue::Value(Value::Float(number))) => {
             set_presentation_value_as_number(state, element, Some(*number))
         }
-        (UiPropertyId::CHECKED, UiBindingValue::Value(Value::Bool(checked))) => {
+        (UiPropertyId::CHECKED, UIBindingValue::Value(Value::Bool(checked))) => {
             set_presentation_checked(state, element, *checked)
         }
-        (UiPropertyId::ENABLED, UiBindingValue::Value(Value::Bool(enabled))) => {
+        (UiPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
             set_presentation_enabled(state, element, *enabled)
         }
-        (UiPropertyId::VISIBLE, UiBindingValue::Value(Value::Bool(visible))) => {
+        (UiPropertyId::VISIBLE, UIBindingValue::Value(Value::Bool(visible))) => {
             set_presentation_visible(state, element, *visible)
         }
-        (UiPropertyId::SELECTED_INDEX, UiBindingValue::Value(Value::Int(index))) => {
+        (UiPropertyId::SELECTED_INDEX, UIBindingValue::Value(Value::Int(index))) => {
             set_presentation_selected_index(state, element, Some(*index))
         }
-        (UiPropertyId::SELECTED_KEY, UiBindingValue::CollectionKey(key)) => {
+        (UiPropertyId::SELECTED_KEY, UIBindingValue::CollectionKey(key)) => {
             set_presentation_selected_key(state, element, Some(key.clone()))
         }
-        (UiPropertyId::SELECTED_KEYS, UiBindingValue::CollectionKeys(keys)) => {
+        (UiPropertyId::SELECTED_KEYS, UIBindingValue::CollectionKeys(keys)) => {
             set_presentation_selected_keys(state, element, keys)
         }
         // What is left has no facet command of its own: it is state only a
@@ -266,7 +266,7 @@ fn set_state(
 /// its row does not allow clearing and the request is refused before the
 /// element is looked at.
 pub(super) fn clear(
-    store: &mut UiDocumentStore,
+    store: &mut UIDocumentStore,
     element: UiElementId,
     property: UiPropertyId,
 ) -> Result<bool, UiCommandError> {
@@ -295,7 +295,7 @@ fn text_ranges(arena: &[u8], list: UiSliceRef<UiRange>) -> Option<Vec<(Range<usi
 }
 
 /// Whether `node` is a field that holds text.
-fn is_text_input(state: &acacia_ui_mount::MountedUiInstance, node: u32) -> bool {
+fn is_text_input(state: &acacia_ui_mount::MountedUIInstance, node: u32) -> bool {
     control_kind(state.view(), node) == Some(ControlKind::TextInput)
 }
 

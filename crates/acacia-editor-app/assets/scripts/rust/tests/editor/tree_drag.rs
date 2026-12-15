@@ -3,12 +3,12 @@ use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 use acacia_ui_editor::session::UiEditing;
 
 fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, local: &str) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document
         .collection_item_handle(
             document.element_handle(tree).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
@@ -51,12 +51,12 @@ fn lit(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
 
 /// Whether `tree` fills row `key` white, as the row a drag drops into.
 pub(super) fn lit_in(app: &App, entity: acacia_core::Entity, tree: &str, local: &str, key: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let row = document
         .collection_item_handle(
             document.element_handle(tree).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();

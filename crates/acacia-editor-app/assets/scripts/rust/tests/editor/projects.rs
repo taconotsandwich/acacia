@@ -7,11 +7,11 @@ fn begin(app: &mut App, entity: acacia_core::Entity) {
     click_at(app, point);
 }
 
-fn name_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
-    let store = app.world.resource::<UiDocumentStore>();
+fn name_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UIActionSource {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let field = document.element_handle("new-project-name").unwrap();
-    acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
+    acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
 }
 
 fn type_name(app: &mut App, entity: acacia_core::Entity, value: &str) {
@@ -60,7 +60,7 @@ fn the_error_row_shows_only_with_an_error() {
     let (mut app, thread, entity) = fixture();
     begin(&mut app, entity);
     let error = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::presentation_visible(document, document.element_handle("new-project-error").unwrap()).unwrap()
     };
@@ -139,7 +139,7 @@ fn project_confirm_submits_one_draft_and_locks_the_form_until_completion() {
 
 fn row_text(row: &acacia_ui_mount::UiCollectionRecord, field: &str) -> String {
     row.field(acacia_ui_api::UiCollectionFieldId::from_name(field))
-        .and_then(acacia_ui_mount::UiBindingValue::as_text)
+        .and_then(acacia_ui_mount::UIBindingValue::as_text)
         .unwrap_or_default()
         .to_string()
 }
@@ -193,7 +193,7 @@ fn the_footer_names_the_path_the_project_will_be_created_at() {
     let (mut app, thread, entity) = fixture();
     begin(&mut app, entity);
     let target = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = document.element_handle("new-project-target").unwrap();
         acacia_ui_mount::presentation_text(document, element).unwrap()
@@ -226,7 +226,7 @@ fn template_cards_and_the_footer_keep_the_design_spacing() {
     begin(&mut app, entity);
     let card = |local: &str| {
         let element = component_icons::item(&app, entity, "project-templates", "core", local);
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap()
     };
     let icon = component_icons::item(&app, entity, "project-templates", "core", "project-template-icon");
@@ -256,7 +256,7 @@ fn template_cards_and_the_footer_keep_the_design_spacing() {
 fn the_dialog_keeps_the_design_label_gaps() {
     let (mut app, thread, entity) = fixture();
     begin(&mut app, entity);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let view = document.view();
     let rect =
@@ -303,7 +303,7 @@ fn the_dialog_fields_and_buttons_are_24_px_tall() {
 fn the_create_button_is_semibold() {
     let (mut app, thread, entity) = fixture();
     begin(&mut app, entity);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let confirm = document
         .resolve(document.element_handle("new-project-confirm").unwrap())

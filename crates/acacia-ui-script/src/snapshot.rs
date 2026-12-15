@@ -7,8 +7,8 @@ use acacia_ui_api::{
     UiElementId, UiElementSnapshot, UiOptionElementId, UiPresentationCommand,
 };
 
-use super::arena::{UiMessageArena, arena_slice};
-use super::project::UiMountMark;
+use super::arena::{UIMessageArena, arena_slice};
+use super::project::UIMountMark;
 
 /// One mounted document instance's published state.
 ///
@@ -16,7 +16,7 @@ use super::project::UiMountMark;
 /// which is what keeps a snapshot a statement about what a consumer is reading
 /// rather than a copy of the document.
 #[derive(Debug, Clone, PartialEq)]
-pub struct UiDocumentSnapshot {
+pub struct UIDocumentSnapshot {
     /// Canvas that holds the instance.
     pub canvas: Entity,
     /// Identity of the mounted instance.
@@ -44,12 +44,12 @@ pub struct UiDocumentSnapshot {
 #[derive(Default, Debug)]
 pub struct UiPresentationSnapshot {
     frame: u64,
-    documents: Vec<UiDocumentSnapshot>,
+    documents: Vec<UIDocumentSnapshot>,
     results: Vec<UiCommandResult>,
-    arena: UiMessageArena,
+    arena: UIMessageArena,
     /// The declarations and the mount marks `documents` was projected from.
     declared: Vec<UiElementId>,
-    marks: Vec<UiMountMark>,
+    marks: Vec<UIMountMark>,
 }
 
 impl Resource for UiPresentationSnapshot {}
@@ -66,7 +66,7 @@ impl UiPresentationSnapshot {
     }
 
     /// The mounted document instances this snapshot covers.
-    pub fn documents(&self) -> &[UiDocumentSnapshot] {
+    pub fn documents(&self) -> &[UIDocumentSnapshot] {
         &self.documents
     }
 
@@ -119,11 +119,11 @@ impl UiPresentationSnapshot {
     pub(super) fn publish(
         &mut self,
         frame: u64,
-        documents: Vec<UiDocumentSnapshot>,
+        documents: Vec<UIDocumentSnapshot>,
         results: Vec<UiCommandResult>,
-        arena: UiMessageArena,
+        arena: UIMessageArena,
         declared: &[UiElementId],
-        marks: Vec<UiMountMark>,
+        marks: Vec<UIMountMark>,
     ) -> bool {
         let news = !results.is_empty() || self.documents != documents || self.arena != arena;
         self.frame = frame;
@@ -138,7 +138,7 @@ impl UiPresentationSnapshot {
 
     /// Whether the documents held were projected from exactly `declared`, over
     /// mounts that still carry `marks`.
-    pub(super) fn projected_from(&self, declared: &[UiElementId], marks: &[UiMountMark]) -> bool {
+    pub(super) fn projected_from(&self, declared: &[UiElementId], marks: &[UIMountMark]) -> bool {
         self.declared == declared && self.marks == marks
     }
 
@@ -170,31 +170,31 @@ impl UiPresentationSnapshot {
 /// resource that carries results between them. Nothing outside this module can
 /// put results into it or take them out.
 #[derive(Default, Debug)]
-pub struct UiScriptCommandResults {
+pub struct UIScriptCommandResults {
     results: Vec<UiCommandResult>,
-    arena: UiMessageArena,
+    arena: UIMessageArena,
     /// The geometry reads held for the publishing pass to answer, each with
     /// how many of `results` answer commands written before it.
     reads: Vec<(usize, UiPresentationCommand)>,
 }
 
-impl Resource for UiScriptCommandResults {}
+impl Resource for UIScriptCommandResults {}
 
 /// What a frame's command pass leaves for its publishing pass: the results,
 /// the arena they name, and the geometry reads still to answer.
 pub(crate) type HeldCommandResults = (
     Vec<UiCommandResult>,
-    UiMessageArena,
+    UIMessageArena,
     Vec<(usize, UiPresentationCommand)>,
 );
 
-impl UiScriptCommandResults {
+impl UIScriptCommandResults {
     /// Hold this frame's results, and the geometry reads still to answer,
     /// until the snapshot is published.
     pub(crate) fn hold(
         &mut self,
         results: Vec<UiCommandResult>,
-        arena: UiMessageArena,
+        arena: UIMessageArena,
         reads: Vec<(usize, UiPresentationCommand)>,
     ) {
         self.results = results;

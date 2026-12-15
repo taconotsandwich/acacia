@@ -57,17 +57,17 @@ fn clip_rect(
     let snapshot = thread.handle().read().snapshot;
     let clip = &snapshot.timeline_panel.as_ref().unwrap().clips[0];
     let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let view = document.element_handle("timeline-clips").unwrap();
     let item = document
-        .collection_item_handle(view, &acacia_ui_mount::UiSelectionKey::Text(key), local)
+        .collection_item_handle(view, &acacia_ui_mount::UISelectionKey::Text(key), local)
         .unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, item).unwrap()
 }
 
 pub(super) fn scale(app: &App, entity: acacia_core::Entity) -> f32 {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let ruler = document.element_handle("timeline-ruler").unwrap();
     (acacia_ui_mount::presentation_element_rect(&app.world, document, ruler)
@@ -285,10 +285,10 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
 
 /// The rect of the element written at `selector`.
 fn node_rect(app: &App, entity: acacia_core::Entity, selector: &str) -> acacia_ui_api::UiElementRect {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.dom().query_selector(selector).unwrap();
-    let element = acacia_ui_mount::UiActionSource::new(document, node).element;
+    let element = acacia_ui_mount::UIActionSource::new(document, node).element;
     acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
 }
 
@@ -300,12 +300,12 @@ fn item_rect(
     key: &str,
     local: &str,
 ) -> acacia_ui_api::UiElementRect {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let item = document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
@@ -313,7 +313,7 @@ fn item_rect(
 }
 
 fn element_rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementRect {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(id).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap()
@@ -417,7 +417,7 @@ fn timeline_toolbar_ruler_and_gutter_match_panel_layout() {
         ("timeline-remove-clip", "Remove selected clip"),
     ] {
         let element = {
-            let store = app.world.resource::<UiDocumentStore>();
+            let store = app.world.resource::<UIDocumentStore>();
             store.get(entity).unwrap().element_handle(id).unwrap()
         };
         assert_eq!(
@@ -450,18 +450,18 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
     let add_track = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let node = document
             .resolve(document.element_handle("timeline-add-track").unwrap())
             .unwrap();
-        acacia_ui_mount::UiActionSource::new(document, node)
+        acacia_ui_mount::UIActionSource::new(document, node)
     };
     asset_preview::show(&mut app, "timeline", "assets");
     {
         let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
         queue.begin_frame();
-        let mut stream = acacia_ui_mount::UiActionSink::new(queue);
+        let mut stream = acacia_ui_mount::UIActionSink::new(queue);
         let payload = acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
             acacia_ui_api::UiActionCommand {
                 action: acacia_ui_api::UiActionId::from_name("timeline-add-track"),

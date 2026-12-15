@@ -16,7 +16,7 @@ fn a_tilted_box_is_drawn_through_a_matrix_with_a_w_row() {
     );
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let tilted: Vec<_> = list
         .batches
         .iter()

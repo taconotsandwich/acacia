@@ -6,7 +6,7 @@ const COLLECTION_MARKUP: &str = r#"<html><head>
 
 fn collection_instance(world: &World, canvas: Entity) -> acacia_ui_api::UiDocumentInstanceId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .document_instance()
@@ -28,12 +28,12 @@ fn wire_record(
 }
 
 fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -> UiElementId {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     state
         .collection_item_handle(
             state.element_handle("list").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Integer(key),
+            &acacia_ui_mount::UISelectionKey::Integer(key),
             local_id,
         )
         .unwrap()
@@ -57,7 +57,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
     served(&world, replace);
     assert_eq!(
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(second)
             .unwrap()
             .collection_records(collection),
@@ -104,7 +104,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
     frame(&mut world);
     assert_eq!(served_text(&world, read), "second");
     let row = collection_element(&world, canvas, 2, "row");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&world, store.get(canvas).unwrap(), row).unwrap();
     assert_eq!(rect.width.get(), 160.0);
     assert_eq!(rect.height.get(), 20.0);
@@ -129,13 +129,13 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     let list = element(&world, canvas, "list");
     let row = collection_element(&world, canvas, 4, "row");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let node = state.resolve(list).unwrap();
         acacia_ui_mount::systems::scroll::scroll_to(state, node, [0.0, 60.0]);
     }
     let before = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_element_rect(&world, store.get(canvas).unwrap(), row).unwrap()
     };
     let insert = queue(&mut world, |commands| {
@@ -153,7 +153,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     });
     frame(&mut world);
     served(&world, insert);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let after = acacia_ui_mount::presentation_element_rect(&world, state, row).unwrap();
     assert_eq!(before, after);
@@ -271,9 +271,9 @@ fn batched_collection_queries_keep_order_while_topology_settles_once() {
     let UiCommandResultValueData::Element(temporary) = served(&world, intermediate) else {
         panic!("the intermediate lookup sees its earlier write");
     };
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
-    assert_eq!(state.resolve(temporary), Err(acacia_ui_mount::UiHandleRefusal::Stale));
+    assert_eq!(state.resolve(temporary), Err(acacia_ui_mount::UIHandleRefusal::Stale));
     assert!(state.resolve(kept).is_ok());
     let work = take();
     assert_eq!(

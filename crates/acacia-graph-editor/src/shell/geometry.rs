@@ -3,20 +3,20 @@ use std::fmt::Write;
 
 use crate::graph_projection::{MinimapTransform, minimap_transform};
 use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiCollectionRow, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UiPresentationCommands};
 
 pub(super) fn rect(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, prefix: &str, rect: Rect) {
     acacia_editor_ui::presentation::rect(commands, document, prefix, [rect.x, rect.y, rect.width, rect.height]);
 }
 
-pub(super) fn row_rect(row: UiCollectionRow, rect: Rect) -> UiCollectionRow {
+pub(super) fn row_rect(row: UICollectionRow, rect: Rect) -> UICollectionRow {
     row.number("rect-x", f64::from(rect.x))
         .number("rect-y", f64::from(rect.y))
         .number("rect-w", f64::from(rect.width))
         .number("rect-h", f64::from(rect.height))
 }
 
-pub(super) fn row_color(row: UiCollectionRow, color: [u8; 4]) -> UiCollectionRow {
+pub(super) fn row_color(row: UICollectionRow, color: [u8; 4]) -> UICollectionRow {
     row.number("r", f64::from(color[0]))
         .number("g", f64::from(color[1]))
         .number("b", f64::from(color[2]))

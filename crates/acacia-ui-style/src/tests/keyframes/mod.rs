@@ -336,7 +336,7 @@ fn keyframes_animate_material_properties_through_canonical_tracks() {
         .next()
         .expect("segment exists halfway through");
     let sample = crate::animation::sample(&mut style, &segment, elapsed);
-    assert_eq!(sample.damage, crate::property::registry::UiDamage::PAINT);
+    assert_eq!(sample.damage, crate::property::registry::UIDamage::PAINT);
     assert!(sample.running);
     assert_eq!(
         style.material_properties.get("mix"),

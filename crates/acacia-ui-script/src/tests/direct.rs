@@ -168,7 +168,7 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
     ));
     let [upload, card] = ["upload", "card"].map(|id| element(&world, canvas, id));
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas).expect("the canvas is mounted");
         let node = acacia_ui_mount::presentation::element_of(state, upload).expect("the input is mounted");
         let chosen = vec!["/docs/one.txt".into(), "/docs/two.txt".into()];

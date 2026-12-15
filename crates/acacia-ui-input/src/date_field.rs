@@ -13,8 +13,8 @@
 use acacia_ui_api::input_port::{UiInputKeyStep, UiInputStepOp, UiInputTextEvent};
 use acacia_ui_api::{UiActionModifiers, UiEventKey, UiFocusDirection, UiPopupReason, UiPropertyId};
 
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::MountedUiInstance;
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::MountedUIInstance;
 use acacia_ui_mount::systems::controls::calendar::{self, CalendarClick, CalendarMove};
 use acacia_ui_mount::systems::controls::date_field;
 use acacia_ui_mount::systems::controls::date_time::DateKind;
@@ -22,8 +22,8 @@ use acacia_ui_mount::systems::controls::picker;
 
 /// Publish `input`'s value as changed by the user: `input`, then `change`.
 fn changed(
-    mut stream: Option<&mut UiActionSink<'_>>,
-    state: &MountedUiInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
+    state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     input: u32,
     modifiers: UiActionModifiers,
@@ -38,8 +38,8 @@ fn changed(
 
 /// Take a click on `node` inside the open picker of a date-like input.
 pub(super) fn click(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     node: u32,
@@ -59,8 +59,8 @@ pub(super) fn click(
 
 /// Route one step's keys to the focused date-like `input`.
 pub(super) fn keyboard(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     input: u32,
     keyboard: &UiInputKeyStep,
@@ -112,8 +112,8 @@ pub(super) fn keyboard(
 
 /// Move through, step or pick in the open picker of `input`.
 fn picker_keys(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     input: u32,
     keyboard: &UiInputKeyStep,

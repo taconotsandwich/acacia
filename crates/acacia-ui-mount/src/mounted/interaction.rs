@@ -84,7 +84,7 @@ pub struct FocusedFieldCommit {
 #[derive(Clone, Debug)]
 pub struct FieldCommit {
     pub control: u32,
-    pub source: crate::UiActionSource,
+    pub source: crate::UIActionSource,
     pub text: Option<String>,
     pub number: Option<f32>,
 }

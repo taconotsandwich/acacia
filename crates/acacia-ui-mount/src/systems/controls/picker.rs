@@ -19,9 +19,9 @@ use acacia_ui_api::{
     UiPopupReason, UiPopupSide, UiPropertyId, UiValue,
 };
 
-use crate::action_events::{UiActionSink, UiActionSource};
-use crate::mounted::{MountedDom, MountedUiInstance};
-use crate::popup::UiPopupAnchor;
+use crate::action_events::{UIActionSink, UIActionSource};
+use crate::mounted::{MountedDom, MountedUIInstance};
+use crate::popup::UIPopupAnchor;
 use crate::systems::popup::PopupOpening;
 
 use super::date_time::{self, DateKind};
@@ -107,7 +107,7 @@ pub fn value(view: MountedDom<'_>, input: u32) -> &str {
 /// Write `text` as `input`'s value from a script, sanitized as the input
 /// sanitizes what it is given, reporting whether the value changed. An open
 /// popup shows the value written.
-pub fn set_value(state: &mut MountedUiInstance, input: u32, text: &str) -> bool {
+pub fn set_value(state: &mut MountedUIInstance, input: u32, text: &str) -> bool {
     let changed = write_value(state, input, text);
     if changed && is_open_for(state.view(), input) {
         match control_kind(state.view(), input) {
@@ -129,7 +129,7 @@ pub(crate) fn sanitize_write(view: MountedDom<'_>, input: u32, name: &str, value
 /// Bring `input`'s value and face up to date after `name` was written, or
 /// taken away when `cleared`. A value written to a color input was already
 /// sanitized on its way in.
-pub(crate) fn attribute_written(state: &mut MountedUiInstance, input: u32, name: &str, cleared: bool) {
+pub(crate) fn attribute_written(state: &mut MountedUIInstance, input: u32, name: &str, cleared: bool) {
     if cleared || name != color::VALUE {
         color::mode_changed(state, input, name);
     }
@@ -139,7 +139,7 @@ pub(crate) fn attribute_written(state: &mut MountedUiInstance, input: u32, name:
 
 /// Bring every picking input's value to what its type sanitizes it to, and
 /// show each date-like and file input's face.
-pub(crate) fn initialize(state: &mut MountedUiInstance) {
+pub(crate) fn initialize(state: &mut MountedUIInstance) {
     for input in 0..state.node_count() as u32 {
         initialize_one(state, input);
     }
@@ -148,7 +148,7 @@ pub(crate) fn initialize(state: &mut MountedUiInstance) {
 /// Bring `input`'s value, when it picks with this popup, to what its type
 /// sanitizes it to, and show its face; a file input shows that it holds no
 /// files yet.
-pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
     match control_kind(state.view(), input) {
         Some(ControlKind::Color) => color::initialize_one(state, input),
         Some(ControlKind::DateTime) => date_field::initialize_one(state, input),
@@ -160,7 +160,7 @@ pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
 /// algorithm of each type): a file input holds no files, and a color or
 /// date-like input takes its written `value` again, sanitized. Reports
 /// whether it changed.
-pub(crate) fn reset(state: &mut MountedUiInstance, input: u32) -> bool {
+pub(crate) fn reset(state: &mut MountedUIInstance, input: u32) -> bool {
     if file::is_file(state.view(), input) {
         return file::choose(state, input, Vec::new());
     }
@@ -172,7 +172,7 @@ pub(crate) fn reset(state: &mut MountedUiInstance, input: u32) -> bool {
 }
 
 /// The input the popup is open for, if it is open.
-pub fn open_owner(state: &MountedUiInstance) -> Option<u32> {
+pub fn open_owner(state: &MountedUIInstance) -> Option<u32> {
     let picker = state.input_picker.as_ref()?;
     picker.owner.filter(|_| state.popups.is_open(picker.host))
 }
@@ -181,7 +181,7 @@ pub fn open_owner(state: &MountedUiInstance) -> Option<u32> {
 pub fn is_open_for(view: MountedDom<'_>, input: u32) -> bool {
     view.popups
         .iter()
-        .any(|open| view.is_picker_node(open.node) && open.anchor == UiPopupAnchor::Element(input))
+        .any(|open| view.is_picker_node(open.node) && open.anchor == UIPopupAnchor::Element(input))
 }
 
 /// The picker node at or above `node` that names its part, with the part.
@@ -199,8 +199,8 @@ pub fn part_at(view: MountedDom<'_>, node: u32) -> Option<(u32, &str)> {
 /// Open the popup for `input`, closing it for any other input first.
 /// Answers whether it opened.
 pub fn open(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     input: u32,
     modifiers: UiActionModifiers,
@@ -269,7 +269,7 @@ pub fn open(
     }
     state.restyle_picker(host);
     let mut opening = PopupOpening::authored(state, host, UiPopupReason::Invoke);
-    opening.anchor = UiPopupAnchor::Element(input);
+    opening.anchor = UIPopupAnchor::Element(input);
     opening.within = Some(input);
     if !state.view().live_node(host).is_some_and(|live| live.state().styled) {
         opening.placement = UiPopupPlacement {
@@ -283,8 +283,8 @@ pub fn open(
 
 /// Close the popup for whichever input it is open for, for `reason`.
 pub fn close(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     reason: UiPopupReason,
     modifiers: UiActionModifiers,
@@ -303,8 +303,8 @@ pub fn close(
 /// `asked` is the popup the close was asked of, which went for `reason`;
 /// the popup goes with it when it was opened from there.
 pub(crate) fn closed(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     asked: u32,
     closed: &[u32],
@@ -356,7 +356,7 @@ pub(crate) fn closed(
 
 /// Write `value` as `input`'s value, sanitized as its type sanitizes every
 /// value it is given, reporting whether it changed.
-pub(crate) fn write_value(state: &mut MountedUiInstance, input: u32, value: &str) -> bool {
+pub(crate) fn write_value(state: &mut MountedUIInstance, input: u32, value: &str) -> bool {
     let changed = state
         .live_node_mut(input)
         .is_some_and(|mut live| live.set_value(color::VALUE, value));
@@ -369,8 +369,8 @@ pub(crate) fn write_value(state: &mut MountedUiInstance, input: u32, value: &str
 /// Publish `input`'s value as `key`: `input` while the user picks, `change`
 /// once the pick is committed.
 pub fn push_value_event(
-    stream: Option<&mut UiActionSink<'_>>,
-    state: &MountedUiInstance,
+    stream: Option<&mut UIActionSink<'_>>,
+    state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     input: u32,
     key: UiEventKey,
@@ -387,7 +387,7 @@ pub fn push_value_event(
         state,
         Some(stream),
         canvas,
-        UiActionSource::new(state, input),
+        UIActionSource::new(state, input),
         state.target_window,
         key,
         modifiers,
@@ -396,7 +396,7 @@ pub fn push_value_event(
 }
 
 /// Make `section` in the popup the first time an input needs it.
-fn ensure_section(state: &mut MountedUiInstance, section: PickerSection) {
+fn ensure_section(state: &mut MountedUIInstance, section: PickerSection) {
     let Some(host) = state.input_picker.as_ref().map(InputPicker::host) else {
         return;
     };

@@ -4,7 +4,7 @@
 //! 64-slot word skips runs of parked slots during ordered live-node traversal
 //! without touching parked payloads or allocating per pass.
 
-/// Arena-indexed liveness bitset owned by a [`super::MountedUiInstance`].
+/// Arena-indexed liveness bitset owned by a [`super::MountedUIInstance`].
 #[derive(Clone, Debug, Default)]
 pub(crate) struct LiveBitset {
     words: Vec<u64>,

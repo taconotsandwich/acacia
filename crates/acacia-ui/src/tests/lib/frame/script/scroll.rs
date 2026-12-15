@@ -14,7 +14,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     frame(&mut world);
     assert_eq!(served(&world, scroll), UiCommandResultValueData::None);
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let index = state.resolve(viewport).unwrap();
         assert_eq!(
@@ -58,7 +58,7 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
     frame(&mut world);
     assert_eq!(served(&world, scroll), UiCommandResultValueData::None);
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let index = state.resolve(viewport).unwrap();
         assert_eq!(

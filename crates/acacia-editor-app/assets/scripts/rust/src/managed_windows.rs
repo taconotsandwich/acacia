@@ -13,11 +13,11 @@ use acacia_editor_host::session_thread::{
     EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle,
 };
 use acacia_loader::Handle;
-use acacia_ui_script::UiPresentationForwarder;
+use acacia_ui_script::UIPresentationForwarder;
 use {
-    acacia_ui_core::CompiledUiDocument,
+    acacia_ui_core::CompiledUIDocument,
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount, UiDocumentStore, UiSelectionKey,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasMount, UIDocumentStore, UISelectionKey, UiCanvas,
         systems::{notify_retired_listeners, replace_canvas_state_document},
     },
 };
@@ -54,13 +54,13 @@ impl std::error::Error for WindowDocumentLoadError {
     }
 }
 
-pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUiDocument, u64)>, WindowDocumentLoadError>;
+pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUIDocument, u64)>, WindowDocumentLoadError>;
 /// A preview document and, for each of its stylesheet links in tree order, the
 /// linked sheet or `None` when it could not be read.
 pub type PreviewDocumentLoad = Result<
     Option<(
         AssetId,
-        CompiledUiDocument,
+        CompiledUIDocument,
         Vec<Option<acacia_ui_style::Stylesheet>>,
         u64,
     )>,
@@ -100,7 +100,7 @@ enum Surface {
 impl Surface {
     /// Where the surface's canvas mounts in the shell; `None` where the shell
     /// has no such element.
-    fn target(&self, store: &UiDocumentStore) -> Option<UiCanvasMount> {
+    fn target(&self, store: &UIDocumentStore) -> Option<UICanvasMount> {
         let (collection, key, element) = match self {
             Self::Window(id) => ("dock-extensions", id.as_str(), "dock-extension"),
             Self::Overlay { viewport, id } if viewport == VIEWPORT => {
@@ -109,7 +109,7 @@ impl Surface {
             Self::Overlay { .. } => return None,
             Self::SettingsPage { .. } => {
                 return store.iter().find_map(|(canvas, document)| {
-                    Some(UiCanvasMount {
+                    Some(UICanvasMount {
                         host: *canvas,
                         element: document.element_handle("settings-page-content")?,
                     })
@@ -118,8 +118,8 @@ impl Surface {
         };
         store.iter().find_map(|(canvas, document)| {
             let view = document.element_handle(collection)?;
-            let element = document.collection_item_handle(view, &UiSelectionKey::Text(key.to_owned()), element)?;
-            Some(UiCanvasMount { host: *canvas, element })
+            let element = document.collection_item_handle(view, &UISelectionKey::Text(key.to_owned()), element)?;
+            Some(UICanvasMount { host: *canvas, element })
         })
     }
 
@@ -266,7 +266,7 @@ impl<K: CanvasOwner> Mounted<K> {
         world: &mut World,
         session: &SessionHandle,
         desired: BTreeMap<K, (String, u64)>,
-        target: impl Fn(&UiDocumentStore, &K) -> Option<UiCanvasMount>,
+        target: impl Fn(&UIDocumentStore, &K) -> Option<UICanvasMount>,
     ) -> bool {
         let project = session.read().snapshot.project_path.clone();
         let mut changed = false;
@@ -282,7 +282,7 @@ impl<K: CanvasOwner> Mounted<K> {
             false
         });
         for (id, (path, instance)) in desired {
-            let target = target(&world.resource::<UiDocumentStore>(), &id);
+            let target = target(&world.resource::<UIDocumentStore>(), &id);
             if target.is_none() && !self.open.contains_key(&id) {
                 continue;
             }
@@ -324,7 +324,7 @@ impl<K: CanvasOwner> Mounted<K> {
                 _ => {}
             }
             if let (Some(mount), Some(target)) = (self.open.get(&id), target)
-                && world.get_component::<UiCanvasMount>(mount.canvas).as_deref() != Some(&target)
+                && world.get_component::<UICanvasMount>(mount.canvas).as_deref() != Some(&target)
             {
                 acacia_ui_mount::set_canvas_mount(world, mount.canvas, Some(target))
                     .expect("an editor UI document's element is a canvas mount");
@@ -346,7 +346,7 @@ impl<K: CanvasOwner> Mounted<K> {
 /// unmounts the old one and mounts the new one afresh; a new revision of the
 /// document it shows replaces that document in place, as a hot reload does.
 /// The canvas is drawn where it is mounted.
-fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, document: CompiledUiDocument) -> Entity {
+fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, document: CompiledUIDocument) -> Entity {
     let handle = Handle::new(asset);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
@@ -356,7 +356,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
         component.document = handle.clone();
         if revision {
             let retired = world
-                .resource_mut::<UiDocumentStore>()
+                .resource_mut::<UIDocumentStore>()
                 .get_mut(canvas)
                 .map(|state| replace_canvas_state_document(state, &handle.get().expect("the handle was loaded above")));
             if let Some(retired) = retired {
@@ -387,12 +387,12 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
             clock: None,
         },
     );
-    world.resource_mut::<UiPresentationForwarder>().present(canvas);
+    world.resource_mut::<UIPresentationForwarder>().present(canvas);
     canvas
 }
 
 fn withdraw_canvas(world: &mut World, canvas: Entity) {
-    world.resource_mut::<UiPresentationForwarder>().withdraw(canvas);
+    world.resource_mut::<UIPresentationForwarder>().withdraw(canvas);
     world.despawn(canvas);
 }
 
@@ -406,8 +406,8 @@ mod tests {
     use acacia_events::EngineEventQueue;
     use acacia_ui_mount::systems::ui_canvas_sync_system;
     use acacia_ui_mount::test_support::document;
-    use acacia_ui_mount::{UiDocumentStore, UiEventId, UiEventPhase};
-    use acacia_ui_script::UiPresentationForwarder;
+    use acacia_ui_mount::{UIDocumentStore, UiEventId, UiEventPhase};
+    use acacia_ui_script::UIPresentationForwarder;
 
     use super::present_document;
 
@@ -424,8 +424,8 @@ mod tests {
         let mut world = World::new();
         acacia_ui_mount::canvas::register_canvas_components(&mut world);
         world.insert_resource(EngineEventQueue::new());
-        world.insert_resource(UiDocumentStore::new());
-        world.insert_resource(UiPresentationForwarder::default());
+        world.insert_resource(UIDocumentStore::new());
+        world.insert_resource(UIPresentationForwarder::default());
         let palette = AssetId::new();
         let canvas = present_document(&mut world, None, palette, document(PALETTE));
         assert_eq!(sync(&mut world, canvas), [UiEventPhase::Start]);
@@ -440,7 +440,7 @@ mod tests {
         let world = &*world;
         let forward = world
             .resources()
-            .borrow_mut::<UiPresentationForwarder>()
+            .borrow_mut::<UIPresentationForwarder>()
             .expect("the forwarder is a resource")
             .forward(world);
         forward
@@ -465,7 +465,7 @@ mod tests {
             [UiEventPhase::End, UiEventPhase::Start],
             "the old document unmounts before the new one mounts"
         );
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(state.element_handle("palette-status"), None);
         assert!(state.element_handle("swatch-status").is_some());
@@ -475,13 +475,13 @@ mod tests {
     fn a_new_revision_of_a_windows_document_replaces_it_in_place() {
         let (mut world, canvas, palette) = palette_window();
         let instance = world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
             .document_instance();
         present_document(&mut world, Some(canvas), palette, document(PALETTE_REVISED));
         assert_eq!(sync(&mut world, canvas), [], "a revision does not remount");
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(state.document_instance(), instance);
         assert_eq!(state.element_handle("palette-status"), None);

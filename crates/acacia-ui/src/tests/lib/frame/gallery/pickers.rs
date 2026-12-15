@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ui_api::UiAuthoringEntryKind::{Attribute, PseudoElement};
 use acacia_ui_api::UiBindingId;
-use acacia_ui_mount::UiBindingValue;
+use acacia_ui_mount::UIBindingValue;
 use acacia_ui_mount::systems::controls::{file, picker};
 use acacia_ui_style::LengthPercentage;
 use acacia_window::WindowFileDialogs;
@@ -155,12 +155,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, entity) = input_canvas(markup, 400, 200);
     let [day, count] = ["#day", "#count"].map(|id| node_index(&world, entity, id));
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         for (name, number) in [("when", 1_715_904_000_000.0), ("count", 2.5)] {
             acacia_ui_mount::set_presentation_binding(
                 state,
                 UiBindingId::from_name(name),
-                UiBindingValue::number(number),
+                UIBindingValue::number(number),
             )
             .unwrap();
         }

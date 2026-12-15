@@ -1,9 +1,9 @@
-use super::arena::UiMessageArena;
+use super::arena::UIMessageArena;
 use super::value::{arena_text, selection_key};
 use acacia_ui_api::*;
-use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 pub(super) fn apply(
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     arena: &[u8],
     command: UiPresentationCommandData,
 ) -> Result<UiCommandResultValue, UiCommandError> {
@@ -48,9 +48,9 @@ pub(super) fn apply(
 /// matches, in document order. A selector that matches nothing answers an
 /// empty list; a source that is not a selector list is refused.
 pub(super) fn find_all(
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     arena: &[u8],
-    out: &mut UiMessageArena,
+    out: &mut UIMessageArena,
     args: UiCommandFindAll,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let state = document(store, args.document_instance)?;
@@ -64,7 +64,7 @@ pub(super) fn find_all(
     )))
 }
 
-fn document(store: &UiDocumentStore, instance: UiDocumentInstanceId) -> Result<&MountedUiInstance, UiCommandError> {
+fn document(store: &UIDocumentStore, instance: UiDocumentInstanceId) -> Result<&MountedUIInstance, UiCommandError> {
     store
         .iter()
         .find(|(_, state)| state.document_instance() == instance)

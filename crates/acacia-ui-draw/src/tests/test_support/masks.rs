@@ -9,9 +9,9 @@ pub fn quarter_fill_doc(from: &str) -> String {
 
 /// The quarters of `#outer` the gradient mask the frame recorded leaves
 /// visible, read at the middle of each, well away from the stop's edge.
-pub fn filled_quarters(draw_list: &UiDrawList) -> Vec<&'static str> {
+pub fn filled_quarters(draw_list: &UIDrawList) -> Vec<&'static str> {
     let (source, _) = only_mask(draw_list);
-    let acacia_ui_paint::UiMaskSource::Gradient(mask) = source else {
+    let acacia_ui_paint::UIMaskSource::Gradient(mask) = source else {
         panic!("a gradient mask is stored as an analytic gradient mask, not {source:?}");
     };
     assert_eq!(mask.size, [100.0, 60.0], "evaluated over the element box");
@@ -48,12 +48,12 @@ div { position: absolute; background-color: rgb(255, 0, 0); }
 </body></html>"#;
 
 /// The mask of the one layer the frame isolated.
-pub(crate) fn only_mask(draw_list: &UiDrawList) -> (acacia_ui_paint::UiMaskSource, UiMaskMode) {
+pub(crate) fn only_mask(draw_list: &UIDrawList) -> (acacia_ui_paint::UIMaskSource, UIMaskMode) {
     let mut chains = draw_list.layers.chains();
     let (_, chain) = chains.next().expect("one layer carries an effect");
     assert!(chains.next().is_none(), "and only one does");
     match chain {
-        [UiEffect::Mask { source, mode }] => (source.clone(), *mode),
+        [UIEffect::Mask { source, mode }] => (source.clone(), *mode),
         other => panic!("the layer was isolated for a mask, not for {other:?}"),
     }
 }

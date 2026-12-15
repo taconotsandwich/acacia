@@ -60,7 +60,7 @@ fn world(
             .position(|node| node.id.as_deref() == Some(id))
             .unwrap() as u32
     });
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     store.insert(canvas, state);
     let mut ids = Vec::with_capacity(options.len());
     {
@@ -101,9 +101,9 @@ fn world(
 }
 
 fn dispatch(world: &mut World, node: u32) -> UiDispatchOutcome {
-    let store = world.resource::<crate::UiDocumentStore>();
+    let store = world.resource::<crate::UIDocumentStore>();
     let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
-    let mut sink = crate::UiActionSink::new(&mut queue);
+    let mut sink = crate::UIActionSink::new(&mut queue);
     assert!(sink.push_node(
         store.get(canvas_entity()).unwrap(),
         canvas_entity(),
@@ -164,7 +164,7 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
 
     // Firing the once listener released its handle-table slot: a new listener reuses
     // that slot at the next generation and removing the consumed id returns false.
-    let store = world.resource_mut::<crate::UiDocumentStore>();
+    let store = world.resource_mut::<crate::UIDocumentStore>();
     let outer = store.get(canvas_entity()).unwrap().element_handle("outer").unwrap();
     assert!(
         !store
@@ -221,7 +221,7 @@ fn a_stop_finishes_the_node_and_an_immediate_stop_skips_its_later_listeners() {
 
 #[test]
 fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation() {
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     let canvas = canvas_entity();
     store.insert(
         canvas,
@@ -330,7 +330,7 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
     }
 
     let mut world = World::new();
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     let canvas_a = world.spawn();
     let canvas_b = world.spawn();
     store.insert(canvas_a, mounted(r#"<html><body><div id="a"></div></body></html>"#));
@@ -393,7 +393,7 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
     crate::systems::canvas_sync::ui_canvas_sync_system(&mut world);
 
     assert_eq!(*removed.lock().unwrap(), vec![id_b]);
-    let store = world.resource_mut::<crate::UiDocumentStore>();
+    let store = world.resource_mut::<crate::UIDocumentStore>();
     assert!(!store.owns_listener(canvas_b, b, UiListenerHostKind::Rust, id_b));
 
     // Re-mounting a fresh canvas reuses the unmounted slot at generation + 1.
@@ -441,7 +441,7 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
     hosts.set(UiListenerHostKind::Managed, RecordingHost(Arc::clone(&managed_removed)));
     world.insert_resource(hosts);
 
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     let canvas = world.spawn();
     store.insert(canvas, mounted(r#"<html><body><div id="target"></div></body></html>"#));
     let initial_doc = store.get(canvas).unwrap().document.as_ref().clone();
@@ -484,7 +484,7 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
 
     // Replacing with an identical document keeps listeners intact and notifies no host.
     let retired = crate::systems::replace_canvas_state_document(
-        world.resource_mut::<crate::UiDocumentStore>().get_mut(canvas).unwrap(),
+        world.resource_mut::<crate::UIDocumentStore>().get_mut(canvas).unwrap(),
         &initial_doc,
     );
     crate::systems::notify_retired_listeners(&mut world, &retired);
@@ -495,14 +495,14 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
     // Replacing with a changed document retires slots and notifies each host.
     let changed_doc = crate::test_support::document(r#"<html><body><div id="replaced"></div></body></html>"#);
     let retired = crate::systems::replace_canvas_state_document(
-        world.resource_mut::<crate::UiDocumentStore>().get_mut(canvas).unwrap(),
+        world.resource_mut::<crate::UIDocumentStore>().get_mut(canvas).unwrap(),
         &changed_doc,
     );
     crate::systems::notify_retired_listeners(&mut world, &retired);
 
     assert_eq!(*rust_removed.lock().unwrap(), vec![rust_id]);
     assert_eq!(*managed_removed.lock().unwrap(), vec![managed_id]);
-    let store = world.resource::<crate::UiDocumentStore>();
+    let store = world.resource::<crate::UIDocumentStore>();
     assert!(!store.owns_listener(canvas, target, UiListenerHostKind::Rust, rust_id));
     assert!(!store.owns_listener(canvas, target, UiListenerHostKind::Managed, managed_id));
 }

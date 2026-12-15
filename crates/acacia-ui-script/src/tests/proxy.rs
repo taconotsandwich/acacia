@@ -1,15 +1,15 @@
 #[test]
 fn a_binding_restores_whatever_was_bound_before() {
-    assert!(UiPresentationProxy::bound().is_none());
+    assert!(UIPresentationProxy::bound().is_none());
     let write = set_text(UiElementId::NONE, "recorded");
     let execute_bound = || {
-        UiPresentationProxy::bound()
+        UIPresentationProxy::bound()
             .expect("a proxy is bound")
             .execute(&write)
             .unwrap();
     };
-    let outer = UiPresentationProxy::default();
-    let inner = UiPresentationProxy::default();
+    let outer = UIPresentationProxy::default();
+    let inner = UIPresentationProxy::default();
     let outer_binding = outer.bind();
     {
         let _inner_binding = inner.bind();
@@ -19,7 +19,7 @@ fn a_binding_restores_whatever_was_bound_before() {
     assert_eq!(inner.take_recorded().len(), 1);
     assert_eq!(outer.take_recorded().len(), 1);
     drop(outer_binding);
-    assert!(UiPresentationProxy::bound().is_none());
+    assert!(UIPresentationProxy::bound().is_none());
 }
 
 /// The values a `DirectResult` message answers, or the error of each refusal.
@@ -38,10 +38,10 @@ fn answers(bytes: &[u8]) -> Vec<Result<UiCommandResultValueData, UiCommandError>
 }
 
 /// A proxy holding what the owning thread forwards for `canvas`.
-fn presenting(world: &World, canvas: Entity) -> (UiPresentationForwarder, UiPresentationProxy) {
-    let mut forwarder = UiPresentationForwarder::default();
+fn presenting(world: &World, canvas: Entity) -> (UIPresentationForwarder, UIPresentationProxy) {
+    let mut forwarder = UIPresentationForwarder::default();
     forwarder.present(canvas);
-    let proxy = UiPresentationProxy::default();
+    let proxy = UIPresentationProxy::default();
     proxy.receive(forwarder.forward(world).expect("the first delivery"));
     (forwarder, proxy)
 }
@@ -114,7 +114,7 @@ fn proxy_listener_registration_requires_the_world() {
     });
     assert_eq!(
         proxy.execute(&add),
-        Err(crate::UiProxyError::NeedsWorld(UiPresentationCommandKind::AddEventListener))
+        Err(crate::UIProxyError::NeedsWorld(UiPresentationCommandKind::AddEventListener))
     );
     assert!(proxy.take_recorded().is_empty());
 }
@@ -197,7 +197,7 @@ fn proxy_decode_error_preserves_abi_source() {
     let (world, canvas) = world(CONTROLS);
     let (_, proxy) = presenting(&world, canvas);
     let error = proxy.execute(&[0_u8; 2]).unwrap_err();
-    assert!(matches!(error, crate::UiProxyError::Decode(_)));
+    assert!(matches!(error, crate::UIProxyError::Decode(_)));
     let source = std::error::Error::source(&error).expect("decode error preserves AbiDecodeError source");
     assert!(source.is::<acacia_ui_api::AbiDecodeError>());
 }

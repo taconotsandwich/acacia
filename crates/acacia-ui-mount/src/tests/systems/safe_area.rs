@@ -125,13 +125,13 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
         ..WindowState::default()
     });
     world.insert_resource(windows);
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
 
     let on_primary = world.spawn();
     let on_second = world.spawn();
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         store.insert(on_primary, canvas_on_window(&doc, PRIMARY_WINDOW_ID));
         store.insert(on_second, canvas_on_window(&doc, second));
     }
@@ -140,11 +140,11 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
 
     // Only the second window grows a notch.
     let top = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         element(store.get(on_primary).unwrap(), "#top")
     };
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         poison(store.get_mut(on_primary).unwrap(), &[top]);
         poison(store.get_mut(on_second).unwrap(), &[top]);
     }
@@ -159,7 +159,7 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
 
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     assert_eq!(
         width_of(store.get(on_second).unwrap(), top),
         LengthPercentageAuto::Px(44.0),
@@ -195,14 +195,14 @@ fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
         ..WindowState::default()
     });
     world.insert_resource(windows);
-    world.insert_resource(crate::screen_flow::UiKeyboardInsets::default());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(crate::screen_flow::UIKeyboardInsets::default());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
 
     let on_primary = world.spawn();
     let on_second = world.spawn();
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         store.insert(on_primary, canvas_on_window(&doc, PRIMARY_WINDOW_ID));
         store.insert(on_second, canvas_on_window(&doc, second));
     }
@@ -210,35 +210,35 @@ fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
     ui_style_resolution_system(&mut world);
 
     let kb = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         element(store.get(on_primary).unwrap(), "#kb")
     };
     let fixed = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         element(store.get(on_primary).unwrap(), "#fixed")
     };
     assert_eq!(
-        width_of(world.resource::<UiDocumentStore>().get(on_primary).unwrap(), kb),
+        width_of(world.resource::<UIDocumentStore>().get(on_primary).unwrap(), kb),
         LengthPercentageAuto::Px(0.0)
     );
     assert_eq!(
-        width_of(world.resource::<UiDocumentStore>().get(on_second).unwrap(), kb),
+        width_of(world.resource::<UIDocumentStore>().get(on_second).unwrap(), kb),
         LengthPercentageAuto::Px(0.0)
     );
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         poison(store.get_mut(on_primary).unwrap(), &[kb, fixed]);
         poison(store.get_mut(on_second).unwrap(), &[kb, fixed]);
     }
     world
-        .resource_mut::<crate::screen_flow::UiKeyboardInsets>()
+        .resource_mut::<crate::screen_flow::UIKeyboardInsets>()
         .0
         .insert(second, 220.0);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
 
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     assert_eq!(
         width_of(store.get(on_second).unwrap(), kb),
         LengthPercentageAuto::Px(220.0),

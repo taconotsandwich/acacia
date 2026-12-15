@@ -32,19 +32,19 @@ pub(super) fn fixture_icon(
 }
 
 pub(super) fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap_or_else(|| panic!("missing icon element {view}/{key}/{local}"))
 }
 
 pub(super) fn assert_icon(app: &App, entity: acacia_core::Entity, element: UiElementId, name: &str, size: f32) {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.resolve(element).unwrap();
     assert!(document.view().classes(node).iter().any(|class| class == name));

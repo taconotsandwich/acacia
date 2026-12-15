@@ -13,17 +13,17 @@ use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_text::GlyphAtlas;
 
-use crate::UiPixelGrid;
-use crate::batch::{BatchKind, UiCanvasDrawEntry, UiDrawList};
-use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
-use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
-use crate::gpu_buffers::UiGpuBuffers;
+use crate::UIPixelGrid;
+use crate::batch::{BatchKind, UICanvasDrawEntry, UIDrawList};
+use crate::batch::{UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
+use crate::dynamic_source::{UIDynamicFramePumps, UIDynamicFrameSink, UIDynamicImageSources};
+use crate::gpu_buffers::UIGpuBuffers;
 use crate::instance::{
-    UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectGpuInstance,
-    UiShadowGpuInstance, UiTextGpuInstance,
+    UIGradientGpuInstance, UIGradientStopGpu, UIImageGpuInstance, UIImageSource, UIRectGpuInstance,
+    UIShadowGpuInstance, UITextGpuInstance,
 };
-use crate::layer::{UiEffect, UiEffectPass, UiMaskSource, ui_layer_view_end};
-use crate::pipeline::{UiPipelineRes, UiPipelines};
+use crate::layer::{UIEffect, UIEffectPass, UIMaskSource, ui_layer_view_end};
+use crate::pipeline::{UIPipelineRes, UIPipelines};
 
 mod assets;
 mod background;
@@ -39,7 +39,7 @@ pub(crate) use background::resolved_background_tiles;
 use gradients::gradient_gpu_instances_into;
 use instances::resolved_ui_image_instances_into;
 use pixels::{batch_pixel_grids_into, canvas_grid};
-use resolvers::{ResolvedUiImage, UiImageResolvers};
+use resolvers::{ResolvedUIImage, UIImageResolvers};
 
 /// Register the loader that turns a catalog image into the pixels the UI
 /// samples. Paint owns UI image residency, so it owns the decode step too.
@@ -48,38 +48,38 @@ pub fn register_ui_image_loader(server: &mut AssetServer) {
 }
 
 #[derive(Default)]
-struct UiGpuUploadScratch {
-    image_sources: Vec<UiImageSource>,
-    image_source_seen: HashSet<UiImageSource>,
-    resolved_images: HashMap<UiImageSource, ResolvedUiImage>,
-    sample_transforms: HashMap<UiImageSource, [f32; 6]>,
-    pixel_grids: Vec<UiPixelGrid>,
+struct UIGpuUploadScratch {
+    image_sources: Vec<UIImageSource>,
+    image_source_seen: HashSet<UIImageSource>,
+    resolved_images: HashMap<UIImageSource, ResolvedUIImage>,
+    sample_transforms: HashMap<UIImageSource, [f32; 6]>,
+    pixel_grids: Vec<UIPixelGrid>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
-    resolved_image_instances: Vec<UiImageGpuInstance>,
-    resolved_text_instances: Vec<UiTextGpuInstance>,
-    resolved_rect_instances: Vec<UiRectGpuInstance>,
-    resolved_shadow_instances: Vec<UiShadowGpuInstance>,
-    gradient_instances: Vec<UiGradientGpuInstance>,
-    gradient_stops: Vec<UiGradientStopGpu>,
+    resolved_image_instances: Vec<UIImageGpuInstance>,
+    resolved_text_instances: Vec<UITextGpuInstance>,
+    resolved_rect_instances: Vec<UIRectGpuInstance>,
+    resolved_shadow_instances: Vec<UIShadowGpuInstance>,
+    gradient_instances: Vec<UIGradientGpuInstance>,
+    gradient_stops: Vec<UIGradientStopGpu>,
 }
 
-impl Resource for UiGpuUploadScratch {}
+impl Resource for UIGpuUploadScratch {}
 
-struct UiImageUploadInput<'a> {
+struct UIImageUploadInput<'a> {
     asset_server: Option<&'a AssetServer>,
     gpu: &'a acacia_gpu::GpuDevice,
-    pipeline_res: &'a UiPipelineRes,
-    image_sources: &'a [UiImageSource],
-    image_resolvers: Option<&'a UiImageResolvers>,
+    pipeline_res: &'a UIPipelineRes,
+    image_sources: &'a [UIImageSource],
+    image_resolvers: Option<&'a UIImageResolvers>,
     /// Where the alpha of the images some element hit-tests with is kept.
-    coverage: Option<&'a mut crate::UiImageCoverage>,
+    coverage: Option<&'a mut crate::UIImageCoverage>,
 }
 
 // ---------------------------------------------------------------------------
 // GPU upload: push draw list + glyph atlas to GPU
 // ---------------------------------------------------------------------------
 
-/// The ids of the features that draw UI with [`UiPipelines`].
+/// The ids of the features that draw UI with [`UIPipelines`].
 const UI_FEATURE_IDS: [&str; 4] = [
     "acacia::ui_overlay",
     "acacia::ui_world_space",
@@ -149,7 +149,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     };
     let depth_format = target_settings.depth_format;
     let needs_pipeline = world
-        .get_resource::<UiPipelines>()
+        .get_resource::<UIPipelines>()
         .is_none_or(|pipelines| !pipelines.draw_into(&target_formats, depth_format));
 
     if needs_pipeline {
@@ -165,7 +165,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             };
             // Finish cold resource preparation before this output's first frame.
             gpu.pipeline_cache()
-                .warmup(|| UiPipelines::new(&gpu, &shaders, &target_formats, depth_format))
+                .warmup(|| UIPipelines::new(&gpu, &shaders, &target_formats, depth_format))
         };
         match pipeline_result {
             Ok(pipelines) => world.insert_resource(pipelines),
@@ -176,15 +176,15 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         }
     }
 
-    if !world.resources().contains::<UiGpuUploadScratch>() {
-        world.insert_resource(UiGpuUploadScratch::default());
+    if !world.resources().contains::<UIGpuUploadScratch>() {
+        world.insert_resource(UIGpuUploadScratch::default());
     }
 
-    if !world.resources().contains::<crate::UiImageMetrics>() {
-        world.insert_resource(crate::UiImageMetrics::default());
+    if !world.resources().contains::<crate::UIImageMetrics>() {
+        world.insert_resource(crate::UIImageMetrics::default());
     }
-    if !world.resources().contains::<crate::UiMaterialGpuCache>() {
-        world.insert_resource(crate::UiMaterialGpuCache::default());
+    if !world.resources().contains::<crate::UIMaterialGpuCache>() {
+        world.insert_resource(crate::UIMaterialGpuCache::default());
     }
     // The layer plan is worked out here and again when the render graph is
     // built, from the same draw list, so the slots a layer is given and the
@@ -195,14 +195,14 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 
     let world: &World = world;
     let resources = world.resources();
-    let Some(draw_list) = resources.borrow::<UiDrawList>() else {
+    let Some(draw_list) = resources.borrow::<UIDrawList>() else {
         return;
     };
     let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {
         return;
     };
     let asset_server = resources.borrow::<AssetServer>();
-    if let Some(material_cache) = resources.borrow::<crate::UiMaterialGpuCache>() {
+    if let Some(material_cache) = resources.borrow::<crate::UIMaterialGpuCache>() {
         let shader_cache = resources.borrow::<acacia_shader::ShaderVariantCache>();
         crate::material::prepare_ui_materials(
             &material_cache,
@@ -213,18 +213,18 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         );
     }
     if draw_list.batches.is_empty() && layer_plans.is_empty() {
-        resources.borrow_mut::<crate::UiImageMetrics>().unwrap().clear();
+        resources.borrow_mut::<crate::UIImageMetrics>().unwrap().clear();
         return;
     }
-    let image_resolvers = resources.borrow::<UiImageResolvers>();
-    let mut coverage = resources.borrow_mut::<crate::UiImageCoverage>();
-    let Some(pipelines) = resources.borrow::<UiPipelines>() else {
+    let image_resolvers = resources.borrow::<UIImageResolvers>();
+    let mut coverage = resources.borrow_mut::<crate::UIImageCoverage>();
+    let Some(pipelines) = resources.borrow::<UIPipelines>() else {
         return;
     };
     let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
         return;
     };
-    let mut upload_scratch = resources.borrow_mut::<UiGpuUploadScratch>().expect("inserted above");
+    let mut upload_scratch = resources.borrow_mut::<UIGpuUploadScratch>().expect("inserted above");
     let upload_scratch = &mut *upload_scratch;
     ui_image_sources_into(
         &draw_list,
@@ -233,9 +233,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     );
     ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
 
-    let dynamic_sources = resources.borrow::<UiDynamicImageSources>();
-    let frame_pumps = resources.borrow::<UiDynamicFramePumps>();
-    let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
+    let dynamic_sources = resources.borrow::<UIDynamicImageSources>();
+    let frame_pumps = resources.borrow::<UIDynamicFramePumps>();
+    let Some(mut gpu_buffers) = resources.borrow_mut::<UIGpuBuffers>() else {
         return;
     };
     let draw_list = &*draw_list;
@@ -261,7 +261,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         // after retired sources lost their textures, so a frame never lands in
         // a bind group belonging to a dead layout or a dead element.
         if let (Some(dynamic_sources), Some(frame_pumps)) = (dynamic_sources.as_deref(), frame_pumps.as_deref()) {
-            let mut sink = UiDynamicFrameSink::new(gpu, pipeline_res, dynamic_sources, gpu_buffers);
+            let mut sink = UIDynamicFrameSink::new(gpu, pipeline_res, dynamic_sources, gpu_buffers);
             for pump in frame_pumps.pumps() {
                 pump(world, &mut sink);
             }
@@ -288,7 +288,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
         resolve_referenced_ui_images_into(
             gpu_buffers,
-            UiImageUploadInput {
+            UIImageUploadInput {
                 asset_server: asset_server.as_deref(),
                 gpu,
                 pipeline_res,
@@ -308,7 +308,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         );
         batch_pixel_grids_into(world, draw_list, &layer_plans, &mut upload_scratch.pixel_grids);
         resources
-            .borrow_mut::<crate::UiImageMetrics>()
+            .borrow_mut::<crate::UIImageMetrics>()
             .unwrap()
             .replace_resolved(&upload_scratch.resolved_images);
         resolved_ui_image_instances_into(
@@ -362,7 +362,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 /// -- and it is gathered here beside them, so a mask arrives resolved by the
 /// same asset server and measured by the same code as any other image, and a
 /// dynamic source used as a mask needs no path of its own.
-fn ui_image_sources_into(draw_list: &UiDrawList, sources: &mut Vec<UiImageSource>, seen: &mut HashSet<UiImageSource>) {
+fn ui_image_sources_into(draw_list: &UIDrawList, sources: &mut Vec<UIImageSource>, seen: &mut HashSet<UIImageSource>) {
     sources.clear();
     seen.clear();
     for batch in &draw_list.batches {
@@ -377,7 +377,7 @@ fn ui_image_sources_into(draw_list: &UiDrawList, sources: &mut Vec<UiImageSource
         }
     }
     let chains = draw_list.layers.chains();
-    for source in chains.flat_map(|(_, chain)| chain.iter().filter_map(UiEffect::image_source)) {
+    for source in chains.flat_map(|(_, chain)| chain.iter().filter_map(UIEffect::image_source)) {
         if seen.insert(source.clone()) {
             sources.push(source.clone());
         }
@@ -389,13 +389,13 @@ fn ui_image_sources_into(draw_list: &UiDrawList, sources: &mut Vec<UiImageSource
 /// asks for one of its own.
 pub(crate) fn ui_canvas_view_matrix_count(world: &World) -> usize {
     let mut count = 1u32;
-    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+    if let Some(list) = world.get_resource::<UIOverlayDrawList>() {
         count = count.max(view_matrix_end(&list.entries));
     }
-    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+    if let Some(list) = world.get_resource::<UIScreenCameraDrawList>() {
         count = count.max(view_matrix_end(&list.entries));
     }
-    if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
+    if let Some(list) = world.get_resource::<UIWorldSpaceDrawList>() {
         count = count.max(view_matrix_end(&list.entries));
     }
     count as usize
@@ -406,30 +406,30 @@ pub(crate) fn ui_canvas_view_matrix_count(world: &World) -> usize {
 /// This is the one place the plan is made. The upload system sizes buffers from
 /// it and the render graph builds passes from it, and both call this rather
 /// than deciding for themselves which layers are isolated.
-pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPlan> {
+pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UILayerPlan> {
     let first_view_slot = ui_canvas_view_matrix_count(world);
-    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+    let Some(draw_list) = world.get_resource::<UIDrawList>() else {
         return Vec::new();
     };
     // A screen canvas is drawn onto its window or its rectangle, and its
     // layers onto the same pixels. An axis-aligned world canvas has the
     // camera's projected grid; other world planes retain canvas units.
-    let on_screen = |entry: &UiCanvasDrawEntry| {
-        let grid = canvas_grid(world, entry).unwrap_or(UiPixelGrid::CANVAS);
+    let on_screen = |entry: &UICanvasDrawEntry| {
+        let grid = canvas_grid(world, entry).unwrap_or(UIPixelGrid::CANVAS);
         (entry.clone(), grid)
     };
     let mut canvases = Vec::new();
-    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+    if let Some(list) = world.get_resource::<UIOverlayDrawList>() {
         canvases.extend(list.entries.iter().map(on_screen));
     }
-    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+    if let Some(list) = world.get_resource::<UIScreenCameraDrawList>() {
         canvases.extend(list.entries.iter().map(on_screen));
     }
-    if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
-        let in_world = |entry: &UiCanvasDrawEntry| {
+    if let Some(list) = world.get_resource::<UIWorldSpaceDrawList>() {
+        let in_world = |entry: &UICanvasDrawEntry| {
             (
                 entry.clone(),
-                crate::renderer::world_ui_pixel_grid(world, entry).unwrap_or(UiPixelGrid::CANVAS),
+                crate::renderer::world_ui_pixel_grid(world, entry).unwrap_or(UIPixelGrid::CANVAS),
             )
         };
         canvases.extend(list.entries.iter().map(in_world));
@@ -444,7 +444,7 @@ pub(crate) fn ui_frame_layer_plans(world: &World) -> Vec<crate::layer::UiLayerPl
 ///
 /// A canvas owns a block rather than a single matrix: one view of its own, and
 /// one more for each transform its batches are drawn through.
-fn view_matrix_end(entries: &[UiCanvasDrawEntry]) -> u32 {
+fn view_matrix_end(entries: &[UICanvasDrawEntry]) -> u32 {
     entries
         .iter()
         .map(|entry| entry.view_index.saturating_add(entry.view_count.max(1)))
@@ -460,24 +460,24 @@ fn view_matrix_end(entries: &[UiCanvasDrawEntry]) -> u32 {
 /// through different matrices without either knowing the other exists.
 fn ui_screen_view_matrices_into(world: &World, matrices: &mut Vec<(usize, [f32; 2])>) {
     matrices.clear();
-    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+    if let Some(list) = world.get_resource::<UIOverlayDrawList>() {
         push_screen_view_matrices(matrices, &list.entries);
     }
-    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+    if let Some(list) = world.get_resource::<UIScreenCameraDrawList>() {
         push_screen_view_matrices(matrices, &list.entries);
     }
 }
 
 fn collect_gradient_stops_into(
-    draw_stops: &[UiGradientStopGpu],
-    plans: &[crate::layer::UiLayerPlan],
-    out: &mut Vec<UiGradientStopGpu>,
+    draw_stops: &[UIGradientStopGpu],
+    plans: &[crate::layer::UILayerPlan],
+    out: &mut Vec<UIGradientStopGpu>,
 ) -> HashMap<Box<[u8]>, (u32, u32)> {
     out.clear();
     out.extend_from_slice(draw_stops);
     let mut ranges = HashMap::new();
-    let mut record = |mask: &Option<(UiMaskSource, crate::UiMaskMode)>| {
-        let Some((UiMaskSource::Gradient(grad_mask), _)) = mask else {
+    let mut record = |mask: &Option<(UIMaskSource, crate::UIMaskMode)>| {
+        let Some((UIMaskSource::Gradient(grad_mask), _)) = mask else {
             return;
         };
         let key = grad_mask.gradient.stops_key();
@@ -486,13 +486,13 @@ fn collect_gradient_stops_into(
         }
         let start = out.len() as u32;
         let stops = grad_mask.gradient.stops();
-        out.extend(stops.iter().copied().map(UiGradientStopGpu::from));
+        out.extend(stops.iter().copied().map(UIGradientStopGpu::from));
         ranges.insert(key, (start, stops.len() as u32));
     };
     for plan in plans {
         record(&plan.composite.mask);
         for pass in &plan.passes {
-            if let UiEffectPass::Color(step) = pass {
+            if let UIEffectPass::Color(step) = pass {
                 record(&step.mask);
             }
         }
@@ -500,7 +500,7 @@ fn collect_gradient_stops_into(
     ranges
 }
 
-fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[UiCanvasDrawEntry]) {
+fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[UICanvasDrawEntry]) {
     for entry in entries {
         matrices.push((entry.view_index as usize, entry.layout_size));
     }

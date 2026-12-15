@@ -181,7 +181,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; 
     pointer_frame(&mut world, [80.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [120.0, 12.0], &["LeftButton"]);
     let handle = canvas(&world, entity).element_handle("s").unwrap();
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     assert_eq!(
         acacia_ui_mount::set_presentation_enabled(state, handle, false),
         Ok(true)
@@ -343,7 +343,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 14.0], &[]);
     let handle = canvas(&world, entity).element_handle("a").unwrap();
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     assert_eq!(
         acacia_ui_mount::set_presentation_text(state, handle, "script"),
         Ok(true)

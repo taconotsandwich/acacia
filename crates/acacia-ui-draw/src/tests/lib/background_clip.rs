@@ -10,7 +10,7 @@
 /// A fill is a rect with no border widths, which is what separates the
 /// background from the ring the border paints as a second instance.
 fn background_fill(world: &World, color: [f32; 4]) -> ([f32; 4], [f32; 4]) {
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let fill = list
         .rect_instances
         .iter()
@@ -29,7 +29,7 @@ fn background_fill(world: &World, color: [f32; 4]) -> ([f32; 4], [f32; 4]) {
 
 /// The quad every image batch drew, with the sampler its batch is bound to.
 fn painted_image_quads(world: &World) -> Vec<([f32; 4], acacia_ui_api::UiImageSampler)> {
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let mut painted = Vec::new();
     for batch in &list.batches {
         if batch.kind != BatchKind::Image {
@@ -147,7 +147,7 @@ fn background_origin_positions_independently_of_background_clip() {
     assert_eq!(painted.len(), 1);
     assert_eq!(painted[0].0, [10.0, 10.0, 80.0, 40.0]);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let img_batch = list
         .batches
         .iter()
@@ -179,7 +179,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, _entity) = input_canvas(doc, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(
         !list
             .rect_instances
@@ -260,7 +260,7 @@ div {
         ],
     );
     let batches = world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .batches
         .iter()
         .filter(|batch| batch.kind == BatchKind::Image)
@@ -279,7 +279,7 @@ fn a_clipped_gradient_leaves_its_clip_behind_it() {
     let (mut world, _entity) = input_canvas(&doc, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let gradient = list
         .batches
         .iter()
@@ -333,7 +333,7 @@ fn multiple_background_layers_paint_back_to_front_with_per_layer_clip() {
     let (mut world, _entity) = input_canvas(&doc, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let batch_order: Vec<(BatchKind, Option<[f32; 4]>)> = list
         .batches
         .iter()
@@ -380,7 +380,7 @@ fn background_shorthand_paints_every_layer_back_to_front() {
     let (mut world, _entity) = input_canvas(&doc, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let kinds: Vec<BatchKind> = list
         .batches
         .iter()
@@ -405,7 +405,7 @@ fn a_gradient_aligned_on_one_axis_and_shifted_on_the_other_still_clips_to_its_bo
     let (mut world, _entity) = input_canvas(&doc, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let grad_batch = list
         .batches
         .iter()

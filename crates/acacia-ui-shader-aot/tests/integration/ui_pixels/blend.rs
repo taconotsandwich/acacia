@@ -8,8 +8,8 @@
 
 use super::{CanvasMode, assert_pixel, render_in};
 use acacia_ui_api::UiBlendMode;
-use acacia_ui_paint::batch::{BatchKind, UiBatch};
-use acacia_ui_paint::{ClipId, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
+use acacia_ui_paint::batch::{BatchKind, UIBatch};
+use acacia_ui_paint::{ClipId, UIDrawList, UIEffect, UILayerId, UIRectInstance};
 
 const BACKDROP: [u8; 3] = [51, 153, 204];
 const SOURCE: [u8; 3] = [178, 77, 102];
@@ -36,9 +36,9 @@ const MODES: [(UiBlendMode, [u8; 3], [u8; 3]); 17] = [
     (UiBlendMode::PlusLighter, [229, 230, 255], [178, 77, 102]),
 ];
 
-fn rect(list: &mut UiDrawList, position: [f32; 2], [r, g, b]: [u8; 3]) {
+fn rect(list: &mut UIDrawList, position: [f32; 2], [r, g, b]: [u8; 3]) {
     let color = [r, g, b, 255].map(|byte| f32::from(byte) / 255.0);
-    list.batches.push(UiBatch {
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start: list.rect_instances.len() as u32,
         instance_count: 1,
@@ -49,22 +49,22 @@ fn rect(list: &mut UiDrawList, position: [f32; 2], [r, g, b]: [u8; 3]) {
         view_slot: 0,
     });
     list.rect_instances
-        .push(UiRectInstance::solid(position, [24.0, 24.0], color));
+        .push(UIRectInstance::solid(position, [24.0, 24.0], color));
 }
 
 /// The backdrop, then the layer blended onto it; inside a layer of their own
 /// when `isolated`, so the blend lands in a parent's surface.
-fn blended(mode: UiBlendMode, isolated: bool) -> UiDrawList {
-    let mut list = UiDrawList::new();
+fn blended(mode: UiBlendMode, isolated: bool) -> UIDrawList {
+    let mut list = UIDrawList::new();
     let parent = if isolated {
-        list.layers.open(UiLayerId::ROOT, 0, 0.0)
+        list.layers.open(UILayerId::ROOT, 0, 0.0)
     } else {
-        UiLayerId::ROOT
+        UILayerId::ROOT
     };
     rect(&mut list, [8.0, 16.0], BACKDROP);
     list.layers.grow(parent, [8.0, 16.0, 24.0, 24.0]);
     let layer = list.layers.open(parent, 1, 6.0);
-    list.layers.set_chain(layer, vec![UiEffect::Blend(mode)]);
+    list.layers.set_chain(layer, vec![UIEffect::Blend(mode)]);
     rect(&mut list, [24.0, 16.0], SOURCE);
     list.layers.grow(layer, [24.0, 16.0, 24.0, 24.0]);
     list.layers.close(layer, 2);
@@ -145,7 +145,7 @@ fn a_blend_lands_alike_in_every_target_it_composites_into() {
 
 #[test]
 fn css_srgb_filters_and_backdrop_blends_match_on_srgb_targets() {
-    use acacia_ui_paint::UiColorMatrix;
+    use acacia_ui_paint::UIColorMatrix;
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
@@ -165,15 +165,15 @@ fn css_srgb_filters_and_backdrop_blends_match_on_srgb_targets() {
         acacia_rhi::TextureFormat::Rgba8Unorm,
         acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     ] {
-        let mut list = UiDrawList::new();
+        let mut list = UIDrawList::new();
         rect(&mut list, [8.0, 16.0], [200, 100, 50]);
-        let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+        let layer = list.layers.open(UILayerId::ROOT, 0, 0.0);
         list.layers.set_chain(
             layer,
             vec![
-                UiEffect::ColorMatrix(UiColorMatrix::invert(1.0)),
-                UiEffect::ColorMatrix(UiColorMatrix::sepia(1.0)),
-                UiEffect::ColorMatrix(UiColorMatrix::hue_rotate((90.0_f32).to_radians())),
+                UIEffect::ColorMatrix(UIColorMatrix::invert(1.0)),
+                UIEffect::ColorMatrix(UIColorMatrix::sepia(1.0)),
+                UIEffect::ColorMatrix(UIColorMatrix::hue_rotate((90.0_f32).to_radians())),
             ],
         );
         list.layers.grow(layer, [8.0, 16.0, 24.0, 24.0]);
@@ -182,9 +182,9 @@ fn css_srgb_filters_and_backdrop_blends_match_on_srgb_targets() {
         let out = super::pixel(&render_in(&gpu, list, format, CanvasMode::Overlay), [16, 24]);
         let mut expected = [200.0 / 255.0, 100.0 / 255.0, 50.0 / 255.0];
         for matrix in [
-            UiColorMatrix::invert(1.0).color,
-            UiColorMatrix::sepia(1.0).color,
-            UiColorMatrix::hue_rotate((90.0_f32).to_radians()).color,
+            UIColorMatrix::invert(1.0).color,
+            UIColorMatrix::sepia(1.0).color,
+            UIColorMatrix::hue_rotate((90.0_f32).to_radians()).color,
         ] {
             expected = [
                 (matrix[0][0] * expected[0] + matrix[0][1] * expected[1] + matrix[0][2] * expected[2] + matrix[0][3])

@@ -107,12 +107,12 @@ pub struct NormalizedGradient {
 
 /// An analytic gradient evaluated across `size` as a layer mask.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiGradientMask {
+pub struct UIGradientMask {
     pub gradient: NormalizedGradient,
     pub size: [f32; 2],
 }
 
-impl UiGradientMask {
+impl UIGradientMask {
     pub fn new(gradient: NormalizedGradient, size: [f32; 2]) -> Option<Self> {
         if size[0].is_finite() && size[1].is_finite() && size[0] > 0.0 && size[1] > 0.0 {
             Some(Self { gradient, size })

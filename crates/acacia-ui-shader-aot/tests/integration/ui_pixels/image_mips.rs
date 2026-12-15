@@ -9,14 +9,14 @@ use super::{CanvasMode, SIZE, gallery, pixel, render_configured};
 use acacia_ecs::World;
 use acacia_ui_api::UiObjectFit;
 use acacia_ui_mount::{
-    UiDocumentStore,
+    UIDocumentStore,
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -35,7 +35,7 @@ const LEVELS: [[u8; 4]; 7] = [
     [255, 0, 0, 255],
 ];
 
-fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
+fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
     if context.key() != "levels.png" {
         return None;
     }
@@ -55,7 +55,7 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
         data: base.data,
         mips: (1..LEVELS.len()).map(level).collect(),
     }));
-    Some(ResolvedUiImage {
+    Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],
         size_px: [64.0; 2],
@@ -78,7 +78,7 @@ fn authored(markup: &str, scale_factor: f64) -> World {
     let state = build_canvas_state_from_doc(
         &compiled,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -103,16 +103,16 @@ fn authored(markup: &str, scale_factor: f64) -> World {
         scale_factor,
         ..Default::default()
     });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -130,8 +130,8 @@ fn draw(gpu: &acacia_gpu::GpuDevice, markup: &str) -> Vec<u8> {
 /// across it.
 fn draw_at(gpu: &acacia_gpu::GpuDevice, markup: &str, scale_factor: f64) -> Vec<u8> {
     let mut world = authored(markup, scale_factor);
-    let list = world.remove_resource::<UiDrawList>().unwrap();
-    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
+    let list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
     let window = world.remove_resource::<WindowState>().unwrap();
     render_configured(
         gpu,
@@ -142,7 +142,7 @@ fn draw_at(gpu: &acacia_gpu::GpuDevice, markup: &str, scale_factor: f64) -> Vec<
             world.insert_resource(entries);
             world.insert_resource(window);
             world.insert_resource(acacia_loader::AssetServer::new());
-            let mut resolvers = UiImageResolvers::new();
+            let mut resolvers = UIImageResolvers::new();
             resolvers.register(resolve);
             world.insert_resource(resolvers);
         },
@@ -226,15 +226,15 @@ fn assert_one_span_per_row(pixels: &[u8], rows: std::ops::Range<u32>) {
 /// Offers a 40x40 planar frame of full-scale luma, which these colour
 /// parameters show as white, letterboxed the way a video's owner fits it: the
 /// fit is folded into the transform from quad to plane.
-fn planar_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    let centre = UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0));
-    let fit = UiObjectImageLayout {
+fn planar_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
+    let centre = UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0));
+    let fit = UIObjectImageLayout {
         fit: UiObjectFit::Contain,
         position: [centre, centre],
     }
     .sample_transform([40.0, 40.0], [61.0, 40.0]);
-    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
-        let frame = UiDynamicPlanarFrame {
+    for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
+        let frame = UIDynamicPlanarFrame {
             y: &[255; 1600],
             u: &[128; 400],
             v: &[128; 400],
@@ -248,11 +248,11 @@ fn planar_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
             src_transfer_function: [1.0, 0.0, 1.0, 1.0],
             sample_transform: fit,
         };
-        let offered = UiDynamicFrame {
+        let offered = UIDynamicFrame {
             width: 40,
             height: 40,
             revision: 1,
-            payload: UiDynamicFramePayload::Yuv420Planar(frame),
+            payload: UIDynamicFramePayload::Yuv420Planar(frame),
         };
         sink.submit(source, offered).unwrap();
     }
@@ -270,15 +270,15 @@ fn a_centred_planar_picture_starts_and_ends_on_one_column_on_every_row() {
     };
     let css = "#image { left: 2px; top: 9px; width: 61px; height: 40px; }";
     let mut world = gallery::authored(css, "", true, SIZE);
-    let mut list = world.remove_resource::<UiDrawList>().unwrap();
-    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
+    let mut list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
     for image in &mut list.image_instances {
-        image.placement = UiImagePlacement::Authored;
+        image.placement = UIImagePlacement::Authored;
     }
-    let mut sources = UiDynamicImageSources::new();
+    let mut sources = UIDynamicImageSources::new();
     for batch in &list.batches {
-        if let Some(UiImageSource::Dynamic(source)) = batch.image_source {
-            sources.register(source, UiDynamicSourceFormat::Yuv420Planar);
+        if let Some(UIImageSource::Dynamic(source)) = batch.image_source {
+            sources.register(source, UIDynamicSourceFormat::Yuv420Planar);
         }
     }
     let pixels = render_configured(
@@ -290,7 +290,7 @@ fn a_centred_planar_picture_starts_and_ends_on_one_column_on_every_row() {
             world.insert_resource(entries);
             world.insert_resource(acacia_loader::AssetServer::new());
             world.insert_resource(sources);
-            let mut pumps = UiDynamicFramePumps::new();
+            let mut pumps = UIDynamicFramePumps::new();
             pumps.register(planar_pump);
             world.insert_resource(pumps);
         },

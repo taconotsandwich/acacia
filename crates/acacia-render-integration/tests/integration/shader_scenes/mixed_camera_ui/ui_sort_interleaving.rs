@@ -16,7 +16,7 @@ use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPlugin2D, Tileset2D};
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 use acacia_ui_mount::TextRenderer;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -140,7 +140,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
 
     add_render2d_plugins(&mut app);
     app.add_plugin(TilemapPlugin2D);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let bg = sort_layers.lookup_or_warn("Background");
     let mid = sort_layers.lookup_or_warn("Gameplay");
@@ -180,7 +180,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     let doc_handle = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(AssetId::new(), &doc.to_bytes());
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(AssetId::new(), &doc.to_bytes());
     let ui_placement = app.world.spawn();
     app.world.add_component(ui_placement, WorldTransform2D::default());
     let ui_entity = app.world.spawn();

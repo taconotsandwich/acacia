@@ -21,7 +21,7 @@
 
 use acacia_ui_api::UiScrollAlignment;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 use super::snap::{SnapIntent, resolved_snapport, snap_area_rect};
 use super::{AXES, ScrollAdvance, ScrollArea, area, navigate_scroll, rect_within};
@@ -30,7 +30,7 @@ use super::{AXES, ScrollAdvance, ScrollArea, area, navigate_scroll, rect_within}
 /// report the pixels each one took immediately plus whether any scroll changed
 /// (including starting a smooth scroll).
 pub(crate) fn into_view(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     block: UiScrollAlignment,
     inline: UiScrollAlignment,

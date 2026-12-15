@@ -55,19 +55,19 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     assert_eq!(painted.len(), 2, "backdrop then content: {painted:?}");
     assert_eq!(
         painted[0].0,
-        acacia_ui_paint::UiImageSource::Asset("frames/mat.png".to_string())
+        acacia_ui_paint::UIImageSource::Asset("frames/mat.png".to_string())
     );
     assert!(
         matches!(
             painted[0].1,
-            acacia_ui_paint::UiImagePlacement::Background(_)
+            acacia_ui_paint::UIImagePlacement::Background(_)
         ),
         "the backdrop is fitted by the background longhands: {:?}",
         painted[0].1
     );
     assert_eq!(
         painted[1].0,
-        acacia_ui_paint::UiImageSource::Asset("photos/hero.png".to_string())
+        acacia_ui_paint::UIImageSource::Asset("photos/hero.png".to_string())
     );
     assert_eq!(
         object_layout(painted[1].1).fit,

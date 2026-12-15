@@ -3,12 +3,12 @@ use acacia_editor_ui::dock::{DockAction, EditorDock};
 use acacia_window::{WindowId, WindowInputFrames};
 
 fn tab_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let tab = document
         .collection_item_handle(
             document.element_handle("dock-tabs").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text("log".into()),
+            &acacia_ui_mount::UISelectionKey::Text("log".into()),
             "dock-tab",
         )
         .unwrap();

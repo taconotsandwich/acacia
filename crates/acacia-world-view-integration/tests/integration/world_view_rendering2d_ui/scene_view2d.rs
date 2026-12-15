@@ -22,7 +22,7 @@ fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_pipeline() {
         .app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(AssetId::new(), &bytes);
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(AssetId::new(), &bytes);
     let mut ui = screen_camera_canvas(document, camera);
     ui.reference_resolution = [64.0, 64.0];
     ui.depth_test = true;

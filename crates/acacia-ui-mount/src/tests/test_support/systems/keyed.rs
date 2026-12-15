@@ -1,5 +1,5 @@
 use super::{ui_layout_system, ui_style_resolution_system};
-use crate::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
+use crate::{MountedUIInstance, UISelectionKey, UiCollectionRecord};
 use acacia_ui_api::UiCollectionId;
 
 pub fn markup(mode: &str) -> String {
@@ -13,13 +13,13 @@ button {{ width: 40px; height: 20px; }}
 <button id="outside">Outside</button></body></html>"#
     )
 }
-pub fn key(value: i64) -> UiSelectionKey {
-    UiSelectionKey::Integer(value)
+pub fn key(value: i64) -> UISelectionKey {
+    UISelectionKey::Integer(value)
 }
 pub fn collection() -> UiCollectionId {
     UiCollectionId::from_name("rows")
 }
-pub fn fill(state: &mut MountedUiInstance, count: i64) {
+pub fn fill(state: &mut MountedUIInstance, count: i64) {
     crate::replace_presentation_collection(
         state,
         collection(),
@@ -33,12 +33,12 @@ pub fn layout(world: &mut acacia_ecs::World) {
     ui_style_resolution_system(world);
     ui_layout_system(world);
 }
-pub fn scroll(state: &mut MountedUiInstance, offset: f32) {
+pub fn scroll(state: &mut MountedUIInstance, offset: f32) {
     let list = state.resolve(state.element_handle("list").unwrap()).unwrap();
     crate::systems::scroll::scroll_to(state, list, [0.0, offset]).unwrap();
 }
 pub fn focus_key(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     canvas: acacia_core::Entity,
     value: i64,
     local: &str,
@@ -53,7 +53,7 @@ pub fn focus_key(
     )
     .unwrap()
 }
-pub fn focused_key(state: &MountedUiInstance) -> Option<UiSelectionKey> {
+pub fn focused_key(state: &MountedUIInstance) -> Option<UISelectionKey> {
     state
         .focused_node
         .and_then(|node| state.collection_focus_at(node))

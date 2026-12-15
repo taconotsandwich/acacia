@@ -1,10 +1,10 @@
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiObjectFit};
 
 use super::fit::{fit_size, has_proportions, place_axis, resolve_image_length};
-use crate::instance::{UiBackgroundImageLayout, UiBackgroundSize, UiBackgroundSizeValue, UiImageGpuInstance};
+use crate::instance::{UIBackgroundImageLayout, UIBackgroundSize, UIBackgroundSizeValue, UIImageGpuInstance};
 
 pub(crate) fn resolved_background_tiles(
-    layout: UiBackgroundImageLayout,
+    layout: UIBackgroundImageLayout,
     natural_size: [f32; 2],
     area: [f32; 2],
 ) -> ([f32; 2], [f32; 2], [f32; 2], [u32; 2]) {
@@ -27,8 +27,8 @@ pub(crate) fn resolved_background_tiles(
 }
 
 pub(super) fn resolve_background_image_layout(
-    instance: &mut UiImageGpuInstance,
-    layout: UiBackgroundImageLayout,
+    instance: &mut UIImageGpuInstance,
+    layout: UIBackgroundImageLayout,
     natural_size: [f32; 2],
 ) {
     let (tile_origin, tile_size, tile_spacing, repeat_mode) =
@@ -39,7 +39,7 @@ pub(super) fn resolve_background_image_layout(
     instance.repeat_mode = repeat_mode;
 }
 
-impl UiBackgroundImageLayout {
+impl UIBackgroundImageLayout {
     /// Used position in logical pixels before repetition distributes tiles.
     /// Uses the renderer's sizing, including round-repeat aspect adjustment.
     pub fn position_offset(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 2] {
@@ -52,7 +52,7 @@ impl UiBackgroundImageLayout {
     }
 }
 
-fn background_tile_size(layout: UiBackgroundImageLayout, natural_size: [f32; 2], area: [f32; 2]) -> [f32; 2] {
+fn background_tile_size(layout: UIBackgroundImageLayout, natural_size: [f32; 2], area: [f32; 2]) -> [f32; 2] {
     let natural = [
         if natural_size[0] > 0.0 {
             natural_size[0]
@@ -87,24 +87,24 @@ fn background_tile_size(layout: UiBackgroundImageLayout, natural_size: [f32; 2],
     tile_size
 }
 
-fn resolve_background_size(size: UiBackgroundSize, area: [f32; 2], natural: [f32; 2]) -> ([f32; 2], [bool; 2]) {
+fn resolve_background_size(size: UIBackgroundSize, area: [f32; 2], natural: [f32; 2]) -> ([f32; 2], [bool; 2]) {
     match size {
         // `background-size: cover` and `contain` are the same two words as
         // `object-fit: cover` and `contain`, so they are the same code: the fit
         // resolver decides, and this arm only reports that neither axis was
         // left automatic.
-        UiBackgroundSize::Cover | UiBackgroundSize::Contain => {
+        UIBackgroundSize::Cover | UIBackgroundSize::Contain => {
             if !has_proportions(natural) {
                 return (area, [true, true]);
             }
-            let fit = if size == UiBackgroundSize::Cover {
+            let fit = if size == UIBackgroundSize::Cover {
                 UiObjectFit::Cover
             } else {
                 UiObjectFit::Contain
             };
             (fit_size(fit, area, natural), [false, false])
         }
-        UiBackgroundSize::Explicit { width, height } => {
+        UIBackgroundSize::Explicit { width, height } => {
             let width = resolve_background_size_value(width, area[0]);
             let height = resolve_background_size_value(height, area[1]);
             let automatic = [width.is_none(), height.is_none()];
@@ -121,10 +121,10 @@ fn resolve_background_size(size: UiBackgroundSize, area: [f32; 2], natural: [f32
     }
 }
 
-fn resolve_background_size_value(value: UiBackgroundSizeValue, basis: f32) -> Option<f32> {
+fn resolve_background_size_value(value: UIBackgroundSizeValue, basis: f32) -> Option<f32> {
     match value {
-        UiBackgroundSizeValue::Auto => None,
-        UiBackgroundSizeValue::Length(value) => Some(resolve_image_length(value, basis)),
+        UIBackgroundSizeValue::Auto => None,
+        UIBackgroundSizeValue::Length(value) => Some(resolve_image_length(value, basis)),
     }
 }
 

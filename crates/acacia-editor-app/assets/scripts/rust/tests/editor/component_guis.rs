@@ -187,7 +187,7 @@ pub(super) fn click_document(
 ) {
     let host = fields::element(app, entity, gui, "field-gui");
     let (canvas, status, center) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let shell = store.get(entity).unwrap();
         let slot = acacia_ui_mount::presentation_element_rect(&app.world, shell, host).unwrap();
         let (canvas, document) = store
@@ -221,7 +221,7 @@ pub(super) fn click_document(
 
     window_focus(app, true);
     click_at(app, center);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), status).as_deref(),
         Ok("fired"),

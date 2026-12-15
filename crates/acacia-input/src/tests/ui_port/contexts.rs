@@ -215,14 +215,14 @@ path = "Keyboard/Enter"
     assert_eq!(menu_ctx.descriptor.blocking, crate::InputBlocking::BoundControls);
     assert_eq!(
         menu_ctx.system_role,
-        Some(crate::context::SystemContextRole::UiScreen {
+        Some(crate::context::SystemContextRole::UIScreen {
             window: 0,
             screen_id: 7
         })
     );
     assert!(
         input.primary().context_stack.iter().any(|entry| {
-            entry.system_role == Some(crate::context::SystemContextRole::UiModal { window: 0 })
+            entry.system_role == Some(crate::context::SystemContextRole::UIModal { window: 0 })
                 && entry.descriptor.blocking == crate::InputBlocking::All
         }),
         "modal screen also keeps UI modal blocker active below it"

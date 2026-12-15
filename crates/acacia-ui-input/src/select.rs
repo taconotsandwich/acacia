@@ -7,13 +7,13 @@ use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
 
 pub(super) struct SelectMenuHost<'a> {
     pub(super) menus: &'a mut acacia_window::WindowMenus,
-    pub(super) context: &'a UiFrameContext,
+    pub(super) context: &'a UIFrameContext,
     pub(super) runtime_viewport: Option<[f32; 4]>,
 }
 
 pub(super) fn invoke(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: acacia_ui_api::UiActionModifiers,
     target: u32,
@@ -60,8 +60,8 @@ pub(super) fn invoke(
 }
 
 fn open(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     select: u32,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -80,19 +80,19 @@ fn open(
         return;
     };
     let mut opening = PopupOpening::authored(state, popup, acacia_ui_api::UiPopupReason::Programmatic);
-    opening.anchor = acacia_ui_mount::popup::UiPopupAnchor::Element(select);
+    opening.anchor = acacia_ui_mount::popup::UIPopupAnchor::Element(select);
     opening.within = Some(select);
     manager::open_as(state, stream, canvas, popup, opening, modifiers);
 }
 
-fn selection_key_id(key: &acacia_ui_mount::UiSelectionKey) -> String {
+fn selection_key_id(key: &acacia_ui_mount::UISelectionKey) -> String {
     match key {
-        acacia_ui_mount::UiSelectionKey::Text(text) => text.clone(),
-        acacia_ui_mount::UiSelectionKey::Integer(number) => number.to_string(),
+        acacia_ui_mount::UISelectionKey::Text(text) => text.clone(),
+        acacia_ui_mount::UISelectionKey::Integer(number) => number.to_string(),
     }
 }
 
-fn open_native(state: &mut MountedUiInstance, select: u32, host: &mut SelectMenuHost<'_>) -> bool {
+fn open_native(state: &mut MountedUIInstance, select: u32, host: &mut SelectMenuHost<'_>) -> bool {
     let Some(rect) = controls::absolute_layout_rect(state, select) else {
         return false;
     };
@@ -166,7 +166,7 @@ pub(super) fn poll_native_results(world: &World) {
         if !menus.native() {
             return;
         }
-        let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
             return;
         };
         store
@@ -186,13 +186,13 @@ pub(super) fn poll_native_results(world: &World) {
     let Some(mut menus) = resources.borrow_mut::<acacia_window::WindowMenus>() else {
         return;
     };
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue
         .as_deref_mut()
-        .map(acacia_ui_mount::action_events::UiActionSink::new);
+        .map(acacia_ui_mount::action_events::UIActionSink::new);
     for (entity, select, window, id) in pending {
         let Some(state) = store.get_mut(entity) else {
             continue;
@@ -232,8 +232,8 @@ pub(super) fn poll_native_results(world: &World) {
 /// A menu cursor is provisional. Arrow and type-ahead change it while open;
 /// Enter commits it, and Escape or click-away cancels without changing selection.
 pub(super) fn keyboard(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     keyboard: &UiInputKeyStep,
     now: f64,
@@ -397,8 +397,8 @@ pub(super) fn keyboard(
 }
 
 fn changed(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     select: u32,
     modifiers: acacia_ui_api::UiActionModifiers,

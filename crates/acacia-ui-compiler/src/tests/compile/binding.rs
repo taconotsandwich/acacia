@@ -1,13 +1,13 @@
 //! Bindings: what an element offers, and the named slot a consumer writes.
 
 use acacia_ui_api::{UiBindingId, UiPropertyId};
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledUIDocument};
 
 use super::{compile, document, kinds};
-use crate::diagnostic::{UiCompileErrorKind, UiCompileErrors};
+use crate::diagnostic::{UICompileErrorKind, UICompileErrors};
 
 /// The document `markup` is the body of.
-fn body(markup: &str) -> Result<CompiledUiDocument, UiCompileErrors> {
+fn body(markup: &str) -> Result<CompiledUIDocument, UICompileErrors> {
     compile(&document("", markup))
 }
 
@@ -45,7 +45,7 @@ fn a_text_binding_needs_an_unambiguous_slot() {
         body(r#"<p acacia-bind-text="score">a<span>b</span></p>"#).expect_err("mixed content has no writable slot");
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::TextSlotRequired {
+        [UICompileErrorKind::TextSlotRequired {
             attribute: "acacia-bind-text".to_owned(),
             tag: "p".to_owned()
         }]
@@ -63,10 +63,10 @@ fn binding_names_must_name_exactly_one_thing() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::EmptyBindingName {
+            UICompileErrorKind::EmptyBindingName {
                 attribute: "acacia-bind-value".to_owned()
             },
-            UiCompileErrorKind::InvalidBindingName {
+            UICompileErrorKind::InvalidBindingName {
                 attribute: "acacia-bind-value".to_owned(),
                 value: "two names".to_owned()
             },
@@ -200,15 +200,15 @@ fn an_element_with_nothing_to_drive_is_rejected() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnbindableTarget {
+            UICompileErrorKind::UnbindableTarget {
                 attribute: "acacia-bind-checked".to_owned(),
                 tag: "div".to_owned()
             },
-            UiCompileErrorKind::UnbindableTarget {
+            UICompileErrorKind::UnbindableTarget {
                 attribute: "acacia-bind-src".to_owned(),
                 tag: "div".to_owned()
             },
-            UiCompileErrorKind::UnbindableTarget {
+            UICompileErrorKind::UnbindableTarget {
                 attribute: "acacia-bind-value".to_owned(),
                 tag: "button".to_owned()
             },
@@ -227,11 +227,11 @@ fn a_selection_binding_needs_the_mode_it_drives() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::SelectionModeRequired {
+            UICompileErrorKind::SelectionModeRequired {
                 attribute: "acacia-bind-selected-key".to_owned(),
                 mode: "false"
             },
-            UiCompileErrorKind::SelectionModeRequired {
+            UICompileErrorKind::SelectionModeRequired {
                 attribute: "acacia-bind-selected-keys".to_owned(),
                 mode: "true"
             },
@@ -249,7 +249,7 @@ fn one_binding_name_carries_one_kind() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::ConflictingBindingKind {
+        [UICompileErrorKind::ConflictingBindingKind {
             name: "score".to_owned(),
             carries: "text",
             bound: "boolean",
@@ -267,7 +267,7 @@ fn two_binding_names_that_derive_one_identity_are_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::BindingNameCollision {
+        [UICompileErrorKind::BindingNameCollision {
             name: "yacxa".to_owned(),
             other: "glbvs".to_owned(),
         }],
@@ -389,7 +389,7 @@ fn style_bindings_reject_every_invalid_form() {
             errors
                 .errors()
                 .iter()
-                .any(|e| matches!(e.kind, UiCompileErrorKind::InvalidStyleBinding { .. })),
+                .any(|e| matches!(e.kind, UICompileErrorKind::InvalidStyleBinding { .. })),
             "expected InvalidStyleBinding for {bad}, got {:?}",
             kinds(&errors)
         );
@@ -414,7 +414,7 @@ fn style_bindings_reject_every_invalid_form() {
             errors
                 .errors()
                 .iter()
-                .any(|e| matches!(e.kind, UiCompileErrorKind::InvalidStyleBinding { .. })),
+                .any(|e| matches!(e.kind, UICompileErrorKind::InvalidStyleBinding { .. })),
             "expected InvalidStyleBinding for {tpl}, got {:?}",
             kinds(&errors)
         );
@@ -428,7 +428,7 @@ fn style_bindings_reject_every_invalid_form() {
         slot_conflict
             .errors()
             .iter()
-            .any(|e| matches!(e.kind, UiCompileErrorKind::ConflictingBindingKind { .. }))
+            .any(|e| matches!(e.kind, UICompileErrorKind::ConflictingBindingKind { .. }))
     );
 
     let field_conflict = compile(&document(
@@ -443,7 +443,7 @@ fn style_bindings_reject_every_invalid_form() {
         field_conflict
             .errors()
             .iter()
-            .any(|e| matches!(e.kind, UiCompileErrorKind::ConflictingItemFieldKind { .. }))
+            .any(|e| matches!(e.kind, UICompileErrorKind::ConflictingItemFieldKind { .. }))
     );
 }
 
@@ -453,7 +453,7 @@ fn style_bindings_distinguish_undeclared_and_duplicate_custom_properties() {
         .expect_err("undeclared custom property must fail");
     assert_eq!(
         kinds(&missing),
-        [UiCompileErrorKind::InvalidStyleBinding {
+        [UICompileErrorKind::InvalidStyleBinding {
             value: "--depth: depth".to_owned(),
             reason: "'--depth' is not declared in this element's style attribute".to_owned(),
         }]
@@ -463,7 +463,7 @@ fn style_bindings_distinguish_undeclared_and_duplicate_custom_properties() {
         .expect_err("duplicate custom property must fail");
     assert_eq!(
         kinds(&duplicate),
-        [UiCompileErrorKind::InvalidStyleBinding {
+        [UICompileErrorKind::InvalidStyleBinding {
             value: "--depth: a".to_owned(),
             reason: "'--depth' is declared more than once in this element's style attribute".to_owned(),
         }]

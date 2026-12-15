@@ -14,11 +14,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
 
-use super::MountedUiInstance;
+use super::MountedUIInstance;
 
 /// Why a handle names nothing on the instance it was given to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiHandleRefusal {
+pub enum UIHandleRefusal {
     /// The slot belongs to this canvas but to an earlier mount of it. The
     /// document was remounted and the element the handle named is gone.
     Stale,
@@ -61,7 +61,7 @@ pub(crate) struct SlotSegment {
     capacity: u64,
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The document's mount generation. Recycled items carry later generations.
     pub fn generation(&self) -> u32 {
         self.generation
@@ -120,13 +120,13 @@ impl MountedUiInstance {
     }
 
     /// The node `id` names here, or why it names none.
-    pub fn resolve(&self, id: UiElementId) -> Result<u32, UiHandleRefusal> {
-        let node = self.node_of(id).ok_or(UiHandleRefusal::ForeignInstance)?;
+    pub fn resolve(&self, id: UiElementId) -> Result<u32, UIHandleRefusal> {
+        let node = self.node_of(id).ok_or(UIHandleRefusal::ForeignInstance)?;
         if self.identify(node) != id {
-            return Err(UiHandleRefusal::Stale);
+            return Err(UIHandleRefusal::Stale);
         }
         if node as usize >= self.nodes.len() {
-            return Err(UiHandleRefusal::Stale);
+            return Err(UIHandleRefusal::Stale);
         }
         Ok(node)
     }
@@ -208,7 +208,7 @@ impl MountedUiInstance {
     pub fn collection_item_handle(
         &self,
         view: UiElementId,
-        key: &super::UiSelectionKey,
+        key: &super::UISelectionKey,
         authored_id: &str,
     ) -> Option<UiElementId> {
         let element = self.resolve(view).ok()?;
@@ -267,7 +267,7 @@ impl MountedUiInstance {
     /// A document that outgrew the range it is replacing keeps its own fresh
     /// one: an old handle then names no live slot at all, which is refused just
     /// as firmly.
-    pub(crate) fn adopt_identity_of(&mut self, previous: &MountedUiInstance) {
+    pub(crate) fn adopt_identity_of(&mut self, previous: &MountedUIInstance) {
         if self.slot_capacity > previous.slot_capacity {
             return;
         }

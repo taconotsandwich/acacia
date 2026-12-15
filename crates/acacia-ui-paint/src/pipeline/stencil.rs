@@ -19,7 +19,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 pub const UI_STENCIL_FORMAT: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Depth24PlusStencil8;
 
 /// Everything a pass with a stencil attachment draws with.
-pub struct UiStencilPipelines {
+pub struct UIStencilPipelines {
     pub rect: acacia_gpu::api::RenderPipeline,
     pub text: acacia_gpu::api::RenderPipeline,
     pub shadow: acacia_gpu::api::RenderPipeline,
@@ -35,7 +35,7 @@ pub struct UiStencilPipelines {
 
 /// What the stencil flavours are built from: the same modules and layouts the
 /// plain flavours use, since the only thing that differs is the state.
-pub(super) struct UiStencilInputs<'a> {
+pub(super) struct UIStencilInputs<'a> {
     pub target_format: acacia_rhi::TextureFormat,
     pub rect: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
     pub text: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
@@ -47,8 +47,8 @@ pub(super) struct UiStencilInputs<'a> {
     pub mask: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
 }
 
-impl UiStencilPipelines {
-    pub(super) fn new(gpu: &GpuDevice, inputs: UiStencilInputs<'_>) -> Result<Self, GpuError> {
+impl UIStencilPipelines {
+    pub(super) fn new(gpu: &GpuDevice, inputs: UIStencilInputs<'_>) -> Result<Self, GpuError> {
         let format = inputs.target_format;
         let test = test_state();
         let ignore = state(

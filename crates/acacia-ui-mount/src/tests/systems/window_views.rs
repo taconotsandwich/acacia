@@ -74,7 +74,7 @@ fn asymmetric_windows_lay_out_and_resolve_media_queries_independently() {
         let state = build_canvas_state_from_doc(
             &doc,
             None,
-            UiCanvasBuildConfig {
+            UICanvasBuildConfig {
                 mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ScaleWithScreenSize,
                 target_window: window,
@@ -93,7 +93,7 @@ fn asymmetric_windows_lay_out_and_resolve_media_queries_independently() {
             },
         );
         let entity = world.spawn();
-        world.resource_mut::<UiDocumentStore>().insert(entity, state);
+        world.resource_mut::<UIDocumentStore>().insert(entity, state);
         entity
     };
     let on_primary = mount_scaled(PRIMARY_WINDOW_ID);
@@ -132,7 +132,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
     crate::canvas::register_canvas_components(&mut world);
     let doc = crate::test_support::document(multi_window_responsive_doc());
     let doc_id = acacia_core::AssetId::new();
-    let mut assets = crate::UiDocumentAssets::new();
+    let mut assets = crate::UIDocumentAssets::new();
     assets.insert(doc_id, doc);
     world.insert_resource(assets);
     let handle = acacia_loader::Handle::new(doc_id);

@@ -19,16 +19,16 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     state.css_handles = vec![first_handle.clone(), second_handle];
 
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
 
     ui_css_restyle_system(&mut world);
     assert_eq!(
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .stylesheets[1..],
@@ -41,7 +41,7 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     }));
     ui_css_restyle_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(
         state.stylesheets[state.inline_stylesheets().count()..],
@@ -93,7 +93,7 @@ pub fn input_canvas_with_mode(
     let state = build_canvas_state_from_doc(
         &doc,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -121,19 +121,19 @@ pub fn input_canvas_with_mode(
     });
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(acacia_window::WindowInputFrames::default());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
 
     ui_frame_context_system(&mut world);
@@ -145,7 +145,7 @@ pub fn input_canvas_with_mode(
 
 pub fn node_index(world: &World, entity: acacia_core::Entity, selector: &str) -> u32 {
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .unwrap()
         .get(entity)
         .unwrap()

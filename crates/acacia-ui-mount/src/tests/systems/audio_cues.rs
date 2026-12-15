@@ -11,7 +11,7 @@ use acacia_ui_style::PseudoState;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
-use crate::action_events::UiActionSource;
+use crate::action_events::UIActionSource;
 use crate::audio_cue::ui_audio_cue_system;
 use crate::systems::push_ui_event;
 
@@ -41,11 +41,11 @@ impl CueProbe {
 }
 
 fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: UiEventId, phase: UiEventPhase) {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
-    let source = UiActionSource::new(state, node);
+    let source = UIActionSource::new(state, node);
     let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
     push_ui_event(
         state,
         Some(&mut sink),
@@ -84,13 +84,13 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
     </body></html>"#;
     let (mut world, entity) = input_canvas(html, 200, 200);
     let btn = node_index(&world, entity, "#btn");
-    let span = world.resource::<UiDocumentStore>().get(entity).unwrap().dom().nodes[btn as usize]
+    let span = world.resource::<UIDocumentStore>().get(entity).unwrap().dom().nodes[btn as usize]
         .children
         .iter()
         .copied()
         .find(|&c| {
             matches!(
-                world.resource::<UiDocumentStore>().get(entity).unwrap().dom().nodes[c as usize].kind,
+                world.resource::<UIDocumentStore>().get(entity).unwrap().dom().nodes[c as usize].kind,
                 acacia_ui_core::DomNodeKind::Element
             )
         })
@@ -186,7 +186,7 @@ fn inline_style_cues_and_no_port_noop() {
 
 #[test]
 fn transition_and_animation_cues_fire_without_data_on() {
-    use crate::action_events::UiActionQueueExt;
+    use crate::action_events::UIActionQueueExt;
     use acacia_ui_api::UiEventKey;
     use acacia_ui_api::motion::{UiPropertyBackend, UiPropertyPort};
 
@@ -305,6 +305,6 @@ fn transition_and_animation_cues_fire_without_data_on() {
     }));
 }
 
-fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUiInstance {
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap()
+fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUIInstance {
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap()
 }

@@ -56,7 +56,7 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let (canvas, _, _) = scope.with_mut(mount_test_document);
         let instance = scope.with_mut(|world| {
             world
-                .resource::<acacia_ui_mount::UiDocumentStore>()
+                .resource::<acacia_ui_mount::UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .document_instance()
@@ -106,7 +106,7 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         };
         assert_eq!(UiMessage::parse(&response).unwrap().string(text).unwrap(), "Hero");
         scope.with_mut(|world| {
-            world.resource_mut::<acacia_ui_mount::UiDocumentStore>().remove(canvas);
+            world.resource_mut::<acacia_ui_mount::UIDocumentStore>().remove(canvas);
         });
         let stale = call(
             UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
@@ -130,7 +130,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
         let (canvas, _, _) = scope.with_mut(mount_test_document);
         let element = scope.with_mut(|world| {
             world
-                .resource::<acacia_ui_mount::UiDocumentStore>()
+                .resource::<acacia_ui_mount::UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .element_handle("label")
@@ -197,7 +197,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 assert_eq!(
                     acacia_ui_mount::presentation_text(
                         world
-                            .resource::<acacia_ui_mount::UiDocumentStore>()
+                            .resource::<acacia_ui_mount::UIDocumentStore>()
                             .get(canvas)
                             .unwrap(),
                         element
@@ -268,7 +268,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
     let mut mounts = Vec::new();
     for _ in 0..2 {
         let mut context = LoadContext::new(acacia_core::AssetId::new());
-        let document = acacia_ui_core::CompiledUiDocumentLoader
+        let document = acacia_ui_core::CompiledUIDocumentLoader
             .load(&compiled_document(markup), &mut context)
             .unwrap();
         let state =
@@ -277,7 +277,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         let instance = state.document_instance();
         let canvas = world.spawn();
         world
-            .resource_mut::<acacia_ui_mount::UiDocumentStore>()
+            .resource_mut::<acacia_ui_mount::UIDocumentStore>()
             .insert(canvas, state);
         mounts.push((instance, view));
     }
@@ -392,20 +392,20 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     })
     .expect("no world is bound");
     let label = world
-        .resource::<acacia_ui_mount::UiDocumentStore>()
+        .resource::<acacia_ui_mount::UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .element_handle("label")
         .unwrap();
     let unpresented = world.spawn();
-    let mut forwarder = acacia_ui_script::UiPresentationForwarder::default();
+    let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
     forwarder.present(canvas);
     let forward = forwarder.forward(&world).unwrap();
     let reaches =
         |entity: acacia_core::Entity| bool::from(acacia_ui_presentation_canvas_alive(FfiEntity::from(entity)));
     assert!(!reaches(canvas), "without a world or a proxy nothing is reached");
 
-    let proxy = acacia_ui_script::UiPresentationProxy::default();
+    let proxy = acacia_ui_script::UIPresentationProxy::default();
     let binding = proxy.bind();
     proxy.receive(forward);
     assert!(reaches(canvas));
@@ -444,7 +444,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     drop(binding);
 
     acacia_ui_script::apply_presentation_messages(&world, &proxy.take_recorded());
-    let store = world.resource::<acacia_ui_mount::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), label).unwrap(),
         "proxied"

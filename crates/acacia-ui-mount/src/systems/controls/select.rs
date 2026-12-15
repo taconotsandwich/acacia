@@ -4,11 +4,11 @@ use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiSelectionMode};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Appearance, GeneratedContent, PseudoElement};
 
-use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
+use crate::mounted::{MountedDom, MountedSelection, MountedUIInstance, UISelectionKey};
 
 #[derive(Clone, Debug, Default)]
 pub struct SelectInteraction {
-    pub active: Option<UiSelectionKey>,
+    pub active: Option<UISelectionKey>,
     pub prefix: String,
     pub typed_at: f64,
     /// The OS picker this select has up, as the window and the context
@@ -96,11 +96,11 @@ pub fn is_option_disabled(view: MountedDom<'_>, option: u32) -> bool {
             .is_some_and(|parent| view.node(parent).tag == "optgroup" && view.is_disabled(parent))
 }
 
-pub fn key(view: MountedDom<'_>, option: u32) -> UiSelectionKey {
+pub fn key(view: MountedDom<'_>, option: u32) -> UISelectionKey {
     view.live_node(option)
         .and_then(|live| live.state().item_key.clone())
         .unwrap_or_else(|| {
-            UiSelectionKey::Text(
+            UISelectionKey::Text(
                 view.value(option, "value")
                     .map(str::to_owned)
                     .unwrap_or_else(|| label(view, option)),
@@ -231,7 +231,7 @@ pub fn normalize(
     }
 }
 
-pub fn initialize(state: &mut MountedUiInstance) {
+pub fn initialize(state: &mut MountedUIInstance) {
     let mut cursor = 0u32;
     while let Some(select) = state.next_live_index(cursor) {
         cursor = select + 1;
@@ -246,7 +246,7 @@ pub fn initialize(state: &mut MountedUiInstance) {
 /// algorithm): every option carrying `selected`, or in a single select the
 /// last of them, else its first enabled option. Answers whether the
 /// selection changed.
-pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) -> bool {
+pub(crate) fn initialize_one(state: &mut MountedUIInstance, select: u32) -> bool {
     let selection = {
         let view = state.view();
         let options = options(view, select);
@@ -274,7 +274,7 @@ pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) -> bool
 
 /// Sync a select's displayed label, `<selectedcontent>`, and semantics after
 /// any of its live options changed label or text.
-pub(crate) fn sync_display(state: &mut MountedUiInstance, select: u32) {
+pub(crate) fn sync_display(state: &mut MountedUIInstance, select: u32) {
     if let Some(content) = selected_content(state.view(), select) {
         let label = selected_label(state.view(), select);
         if let Some(mut live) = state.live_node_mut(content) {
@@ -298,7 +298,7 @@ pub(crate) fn sync_display(state: &mut MountedUiInstance, select: u32) {
 ///   select the last option carrying `selected` or else the first non-disabled
 ///   option.
 /// - For a multiple select, only surviving keys remain selected.
-pub(crate) fn reconcile_options(state: &mut MountedUiInstance, select: u32, had_enabled: bool) {
+pub(crate) fn reconcile_options(state: &mut MountedUIInstance, select: u32, had_enabled: bool) {
     let next_keys = {
         let view = state.view();
         let current = options(view, select);
@@ -353,7 +353,7 @@ pub(crate) fn reconcile_options(state: &mut MountedUiInstance, select: u32, had_
 
 /// Drop or relocate a select's provisional active cursor when the option it
 /// pointed to is no longer eligible.
-pub(crate) fn reconcile_active(state: &mut MountedUiInstance, select: u32) {
+pub(crate) fn reconcile_active(state: &mut MountedUIInstance, select: u32) {
     let view = state.view();
     let Some(active_key) = view
         .live_node(select)
@@ -383,7 +383,7 @@ pub fn has_enabled_option(view: MountedDom<'_>, select: u32) -> bool {
         .any(|option| !is_option_disabled(view, option))
 }
 
-pub fn choose(state: &mut MountedUiInstance, select: u32, option: u32) -> bool {
+pub fn choose(state: &mut MountedUIInstance, select: u32, option: u32) -> bool {
     if is_option_disabled(state.view(), option) || super::is_within_disabled_control(state.view(), select) {
         return false;
     }
@@ -419,7 +419,7 @@ pub fn is_active(view: MountedDom<'_>, option: u32) -> bool {
     })
 }
 
-pub fn set_active(state: &mut MountedUiInstance, select: u32, option: Option<u32>) {
+pub fn set_active(state: &mut MountedUIInstance, select: u32, option: Option<u32>) {
     let active = option.map(|option| key(state.view(), option));
     {
         let Some(mut live) = state.live_node_mut(select) else {
@@ -456,7 +456,7 @@ pub(crate) fn append_parts(
     let color = crate::systems::geometry::linear_rgba(icon.color, opacity);
     for step in 0..3 {
         let width = 6.0 - 2.0 * step as f32;
-        geometry.control_rects.push(acacia_ui_paint::UiRectInstance::solid(
+        geometry.control_rects.push(acacia_ui_paint::UIRectInstance::solid(
             [
                 layout.x + layout.width - 8.0 - width * 0.5,
                 layout.y + layout.height * 0.5 - 1.5 + step as f32,
@@ -509,7 +509,7 @@ pub(crate) fn append_checkmark(
             let along = step as f32 / steps.max(1) as f32;
             let x = left + (from[0] + (to[0] - from[0]) * along) * size;
             let y = top + (from[1] + (to[1] - from[1]) * along) * size;
-            geometry.control_rects.push(acacia_ui_paint::UiRectInstance::solid(
+            geometry.control_rects.push(acacia_ui_paint::UIRectInstance::solid(
                 [x - 1.0, y - 1.0],
                 [2.0, 2.0],
                 color,

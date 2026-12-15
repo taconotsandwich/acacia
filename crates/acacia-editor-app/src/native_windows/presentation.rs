@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_ui_mount::{RenderMode, UiDocumentStore, presentation_element_rect};
+use acacia_ui_mount::{RenderMode, UIDocumentStore, presentation_element_rect};
 use acacia_ui_style::Visibility;
 use acacia_window::{WindowId, WindowPreparation, Windows};
 
@@ -25,7 +25,7 @@ fn ready(world: &World, id: WindowId) -> bool {
     else {
         return false;
     };
-    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+    let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return false;
     };
     let mut documents = store.iter();

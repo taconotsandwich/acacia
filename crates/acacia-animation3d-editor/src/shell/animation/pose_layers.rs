@@ -10,7 +10,7 @@ use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -87,7 +87,7 @@ impl PoseLayers {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         self.weights.publish(commands);
         let stack = snapshot
@@ -119,7 +119,7 @@ impl PoseLayers {
             .map(|(index, row)| {
                 let moves = row.kind != PoseLayerKind::Base;
                 let beneath = stack.get(index + 1).map(|below| below.kind);
-                UiCollectionRow::new(row.node.to_string())
+                UICollectionRow::new(row.node.to_string())
                     .text("label", layer_label(row))
                     .flag("can-up", moves && index > 0)
                     .flag(
@@ -215,11 +215,11 @@ fn layer_label(row: &PoseLayerRow) -> String {
     }
 }
 
-fn bone_rows(mask: &PoseMaskView) -> Vec<UiCollectionRow> {
+fn bone_rows(mask: &PoseMaskView) -> Vec<UICollectionRow> {
     mask.bones
         .iter()
         .map(|bone| {
-            UiCollectionRow::new(bone.index.to_string())
+            UICollectionRow::new(bone.index.to_string())
                 .text("label", format!("{}{}", "\u{a0}\u{a0}".repeat(bone.depth), bone.name))
                 .text("weight", bone.weight.to_string())
                 .text("class", if bone.selected { "selected" } else { "" })

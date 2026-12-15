@@ -10,7 +10,7 @@ const IDENTITY_MATRIX: [f32; 16] = [
 /// One clip shape; polygon vertices live in the frame's shared storage buffer.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiClipMaskUniform {
+pub struct UIClipMaskUniform {
     pub rect: [f32; 4],
     pub shape_rect: [f32; 4],
     pub radii_x: [f32; 4],
@@ -20,7 +20,7 @@ pub struct UiClipMaskUniform {
     pub params: [u32; 4],
 }
 
-impl UiClipMaskUniform {
+impl UIClipMaskUniform {
     pub fn of(shape: &ClipShape, point_offset: u32) -> Option<Self> {
         let mut mask = Self {
             rect: [0.0; 4],
@@ -55,7 +55,7 @@ impl UiClipMaskUniform {
     }
 }
 
-fn fill_shape_fields(shape: &ClipShape, point_offset: u32, mask: &mut UiClipMaskUniform) -> bool {
+fn fill_shape_fields(shape: &ClipShape, point_offset: u32, mask: &mut UIClipMaskUniform) -> bool {
     match shape {
         ClipShape::Everything => return false,
         ClipShape::Rect(rect) => {

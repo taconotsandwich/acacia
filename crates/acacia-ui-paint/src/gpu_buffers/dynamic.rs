@@ -1,16 +1,16 @@
 use super::*;
 use crate::dynamic_source::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceRefusal,
-    UiDynamicTextureFrame,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicTextureFrame,
+    UiDynamicSourceRefusal,
 };
 
-impl UiGpuBuffers {
+impl UIGpuBuffers {
     /// Take one frame for `id`, uploading it into that source's own texture,
     /// or sampling a texture frame where its producer rendered it.
     ///
     /// The pixels are the owner's: nothing is copied on the way in beyond the
     /// device write itself. Whether the frame is admissible at all is decided
-    /// on the CPU by [`UiDynamicImageSources::admit`] -- the source must be
+    /// on the CPU by [`UIDynamicImageSources::admit`] -- the source must be
     /// registered, the frame must have pixels, and its byte count must agree
     /// with its dimensions -- so an owner is told why a frame was not taken
     /// instead of watching a stale texture, and is told it in a world with no
@@ -22,27 +22,27 @@ impl UiGpuBuffers {
     pub(crate) fn submit_dynamic_frame(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-        sources: &UiDynamicImageSources,
-        id: UiDynamicSourceId,
-        frame: UiDynamicFrame<'_>,
+        pipeline_res: &UIPipelineRes,
+        sources: &UIDynamicImageSources,
+        id: UIDynamicSourceId,
+        frame: UIDynamicFrame<'_>,
     ) -> Result<(), UiDynamicSourceRefusal> {
         let format = sources.admit(id, &frame)?;
-        if let UiDynamicFramePayload::Yuv420Planar(planes) = frame.payload {
+        if let UIDynamicFramePayload::Yuv420Planar(planes) = frame.payload {
             return self
                 .submit_planar_frame(gpu, pipeline_res, id, &frame, planes)
                 .map_err(UiDynamicSourceRefusal::Gpu);
         }
-        if let UiDynamicFramePayload::Nv12(nv12) = frame.payload {
+        if let UIDynamicFramePayload::Nv12(nv12) = frame.payload {
             return self.submit_nv12_frame(gpu, pipeline_res, id, frame.revision, nv12);
         }
-        if let UiDynamicFramePayload::Texture(texture) = frame.payload {
+        if let UIDynamicFramePayload::Texture(texture) = frame.payload {
             return self.submit_texture_frame(gpu, pipeline_res, id, frame.revision, texture);
         }
-        let UiDynamicFramePayload::Rgba8(pixels) = frame.payload else {
+        let UIDynamicFramePayload::Rgba8(pixels) = frame.payload else {
             unreachable!()
         };
-        let key = UiImageSource::Dynamic(id);
+        let key = UIImageSource::Dynamic(id);
 
         let resident = self.sources.get(&key);
         if resident.is_some_and(|entry| {
@@ -106,16 +106,16 @@ impl UiGpuBuffers {
     fn submit_texture_frame(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-        id: UiDynamicSourceId,
+        pipeline_res: &UIPipelineRes,
+        id: UIDynamicSourceId,
         revision: u64,
-        texture: UiDynamicTextureFrame<'_>,
+        texture: UIDynamicTextureFrame<'_>,
     ) -> Result<(), UiDynamicSourceRefusal> {
         let frame = texture.frame;
         if frame.device != gpu.id() {
             return Err(UiDynamicSourceRefusal::ForeignDevice);
         }
-        let key = UiImageSource::Dynamic(id);
+        let key = UIImageSource::Dynamic(id);
         if self.sources.get(&key).is_some_and(|entry| {
             texture_entry_is_current(entry.revision, entry.yuv.is_some(), entry.sampled.is_some(), revision)
         }) {
@@ -170,14 +170,14 @@ impl UiGpuBuffers {
     fn create_dynamic_entry(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-        format: UiDynamicSourceFormat,
+        pipeline_res: &UIPipelineRes,
+        format: UIDynamicSourceFormat,
         width: u32,
         height: u32,
     ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
         let texture_format = match format {
-            UiDynamicSourceFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
-            UiDynamicSourceFormat::Yuv420Planar | UiDynamicSourceFormat::Nv12 | UiDynamicSourceFormat::Texture => {
+            UIDynamicSourceFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+            UIDynamicSourceFormat::Yuv420Planar | UIDynamicSourceFormat::Nv12 | UIDynamicSourceFormat::Texture => {
                 unreachable!("only packed frames are uploaded into a texture of their own")
             }
         };
@@ -210,32 +210,32 @@ impl UiGpuBuffers {
     }
 
     /// The frame revision resident for `id`, when its pixels are on the device.
-    pub fn dynamic_revision(&self, id: UiDynamicSourceId) -> Option<u64> {
+    pub fn dynamic_revision(&self, id: UIDynamicSourceId) -> Option<u64> {
         self.sources
-            .get(&UiImageSource::Dynamic(id))
+            .get(&UIImageSource::Dynamic(id))
             .and_then(|entry| entry.revision)
     }
 
     /// Whether `id`'s frames are resident on the device.
-    pub fn has_dynamic_source(&self, id: UiDynamicSourceId) -> bool {
-        self.sources.contains_key(&UiImageSource::Dynamic(id))
+    pub fn has_dynamic_source(&self, id: UIDynamicSourceId) -> bool {
+        self.sources.contains_key(&UIImageSource::Dynamic(id))
     }
 
     /// How many dynamic sources hold GPU objects.
     pub fn dynamic_source_count(&self) -> usize {
         self.sources
             .keys()
-            .filter(|source| matches!(source, UiImageSource::Dynamic(_)))
+            .filter(|source| matches!(source, UIImageSource::Dynamic(_)))
             .count()
     }
 
     /// Drop the GPU objects of every source `sources` no longer holds, so an
     /// element that unmounted takes its texture with it. Catalog images and the
     /// gradients are not addressed by the registry and are left alone.
-    pub fn retain_dynamic_sources(&mut self, sources: &UiDynamicImageSources) {
+    pub fn retain_dynamic_sources(&mut self, sources: &UIDynamicImageSources) {
         self.sources.retain(|source, _| match source {
-            UiImageSource::Asset(_) => true,
-            UiImageSource::Dynamic(id) => sources.contains(*id),
+            UIImageSource::Asset(_) => true,
+            UIImageSource::Dynamic(id) => sources.contains(*id),
         });
     }
 
@@ -245,7 +245,7 @@ impl UiGpuBuffers {
     /// Catalog images keep their texture and are rebound instead.
     pub fn clear_dynamic_sources(&mut self) {
         self.sources
-            .retain(|source, _| matches!(source, UiImageSource::Asset(_)));
+            .retain(|source, _| matches!(source, UIImageSource::Asset(_)));
     }
 }
 

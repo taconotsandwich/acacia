@@ -2,7 +2,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
     UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId,
 };
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 use crate::{
     elements::Elements,
@@ -110,7 +110,7 @@ impl Projects {
         document: UiDocumentInstanceId,
         window: u64,
         elements: &Elements,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
     ) {
         let Some((draft, owner, busy)) = &self.previous else {
             return;
@@ -143,7 +143,7 @@ impl Projects {
             self.templates
                 .iter()
                 .map(|template| {
-                    UiCollectionRow::new(&template.id)
+                    UICollectionRow::new(&template.id)
                         .text("label", &template.label)
                         .text("description", &template.description)
                         .text("icon", &template.icon)

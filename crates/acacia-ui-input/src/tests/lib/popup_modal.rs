@@ -9,7 +9,7 @@
 // things, so what is pinned here is the three things rather than two widgets.
 // -----------------------------------------------------------------------
 
-use acacia_ui_mount::popup::UiPopupBehavior;
+use acacia_ui_mount::popup::UIPopupBehavior;
 
 /// Where each box of [`MODAL_DOC`] is once its popup is up, and one place that
 /// is bare body whether they are up or not.
@@ -22,7 +22,7 @@ const AT_NOTHING: [f32; 2] = [150.0, 90.0];
 /// What `canvas` says the pointer is over.
 fn over(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
         .hovered_node
@@ -45,7 +45,7 @@ fn a_modal_popup_keeps_the_pointer_off_what_it_covers() {
         canvas,
         "#dialog",
         "#opener",
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
     hover_at(&mut world, AT_OPENER);
     assert_eq!(
@@ -62,7 +62,7 @@ fn a_modal_popup_keeps_the_pointer_off_what_it_covers() {
     );
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas is mounted")
         .close_popup(dialog);
@@ -83,7 +83,7 @@ fn a_popup_that_is_not_modal_takes_nothing_away() {
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     hover_at(&mut world, AT_OPENER);
@@ -106,7 +106,7 @@ fn a_press_away_from_a_menu_closes_it_and_says_why() {
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     press_at(&mut world, AT_NOTHING);
@@ -129,7 +129,7 @@ fn a_press_on_a_popup_is_not_a_press_away_from_it() {
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     press_at(&mut world, AT_MENU);
@@ -149,7 +149,7 @@ fn a_press_away_from_a_menu_closes_it_and_passes_through() {
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     press_at(&mut world, AT_OPENER);
@@ -189,7 +189,7 @@ fn a_secondary_press_away_from_a_menu_closes_it_and_its_release_opens_the_new_co
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     report_pointer(&mut world, PRIMARY_WINDOW_ID, AT_OPENER, &["RightButton"]);
@@ -214,7 +214,7 @@ fn a_press_on_what_opened_a_menu_reaches_it_and_keeps_the_menu() {
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     press_at(&mut world, AT_FIELD);
@@ -237,7 +237,7 @@ fn a_press_away_from_a_modal_dialog_reaches_nothing_and_closes_nothing() {
         canvas,
         "#dialog",
         "#opener",
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
 
     press_at(&mut world, AT_FIELD);
@@ -265,7 +265,7 @@ fn a_press_inside_a_modal_popup_still_reaches_it() {
         canvas,
         "#dialog",
         "#opener",
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
 
     press_at(&mut world, AT_DIALOG);
@@ -284,14 +284,14 @@ fn a_popup_that_does_not_dismiss_keeps_the_ones_under_it_open() {
         canvas,
         "#dialog",
         "#opener",
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
     let menu = raise(
         &mut world,
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     press_at(&mut world, AT_NOTHING);
@@ -327,7 +327,7 @@ fn a_modal_popup_takes_focus_and_gives_it_back_where_it_found_it() {
         canvas,
         "#dialog",
         "#opener",
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
     hold_keys(&mut world, &[]);
     assert_eq!(
@@ -360,7 +360,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #[test]
 fn escape_with_focused_field_in_open_dialog_closes_dialog_without_cancelling_field() {
     let (mut world, entity) = navigation_world(DIALOG_FIELD_DOC);
-    let dialog = raise(&mut world, entity, "#dialog", "#opener", UiPopupBehavior::modal());
+    let dialog = raise(&mut world, entity, "#dialog", "#opener", UIPopupBehavior::modal());
     let inside = node_index(&world, entity, "#inside");
     hold_keys(&mut world, &[]);
     assert_eq!(focused(&world, entity), Some(inside));
@@ -387,7 +387,7 @@ fn escape_during_ime_composition_only_ends_composition_and_keeps_dialog_open() {
     use acacia_window::WindowTextEvent;
 
     let (mut world, entity) = navigation_world(DIALOG_FIELD_DOC);
-    let dialog = raise(&mut world, entity, "#dialog", "#opener", UiPopupBehavior::modal());
+    let dialog = raise(&mut world, entity, "#dialog", "#opener", UIPopupBehavior::modal());
     let inside = node_index(&world, entity, "#inside");
     hold_keys(&mut world, &[]);
     assert_eq!(focused(&world, entity), Some(inside));

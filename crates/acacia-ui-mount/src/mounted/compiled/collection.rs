@@ -8,33 +8,33 @@
 
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUIDocument};
 use acacia_ui_core::dom::{DomNode, DomTree};
 
-use super::{UiTextSlot, derived_text_slots, push_compiled_node};
+use super::{UITextSlot, derived_text_slots, push_compiled_node};
 
 /// One item template a collection projects.
 #[derive(Clone)]
-pub struct UiItemTemplate {
+pub struct UIItemTemplate {
     /// The template's own tree, rooted at index zero.
     pub dom: DomTree,
     pub compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
     /// Every binding inside it, over that tree's own indices.
-    pub bindings: Vec<UiItemBinding>,
+    pub bindings: Vec<UIItemBinding>,
     /// Every element of it whose text a projection may write.
-    pub text_slots: Vec<UiTextSlot>,
+    pub text_slots: Vec<UITextSlot>,
 }
 
-impl UiItemTemplate {
+impl UIItemTemplate {
     /// The writable text slot of `element` within this template.
-    pub fn text_slot(&self, element: u32) -> Option<UiTextSlot> {
+    pub fn text_slot(&self, element: u32) -> Option<UITextSlot> {
         self.text_slots.iter().find(|slot| slot.element == element).copied()
     }
 }
 
 /// One binding inside an item template.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiItemBinding {
+pub struct UIItemBinding {
     /// The element inside the template's own tree.
     pub element: u32,
     /// The typed property or inline custom property target it drives.
@@ -47,7 +47,7 @@ pub struct UiItemBinding {
 
 /// One element that projects a collection.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiCollectionView {
+pub struct UICollectionView {
     /// The mounted element the records are projected into.
     pub element: u32,
     /// The identity the collection's name derives.
@@ -72,7 +72,7 @@ pub struct UiCollectionField {
 }
 
 /// Every item template `compiled` declares, as trees of their own.
-pub fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplate> {
+pub fn item_templates(compiled: &CompiledUIDocument) -> Vec<UIItemTemplate> {
     compiled
         .item_templates()
         .iter()
@@ -87,7 +87,7 @@ pub fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplate> {
                 .iter()
                 .filter(|binding| binding.template == index as u32)
                 .filter_map(|binding| {
-                    Some(UiItemBinding {
+                    Some(UIItemBinding {
                         element: mounted.get(binding.element.value() as usize).copied()??,
                         target: binding.target,
                         source: binding.source,
@@ -95,7 +95,7 @@ pub fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplate> {
                     })
                 })
                 .collect();
-            UiItemTemplate {
+            UIItemTemplate {
                 compiled_nodes: super::compiled_identities(&mounted, dom.nodes.len()),
                 text_slots: derived_text_slots(&dom),
                 dom,

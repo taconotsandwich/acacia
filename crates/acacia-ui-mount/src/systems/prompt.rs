@@ -4,9 +4,9 @@
 use acacia_ecs::World;
 use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiInputPromptInfo};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UiImageSource;
+use acacia_ui_paint::UIImageSource;
 
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
 /// Update all mounted `<kbd acacia-input-action>` nodes from the active [`UiInputPort`] snapshot.
 pub fn ui_input_prompt_sync_system(world: &mut World) {
@@ -14,7 +14,7 @@ pub fn ui_input_prompt_sync_system(world: &mut World) {
     let Some(port) = resources.borrow::<UiInputPort>() else {
         return;
     };
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     for (_entity, state) in store.iter_mut() {
@@ -22,7 +22,7 @@ pub fn ui_input_prompt_sync_system(world: &mut World) {
     }
 }
 
-fn sync_canvas_prompts(state: &mut MountedUiInstance, port: &UiInputPort) {
+fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UiInputPort) {
     state.for_each_live_node_mut(|mut live| {
         let node_idx = live.index();
         let (action, scheme) = {
@@ -55,7 +55,7 @@ fn sync_canvas_prompts(state: &mut MountedUiInstance, port: &UiInputPort) {
                 let glyph_key = info
                     .glyph_asset_id
                     .map(|bytes| uuid::Uuid::from_bytes(bytes).to_string());
-                let image = glyph_key.as_ref().map(|k| UiImageSource::Asset(k.clone()));
+                let image = glyph_key.as_ref().map(|k| UIImageSource::Asset(k.clone()));
                 (
                     text,
                     info.control_path.as_deref().unwrap_or("").to_owned(),

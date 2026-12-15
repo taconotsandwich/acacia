@@ -4,7 +4,7 @@
 //! answers, so it goes through the same [`DomAccess`] contract over the
 //! compiler's source tree. The editor keeps no DOM of its own.
 
-use acacia_ui_compiler::UiSourceDocument;
+use acacia_ui_compiler::UISourceDocument;
 use acacia_ui_style::{Declaration, DomAccess, PseudoState, parse_inline_style};
 
 use super::{element_children, local_id};
@@ -23,13 +23,13 @@ struct StyleMatchNode {
 /// selector DOM contract. It retains the complete element tree so sibling and
 /// structural selectors see the same relationships as runtime matching.
 pub(super) struct StyleMatchTree<'a> {
-    source: &'a UiSourceDocument,
+    source: &'a UISourceDocument,
     nodes: Vec<StyleMatchNode>,
     target: u32,
 }
 
 impl<'a> StyleMatchTree<'a> {
-    pub(super) fn for_element(source: &'a UiSourceDocument, element_id: &str) -> Option<Self> {
+    pub(super) fn for_element(source: &'a UISourceDocument, element_id: &str) -> Option<Self> {
         let mut nodes = Vec::new();
         let mut target = None;
         push_element(source, source.root(), None, element_id, &mut nodes, &mut target);
@@ -50,7 +50,7 @@ impl<'a> StyleMatchTree<'a> {
 }
 
 fn push_element(
-    source: &UiSourceDocument,
+    source: &UISourceDocument,
     index: u32,
     parent: Option<u32>,
     target_id: &str,

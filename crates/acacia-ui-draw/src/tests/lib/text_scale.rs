@@ -10,7 +10,7 @@
 // twice as many pixels.
 // -----------------------------------------------------------------------
 
-/// Painted glyph quads of `node`, as position/size/UV tuples. `UiTextInstance`
+/// Painted glyph quads of `node`, as position/size/UV tuples. `UITextInstance`
 /// is a GPU record without equality, so compare the geometry that matters.
 fn painted_quads(world: &World, entity: acacia_core::Entity, node: u32) -> Vec<[f32; 8]> {
     canvas(world, entity)

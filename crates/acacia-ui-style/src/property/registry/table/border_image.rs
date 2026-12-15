@@ -14,7 +14,7 @@ macro_rules! rows_border_image {
         // Slice insets and the `fill` keyword are one authored value, and neither
         // an edge-inset quadruple nor its fill flag has a canonical payload yet.
         141, "border-image-slice", BorderImageSlice -> border_image.slice,
-            grammar UiGrammar::new(|input| {
+            grammar UIGrammar::new(|input| {
                 parse_border_image_slice(input).map(CssProperty::BorderImageSlice)
             }),
             initial "100%",

@@ -4,7 +4,7 @@ use acacia_ui_editor::session::UiEditing;
 
 pub(super) fn row_point(app: &App, entity: acacia_core::Entity, row: &InspectorRow, id: &str) -> [f32; 2] {
     let element = fields::element(app, entity, row, id);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
@@ -204,10 +204,10 @@ fn inspector_asset_labels_commit_cancel_and_follow_a_locked_target() {
     thread.stop().unwrap();
 }
 
-fn named_source(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_mount::UiActionSource {
-    let store = app.world.resource::<UiDocumentStore>();
+fn named_source(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_mount::UIActionSource {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
-    acacia_ui_mount::UiActionSource::new(
+    acacia_ui_mount::UIActionSource::new(
         document,
         document.resolve(document.element_handle(id).unwrap()).unwrap(),
     )
@@ -257,7 +257,7 @@ fn inspector_offers_the_enable_check_only_on_enableable_components() {
             .unwrap();
         fields::scroll(&mut app, entity, index as f32 * 26.0);
         let check = fields::element(&app, entity, &row, "field-section-enabled");
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         assert_eq!(
             acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), check).unwrap(),
             offered,
@@ -364,9 +364,9 @@ fn inspector_override_menu_reverts_applies_and_unpacks_the_displayed_instance() 
         .unwrap();
     let source = {
         let handle = fields::element(&app, entity, &row, "field-value");
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UiActionSource::new(document, document.resolve(handle).unwrap())
+        acacia_ui_mount::UIActionSource::new(document, document.resolve(handle).unwrap())
     };
     type_field(&mut app, entity, &source, "9");
     submit_field(&mut app, entity, source);
@@ -427,7 +427,7 @@ fn a_modified_section_header_keeps_its_mark_clear_of_the_enable_toggle() {
             .into_iter()
             .find(|row| row.editor_kind == "section-header" && row.component == "Counter")
             .unwrap();
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = |id| fields::element(app, entity, &header, id);
         let visible = |element| acacia_ui_mount::presentation_visible(document, element).unwrap();

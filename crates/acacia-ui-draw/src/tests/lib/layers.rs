@@ -4,11 +4,11 @@
 // back, how large the surface has to be, and that a batch crossing the
 // boundary keeps the clip, the transform and the image identity it had.
 
-use acacia_ui_paint::{UiLayerId, UiLayerStep};
+use acacia_ui_paint::{UILayerId, UILayerStep};
 
 /// The batches of the canvas `entity` drew.
 fn canvas_span(world: &World, entity: acacia_core::Entity) -> std::ops::Range<usize> {
-    let overlay = world.resource::<UiOverlayDrawList>();
+    let overlay = world.resource::<UIOverlayDrawList>();
     let entry = overlay
         .entries
         .iter()
@@ -35,7 +35,7 @@ div { position: absolute; background-color: rgb(255, 0, 0); }
 #[test]
 fn a_frame_that_promoted_nothing_isolates_nothing() {
     let (world, _) = layered_canvas(NESTED_DOC, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert!(
         draw_list.layers.is_empty(),
@@ -49,7 +49,7 @@ fn a_frame_that_promoted_nothing_isolates_nothing() {
 #[test]
 fn a_promoted_subtree_becomes_a_layer_over_the_batches_it_drew() {
     let (world, entity) = layered_canvas(NESTED_DOC, &[("#outer", 0.5)]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(draw_list.layers.len(), 2, "the root and the promoted box");
     let layer = draw_list
@@ -57,7 +57,7 @@ fn a_promoted_subtree_becomes_a_layer_over_the_batches_it_drew() {
         .resolve_order()
         .next()
         .expect("one layer resolves");
-    assert_eq!(draw_list.layers.parent(layer), Some(UiLayerId::ROOT));
+    assert_eq!(draw_list.layers.parent(layer), Some(UILayerId::ROOT));
 
     let span = canvas_span(&world, entity);
     let held = draw_list.layers.batches(layer);
@@ -69,9 +69,9 @@ fn a_promoted_subtree_becomes_a_layer_over_the_batches_it_drew() {
     assert_eq!(
         draw_list.layers.canvas_steps(span.clone()),
         vec![
-            UiLayerStep::Batches(span.start..held.start),
-            UiLayerStep::Composite(layer),
-            UiLayerStep::Batches(held.end..span.end),
+            UILayerStep::Batches(span.start..held.start),
+            UILayerStep::Composite(layer),
+            UILayerStep::Batches(held.end..span.end),
         ],
         "the surface is composited exactly where the subtree was painted"
     );
@@ -82,7 +82,7 @@ fn a_promoted_subtree_becomes_a_layer_over_the_batches_it_drew() {
 #[test]
 fn a_layers_bounds_hold_the_whole_subtree_rather_than_its_root_box() {
     let (world, _) = layered_canvas(NESTED_DOC, &[("#outer", 0.5)]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let layer = draw_list
         .layers
         .resolve_order()
@@ -103,7 +103,7 @@ fn a_layers_bounds_hold_the_whole_subtree_rather_than_its_root_box() {
 #[test]
 fn a_promotion_inside_a_promotion_is_a_layer_inside_a_layer() {
     let (world, _) = layered_canvas(NESTED_DOC, &[("#outer", 0.5), ("#child", 0.25)]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(draw_list.layers.len(), 3);
     let resolved: Vec<_> = draw_list.layers.resolve_order().collect();
@@ -111,7 +111,7 @@ fn a_promotion_inside_a_promotion_is_a_layer_inside_a_layer() {
     let (inner, outer) = (resolved[0], resolved[1]);
 
     assert_eq!(draw_list.layers.parent(inner), Some(outer));
-    assert_eq!(draw_list.layers.parent(outer), Some(UiLayerId::ROOT));
+    assert_eq!(draw_list.layers.parent(outer), Some(UILayerId::ROOT));
     assert_eq!(draw_list.layers.depth(inner), 2);
 
     let held = draw_list.layers.batches(outer);
@@ -138,7 +138,7 @@ div { position: absolute; background-color: rgb(255, 0, 0); }
 #[test]
 fn a_batch_inside_a_layer_keeps_the_clip_and_the_transform_it_had() {
     let (world, _) = layered_canvas(CLIPPED_DOC, &[("#outer", 0.5)]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let layer = draw_list
         .layers
         .resolve_order()
@@ -191,7 +191,7 @@ fn material_element_isolates_shader_layer_with_opacity_neutral_geometry() {
         }
     </style></head><body><div id="box" style='-acacia-material: url("fx.mat")'></div></body></html>"#;
     let (world, _) = layered_canvas(html, &[]);
-    let draw_list = world.resource::<acacia_ui_paint::UiDrawList>();
+    let draw_list = world.resource::<acacia_ui_paint::UIDrawList>();
     let layer = draw_list
         .layers
         .resolve_order()
@@ -199,12 +199,12 @@ fn material_element_isolates_shader_layer_with_opacity_neutral_geometry() {
         .expect("material element isolates a shader layer");
     let chain = draw_list.layers.chain(layer);
     assert_eq!(chain.len(), 1);
-    let acacia_ui_paint::UiEffect::Shader(spec) = &chain[0] else {
-        panic!("expected UiEffect::Shader, got {chain:?}");
+    let acacia_ui_paint::UIEffect::Shader(spec) = &chain[0] else {
+        panic!("expected UIEffect::Shader, got {chain:?}");
     };
     assert_eq!(
         spec.material,
-        acacia_ui_paint::UiMaterialRef::Key("fx.mat".to_string())
+        acacia_ui_paint::UIMaterialRef::Key("fx.mat".to_string())
     );
     assert_eq!(spec.element_rect, [12.0, 8.0, 40.0, 24.0]);
     assert_eq!(spec.opacity, 0.5);

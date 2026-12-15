@@ -18,7 +18,7 @@ pub enum ComponentCategory {
     Audio,
     Animation,
     Input,
-    Ui,
+    UI,
     Scripting,
     Editor,
     Tooling,

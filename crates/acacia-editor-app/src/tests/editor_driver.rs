@@ -15,9 +15,9 @@ use acacia_window::{
     WindowEventKind, WindowId, WindowInputFrames, WindowMenus, WindowState, Windows,
 };
 use {
-    acacia_ui::UiPlugin,
-    acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore},
+    acacia_ui::UIPlugin,
+    acacia_ui_core::CompiledUIDocumentLoader,
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentStore, UiCanvas},
 };
 
 /// The most frames one wake of the editor may run. An editor that draws on
@@ -190,7 +190,7 @@ fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState))
 }
 
 /// What the presentation snapshot holds for scripts to read.
-fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UiDocumentSnapshot>, Vec<u8>)> {
+fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UIDocumentSnapshot>, Vec<u8>)> {
     app.world
         .get_resource::<acacia_ui_script::UiPresentationSnapshot>()
         .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
@@ -200,7 +200,7 @@ fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UiDocumentSna
 fn unread_actions(app: &App) -> bool {
     let (Some(queue), Some(cursor)) = (
         app.world.get_resource::<acacia_events::EngineEventQueue>(),
-        app.world.get_resource::<acacia_ui_script::UiScriptActionCursor>(),
+        app.world.get_resource::<acacia_ui_script::UIScriptActionCursor>(),
     ) else {
         return false;
     };
@@ -244,19 +244,19 @@ pub fn prepare_document(destination: &std::path::Path) -> Result<(), String> {
     std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(|error| error.to_string())
 }
 
-pub fn load_compiled_document(bytes: &[u8]) -> acacia_ui_core::CompiledUiDocument {
-    CompiledUiDocumentLoader
+pub fn load_compiled_document(bytes: &[u8]) -> acacia_ui_core::CompiledUIDocument {
+    CompiledUIDocumentLoader
         .load(bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
         .unwrap()
 }
 
-pub fn load_document(markup: &str) -> acacia_ui_core::CompiledUiDocument {
+pub fn load_document(markup: &str) -> acacia_ui_core::CompiledUIDocument {
     load_compiled_document(&compiled_document_bytes(markup))
 }
 
 /// The editor document with one visible text changed, so a reload replaces the
 /// mounted document instead of repeating it.
-pub fn edited_document() -> acacia_ui_core::CompiledUiDocument {
+pub fn edited_document() -> acacia_ui_core::CompiledUIDocument {
     load_document(&include_str!("../../assets/ui/editor.html").replace("Drop panels here", "Drop panels there"))
 }
 
@@ -330,12 +330,12 @@ pub fn managed_session_turn() -> std::sync::MutexGuard<'static, ()> {
 pub fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     fixture_with(thread, |app| {
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
     })
 }
 
 /// [`fixture_from`] with the UI plugins `install_ui` adds in place of the
-/// headless [`UiPlugin`], such as a renderer drawing the shell offscreen.
+/// headless [`UIPlugin`], such as a renderer drawing the shell offscreen.
 pub fn fixture_with(
     thread: SessionThread,
     install_ui: impl FnOnce(&mut App),
@@ -357,7 +357,7 @@ pub fn fixture_with(
 pub fn fixture_with_document(
     thread: SessionThread,
     install_ui: impl FnOnce(&mut App),
-    loaded: acacia_ui_core::CompiledUiDocument,
+    loaded: acacia_ui_core::CompiledUIDocument,
 ) -> (App, SessionThread, acacia_core::Entity) {
     crate::initialize_editor_registry();
     acacia_runtime::retain_managed_pinvoke_exports();
@@ -463,7 +463,7 @@ pub fn fixture_with_document(
     app.run_once();
     run_until_idle(&mut app);
     let area = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle("dock-area").unwrap())
             .unwrap()

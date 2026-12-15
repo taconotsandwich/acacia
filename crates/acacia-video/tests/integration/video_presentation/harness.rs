@@ -18,9 +18,9 @@ use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame,
-    UiDynamicSourceFormat, UiDynamicSourceId, UiGpuBuffers, UiImageGpuInstance, UiImageSource, UiPipelineRes,
-    UiTextInstance,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicFrameSink, UIDynamicImageSources, UIDynamicPlanarFrame,
+    UIDynamicSourceFormat, UIDynamicSourceId, UIGpuBuffers, UIImageGpuInstance, UIImageSource, UIPipelineRes,
+    UITextInstance,
 };
 use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 
@@ -50,8 +50,8 @@ pub(crate) fn ui_shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     }))
 }
 
-fn surface() -> UiDynamicSourceId {
-    UiDynamicSourceId::new(
+fn surface() -> UIDynamicSourceId {
+    UIDynamicSourceId::new(
         acacia_window::WindowId::PRIMARY,
         acacia_ui_api::UiElementId {
             slot: 1,
@@ -110,22 +110,22 @@ pub(crate) fn planes_of(frame: &VideoFrame) -> &Yuv420Planes {
 /// shader costs; the per-frame work is the uploads and the pass, which is the
 /// part under test anyway.
 pub(crate) struct Presenter {
-    pipeline_res: UiPipelineRes,
-    buffers: UiGpuBuffers,
-    sources: UiDynamicImageSources,
+    pipeline_res: UIPipelineRes,
+    buffers: UIGpuBuffers,
+    sources: UIDynamicImageSources,
     revision: u64,
 }
 
 impl Presenter {
     pub(crate) fn new(gpu: &GpuDevice, shaders: &ShaderLibrary, format: TextureFormat) -> Self {
-        let pipeline_res = UiPipelineRes::new(
+        let pipeline_res = UIPipelineRes::new(
             gpu,
             shaders,
             format,
             acacia_render::RenderTargetSettings::default().depth_format,
         )
         .expect("the baked library must carry every UI pipeline");
-        let mut buffers = UiGpuBuffers::new();
+        let mut buffers = UIGpuBuffers::new();
         buffers
             .ensure_buffers(
                 gpu,
@@ -140,8 +140,8 @@ impl Presenter {
                 &pipeline_res,
             )
             .expect("allocate the view and image instance buffers");
-        let mut sources = UiDynamicImageSources::new();
-        sources.register(surface(), UiDynamicSourceFormat::Yuv420Planar);
+        let mut sources = UIDynamicImageSources::new();
+        sources.register(surface(), UIDynamicSourceFormat::Yuv420Planar);
         Self {
             sources,
             revision: 0,
@@ -178,7 +178,7 @@ impl Presenter {
         self.buffers
             .upload_image_instances(
                 gpu,
-                &[UiImageGpuInstance::direct(UiTextInstance {
+                &[UIImageGpuInstance::direct(UITextInstance {
                     position: [0.0, 0.0],
                     size: [width as f32, height as f32],
                     uv_min: [0.0, 0.0],
@@ -190,14 +190,14 @@ impl Presenter {
 
         let planes = planes_of(frame);
         self.revision += 1;
-        UiDynamicFrameSink::new(gpu, &self.pipeline_res, &self.sources, &mut self.buffers)
+        UIDynamicFrameSink::new(gpu, &self.pipeline_res, &self.sources, &mut self.buffers)
             .submit(
                 surface(),
-                UiDynamicFrame {
+                UIDynamicFrame {
                     width: frame.width,
                     height: frame.height,
                     revision: self.revision,
-                    payload: UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
+                    payload: UIDynamicFramePayload::Yuv420Planar(UIDynamicPlanarFrame {
                         y: &planes.y,
                         u: &planes.u,
                         v: &planes.v,
@@ -266,7 +266,7 @@ impl Presenter {
             pass.set_bind_group(
                 1,
                 self.buffers
-                    .image_bind_group(&UiImageSource::Dynamic(surface()), UiImageSampler::Smooth)
+                    .image_bind_group(&UIImageSource::Dynamic(surface()), UiImageSampler::Smooth)
                     .expect("the surface plane bind group"),
                 &[],
             );

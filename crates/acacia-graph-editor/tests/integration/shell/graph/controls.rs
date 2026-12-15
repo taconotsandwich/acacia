@@ -26,7 +26,7 @@ fn clicking_a_graph_slider_knob_preserves_values_between_screen_pixels() {
 
 fn point(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> [f32; 2] {
     let element = item(app, entity, "graph-items", key, local);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
@@ -130,7 +130,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     for (port, opacity) in [(INPUT, 1.0), (OUTPUT, 1.0), (PREVIEW, 0.4)] {
         for local in ["graph-port-dot", "graph-port-label"] {
             let painted = item(&app, entity, "graph-items", &format!("port:{port}"), local);
-            let store = app.world.resource::<UiDocumentStore>();
+            let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();
             assert_eq!(
                 document.style(document.resolve(painted).unwrap()).opacity,
@@ -149,7 +149,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
         "graph-port-dot",
     );
     let border = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document.style(document.resolve(dot).unwrap()).border_color.top
     };
@@ -169,7 +169,7 @@ fn graph_port_dots_and_nodes_paint_their_border_ring() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     let ring = |app: &App, key: String, local: &str| {
         let element = item(app, entity, "graph-items", &key, local);
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let style = document.style(document.resolve(element).unwrap());
         (
@@ -208,7 +208,7 @@ fn graph_zoomed_out_ports_keep_ten_pixel_targets_for_connection_drops() {
     let mut end = point(&app, entity, &format!("port:{INPUT}"), "graph-port-dot");
     let dot = item(&app, entity, "graph-items", &format!("port:{INPUT}"), "graph-port-dot");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), dot).unwrap();
         assert!((rect.width.get() - 10.0).abs() < 0.1);
         assert!((rect.height.get() - 10.0).abs() < 0.1);
@@ -331,7 +331,7 @@ fn graph_slider_drag_cancels_when_canvas_collapses_vertically() {
     host_frame(&mut app);
     run_until_idle(&mut app);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let canvas = acacia_ui_mount::presentation_element_rect(
             &app.world,
@@ -469,7 +469,7 @@ fn graph_point_plane_scales_vertical_point_position_by_plane_height() {
         .unwrap();
     run_until_idle(&mut app);
     let plane_el = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().element_handle("graph-point-plane").unwrap()
     };
     let plane_rect = rect(&app, entity, plane_el);
@@ -495,7 +495,7 @@ fn graph_minimap_avoids_default_column_nodes_and_fits_its_own_box() {
     );
     run_until_idle(&mut app);
     let element_id = |name: &str| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().element_handle(name).unwrap()
     };
     let minimap = rect(&app, entity, element_id("graph-minimap"));

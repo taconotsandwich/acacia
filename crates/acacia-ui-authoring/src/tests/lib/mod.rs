@@ -2,7 +2,7 @@ use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
 
 use super::{
-    UiAuthoringContributor, UiAuthoringRegistry, register_ui_authoring_contributor, register_ui_authoring_fragment,
+    UIAuthoringContributor, UIAuthoringRegistry, register_ui_authoring_contributor, register_ui_authoring_fragment,
     selected_ui_authoring_fragments, ui_authoring_manifest,
 };
 
@@ -70,7 +70,7 @@ struct SampleContributor {
     schema_version: u32,
 }
 
-impl UiAuthoringContributor for SampleContributor {
+impl UIAuthoringContributor for SampleContributor {
     fn fragment(&self) -> UiAuthoringFragment {
         UiAuthoringFragment::new(DescriptorKey::new(self.owner).unwrap(), self.schema_version)
             .with_runtime_extension(DescriptorKey::new(format!("{}.ui", self.owner)).unwrap())
@@ -85,7 +85,7 @@ impl UiAuthoringContributor for SampleContributor {
 
 #[test]
 fn registry_merges_contributors_deterministically_and_deduplicates_identical_registrations() {
-    let mut registry = UiAuthoringRegistry::new();
+    let mut registry = UIAuthoringRegistry::new();
     registry.register(SampleContributor {
         owner: "acacia-zeta",
         element: "zeta-widget",
@@ -123,7 +123,7 @@ fn beta_fragment() -> UiAuthoringFragment {
 
 #[test]
 fn registry_takes_fragment_functions_and_closures() {
-    let mut registry = UiAuthoringRegistry::new();
+    let mut registry = UIAuthoringRegistry::new();
     registry.register(|| {
         SampleContributor {
             owner: "acacia-gamma",
@@ -142,7 +142,7 @@ fn registry_takes_fragment_functions_and_closures() {
 
 #[test]
 fn registry_rejects_conflicting_fragments_for_the_same_owner() {
-    let mut registry = UiAuthoringRegistry::new();
+    let mut registry = UIAuthoringRegistry::new();
     registry.register(SampleContributor {
         owner: "acacia-dup",
         element: "dup-a",

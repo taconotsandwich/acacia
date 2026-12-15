@@ -6,7 +6,7 @@
 //! several of them is isolated once and its steps run in the order CSS states.
 //!
 //! A step is a value rather than a property it was authored with, so whatever
-//! wants a blurred, tinted copy beneath a subtree asks for [`UiEffect::DropShadow`]
+//! wants a blurred, tinted copy beneath a subtree asks for [`UIEffect::DropShadow`]
 //! whether the author spelled it as a filter or otherwise.
 //!
 //! A blend ends the chain: it is how the composite lays the result down rather
@@ -14,22 +14,22 @@
 
 use acacia_ui_api::UiBlendMode;
 
-use crate::instance::{UiBlurAxis, UiImageSource};
-use crate::layer::UiMaskMode;
+use crate::instance::{UIBlurAxis, UIImageSource};
+use crate::layer::UIMaskMode;
 
 const LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];
-pub type UiColorTransform = [[f32; 4]; 3];
-pub const COLOR_IDENTITY: UiColorTransform = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
+pub type UIColorTransform = [[f32; 4]; 3];
+pub const COLOR_IDENTITY: UIColorTransform = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
 
-/// Names one kind of [`UiEffect`].
+/// Names one kind of [`UIEffect`].
 ///
 /// The numbers are permanent. An effect keeps its id for as long as it exists,
 /// a retired effect leaves its id unused, and a new effect takes the next free
 /// number, so whatever names an effect by id never comes to name another one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct UiEffectId(u16);
+pub struct UIEffectId(u16);
 
-impl UiEffectId {
+impl UIEffectId {
     pub const BLUR: Self = Self(0);
     pub const COLOR_MATRIX: Self = Self(1);
     pub const MASK: Self = Self(2);
@@ -50,12 +50,12 @@ impl UiEffectId {
 /// The transform is stated about straight colour, so it is applied with the
 /// coverage taken out and the result is clamped before anything reads it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UiColorMatrix {
-    pub color: UiColorTransform,
+pub struct UIColorMatrix {
+    pub color: UIColorTransform,
     pub alpha: f32,
 }
 
-impl UiColorMatrix {
+impl UIColorMatrix {
     pub const IDENTITY: Self = Self {
         color: COLOR_IDENTITY,
         alpha: 1.0,
@@ -131,7 +131,7 @@ impl UiColorMatrix {
         ])
     }
 
-    fn of(color: UiColorTransform) -> Self {
+    fn of(color: UIColorTransform) -> Self {
         Self {
             color,
             ..Self::IDENTITY
@@ -141,7 +141,7 @@ impl UiColorMatrix {
 
 /// Identifies an authored custom UI material (`MaterialInstance` or `MaterialShader`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum UiMaterialRef {
+pub enum UIMaterialRef {
     Key(String),
     Asset(acacia_core::AssetId),
 }
@@ -149,7 +149,7 @@ pub enum UiMaterialRef {
 /// Where a CSS `mask-image` is positioned and clipped relative to a layer's
 /// canvas bounds.
 #[derive(Debug, Clone, PartialEq)]
-pub struct UiMaskPlacement {
+pub struct UIMaskPlacement {
     /// Mask positioning box (`mask-origin`) in element-local coordinates.
     pub local_origin: [f32; 4],
     /// Mask painting clip box (`mask-clip`) in element-local coordinates, or
@@ -159,13 +159,13 @@ pub struct UiMaskPlacement {
     pub canvas_to_local: [f32; 16],
     /// `mask-size`, `mask-position`, and `mask-repeat` resolved with background
     /// layout semantics.
-    pub layout: crate::instance::UiBackgroundImageLayout,
+    pub layout: crate::instance::UIBackgroundImageLayout,
 }
 
-/// Custom UI material pass specification carried by [`UiEffect::Shader`].
+/// Custom UI material pass specification carried by [`UIEffect::Shader`].
 #[derive(Debug, Clone, PartialEq)]
-pub struct UiShaderEffect {
-    pub material: UiMaterialRef,
+pub struct UIShaderEffect {
+    pub material: UIMaterialRef,
     pub element_rect: [f32; 4],
     pub opacity: f32,
     pub properties: Vec<(String, acacia_value::Value)>,
@@ -173,23 +173,23 @@ pub struct UiShaderEffect {
 
 /// What source supplies coverage or luminance for a layer mask.
 #[derive(Debug, Clone, PartialEq)]
-pub enum UiMaskSource {
-    Image(UiImageSource),
-    Gradient(crate::gradient::UiGradientMask),
+pub enum UIMaskSource {
+    Image(UIImageSource),
+    Gradient(crate::gradient::UIGradientMask),
 }
 
 /// One step of a layer's effect chain.
 #[derive(Debug, Clone, PartialEq)]
-pub enum UiEffect {
+pub enum UIEffect {
     /// Gaussian blur of this standard deviation, in layer pixels.
     Blur(f32),
     /// Transform the colour, then scale the alpha.
-    ColorMatrix(UiColorMatrix),
+    ColorMatrix(UIColorMatrix),
     /// Scale the alpha by a mask image or analytic gradient, read over the
     /// layer's mask bounds so the mask covers the subtree rather than any one box.
     Mask {
-        source: UiMaskSource,
-        mode: UiMaskMode,
+        source: UIMaskSource,
+        mode: UIMaskMode,
     },
     /// Start from the parent's paint preceding this layer rather than from
     /// the layer's own batches: what a backdrop filter reads. It is where the
@@ -207,20 +207,20 @@ pub enum UiEffect {
     /// mode. The composite does it, so it is the chain's last word wherever
     /// it is listed.
     /// Runs an authored UI material shader over the layer's coverage surface.
-    Shader(UiShaderEffect),
+    Shader(UIShaderEffect),
     Blend(UiBlendMode),
 }
 
-impl UiEffect {
-    pub fn id(&self) -> UiEffectId {
+impl UIEffect {
+    pub fn id(&self) -> UIEffectId {
         match self {
-            Self::Blur(_) => UiEffectId::BLUR,
-            Self::ColorMatrix(_) => UiEffectId::COLOR_MATRIX,
-            Self::Mask { .. } => UiEffectId::MASK,
-            Self::Backdrop => UiEffectId::BACKDROP,
-            Self::DropShadow { .. } => UiEffectId::DROP_SHADOW,
-            Self::Shader(_) => UiEffectId::SHADER,
-            Self::Blend(_) => UiEffectId::BLEND,
+            Self::Blur(_) => UIEffectId::BLUR,
+            Self::ColorMatrix(_) => UIEffectId::COLOR_MATRIX,
+            Self::Mask { .. } => UIEffectId::MASK,
+            Self::Backdrop => UIEffectId::BACKDROP,
+            Self::DropShadow { .. } => UIEffectId::DROP_SHADOW,
+            Self::Shader(_) => UIEffectId::SHADER,
+            Self::Blend(_) => UIEffectId::BLEND,
         }
     }
 
@@ -230,14 +230,14 @@ impl UiEffect {
     /// is asked of the asset server and measured on the GPU by the very code
     /// that answers for a background image. Analytic gradient masks need no
     /// texture resolution at all.
-    pub fn image_source(&self) -> Option<&UiImageSource> {
+    pub fn image_source(&self) -> Option<&UIImageSource> {
         match self {
             Self::Mask {
-                source: UiMaskSource::Image(image),
+                source: UIMaskSource::Image(image),
                 ..
             } => Some(image),
             Self::Mask {
-                source: UiMaskSource::Gradient(_),
+                source: UIMaskSource::Gradient(_),
                 ..
             }
             | Self::Blur(_)
@@ -252,14 +252,14 @@ impl UiEffect {
 
 /// One operation performed while sampling a surface.
 #[derive(Debug, Clone, PartialEq)]
-pub struct UiLayerComposite {
-    pub color: UiColorTransform,
+pub struct UILayerComposite {
+    pub color: UIColorTransform,
     pub alpha: f32,
-    pub mask: Option<(UiMaskSource, UiMaskMode)>,
+    pub mask: Option<(UIMaskSource, UIMaskMode)>,
     pub blend: UiBlendMode,
 }
 
-impl Default for UiLayerComposite {
+impl Default for UILayerComposite {
     fn default() -> Self {
         Self {
             color: COLOR_IDENTITY,
@@ -270,22 +270,22 @@ impl Default for UiLayerComposite {
     }
 }
 
-impl UiLayerComposite {
+impl UILayerComposite {
     pub fn mask_mode(&self) -> f32 {
         match self.mask {
             None => 0.0,
-            Some((_, UiMaskMode::Alpha)) => 1.0,
-            Some((_, UiMaskMode::Luminance)) => 2.0,
+            Some((_, UIMaskMode::Alpha)) => 1.0,
+            Some((_, UIMaskMode::Luminance)) => 2.0,
         }
     }
 }
 
 /// One pass over a layer's surface, reading what the pass before it wrote.
 #[derive(Debug, Clone, PartialEq)]
-pub enum UiEffectPass {
-    Color(UiLayerComposite),
+pub enum UIEffectPass {
+    Color(UILayerComposite),
     Blur {
-        axis: UiBlurAxis,
+        axis: UIBlurAxis,
         sigma: f32,
     },
     /// Paint the coverage of what the pass before it wrote, moved by `offset`
@@ -296,10 +296,10 @@ pub enum UiEffectPass {
         color: [f32; 4],
         source: usize,
     },
-    Shader(UiShaderEffect),
+    Shader(UIShaderEffect),
 }
 
-impl UiEffectPass {
+impl UIEffectPass {
     /// The passes `chain` runs, in order, and the composite that places what
     /// the last of them wrote.
     ///
@@ -314,13 +314,13 @@ impl UiEffectPass {
     ///
     /// A blend that reads the backdrop is handed the backdrop where a mask
     /// would be, so a masking step stays a pass of its own beside one.
-    pub fn ordered(chain: &[UiEffect]) -> (Vec<Self>, UiLayerComposite) {
+    pub fn ordered(chain: &[UIEffect]) -> (Vec<Self>, UILayerComposite) {
         let mut passes = Vec::new();
         let mut blend = UiBlendMode::Normal;
         for effect in chain {
             match effect {
-                UiEffect::Blur(sigma) => blur(&mut passes, *sigma),
-                UiEffect::DropShadow {
+                UIEffect::Blur(sigma) => blur(&mut passes, *sigma),
+                UIEffect::DropShadow {
                     offset,
                     deviation,
                     color,
@@ -333,25 +333,25 @@ impl UiEffectPass {
                         source,
                     });
                 }
-                UiEffect::ColorMatrix(matrix) => passes.push(Self::Color(UiLayerComposite {
+                UIEffect::ColorMatrix(matrix) => passes.push(Self::Color(UILayerComposite {
                     color: matrix.color,
                     alpha: matrix.alpha.clamp(0.0, 1.0),
-                    ..UiLayerComposite::default()
+                    ..UILayerComposite::default()
                 })),
-                UiEffect::Mask { source, mode } => passes.push(Self::Color(UiLayerComposite {
+                UIEffect::Mask { source, mode } => passes.push(Self::Color(UILayerComposite {
                     mask: Some((source.clone(), *mode)),
-                    ..UiLayerComposite::default()
+                    ..UILayerComposite::default()
                 })),
-                UiEffect::Shader(spec) => passes.push(Self::Shader(spec.clone())),
-                UiEffect::Blend(mode) => blend = *mode,
-                UiEffect::Backdrop => {}
+                UIEffect::Shader(spec) => passes.push(Self::Shader(spec.clone())),
+                UIEffect::Blend(mode) => blend = *mode,
+                UIEffect::Backdrop => {}
             }
         }
         let folds =
             |pass: &mut Self| matches!(pass, Self::Color(step) if step.mask.is_none() || !blend.reads_backdrop());
         let mut composite = match passes.pop_if(folds) {
             Some(Self::Color(composite)) => composite,
-            _ => UiLayerComposite::default(),
+            _ => UILayerComposite::default(),
         };
         composite.blend = blend;
         (passes, composite)
@@ -360,15 +360,15 @@ impl UiEffectPass {
 
 /// The two passes of a Gaussian of deviation `sigma`, or none for a blur of
 /// nothing.
-fn blur(passes: &mut Vec<UiEffectPass>, sigma: f32) {
+fn blur(passes: &mut Vec<UIEffectPass>, sigma: f32) {
     if sigma.is_finite() && sigma > 0.0 {
-        for axis in [UiBlurAxis::Across, UiBlurAxis::Down] {
-            passes.push(UiEffectPass::Blur { axis, sigma });
+        for axis in [UIBlurAxis::Across, UIBlurAxis::Down] {
+            passes.push(UIEffectPass::Blur { axis, sigma });
         }
     }
 }
 
-fn scale(factor: f32, offset: f32) -> UiColorTransform {
+fn scale(factor: f32, offset: f32) -> UIColorTransform {
     let mut out = [[0.0; 4]; 3];
     for (channel, row) in out.iter_mut().enumerate() {
         row[channel] = factor;
@@ -377,7 +377,7 @@ fn scale(factor: f32, offset: f32) -> UiColorTransform {
     out
 }
 
-fn saturate(amount: f32) -> UiColorTransform {
+fn saturate(amount: f32) -> UIColorTransform {
     let mut out = [[0.0; 4]; 3];
     for (channel, row) in out.iter_mut().enumerate() {
         for (component, weight) in LUMA.iter().enumerate() {

@@ -46,7 +46,7 @@ Package: `acacia-ui`. Zone: tooling.
 - `src/tests/mod.rs`: the sets validate and bake for wgpu and ash, emit
   MSL and SPIR-V with reflection, and their light records match the
   uploaded layout; package selection picks only the UI sets.
-- `tests/integration/ui_pixels/`: renders `UiDrawList` scenes and whole
+- `tests/integration/ui_pixels/`: renders `UIDrawList` scenes and whole
   mounted documents through `acacia-ui-paint` with the baked library and
   reads pixels back: text, gradients, shadows, clips, images, `Nv12` and
   planar YUV sources, backdrop, blending, custom materials, render textures,

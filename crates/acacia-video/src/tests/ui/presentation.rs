@@ -24,7 +24,7 @@ fn legacy_video_attributes_are_rejected() {
 #[test]
 fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
     use acacia_ui_api::UiObjectFit;
-    use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength};
+    use acacia_ui_paint::{UIBackgroundPositionAxis, UIImageLength};
     let markup = concat!(
         "<style>video { object-fit: cover; object-position: left 0px top 0px; }</style>",
         "<div><video id=\"intro\"/></div>",
@@ -34,7 +34,7 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
 
     let id = VideoSurfaceId::authored(entity, "intro");
     let style = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
         canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
     };
@@ -43,8 +43,8 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
     assert_eq!(
         layout.position,
         [
-            UiBackgroundPositionAxis::Start(UiImageLength::Px(0.0)),
-            UiBackgroundPositionAxis::Start(UiImageLength::Px(0.0)),
+            UIBackgroundPositionAxis::Start(UIImageLength::Px(0.0)),
+            UIBackgroundPositionAxis::Start(UIImageLength::Px(0.0)),
         ]
     );
 
@@ -57,7 +57,7 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
     acacia_ui_mount::ui_extension_system(&mut world);
 
     let style = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
         canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
     };
@@ -88,7 +88,7 @@ fn css_fit_reverts_when_rule_is_removed() {
     );
     acacia_ui_mount::ui_extension_system(&mut world);
     let style = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
         canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
     };
@@ -104,7 +104,7 @@ fn css_fit_reverts_when_rule_is_removed() {
     reload_document(&mut world, entity, "<div><video id=\"intro\"/></div>");
     acacia_ui_mount::ui_extension_system(&mut world);
     let style = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
         canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
     };
@@ -120,8 +120,8 @@ fn css_fit_reverts_when_rule_is_removed() {
 }
 
 /// The package's current content source.
-fn content(world: &World, entity: acacia_core::Entity) -> Option<UiImageSource> {
-    let store = world.resource::<UiDocumentStore>();
+fn content(world: &World, entity: acacia_core::Entity) -> Option<UIImageSource> {
+    let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
     canvas.view().image_source(video_index(canvas)).cloned()
 }
@@ -155,7 +155,7 @@ fn the_poster_shows_until_the_picture_does() {
     );
     assert_eq!(
         content(&world, entity),
-        Some(UiImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
     );
 
     update_until(&mut world, |world| {
@@ -167,7 +167,7 @@ fn the_poster_shows_until_the_picture_does() {
             .is_some_and(|session| session.presented().is_some())
     });
     assert!(
-        content(&world, entity).is_some_and(|value| matches!(value, UiImageSource::Dynamic(_))),
+        content(&world, entity).is_some_and(|value| matches!(value, UIImageSource::Dynamic(_))),
         "the picture replaces the poster rather than drawing over it"
     );
 }
@@ -191,7 +191,7 @@ fn a_failed_source_shows_the_error_still() {
 
     assert_eq!(
         content(&world, entity),
-        Some(UiImageSource::Asset("project://ui/broken.png".to_owned()))
+        Some(UIImageSource::Asset("project://ui/broken.png".to_owned()))
     );
 }
 
@@ -214,7 +214,7 @@ fn a_failure_with_no_still_of_its_own_falls_back_to_the_poster() {
 
     assert_eq!(
         content(&world, entity),
-        Some(UiImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
     );
 }
 
@@ -249,7 +249,7 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
         PlaybackState::Stopped
     );
     assert!(
-        content(&world, entity).is_some_and(|value| matches!(value, UiImageSource::Dynamic(_))),
+        content(&world, entity).is_some_and(|value| matches!(value, UIImageSource::Dynamic(_))),
         "a stop leaves a picture on the surface by default"
     );
 
@@ -261,7 +261,7 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
     acacia_ui_mount::ui_extension_system(&mut world);
     assert_eq!(
         content(&world, entity),
-        Some(UiImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
     );
 
     world
@@ -271,7 +271,7 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
         .set_poster_when_stopped(false);
     acacia_ui_mount::ui_extension_system(&mut world);
     assert!(
-        content(&world, entity).is_some_and(|value| matches!(value, UiImageSource::Dynamic(_))),
+        content(&world, entity).is_some_and(|value| matches!(value, UIImageSource::Dynamic(_))),
         "and the picture comes back when it stops being asked for"
     );
 
@@ -290,7 +290,7 @@ fn an_element_with_no_source_shows_its_poster() {
 
     assert_eq!(
         content(&world, entity),
-        Some(UiImageSource::Asset("project://ui/loading.png".to_owned()))
+        Some(UIImageSource::Asset("project://ui/loading.png".to_owned()))
     );
 }
 
@@ -310,7 +310,7 @@ fn a_poster_path_is_passed_to_the_catalog_without_css_escaping() {
     drop(state);
     assert_eq!(
         content(&world, entity),
-        Some(UiImageSource::Asset("say \"hi\".png".to_owned()))
+        Some(UIImageSource::Asset("say \"hi\".png".to_owned()))
     );
 }
 
@@ -333,7 +333,7 @@ fn the_element_keeps_the_background_its_author_wrote() {
             .is_some_and(|session| session.presented().is_some())
     });
     assert!(
-        content(&world, entity).is_some_and(|value| matches!(value, UiImageSource::Dynamic(_))),
+        content(&world, entity).is_some_and(|value| matches!(value, UIImageSource::Dynamic(_))),
         "the picture is what the element shows while there is one"
     );
 
@@ -355,14 +355,14 @@ fn the_element_keeps_the_background_its_author_wrote() {
 #[test]
 fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
     use acacia_ui_api::UiObjectFit;
-    use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength};
+    use acacia_ui_paint::{UIBackgroundPositionAxis, UIImageLength};
     let (mut world, entity) = world_with_video(
         "<style>video { object-fit: scale-down; object-position: right 12px bottom 8px; }</style><video id=\"clip\"/>"
     );
     acacia_ui_mount::ui_extension_system(&mut world);
     let id = VideoSurfaceId::authored(entity, "clip");
     let style = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let canvas = store.get(entity).unwrap();
         canvas
             .image_style(canvas.element_handle("clip").unwrap())
@@ -372,8 +372,8 @@ fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
     assert_eq!(
         style.position,
         [
-            UiBackgroundPositionAxis::End(UiImageLength::Px(12.0)),
-            UiBackgroundPositionAxis::End(UiImageLength::Px(8.0)),
+            UIBackgroundPositionAxis::End(UIImageLength::Px(12.0)),
+            UIBackgroundPositionAxis::End(UIImageLength::Px(8.0)),
         ]
     );
     let state = world.resource_mut::<VideoState>();
@@ -387,8 +387,8 @@ fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
     assert_eq!(
         layout.position,
         [
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(0.0)),
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(0.0)),
+            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
         ]
     );
 }

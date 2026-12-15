@@ -1,15 +1,15 @@
 use super::frame::StorageInstanceSlot;
-use crate::{UiPathVertex, UiPipelineRes};
+use crate::{UIPathVertex, UIPipelineRes};
 use acacia_gpu::{GpuDevice, GpuError, api};
 
 #[derive(Default)]
-pub struct UiPathGpuBuffer {
+pub struct UIPathGpuBuffer {
     slot: StorageInstanceSlot,
     bound_layout: Option<api::BindGroupLayout>,
     bytes: Vec<u8>,
 }
 
-impl UiPathGpuBuffer {
+impl UIPathGpuBuffer {
     pub(super) fn buffer(&self) -> Option<&api::Buffer> {
         self.slot.buffer.as_ref()
     }
@@ -25,9 +25,9 @@ impl UiPathGpuBuffer {
     pub(super) fn upload(
         &mut self,
         gpu: &GpuDevice,
-        pipeline: &UiPipelineRes,
+        pipeline: &UIPipelineRes,
         view: &api::Buffer,
-        vertices: &[UiPathVertex],
+        vertices: &[UIPathVertex],
     ) -> Result<(), GpuError> {
         if vertices.is_empty() {
             return Ok(());
@@ -35,7 +35,7 @@ impl UiPathGpuBuffer {
         let grow = self.slot.ensure(
             gpu,
             vertices.len(),
-            std::mem::size_of::<UiPathVertex>(),
+            std::mem::size_of::<UIPathVertex>(),
             "ui_path_buffer",
         )?;
         if grow {
@@ -53,12 +53,12 @@ impl UiPathGpuBuffer {
     }
 }
 
-impl super::UiGpuBuffers {
+impl super::UIGpuBuffers {
     pub fn upload_path_vertices(
         &mut self,
         gpu: &GpuDevice,
-        pipeline: &UiPipelineRes,
-        vertices: &[UiPathVertex],
+        pipeline: &UIPipelineRes,
+        vertices: &[UIPathVertex],
     ) -> Result<(), GpuError> {
         let frame = self.frames.current_mut();
         let Some(view) = &frame.view_buffer else {
@@ -70,19 +70,19 @@ impl super::UiGpuBuffers {
     pub fn upload_draw_list_paths(
         &mut self,
         gpu: &GpuDevice,
-        pipeline: &UiPipelineRes,
-        vertices: &[UiPathVertex],
+        pipeline: &UIPipelineRes,
+        vertices: &[UIPathVertex],
         linear_indices: &std::collections::HashSet<usize>,
     ) -> Result<(), GpuError> {
         if linear_indices.is_empty() {
             return self.upload_path_vertices(gpu, pipeline, vertices);
         }
-        let encoded: Vec<UiPathVertex> = vertices
+        let encoded: Vec<UIPathVertex> = vertices
             .iter()
             .enumerate()
             .map(|(index, &vertex)| {
                 if linear_indices.contains(&index) {
-                    UiPathVertex {
+                    UIPathVertex {
                         color: crate::color::linear_to_srgb(vertex.color),
                         ..vertex
                     }

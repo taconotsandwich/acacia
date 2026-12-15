@@ -8,12 +8,12 @@ use acacia_editor::{
 };
 
 fn point(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document
         .collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap();
@@ -193,7 +193,7 @@ fn canvas_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Enti
         .unwrap();
     let view = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .element_handle("inspector-fields")
@@ -290,7 +290,7 @@ fn an_asset_drag_selects_nothing_lights_rows_and_drops_during_play() {
     let viewport = menus::point(&app, entity, "world-input", None);
     carry(&mut app, source, viewport);
     let world = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let input = document.element_handle("world-input").unwrap();
         document.view().classes(document.resolve(input).unwrap()).to_vec()

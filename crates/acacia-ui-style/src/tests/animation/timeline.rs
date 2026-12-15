@@ -5,7 +5,7 @@ use acacia_value::Value;
 use crate::animation::sample;
 use crate::computed::ComputedStyle;
 use crate::longhand_id;
-use crate::property::registry::UiDamage;
+use crate::property::registry::UIDamage;
 
 use super::*;
 
@@ -224,13 +224,13 @@ fn an_animation_with_no_duration_is_over_before_it_is_read() {
 fn what_a_timeline_writes_costs_what_the_property_registry_says() {
     let timeline = animation(dimming());
     let mut style = ComputedStyle::default();
-    let costs: Vec<UiDamage> = timeline
+    let costs: Vec<UIDamage> = timeline
         .segments_at(0.25)
         .map(|(segment, elapsed_secs)| sample(&mut style, &segment, elapsed_secs).damage)
         .collect();
     assert_eq!(
         costs,
-        [UiDamage::NONE],
+        [UIDamage::NONE],
         "a promoted property costs nothing while the compositor carries it"
     );
     assert_eq!(style.opacity, 0.5);

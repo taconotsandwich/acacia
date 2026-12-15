@@ -12,7 +12,7 @@ mod backend;
 pub(super) use backend::Backend;
 
 fn state(app: &App, entity: acacia_core::Entity, id: &str) -> (bool, bool, bool) {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let handle = document.element_handle(id).unwrap();
     let active = document
@@ -86,7 +86,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     let steps = backend.steps.clone();
     let (_temp, mut app, thread, entity) = project(backend);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
             acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
@@ -123,7 +123,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     assert_eq!(state(&app, entity, "world-transport-pause"), (true, true, false));
     assert_eq!(state(&app, entity, "world-transport-step"), (true, false, false));
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let halo = document.element_handle("viewport-play-halo").unwrap();
         assert!(acacia_ui_mount::presentation_visible(document, halo).unwrap());
@@ -136,7 +136,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     assert_eq!(state(&app, entity, "world-transport-pause"), (true, true, true));
     assert_eq!(state(&app, entity, "world-transport-step"), (true, true, false));
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let mode = document.element_handle("status-mode").unwrap();
         assert_eq!(acacia_ui_mount::presentation_text(document, mode).unwrap(), "PAUSED");
@@ -152,7 +152,7 @@ fn transport_pill_floats_over_both_views_and_drives_play_mode() {
     assert_eq!(state(&app, entity, "world-transport-play"), (true, true, false));
     assert!(!state(&app, entity, "world-transport-stop").0);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let halo = document.element_handle("viewport-play-halo").unwrap();
         assert!(!acacia_ui_mount::presentation_visible(document, halo).unwrap());
@@ -171,7 +171,7 @@ fn play_focuses_the_game_view_and_stop_gives_the_keyboard_back() {
     let (_temp, mut app, thread, entity) = project(Backend::default());
     let filter = press_focus::focus_the_filter(&mut app, entity);
     let frame = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().element_handle("game-input").unwrap()
     };
     let game_focused = |thread: &SessionThread| {
@@ -246,7 +246,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
     assert!(message.contains("the step broke"), "{message}");
     let debugger = activity::rows(&app, entity, "debugger");
     assert_eq!(debugger.len(), 3, "the Debugger lists the play error");
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let toasts = acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
         acacia_ui_api::UiCollectionId::from_name("notifications"),

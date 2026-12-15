@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_node::{NodeComponentRegistry, NodeFile};
 use acacia_ui_api::audio_cue::{UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 
 use super::collect;
 
@@ -16,7 +16,7 @@ impl UiAudioCuePort for SilentPort {
 
 fn ui_app() -> App {
     let mut app = App::new();
-    crate::UiPlugin.build(&mut app);
+    crate::UIPlugin.build(&mut app);
     app
 }
 
@@ -38,7 +38,7 @@ fn references(app: &App, markup: &str) -> Vec<String> {
     let document = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<CompiledUiDocument>(id, &acacia_ui_mount::test_support::compiled_bytes(markup));
+        .load_from_bytes::<CompiledUIDocument>(id, &acacia_ui_mount::test_support::compiled_bytes(markup));
     assert!(document.get().is_some());
     let mut references = collect(&app.world, &empty_scene(), &NodeComponentRegistry::new(), &[id]);
     references.sort();

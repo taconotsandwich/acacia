@@ -3,7 +3,7 @@
 
 use acacia_editor_protocol::startup::unix_now_ms;
 use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationCommands};
 
 use crate::state::LauncherState;
 
@@ -21,7 +21,7 @@ pub struct View {
     flags: Vec<(&'static str, bool)>,
     numbers: Vec<(&'static str, f64)>,
     keys: Vec<(&'static str, &'static str)>,
-    collections: Vec<(&'static str, Vec<UiCollectionRow>)>,
+    collections: Vec<(&'static str, Vec<UICollectionRow>)>,
 }
 
 impl View {
@@ -55,7 +55,7 @@ impl View {
         self.keys.push((name, key));
     }
 
-    fn rows(&mut self, name: &'static str, rows: Vec<UiCollectionRow>) {
+    fn rows(&mut self, name: &'static str, rows: Vec<UICollectionRow>) {
         self.collections.push((name, rows));
     }
 
@@ -63,7 +63,7 @@ impl View {
         self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         for (name, text) in self.text {
             let value = commands.text_value(&text);

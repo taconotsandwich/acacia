@@ -2,7 +2,7 @@
 
 #import "ui_common.wgsl"
 
-struct UiShadowInstance {
+struct UIShadowInstance {
     position: vec2<f32>,
     size: vec2<f32>,
     color: vec4<f32>,
@@ -17,7 +17,7 @@ struct UiShadowInstance {
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
-@group(0) @binding(1) var<storage, read> instances: array<UiShadowInstance>;
+@group(0) @binding(1) var<storage, read> instances: array<UIShadowInstance>;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,

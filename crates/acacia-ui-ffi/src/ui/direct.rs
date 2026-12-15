@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
 use acacia_ffi_abi::HandleTable;
-use acacia_ui_script::{UiPresentationProxy, UiProxyError};
+use acacia_ui_script::{UIPresentationProxy, UIProxyError};
 
 use super::*;
 
@@ -92,9 +92,9 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
             return StatusCode::InvalidArgument;
         }
         let answer = with_world(|world| {
-            acacia_ui_script::execute_presentation_message(world, input).map_err(UiProxyError::Decode)
+            acacia_ui_script::execute_presentation_message(world, input).map_err(UIProxyError::Decode)
         })
-        .or_else(|| UiPresentationProxy::bound().map(|proxy| proxy.execute(input)));
+        .or_else(|| UIPresentationProxy::bound().map(|proxy| proxy.execute(input)));
         match answer {
             Some(Ok(message)) => {
                 if message.is_empty() {
@@ -112,11 +112,11 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
                 out_message.write(ptr);
                 StatusCode::Ok
             }
-            Some(Err(error @ UiProxyError::Decode(_))) => {
+            Some(Err(error @ UIProxyError::Decode(_))) => {
                 set_last_error(&error.to_string());
                 StatusCode::InvalidArgument
             }
-            Some(Err(error @ UiProxyError::NeedsWorld(_))) => {
+            Some(Err(error @ UIProxyError::NeedsWorld(_))) => {
                 set_last_error(&error.to_string());
                 StatusCode::Unsupported
             }

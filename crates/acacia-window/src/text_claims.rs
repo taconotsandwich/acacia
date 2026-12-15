@@ -16,7 +16,7 @@ use crate::{WindowCommands, WindowId, WindowState, Windows};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextInputOwner {
     /// The UI, while a text field in the window has focus.
-    Ui,
+    UI,
     /// The game, while a script holds a text input session.
     Game,
 }
@@ -65,7 +65,7 @@ impl TextInputClaims {
     pub fn get(&self, window: WindowId, owner: TextInputOwner) -> Option<TextInputClaim> {
         let claims = self.windows.get(&window)?;
         match owner {
-            TextInputOwner::Ui => claims.ui,
+            TextInputOwner::UI => claims.ui,
             TextInputOwner::Game => claims.game,
         }
     }
@@ -96,7 +96,7 @@ impl TextInputClaims {
     fn set(&mut self, window: WindowId, owner: TextInputOwner, claim: Option<TextInputClaim>) {
         let claims = self.windows.entry(window).or_default();
         match owner {
-            TextInputOwner::Ui => claims.ui = claim,
+            TextInputOwner::UI => claims.ui = claim,
             TextInputOwner::Game => claims.game = claim,
         }
         if claims.ui.is_none() && claims.game.is_none() {

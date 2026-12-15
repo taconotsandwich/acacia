@@ -2,8 +2,8 @@
 //!
 //! `<acacia-vfx camera="...">` binds a mounted UI element to the
 //! [`RenderTexture`](acacia_gpu::RenderTexture) target of the named camera via
-//! UI's [`UiDynamicImageSources`](acacia_ui_paint::UiDynamicImageSources) and
-//! [`UiElementImages`](acacia_ui_mount::UiElementImages) pipeline. CSS
+//! UI's [`UIDynamicImageSources`](acacia_ui_paint::UIDynamicImageSources) and
+//! [`UIElementImages`](acacia_ui_mount::UIElementImages) pipeline. CSS
 //! `object-fit` and `object-position` apply automatically like any dynamic image.
 
 use std::collections::HashMap;
@@ -13,25 +13,25 @@ use acacia_core::Entity;
 use acacia_ecs::{Name, Resource, World};
 use acacia_render::collect_camera_target_textures;
 use acacia_ui_mount::{
-    UiElementImage, UiExtensionElement, UiExtensionFrame, UiMountedExtension, UiMountedExtensions, UiPackageDescriptor,
-    UiPackageRegistry,
+    UIElementImage, UIExtensionElement, UIExtensionFrame, UIMountedExtension, UIMountedExtensions, UIPackageDescriptor,
+    UIPackageRegistry,
 };
 
 use crate::authoring::{VFX_ATTRIBUTES, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment};
 
 #[derive(Default)]
-struct VfxUiScratch {
+struct VfxUIScratch {
     targets: HashMap<Entity, u64>,
     camera_name: String,
     warned_refusals: HashMap<(Entity, u64, u32), u64>,
 }
 
-impl Resource for VfxUiScratch {}
+impl Resource for VfxUIScratch {}
 
 /// Mounted UI extension driving `<acacia-vfx>` elements.
-pub struct VfxUiExtension;
+pub struct VfxUIExtension;
 
-impl UiMountedExtension for VfxUiExtension {
+impl UIMountedExtension for VfxUIExtension {
     fn key(&self) -> &'static str {
         VFX_RUNTIME_EXTENSION
     }
@@ -44,24 +44,24 @@ impl UiMountedExtension for VfxUiExtension {
         VFX_ATTRIBUTES
     }
 
-    fn on_unmount(&self, frame: &mut UiExtensionFrame<'_>, element: UiExtensionElement) {
+    fn on_unmount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         let _ = frame.set_element_image(element, None);
-        if let Some(scratch) = frame.world.get_resource_mut::<VfxUiScratch>() {
+        if let Some(scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
             scratch
                 .warned_refusals
                 .remove(&(element.canvas, element.element.slot, element.element.generation));
         }
     }
 
-    fn update(&self, frame: &mut UiExtensionFrame<'_>) {
+    fn update(&self, frame: &mut UIExtensionFrame<'_>) {
         if frame.elements.is_empty() {
-            if let Some(scratch) = frame.world.get_resource_mut::<VfxUiScratch>() {
+            if let Some(scratch) = frame.world.get_resource_mut::<VfxUIScratch>() {
                 scratch.targets.clear();
                 scratch.warned_refusals.clear();
             }
             return;
         }
-        let mut scratch = frame.world.remove_resource::<VfxUiScratch>().unwrap_or_default();
+        let mut scratch = frame.world.remove_resource::<VfxUIScratch>().unwrap_or_default();
         collect_camera_target_textures(frame.world, &mut scratch.targets);
 
         for index in 0..frame.elements.len() {
@@ -82,7 +82,7 @@ impl UiMountedExtension for VfxUiExtension {
                 None
             };
             let key = (element.canvas, element.element.slot, element.element.generation);
-            match frame.set_element_image(element, target_bits.map(UiElementImage::RenderTexture)) {
+            match frame.set_element_image(element, target_bits.map(UIElementImage::RenderTexture)) {
                 Ok(()) => {
                     scratch.warned_refusals.remove(&key);
                 }
@@ -138,21 +138,21 @@ fn resolve_camera_target(world: &World, targets: &HashMap<Entity, u64>, camera: 
 }
 
 pub(crate) fn register_vfx_ui(app: &mut App) {
-    if app.world.get_resource::<UiPackageRegistry>().is_none() {
-        app.add_resource(UiPackageRegistry::new());
+    if app.world.get_resource::<UIPackageRegistry>().is_none() {
+        app.add_resource(UIPackageRegistry::new());
     }
     app.world
-        .get_resource_mut::<UiPackageRegistry>()
-        .expect("UiPackageRegistry just inserted when absent")
-        .register(UiPackageDescriptor::from_fragment(&vfx_authoring_fragment()));
+        .get_resource_mut::<UIPackageRegistry>()
+        .expect("UIPackageRegistry just inserted when absent")
+        .register(UIPackageDescriptor::from_fragment(&vfx_authoring_fragment()));
 
-    if app.world.get_resource::<UiMountedExtensions>().is_none() {
-        app.add_resource(UiMountedExtensions::new());
+    if app.world.get_resource::<UIMountedExtensions>().is_none() {
+        app.add_resource(UIMountedExtensions::new());
     }
     app.world
-        .get_resource_mut::<UiMountedExtensions>()
-        .expect("UiMountedExtensions just inserted when absent")
-        .register(Box::new(VfxUiExtension));
+        .get_resource_mut::<UIMountedExtensions>()
+        .expect("UIMountedExtensions just inserted when absent")
+        .register(Box::new(VfxUIExtension));
 }
 
 #[cfg(test)]

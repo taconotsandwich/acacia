@@ -4,14 +4,14 @@
 
 /// A field holding "aéb", a read-only one, a number field, and an element
 /// that is not a field.
-fn selection_state() -> MountedUiInstance {
+fn selection_state() -> MountedUIInstance {
     mounted(
         r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="number" value="12"></input><div id="plain">aéb</div></body></html>"#,
     )
 }
 
 /// The text-selection changes waiting to be published, as their fields.
-fn pending_selection_fields(state: &MountedUiInstance) -> Vec<u32> {
+fn pending_selection_fields(state: &MountedUIInstance) -> Vec<u32> {
     state
         .pending_text_selections
         .iter()
@@ -101,7 +101,7 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
     assert_eq!(
         try_presentation_replace_selection(
             &mut state,
-            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             canvas,
             field,
             "ee",

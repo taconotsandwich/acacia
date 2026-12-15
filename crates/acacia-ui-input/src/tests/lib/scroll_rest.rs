@@ -4,7 +4,7 @@
 //! that it came to rest, when nothing moves or holds it any more.
 
 use super::*;
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::test_support::systems::scroll_rest::tall;
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 

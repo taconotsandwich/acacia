@@ -1,11 +1,11 @@
 use acacia_ui_api::UiPropertyId;
 use acacia_ui_api::motion::UiAnimTarget;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
-use acacia_ui_style::{UiDamage, descriptor};
+use acacia_ui_style::{UIDamage, descriptor};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
-pub(super) fn apply_property_damage(state: &mut MountedUiInstance, node_idx: u32, damage: UiDamage) {
+pub(super) fn apply_property_damage(state: &mut MountedUIInstance, node_idx: u32, damage: UIDamage) {
     let flags = DirtyFlags::from(damage);
     if flags.is_empty() {
         return;
@@ -31,7 +31,7 @@ pub(super) fn apply_property_damage(state: &mut MountedUiInstance, node_idx: u32
     }
 }
 
-pub(super) fn is_author_important(state: &MountedUiInstance, node_idx: u32, target: &UiAnimTarget) -> bool {
+pub(super) fn is_author_important(state: &MountedUIInstance, node_idx: u32, target: &UiAnimTarget) -> bool {
     let media = state.last_style_environment.unwrap_or_default();
     let view = state.view();
     let containers = crate::containers::Containers::stored(view);
@@ -49,7 +49,7 @@ pub(super) fn is_author_important(state: &MountedUiInstance, node_idx: u32, targ
     )
 }
 
-pub(super) fn restore_cascaded_longhand(state: &mut MountedUiInstance, node_idx: u32, property: UiPropertyId) {
+pub(super) fn restore_cascaded_longhand(state: &mut MountedUIInstance, node_idx: u32, property: UiPropertyId) {
     let Some(row) = descriptor(property) else {
         return;
     };

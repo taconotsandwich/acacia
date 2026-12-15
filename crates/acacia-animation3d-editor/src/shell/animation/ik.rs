@@ -10,7 +10,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::presentation::{flag, text};
@@ -51,7 +51,7 @@ pub(super) fn publish(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
-    collections: &mut UiCollectionRows,
+    collections: &mut UICollectionRows,
 ) {
     let view = snapshot.extensions.get::<IkPanelView>();
     flag(commands, document, "ik-can-open", can_open(snapshot));
@@ -76,13 +76,13 @@ pub(super) fn publish(
         view.issues
             .iter()
             .enumerate()
-            .map(|(index, issue)| UiCollectionRow::new(index.to_string()).text("message", issue.message.clone()))
+            .map(|(index, issue)| UICollectionRow::new(index.to_string()).text("message", issue.message.clone()))
             .collect()
     });
     collections.publish(commands, document, "ik-issues", issues);
 }
 
-fn item(view: &IkPanelView, row: &IkRow) -> UiCollectionRow {
+fn item(view: &IkPanelView, row: &IkRow) -> UICollectionRow {
     let value = match row.kind {
         IkRowKind::Bone => bone_label(view, &row.value),
         IkRowKind::Variable { .. } => variable_label(view, &row.value),
@@ -96,7 +96,7 @@ fn item(view: &IkPanelView, row: &IkRow) -> UiCollectionRow {
         IkRowKind::Bone | IkRowKind::Variable { .. } | IkRowKind::Choice(_)
     );
     let is_text = matches!(row.kind, IkRowKind::Number | IkRowKind::Integer | IkRowKind::Vector);
-    UiCollectionRow::new(row.path.clone())
+    UICollectionRow::new(row.path.clone())
         .text("label", row.label.clone())
         .text("value", value)
         .text("class", if row.depth > 0 && !heading { "ik-nested" } else { "" })

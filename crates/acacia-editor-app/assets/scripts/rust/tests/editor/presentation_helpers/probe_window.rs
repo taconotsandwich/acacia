@@ -1,5 +1,5 @@
 use acacia_editor_rs::{
-    EditorGui, EditorWindow, UiPresentation, editor_window,
+    EditorGui, EditorWindow, UIPresentation, editor_window,
     ui::{
         UiEventId, UiEventPhase,
         presentation::{UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord},
@@ -17,7 +17,7 @@ fn row(key: impl Into<UiCollectionKey>, value: &str) -> UiCollectionRecord {
 }
 
 fn element(
-    ui: &UiPresentation,
+    ui: &UIPresentation,
     id: &str,
 ) -> Result<acacia_editor_rs::ui::UiElementId, Box<dyn std::error::Error + Send + Sync>> {
     Ok(ui.find_element(id)?.ok_or_else(|| format!("Missing {id}"))?)

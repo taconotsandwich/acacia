@@ -5,7 +5,7 @@
 /// pixels, including round caps and joins, without a raster image.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiPathVertex {
+pub struct UIPathVertex {
     pub position: [f32; 2],
     pub center: [f32; 2],
     pub color: [f32; 4],

@@ -1,6 +1,6 @@
 use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind, NotificationQueue};
 use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 #[derive(Clone, Default)]
 pub struct Notifications {
@@ -79,7 +79,7 @@ impl Notifications {
         &self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
     ) {
         crate::presentation::flag(commands, document, "has-unread-notifications", self.unread > 0);
         crate::presentation::text(
@@ -96,7 +96,7 @@ impl Notifications {
                 .entries()
                 .iter()
                 .map(|entry| {
-                    UiCollectionRow::new(entry.id.to_string())
+                    UICollectionRow::new(entry.id.to_string())
                         .text("message", &entry.text)
                         .text("severity", entry.kind.as_str())
                 })

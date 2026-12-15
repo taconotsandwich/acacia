@@ -2,7 +2,7 @@ use acacia_ui_core::compiled::*;
 use acacia_ui_core::{DomNodeKind, DomTree};
 use acacia_ui_style::Stylesheet;
 
-pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
+pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUIDocument {
     let mut strings = CompiledStringsBuilder::new();
     let source = strings.intern("tests/fixture.html");
     let nodes = dom
@@ -90,7 +90,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
             })
         })
         .collect();
-    CompiledUiDocument::new(CompiledUiDocumentParts {
+    CompiledUIDocument::new(CompiledUIDocumentParts {
         strings: strings.finish(),
         nodes,
         root: CompiledNodeId::new(dom.root),
@@ -125,6 +125,6 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
     .expect("fixture tables validate")
 }
 
-pub fn dom(document: &CompiledUiDocument) -> DomTree {
+pub fn dom(document: &CompiledUIDocument) -> DomTree {
     crate::mounted::compiled::MountSeed::from_compiled(document).dom
 }

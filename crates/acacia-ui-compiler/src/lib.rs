@@ -3,7 +3,7 @@
 //! Exactly one HTML parse exists in the engine and it lives here. The compiler
 //! reads a document's source, checks it against the authoring manifest the
 //! build assembled, and produces the immutable
-//! [`CompiledUiDocument`](acacia_ui_core::compiled::CompiledUiDocument) a
+//! [`CompiledUIDocument`](acacia_ui_core::compiled::CompiledUIDocument) a
 //! runtime mounts. Nothing it produces needs parsing again.
 //!
 //! This crate is build-time: the importer and the editor depend on it, the
@@ -29,22 +29,22 @@ pub mod source;
 // reason: compiling returns one, and a caller that depends on the compiler
 // alone could not otherwise name what it was handed.
 pub use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingSurface, CompiledUiDocument, binding_attribute, binding_attributes,
+    CompiledBindingKind, CompiledBindingSurface, CompiledUIDocument, binding_attribute, binding_attributes,
     bound_property,
 };
-pub use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
+pub use acacia_ui_core::{UIAuthoredElementRole, authored_element_is_void, authored_element_role};
 #[cfg(any(feature = "authoring", test))]
 pub use compile::{compile_ui_document, compile_ui_source, is_authoring_identity};
 #[cfg(any(feature = "authoring", test))]
 pub use descriptor::{
-    UiAttributeDescription, UiAttributeRole, UiBindingDescription, UiBindingTargetDescription, UiComponentDescription,
-    UiComponentParamDescription, UiComponentSlotDescription, UiDocumentDescription, UiElementDescription,
-    UiPackageDescription, describe_ui_document, describe_ui_source,
+    UIAttributeDescription, UIAttributeRole, UIBindingDescription, UIBindingTargetDescription, UIComponentDescription,
+    UIComponentParamDescription, UIComponentSlotDescription, UIDocumentDescription, UIElementDescription,
+    UIPackageDescription, describe_ui_document, describe_ui_source,
 };
-pub use diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
+pub use diagnostic::{UICompileError, UICompileErrorKind, UICompileErrors};
 pub use manifest::{AUTHORING_MANIFEST_PATH, assemble_authoring_manifest};
 pub use source::{
-    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind, UiSourceRange,
+    LOCAL_ID_ATTRIBUTE, UISourceDocument, UISourceElement, UISourceNode, UISourceNodeKind, UISourceRange,
     parse_ui_source,
 };
 

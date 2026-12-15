@@ -11,10 +11,10 @@ impl DocumentBuilder<'_> {
     /// a `selectedcontent` in it mirroring the selected option.
     pub(super) fn compile_select(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
         select: CompiledNodeId,
-        range: UiSourceRange,
+        range: UISourceRange,
         attributes: &mut CompiledAttributes,
     ) -> Vec<CompiledNodeId> {
         let value = |name: &str| {
@@ -80,7 +80,7 @@ impl DocumentBuilder<'_> {
                 Some("optgroup") => self.validate_optgroup_children(child, range, &mut keys),
                 _ => self.error(
                     range,
-                    UiCompileErrorKind::InvalidSelectOptions {
+                    UICompileErrorKind::InvalidSelectOptions {
                         reason: "children must be options or optgroups".to_owned(),
                     },
                 ),
@@ -99,7 +99,7 @@ impl DocumentBuilder<'_> {
     pub(crate) fn validate_optgroup_children(
         &mut self,
         optgroup: CompiledNodeId,
-        range: UiSourceRange,
+        range: UISourceRange,
         keys: &mut Vec<String>,
     ) {
         let children = match &self.nodes[optgroup.value() as usize].kind {
@@ -116,7 +116,7 @@ impl DocumentBuilder<'_> {
             } else {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidSelectOptions {
+                    UICompileErrorKind::InvalidSelectOptions {
                         reason: "optgroup children must be options".to_owned(),
                     },
                 );
@@ -124,7 +124,7 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    fn register_static_option(&mut self, child: CompiledNodeId, range: UiSourceRange, keys: &mut Vec<String>) {
+    fn register_static_option(&mut self, child: CompiledNodeId, range: UISourceRange, keys: &mut Vec<String>) {
         let CompiledNodeKind::Element(option) = &self.nodes[child.value() as usize].kind else {
             return;
         };
@@ -152,7 +152,7 @@ impl DocumentBuilder<'_> {
         if keys.contains(&key) {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidSelectOptions {
+                UICompileErrorKind::InvalidSelectOptions {
                     reason: format!("duplicate option key '{key}'"),
                 },
             );

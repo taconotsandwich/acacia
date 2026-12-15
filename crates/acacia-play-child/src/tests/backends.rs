@@ -12,7 +12,7 @@ use std::path::Path;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog, PlayModeBackend,
-    PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
     ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
@@ -81,8 +81,8 @@ impl PlayModeBackend for RecordingBackend {
         Ok(minimal_world())
     }
 
-    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
-        Ok(vec![PlayUiCanvasSnapshot {
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
+        Ok(vec![PlayUICanvasSnapshot {
             node_id: minimal_node().id,
             presentation: vec![0, 1, 127, 255],
         }])

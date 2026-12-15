@@ -54,7 +54,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     let document = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &markup);
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(document_id, &markup);
     app.world
         .get_component_mut::<acacia_ui_mount::UiCanvas>(entity)
         .unwrap()
@@ -64,7 +64,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
 
     let camera_ui = app
         .world
-        .get_resource::<acacia_ui_paint::UiScreenCameraDrawList>()
+        .get_resource::<acacia_ui_paint::UIScreenCameraDrawList>()
         .unwrap();
     assert_eq!(camera_ui.entries.len(), 1);
     assert!(
@@ -76,7 +76,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
         "camera-space UI must preserve DepthTest=false for 2D HUDs"
     );
 
-    let draw_list = app.world.get_resource::<acacia_ui_paint::UiDrawList>().unwrap();
+    let draw_list = app.world.get_resource::<acacia_ui_paint::UIDrawList>().unwrap();
     assert!(
         !draw_list.rect_instances.is_empty(),
         "styled screen-camera UI must generate visible rect geometry"

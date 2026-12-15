@@ -1,4 +1,4 @@
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
+use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::collections::BTreeSet;
 
 use acacia_editor::dock::controller::{DockTab, DockWindow};
@@ -233,7 +233,7 @@ impl DockView {
         playing: bool,
         windows: &[acacia_editor_host::managed_editor::presentation::RegisteredWindowView],
         elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let remounted = self.document != Some((document, generation));
         if remounted {
@@ -277,7 +277,7 @@ impl DockView {
             .map(|(index, leaf)| {
                 let leaf_focused = floating || active_focus == Some(leaf.selected_panel.as_str());
                 row_rect(
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("class", if floating { "floating" } else { "" })
                         .text("focus-accent", accent_class)
                         .flag("focused", leaf_focused)
@@ -293,7 +293,7 @@ impl DockView {
                 for (index, tab) in leaf.tabs.iter().enumerate() {
                     focus_keys.insert(format!("tab:{}", tab.panel_id));
                     tabs.push(row_rect(
-                        UiCollectionRow::new(&tab.panel_id)
+                        UICollectionRow::new(&tab.panel_id)
                             .text("title", &tab.title)
                             .text("tooltip", tab_tooltip(&frame.owner, tab))
                             .text("class", "floating")
@@ -336,7 +336,7 @@ impl DockView {
                 let class = if tab.active { "active" } else { "" };
                 focus_keys.insert(format!("tab:{}", tab.panel_id));
                 tabs.push(row_rect(
-                    UiCollectionRow::new(&tab.panel_id)
+                    UICollectionRow::new(&tab.panel_id)
                         .text("title", if compact { &tab.short_title } else { &tab.title })
                         .text("tooltip", tab_tooltip(&frame.owner, tab))
                         .text("class", class)
@@ -376,7 +376,7 @@ impl DockView {
                     [rect.x, rect.y - (hit - rect.height) / 2.0, rect.width, hit]
                 };
                 row_rect(
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("class", if splitter.vertical { "vertical" } else { "horizontal" }),
                     bounds,
                 )
@@ -398,7 +398,7 @@ impl DockView {
                     .find(|window| &window.id == id)
                     .and_then(|window| window.error.as_deref());
                 row_rect(
-                    UiCollectionRow::new(id)
+                    UICollectionRow::new(id)
                         .text("id", id)
                         .text("error", error.unwrap_or_default())
                         .flag("failed", error.is_some()),
@@ -504,7 +504,7 @@ fn snap_rect([x, y, w, h]: [f32; 4]) -> [f32; 4] {
     [left, top, (x + w).round() - left, (y + h).round() - top]
 }
 
-fn row_rect(row: UiCollectionRow, rect: [f32; 4]) -> UiCollectionRow {
+fn row_rect(row: UICollectionRow, rect: [f32; 4]) -> UICollectionRow {
     let [x, y, w, h] = snap_rect(rect);
     row.number("rect-x", f64::from(x))
         .number("rect-y", f64::from(y))

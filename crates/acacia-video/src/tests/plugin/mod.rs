@@ -146,12 +146,12 @@ fn plugin_registers_the_video_ui_extension() {
 
     let extensions = app
         .world
-        .get_resource::<acacia_ui_mount::UiMountedExtensions>()
+        .get_resource::<acacia_ui_mount::UIMountedExtensions>()
         .expect("the plugin registers the mounted extension resource");
     assert!(extensions.contains(crate::authoring::VIDEO_RUNTIME_EXTENSION));
     assert!(
         app.world
-            .resource::<acacia_ui_mount::UiMountedExtensions>()
+            .resource::<acacia_ui_mount::UIMountedExtensions>()
             .contains(crate::VIDEO_RUNTIME_EXTENSION)
     );
 }
@@ -165,7 +165,7 @@ fn plugin_registers_the_video_ui_frame_pump() {
 
     let pumps = app
         .world
-        .get_resource::<acacia_ui_paint::UiDynamicFramePumps>()
+        .get_resource::<acacia_ui_paint::UIDynamicFramePumps>()
         .expect("the plugin registers the frame-pump resource");
     // Registered once, however many times the plugin is installed: frames are
     // offered to paint exactly one time per frame.

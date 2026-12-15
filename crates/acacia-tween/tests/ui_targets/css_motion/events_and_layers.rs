@@ -3,7 +3,7 @@ use acacia_value::Value;
 
 #[test]
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #box { width: 10px; height: 10px; opacity: 1; transition: opacity 1s linear 0.5s; }
         #box.dim { opacity: 0; }
@@ -90,7 +90,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     let ui_clock = ClockId::new("ui").unwrap();
     let mut app = App::new();
     app.add_plugins(acacia_app::DefaultPlugins);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     app.add_plugin(TweenPlugin::default());
 
     let doc_bytes = acacia_ui_mount::test_support::compiled_bytes(
@@ -105,9 +105,9 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     let (screen_doc, world_doc, custom_doc) = {
         let server = app.world.resource::<acacia_loader::AssetServer>();
         (
-            server.load_from_bytes::<CompiledUiDocument>(screen_doc_id, &doc_bytes),
-            server.load_from_bytes::<CompiledUiDocument>(world_doc_id, &doc_bytes),
-            server.load_from_bytes::<CompiledUiDocument>(custom_doc_id, &doc_bytes),
+            server.load_from_bytes::<CompiledUIDocument>(screen_doc_id, &doc_bytes),
+            server.load_from_bytes::<CompiledUIDocument>(world_doc_id, &doc_bytes),
+            server.load_from_bytes::<CompiledUIDocument>(custom_doc_id, &doc_bytes),
         )
     };
 
@@ -161,7 +161,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     app.update();
 
     let opacity_of = |entity| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let node = state.element_handle("box").unwrap();
         state.style(state.resolve(node).unwrap()).opacity
@@ -173,13 +173,13 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
 
 #[test]
 fn on_demand_frame_demand_tracks_running_ui_tracks_and_stops_when_settled() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #anim { opacity: 1; animation: fade 1s linear 0.5s; }
         </style></head><body><div id="anim"></div></body></html>"#,
     );
-    let ask = |h: &mut UiAppHarness, dt: f32| {
+    let ask = |h: &mut UIAppHarness, dt: f32| {
         let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
         demand.take_work();
         h.world_mut().insert_resource(demand.clone());
@@ -202,7 +202,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
         ..Default::default()
     });
     app.add_plugin(acacia_input::InputPlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     app.add_plugin(TweenPlugin::default());
 
     let doc = acacia_ui_mount::test_support::compile(
@@ -215,7 +215,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
         Arc::new(doc),
         None,
-        acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
+        acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -255,7 +255,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
             clock: None,
         },
     );
-    app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+    app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
     app.update();
 
     let send_pointer = |app: &mut App, pressed: bool| {
@@ -268,7 +268,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     send_pointer(&mut app, false);
 
     let bg = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let node = state.dom().query_selector("#t").unwrap();
         assert!(state.is_checked(node));
@@ -285,7 +285,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     app.update();
 
     let halfway = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let node = state.dom().query_selector("#t").unwrap();
         state.style(node).background_color
@@ -298,7 +298,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
 
 #[test]
 fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_update() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #tr { opacity: 1; transition: opacity 1s linear 0.5s; }
         #tr.dim { opacity: 0; }
@@ -393,7 +393,7 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
 
 #[test]
 fn css_material_transitions_and_keyframes_restore() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #box { width: 10px; height: 10px; -acacia-material-mix: 1; transition: -acacia-material-mix 1s linear; }
         #box.off { -acacia-material-mix: 0; }
@@ -402,10 +402,10 @@ fn css_material_transitions_and_keyframes_restore() {
         </style></head><body><div id="box"></div><div id="absent"></div></body></html>"#,
     );
 
-    let read_mix = |h: &UiAppHarness, selector: &str| {
+    let read_mix = |h: &UIAppHarness, selector: &str| {
         let node = h.node(selector);
         h.world()
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(h.canvas)
             .unwrap()
             .style(node)
@@ -452,7 +452,7 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
         }
     }
 
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #box {
             width: 10px;

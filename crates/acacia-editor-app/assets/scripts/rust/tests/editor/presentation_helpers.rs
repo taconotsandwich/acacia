@@ -6,7 +6,7 @@ use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_win
 use super::*;
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
 use acacia_ui_mount::{
-    UiBindingValue, UiSelectionKey, presentation_binding, presentation_checked, presentation_collection,
+    UIBindingValue, UISelectionKey, presentation_binding, presentation_checked, presentation_collection,
     presentation_enabled, presentation_number, presentation_state, presentation_text, presentation_visible,
 };
 
@@ -29,7 +29,7 @@ fn rust_window_presentation_helpers_change_the_mounted_document() {
     presentation_helpers(Backend::Rust);
 }
 
-fn rows(editor: &WindowEditor) -> Vec<(UiSelectionKey, String)> {
+fn rows(editor: &WindowEditor) -> Vec<(UISelectionKey, String)> {
     let label = UiCollectionFieldId::from_name("label");
     editor
         .read(|document| presentation_collection(document, UiCollectionId::from_name("rows")))
@@ -46,12 +46,12 @@ fn rows(editor: &WindowEditor) -> Vec<(UiSelectionKey, String)> {
         .collect()
 }
 
-fn integer(key: i64, label: &str) -> (UiSelectionKey, String) {
-    (UiSelectionKey::Integer(key), label.into())
+fn integer(key: i64, label: &str) -> (UISelectionKey, String) {
+    (UISelectionKey::Integer(key), label.into())
 }
 
-fn text(key: &str, label: &str) -> (UiSelectionKey, String) {
-    (UiSelectionKey::Text(key.into()), label.into())
+fn text(key: &str, label: &str) -> (UISelectionKey, String) {
+    (UISelectionKey::Text(key.into()), label.into())
 }
 
 fn presentation_helpers(backend: Backend) {
@@ -98,7 +98,7 @@ fn presentation_helpers(backend: Backend) {
     );
     assert_eq!(
         editor.read(|document| presentation_binding(document, UiBindingId::from_name("caption"))),
-        Ok(Some(UiBindingValue::text("managed title".into())))
+        Ok(Some(UIBindingValue::text("managed title".into())))
     );
     assert_eq!(
         editor.read(|document| presentation_text(document, detail)).as_deref(),

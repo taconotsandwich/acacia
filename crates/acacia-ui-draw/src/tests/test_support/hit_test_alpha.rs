@@ -22,7 +22,7 @@ pub(crate) fn masked_canvas(doc: &str) -> (World, acacia_core::Entity) {
     let (mut world, entity) = input_canvas(doc, 100, 100);
     ui_paint_system(&mut world);
     world
-        .resource_mut::<acacia_ui_paint::UiImageCoverage>()
+        .resource_mut::<acacia_ui_paint::UIImageCoverage>()
         .record_rgba8("strip.png", 4, 1, &fading_strip_rgba8());
     ui_paint_system(&mut world);
     (world, entity)

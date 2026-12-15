@@ -11,7 +11,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
 };
 
 use crate::{
@@ -366,7 +366,7 @@ pub(super) fn publish(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
-    collections: &mut UiCollectionRows,
+    collections: &mut UICollectionRows,
     icons: &mut IconImages,
     elements: &Elements,
 ) {
@@ -379,7 +379,7 @@ pub(super) fn publish(
         let rows = picker
             .combo_options()
             .into_iter()
-            .map(|(value, label)| UiCollectionRow::new(value).text("label", label))
+            .map(|(value, label)| UICollectionRow::new(value).text("label", label))
             .collect();
         collections.publish(commands, document, "field-enum-options", rows);
         return;
@@ -419,7 +419,7 @@ pub(super) fn publish(
     let rows = options
         .iter()
         .map(|option| {
-            UiCollectionRow::new(&option.key)
+            UICollectionRow::new(&option.key)
                 .text("name", &option.label)
                 .text("kind", &option.kind)
                 .text("path", &option.path)

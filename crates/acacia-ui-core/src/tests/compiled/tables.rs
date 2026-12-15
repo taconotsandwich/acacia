@@ -17,7 +17,7 @@ const COUNT_TD: CompiledNodeId = CompiledNodeId::new(10);
 /// The fixture with a two-column table beside the label: a header row of two
 /// `th`, and a row template of two `td` that read the record's `title` and
 /// `count`.
-fn table_parts() -> CompiledUiDocumentParts {
+fn table_parts() -> CompiledUIDocumentParts {
     let (mut parts, named) = document_parts(&["table", "thead", "tr", "th", "td", "rows", "title", "count"]);
     let (table, thead, tr, th, td) = (named[0], named[1], named[2], named[3], named[4]);
     let (rows, title, count) = (named[5], named[6], named[7]);
@@ -79,11 +79,11 @@ fn table_parts() -> CompiledUiDocumentParts {
     parts
 }
 
-fn invalid_table() -> CompiledUiDocumentError {
-    CompiledUiDocumentError::InvalidTable { node: TABLE.value() }
+fn invalid_table() -> CompiledUIDocumentError {
+    CompiledUIDocumentError::InvalidTable { node: TABLE.value() }
 }
 
-fn tag_of(parts: &CompiledUiDocumentParts, node: CompiledNodeId) -> CompiledStringId {
+fn tag_of(parts: &CompiledUIDocumentParts, node: CompiledNodeId) -> CompiledStringId {
     match &parts.nodes[node.value() as usize].kind {
         CompiledNodeKind::Element(element) => element.tag,
         CompiledNodeKind::Text(_) => unreachable!("the fixture's table nodes are elements"),
@@ -92,11 +92,11 @@ fn tag_of(parts: &CompiledUiDocumentParts, node: CompiledNodeId) -> CompiledStri
 
 #[test]
 fn a_table_whose_header_and_rows_agree_is_a_document() {
-    let document = CompiledUiDocument::new(table_parts()).expect("the table agrees with its nodes");
+    let document = CompiledUIDocument::new(table_parts()).expect("the table agrees with its nodes");
     assert_eq!(document.tables().len(), 1);
     assert_eq!(document.tables()[0].columns.len(), 2);
     assert_eq!(document.collection_views()[0].overscan, Some(2));
-    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
     assert_eq!(decoded, document);
 }
 

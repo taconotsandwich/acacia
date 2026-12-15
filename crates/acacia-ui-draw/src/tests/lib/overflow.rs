@@ -31,7 +31,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     }
 
     ui_paint_system(&mut world);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let scissor = draw_list
         .batches
         .iter()

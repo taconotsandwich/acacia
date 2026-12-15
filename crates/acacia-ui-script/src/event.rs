@@ -1,24 +1,24 @@
 use acacia_ecs::World;
 use acacia_ui_api::{UiDispatchOutcome, UiDispatchPhase, UiElementId, UiListenerCall};
-use acacia_ui_mount::{UiDocumentStore, action_events::UiActionRecord, presentation::element_owner};
+use acacia_ui_mount::{UIDocumentStore, action_events::UIActionRecord, presentation::element_owner};
 
 use crate::UiActionEvent;
 
 /// The event visible to one synchronous listener.
-pub struct UiEvent<'a> {
+pub struct UIEvent<'a> {
     action: UiActionEvent,
     passive: bool,
     outcome: &'a mut UiDispatchOutcome,
 }
 
-impl<'a> UiEvent<'a> {
+impl<'a> UIEvent<'a> {
     /// Construct an event for a delivery from the mounted dispatcher.
     pub fn new(world: &World, call: UiListenerCall<'_>, outcome: &'a mut UiDispatchOutcome) -> Option<Self> {
-        let store = world.get_resource::<UiDocumentStore>()?;
+        let store = world.get_resource::<UIDocumentStore>()?;
         let canvas = element_owner(&store, call.action.source).ok()?;
         Some(Self {
             action: UiActionEvent::copied(
-                &UiActionRecord {
+                &UIActionRecord {
                     canvas,
                     node: 0,
                     event: call.action,

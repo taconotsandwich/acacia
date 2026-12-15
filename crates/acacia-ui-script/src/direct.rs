@@ -1,6 +1,6 @@
 use super::{
     apply::apply_commands,
-    arena::{UiMessageArena, arena_slice},
+    arena::{UIMessageArena, arena_slice},
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -11,8 +11,8 @@ use acacia_ui_api::{
     UiPropertyValueData, UiRange, UiSliceRef,
 };
 use acacia_ui_mount::{
-    UiDocumentStore,
-    action_events::{UiActionSink, rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
+    UIDocumentStore,
+    action_events::{UIActionSink, rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
     presentation::element_owner,
     systems::mount::routing_order,
 };
@@ -20,7 +20,7 @@ use acacia_ui_mount::{
 /// Whether `element` is a live element mounted on `canvas`.
 pub fn canvas_owns_element(world: &World, canvas: Entity, element: UiElementId) -> bool {
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .is_some_and(|store| store.contains(canvas) && element_owner(&store, element) == Ok(canvas))
 }
 
@@ -33,7 +33,7 @@ pub fn canvas_owns_listener(
     listener: UiListenerId,
 ) -> bool {
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .is_some_and(|store| store.owns_listener(canvas, element, host, listener))
 }
 
@@ -75,16 +75,16 @@ pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
 
 /// Apply one batch to `world`, answering one result per command and the arena
 /// those results name.
-fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessageArena), AbiDecodeError> {
+fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UIMessageArena), AbiDecodeError> {
     let message = UiMessage::parse(input)?;
     let commands = message.presentation_commands()?;
-    let mut arena = UiMessageArena::new();
+    let mut arena = UIMessageArena::new();
     let order = routing_order(world);
     let resources = world.resources();
-    let mut store = resources.borrow_mut::<UiDocumentStore>();
-    let mut empty = UiDocumentStore::default();
+    let mut store = resources.borrow_mut::<UIDocumentStore>();
+    let mut empty = UIDocumentStore::default();
     let mut queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut actions = queue.as_deref_mut().map(UiActionSink::new);
+    let mut actions = queue.as_deref_mut().map(UIActionSink::new);
     let results = apply_commands(
         world,
         store.as_deref_mut().unwrap_or(&mut empty),
@@ -100,7 +100,7 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessa
 /// The `DirectResult` message answering `results`, owning every byte they name.
 pub(super) fn direct_result(
     mut results: Vec<UiCommandResult>,
-    arena: &UiMessageArena,
+    arena: &UIMessageArena,
 ) -> Result<Vec<u8>, AbiDecodeError> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
     for result in &mut results {

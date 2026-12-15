@@ -7,7 +7,7 @@ use acacia_graph_view::{GraphView, GraphViewer};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
-use crate::GraphViewUi;
+use crate::GraphViewUI;
 
 const COMPONENT_NAME: &str = "GraphViewer";
 
@@ -27,7 +27,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             return Ok(None);
         };
         let interactive = world
-            .get_component::<GraphViewUi>(entity)
+            .get_component::<GraphViewUI>(entity)
             .map(|ui| ui.interactive())
             .unwrap_or(true);
         let mut table = acacia_binary::Table::new();
@@ -58,7 +58,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             .map(|server| server.load::<GraphView>(asset))
             .filter(|handle| handle.state() != AssetState::Missing)
             .unwrap_or_else(|| Handle::new(asset));
-        let mut surface = GraphViewUi::new();
+        let mut surface = GraphViewUI::new();
         surface.set_interactive(interactive);
         world.add_component(entity, GraphViewer::new(handle));
         world.add_component(entity, surface);
@@ -80,7 +80,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         desc::DescriptorKey::new("acacia.graph.GraphViewer").expect("static descriptor key"),
         COMPONENT_NAME,
         "Graph Viewer",
-        desc::ComponentCategory::Ui,
+        desc::ComponentCategory::UI,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
     )

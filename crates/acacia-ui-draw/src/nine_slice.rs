@@ -63,7 +63,7 @@ pub(crate) fn build_nine_slice(
     let ys = [y, y + dt, y + h - db, y + h];
     let color = [1.0, 1.0, 1.0, opacity];
 
-    let mut quads = [UiTextInstance {
+    let mut quads = [UITextInstance {
         position: [0.0, 0.0],
         size: [0.0, 0.0],
         uv_min: [0.0, 0.0],
@@ -77,7 +77,7 @@ pub(crate) fn build_nine_slice(
             let pw = (xs[col + 1] - xs[col]).max(0.0);
             let ph = (ys[row + 1] - ys[row]).max(0.0);
             let (sw, sh) = if is_center && !bi.fill { (0.0, 0.0) } else { (pw, ph) };
-            quads[i] = UiTextInstance {
+            quads[i] = UITextInstance {
                 position: [xs[col], ys[row]],
                 size: [sw, sh],
                 uv_min: [0.0, 0.0],

@@ -3,8 +3,8 @@ use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationSnapshot};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, arena_str};
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
 
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
@@ -166,7 +166,7 @@ impl Activity {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
         elements: &Elements,
     ) {
         let panel = &snapshot.log_panel;
@@ -188,7 +188,7 @@ impl Activity {
                 .rows
                 .iter()
                 .map(|row| {
-                    UiCollectionRow::new(row.index.to_string())
+                    UICollectionRow::new(row.index.to_string())
                         .text("summary", &row.summary)
                         .text("source", &row.source)
                         .text("class", &row.level)
@@ -249,7 +249,7 @@ impl Activity {
                     } else {
                         0.0
                     };
-                    UiCollectionRow::new(row.id.to_string())
+                    UICollectionRow::new(row.id.to_string())
                         .text("label", row.label)
                         .text("class", row.status)
                         .text("message", row.message)
@@ -286,7 +286,7 @@ impl Activity {
                 rows.into_iter()
                     .enumerate()
                     .map(|(index, row)| {
-                        UiCollectionRow::new(index.to_string())
+                        UICollectionRow::new(index.to_string())
                             .text("scope", row.section)
                             .text("label", row.label)
                             .text("value", row.value)
@@ -307,7 +307,7 @@ impl Activity {
                 .into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("scope", row.section)
                         .text("label", row.label)
                         .text("value", row.value)

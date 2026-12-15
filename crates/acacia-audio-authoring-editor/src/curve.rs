@@ -8,7 +8,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
-    UiPresentation,
+    UIPresentation,
 };
 
 /// How far a built-in without an upper bound shows until a point lies further.
@@ -144,7 +144,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         editor.set_interpolation(shape)
     }
 
-    pub(crate) fn present(&mut self, ui: &UiPresentation) -> Result<(), CurvePresentError> {
+    pub(crate) fn present(&mut self, ui: &UIPresentation) -> Result<(), CurvePresentError> {
         let id = format!("{}-surface", D::ID);
         let surface = ui.find_element(&id)?.ok_or(CurvePresentError::MissingElement { id })?;
         ui.set_visible(surface, self.editor.is_some())?;

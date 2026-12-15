@@ -11,8 +11,8 @@ use acacia_ui_api::{
     UiActionModifiers, UiEventKey, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPopupReason, UiPropertyId,
 };
 
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance};
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance};
 use acacia_ui_mount::systems::controls::color::{self, ColorNudge};
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind, file, nearest_interactive_control, picker};
 
@@ -24,8 +24,8 @@ const PAGE_HUE_STEP: f32 = 10.0;
 /// Open or close the picker of the input `target` activates, or take a
 /// click inside an open picker. Answers whether `target` was either.
 pub(super) fn invoke(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     target: u32,
@@ -61,8 +61,8 @@ pub(super) fn claims_arrows(view: MountedDom<'_>, focused: u32) -> bool {
 /// colour area or a strip grabs it, and each move while held drags it.
 /// Answers whether the pointer is dragging in the picker.
 pub(super) fn hold(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     pointer: &UiInputPointerFrame,
@@ -99,7 +99,7 @@ pub(super) fn hold(
 }
 
 /// Letting the primary button go ends the drag in the picker.
-pub(super) fn release(state: &mut MountedUiInstance, pointer: &UiInputPointerFrame) {
+pub(super) fn release(state: &mut MountedUIInstance, pointer: &UiInputPointerFrame) {
     if pointer.up == Some(UiPointerButton::Primary) || pointer.cancel.is_some() {
         color::release(state);
     }
@@ -108,8 +108,8 @@ pub(super) fn release(state: &mut MountedUiInstance, pointer: &UiInputPointerFra
 /// Step the colour of the open picker from the keyboard: the arrows move
 /// saturation and value, Page Up and Page Down turn the hue.
 pub(super) fn keyboard(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     keyboard: &UiInputKeyStep,
 ) {

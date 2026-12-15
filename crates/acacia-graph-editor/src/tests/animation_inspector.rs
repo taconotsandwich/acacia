@@ -16,7 +16,7 @@ use acacia_core::playback::{
 };
 use acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS;
 use acacia_editor_rs::{Value, json};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_core::compiled::node::CompiledNodeKind;
 
 use super::AnimationInspector;
@@ -550,7 +550,7 @@ fn the_document_holds_a_line_for_every_line_the_window_draws() {
         .iter()
         .find(|asset| asset.package == "acacia-graph" && asset.path == "animation-inspector.html")
         .expect("the package embeds the window's document");
-    let document = CompiledUiDocument::from_bytes(embedded.bytes).unwrap();
+    let document = CompiledUIDocument::from_bytes(embedded.bytes).unwrap();
 
     let ids = document
         .nodes()

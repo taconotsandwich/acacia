@@ -44,10 +44,10 @@ fn apply_requests(world: &World, asked: Vec<WindowAccessibilityAction>) {
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue
         .as_deref_mut()
-        .map(acacia_ui_mount::action_events::UiActionSink::new);
-    let screens = resources.borrow::<acacia_ui_mount::screen_flow::UiScreenStack>();
+        .map(acacia_ui_mount::action_events::UIActionSink::new);
+    let screens = resources.borrow::<acacia_ui_mount::screen_flow::UIScreenStack>();
     let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     for action in asked {
@@ -100,7 +100,7 @@ fn apply_requests(world: &World, asked: Vec<WindowAccessibilityAction>) {
 
 /// The canvas, element handle and node one request names, or nothing when it
 /// names an element that is no longer published or whose generation has retired.
-fn addressed(store: &UiDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, UiElementId, u32)> {
+fn addressed(store: &UIDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, UiElementId, u32)> {
     let (entity, id) = acacia_ui_mount::systems::accessibility::resolve_accessibility_node(store, action.target)?;
     let state = store.get(entity)?;
     if state.target_window != action.window {
@@ -112,8 +112,8 @@ fn addressed(store: &UiDocumentStore, action: &WindowAccessibilityAction) -> Opt
 
 /// Carry out one request on an element exposed to assistive technology.
 fn apply(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     entity: Entity,
     node: u32,
     request: WindowAccessibilityRequest,
@@ -136,7 +136,7 @@ fn apply(
             if !focus::may_take(state.view(), target) {
                 return;
             }
-            if let Some(previous) = seat_focus(state, target, focus::UiFocusModality::Programmatic) {
+            if let Some(previous) = seat_focus(state, target, focus::UIFocusModality::Programmatic) {
                 let mut stream = stream;
                 focus::flush_field_commit(state, stream.as_deref_mut(), entity, window, modifiers);
                 push_focus_change(
@@ -145,8 +145,8 @@ fn apply(
                     entity,
                     window,
                     modifiers,
-                    previous.map(|node| UiActionSource::new(state, node)),
-                    target.map(|node| UiActionSource::new(state, node)),
+                    previous.map(|node| UIActionSource::new(state, node)),
+                    target.map(|node| UIActionSource::new(state, node)),
                 );
             }
         }
@@ -172,7 +172,7 @@ fn apply(
             let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
             if let Some(value) = controls::set_control_value(state, control, value) {
                 let mut stream = stream;
-                let source = UiActionSource::new(state, control);
+                let source = UIActionSource::new(state, control);
                 push_number_input(
                     state,
                     stream.as_deref_mut(),
@@ -200,7 +200,7 @@ fn apply(
             let Some(stream) = stream else {
                 return;
             };
-            let source = UiActionSource::new(state, control);
+            let source = UIActionSource::new(state, control);
             push_text_input(state, stream, entity, source.clone(), window, modifiers, &written);
             push_text_changed(state, stream, entity, source, window, modifiers, &written);
         }
@@ -239,7 +239,7 @@ fn apply(
                     state,
                     stream,
                     entity,
-                    UiActionSource::new(state, control),
+                    UIActionSource::new(state, control),
                     window,
                     modifiers,
                     &written,
@@ -252,7 +252,7 @@ fn apply(
                         state,
                         stream,
                         entity,
-                        UiActionSource::new(state, control),
+                        UIActionSource::new(state, control),
                         window,
                         modifiers,
                         after,

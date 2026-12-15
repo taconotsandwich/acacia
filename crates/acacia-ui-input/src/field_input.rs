@@ -6,7 +6,7 @@ use acacia_ui_mount::mounted::interaction::DefaultAction;
 use controls::field_variant;
 
 /// Whether an active IME composition on `focused` owns Escape in this step.
-pub(super) fn is_composing_for_escape(state: &MountedUiInstance, focused: u32, keyboard: &UiInputKeyStep) -> bool {
+pub(super) fn is_composing_for_escape(state: &MountedUIInstance, focused: u32, keyboard: &UiInputKeyStep) -> bool {
     if keyboard.composition.active && !keyboard.composition.preedit.is_empty() {
         return true;
     }
@@ -26,11 +26,11 @@ pub(super) fn is_composing_for_escape(state: &MountedUiInstance, focused: u32, k
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn keyboard(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     focused: u32,
     keyboard: &UiInputKeyStep,
     allow_escape_cancel: bool,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     mut frames: Option<&mut acacia_window::WindowInputFrames>,
@@ -118,7 +118,7 @@ pub(super) fn keyboard(
                     state,
                     stream.as_deref_mut(),
                     canvas,
-                    UiActionSource::new(state, focused),
+                    UIActionSource::new(state, focused),
                     window,
                     modifiers,
                     after,
@@ -136,7 +136,7 @@ pub(super) fn keyboard(
                 state,
                 stream.as_deref_mut(),
                 canvas,
-                UiActionSource::new(state, focused),
+                UIActionSource::new(state, focused),
                 window,
                 UiEventId::Submit.at(UiEventPhase::Cancel),
                 modifiers,
@@ -177,7 +177,7 @@ pub(super) fn keyboard(
                 commit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
                 submit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
                 if !field_variant::is_multiline(state.view(), focused) {
-                    if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+                    if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
                         let field = state.identify(focused);
                         default_action::hold(state, event, modifiers, DefaultAction::ImplicitSubmit { field });
                     } else {
@@ -195,7 +195,7 @@ pub(super) fn keyboard(
                 state,
                 stream,
                 canvas,
-                UiActionSource::new(state, focused),
+                UIActionSource::new(state, focused),
                 window,
                 modifiers,
                 after,
@@ -206,9 +206,9 @@ pub(super) fn keyboard(
 }
 
 fn report_text_input(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     focused: u32,
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -219,7 +219,7 @@ fn report_text_input(
             state,
             stream,
             canvas,
-            UiActionSource::new(state, focused),
+            UIActionSource::new(state, focused),
             window,
             modifiers,
             &text,
@@ -228,9 +228,9 @@ fn report_text_input(
 }
 
 fn report_text_change(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     focused: u32,
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -241,7 +241,7 @@ fn report_text_change(
             state,
             stream,
             canvas,
-            UiActionSource::new(state, focused),
+            UIActionSource::new(state, focused),
             window,
             modifiers,
             &text,
@@ -252,9 +252,9 @@ fn report_text_change(
 /// Publish `change` for what the focused field `control` holds that differs
 /// from its last commit.
 fn commit(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -265,9 +265,9 @@ fn commit(
 }
 
 fn submit(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     focused: u32,
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -283,7 +283,7 @@ fn submit(
         state,
         Some(stream),
         canvas,
-        UiActionSource::new(state, focused),
+        UIActionSource::new(state, focused),
         window,
         UiEventId::Submit.at(UiEventPhase::End),
         modifiers,
@@ -300,9 +300,9 @@ fn submit(
 /// as a key activation does, or straight away when the form has no submit
 /// button and this is its only field.
 pub(super) fn submit_implicitly(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     focused: u32,
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -327,9 +327,9 @@ pub(super) fn submit_implicitly(
 }
 
 fn clear(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -364,10 +364,10 @@ fn clear(
 }
 
 pub(super) fn menu_edit(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     focused: u32,
     command: acacia_ui_api::input_port::UiInputTextEditCommand,
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     target: (acacia_core::Entity, WindowId),
     frames: Option<&mut acacia_window::WindowInputFrames>,
     commands: Option<&mut acacia_window::WindowCommands>,
@@ -411,10 +411,10 @@ pub(super) fn menu_edit(
 }
 
 pub(super) fn pointer_clear(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     target: u32,
     position: [f32; 2],
-    stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,

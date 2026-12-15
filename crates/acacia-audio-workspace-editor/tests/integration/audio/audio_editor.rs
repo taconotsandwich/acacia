@@ -106,12 +106,12 @@ fn the_audio_window_mounts_in_the_dock_of_a_project_that_enables_the_package() {
     run_until_idle(&mut app);
 
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let shell = store.get(entity).unwrap();
         let panel = shell
             .collection_item_handle(
                 shell.element_handle("dock-extensions").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(WINDOW.into()),
+                &acacia_ui_mount::UISelectionKey::Text(WINDOW.into()),
                 "dock-extension",
             )
             .unwrap();

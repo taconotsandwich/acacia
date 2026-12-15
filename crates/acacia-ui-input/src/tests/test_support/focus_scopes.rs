@@ -73,7 +73,7 @@ pub(crate) fn focus_world(html: &str, hidden: &str) -> (World, acacia_core::Enti
 /// its own so a press an earlier frame reported is not delivered twice.
 pub(crate) fn show(world: &mut World, canvas: acacia_core::Entity, node: u32, visible: bool) {
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas should still be mounted")
         .live_node_mut(node)

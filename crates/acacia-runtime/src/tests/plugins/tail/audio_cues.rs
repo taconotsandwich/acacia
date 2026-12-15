@@ -6,7 +6,7 @@ use acacia_loader::AssetServer;
 use acacia_loader::catalog::TomlCatalog;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::audio_cue::UiAudioCuePlayer;
-use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
+use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
@@ -36,13 +36,13 @@ fn pcm_wav(sample_rate: u32, sample: i16, frames: usize) -> Vec<u8> {
     bytes
 }
 
-fn compile_doc(markup: &str) -> acacia_loader::Handle<CompiledUiDocument> {
+fn compile_doc(markup: &str) -> acacia_loader::Handle<CompiledUIDocument> {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let bytes = acacia_ui_compiler::compile_ui_document("audio_cues.html", markup, &manifest)
         .unwrap()
         .to_bytes();
     let id = AssetId::new();
-    let doc = CompiledUiDocumentLoader
+    let doc = CompiledUIDocumentLoader
         .load(&bytes, &mut LoadContext::new(id))
         .unwrap();
     let handle = acacia_loader::Handle::new(id);

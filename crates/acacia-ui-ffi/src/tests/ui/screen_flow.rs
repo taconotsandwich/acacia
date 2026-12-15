@@ -115,7 +115,7 @@ fn screen_push_keeps_its_context_map_and_name_and_refuses_text_that_is_not_utf8(
         assert_eq!(push(b"Pause", b"pause-menu", &mut id), StatusCode::Ok);
         scope.with_mut(|world| {
             let stack = world
-                .get_resource::<acacia_ui_mount::screen_flow::UiScreenStack>()
+                .get_resource::<acacia_ui_mount::screen_flow::UIScreenStack>()
                 .expect("a push makes the stack");
             let entry = stack.find_by_id(id).expect("the pushed screen is on the stack");
             assert_eq!(entry.context_map.as_deref(), Some("Pause"));

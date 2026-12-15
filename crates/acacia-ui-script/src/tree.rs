@@ -1,8 +1,8 @@
 use acacia_ui_api::{UiCommandError, UiCommandTreeKey, UiCommandTreeKeyFlag};
-use acacia_ui_mount::MountedUiInstance;
+use acacia_ui_mount::MountedUIInstance;
 
 pub(super) fn expanded(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     args: UiCommandTreeKey,
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {
@@ -11,7 +11,7 @@ pub(super) fn expanded(
 }
 
 pub(super) fn set_expanded(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     args: UiCommandTreeKeyFlag,
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {

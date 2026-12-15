@@ -8,7 +8,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Holds `CompiledUiDocument`, the immutable half of a mounted UI:
+- Holds `CompiledUIDocument`, the immutable half of a mounted UI:
   authored topology, normalized styles, element identities, bindings,
   collections and package requirements. No computed style, layout or
   runtime state lives here.
@@ -25,29 +25,29 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/compiled.rs` | `CompiledUiDocument`, `CompiledUiDocumentParts`, schema version |
+| `src/compiled.rs` | `CompiledUIDocument`, `CompiledUIDocumentParts`, schema version |
 | `src/compiled/validate.rs` | the check every document passes before it exists |
 | `src/compiled/node.rs`, `src/compiled/strings.rs`, `src/compiled/source.rs` | nodes, the string table, source locations |
 | `src/compiled/style.rs` | compiled rules, keyframes, font faces and stylesheet links |
 | `src/compiled/binding.rs`, `src/compiled/collection.rs`, `src/compiled/table.rs`, `src/compiled/text.rs` | `CompiledBindingTarget`, bindings, item templates, tables, writable text slots |
 | `src/compiled/component.rs`, `src/compiled/package.rs` | component expansions, package requirements |
-| `src/compiled/loader.rs`, `src/compiled/error.rs` | `CompiledUiDocumentLoader`, `CompiledUiDocumentError` |
+| `src/compiled/loader.rs`, `src/compiled/error.rs` | `CompiledUIDocumentLoader`, `CompiledUIDocumentError` |
 | `src/dom.rs`, `src/dom/` | `DomTree`, `DomNode`, selector queries |
 | `src/css_loader.rs` | `CssLoader`, `CascadingStyleSheets` |
-| `src/vector.rs` | `UiVectorImage`, `UiVectorShape`, `UiVectorImageLoader` |
+| `src/vector.rs` | `UIVectorImage`, `UIVectorShape`, `UIVectorImageLoader` |
 | `src/authoring.rs` | `core_authoring_fragment`, `BIND_STYLE_ATTRIBUTE`, element roles |
 | `compiled/declarations.txt` | `COMPILED_UI_DECLARATIONS`, the stored shape of every declaration |
 
 ## Key types
 
-- `CompiledUiDocument`: a document whose every index resolves.
-- `CompiledUiDocumentParts`: the wire tables, and the only way to build
+- `CompiledUIDocument`: a document whose every index resolves.
+- `CompiledUIDocumentParts`: the wire tables, and the only way to build
   a document.
 - `DomTree` / `DomNode`: the authored tree with parsed inline style,
   local ids and capture and bubble listener and stop masks.
   `DomTree` summarizes those masks across its nodes for routing.
 - `CascadingStyleSheets`: a parsed linked stylesheet.
-- `UiVectorImage`: an SVG drawing as closed outlines, each with one
+- `UIVectorImage`: an SVG drawing as closed outlines, each with one
   colour and one fill rule.
 
 ## Invariants and decisions
@@ -93,7 +93,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Features
 
-- `authoring`: adds `CompiledUiDocument` and `UiVectorImage` encoding
+- `authoring`: adds `CompiledUIDocument` and `UIVectorImage` encoding
   (`acacia-binary/authoring`). Turned on by `acacia-ui-compiler`,
   `acacia-ui-import` and `acacia-graph-view-ui`,
   and by test-only dependencies.
@@ -113,7 +113,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `CompiledUiDocumentLoader`, `CssLoader` and `UiVectorImageLoader`,
+- `CompiledUIDocumentLoader`, `CssLoader` and `UIVectorImageLoader`,
   registered in `crates/acacia-ui/src/plugin.rs`.
 - `core_authoring_fragment`, merged by `assemble_authoring_manifest`
   in `acacia-ui-compiler`.

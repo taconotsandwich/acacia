@@ -1,7 +1,7 @@
 //! The authoring surface contributed by registered engine packages.
 //!
 //! Optional engine packages register their UI authoring fragments through
-//! [`UiAuthoringContributor`] and [`register_ui_authoring_fragment`] without
+//! [`UIAuthoringContributor`] and [`register_ui_authoring_fragment`] without
 //! requiring this crate to name or link any package crate. Everything downstream
 //! reads the assembled manifest and never asks which packages exist.
 
@@ -13,12 +13,12 @@ use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeEr
 use acacia_ui_compiler::assemble_authoring_manifest;
 
 /// A package contributor that supplies a UI authoring fragment.
-pub trait UiAuthoringContributor: Send + Sync {
+pub trait UIAuthoringContributor: Send + Sync {
     /// Returns the authoring fragment contributed by this package.
     fn fragment(&self) -> UiAuthoringFragment;
 }
 
-impl<F> UiAuthoringContributor for F
+impl<F> UIAuthoringContributor for F
 where
     F: Fn() -> UiAuthoringFragment + Send + Sync,
 {
@@ -30,16 +30,16 @@ where
 /// Collects package UI authoring fragments and merges them with the core UI
 /// surface in deterministic owner order.
 #[derive(Default)]
-pub struct UiAuthoringRegistry {
-    contributors: Vec<Arc<dyn UiAuthoringContributor>>,
+pub struct UIAuthoringRegistry {
+    contributors: Vec<Arc<dyn UIAuthoringContributor>>,
 }
 
-impl UiAuthoringRegistry {
+impl UIAuthoringRegistry {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn register(&mut self, contributor: impl UiAuthoringContributor + 'static) {
+    pub fn register(&mut self, contributor: impl UIAuthoringContributor + 'static) {
         self.contributors.push(Arc::new(contributor));
     }
 
@@ -71,10 +71,10 @@ impl UiAuthoringRegistry {
     }
 }
 
-static GLOBAL_REGISTRY: RwLock<Vec<Arc<dyn UiAuthoringContributor>>> = RwLock::new(Vec::new());
+static GLOBAL_REGISTRY: RwLock<Vec<Arc<dyn UIAuthoringContributor>>> = RwLock::new(Vec::new());
 
 /// Registers a contributor with the process-wide UI authoring registry.
-pub fn register_ui_authoring_contributor(contributor: impl UiAuthoringContributor + 'static) {
+pub fn register_ui_authoring_contributor(contributor: impl UIAuthoringContributor + 'static) {
     let Ok(mut contributors) = GLOBAL_REGISTRY.write() else {
         return;
     };
@@ -92,7 +92,7 @@ pub fn selected_ui_authoring_fragments() -> Vec<UiAuthoringFragment> {
         Ok(guard) => guard.clone(),
         Err(_) => return Vec::new(),
     };
-    let registry = UiAuthoringRegistry { contributors };
+    let registry = UIAuthoringRegistry { contributors };
     registry.fragments()
 }
 

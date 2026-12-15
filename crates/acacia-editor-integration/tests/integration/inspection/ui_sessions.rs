@@ -15,7 +15,7 @@ use acacia_node::NodeFile;
 use acacia_ui_editor::live_debugger::model::UiLiveDebuggerModel;
 use acacia_ui_editor::routes::api::UI_LIVE_DEBUGGER_INSPECT;
 use acacia_ui_editor::session::{UiInspecting, UiInspectionSession};
-use acacia_ui_mount::inspection::{UiCanvasInspection, UiInspectionQuery};
+use acacia_ui_mount::inspection::{UICanvasInspection, UIInspectionQuery};
 use serde_json::Value;
 
 const HUD_HTML: &str = r#"<!doctype html>
@@ -190,7 +190,7 @@ impl PlayModeBackend for SendRuntimePlayBackend {
 fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     project_dir: &std::path::Path,
     backend: B,
-) -> UiCanvasInspection {
+) -> UICanvasInspection {
     let host = EditorHost::new();
     let mut session = setup_ui_project(project_dir);
     session.install_play_backend(backend).unwrap();
@@ -254,7 +254,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     assert!(model.tree_rows().iter().any(|r| r.label.contains("#badge [badge-btn]")));
 
     let direct = session
-        .inspect_ui_play(&UiInspectionQuery::default())
+        .inspect_ui_play(&UIInspectionQuery::default())
         .expect("direct inspect_ui_play succeeds");
     assert_eq!(direct.canvases.len(), 1);
 
@@ -266,7 +266,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     canvas
 }
 
-fn normalized_summary(canvas: &UiCanvasInspection) -> Value {
+fn normalized_summary(canvas: &UICanvasInspection) -> Value {
     let elements: Vec<Value> = canvas
         .elements
         .iter()

@@ -6,7 +6,7 @@
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPopupReason,
 };
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands};
 use acacia_window::WindowMenu;
 
 use super::{Level, Menus, model, rows};
@@ -142,7 +142,7 @@ impl Menus {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         menus: Vec<WindowMenu>,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
         elements: &Elements,
     ) {
         self.context = menus;

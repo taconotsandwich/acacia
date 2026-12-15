@@ -10,7 +10,7 @@ use crate::{
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
 use acacia_editor::state::AssetEntry;
 use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 
 /// The in-list Add Component button, which the component picker opens over.
 const ADD: &str = "inspector-add";
@@ -85,7 +85,7 @@ impl Fields {
         feedback: &FieldFeedback,
         assets: &[AssetEntry],
         gui_heights: &BTreeMap<String, f32>,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
         elements: &Elements,
         cx: RowContext,
     ) {

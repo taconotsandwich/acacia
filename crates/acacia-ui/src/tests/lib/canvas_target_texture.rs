@@ -47,13 +47,13 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
     let camera = world.spawn();
-    let mut store = UiDocumentStore::new();
+    let mut store = UIDocumentStore::new();
     store.insert(
         entity,
         build_canvas_state_from_doc(
             &document,
             None,
-            UiCanvasBuildConfig {
+            UICanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceCamera,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -93,17 +93,17 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     providers.register_viewport_provider(texture_camera_viewport);
     providers.register_target_texture_provider(texture_camera_target);
     world.insert_resource(providers);
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
 
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     ui_paint_system(&mut world);
 
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).expect("canvas should be mounted");
         assert_eq!(state.last_layout_size, Some([128.0, 128.0]));
         assert_eq!(
@@ -114,7 +114,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     }
     let drawn = |world: &acacia_ecs::World| {
         world
-            .resource::<UiScreenCameraDrawList>()
+            .resource::<UIScreenCameraDrawList>()
             .entries
             .iter()
             .map(|entry| (entry.layout_size, entry.screen_rect))

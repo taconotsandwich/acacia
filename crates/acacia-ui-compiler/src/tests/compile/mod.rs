@@ -10,11 +10,11 @@ mod table;
 
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest};
-use acacia_ui_core::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUIDocument};
 use acacia_ui_style::{CssDropReason, CssProperty};
 
 use super::compile_ui_document;
-use crate::diagnostic::{UiCompileErrorKind, UiCompileErrors};
+use crate::diagnostic::{UICompileErrorKind, UICompileErrors};
 use crate::manifest::assemble_authoring_manifest;
 
 /// A package that owns one element, standing in for any engine package a
@@ -35,11 +35,11 @@ fn manifest_with_package() -> UiAuthoringManifest {
     assemble_authoring_manifest(&[fragment]).expect("one package merges with the engine")
 }
 
-pub(super) fn compile(markup: &str) -> Result<CompiledUiDocument, UiCompileErrors> {
+pub(super) fn compile(markup: &str) -> Result<CompiledUIDocument, UICompileErrors> {
     compile_ui_document("ui/test.html", markup, &manifest())
 }
 
-pub(super) fn kinds(errors: &UiCompileErrors) -> Vec<UiCompileErrorKind> {
+pub(super) fn kinds(errors: &UICompileErrors) -> Vec<UICompileErrorKind> {
     errors.errors().iter().map(|error| error.kind.clone()).collect()
 }
 
@@ -49,7 +49,7 @@ pub(super) fn document(definitions: &str, content: &str) -> String {
 }
 
 /// The tag of every element under the root, in document order.
-pub(super) fn tags(document: &CompiledUiDocument) -> Vec<&str> {
+pub(super) fn tags(document: &CompiledUIDocument) -> Vec<&str> {
     document
         .nodes()
         .iter()
@@ -62,7 +62,7 @@ pub(super) fn tags(document: &CompiledUiDocument) -> Vec<&str> {
 }
 
 /// The text of every text node, in document order.
-pub(super) fn texts(document: &CompiledUiDocument) -> Vec<&str> {
+pub(super) fn texts(document: &CompiledUIDocument) -> Vec<&str> {
     document
         .nodes()
         .iter()
@@ -72,7 +72,7 @@ pub(super) fn texts(document: &CompiledUiDocument) -> Vec<&str> {
 }
 
 /// The elements under the body, in order.
-pub(super) fn body_children(document: &CompiledUiDocument) -> Vec<CompiledNodeId> {
+pub(super) fn body_children(document: &CompiledUIDocument) -> Vec<CompiledNodeId> {
     let body = *document
         .element(document.root())
         .unwrap()
@@ -132,7 +132,7 @@ fn rejects_an_element_no_selected_package_declares() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownElement {
+        [UICompileErrorKind::UnknownElement {
             tag: "gizmo".to_owned()
         }]
     );
@@ -146,7 +146,7 @@ fn rejects_removed_panel_and_scroll_view_elements() {
             .expect_err("removed element must be rejected");
         assert_eq!(
             kinds(&errors),
-            [UiCompileErrorKind::UnknownElement { tag: tag.to_owned() }]
+            [UICompileErrorKind::UnknownElement { tag: tag.to_owned() }]
         );
     }
 }
@@ -204,11 +204,11 @@ fn records_authoring_identities_and_rejects_bad_ones() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::EmptyLocalId,
-            UiCompileErrorKind::InvalidLocalId {
+            UICompileErrorKind::EmptyLocalId,
+            UICompileErrorKind::InvalidLocalId {
                 value: "9lives".to_owned()
             },
-            UiCompileErrorKind::DuplicateLocalId {
+            UICompileErrorKind::DuplicateLocalId {
                 value: "twice".to_owned()
             },
         ]
@@ -273,7 +273,7 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
 
 /// Every stylesheet link: its `href` and how many inline rules, `@keyframes`
 /// and `@font-face` rules precede it.
-fn links(document: &CompiledUiDocument) -> Vec<(&str, u32, u32, u32)> {
+fn links(document: &CompiledUIDocument) -> Vec<(&str, u32, u32, u32)> {
     document
         .stylesheet_links()
         .iter()
@@ -387,7 +387,7 @@ fn dropped_css_is_reported_on_the_authored_line() {
     let [error] = errors.errors() else {
         panic!("one dropped declaration, got {errors}");
     };
-    let UiCompileErrorKind::DroppedCss { diagnostic } = &error.kind else {
+    let UICompileErrorKind::DroppedCss { diagnostic } = &error.kind else {
         panic!("the error names the dropped CSS, got {error}");
     };
     assert_eq!(diagnostic.reason, CssDropReason::UnknownProperty);
@@ -402,7 +402,7 @@ fn a_compiled_document_survives_a_byte_round_trip() {
         "<body><div acacia-id=\"hud\" id=\"hud\"><label acacia-bind-text=\"score\">0</label></div></body></html>"
     );
     let document = compile(markup).expect("the document compiles");
-    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
 
     assert_eq!(decoded, document);
     assert_eq!(decoded.manifest_digest(), manifest().digest());

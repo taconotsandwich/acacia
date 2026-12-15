@@ -350,7 +350,7 @@ fn a_move_the_keys_made_says_so_and_is_published() {
     click_at(&mut world, AT_ONE);
     assert_eq!(
         modality(&world, canvas),
-        acacia_ui_mount::UiFocusModality::Pointer,
+        acacia_ui_mount::UIFocusModality::Pointer,
         "a press should record that a pointer seated focus"
     );
 
@@ -362,7 +362,7 @@ fn a_move_the_keys_made_says_so_and_is_published() {
     );
     assert_eq!(
         modality(&world, canvas),
-        acacia_ui_mount::UiFocusModality::Keyboard,
+        acacia_ui_mount::UIFocusModality::Keyboard,
         "a move the keys made should record that the keys made it"
     );
     assert_eq!(

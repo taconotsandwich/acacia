@@ -14,7 +14,7 @@ use crate::{
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRow, UiActionEvent, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::{
@@ -64,7 +64,7 @@ pub(super) fn rows(
     panel: &GraphPanel,
     projection: &GraphProjection,
     assets: &[AssetEntry],
-) -> [(&'static str, Vec<UiCollectionRow>); 4] {
+) -> [(&'static str, Vec<UICollectionRow>); 4] {
     let mut ranges = panel
         .point_plane
         .as_ref()
@@ -90,7 +90,7 @@ pub(super) fn rows(
             panel
                 .variable_types
                 .iter()
-                .map(|declared| UiCollectionRow::new(&declared.data_type).text("label", &declared.label))
+                .map(|declared| UICollectionRow::new(&declared.data_type).text("label", &declared.label))
                 .collect(),
         ),
         (
@@ -180,7 +180,7 @@ impl Plane {
     }
 
     /// The rows of `plane`'s points, with each point's position in the plane.
-    pub fn points(&self, plane: Option<&GraphPointPlane>, assets: &[AssetEntry]) -> Vec<UiCollectionRow> {
+    pub fn points(&self, plane: Option<&GraphPointPlane>, assets: &[AssetEntry]) -> Vec<UICollectionRow> {
         let [width, height] = [self.bounds[2], self.bounds[3]];
         let points = plane.map_or(&[][..], |plane| &plane.points);
         let held = self.drag.as_ref().map(|drag| drag.index);
@@ -202,7 +202,7 @@ impl Plane {
                     width: POINT_RADIUS * 2.0,
                     height: POINT_RADIUS * 2.0,
                 };
-                super::geometry::row_rect(UiCollectionRow::new(point.index.to_string()).text("label", label), rect)
+                super::geometry::row_rect(UICollectionRow::new(point.index.to_string()).text("label", label), rect)
             })
             .collect()
     }

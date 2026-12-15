@@ -104,7 +104,7 @@ fn stack_order(app: &App, entity: acacia_core::Entity) -> Vec<String> {
     rows(app, entity, "pose-layers")
         .iter()
         .map(|row| match &row.key {
-            acacia_ui_mount::UiSelectionKey::Text(key) => key.to_string(),
+            acacia_ui_mount::UISelectionKey::Text(key) => key.to_string(),
             key => panic!("{key:?}"),
         })
         .collect()

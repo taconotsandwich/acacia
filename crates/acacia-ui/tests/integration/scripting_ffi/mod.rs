@@ -15,7 +15,7 @@ use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_ffi::{FfiUiCanvas, acacia_ui_canvas_add};
-use acacia_ui_mount::action_events::{UiActionQueueExt, decode_ui_engine_record};
+use acacia_ui_mount::action_events::{UIActionQueueExt, decode_ui_engine_record};
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -24,7 +24,7 @@ mod render_texture;
 fn setup() -> World {
     let mut world = World::new();
     world.register_component::<acacia_ui_mount::UiCanvas>("UiCanvas");
-    world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
+    world.insert_resource(acacia_ui_mount::UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
     world
 }
@@ -63,8 +63,8 @@ fn compiled_document(markup: &str) -> Vec<u8> {
 
 /// The canvas a test document is built for: an overlay on the primary
 /// window, at the scale the editor's own default canvas uses.
-fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
-    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
+fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
         mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
         scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -92,7 +92,7 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
         StatusCode::Ok
     );
 
-    let loader = acacia_ui_core::CompiledUiDocumentLoader;
+    let loader = acacia_ui_core::CompiledUIDocumentLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     let bytes = compiled_document(
         r#"<html><body><div id="panel" acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
@@ -103,7 +103,7 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
     let child = state.dom().query_selector("#child").unwrap();
     let source = state.identify(child);
     world
-        .resource_mut::<acacia_ui_mount::UiDocumentStore>()
+        .resource_mut::<acacia_ui_mount::UIDocumentStore>()
         .insert(canvas, state);
     (canvas, child, source)
 }
@@ -112,9 +112,9 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
 fn canvas_add_loads_document_through_asset_server() {
     let mut world = setup();
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(acacia_ui_core::CompiledUiDocumentLoader);
+    server.register_loader(acacia_ui_core::CompiledUIDocumentLoader);
     let document_id = acacia_core::AssetId::new();
-    let loaded = server.load_from_bytes::<acacia_ui_core::CompiledUiDocument>(
+    let loaded = server.load_from_bytes::<acacia_ui_core::CompiledUIDocument>(
         document_id,
         &compiled_document(r#"<html><body><div id="loaded">hi</div></body></html>"#),
     );
@@ -194,7 +194,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
             let queue = world.resource_mut::<EngineEventQueue>();
             assert!(queue.push_ui_action(
                 canvas,
-                acacia_ui_mount::UiActionSource {
+                acacia_ui_mount::UIActionSource {
                     node: child,
                     element: source,
                     ..Default::default()
@@ -244,7 +244,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
         scope.with_mut(|world| {
             assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
                 canvas,
-                acacia_ui_mount::UiActionSource {
+                acacia_ui_mount::UIActionSource {
                     node: child,
                     element: source,
                     ..Default::default()
@@ -305,13 +305,13 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
         ..acacia_window::WindowState::default()
     });
     app.add_plugin(acacia_input::InputPlugin);
-    app.add_plugin(acacia_ui::UiPlugin);
+    app.add_plugin(acacia_ui::UIPlugin);
 
     let document_id = acacia_core::AssetId::new();
     let document = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &compiled_document(ACTION_DOC));
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(document_id, &compiled_document(ACTION_DOC));
     assert!(document.get().is_some(), "the test document should load");
 
     let canvas = app.world.spawn();
@@ -351,7 +351,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     app.add_exclusive_system(Phase::Update, move |world: &mut World| {
         let canvas = FfiEntity::from(canvas);
         if world
-            .resource::<acacia_ui_mount::UiDocumentStore>()
+            .resource::<acacia_ui_mount::UIDocumentStore>()
             .get(acacia_core::Entity::from(canvas))
             .is_none()
         {

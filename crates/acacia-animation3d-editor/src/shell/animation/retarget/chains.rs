@@ -10,7 +10,7 @@ use crate::{
         RetargetMapEdit, RetargetTranslation,
     },
 };
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 use super::number;
 
@@ -36,7 +36,7 @@ pub(super) fn unset() -> RetargetChainMapping {
     }
 }
 
-pub(super) fn rows(view: &RetargetEditorSnapshot, drafts: &BTreeMap<String, (String, String)>) -> Vec<UiCollectionRow> {
+pub(super) fn rows(view: &RetargetEditorSnapshot, drafts: &BTreeMap<String, (String, String)>) -> Vec<UICollectionRow> {
     let source = view.source_skeleton.as_ref();
     let target = view.target_skeleton.as_ref();
     let rows = view.descriptor.chains.iter().enumerate();
@@ -45,7 +45,7 @@ pub(super) fn rows(view: &RetargetEditorSnapshot, drafts: &BTreeMap<String, (Str
             || chain.goal.map_or(0.0, |goal| goal.weight).to_string(),
             |draft| draft.0.clone(),
         );
-        UiCollectionRow::new(index.to_string())
+        UICollectionRow::new(index.to_string())
             .text("source-root", bone_label(source, &chain.source.root.0).0)
             .text("source-tip", bone_label(source, &chain.source.tip.0).0)
             .text("target-root", bone_label(target, &chain.target.root.0).0)

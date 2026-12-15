@@ -1,4 +1,4 @@
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 // A mounted canvas is drawn inside the boxes holding its element, so a wheel
 // none of its own boxes takes goes on to those boxes on its host, the way a
 // component embedded in a Slint Flickable leaves it the wheel it cannot use.
@@ -27,11 +27,11 @@ fn mount_scroll_at_its_end(world: &mut World, host: acacia_core::Entity, style: 
     let markup = SCROLL_DOC.replace("overflow: auto;", &format!("overflow: auto; {style}"));
     let child = world.spawn();
     world.add_component(child, overlay(loaded(&markup), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element: inner });
+    world.add_component(child, UICanvasMount { host, element: inner });
     settle(world);
     let scroll = node_index(world, child, "#scroll");
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(child)
         .expect("the child is mounted");
     assert!(acacia_ui_mount::systems::scroll::scroll_to(state, scroll, [0.0, f32::MAX]).is_some());

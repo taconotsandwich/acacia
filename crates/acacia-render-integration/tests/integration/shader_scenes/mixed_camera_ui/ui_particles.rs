@@ -16,20 +16,20 @@ use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, shader_backend, texture};
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiDocumentStore, UiElementImages, UiExtensionAttachments,
-    UiMountedExtensions, UiPackageRefusal, UiPackageRegistry, canvas::UiCanvas, ui_extension_system,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentStore, UIElementImages, UIExtensionAttachments,
+    UIMountedExtensions, UIPackageRefusal, UIPackageRegistry, canvas::UiCanvas, ui_extension_system,
 };
-use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceFormat};
+use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat};
 use acacia_vfx::unstable::ui::{VFX_AUTHORING_OWNER, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment};
 use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec4;
 
-fn overlay_canvas(document: acacia_loader::Handle<CompiledUiDocument>) -> UiCanvas {
+fn overlay_canvas(document: acacia_loader::Handle<CompiledUIDocument>) -> UiCanvas {
     UiCanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
@@ -63,7 +63,7 @@ const VFX_MARKUP: &str = r#"<!doctype html>
   </body>
 </html>"#;
 
-fn compiled_vfx_doc(markup: &str) -> Arc<CompiledUiDocument> {
+fn compiled_vfx_doc(markup: &str) -> Arc<CompiledUIDocument> {
     let manifest = assemble_authoring_manifest(&[vfx_authoring_fragment()]).expect("vfx UI fragment merges");
     Arc::new(compile_ui_document("assets/ui/vfx.html", markup, &manifest).expect("vfx UI markup compiles"))
 }
@@ -98,10 +98,10 @@ fn ui_particles_authoring_requires_vfx_fragment_and_records_package() {
 #[test]
 fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     let doc = compiled_vfx_doc(VFX_MARKUP);
-    let empty_registry = UiPackageRegistry::new();
+    let empty_registry = UIPackageRegistry::new();
     assert_eq!(
         empty_registry.refusal(&doc),
-        Some(UiPackageRefusal::MissingPackage {
+        Some(UIPackageRefusal::MissingPackage {
             owner: VFX_AUTHORING_OWNER.to_string(),
         })
     );
@@ -117,16 +117,16 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     });
     app.add_resource(RenderTextureRegistry::new());
     app.add_plugin(SpritePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     app.add_plugin(ParticlePlugin2D);
 
     assert!(
-        app.world.resource::<UiPackageRegistry>().refusal(&doc).is_none(),
+        app.world.resource::<UIPackageRegistry>().refusal(&doc).is_none(),
         "VfxPlugin must register the VFX authoring descriptor"
     );
     assert!(
         app.world
-            .resource::<UiMountedExtensions>()
+            .resource::<UIMountedExtensions>()
             .contains(VFX_RUNTIME_EXTENSION)
     );
 
@@ -182,86 +182,86 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     let handle = app
         .world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<CompiledUiDocument>(AssetId::new(), &doc.to_bytes());
+        .load_from_bytes::<CompiledUIDocument>(AssetId::new(), &doc.to_bytes());
     let canvas = app.world.spawn();
     app.world.add_component(canvas, overlay_canvas(handle));
 
     app.run_frame(FrameExecution::UpdateOnly);
-    assert_eq!(app.world.resource::<UiExtensionAttachments>().len(), 1);
-    assert_eq!(app.world.resource::<UiDynamicImageSources>().len(), 1);
+    assert_eq!(app.world.resource::<UIExtensionAttachments>().len(), 1);
+    assert_eq!(app.world.resource::<UIDynamicImageSources>().len(), 1);
     let fx_handle = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .element_handle("fx")
         .unwrap();
     let fx_node = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .resolve(fx_handle)
         .unwrap();
     let source_id = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .dynamic_image_at(fx_node)
         .expect("<acacia-vfx> must attach a dynamic image source");
     assert_eq!(
-        app.world.resource::<UiDynamicImageSources>().format(source_id),
-        Some(UiDynamicSourceFormat::Texture)
+        app.world.resource::<UIDynamicImageSources>().format(source_id),
+        Some(UIDynamicSourceFormat::Texture)
     );
     assert_eq!(
-        app.world.resource::<UiElementImages>().image(canvas, fx_handle),
-        Some(acacia_ui_mount::UiElementImage::RenderTexture(rt_a))
+        app.world.resource::<UIElementImages>().image(canvas, fx_handle),
+        Some(acacia_ui_mount::UIElementImage::RenderTexture(rt_a))
     );
 
     // Switch attribute to secondary camera, then unsupported HDR camera, then empty.
     app.world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .unwrap()
         .set_value(fx_handle, "camera", "secondary_cam")
         .unwrap();
     ui_extension_system(&mut app.world);
     assert_eq!(
-        app.world.resource::<UiElementImages>().image(canvas, fx_handle),
-        Some(acacia_ui_mount::UiElementImage::RenderTexture(rt_b))
+        app.world.resource::<UIElementImages>().image(canvas, fx_handle),
+        Some(acacia_ui_mount::UIElementImage::RenderTexture(rt_b))
     );
 
     // Unsupported HDR RenderTexture must refuse cleanly and clear stale source.
     app.world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .unwrap()
         .set_value(fx_handle, "camera", "hdr_cam")
         .unwrap();
     ui_extension_system(&mut app.world);
-    assert_eq!(app.world.resource::<UiElementImages>().image(canvas, fx_handle), None);
-    assert!(app.world.resource::<UiDynamicImageSources>().is_empty());
+    assert_eq!(app.world.resource::<UIElementImages>().image(canvas, fx_handle), None);
+    assert!(app.world.resource::<UIDynamicImageSources>().is_empty());
 
     // Entity bits fallback also resolves, and unmounting cleans up.
     let cam_a_bits = ((cam_a.generation() as u64) << 32) | cam_a.index() as u64;
     app.world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .unwrap()
         .set_value(fx_handle, "camera", &cam_a_bits.to_string())
         .unwrap();
     ui_extension_system(&mut app.world);
     assert_eq!(
-        app.world.resource::<UiElementImages>().image(canvas, fx_handle),
-        Some(acacia_ui_mount::UiElementImage::RenderTexture(rt_a))
+        app.world.resource::<UIElementImages>().image(canvas, fx_handle),
+        Some(acacia_ui_mount::UIElementImage::RenderTexture(rt_a))
     );
 
     app.world.despawn(canvas);
     app.run_frame(FrameExecution::UpdateOnly);
-    assert!(app.world.resource::<UiExtensionAttachments>().is_empty());
-    assert!(app.world.resource::<UiDynamicImageSources>().is_empty());
-    assert!(app.world.resource::<UiElementImages>().is_empty());
+    assert!(app.world.resource::<UIExtensionAttachments>().is_empty());
+    assert!(app.world.resource::<UIDynamicImageSources>().is_empty());
+    assert!(app.world.resource::<UIElementImages>().is_empty());
 }
 
 #[test]
@@ -334,7 +334,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(ParticlePlugin2D);
     app.add_plugin(ParticleRenderPlugin2D);
-    app.add_plugin(UiPlugin::with_overlay_target(FRAME_TARGET_GRAPH_OUTPUT));
+    app.add_plugin(UIPlugin::with_overlay_target(FRAME_TARGET_GRAPH_OUTPUT));
     app.add_exclusive_system(Phase::Render, render_2d_pipeline_system);
 
     // Main camera sees only layer 0 and clears to opaque dark blue.
@@ -393,7 +393,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     let ui_handle = app
         .world
         .resource_mut::<AssetServer>()
-        .load_from_bytes::<CompiledUiDocument>(AssetId::new(), &doc.to_bytes());
+        .load_from_bytes::<CompiledUIDocument>(AssetId::new(), &doc.to_bytes());
     let canvas = app.world.spawn();
     app.world.add_component(canvas, overlay_canvas(ui_handle));
 

@@ -12,8 +12,8 @@ use acacia_ui_api::{
     UiElementId, UiEventKey, UiEventSet, UiListenerCall, UiListenerHostKind, UiListenerHosts, UiListenerId,
 };
 
-use super::{BorrowedSource, UiAction, UiActionSource, action_for_source, deliver_source_to_queue};
-use crate::{MountedUiInstance, UiDocumentStore};
+use super::{BorrowedSource, UIAction, UIActionSource, action_for_source, deliver_source_to_queue};
+use crate::{MountedUIInstance, UIDocumentStore};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ListenerSlot {
@@ -63,7 +63,7 @@ impl ListenerTable {
     pub(crate) fn attach_handles(&mut self, handles: Arc<ListenerHandleTable>, canvas: Entity) {
         debug_assert!(
             self.nodes.is_empty(),
-            "listeners must be registered after inserting the mounted instance into UiDocumentStore"
+            "listeners must be registered after inserting the mounted instance into UIDocumentStore"
         );
         self.handles = handles;
         self.canvas = Some(canvas);
@@ -141,11 +141,11 @@ impl Drop for ListenerTable {
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Install a listener on a live element and return its engine-minted generational id.
     pub fn add_event_listener(&mut self, mut registration: UiCommandListener) -> Result<UiListenerId, UiCommandError> {
         self.resolve(registration.element).map_err(|err| match err {
-            crate::UiHandleRefusal::Stale => UiCommandError::StaleGeneration,
+            crate::UIHandleRefusal::Stale => UiCommandError::StaleGeneration,
             _ => UiCommandError::UnknownElement,
         })?;
         if registration.event.payload_kind(registration.phase).is_none() {
@@ -170,7 +170,7 @@ impl MountedUiInstance {
         self.code_listeners.remove(registration)
     }
 
-    pub(super) fn has_code_listener(&self, source: &UiActionSource, key: UiEventKey, active_only: bool) -> bool {
+    pub(super) fn has_code_listener(&self, source: &UIActionSource, key: UiEventKey, active_only: bool) -> bool {
         let matches = |element, capture: Option<bool>| {
             self.code_listeners.on(element).iter().any(|entry| {
                 entry.event == key.id
@@ -210,8 +210,8 @@ impl MountedUiInstance {
 }
 
 pub(super) struct PendingEvent {
-    pub(super) action: UiAction,
-    pub(super) source: UiActionSource,
+    pub(super) action: UIAction,
+    pub(super) source: UIActionSource,
     pub(super) arena: Vec<u8>,
 }
 
@@ -244,7 +244,7 @@ impl Drop for Dispatching<'_> {
 
 /// Dispatch the next queued event while no UI resources are borrowed.
 pub fn dispatch_next(world: &mut World) -> Option<(Entity, u64, UiDispatchOutcome)> {
-    let queue = world.get_resource::<UiDocumentStore>()?.dispatch_queue.clone();
+    let queue = world.get_resource::<UIDocumentStore>()?.dispatch_queue.clone();
     if queue.dispatching() {
         return None;
     }
@@ -256,11 +256,11 @@ pub fn dispatch_next(world: &mut World) -> Option<(Entity, u64, UiDispatchOutcom
 
 fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {
     let PendingEvent { action, source, arena } = &mut pending;
-    if let Some(store) = world.get_resource::<UiDocumentStore>()
+    if let Some(store) = world.get_resource::<UIDocumentStore>()
         && let Some(state) = store.get(action.canvas)
         && let Ok(node) = state.resolve(source.element)
     {
-        source.listeners = UiActionSource::path(state, node, true).listeners;
+        source.listeners = UIActionSource::path(state, node, true).listeners;
     }
     let mut outcome = UiDispatchOutcome::default();
     let key = action.key;
@@ -348,12 +348,12 @@ struct Delivery {
 
 fn live_listeners(
     world: &World,
-    action: &UiAction,
-    source: &UiActionSource,
+    action: &UIAction,
+    source: &UIActionSource,
     capture: bool,
     record: bool,
 ) -> Option<Delivery> {
-    let store = world.get_resource::<UiDocumentStore>()?;
+    let store = world.get_resource::<UIDocumentStore>()?;
     let state = store.get(action.canvas)?;
     let code = state
         .code_listeners
@@ -369,8 +369,8 @@ fn live_listeners(
 
 fn deliver(
     world: &mut World,
-    action: &UiAction,
-    source: &UiActionSource,
+    action: &UIAction,
+    source: &UIActionSource,
     phase: UiDispatchPhase,
     arena: &[u8],
     delivery: Delivery,
@@ -397,7 +397,7 @@ fn deliver(
 
 fn dispatch_calls(
     world: &mut World,
-    action: &UiAction,
+    action: &UIAction,
     listeners: Vec<UiCommandListener>,
     event: UiActionEvent,
     arena: &[u8],
@@ -424,7 +424,7 @@ fn dispatch_calls(
         }
         let batch = &listeners[..count];
         listeners = &listeners[count..];
-        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
             return;
         };
         let Some(state) = store.get_mut(action.canvas) else {

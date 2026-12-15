@@ -4,20 +4,20 @@ use acacia_ui_api::UiElementId;
 use acacia_ui_api::action::{UiEventId, UiEventKey, UiEventPhase};
 use acacia_ui_api::motion::{UiKeyframeTrackInput, UiPropertyPort, UiTransitionCandidate};
 
-use super::{UiAnimationTrack, UiTrackBank, UiTransitionTrack, element_key};
+use super::{UIAnimationTrack, UITrackBank, UITransitionTrack, element_key};
 
 fn is_transition_movement(duration_secs: f32, delay_secs: f32) -> bool {
     duration_secs + delay_secs > 0.0
 }
 
-fn take_named(running: &mut [Option<UiAnimationTrack>], name: &str) -> Option<UiAnimationTrack> {
+fn take_named(running: &mut [Option<UIAnimationTrack>], name: &str) -> Option<UIAnimationTrack> {
     running
         .iter_mut()
         .find(|slot| slot.as_ref().is_some_and(|track| track.name == name))
         .and_then(Option::take)
 }
 
-impl UiTrackBank {
+impl UITrackBank {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn reconcile_transitions(
         &mut self,
@@ -47,7 +47,7 @@ impl UiTrackBank {
                     && old_val != new_val
                     && is_transition_movement(candidate.duration_secs, candidate.delay_secs)
                 {
-                    active.push(UiTransitionTrack {
+                    active.push(UITransitionTrack {
                         target: candidate.target.clone(),
                         event_property: candidate.event_property,
                         start: old_val.clone(),
@@ -143,7 +143,7 @@ impl UiTrackBank {
                 (old_val.clone(), old_val.clone(), 1.0)
             };
 
-            next.push(UiTransitionTrack {
+            next.push(UITransitionTrack {
                 target: candidate.target.clone(),
                 event_property: candidate.event_property,
                 start,
@@ -215,7 +215,7 @@ impl UiTrackBank {
         canvas_tracks.clock = clock;
 
         let previous = canvas_tracks.animations.remove(&el_key).unwrap_or_default();
-        let mut running: Vec<Option<UiAnimationTrack>> = previous.into_iter().map(Some).collect();
+        let mut running: Vec<Option<UIAnimationTrack>> = previous.into_iter().map(Some).collect();
         let mut mounted = Vec::with_capacity(inputs.len());
 
         for input in inputs {
@@ -232,7 +232,7 @@ impl UiTrackBank {
                     existing.needs_flush = true;
                     existing
                 }
-                None => UiAnimationTrack {
+                None => UIAnimationTrack {
                     name: input.name.clone(),
                     tracks: input.tracks.clone(),
                     duration_secs: input.duration_secs,

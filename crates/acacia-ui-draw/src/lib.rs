@@ -7,10 +7,10 @@ use acacia_ecs::World;
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
-    BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect,
-    UiGradientDrawInstance, UiGradientMask, UiGradientQuad, UiGradientStopGpu, UiImageInstance, UiImagePlacement,
-    UiImageSource, UiLayerId, UiMaskMode, UiMaskPlacement, UiMaskSource, UiOverlayDrawList, UiRectInstance,
-    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    BatchKind, ClipId, ClipShape, NineSliceSource, UIBatch, UICanvasDrawEntry, UIColorMatrix, UIDrawList, UIEffect,
+    UIGradientDrawInstance, UIGradientMask, UIGradientQuad, UIGradientStopGpu, UIImageInstance, UIImagePlacement,
+    UIImageSource, UILayerId, UIMaskMode, UIMaskPlacement, UIMaskSource, UIOverlayDrawList, UIRectInstance,
+    UIScreenCameraDrawList, UIShadowInstance, UITextInstance, UIWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundBox, BackgroundImage, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
@@ -20,13 +20,13 @@ use acacia_ui_style::{
 use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
 
-use acacia_ui_mount::canvas_state::{TextMeasureKey, UiDebugHighlight};
+use acacia_ui_mount::canvas_state::{TextMeasureKey, UIDebugHighlight};
 use acacia_ui_mount::geometry_cache::{
     BackgroundLayerGeometry, BackgroundLayerKind, ControlPartGeometry, GeometryCache, NineSliceGeometry, NodeGeometry,
     TextEffect,
 };
 use acacia_ui_mount::mounted::generated::GeneratedBoxes;
-use acacia_ui_mount::mounted::{MountedDom, UiDocumentStore};
+use acacia_ui_mount::mounted::{MountedDom, UIDocumentStore};
 use acacia_ui_mount::systems::geometry::boxes::{
     PaintedBox, background_paint_box, constrained_corner_radii, constrained_elliptical_corner_radii,
     containing_block_width, content_paint_box, has_elliptical_radii, has_nonzero_radii, padding_paint_box, paint_box,

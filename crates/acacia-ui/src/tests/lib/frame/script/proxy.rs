@@ -29,17 +29,17 @@ fn answers(bytes: &[u8]) -> Vec<Result<UiCommandResultValueData, UiCommandError>
 }
 
 /// A proxy holding what the owning thread forwards for `canvas`.
-fn presenting(world: &World, canvas: Entity) -> (UiPresentationForwarder, UiPresentationProxy) {
-    let mut forwarder = UiPresentationForwarder::default();
+fn presenting(world: &World, canvas: Entity) -> (UIPresentationForwarder, UIPresentationProxy) {
+    let mut forwarder = UIPresentationForwarder::default();
     forwarder.present(canvas);
-    let proxy = UiPresentationProxy::default();
+    let proxy = UIPresentationProxy::default();
     proxy.receive(forwarder.forward(world).expect("the first delivery"));
     (forwarder, proxy)
 }
 
 /// The handle the proxy answers for `authored_id` on `canvas`, found the way
 /// a managed caller finds one: the document instance, then the element.
-fn proxied_element(proxy: &UiPresentationProxy, canvas: Entity, authored_id: &str) -> UiElementId {
+fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &str) -> UiElementId {
     let bits = (u64::from(canvas.generation()) << 32) | u64::from(canvas.index());
     let instance = batch(|_| {
         vec![acacia_ui_api::UiPresentationCommandData::TryGetDocumentInstance(
@@ -98,7 +98,7 @@ fn a_write_recorded_by_a_proxy_changes_the_world_once_applied() {
     assert!(proxy.take_recorded().is_empty(), "a batch is handed over once");
     let text = |world: &World| {
         acacia_ui_mount::presentation_text(
-            world.resource::<UiDocumentStore>().get(canvas).unwrap(),
+            world.resource::<UIDocumentStore>().get(canvas).unwrap(),
             note,
         )
         .unwrap()
@@ -124,7 +124,7 @@ fn a_batch_reading_the_live_presentation_is_refused_whole() {
     });
     assert_eq!(
         proxy.execute(&read),
-        Err(UiProxyError::NeedsWorld(
+        Err(UIProxyError::NeedsWorld(
             acacia_ui_api::UiPresentationCommandKind::ReadControlProperty
         ))
     );
@@ -194,7 +194,7 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
 /// One read the way a window reads each frame: the cursor moves on to what the
 /// answer names next, and the answer says how many actions it carried.
 fn read_forwarded(
-    proxy: &UiPresentationProxy,
+    proxy: &UIPresentationProxy,
     canvas: Entity,
     cursor: &mut acacia_ui_api::UiActionCursor,
 ) -> usize {

@@ -2,14 +2,14 @@ use super::*;
 use crate::clip::{ClipId, ClipTree};
 
 /// A clip intersection in one stencil bit. Start filled, then erase each shape's exterior.
-pub(super) struct UiStencilCut {
+pub(super) struct UIStencilCut {
     enabled: bool,
     current: Option<ClipId>,
     marked: bool,
     view_offset: u32,
     stop: ClipId,
 }
-impl UiStencilCut {
+impl UIStencilCut {
     pub(super) fn new(enabled: bool, stop: ClipId) -> Self {
         Self {
             enabled,
@@ -25,8 +25,8 @@ impl UiStencilCut {
     pub(super) fn enter(
         &mut self,
         pass: &mut acacia_gpu::api::RenderPass<'_>,
-        pipeline: &UiPipelineRes,
-        buffers: &UiGpuBuffers,
+        pipeline: &UIPipelineRes,
+        buffers: &UIGpuBuffers,
         clips: &ClipTree,
         clip: ClipId,
         view_offset: u32,
@@ -60,8 +60,8 @@ impl UiStencilCut {
     pub(super) fn leave(
         &mut self,
         pass: &mut acacia_gpu::api::RenderPass<'_>,
-        pipeline: &UiPipelineRes,
-        buffers: &UiGpuBuffers,
+        pipeline: &UIPipelineRes,
+        buffers: &UIGpuBuffers,
     ) {
         self.current = None;
         if !self.enabled || !self.marked {
@@ -84,7 +84,7 @@ impl UiStencilCut {
 /// shares a camera's depth buffer, or carries a stencil of its own to cut
 /// shapes with, or has neither.
 pub(super) fn batch_pipeline(
-    pipeline_res: &UiPipelineRes,
+    pipeline_res: &UIPipelineRes,
     kind: BatchKind,
     depth_test: bool,
     depth_attachment: bool,

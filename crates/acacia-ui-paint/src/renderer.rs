@@ -25,7 +25,7 @@ use acacia_rhi::Handle;
 use glam::{Mat4, Quat, Vec3};
 
 use crate::authored_features::register_authored_feature_constructors;
-use crate::feature::{UiOverlayTargetFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature};
+use crate::feature::{UIOverlayTargetFeature, UIScreenCameraTargetFeature, UIWorldSpaceFeature};
 
 /// The fraction of its render target a camera draws into.
 ///
@@ -33,7 +33,7 @@ use crate::feature::{UiOverlayTargetFeature, UiScreenCameraTargetFeature, UiWorl
 /// has area, because [`collect_ui_camera_viewports`] sanitizes on the way in.
 /// A canvas can therefore multiply by them without checking anything.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UiCameraViewport {
+pub struct UICameraViewport {
     pub x: f32,
     pub y: f32,
     pub width: f32,
@@ -44,7 +44,7 @@ pub struct UiCameraViewport {
     pub texture_size: Option<[u32; 2]>,
 }
 
-impl UiCameraViewport {
+impl UICameraViewport {
     /// The whole window.
     pub const FULL: Self = Self {
         x: 0.0,
@@ -61,7 +61,7 @@ impl UiCameraViewport {
     }
 }
 
-impl From<CameraViewport> for UiCameraViewport {
+impl From<CameraViewport> for UICameraViewport {
     fn from(viewport: CameraViewport) -> Self {
         let viewport = viewport.sanitized();
         Self {
@@ -77,7 +77,7 @@ impl From<CameraViewport> for UiCameraViewport {
 /// The space the frame's view draws in. UI canvases placed in the world are
 /// oriented differently in each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UiViewSpace {
+pub enum UIViewSpace {
     World2D,
     World3D,
 }
@@ -88,8 +88,8 @@ pub enum UiViewSpace {
 /// it draws in, the matrix that carries a world point to clip space, and the
 /// rotation a canvas copies when it faces the camera.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UiViewProjection {
-    pub space: UiViewSpace,
+pub struct UIViewProjection {
+    pub space: UIViewSpace,
     pub view_projection: Mat4,
     pub camera_rotation: Quat,
 }
@@ -98,7 +98,7 @@ pub struct UiViewProjection {
 ///
 /// The same shape the renderer packages register: a 2D renderer says yes to its
 /// own camera component, a 3D renderer to its own.
-pub type UiCameraTargetValidator = fn(world: &World, target: Entity) -> bool;
+pub type UICameraTargetValidator = fn(world: &World, target: Entity) -> bool;
 
 /// Make sure the world can answer camera questions at all.
 ///
@@ -114,7 +114,7 @@ pub fn ensure_ui_camera_viewports(world: &mut World) {
 ///
 /// Renderer packages register through `acacia-render` directly; this is the
 /// door for a caller that owns UI but not a renderer.
-pub fn register_ui_camera_target_validator(world: &mut World, validator: UiCameraTargetValidator) {
+pub fn register_ui_camera_target_validator(world: &mut World, validator: UICameraTargetValidator) {
     ensure_ui_camera_viewports(world);
     world
         .resource_mut::<CameraViewportProviders>()
@@ -123,7 +123,7 @@ pub fn register_ui_camera_target_validator(world: &mut World, validator: UiCamer
 
 /// Replace `viewports` with the rectangle every live camera owns, and the
 /// render texture it draws into when it draws into one.
-pub fn collect_ui_camera_viewports(world: &World, viewports: &mut HashMap<Entity, UiCameraViewport>) {
+pub fn collect_ui_camera_viewports(world: &World, viewports: &mut HashMap<Entity, UICameraViewport>) {
     let mut collected: HashMap<Entity, CameraViewport> = HashMap::new();
     acacia_render::collect_camera_viewports(world, &mut collected);
     let mut targets: HashMap<Entity, u64> = HashMap::new();
@@ -143,9 +143,9 @@ pub fn collect_ui_camera_viewports(world: &World, viewports: &mut HashMap<Entity
         let texture_size = texture_size(&entity);
         (
             entity,
-            UiCameraViewport {
+            UICameraViewport {
                 texture_size,
-                ..UiCameraViewport::from(viewport)
+                ..UICameraViewport::from(viewport)
             },
         )
     }));
@@ -157,16 +157,16 @@ pub fn is_ui_camera_target(world: &World, target: Entity) -> bool {
 }
 
 /// The view the frame is being drawn through, if one is current.
-pub fn current_ui_view_projection(world: &World) -> Option<UiViewProjection> {
+pub fn current_ui_view_projection(world: &World) -> Option<UIViewProjection> {
     let view = world.get_resource::<CurrentRenderView>()?;
     Some(ui_view_projection(&view))
 }
 
-pub(crate) fn ui_view_projection(view: &CurrentRenderView) -> UiViewProjection {
-    UiViewProjection {
+pub(crate) fn ui_view_projection(view: &CurrentRenderView) -> UIViewProjection {
+    UIViewProjection {
         space: match view.space {
-            RenderViewSpace::World2D => UiViewSpace::World2D,
-            RenderViewSpace::World3D => UiViewSpace::World3D,
+            RenderViewSpace::World2D => UIViewSpace::World2D,
+            RenderViewSpace::World3D => UIViewSpace::World3D,
         },
         view_projection: view.view_projection,
         camera_rotation: view.camera_rotation,
@@ -181,16 +181,16 @@ pub fn ui_canvas_world_transform(
     world: &World,
     placement: Entity,
     face_camera: bool,
-    view: &UiViewProjection,
+    view: &UIViewProjection,
 ) -> Option<Mat4> {
-    let placed_3d = (view.space == UiViewSpace::World3D)
+    let placed_3d = (view.space == UIViewSpace::World3D)
         .then(|| placement_3d(world, placement))
         .flatten();
     let (scale, rotation, position) = placed_3d.or_else(|| placement_2d(world, placement))?;
     let rotation = match (face_camera, view.space) {
         (false, _) => rotation,
-        (true, UiViewSpace::World3D) => view.camera_rotation,
-        (true, UiViewSpace::World2D) => Quat::IDENTITY,
+        (true, UIViewSpace::World3D) => view.camera_rotation,
+        (true, UIViewSpace::World2D) => Quat::IDENTITY,
     };
     Some(Mat4::from_scale_rotation_translation(scale, rotation, position))
 }
@@ -223,7 +223,7 @@ fn placement_2d(_world: &World, _placement: Entity) -> Option<(Vec3, Quat, Vec3)
 
 /// Physical raster pixels per world-text layout pixel in the active camera.
 /// The same world-plane matrix and camera rectangle are used when drawing.
-pub fn world_ui_raster_scale(world: &World, entry: &crate::UiCanvasDrawEntry) -> Option<f32> {
+pub fn world_ui_raster_scale(world: &World, entry: &crate::UICanvasDrawEntry) -> Option<f32> {
     let matrix = world_ui_pixel_matrix(world, entry)?;
     let origin = matrix.project_point3(glam::Vec3::ZERO);
     let scale = (matrix.project_point3(glam::Vec3::X) - origin)
@@ -233,7 +233,7 @@ pub fn world_ui_raster_scale(world: &World, entry: &crate::UiCanvasDrawEntry) ->
     (scale.is_finite() && scale > 0.0).then_some(scale.max(0.0001))
 }
 
-pub(crate) fn world_ui_pixel_grid(world: &World, entry: &crate::UiCanvasDrawEntry) -> Option<crate::UiPixelGrid> {
+pub(crate) fn world_ui_pixel_grid(world: &World, entry: &crate::UICanvasDrawEntry) -> Option<crate::UIPixelGrid> {
     let matrix = world_ui_pixel_matrix(world, entry)?;
     // A perspective plane, rotation or skew has no shared physical row.
     if matrix.x_axis.w != 0.0 || matrix.y_axis.w != 0.0 || matrix.w_axis.w == 0.0 {
@@ -251,7 +251,7 @@ pub(crate) fn world_ui_pixel_grid(world: &World, entry: &crate::UiCanvasDrawEntr
     crate::pixel_grid::uniform_pixel_grid(map)
 }
 
-fn world_ui_pixel_matrix(world: &World, entry: &crate::UiCanvasDrawEntry) -> Option<Mat4> {
+fn world_ui_pixel_matrix(world: &World, entry: &crate::UICanvasDrawEntry) -> Option<Mat4> {
     let view = world.get_resource::<CurrentRenderView>()?;
     let matrix = crate::feature::render::world_canvas_matrix(entry, world, &view)?;
     let (width, height) = match view.target_texture {
@@ -334,8 +334,8 @@ fn insert_ui_features_into(pipeline: &mut RenderPipeline, overlay_target: &'stat
         overlay_target
     };
     for feature in [
-        Box::new(UiWorldSpaceFeature::new(target, depth)) as Box<dyn RenderFeature>,
-        Box::new(UiScreenCameraTargetFeature::new(target, depth)),
+        Box::new(UIWorldSpaceFeature::new(target, depth)) as Box<dyn RenderFeature>,
+        Box::new(UIScreenCameraTargetFeature::new(target, depth)),
     ] {
         if pipeline.has_feature(feature.id()) {
             continue;
@@ -370,7 +370,7 @@ pub(crate) fn insert_overlay_feature_into(pipeline: &mut RenderPipeline, overlay
         })
         .or_else(|| pipeline.feature_index("acacia::tonemap").map(|index| index + 1))
         .unwrap_or(pipeline.feature_count());
-    pipeline.insert_feature(idx, Box::new(UiOverlayTargetFeature::new(overlay_target)));
+    pipeline.insert_feature(idx, Box::new(UIOverlayTargetFeature::new(overlay_target)));
 }
 
 #[cfg(test)]

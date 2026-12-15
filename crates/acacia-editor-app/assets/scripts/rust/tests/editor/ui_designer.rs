@@ -1,12 +1,12 @@
 use super::*;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
 use acacia_editor_ui::surfaces::EditorSurfaces;
-use acacia_ui_mount::UiCanvasMount;
+use acacia_ui_mount::UICanvasMount;
 
 fn mounted_designer_canvas(app: &App, host: acacia_core::Entity) -> acacia_core::Entity {
     let surfaces = app.world.resource::<EditorSurfaces>();
     let canvas = surfaces.ui_designer.snapshot.mounted_canvas.unwrap_or_else(|| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let has_el = store
             .get(host)
             .and_then(|d| d.element_handle("ui-designer-canvas"))
@@ -21,17 +21,17 @@ fn mounted_designer_canvas(app: &App, host: acacia_core::Entity) -> acacia_core:
     });
     let mount = app
         .world
-        .get_component::<UiCanvasMount>(canvas)
-        .expect("designer canvas should carry UiCanvasMount");
+        .get_component::<UICanvasMount>(canvas)
+        .expect("designer canvas should carry UICanvasMount");
     assert_eq!(mount.host, host);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let host_doc = store.get(host).unwrap();
     assert_eq!(mount.element, host_doc.element_handle("ui-designer-canvas").unwrap());
     canvas
 }
 
 fn designer_element_canvas_rect(app: &App, designer_canvas: acacia_core::Entity, id: &str) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let doc = store.get(designer_canvas).unwrap();
     let idx = doc
         .live_nodes()
@@ -42,7 +42,7 @@ fn designer_element_canvas_rect(app: &App, designer_canvas: acacia_core::Entity,
 }
 
 fn host_element_window_rect(app: &App, host: acacia_core::Entity, name: &str) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let doc = store.get(host).unwrap();
     let el = doc.element_handle(name).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, doc, el).unwrap();
@@ -145,7 +145,7 @@ fn embedded_canvas_mounts_linked_css_selects_elements_and_isolates_child_input()
     );
 
     // Clicking the designed <button> must never fire UI actions on the embedded child canvas.
-    use acacia_ui_mount::UiActionQueueExt;
+    use acacia_ui_mount::UIActionQueueExt;
     let received_child_actions = app
         .world
         .resource::<acacia_events::EngineEventQueue>()

@@ -9,8 +9,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Responsibilities
 
 - Runs `ui_paint_system` once per frame: clears and refills
-  `UiDrawList`, `UiOverlayDrawList`, `UiScreenCameraDrawList` and
-  `UiWorldSpaceDrawList` from the `UiDocumentStore`.
+  `UIDrawList`, `UIOverlayDrawList`, `UIScreenCameraDrawList` and
+  `UIWorldSpaceDrawList` from the `UIDocumentStore`.
 - Turns computed style and layout into primitives: backgrounds,
   borders, border images, outlines, shadows, text runs and decorations,
   selection, vector paths and images, replaced images, scrollbars and
@@ -54,8 +54,8 @@ Package: `acacia-ui`. Zone: runtime.
 2. Take mounted canvases out of the store, then walk each remaining
    canvas through `DrawListBuilder`, opening a surface layer for camera
    and world canvases.
-3. Push one `UiCanvasDrawEntry` per canvas into the list for its render
-   mode, append world text, and replace `UiDrawList` with the result.
+3. Push one `UICanvasDrawEntry` per canvas into the list for its render
+   mode, append world text, and replace `UIDrawList` with the result.
 4. Sort each entry list by sort layer, then sort order.
 
 ## Invariants and decisions
@@ -63,7 +63,7 @@ Package: `acacia-ui`. Zone: runtime.
 1. Paint follows the seven steps of CSS 2.1 Appendix E. A subtree is
    isolated into a layer only when its effect chain is not empty, it
    is promoted, or it is a backdrop root a descendant reads.
-2. Paint reads each canvas through `MountedUiInstance::paint_view`
+2. Paint reads each canvas through `MountedUIInstance::paint_view`
    (`MountedPaint`), splitting read-only live-node access from
    `&mut GeometryCache`. Node geometry is cached and replayed; a node is
    emitted again only when it carries `PAINT_DIRTY` or its containing
@@ -85,7 +85,7 @@ Package: `acacia-ui`. Zone: runtime.
    untransformed view.
 6. How far a filter reads outside a box is asked of `acacia-ui-style`,
    not worked out here.
-7. The selection outline reads the editor's `UiDebugHighlight`
+7. The selection outline reads the editor's `UIDebugHighlight`
    resource; without it the step does nothing.
 8. Comma-separated `background-*` layers emit back-to-front into
    `NodeGeometry::background_layers`, each resolving its own origin,

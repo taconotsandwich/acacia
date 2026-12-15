@@ -20,7 +20,7 @@ use acacia_ui_layout::{DirtyFlags, computed_to_taffy, establishes_fixed_containi
 use acacia_ui_style::{ComputedStyle, PseudoElement, damage_between};
 use acacia_ui_text::ShapedText;
 
-use super::MountedUiInstance;
+use super::MountedUIInstance;
 use crate::canvas_state::TextMeasureKey;
 
 /// One derived box.
@@ -122,7 +122,7 @@ impl GeneratedBoxes {
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Make the derived box at `slot` on `owner` be what `style` says, and
     /// report whether that changed anything.
     ///

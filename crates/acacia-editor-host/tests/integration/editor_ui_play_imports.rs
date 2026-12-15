@@ -96,7 +96,7 @@ fn shown(frame: &PlayFrame) -> Vec<&'static str> {
     let [canvas] = frame.ui_canvases.as_slice() else {
         return Vec::new();
     };
-    let mut mirrored = acacia_ui_mount::MountedUiInstance::new(
+    let mut mirrored = acacia_ui_mount::MountedUIInstance::new(
         Arc::new(acacia_editor_test_support::ui_documents::document(
             "<html><body></body></html>",
         )),

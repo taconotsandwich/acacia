@@ -10,7 +10,7 @@ use acacia::{
     ecs::World,
     environment::Atmosphere,
     gpu::{ComputeShaderMetadata, ComputeShaderRegistry},
-    graph::GraphViewUi,
+    graph::GraphViewUI,
     http_server::HttpPlugin,
     image::Texture,
     input::InputResource,
@@ -39,7 +39,7 @@ use acacia::{
     terrain3d::TerrainData,
     tilemap2d::Tilemap2D,
     tweening::TweenPlugin,
-    ui::UiPlugin,
+    ui::UIPlugin,
     video::VideoPlugin,
     water::{Buoyancy, WaterSurface},
     window::WindowId,
@@ -63,7 +63,7 @@ fn main() {
     existing_public_symbol::<Atmosphere>();
     existing_public_symbol::<Shader>();
     existing_public_symbol::<ComputeShaderRegistry>();
-    existing_public_symbol::<GraphViewUi>();
+    existing_public_symbol::<GraphViewUI>();
     existing_public_symbol::<HttpPlugin>();
     existing_public_symbol::<Texture>();
     existing_public_symbol::<InputResource>();
@@ -94,7 +94,7 @@ fn main() {
     existing_public_symbol::<TerrainData>();
     existing_public_symbol::<Tilemap2D>();
     existing_public_symbol::<TweenPlugin>();
-    existing_public_symbol::<UiPlugin>();
+    existing_public_symbol::<UIPlugin>();
     existing_public_symbol::<VfxPlugin>();
     existing_public_symbol::<VideoPlugin>();
     existing_public_symbol::<WaterSurface>();

@@ -10,10 +10,10 @@ mod node_descriptor;
 mod projection;
 mod system;
 
-pub use component::{GraphViewUi, GraphViewUiBundle};
+pub use component::{GraphViewUI, GraphViewUIBundle};
 pub use node_descriptor::register_graph_view_descriptor;
-pub use projection::{GraphViewUiProjection, project_graph_view};
-pub use system::{GraphViewUiPlugin, graph_view_ui_system};
+pub use projection::{GraphViewUIProjection, project_graph_view};
+pub use system::{GraphViewUIPlugin, graph_view_ui_system};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

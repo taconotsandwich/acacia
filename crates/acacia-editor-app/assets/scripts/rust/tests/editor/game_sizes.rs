@@ -4,22 +4,22 @@ use acacia_ui_script::UiPresentationCommands;
 fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
     press(app, entity, "game-profile");
     let list = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let list = document.element_handle("game-profile-options").unwrap();
-        acacia_ui_mount::UiActionSource::new(document, document.resolve(list).unwrap()).element
+        acacia_ui_mount::UIActionSource::new(document, document.resolve(list).unwrap()).element
     };
     app.world
         .resource_mut::<UiPresentationCommands>()
         .set_scroll_offset(list, [0.0, 10000.0]);
     run_until_idle(app);
     let option = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle("game-profile-options").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 "game-profile-option",
             )
             .unwrap_or_else(|| {

@@ -318,7 +318,7 @@ impl ShellPanel for Graph {
         generation: u32,
         snapshot: &acacia_editor::state::EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui_script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UICollectionRows,
     ) {
         Graph::publish(
             self,

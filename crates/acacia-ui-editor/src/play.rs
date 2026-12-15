@@ -6,7 +6,7 @@ use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
-use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
+use acacia_editor_play::{PlayError, PlayUICanvasSnapshot};
 use acacia_editor_runtime::play_ui::PlayUiProvider;
 use acacia_loader::{AssetLoader, LoadContext};
 
@@ -20,8 +20,8 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(UI_CANVASES);
 }
 
-fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
-    let Some(store) = world.get_resource::<acacia_ui_mount::UiDocumentStore>() else {
+fn canvas_snapshots(world: &World) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
+    let Some(store) = world.get_resource::<acacia_ui_mount::UIDocumentStore>() else {
         return Ok(Vec::new());
     };
     let mut snapshots = Vec::new();
@@ -31,7 +31,7 @@ fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayErro
                 "live UiCanvas entity {entity:?} has no node id for Game View mirroring"
             ))
         })?;
-        snapshots.push(PlayUiCanvasSnapshot {
+        snapshots.push(PlayUICanvasSnapshot {
             node_id,
             presentation: acacia_ui_mount::snapshot::capture(state)
                 .map_err(|error| PlayError::backend(error.to_string()))?,
@@ -57,7 +57,7 @@ fn hydrate_documents(
         return Ok(0);
     }
 
-    let loader = acacia_ui_core::CompiledUiDocumentLoader;
+    let loader = acacia_ui_core::CompiledUIDocumentLoader;
     let mut loaded = 0;
     let target = acacia_asset::ImportTarget::default();
     let store = acacia_asset::ProjectImportStore::open(project_root)?;
@@ -74,7 +74,7 @@ fn hydrate_documents(
                 continue;
             }
         };
-        let Some(assets) = world.get_resource_mut::<acacia_ui_mount::UiDocumentAssets>() else {
+        let Some(assets) = world.get_resource_mut::<acacia_ui_mount::UIDocumentAssets>() else {
             continue;
         };
         assets.insert(asset_id, document);

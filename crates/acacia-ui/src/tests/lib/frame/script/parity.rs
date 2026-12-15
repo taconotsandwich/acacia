@@ -16,7 +16,7 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
         served(&world, lookup),
         UiCommandResultValueData::Element(element(&world, second, "score"))
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(first).unwrap(), element(&world, first, "score"))
             .unwrap(),
@@ -47,7 +47,7 @@ fn script_class_switch_and_compound_control_payload_live_in_the_command_queue_ar
     frame(&mut world);
     served(&world, classed);
     served(&world, ranged);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(
         state
@@ -73,7 +73,7 @@ fn script_class_switch_and_compound_control_payload_live_in_the_command_queue_ar
 #[test]
 fn projected_select_popup_paints_projected_option_backgrounds() {
     use acacia_ui_paint::{
-        UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+        UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList,
     };
     let markup = r#"<html><head><style>
     select { width: 100px; height: 20px; }
@@ -82,10 +82,10 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
     </style><template name="choice"><option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option></template></head>
     <body><select id="pick" acacia-items="choices" acacia-item-template="choice"></select></body></html>"#;
     let (mut world, canvas) = world(markup);
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let instance = collection_instance(&world, canvas);
     let pick = element(&world, canvas, "pick");
     let replaced = queue(&mut world, |commands| {
@@ -99,13 +99,13 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
     frame(&mut world);
     served(&world, replaced);
     acacia_ui_draw::ui_paint_system(&mut world);
-    let closed = world.resource::<UiDrawList>().rect_instances.len();
+    let closed = world.resource::<UIDrawList>().rect_instances.len();
     let opened = queue(&mut world, |commands| commands.open_popup(pick, None));
     frame(&mut world);
     served(&world, opened);
     acacia_ui_draw::ui_paint_system(&mut world);
     assert!(
-        world.resource::<UiDrawList>().rect_instances.len() > closed,
+        world.resource::<UIDrawList>().rect_instances.len() > closed,
         "the open projected option contributes its background"
     );
 }

@@ -1,4 +1,4 @@
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 // A mounted canvas takes input through its host: inside its element's content
 // box, where the host itself would have reached the element, and never where
 // the host draws something over it. What it takes, the host does not see.
@@ -58,7 +58,7 @@ pub(super) fn mount_controls(
 ) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CONTROLS_DOC), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element });
+    world.add_component(child, UICanvasMount { host, element });
     settle(world);
     child
 }
@@ -154,14 +154,14 @@ fn a_popup_the_host_opens_over_a_mounted_canvas_takes_the_press_first() {
     assert_eq!(press(&mut world, on_menu), vec![(child, target)]);
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(host)
         .expect("the host is mounted")
         .open_popup(
             menu,
-            UiPopupAnchor::Element(cover),
+            UIPopupAnchor::Element(cover),
             BELOW,
-            acacia_ui_mount::UiPopupBehavior::default(),
+            acacia_ui_mount::UIPopupBehavior::default(),
         );
     settle(&mut world);
     assert_eq!(

@@ -9,7 +9,7 @@ use super::*;
 /// drops the text it was composing, and no clipboard read is awaited.
 pub(super) fn keyboard(world: &World, canvases: &[acacia_core::Entity]) {
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     for &entity in canvases {

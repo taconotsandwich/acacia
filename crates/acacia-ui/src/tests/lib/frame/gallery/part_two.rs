@@ -1,4 +1,4 @@
-use crate::plugin::UiPlugin;
+use crate::plugin::UIPlugin;
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_input::{InputPlugin, InputResource};
@@ -6,18 +6,18 @@ use acacia_loader::Handle;
 use acacia_ui_api::input_port::{
     UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputPort, UiInputWindowFrame, UiTextInputPurpose,
 };
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenDescriptor, UiScreenStack};
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenDescriptor, UIScreenStack};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentAssets, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentAssets, UIDocumentStore, UiCanvas,
     set_presentation_class, try_presentation_focus,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, TextInputPurpose, WindowState};
 
-fn compiled_gallery_handle(app: &mut App, markup: &str) -> Handle<CompiledUiDocument> {
+fn compiled_gallery_handle(app: &mut App, markup: &str) -> Handle<CompiledUIDocument> {
     let doc = acacia_ui_mount::test_support::document(markup);
     let id = AssetId::new();
-    app.world.resource_mut::<UiDocumentAssets>().insert(id, doc);
+    app.world.resource_mut::<UIDocumentAssets>().insert(id, doc);
     Handle::new(id)
 }
 
@@ -30,7 +30,7 @@ fn gallery_app() -> App {
         ..WindowState::default()
     });
     app.add_plugin(InputPlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     if !app.world.resources().contains::<UiInputPort>() {
         app.add_resource(UiInputPort::default());
     }
@@ -78,7 +78,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     app.update();
 
     let (elem, node_idx) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let idx = state.dom().query_selector("#badge").unwrap();
         assert_eq!(state.style(idx).opacity, 0.25);
@@ -86,7 +86,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     };
 
     set_presentation_class(
-        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         elem,
         "dim",
         true,
@@ -95,7 +95,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     app.update();
     assert_eq!(
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .style(node_idx)
@@ -104,7 +104,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
 
     set_presentation_class(
-        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         elem,
         "featured",
         true,
@@ -113,7 +113,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     app.update();
     assert_eq!(
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .style(node_idx)
@@ -122,7 +122,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
 
     set_presentation_class(
-        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         elem,
         "featured",
         false,
@@ -131,7 +131,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     app.update();
     assert_eq!(
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .style(node_idx)
@@ -140,7 +140,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     );
 
     set_presentation_class(
-        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         elem,
         "dim",
         false,
@@ -149,7 +149,7 @@ fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     app.update();
     assert_eq!(
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .style(node_idx)
@@ -242,7 +242,7 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
 
     // Active KeyboardMouse scheme shows Enter while scheme="PlayStation" shows Cross + glyph.
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let base_st = store.get(base).unwrap();
         let prompt = base_st.dom().query_selector("#prompt-submit").unwrap();
         let ps = base_st.dom().query_selector("#prompt-ps").unwrap();
@@ -252,7 +252,7 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
 
     // Seed focus on #play, switch active scheme to PlayStation, push modal screen.
     let play = {
-        let store = app.world.resource_mut::<UiDocumentStore>();
+        let store = app.world.resource_mut::<UIDocumentStore>();
         let st = store.get_mut(base).unwrap();
         let play = st.dom().query_selector("#play").unwrap();
         let play_elem = st.identify(play);
@@ -265,11 +265,11 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         input.set_scheme(user, "PlayStation").unwrap();
     }
 
-    UiScreenStack::push_screen(&mut app.world, UiScreenDescriptor::new(modal));
+    UIScreenStack::push_screen(&mut app.world, UIScreenDescriptor::new(modal));
     app.update();
 
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let base_st = store.get(base).unwrap();
         let prompt = base_st.dom().query_selector("#prompt-submit").unwrap();
         assert_eq!(base_st.direct_text_content(prompt).as_deref(), Some("Cross"));
@@ -296,9 +296,9 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
     }];
     acacia_ui_input::ui_input_system(&mut app.world);
 
-    assert_eq!(app.world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
+    assert_eq!(app.world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
     assert_eq!(
-        app.world.resource::<UiDocumentStore>().get(base).unwrap().focused_node,
+        app.world.resource::<UIDocumentStore>().get(base).unwrap().focused_node,
         Some(play)
     );
 }
@@ -319,7 +319,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     app.update();
 
     let (hud, email, email_elem) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let st = store.get(entity).unwrap();
         (
             st.dom().query_selector("#hud").unwrap(),
@@ -328,7 +328,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
         )
     };
     try_presentation_focus(
-        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        app.world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         None,
         entity,
         email_elem,
@@ -360,13 +360,13 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
         app.world.resource::<UiInputPort>().reports[0].text_input_purpose,
         UiTextInputPurpose::Email
     );
-    assert_eq!(app.world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
+    assert_eq!(app.world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
 
     // Next frame update computes #hud padding-bottom from env(keyboard-inset-bottom).
     app.update();
     assert_eq!(
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .style(hud)
@@ -376,7 +376,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     );
     assert_eq!(
         app.world
-            .resource::<UiKeyboardInsets>()
+            .resource::<UIKeyboardInsets>()
             .0
             .get(&PRIMARY_WINDOW_ID)
             .copied(),
@@ -386,7 +386,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     acacia_ui_input::osk::invoke_key(&mut app.world, PRIMARY_WINDOW_ID, "char:@");
     acacia_ui_input::osk::invoke_key(&mut app.world, PRIMARY_WINDOW_ID, "done");
     app.update();
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let st = store.get(entity).unwrap();
     assert_eq!(st.direct_text_content(email).as_deref(), Some("hi@"));
     assert_eq!(st.style(hud).padding.bottom, acacia_ui_style::LengthPercentage::Px(0.0));

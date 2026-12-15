@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::{collections::HashMap, ops::Range};
 
-use acacia_ui_compiler::UiSourceDocument;
+use acacia_ui_compiler::UISourceDocument;
 use acacia_ui_style::selector::Specificity;
 
 use super::{UiDocumentError, element_children, element_with_local_id, html_spans, local_id};
@@ -92,11 +92,11 @@ pub fn embedded_style_blocks(markup: &str) -> Vec<UiEmbeddedStyleBlock> {
 
 /// The document's own style sources in the order the runtime cascades them:
 /// `embedded`, one per `<style>` block as [`embedded_style_blocks`] counts
-/// them, and `linked`, one per [`UiSourceDocument::stylesheet_links`] href,
+/// them, and `linked`, one per [`UISourceDocument::stylesheet_links`] href,
 /// merged in tree order. A source the tree does not place keeps its list's
 /// order after the placed ones.
 #[cfg(feature = "host")]
-pub(crate) fn in_cascade_order<T>(source: &UiSourceDocument, embedded: Vec<T>, linked: Vec<T>) -> Vec<T> {
+pub(crate) fn in_cascade_order<T>(source: &UISourceDocument, embedded: Vec<T>, linked: Vec<T>) -> Vec<T> {
     let mut ordered = Vec::with_capacity(embedded.len() + linked.len());
     let mut embedded = embedded.into_iter();
     let mut linked = linked.into_iter();
@@ -160,7 +160,7 @@ fn spliced_style_block(markup: &str, at: usize, css: &str, with_head: bool) -> S
 }
 
 pub fn resolve_element_style_properties(
-    source: &UiSourceDocument,
+    source: &UISourceDocument,
     element_id: &str,
     stylesheets: &[UiStylesheetSource<'_>],
 ) -> Result<Vec<UiResolvedStyleProperty>, UiDocumentError> {
@@ -231,7 +231,7 @@ pub fn resolve_element_style_properties(
     Ok(properties)
 }
 
-pub fn css_selector_for_element(source: &UiSourceDocument, element_id: &str) -> Result<String, UiDocumentError> {
+pub fn css_selector_for_element(source: &UISourceDocument, element_id: &str) -> Result<String, UiDocumentError> {
     let element = element_with_local_id(source, element_id)
         .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
     let id = source

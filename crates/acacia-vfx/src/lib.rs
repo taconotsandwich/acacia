@@ -412,7 +412,7 @@ pub mod unstable {
             VFX_AUTHORING_OWNER, VFX_AUTHORING_SCHEMA_VERSION, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment,
         };
         #[cfg(feature = "ui")]
-        pub use crate::ui::VfxUiExtension;
+        pub use crate::ui::VfxUIExtension;
     }
 
     /// What a particle system component is built from:

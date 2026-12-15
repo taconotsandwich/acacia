@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ui_api::UiBindingId;
-use acacia_ui_mount::{UiBindingValue, UiSelectionKey};
+use acacia_ui_mount::{UIBindingValue, UISelectionKey};
 use {acacia_ui_input::test_support::keyed, acacia_ui_input::test_support::tree};
 
 pub(super) fn document_structure() {
@@ -102,11 +102,11 @@ pub(super) fn document_structure() {
     ui_paint_system(&mut mat_world);
     assert!(
         mat_world
-            .resource::<acacia_ui_paint::UiDrawList>()
+            .resource::<acacia_ui_paint::UIDrawList>()
             .layers
             .chains()
-            .any(|(_, chain)| matches!(chain, [acacia_ui_paint::UiEffect::Shader(_)])),
-        "an authored material must emit a UiEffect::Shader layer"
+            .any(|(_, chain)| matches!(chain, [acacia_ui_paint::UIEffect::Shader(_)])),
+        "an authored material must emit a UIEffect::Shader layer"
     );
     external_stylesheets_mount_in_authored_order_when_second_loads_first();
     changed_linked_document_replacement_reuses_key_and_requests_relative_css();
@@ -174,7 +174,7 @@ pub(super) fn document_text() {
         assert_eq!(canvas(&world, entity).direct_text_content(node).as_deref(), Some("Ab"));
         ui_paint_system(&mut world);
         assert!(
-            !world.resource::<UiDrawList>().text_instances.is_empty(),
+            !world.resource::<UIDrawList>().text_instances.is_empty(),
             "{tag} must paint glyphs"
         );
     }
@@ -254,7 +254,7 @@ pub(super) fn document_images() {
         100,
     );
     let tree = semantics(&mut world, entity);
-    assert_eq!(named(&tree, "Mountain").role, acacia_ui_mount::UiSemanticRole::Image);
+    assert_eq!(named(&tree, "Mountain").role, acacia_ui_mount::UISemanticRole::Image);
 }
 
 pub(super) fn vector_paths() {
@@ -306,7 +306,7 @@ svg { display: block; width: 48px; height: 48px; }
         acacia_ui_style::StrokeLinejoin::Bevel
     );
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let horizontal = |rgb: [f32; 3]| {
         let xs: Vec<f32> = list
             .path_vertices
@@ -549,11 +549,11 @@ pub(super) fn table_header_scope() {
     );
     let tree = semantics(&mut world, entity);
     let role = |name| named(&tree, name).role;
-    assert_eq!(role("Row"), acacia_ui_mount::UiSemanticRole::RowHeader);
-    assert_eq!(role("Scoped"), acacia_ui_mount::UiSemanticRole::ColumnHeader);
+    assert_eq!(role("Row"), acacia_ui_mount::UISemanticRole::RowHeader);
+    assert_eq!(role("Scoped"), acacia_ui_mount::UISemanticRole::ColumnHeader);
     assert_eq!(
         role("Plain"),
-        acacia_ui_mount::UiSemanticRole::Cell,
+        acacia_ui_mount::UISemanticRole::Cell,
         "an unknown scope leaves the header rule, and data shares its row and column"
     );
 }
@@ -570,7 +570,7 @@ pub(super) fn components() {
     assert_eq!(state.direct_text_content(titles[1]).as_deref(), Some("Ready"));
     drop(state);
     ui_paint_system(&mut world);
-    assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
+    assert!(!world.resource::<UIDrawList>().text_instances.is_empty());
 }
 
 pub(super) fn slots() {
@@ -600,17 +600,17 @@ pub(super) fn bindings() {
     );
     let image = acacia_core::AssetId::new();
     for (name, value) in [
-        ("text", UiBindingValue::text("Bound".into())),
-        ("input", UiBindingValue::text("Edited".into())),
-        ("readonly", UiBindingValue::boolean(true)),
-        ("checked", UiBindingValue::boolean(true)),
-        ("enabled", UiBindingValue::boolean(false)),
-        ("visible", UiBindingValue::boolean(false)),
-        ("class", UiBindingValue::text("ready".into())),
-        ("image", UiBindingValue::asset(image)),
-        ("index", UiBindingValue::integer(3)),
-        ("key", UiBindingValue::CollectionKey(UiSelectionKey::Integer(42))),
-        ("keys", UiBindingValue::CollectionKeys(vec![UiSelectionKey::Integer(5)])),
+        ("text", UIBindingValue::text("Bound".into())),
+        ("input", UIBindingValue::text("Edited".into())),
+        ("readonly", UIBindingValue::boolean(true)),
+        ("checked", UIBindingValue::boolean(true)),
+        ("enabled", UIBindingValue::boolean(false)),
+        ("visible", UIBindingValue::boolean(false)),
+        ("class", UIBindingValue::text("ready".into())),
+        ("image", UIBindingValue::asset(image)),
+        ("index", UIBindingValue::integer(3)),
+        ("key", UIBindingValue::CollectionKey(UISelectionKey::Integer(42))),
+        ("keys", UIBindingValue::CollectionKeys(vec![UISelectionKey::Integer(5)])),
     ] {
         acacia_ui_mount::set_presentation_binding(&mut state, UiBindingId::from_name(name), value).unwrap();
         if name == "index" {
@@ -627,8 +627,8 @@ pub(super) fn bindings() {
     assert!(!state.is_visible_at(node("panel")));
     assert!(state.classes_at(node("panel")).iter().any(|name| name == "ready"));
     assert_eq!(state.value_at(node("image"), "src"), Some(image.to_string().as_str()));
-    assert_eq!(state.selection_at(node("single")).keys, [UiSelectionKey::Integer(42)]);
-    assert_eq!(state.selection_at(node("multiple")).keys, [UiSelectionKey::Integer(5)]);
+    assert_eq!(state.selection_at(node("single")).keys, [UISelectionKey::Integer(42)]);
+    assert_eq!(state.selection_at(node("multiple")).keys, [UISelectionKey::Integer(5)]);
     // Verify both directions of `!` and `disabled`/`hidden` inversion, while
     // direct presentation setters stay uninverted (`ENABLED` / `VISIBLE`).
     let mut inv = resolved(
@@ -639,7 +639,7 @@ pub(super) fn bindings() {
 </body></html>"#,
     );
     for (slot, val) in [("busy", true), ("hid", true), ("off", true)] {
-        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UIBindingValue::boolean(val))
             .unwrap();
     }
     let btn = inv.dom().query_selector("#busy-btn").unwrap();
@@ -649,7 +649,7 @@ pub(super) fn bindings() {
     assert!(!inv.is_visible_at(box_node));
     assert!(!inv.is_checked(chk));
     for (slot, val) in [("busy", false), ("hid", false), ("off", false)] {
-        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UIBindingValue::boolean(val))
             .unwrap();
     }
     assert!(!inv.is_disabled(btn));
@@ -685,17 +685,17 @@ fn bind_style_drives_layout_geometry() {
 
     let items = UiCollectionId::from_name("items");
     let item_w = UiCollectionFieldId::from_name("w");
-    let row_key = UiSelectionKey::Integer(1);
+    let row_key = UISelectionKey::Integer(1);
     let apply = |world: &mut World, width: f64, height: f64, row_width: f64| {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
-        set_presentation_binding(state, UiBindingId::from_name("width"), UiBindingValue::number(width)).unwrap();
-        set_presentation_binding(state, UiBindingId::from_name("height"), UiBindingValue::number(height)).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
+        set_presentation_binding(state, UiBindingId::from_name("width"), UIBindingValue::number(width)).unwrap();
+        set_presentation_binding(state, UiBindingId::from_name("height"), UIBindingValue::number(height)).unwrap();
         replace_presentation_collection(
             state,
             items,
             vec![UiCollectionRecord::new(
                 row_key.clone(),
-                vec![(item_w, UiBindingValue::number(row_width))],
+                vec![(item_w, UIBindingValue::number(row_width))],
             )],
         )
         .unwrap();
@@ -727,7 +727,7 @@ fn bind_style_drives_layout_geometry() {
 
 pub(super) fn input_prompts() {
     use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiInputPromptInfo};
-    use acacia_ui_paint::UiImageSource;
+    use acacia_ui_paint::UIImageSource;
 
     let (mut world, entity) = input_canvas(
         r#"<html><body>
@@ -776,7 +776,7 @@ pub(super) fn input_prompts() {
     assert_eq!(state.direct_text_content(ps).as_deref(), Some("Cross"));
     assert_eq!(
         state.view().image_source(ps),
-        Some(&UiImageSource::Asset(ps_glyph.to_string()))
+        Some(&UIImageSource::Asset(ps_glyph.to_string()))
     );
     assert_eq!(state.style(active).display, acacia_ui_style::Display::InlineBlock);
     assert_eq!(state.style(plain).display, acacia_ui_style::Display::Inline);

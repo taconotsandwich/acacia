@@ -7,7 +7,7 @@ use acacia_editor::{
     presentation::inspector::{ArrayActions, component_array_op_from},
     state::ComponentArrayOp,
 };
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 /// The operation a list button asks of the element at `index`, -1 on the header.
 pub fn operation(button: &str, index: i32) -> Option<ComponentArrayOp> {
@@ -23,7 +23,7 @@ pub fn operation(button: &str, index: i32) -> Option<ComponentArrayOp> {
 
 /// Binds the list controls of one row. `header` marks the list's own row and
 /// `element` a row its element buttons may show on.
-pub fn row(row: UiCollectionRow, name: &str, header: bool, element: bool, actions: &ArrayActions) -> UiCollectionRow {
+pub fn row(row: UICollectionRow, name: &str, header: bool, element: bool, actions: &ArrayActions) -> UICollectionRow {
     row.flag("array-add", header)
         .text("array-count", if header { actions.count_label.as_str() } else { "" })
         .text("array-add-tooltip", format!("Add {name} element"))

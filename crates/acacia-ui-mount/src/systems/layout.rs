@@ -4,11 +4,11 @@ use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPh
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::FontSystem;
 
-use crate::action_events::UiActionSink;
+use crate::action_events::UIActionSink;
 use crate::containers;
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
-use super::style::{UiMediaPreferences, media_for_canvas};
+use super::style::{UIMediaPreferences, media_for_canvas};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 mod collections;
@@ -45,8 +45,8 @@ pub use viewport::{canvas_viewport_size, screen_space_rect};
 
 pub fn ui_layout_system(world: &mut World) {
     let preferences = world
-        .get_resource::<UiMediaPreferences>()
-        .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
+        .get_resource::<UIMediaPreferences>()
+        .map_or_else(UIMediaPreferences::default, |preferences| *preferences);
 
     // Text leaves shape themselves during layout via taffy's measure hook, so
     // the layout system borrows the FontSystem. It may be absent (e.g. before
@@ -57,14 +57,14 @@ pub fn ui_layout_system(world: &mut World) {
         let frame_context = ui_frame_context(world);
         let resources = world.resources();
         let asset_server = resources.borrow::<acacia_loader::AssetServer>();
-        let image_metrics = resources.borrow::<acacia_ui_paint::UiImageMetrics>();
-        let element_images = resources.borrow::<crate::element_image::UiElementImages>();
+        let image_metrics = resources.borrow::<acacia_ui_paint::UIImageMetrics>();
+        let element_images = resources.borrow::<crate::element_image::UIElementImages>();
         let render_targets = resources.borrow::<acacia_gpu::RenderTextureRegistry>();
         let textures = resources.borrow::<acacia_gpu::RuntimeTextureRegistry>();
         let mut font_system = resources.borrow_mut::<FontSystem>();
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
+        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
             return;
         };
         // A mounted canvas is laid out in a box its host lays out, so hosts go
@@ -184,7 +184,7 @@ pub fn ui_layout_system(world: &mut World) {
 /// The record is addressed to the listener alone: it reports that the
 /// listener's own layout was resolved, so it neither bubbles nor reaches an
 /// element that did not ask. A canvas no element listens on publishes nothing.
-fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActionSink<'_>>, canvas: Entity) {
+fn publish_layout_end(state: &MountedUIInstance, mut stream: Option<&mut UIActionSink<'_>>, canvas: Entity) {
     if stream.is_none() {
         return;
     }
@@ -211,7 +211,7 @@ fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActio
 /// The layout holds the box tree while the delegate holds the rest of the
 /// canvas, so the tree is taken out of `state` for the pass and put back.
 fn compute_canvas_layout(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     font_system: Option<&mut FontSystem>,
     canvas_w: f32,
     canvas_h: f32,

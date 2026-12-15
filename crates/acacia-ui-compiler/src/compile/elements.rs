@@ -19,26 +19,26 @@ use acacia_ui_core::compiled::{
 use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, SLOT_ATTRIBUTE, SLOT_TAG};
 use crate::compile::template::{ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG};
-use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
+use crate::diagnostic::UICompileErrorKind;
+use crate::source::{LOCAL_ID_ATTRIBUTE, UISourceDocument, UISourceElement, UISourceNodeKind, UISourceRange};
 
 impl DocumentBuilder<'_> {
     /// Compile the node at `index` and everything under it.
     pub(crate) fn compile_node(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
         parent: Option<CompiledNodeId>,
     ) -> Option<CompiledNodeId> {
         let node = source.node(index)?;
         let range = node.range();
         match &node.kind {
-            UiSourceNodeKind::Text(text) => Some(self.push_text(text, range, parent)),
-            UiSourceNodeKind::Element(element) => Some(self.push_element(source, index, element, range, parent)),
+            UISourceNodeKind::Text(text) => Some(self.push_text(text, range, parent)),
+            UISourceNodeKind::Element(element) => Some(self.push_element(source, index, element, range, parent)),
         }
     }
 
-    fn push(&mut self, node: CompiledNode, range: UiSourceRange) -> CompiledNodeId {
+    fn push(&mut self, node: CompiledNode, range: UISourceRange) -> CompiledNodeId {
         let id = CompiledNodeId::new(self.nodes.len() as u32);
         self.nodes.push(node);
         self.source_ranges.push(range);
@@ -49,7 +49,7 @@ impl DocumentBuilder<'_> {
     /// or an instance that compiles to a whole body.
     pub(crate) fn compile_child(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
         parent: Option<CompiledNodeId>,
         out: &mut Vec<CompiledNodeId>,
@@ -90,7 +90,7 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    fn push_text(&mut self, text: &str, range: UiSourceRange, parent: Option<CompiledNodeId>) -> CompiledNodeId {
+    fn push_text(&mut self, text: &str, range: UISourceRange, parent: Option<CompiledNodeId>) -> CompiledNodeId {
         let text = self.intern_substituted(text, range);
         let instance = self.expansion.instance;
         self.push(
@@ -105,10 +105,10 @@ impl DocumentBuilder<'_> {
 
     fn push_element(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
-        element: &UiSourceElement,
-        range: UiSourceRange,
+        element: &UISourceElement,
+        range: UISourceRange,
         parent: Option<CompiledNodeId>,
     ) -> CompiledNodeId {
         let entry = self.declared_element(&element.tag, range);
@@ -172,10 +172,10 @@ impl DocumentBuilder<'_> {
     }
 
     /// The manifest entry that declares `<tag>`, or an error naming it.
-    fn declared_element(&mut self, tag: &str, range: UiSourceRange) -> Option<UiAuthoringEntry> {
+    fn declared_element(&mut self, tag: &str, range: UISourceRange) -> Option<UiAuthoringEntry> {
         let entry = self.manifest.entry(UiAuthoringEntryKind::Element, tag).cloned();
         if entry.is_none() {
-            self.error(range, UiCompileErrorKind::UnknownElement { tag: tag.to_owned() });
+            self.error(range, UICompileErrorKind::UnknownElement { tag: tag.to_owned() });
         }
         entry
     }
@@ -210,10 +210,10 @@ impl DocumentBuilder<'_> {
 
     fn compile_attributes(
         &mut self,
-        element: &UiSourceElement,
+        element: &UISourceElement,
         index: u32,
         id: CompiledNodeId,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) -> CompiledAttributes {
         let mut compiled = CompiledAttributes::default();
         for (name, value) in &element.attributes {
@@ -236,7 +236,7 @@ impl DocumentBuilder<'_> {
                     // would say nothing, so it is refused rather than dropped.
                     let root = self.nodes[id.value() as usize].parent.is_none();
                     if self.template.is_none() || !root {
-                        self.error(range, UiCompileErrorKind::ItemKeyOutsideTemplate);
+                        self.error(range, UICompileErrorKind::ItemKeyOutsideTemplate);
                     }
                 }
                 EVENT_LISTEN_ATTRIBUTE => compiled.on_events = self.compile_events(name, value, range),
@@ -248,7 +248,7 @@ impl DocumentBuilder<'_> {
                 _ if self.manifest.entry(UiAuthoringEntryKind::Attribute, name).is_none()
                     && !is_author_data_attribute(name) =>
                 {
-                    self.error(range, UiCompileErrorKind::UnknownAttribute { name: name.to_owned() });
+                    self.error(range, UICompileErrorKind::UnknownAttribute { name: name.to_owned() });
                 }
                 _ => {
                     let name = self.strings.intern(name);
@@ -266,14 +266,14 @@ impl DocumentBuilder<'_> {
     /// published event spells is refused rather than dropped, because an
     /// ancestor that asked for it would wait for a record that never comes; so
     /// is an empty list, which says nothing.
-    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> UiEventSet {
+    fn compile_events(&mut self, attribute: &str, value: &str, range: UISourceRange) -> UiEventSet {
         let mut events = UiEventSet::EMPTY;
         for name in value.split_ascii_whitespace() {
             match authored_event(name) {
                 Some(set) => events |= set,
                 None => self.error(
                     range,
-                    UiCompileErrorKind::UnknownEvent {
+                    UICompileErrorKind::UnknownEvent {
                         attribute: attribute.to_owned(),
                         value: name.to_owned(),
                     },
@@ -283,7 +283,7 @@ impl DocumentBuilder<'_> {
         if value.trim_ascii().is_empty() {
             self.error(
                 range,
-                UiCompileErrorKind::EmptyEventList {
+                UICompileErrorKind::EmptyEventList {
                     attribute: attribute.to_owned(),
                 },
             );
@@ -305,16 +305,16 @@ impl DocumentBuilder<'_> {
         value: &str,
         index: u32,
         element: CompiledNodeId,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) -> Option<CompiledStringId> {
         if value.is_empty() {
-            self.error(range, UiCompileErrorKind::EmptyLocalId);
+            self.error(range, UICompileErrorKind::EmptyLocalId);
             return None;
         }
         if !is_authoring_identity(value) {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidLocalId {
+                UICompileErrorKind::InvalidLocalId {
                     value: value.to_owned(),
                 },
             );
@@ -330,7 +330,7 @@ impl DocumentBuilder<'_> {
             Some(declarer) if declarer != index => {
                 self.error(
                     range,
-                    UiCompileErrorKind::DuplicateLocalId {
+                    UICompileErrorKind::DuplicateLocalId {
                         value: value.to_owned(),
                     },
                 );
@@ -344,7 +344,7 @@ impl DocumentBuilder<'_> {
     }
 
     /// Compile every child, retaining text for the resolved CSS white-space mode.
-    fn compile_children(&mut self, source: &UiSourceDocument, index: u32, id: CompiledNodeId) -> Vec<CompiledNodeId> {
+    fn compile_children(&mut self, source: &UISourceDocument, index: u32, id: CompiledNodeId) -> Vec<CompiledNodeId> {
         let Some(node) = source.node(index) else {
             return Vec::new();
         };
@@ -358,7 +358,7 @@ impl DocumentBuilder<'_> {
 }
 
 /// Whether the node at `index` sits inside an `<svg>`.
-fn within_svg(source: &UiSourceDocument, index: u32) -> bool {
+fn within_svg(source: &UISourceDocument, index: u32) -> bool {
     std::iter::successors(source.node(index).and_then(|node| node.parent), |&ancestor| {
         source.node(ancestor).and_then(|node| node.parent)
     })

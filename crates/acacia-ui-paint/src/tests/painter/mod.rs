@@ -33,7 +33,7 @@ fn intersect_contained_rect() {
 
 #[test]
 fn clip_stack_intersection() {
-    let mut painter = UiPainter::new();
+    let mut painter = UIPainter::new();
     painter.push_clip(0.0, 0.0, 200.0, 200.0);
     painter.push_clip(100.0, 100.0, 200.0, 200.0);
 
@@ -43,7 +43,7 @@ fn clip_stack_intersection() {
 
 #[test]
 fn clip_stack_non_overlapping() {
-    let mut painter = UiPainter::new();
+    let mut painter = UIPainter::new();
     painter.push_clip(0.0, 0.0, 50.0, 50.0);
     painter.push_clip(100.0, 100.0, 50.0, 50.0);
 
@@ -53,7 +53,7 @@ fn clip_stack_non_overlapping() {
 
 #[test]
 fn pop_clip_restores_previous() {
-    let mut painter = UiPainter::new();
+    let mut painter = UIPainter::new();
     painter.push_clip(0.0, 0.0, 800.0, 600.0);
     painter.push_clip(100.0, 100.0, 200.0, 200.0);
     painter.pop_clip();
@@ -64,13 +64,13 @@ fn pop_clip_restores_previous() {
 
 #[test]
 fn no_clip_returns_none() {
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     assert!(painter.current_scissor().is_none());
 }
 
 #[test]
 fn emit_rect_accumulates() {
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let mut list = PaintList::new();
     painter.emit_rect(&mut list, 10.0, 20.0, 100.0, 50.0, [1.0, 0.0, 0.0, 1.0], 4.0);
     painter.emit_rect(&mut list, 50.0, 60.0, 80.0, 30.0, [0.0, 1.0, 0.0, 1.0], 0.0);
@@ -80,7 +80,7 @@ fn emit_rect_accumulates() {
 
 #[test]
 fn emit_text_glyph_accumulates() {
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let mut list = PaintList::new();
     painter.emit_text_glyph(
         &mut list,
@@ -107,7 +107,7 @@ fn emit_text_glyph_accumulates() {
 
 #[test]
 fn emit_rect_skips_transparent() {
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let mut list = PaintList::new();
     painter.emit_rect(&mut list, 0.0, 0.0, 10.0, 10.0, [1.0, 0.0, 0.0, 0.0], 0.0);
     assert!(list.rects.is_empty());
@@ -115,7 +115,7 @@ fn emit_rect_skips_transparent() {
 
 #[test]
 fn emit_rect_skips_zero_size() {
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let mut list = PaintList::new();
     painter.emit_rect(&mut list, 0.0, 0.0, 0.0, 10.0, [1.0, 0.0, 0.0, 1.0], 0.0);
     assert!(list.rects.is_empty());
@@ -123,7 +123,7 @@ fn emit_rect_skips_zero_size() {
 
 #[test]
 fn emit_rect_clips_outside() {
-    let mut painter = UiPainter::new();
+    let mut painter = UIPainter::new();
     painter.push_clip(0.0, 0.0, 100.0, 100.0);
     let mut list = PaintList::new();
     painter.emit_rect(&mut list, 200.0, 200.0, 50.0, 50.0, [1.0; 4], 0.0);
@@ -132,7 +132,7 @@ fn emit_rect_clips_outside() {
 
 #[test]
 fn reset_clears_clip_stack() {
-    let mut painter = UiPainter::new();
+    let mut painter = UIPainter::new();
     painter.push_clip(0.0, 0.0, 100.0, 100.0);
     painter.reset();
     assert!(painter.current_scissor().is_none());

@@ -66,7 +66,7 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     let (mut world, entity) = navigation_world(PAGE);
     let set_enabled = |world: &mut World, enabled: bool| {
         let handle = canvas(world, entity).element_handle("split").unwrap();
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::set_presentation_enabled(state, handle, enabled),

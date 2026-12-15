@@ -5,14 +5,14 @@ pub fn escape_closes_the_topmost_popup_that_asked_for_it() {
         canvas,
         "#dialog",
         "#opener",
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
     let menu = raise(
         &mut world,
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     hold_keys(&mut world, &["Escape"]);
@@ -61,15 +61,15 @@ pub(crate) fn raise(
     canvas: acacia_core::Entity,
     selector: &str,
     anchor: &str,
-    behavior: UiPopupBehavior,
+    behavior: UIPopupBehavior,
 ) -> u32 {
     let node = node_index(world, canvas, selector);
     let against = node_index(world, canvas, anchor);
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas is mounted")
-        .open_popup(node, UiPopupAnchor::Element(against), BELOW, behavior);
+        .open_popup(node, UIPopupAnchor::Element(against), BELOW, behavior);
     settle_documents(world);
     ui_popup_placement_system(world);
     node
@@ -78,7 +78,7 @@ pub(crate) fn raise(
 /// Whether `node` is still projected on `canvas`.
 pub(crate) fn up(world: &World, canvas: acacia_core::Entity, node: u32) -> bool {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas is mounted")
         .popups

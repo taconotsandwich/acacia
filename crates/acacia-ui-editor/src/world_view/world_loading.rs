@@ -2,7 +2,7 @@ pub(super) fn apply_runtime_ui_snapshots(
     world: &mut acacia_ecs::World,
     entity_to_node: &std::collections::HashMap<acacia_core::Entity, String>,
     skipped_runtime_nodes: &mut std::collections::HashSet<uuid::Uuid>,
-    snapshots: &[acacia_editor::play::PlayUiCanvasSnapshot],
+    snapshots: &[acacia_editor::play::PlayUICanvasSnapshot],
 ) -> Result<(), acacia_editor_host::world_view::WorldViewError> {
     {
         if snapshots.is_empty() {
@@ -28,7 +28,7 @@ pub(super) fn apply_runtime_ui_snapshots(
 
         acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(world);
         let store = world
-            .get_resource_mut::<acacia_ui_mount::UiDocumentStore>()
+            .get_resource_mut::<acacia_ui_mount::UIDocumentStore>()
             .ok_or(acacia_editor_host::world_view::WorldViewError::MissingUiDocumentStore)?;
         for (entity, snapshot) in resolved {
             let restored = match store.get_mut(entity) {

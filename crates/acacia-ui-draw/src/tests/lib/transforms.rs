@@ -31,7 +31,7 @@ fn a_transformed_clipping_box_confines_its_descendants_where_it_is_drawn() {
     }
 
     ui_paint_system(&mut world);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let scissor = draw_list
         .batches
         .iter()
@@ -54,7 +54,7 @@ fn a_transformed_box_is_drawn_through_a_view_matrix_of_its_own() {
     ui_paint_system(&mut world);
 
     let drawn: Vec<_> = world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .batches
         .iter()
         .map(|batch| (batch.transform, batch.view_slot))
@@ -65,7 +65,7 @@ fn a_transformed_box_is_drawn_through_a_view_matrix_of_its_own() {
         "the instances stay where they were built and the batch carries the map"
     );
 
-    let overlay = world.resource::<UiOverlayDrawList>();
+    let overlay = world.resource::<UIOverlayDrawList>();
     let entry = overlay.entries.first().expect("the canvas is drawn");
     assert_eq!(
         entry.view_count, 2,
@@ -83,11 +83,11 @@ fn an_untransformed_canvas_asks_for_no_view_beyond_its_own() {
         input_canvas(&box_doc("background-color: rgb(0, 0, 255);"), 400, 300);
     ui_paint_system(&mut world);
 
-    for batch in &world.resource::<UiDrawList>().batches {
+    for batch in &world.resource::<UIDrawList>().batches {
         assert_eq!(batch.transform, None);
         assert_eq!(batch.view_slot, 0);
     }
-    let overlay = world.resource::<UiOverlayDrawList>();
+    let overlay = world.resource::<UIOverlayDrawList>();
     let entry = overlay.entries.first().expect("the canvas is drawn");
     assert_eq!(entry.view_count, 1);
 }

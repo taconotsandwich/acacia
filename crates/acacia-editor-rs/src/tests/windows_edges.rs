@@ -187,7 +187,7 @@ fn typed_runtime_factories_restore_generic_windows_and_generate_update_capabilit
 
 thread_local! {
     static KEPT: RefCell<Option<EditorGui<Retained>>> = const { RefCell::new(None) };
-    static PRESENTATION: RefCell<Option<crate::UiPresentation>> = const { RefCell::new(None) };
+    static PRESENTATION: RefCell<Option<crate::UIPresentation>> = const { RefCell::new(None) };
 }
 #[derive(Default)]
 pub(super) struct Retained;
@@ -282,7 +282,7 @@ impl EditorWindow for Presence {
         Ok(())
     }
 }
-fn presence() -> Result<Option<crate::UiPresentation>, crate::EditorGuiError> {
+fn presence() -> Result<Option<crate::UIPresentation>, crate::EditorGuiError> {
     PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().presentation())
 }
 #[acacia_script_rs::editor::menu_item("Tests/Presence Unmounted")]

@@ -11,7 +11,7 @@ use std::path::Path;
 use acacia_asset::{AssetRegistry, FailedLoad, ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_editor_host::editor_services::EditorServices;
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 
 /// Why an editor UI document did not load: the error a window shows and,
 /// when the document's imported output does not decode, the load the import
@@ -66,7 +66,7 @@ fn read_editor_ui_document(
         .registry()
         .lookup(id)
         .ok_or(EditorUiDocumentError::AssetNotInProject { id })?;
-    if entry.type_name() != CompiledUiDocument::TYPE_NAME {
+    if entry.type_name() != CompiledUIDocument::TYPE_NAME {
         return Err(EditorUiDocumentError::NotUiDocument {
             path: entry.path().to_owned(),
             actual_type: entry.type_name().to_owned(),
@@ -82,7 +82,7 @@ fn read_editor_ui_document(
         .ok_or_else(|| EditorUiDocumentError::NotImported {
             path: entry.path().to_owned(),
         })?;
-    let document = CompiledUiDocument::from_bytes(&bytes).map_err(|source| {
+    let document = CompiledUIDocument::from_bytes(&bytes).map_err(|source| {
         LoadFailure::undecodable(
             &store,
             id,
@@ -102,7 +102,7 @@ fn read_editor_ui_document(
 }
 
 type LinkedEditorUiDocument = (
-    CompiledUiDocument,
+    CompiledUIDocument,
     Vec<Option<AssetId>>,
     Vec<Option<acacia_ui_style::Stylesheet>>,
 );
@@ -146,7 +146,7 @@ fn load_linked_stylesheets(
 fn linked_stylesheets(
     registry: &AssetRegistry,
     document_path: &str,
-    document: &CompiledUiDocument,
+    document: &CompiledUIDocument,
 ) -> Vec<Option<AssetId>> {
     document
         .stylesheet_links()
@@ -181,7 +181,7 @@ fn linked_path(document_path: &str, href: &str) -> Option<String> {
 
 /// A loaded editor UI document and the revision it was loaded at.
 pub struct EditorUiDocument {
-    pub document: CompiledUiDocument,
+    pub document: CompiledUIDocument,
     pub revision: u64,
 }
 
@@ -282,7 +282,7 @@ pub enum EditorUiDocumentError {
     },
     DecodeDocument {
         path: String,
-        source: acacia_ui_core::CompiledUiDocumentError,
+        source: acacia_ui_core::CompiledUIDocumentError,
     },
     ReadStylesheet {
         id: AssetId,
@@ -295,7 +295,7 @@ pub enum EditorUiDocumentError {
     PackageAsset(Box<acacia_editor_host::editor_services::ExtensionServiceError>),
     DecodePackageDocument {
         path: String,
-        source: acacia_ui_core::CompiledUiDocumentError,
+        source: acacia_ui_core::CompiledUIDocumentError,
     },
 }
 
@@ -453,7 +453,7 @@ fn load_package_document(
     if previous.is_some_and(|(old_id, _)| old_id == id) {
         return Ok(None);
     }
-    let document = acacia_ui_core::CompiledUiDocument::from_bytes(&bytes).map_err(|source| {
+    let document = acacia_ui_core::CompiledUIDocument::from_bytes(&bytes).map_err(|source| {
         EditorUiDocumentError::DecodePackageDocument {
             path: path.to_owned(),
             source,

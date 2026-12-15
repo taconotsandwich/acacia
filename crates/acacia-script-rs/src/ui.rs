@@ -10,10 +10,10 @@ use acacia_ui_api::{
     UiCommandId, UiCommandListener, UiCommandListenerId, UiCommandResultValueData, UiDirectResult, UiDispatchOutcome,
     UiElementId, UiEventId, UiEventPhase, UiListenerCall, UiListenerHost, UiListenerHostKind, UiListenerHosts,
     UiListenerId, UiListenerOptions, UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand,
-    UiPresentationCommandData, UiPresentationCommands as UiCommandBatch,
+    UiPresentationCommandData, UiPresentationCommands as UICommandBatch,
 };
 use acacia_ui_script::{
-    UiEvent, UiPresentationCommands, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
+    UIEvent, UiPresentationCommands, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
     ui_script_command_system,
 };
 
@@ -22,7 +22,7 @@ use crate::methods::invoke_instance_callback;
 use crate::registry::records::CallbackStatus;
 use crate::{NativeScriptRegistry, ScriptCtx};
 
-type Callback = dyn Fn(&mut dyn Any, &mut UiEvent<'_>, &mut ScriptCtx<'_>) -> CallbackStatus + Send + Sync;
+type Callback = dyn Fn(&mut dyn Any, &mut UIEvent<'_>, &mut ScriptCtx<'_>) -> CallbackStatus + Send + Sync;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ListenerInstance {
@@ -32,14 +32,14 @@ pub(crate) struct ListenerInstance {
 }
 
 /// A UI event listener bound to one Rust script instance.
-pub struct UiListener {
+pub struct UIListener {
     instance: ListenerInstance,
     callback: Arc<Callback>,
 }
 
-impl UiListener {
+impl UIListener {
     /// Bind a method to the instance whose callback owns `ctx`.
-    pub fn method<S: 'static>(ctx: &ScriptCtx<'_>, method: fn(&mut S, &mut UiEvent<'_>, &mut ScriptCtx<'_>)) -> Self {
+    pub fn method<S: 'static>(ctx: &ScriptCtx<'_>, method: fn(&mut S, &mut UIEvent<'_>, &mut ScriptCtx<'_>)) -> Self {
         Self {
             instance: ctx.ui_listener_instance(),
             callback: Arc::new(move |instance, event, ctx| {
@@ -66,12 +66,12 @@ impl UiListener {
 }
 
 /// Script-facing UI presentation surface for one mounted canvas.
-pub struct UiPresentation<'a, 'w> {
+pub struct UIPresentation<'a, 'w> {
     ctx: &'a mut ScriptCtx<'w>,
     canvas: Entity,
 }
 
-impl<'a, 'w> UiPresentation<'a, 'w> {
+impl<'a, 'w> UIPresentation<'a, 'w> {
     pub(crate) fn new(ctx: &'a mut ScriptCtx<'w>, canvas: Entity) -> Self {
         Self { ctx, canvas }
     }
@@ -83,7 +83,7 @@ impl<'a, 'w> UiPresentation<'a, 'w> {
         event_id: UiEventId,
         phase: UiEventPhase,
         options: UiListenerOptions,
-        listener: UiListener,
+        listener: UIListener,
     ) -> Option<UiListenerId> {
         if listener.instance != self.ctx.ui_listener_instance() {
             return None;
@@ -159,7 +159,7 @@ fn execute_single_command(world: &World, command: UiPresentationCommand) -> Opti
     let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
     let commands = writer.push_list(&[command]).ok()?;
     let request = writer
-        .finish(&UiCommandBatch {
+        .finish(&UICommandBatch {
             producing_frame: 0,
             commands,
         })
@@ -175,7 +175,7 @@ fn execute_single_command(world: &World, command: UiPresentationCommand) -> Opti
 }
 
 #[derive(Default)]
-pub(crate) struct ListenerTable(Arc<Mutex<BTreeMap<UiListenerId, UiListener>>>);
+pub(crate) struct ListenerTable(Arc<Mutex<BTreeMap<UiListenerId, UIListener>>>);
 
 impl Resource for ListenerTable {}
 
@@ -208,7 +208,7 @@ impl UiListenerHost for RustListenerHost {
             else {
                 continue;
             };
-            let Some(mut event) = UiEvent::new(world, call, outcome) else {
+            let Some(mut event) = UIEvent::new(world, call, outcome) else {
                 continue;
             };
             invoke_instance_callback(

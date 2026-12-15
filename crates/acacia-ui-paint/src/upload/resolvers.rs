@@ -13,12 +13,12 @@ use acacia_ecs::Resource;
 use acacia_image::Texture;
 use acacia_loader::AssetServer;
 
-use crate::gpu_buffers::UiGpuBuffers;
-use crate::instance::UiImageSource;
-use crate::pipeline::UiPipelineRes;
+use crate::gpu_buffers::UIGpuBuffers;
+use crate::instance::UIImageSource;
+use crate::pipeline::UIPipelineRes;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ResolvedUiImage {
+pub struct ResolvedUIImage {
     pub uv_min: [f32; 2],
     pub uv_max: [f32; 2],
     /// Natural size of the source image in pixels `[width, height]`. Used to
@@ -28,21 +28,21 @@ pub struct ResolvedUiImage {
 }
 
 /// One key being resolved, and everything a resolver may do about it.
-pub struct UiImageResolveContext<'a> {
+pub struct UIImageResolveContext<'a> {
     pub asset_server: &'a AssetServer,
-    source: &'a UiImageSource,
+    source: &'a UIImageSource,
     gpu: &'a acacia_gpu::GpuDevice,
-    pipeline_res: &'a UiPipelineRes,
-    gpu_buffers: &'a mut UiGpuBuffers,
+    pipeline_res: &'a UIPipelineRes,
+    gpu_buffers: &'a mut UIGpuBuffers,
 }
 
-impl<'a> UiImageResolveContext<'a> {
+impl<'a> UIImageResolveContext<'a> {
     pub(super) fn new(
         asset_server: &'a AssetServer,
-        source: &'a UiImageSource,
+        source: &'a UIImageSource,
         gpu: &'a acacia_gpu::GpuDevice,
-        pipeline_res: &'a UiPipelineRes,
-        gpu_buffers: &'a mut UiGpuBuffers,
+        pipeline_res: &'a UIPipelineRes,
+        gpu_buffers: &'a mut UIGpuBuffers,
     ) -> Self {
         Self {
             asset_server,
@@ -81,25 +81,25 @@ impl<'a> UiImageResolveContext<'a> {
     }
 }
 
-pub type UiImageResolver = fn(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage>;
+pub type UIImageResolver = fn(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage>;
 
 #[derive(Default)]
-pub struct UiImageResolvers {
-    resolvers: Vec<UiImageResolver>,
+pub struct UIImageResolvers {
+    resolvers: Vec<UIImageResolver>,
 }
 
-impl Resource for UiImageResolvers {}
+impl Resource for UIImageResolvers {}
 
-impl UiImageResolvers {
+impl UIImageResolvers {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn register(&mut self, resolver: UiImageResolver) {
+    pub fn register(&mut self, resolver: UIImageResolver) {
         self.resolvers.push(resolver);
     }
 
-    pub fn resolve(&self, context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
+    pub fn resolve(&self, context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
         self.resolvers.iter().find_map(|resolver| resolver(context))
     }
 }

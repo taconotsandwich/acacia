@@ -4,7 +4,7 @@
 
 #[test]
 fn text_written_into_an_arena_reads_back_through_its_reference() {
-    let mut arena = UiMessageArena::new();
+    let mut arena = UIMessageArena::new();
     let first = arena.push_str("alpha");
     let second = arena.push_str("beta");
 
@@ -25,7 +25,7 @@ fn records_written_into_an_arena_read_back_aligned_and_packed() {
     let size = UiCollectionKey::ABI_SIZE as usize;
     let align = UiCollectionKey::ABI_ALIGN as usize;
 
-    let mut arena = UiMessageArena::new();
+    let mut arena = UIMessageArena::new();
     let first = arena.push_slice(&keys);
     assert_eq!(first.offset(), 0);
     assert_eq!(arena.bytes().len(), 2 * size, "the first list starts the arena");

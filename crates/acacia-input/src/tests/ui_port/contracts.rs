@@ -49,7 +49,7 @@ fn screen_roles(input: &InputResource) -> Vec<(u64, u64)> {
         .context_stack
         .iter()
         .filter_map(|context| match context.system_role {
-            Some(SystemContextRole::UiScreen { window, screen_id }) => Some((window, screen_id)),
+            Some(SystemContextRole::UIScreen { window, screen_id }) => Some((window, screen_id)),
             _ => None,
         })
         .collect::<Vec<_>>();

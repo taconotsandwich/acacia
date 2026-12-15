@@ -24,18 +24,18 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
         } else {
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT
         };
-        app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(target));
+        app.add_plugin(acacia_ui::UIPlugin::with_overlay_target(target));
         #[cfg(feature = "acacia-audio")]
         if config.has_package("acacia-audio") {
             audio_cues::install(app);
         }
     }
     // GraphView projects immutable baked graph assets through ordinary UI, so
-    // its loader and projection system are installed only after UiPlugin has
+    // its loader and projection system are installed only after UIPlugin has
     // created the document/canvas resources it consumes.
     #[cfg(all(feature = "acacia-graph", not(feature = "server")))]
     if config.has_package("acacia-graph") {
-        app.add_plugin(acacia_graph_view_ui::GraphViewUiPlugin);
+        app.add_plugin(acacia_graph_view_ui::GraphViewUIPlugin);
     }
     #[cfg(all(feature = "internal-window", not(feature = "server")))]
     if config.has_window_output() {
@@ -59,7 +59,7 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(feature = "acacia-ui")]
     if config.has_package("acacia-ui") {
-        app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
+        app.add_plugin(acacia_ui::UIPlugin::with_overlay_target(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
         ));
         #[cfg(feature = "acacia-audio")]
@@ -69,7 +69,7 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(feature = "acacia-graph")]
     if config.has_package("acacia-graph") {
-        app.add_plugin(acacia_graph_view_ui::GraphViewUiPlugin);
+        app.add_plugin(acacia_graph_view_ui::GraphViewUIPlugin);
     }
     #[cfg(feature = "internal-window")]
     if config.has_window_output() {

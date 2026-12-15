@@ -12,7 +12,7 @@ use acacia_ui_core::dom::DomNode;
 use acacia_ui_layout::DirtyFlags;
 
 use super::node::MountedNode;
-use super::{MountedDom, MountedUiInstance};
+use super::{MountedDom, MountedUIInstance};
 use crate::popup::authored::POPOVER;
 use crate::systems::controls::date_field::DateField;
 use crate::systems::controls::file::FileSelection;
@@ -20,7 +20,7 @@ use crate::systems::controls::file::FileSelection;
 /// The attribute a picker node names what it is in.
 pub(crate) const PART: &str = "part";
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Add one picker node: the popup itself under the document root when
     /// `parent` is `None`, otherwise a `div` holding `part` inside `parent`.
     pub(crate) fn push_picker_node(&mut self, parent: Option<u32>, part: &str) -> u32 {

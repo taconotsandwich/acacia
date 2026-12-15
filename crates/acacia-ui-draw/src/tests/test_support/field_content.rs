@@ -17,7 +17,7 @@ pub fn painted_line_top(world: &World, entity: acacia_core::Entity, node: u32) -
 }
 
 pub fn holding(world: &mut World, entity: acacia_core::Entity, text: &str) {
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).unwrap();
     let element = state.element_handle("f").unwrap();
     acacia_ui_mount::set_presentation_text(state, element, text).unwrap();

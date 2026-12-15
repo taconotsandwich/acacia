@@ -5,7 +5,7 @@
 /// and the element it is bound to there, in pointer order.
 fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::Entity, u32)> {
     world
-        .resource::<crate::UiPointerCapture>()
+        .resource::<crate::UIPointerCapture>()
         .bound_on(window)
         .map(|(_, canvas, node)| (canvas, node))
         .collect()
@@ -233,7 +233,7 @@ fn unmounting_a_canvas_takes_the_pointers_it_held_with_it() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
     assert_eq!(held_on(&world, PRIMARY_WINDOW_ID).len(), 1);
 
-    world.resource_mut::<UiDocumentStore>().remove(on_top);
+    world.resource_mut::<UIDocumentStore>().remove(on_top);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
 
     assert!(

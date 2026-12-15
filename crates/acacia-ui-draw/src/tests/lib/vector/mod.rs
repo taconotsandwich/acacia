@@ -12,7 +12,7 @@ fn square(left: f32, top: f32, right: f32, bottom: f32) -> Vec<Point> {
 }
 
 /// The box `[left, top, right, bottom]` the solid inside of a fill spans.
-fn inside_bounds(vertices: &[UiPathVertex]) -> [f32; 4] {
+fn inside_bounds(vertices: &[UIPathVertex]) -> [f32; 4] {
     let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for vertex in vertices.iter().filter(|vertex| vertex.radius > 0.0) {
         let [x, y] = vertex.position;

@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, GpuTextureId, PipelineCache};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BackendId, TextureFormat};
-use acacia_ui_paint::{ClipId, ClipShape, UiColorMatrix, UiDrawList, UiEffect};
+use acacia_ui_paint::{ClipId, ClipShape, UIColorMatrix, UIDrawList, UIEffect};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, modes, render, scene};
 
@@ -24,8 +24,8 @@ fn counting_device() -> Option<GpuDevice> {
 /// Frame `index` of a scene that changes every frame: a rect whose colour
 /// moves, cut by a mask whose shape moves, inside an isolated layer. Every
 /// frame then writes instances, clip shapes, and view and composite uniforms.
-fn frame(index: usize) -> UiDrawList {
-    let mut list = scene(&[vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]]);
+fn frame(index: usize) -> UIDrawList {
+    let mut list = scene(&[vec![UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5))]]);
     let clip = list.clips.push_shape(
         ClipId::ROOT,
         ClipShape::Ellipse {
@@ -104,7 +104,7 @@ fn cold_ui_preparation_finishes_before_the_first_nonblocking_frame() {
     let cache = gpu.pipeline_cache();
     let _recording = PipelineCache::rendering();
     let (mut world, feature) = configured_world(&gpu, scene(&[]), FORMAT, CanvasMode::Overlay, |_| {});
-    assert!(world.get_resource::<acacia_ui_paint::UiPipelines>().is_some());
+    assert!(world.get_resource::<acacia_ui_paint::UIPipelines>().is_some());
     let prepared = cache.statistics();
     assert!(prepared.render_builds > 0, "{prepared:?}");
     assert!(prepared.draw_misses > 0, "{prepared:?}");

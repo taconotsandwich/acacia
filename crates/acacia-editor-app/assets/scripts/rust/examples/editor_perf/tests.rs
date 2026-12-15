@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 use acacia_gpu::TextureStore;
 use acacia_render::FrameTarget;
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 
 use crate::report::{Report, ScenarioReport};
 use crate::rig::{HEIGHT, Rig, WIDTH};
@@ -125,7 +125,7 @@ fn an_extra_style_pass_increases_the_observed_style_work() {
     let canvas = rig.canvas;
     let exercised = scenarios::exercise(&mut rig, Scenario::Idle, FRAMES, &mut |app| {
         app.world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the shell is mounted")
             .mark_all_dirty(DirtyFlags::STYLE_DIRTY);

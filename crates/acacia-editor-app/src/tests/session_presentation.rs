@@ -5,11 +5,11 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api as api;
-use acacia_ui_script::{UiPresentationProxy, apply_presentation_messages};
+use acacia_ui_script::{UIPresentationProxy, apply_presentation_messages};
 use {
     acacia_events::EngineEventQueue,
     acacia_ui_api::{UiElementId, UiEventId, UiEventPhase},
-    acacia_ui_mount::{UiActionQueueExt, UiDocumentStore},
+    acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
 };
 
 use crate::presentation::forward_presentation;
@@ -103,17 +103,17 @@ const PANEL: &str = concat!(
 /// to the session `handle` reaches.
 fn shell(handle: &SessionHandle) -> (World, Entity) {
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
     let canvas = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(
+    world.resource_mut::<UIDocumentStore>().insert(
         canvas,
-        acacia_ui_mount::MountedUiInstance::new(
+        acacia_ui_mount::MountedUIInstance::new(
             Arc::new(acacia_editor_test_support::ui_documents::document(PANEL)),
             None,
         ),
     );
-    let mut forwarder = acacia_ui_script::UiPresentationForwarder::default();
+    let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
     forwarder.present(canvas);
     world.insert_resource(forwarder);
     world.insert_resource(handle.clone());
@@ -122,14 +122,14 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
 
 fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|mounted| mounted.element_handle(authored_id))
         .expect("the panel authors the id")
 }
 
 fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(canvas).expect("the canvas mounts"), element)
         .expect("the element has a text run")
 }
@@ -158,7 +158,7 @@ fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
 /// Have editor code on the session thread write `text` to `element`.
 fn write(handle: &SessionHandle, element: UiElementId, text: &'static str) {
     let written = handle.with_services(move |_| {
-        UiPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
+        UIPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
     });
     assert_eq!(written, Some(Some(true)), "the session records the write");
 }
@@ -179,7 +179,7 @@ fn click(world: &mut World, canvas: Entity, element: UiElementId) {
     };
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element,
             ..Default::default()
@@ -218,7 +218,7 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
     let woken = wakes.count();
 
     let written = handle.with_services(move |_| {
-        let proxy = UiPresentationProxy::bound()?;
+        let proxy = UIPresentationProxy::bound()?;
         let written = proxy.execute(&set_text(note, "written by the session"));
         Some((proxy.presents(canvas), written.is_ok()))
     });
@@ -298,7 +298,7 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     forward_presentation(&mut shell);
     let start = acacia_ui_api::UiActionCursor::new(0);
     let read = handle
-        .with_services(move |_| UiPresentationProxy::bound()?.read_actions(start, Some(canvas)).ok())
+        .with_services(move |_| UIPresentationProxy::bound()?.read_actions(start, Some(canvas)).ok())
         .flatten()
         .expect("the session thread reads the canvas's actions");
 
@@ -330,7 +330,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     forward_presentation(&mut shell);
     let go = element(&shell, canvas, "go");
     shell
-        .resource_mut::<acacia_ui_script::UiPresentationForwarder>()
+        .resource_mut::<acacia_ui_script::UIPresentationForwarder>()
         .withdraw(canvas);
 
     // A long submitted command, such as an import, holds the session thread.
@@ -361,7 +361,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     watchdog.join().unwrap();
     assert!(!waited, "the frame waited for the busy session");
 
-    let presents = handle.with_services(move |_| UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
+    let presents = handle.with_services(move |_| UIPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
     assert_eq!(
         presents,
         Some(Some(false)),

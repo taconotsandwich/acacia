@@ -3,7 +3,7 @@
 //! One recognizer owns contact tracking, drag-slop/pan-slop/pinch-slop rules, and
 //! axis/pinch policy arbitration. Gameplay windows feed direct pointers through
 //! [`GestureRecognizer::recognize_gameplay`], and UI canvases execute the same
-//! state machine through [`SharedUiGesturePort`] implementing [`UiGesturePort`].
+//! state machine through [`SharedUIGesturePort`] implementing [`UiGesturePort`].
 
 use std::sync::{Arc, Mutex};
 
@@ -712,17 +712,17 @@ fn gameplay_surface_key(window: u64) -> u64 {
 
 /// Port implementation backed by the shared [`GestureRecognizer`].
 #[derive(Clone, Default)]
-pub struct SharedUiGesturePort {
+pub struct SharedUIGesturePort {
     recognizer: Arc<Mutex<GestureRecognizer>>,
 }
 
-impl SharedUiGesturePort {
+impl SharedUIGesturePort {
     pub fn new(recognizer: Arc<Mutex<GestureRecognizer>>) -> Self {
         Self { recognizer }
     }
 }
 
-impl UiGesturePort for SharedUiGesturePort {
+impl UiGesturePort for SharedUIGesturePort {
     fn recognize(
         &mut self,
         canvas_key: u64,

@@ -1,9 +1,9 @@
 use super::background::resolve_background_image_layout;
 use super::fit::{resolve_object_image_layout, resolve_sampled_picture, snap_to_pixels};
-use super::resolvers::ResolvedUiImage;
-use crate::UiPixelGrid;
-use crate::batch::{BatchKind, NineSliceSource, UiDrawList};
-use crate::instance::{UiImageGpuInstance, UiImagePlacement, UiImageSource};
+use super::resolvers::ResolvedUIImage;
+use crate::UIPixelGrid;
+use crate::batch::{BatchKind, NineSliceSource, UIDrawList};
+use crate::instance::{UIImageGpuInstance, UIImagePlacement, UIImageSource};
 use std::collections::HashMap;
 
 /// Turn the frame's painted image instances into the GPU instances the shader
@@ -14,15 +14,15 @@ use std::collections::HashMap;
 /// `pixel_grids` holds, by batch, the grid of the attachment the batch is
 /// drawn into, which is where a fitted box is rounded onto whole pixels.
 pub(super) fn resolved_ui_image_instances_into(
-    draw_list: &UiDrawList,
-    resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
-    sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
-    pixel_grids: &[UiPixelGrid],
-    output: &mut Vec<UiImageGpuInstance>,
+    draw_list: &UIDrawList,
+    resolved_images: &HashMap<UIImageSource, ResolvedUIImage>,
+    sample_transforms: &HashMap<UIImageSource, [f32; 6]>,
+    pixel_grids: &[UIPixelGrid],
+    output: &mut Vec<UIImageGpuInstance>,
 ) {
     output.clear();
     output.extend(draw_list.image_instances.iter().enumerate().map(|(index, image)| {
-        let mut gpu = UiImageGpuInstance::direct(image.instance);
+        let mut gpu = UIImageGpuInstance::direct(image.instance);
         if let Some(radii) = draw_list.image_corner_radii.get(&index) {
             gpu.corner_radii_x = radii.map(|radius| radius[0]);
             gpu.corner_radii_y = radii.map(|radius| radius[1]);
@@ -33,11 +33,11 @@ pub(super) fn resolved_ui_image_instances_into(
 }
 
 fn resolve_ui_image_instances_in_place(
-    draw_list: &UiDrawList,
-    resolved_images: &HashMap<UiImageSource, ResolvedUiImage>,
-    sample_transforms: &HashMap<UiImageSource, [f32; 6]>,
-    pixel_grids: &[UiPixelGrid],
-    instances: &mut [UiImageGpuInstance],
+    draw_list: &UIDrawList,
+    resolved_images: &HashMap<UIImageSource, ResolvedUIImage>,
+    sample_transforms: &HashMap<UIImageSource, [f32; 6]>,
+    pixel_grids: &[UIPixelGrid],
+    instances: &mut [UIImageGpuInstance],
 ) {
     for (idx, batch) in draw_list.batches.iter().enumerate() {
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
@@ -55,7 +55,7 @@ fn resolve_ui_image_instances_in_place(
         let to_pixels = pixel_grids
             .get(idx)
             .copied()
-            .unwrap_or(UiPixelGrid::CANVAS)
+            .unwrap_or(UIPixelGrid::CANVAS)
             .through(batch.transform);
         let start = batch.instance_start as usize;
         let end = start.saturating_add(batch.instance_count as usize).min(instances.len());
@@ -84,17 +84,17 @@ fn resolve_ui_image_instances_in_place(
             }
             let natural_size = resolved.map(|image| image.size_px).unwrap_or([0.0, 0.0]);
             match draw_instance.placement {
-                UiImagePlacement::Background(layout) => {
+                UIImagePlacement::Background(layout) => {
                     resolve_background_image_layout(instance, layout, natural_size);
                     snap_to_pixels(instance, to_pixels);
                 }
-                UiImagePlacement::Object(layout) => {
+                UIImagePlacement::Object(layout) => {
                     resolve_object_image_layout(instance, layout, natural_size);
                     snap_to_pixels(instance, to_pixels);
                 }
                 // The quad and the UVs are the ones the caller built, unless
                 // they frame a planar picture its owner fitted.
-                UiImagePlacement::Authored => {
+                UIImagePlacement::Authored => {
                     if let Some(&transform) = sample_transforms.get(source) {
                         resolve_sampled_picture(instance, transform);
                         snap_to_pixels(instance, to_pixels);
@@ -113,7 +113,7 @@ fn resolve_ui_image_instances_in_place(
 /// natural size in `resolved.size_px`) and clamped so opposite insets never
 /// overlap, mirroring the destination-side reduction rule.
 pub(super) fn nine_slice_instance_uvs(
-    resolved: ResolvedUiImage,
+    resolved: ResolvedUIImage,
     source: &NineSliceSource,
 ) -> [([f32; 2], [f32; 2]); 9] {
     let frac = |value: f32, percent: bool, dim: f32| -> f32 {

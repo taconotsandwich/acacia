@@ -53,7 +53,7 @@ fn control_rects(
     world: &World,
     entity: acacia_core::Entity,
     node: u32,
-) -> Vec<acacia_ui_paint::UiRectInstance> {
+) -> Vec<acacia_ui_paint::UIRectInstance> {
     canvas(world, entity)
         .geometry_cache
         .get(node)

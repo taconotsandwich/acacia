@@ -6,7 +6,7 @@ use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_win
 use super::*;
 use acacia_editor::state::AssetLifecycleState;
 use acacia_ui_api::UiBindingId;
-use acacia_ui_mount::{UiBindingValue, presentation_binding, presentation_visible};
+use acacia_ui_mount::{UIBindingValue, presentation_binding, presentation_visible};
 
 const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     window: "fixture.curve",
@@ -236,7 +236,7 @@ fn a_press_without_travel_writes_nothing(curve: &mut Curve) {
         curve
             .editor
             .read(|document| presentation_binding(document, UiBindingId::from_name("curve-readout"))),
-        Ok(Some(UiBindingValue::text("2.000 s, 0.250 ".into()))),
+        Ok(Some(UIBindingValue::text("2.000 s, 0.250 ".into()))),
         "the press selected the point"
     );
 }

@@ -9,7 +9,7 @@ use super::input::{
 };
 use super::*;
 use acacia_ui_mount::systems::controls::is_within_disabled_control;
-use acacia_ui_mount::systems::window_hit::{UiCanvasTarget, hit_test_window};
+use acacia_ui_mount::systems::window_hit::{UICanvasTarget, hit_test_window};
 
 /// Below `#cover`, where the host's menu opens over the mounted canvas.
 const ON_MENU: [f32; 2] = [150.0, 175.0];
@@ -75,7 +75,7 @@ fn over_a_back_canvas(world: &mut World, host: acacia_core::Entity) {
     let child = mount_controls(world, host, panel);
     let field = element(world, child, "field");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(child).expect("the controls are mounted");
         assert_eq!(acacia_ui_mount::set_presentation_enabled(state, field, false), Ok(true));
     }
@@ -86,16 +86,16 @@ fn open_menu(world: &mut World, host: acacia_core::Entity, modal: bool) {
     mounted_at_panel(world, host);
     let menu = node_index(world, host, "#menu");
     let cover = node_index(world, host, "#cover");
-    let behavior = acacia_ui_mount::UiPopupBehavior {
+    let behavior = acacia_ui_mount::UIPopupBehavior {
         modal,
-        ..acacia_ui_mount::UiPopupBehavior::default()
+        ..acacia_ui_mount::UIPopupBehavior::default()
     };
     assert!(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(host)
             .expect("the host is mounted")
-            .open_popup(menu, UiPopupAnchor::Element(cover), BELOW, behavior)
+            .open_popup(menu, UIPopupAnchor::Element(cover), BELOW, behavior)
     );
     settle(world);
 }
@@ -112,13 +112,13 @@ const SCENES: &[Scene] = &[
 ];
 
 /// What the window hit test says a press at `at` lands on, and so binds to.
-fn named(world: &World, at: [f32; 2]) -> (Option<UiCanvasTarget>, Binding) {
-    let store = world.resource::<UiDocumentStore>();
+fn named(world: &World, at: [f32; 2]) -> (Option<UICanvasTarget>, Binding) {
+    let store = world.resource::<UIDocumentStore>();
     let Some(hit) = hit_test_window(world, &store, PRIMARY_WINDOW_ID, at) else {
         return (None, Binding::Nothing);
     };
     let binding = match &hit.target {
-        UiCanvasTarget::Element(node) => {
+        UICanvasTarget::Element(node) => {
             let state = store.get(hit.canvas).expect("the hit canvas is mounted");
             if is_within_disabled_control(state.view(), *node) {
                 Binding::Nothing
@@ -126,14 +126,14 @@ fn named(world: &World, at: [f32; 2]) -> (Option<UiCanvasTarget>, Binding) {
                 Binding::Element(hit.canvas, *node)
             }
         }
-        UiCanvasTarget::Scrollbar(bar) => Binding::Scrollbar(hit.canvas, bar.node),
+        UICanvasTarget::Scrollbar(bar) => Binding::Scrollbar(hit.canvas, bar.node),
     };
     (Some(hit.target), binding)
 }
 
 /// Every box's scroll offset on every canvas.
 fn offsets(world: &World) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     store
         .iter()
         .flat_map(|(&canvas, state)| {
@@ -151,11 +151,11 @@ fn bound(world: &mut World, at: [f32; 2]) -> Binding {
     let before = offsets(world);
     pointer(world, at, &["LeftButton"]);
     let mut bindings: Vec<Binding> = world
-        .resource::<acacia_ui_input::UiPointerCapture>()
+        .resource::<acacia_ui_input::UIPointerCapture>()
         .bound_on(PRIMARY_WINDOW_ID)
         .map(|(_, canvas, node)| Binding::Element(canvas, node))
         .collect();
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     bindings.extend(
         store
             .iter()
@@ -188,9 +188,9 @@ fn the_window_hit_test_names_what_a_press_binds_to() {
             scene(&mut world, host);
             let (target, named) = named(&world, at);
             seen[match (&target, &named) {
-                (Some(UiCanvasTarget::Element(_)), Binding::Nothing) => 3,
-                (Some(UiCanvasTarget::Element(_)), _) => 0,
-                (Some(UiCanvasTarget::Scrollbar(_)), _) => 1,
+                (Some(UICanvasTarget::Element(_)), Binding::Nothing) => 3,
+                (Some(UICanvasTarget::Element(_)), _) => 0,
+                (Some(UICanvasTarget::Scrollbar(_)), _) => 1,
                 (None, _) => 2,
             }] = true;
             assert_eq!(bound(&mut world, at), named, "a press at {at:?}");

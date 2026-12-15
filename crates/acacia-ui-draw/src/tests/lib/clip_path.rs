@@ -5,7 +5,7 @@
 #[test]
 fn a_clip_path_states_its_shape_in_the_tree() {
     let (world, _) = clip_path_canvas("circle(50px at 50px 50px)");
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let batch = &draw_list.batches[0];
 
     assert_eq!(
@@ -32,7 +32,7 @@ fn a_clip_path_states_its_shape_in_the_tree() {
 #[test]
 fn an_inset_with_square_corners_stays_a_scissor() {
     let (world, _) = clip_path_canvas("inset(10px)");
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let batch = &draw_list.batches[0];
 
     assert_eq!(
@@ -48,7 +48,7 @@ fn an_inset_with_square_corners_stays_a_scissor() {
 #[test]
 fn rounding_an_inset_asks_for_more_than_a_scissor() {
     let (world, _) = clip_path_canvas("inset(10px round 20px)");
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let batch = &draw_list.batches[0];
 
     assert_eq!(
@@ -73,7 +73,7 @@ fn elliptical_inset_radii_resolve_against_each_reference_axis_and_hit_the_same_s
         " clip-path: inset(10px round 25% / 20%); background-color: red; }</style>",
         "<div id=\"shape\"></div>"
     ));
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let clip = draw_list.batches[0].clip;
     assert_eq!(
         draw_list.clips.shape(clip),
@@ -112,7 +112,7 @@ fn a_polygon_is_hit_by_the_rule_it_names() {
     let (world, entity) = clip_path_canvas("polygon(50% 0%, 100% 100%, 0% 100%)");
     let shape = node_index(&world, entity, "#shape");
     {
-        let draw_list = world.resource::<UiDrawList>();
+        let draw_list = world.resource::<UIDrawList>();
         let batch = &draw_list.batches[0];
         assert_eq!(
             draw_list.clips.shape(batch.clip),
@@ -150,7 +150,7 @@ fn a_clip_path_cuts_the_boxes_inside_it_too() {
     let child = node_index(&world, entity, "#child");
 
     {
-        let draw_list = world.resource::<UiDrawList>();
+        let draw_list = world.resource::<UIDrawList>();
         let batch = &draw_list.batches[0];
         assert!(
             !draw_list.clips.is_rectangular(batch.clip),
@@ -185,7 +185,7 @@ fn overflow_hidden_with_border_radius_and_rotation_emit_stencil_clip_shapes() {
         "<div id=\"rounded\"><div id=\"child1\"></div></div>",
         "<div id=\"rotated\"><div id=\"child2\"></div></div>"
     ));
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let rounded_clip = draw_list.batches[0].clip;
     assert_eq!(
         draw_list.clips.shape(rounded_clip),
@@ -221,7 +221,7 @@ fn overflow_hidden_clips_to_rounded_padding_box_in_draw_and_hit_test() {
 
     let clipper = node_index(&world, entity, "#clipper");
     let child = node_index(&world, entity, "#child");
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let child_clip = draw_list.batches.last().expect("child batch").clip;
     assert_eq!(
         draw_list.clips.shape(child_clip),
@@ -287,7 +287,7 @@ fn hit_test_respects_elliptical_border_radius_and_transformed_clip_path() {
         "outside elliptical border-radius with overflow: visible must miss"
     );
 
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let diamond_clip = draw_list
         .batches
         .iter()

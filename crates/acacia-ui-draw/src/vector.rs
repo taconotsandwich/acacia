@@ -11,12 +11,12 @@ use std::sync::Arc;
 use acacia_core::Rect;
 use acacia_loader::AssetServer;
 use acacia_ui_api::UiFillRule;
-use acacia_ui_core::UiVectorImage;
-use acacia_ui_paint::UiPathVertex;
+use acacia_ui_core::UIVectorImage;
+use acacia_ui_paint::UIPathVertex;
 use lyon_tessellation::path::math::{Point, Transform, vector};
 
 use super::path::{fill_contours, flatten, parse_path};
-use super::{MountedDom, NodeGeometry, UiDocumentStore, srgb_rgba};
+use super::{MountedDom, NodeGeometry, UIDocumentStore, srgb_rgba};
 use acacia_ui_mount::mounted::VectorImageSource;
 use acacia_ui_mount::systems::geometry::image_values::ui_object_image_layout;
 
@@ -26,7 +26,7 @@ use acacia_ui_mount::systems::geometry::image_values::ui_object_image_layout;
 ///
 /// A `src` is looked up every frame, as the image upload looks up a raster
 /// one, so a drawing imported after its document mounted still turns up.
-pub(super) fn resolve_vector_images(store: &mut UiDocumentStore, server: &AssetServer) {
+pub(super) fn resolve_vector_images(store: &mut UIDocumentStore, server: &AssetServer) {
     for (_, state) in store.iter_mut() {
         let view = state.view();
         let mut changed = Vec::new();
@@ -59,9 +59,9 @@ pub(super) fn resolve_vector_images(store: &mut UiDocumentStore, server: &AssetS
                     {
                         rest.parse::<acacia_core::AssetId>()
                             .ok()
-                            .map(|id| server.load::<UiVectorImage>(id))
+                            .map(|id| server.load::<UIVectorImage>(id))
                     } else {
-                        server.load_key::<UiVectorImage>(key).ok()
+                        server.load_key::<UIVectorImage>(key).ok()
                     };
                     handle.map(|handle| VectorImageSource {
                         key: key.to_owned(),
@@ -82,7 +82,7 @@ pub(super) fn resolve_vector_images(store: &mut UiDocumentStore, server: &AssetS
     }
 }
 
-fn same_drawing(a: &Option<Arc<UiVectorImage>>, b: &Option<Arc<UiVectorImage>>) -> bool {
+fn same_drawing(a: &Option<Arc<UIVectorImage>>, b: &Option<Arc<UIVectorImage>>) -> bool {
     match (a, b) {
         (Some(a), Some(b)) => Arc::ptr_eq(a, b),
         (None, None) => true,
@@ -151,7 +151,7 @@ fn fill_placed(
     placement: &Transform,
     clip: [f32; 4],
     color: [f32; 4],
-) -> Result<Vec<UiPathVertex>, String> {
+) -> Result<Vec<UIPathVertex>, String> {
     if color[3] <= 0.0 {
         return Ok(Vec::new());
     }

@@ -37,7 +37,7 @@ use crate::session::{CssEditing, UiEditing, UiInspecting};
 use acacia_editor::host::package_routes::PackageRouteHandler;
 use acacia_editor_protocol::routes::PackageRoute;
 use acacia_inspection::InspectionUnavailable;
-use acacia_ui_mount::inspection::{UiInspectionQuery, UiStyleInspectionMode};
+use acacia_ui_mount::inspection::{UIInspectionQuery, UIStyleInspectionMode};
 use uuid::Uuid;
 const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-ui",
@@ -173,7 +173,7 @@ impl UiRoutes for EditorSession {
     }
 }
 
-fn parse_live_debugger_query(request: &EditorHostRequest) -> Result<UiInspectionQuery, EditorHostResponse> {
+fn parse_live_debugger_query(request: &EditorHostRequest) -> Result<UIInspectionQuery, EditorHostResponse> {
     let canvas_entity = match optional_string_arg(request, "canvas") {
         Some(raw) if !raw.trim().is_empty() => Some(Uuid::parse_str(raw.trim()).map_err(|err| {
             EditorHostResponse::error(
@@ -202,9 +202,9 @@ fn parse_live_debugger_query(request: &EditorHostRequest) -> Result<UiInspection
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
     let style_mode = match optional_string_arg(request, "styleMode").as_deref() {
-        None | Some("non_initial") => UiStyleInspectionMode::NonInitial,
-        Some("summary") => UiStyleInspectionMode::SummaryOnly,
-        Some("all") => UiStyleInspectionMode::All,
+        None | Some("non_initial") => UIStyleInspectionMode::NonInitial,
+        Some("summary") => UIStyleInspectionMode::SummaryOnly,
+        Some("all") => UIStyleInspectionMode::All,
         Some(other) => {
             return Err(EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
@@ -225,7 +225,7 @@ fn parse_live_debugger_query(request: &EditorHostRequest) -> Result<UiInspection
             ));
         }
     };
-    Ok(UiInspectionQuery {
+    Ok(UIInspectionQuery {
         canvas_entity,
         selected_node,
         selected_element_id,

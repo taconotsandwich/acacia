@@ -1,21 +1,21 @@
-use super::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
+use super::{MountedUIInstance, UISelectionKey, UiCollectionRecord};
 use acacia_ui_api::UiCommandError;
 
 pub(crate) struct PendingFocus {
-    pub previous: Option<crate::UiActionSource>,
-    pub next: Option<crate::UiActionSource>,
+    pub previous: Option<crate::UIActionSource>,
+    pub next: Option<crate::UIActionSource>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CollectionFocus {
     pub view: usize,
-    pub key: UiSelectionKey,
+    pub key: UISelectionKey,
     pub local: u32,
 }
 
-impl MountedUiInstance {
-    pub(super) fn record_collection_focus(&mut self, previous: Option<crate::UiActionSource>) {
-        let next = self.focused_node.map(|node| crate::UiActionSource::new(self, node));
+impl MountedUIInstance {
+    pub(super) fn record_collection_focus(&mut self, previous: Option<crate::UIActionSource>) {
+        let next = self.focused_node.map(|node| crate::UIActionSource::new(self, node));
         if previous.as_ref().map(|source| source.element) == next.as_ref().map(|source| source.element) {
             return;
         }
@@ -116,7 +116,7 @@ impl MountedUiInstance {
     pub fn materialize_collection_target(
         &mut self,
         view: usize,
-        key: &UiSelectionKey,
+        key: &UISelectionKey,
         local: u32,
     ) -> Result<u32, UiCommandError> {
         let collection = self.collection_views[view].collection;

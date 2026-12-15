@@ -5,7 +5,7 @@
 //! VideoState, without a second command queue in the UI.
 
 use crate::instance::{VideoState, VideoSurfaceId};
-use acacia_ui_mount::{UiExtensionFrame, UiMountedExtension};
+use acacia_ui_mount::{UIExtensionFrame, UIMountedExtension};
 
 mod bind;
 mod markup;
@@ -17,11 +17,11 @@ mod update;
 
 pub use bind::video_ui_bind_pump;
 pub(crate) use markup::AuthoredSurface;
-pub(crate) use scratch::VideoUiScratch;
+pub(crate) use scratch::VideoUIScratch;
 
-pub struct VideoUiExtension;
+pub struct VideoUIExtension;
 
-impl UiMountedExtension for VideoUiExtension {
+impl UIMountedExtension for VideoUIExtension {
     fn key(&self) -> &'static str {
         crate::authoring::VIDEO_RUNTIME_EXTENSION
     }
@@ -31,7 +31,7 @@ impl UiMountedExtension for VideoUiExtension {
     fn values(&self) -> &'static [&'static str] {
         crate::authoring::VIDEO_ATTRIBUTES
     }
-    fn update(&self, frame: &mut UiExtensionFrame<'_>) {
+    fn update(&self, frame: &mut UIExtensionFrame<'_>) {
         update::update(frame);
     }
 }

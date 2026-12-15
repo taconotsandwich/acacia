@@ -20,19 +20,19 @@ use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingSurface, binding_attribute, binding_attributes, bound_property,
 };
-use acacia_ui_core::{UiAuthoredElementRole, authored_element_role};
+use acacia_ui_core::{UIAuthoredElementRole, authored_element_role};
 
 use crate::compile::binding::{is_custom_property_name, is_style_binding_slot_name};
 use crate::compile::compile_ui_source;
 use crate::compile::component::{ComponentDefinition, ComponentDefinitions, collect_definitions};
-use crate::diagnostic::UiCompileError;
-use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceRange, parse_ui_source};
+use crate::diagnostic::UICompileError;
+use crate::source::{LOCAL_ID_ATTRIBUTE, UISourceDocument, UISourceElement, UISourceRange, parse_ui_source};
 
 /// Describe the document authored at `document`.
 ///
 /// The markup is parsed once and compiled from that parse, so the description
 /// and the diagnostics describe the same tree.
-pub fn describe_ui_document(document: &str, markup: &str, manifest: &UiAuthoringManifest) -> UiDocumentDescription {
+pub fn describe_ui_document(document: &str, markup: &str, manifest: &UiAuthoringManifest) -> UIDocumentDescription {
     let source = parse_ui_source(markup);
     describe_ui_source(document, source, manifest)
 }
@@ -40,9 +40,9 @@ pub fn describe_ui_document(document: &str, markup: &str, manifest: &UiAuthoring
 /// Describe a resolved composition, including its imported declarations.
 pub fn describe_ui_source(
     document: &str,
-    source: UiSourceDocument,
+    source: UISourceDocument,
     manifest: &UiAuthoringManifest,
-) -> UiDocumentDescription {
+) -> UIDocumentDescription {
     let diagnostics = compile_ui_source(document, &source, manifest)
         .err()
         .map(|errors| errors.errors().to_vec())
@@ -52,7 +52,7 @@ pub fn describe_ui_source(
     let bindings = describe_bindings(&elements);
     let packages = describe_packages(manifest, &elements);
     let components = definitions.all().iter().map(describe_component).collect();
-    UiDocumentDescription {
+    UIDocumentDescription {
         document: document.to_owned(),
         source,
         elements,
@@ -65,61 +65,61 @@ pub fn describe_ui_source(
 
 /// Everything the compiler knows about one authored document.
 #[derive(Clone, Debug)]
-pub struct UiDocumentDescription {
+pub struct UIDocumentDescription {
     document: String,
-    source: UiSourceDocument,
-    elements: Vec<UiElementDescription>,
-    components: Vec<UiComponentDescription>,
-    bindings: Vec<UiBindingDescription>,
-    packages: Vec<UiPackageDescription>,
-    diagnostics: Vec<UiCompileError>,
+    source: UISourceDocument,
+    elements: Vec<UIElementDescription>,
+    components: Vec<UIComponentDescription>,
+    bindings: Vec<UIBindingDescription>,
+    packages: Vec<UIPackageDescription>,
+    diagnostics: Vec<UICompileError>,
 }
 
-impl UiDocumentDescription {
+impl UIDocumentDescription {
     /// What the diagnostics call this document.
     pub fn document(&self) -> &str {
         &self.document
     }
 
     /// The authored tree this description was drawn from.
-    pub fn source(&self) -> &UiSourceDocument {
+    pub fn source(&self) -> &UISourceDocument {
         &self.source
     }
 
     /// Every authored element, in document order.
-    pub fn elements(&self) -> &[UiElementDescription] {
+    pub fn elements(&self) -> &[UIElementDescription] {
         &self.elements
     }
 
     /// The element at source node `index`.
-    pub fn element(&self, index: u32) -> Option<&UiElementDescription> {
+    pub fn element(&self, index: u32) -> Option<&UIElementDescription> {
         self.elements.iter().find(|element| element.source == index)
     }
 
     /// The entry document's element carrying the authoring identity `name`.
-    pub fn element_by_identity(&self, name: &str) -> Option<&UiElementDescription> {
+    pub fn element_by_identity(&self, name: &str) -> Option<&UIElementDescription> {
         self.elements
             .iter()
             .find(|element| element.range.document == 0 && element.identity.as_deref() == Some(name))
     }
 
     /// Every component the document declares, in authored order.
-    pub fn components(&self) -> &[UiComponentDescription] {
+    pub fn components(&self) -> &[UIComponentDescription] {
         &self.components
     }
 
     /// Every binding the document authors, in document order.
-    pub fn bindings(&self) -> &[UiBindingDescription] {
+    pub fn bindings(&self) -> &[UIBindingDescription] {
         &self.bindings
     }
 
     /// Every package the document needs, in the order first needed.
-    pub fn packages(&self) -> &[UiPackageDescription] {
+    pub fn packages(&self) -> &[UIPackageDescription] {
         &self.packages
     }
 
     /// What is wrong with the document, in the order the compiler found it.
-    pub fn diagnostics(&self) -> &[UiCompileError] {
+    pub fn diagnostics(&self) -> &[UICompileError] {
         &self.diagnostics
     }
 
@@ -131,15 +131,15 @@ impl UiDocumentDescription {
 
 /// One authored element, as the manifest describes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiElementDescription {
+pub struct UIElementDescription {
     /// The node in the authored tree this describes.
     pub source: u32,
     /// The tag the author wrote, lowercased by the parser.
     pub tag: String,
     /// The authored lines it covers.
-    pub range: UiSourceRange,
+    pub range: UISourceRange,
     /// What the engine does with it.
-    pub role: UiAuthoredElementRole,
+    pub role: UIAuthoredElementRole,
     /// The manifest entry declaring it, or `None` when no selected package
     /// declares the tag at all.
     pub declared: Option<UiAuthoringEntryId>,
@@ -148,10 +148,10 @@ pub struct UiElementDescription {
     /// The authoring identity it carries, when it carries one.
     pub identity: Option<String>,
     /// Its authored attributes, in source order.
-    pub attributes: Vec<UiAttributeDescription>,
+    pub attributes: Vec<UIAttributeDescription>,
 }
 
-impl UiElementDescription {
+impl UIElementDescription {
     /// Whether a selected package declares this tag.
     pub fn is_declared(&self) -> bool {
         self.declared.is_some()
@@ -161,11 +161,11 @@ impl UiElementDescription {
     /// element an author selects, styles and edits rather than part of the
     /// document's own frame.
     pub fn takes_identity(&self) -> bool {
-        self.role != UiAuthoredElementRole::Document
+        self.role != UIAuthoredElementRole::Document
     }
 
     /// The attribute named `name`.
-    pub fn attribute(&self, name: &str) -> Option<&UiAttributeDescription> {
+    pub fn attribute(&self, name: &str) -> Option<&UIAttributeDescription> {
         self.attributes.iter().find(|attribute| attribute.name == name)
     }
 
@@ -200,13 +200,13 @@ impl UiElementDescription {
 
 /// One authored attribute, and what the engine reads it as.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiAttributeDescription {
+pub struct UIAttributeDescription {
     /// The attribute name the author wrote.
     pub name: String,
     /// The value as written, before parameter substitution.
     pub value: String,
     /// What the engine reads it as.
-    pub role: UiAttributeRole,
+    pub role: UIAttributeRole,
     /// The manifest entry declaring it, or `None` when no selected package
     /// declares the name.
     pub declared: Option<UiAuthoringEntryId>,
@@ -214,7 +214,7 @@ pub struct UiAttributeDescription {
 
 /// What an authored attribute is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiAttributeRole {
+pub enum UIAttributeRole {
     /// The authoring identity: the name every other surface addresses the
     /// element by, and the one attribute an editor never rewrites freely.
     Identity,
@@ -228,7 +228,7 @@ pub enum UiAttributeRole {
 
 /// What one authored binding drives on its element.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiBindingTargetDescription {
+pub enum UIBindingTargetDescription {
     /// A typed state or control property.
     Property(UiPropertyId),
     /// A custom property declared in the element's `style` attribute.
@@ -237,20 +237,20 @@ pub enum UiBindingTargetDescription {
 
 /// One component definition, as an author declared it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiComponentDescription {
+pub struct UIComponentDescription {
     /// The custom tag name a use site instantiates it by.
     pub name: String,
     /// The authored lines the definition covers.
-    pub range: UiSourceRange,
+    pub range: UISourceRange,
     /// Its parameters, in authored order.
-    pub params: Vec<UiComponentParamDescription>,
+    pub params: Vec<UIComponentParamDescription>,
     /// The places it holds projected content, in authored order.
-    pub slots: Vec<UiComponentSlotDescription>,
+    pub slots: Vec<UIComponentSlotDescription>,
 }
 
 /// One parameter a component declares.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiComponentParamDescription {
+pub struct UIComponentParamDescription {
     /// The name a use site passes the value under.
     pub name: String,
     /// The authored type name: what a use site may write.
@@ -258,10 +258,10 @@ pub struct UiComponentParamDescription {
     /// The value used when a use site passes none.
     pub default: Option<String>,
     /// The authored lines the `<acacia-param>` covers.
-    pub range: UiSourceRange,
+    pub range: UISourceRange,
 }
 
-impl UiComponentParamDescription {
+impl UIComponentParamDescription {
     /// Whether every use site has to supply this parameter.
     pub fn is_required(&self) -> bool {
         self.default.is_none()
@@ -270,17 +270,17 @@ impl UiComponentParamDescription {
 
 /// One place a component holds the content its use site writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiComponentSlotDescription {
+pub struct UIComponentSlotDescription {
     /// The name a `slot` attribute supplies it by, or `None` for the default
     /// slot.
     pub name: Option<String>,
     /// The authored lines the `<slot>` covers.
-    pub range: UiSourceRange,
+    pub range: UISourceRange,
 }
 
 /// One binding an element authors.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiBindingDescription {
+pub struct UIBindingDescription {
     /// The name as written, before parameter substitution.
     pub name: String,
     /// The identity that name derives, which is what a writer addresses.
@@ -288,19 +288,19 @@ pub struct UiBindingDescription {
     /// The attribute that declared it.
     pub attribute: &'static str,
     /// The property or inline custom property it drives.
-    pub target: UiBindingTargetDescription,
+    pub target: UIBindingTargetDescription,
     /// What the slot carries on this element, or `None` when the element
     /// offers the target nothing to drive and the document is rejected.
     pub kind: Option<CompiledBindingKind>,
     /// The source node of the element that authored it.
     pub element: u32,
     /// The authored lines that element covers.
-    pub range: UiSourceRange,
+    pub range: UISourceRange,
 }
 
 /// One package a document needs, and what it needs from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiPackageDescription {
+pub struct UIPackageDescription {
     /// The package's owner key.
     pub owner: String,
     /// The schema version the package declares.
@@ -313,10 +313,10 @@ pub struct UiPackageDescription {
 
 /// Describe every element the author wrote.
 fn describe_elements(
-    source: &UiSourceDocument,
+    source: &UISourceDocument,
     manifest: &UiAuthoringManifest,
     components: &ComponentDefinitions,
-) -> Vec<UiElementDescription> {
+) -> Vec<UIElementDescription> {
     let mut described = Vec::new();
     for index in 0..source.nodes().len() as u32 {
         // The parser's own document node stands above the authored `<html>`
@@ -340,11 +340,11 @@ fn describe_elements(
             UiAuthoringObligation::Core { .. } => None,
         });
         let role = if components.contains(&element.tag) {
-            UiAuthoredElementRole::Definition
+            UIAuthoredElementRole::Definition
         } else {
             authored_element_role(&element.tag)
         };
-        described.push(UiElementDescription {
+        described.push(UIElementDescription {
             source: index,
             tag: element.tag.clone(),
             range: node.range(),
@@ -362,18 +362,18 @@ fn describe_elements(
 }
 
 /// Describe every attribute one element carries.
-fn describe_attributes(element: &UiSourceElement, manifest: &UiAuthoringManifest) -> Vec<UiAttributeDescription> {
+fn describe_attributes(element: &UISourceElement, manifest: &UiAuthoringManifest) -> Vec<UIAttributeDescription> {
     element
         .attributes
         .iter()
-        .map(|(name, value)| UiAttributeDescription {
+        .map(|(name, value)| UIAttributeDescription {
             name: name.clone(),
             value: value.clone(),
             role: match bound_property(name) {
-                Some(target) => UiAttributeRole::Binding(target),
-                None if name == BIND_STYLE_ATTRIBUTE => UiAttributeRole::StyleBinding,
-                None if name == LOCAL_ID_ATTRIBUTE => UiAttributeRole::Identity,
-                None => UiAttributeRole::Authored,
+                Some(target) => UIAttributeRole::Binding(target),
+                None if name == BIND_STYLE_ATTRIBUTE => UIAttributeRole::StyleBinding,
+                None if name == LOCAL_ID_ATTRIBUTE => UIAttributeRole::Identity,
+                None => UIAttributeRole::Authored,
             },
             declared: manifest
                 .entry(UiAuthoringEntryKind::Attribute, name)
@@ -383,13 +383,13 @@ fn describe_attributes(element: &UiSourceElement, manifest: &UiAuthoringManifest
 }
 
 /// Describe every binding the described elements author.
-fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescription> {
+fn describe_bindings(elements: &[UIElementDescription]) -> Vec<UIBindingDescription> {
     let mut described = Vec::new();
     for element in elements {
         let surface = element.binding_surface();
         for attribute in &element.attributes {
             match attribute.role {
-                UiAttributeRole::Binding(target) => {
+                UIAttributeRole::Binding(target) => {
                     let Some(spelling) = binding_attribute(target) else {
                         continue;
                     };
@@ -399,17 +399,17 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
                     } else {
                         attribute.value.as_str()
                     };
-                    described.push(UiBindingDescription {
+                    described.push(UIBindingDescription {
                         name: slot_name.to_owned(),
                         id: UiBindingId::from_name(slot_name),
                         attribute: spelling,
-                        target: UiBindingTargetDescription::Property(target),
+                        target: UIBindingTargetDescription::Property(target),
                         kind,
                         element: element.source,
                         range: element.range,
                     });
                 }
-                UiAttributeRole::StyleBinding => {
+                UIAttributeRole::StyleBinding => {
                     let inline_decls = element
                         .attribute("style")
                         .map(|style| acacia_ui_style::parse_inline_style(&style.value))
@@ -436,18 +436,18 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
                                 .and_then(|rest| rest.strip_prefix('.'))
                                 .is_some_and(crate::compile::is_authoring_identity);
                         let kind = (matches == 1 && valid_source).then_some(CompiledBindingKind::Number);
-                        described.push(UiBindingDescription {
+                        described.push(UIBindingDescription {
                             name: source.to_owned(),
                             id: UiBindingId::from_name(source),
                             attribute: BIND_STYLE_ATTRIBUTE,
-                            target: UiBindingTargetDescription::CustomProperty(prop.to_owned()),
+                            target: UIBindingTargetDescription::CustomProperty(prop.to_owned()),
                             kind,
                             element: element.source,
                             range: element.range,
                         });
                     }
                 }
-                UiAttributeRole::Identity | UiAttributeRole::Authored => {}
+                UIAttributeRole::Identity | UIAttributeRole::Authored => {}
             }
         }
     }
@@ -455,8 +455,8 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
 }
 
 /// Describe every package the described elements need.
-fn describe_packages(manifest: &UiAuthoringManifest, elements: &[UiElementDescription]) -> Vec<UiPackageDescription> {
-    let mut described: Vec<UiPackageDescription> = Vec::new();
+fn describe_packages(manifest: &UiAuthoringManifest, elements: &[UIElementDescription]) -> Vec<UIPackageDescription> {
+    let mut described: Vec<UIPackageDescription> = Vec::new();
     for element in elements {
         let Some(owner) = element.owner.as_deref() else {
             continue;
@@ -472,7 +472,7 @@ fn describe_packages(manifest: &UiAuthoringManifest, elements: &[UiElementDescri
         else {
             continue;
         };
-        described.push(UiPackageDescription {
+        described.push(UIPackageDescription {
             owner: owner.to_owned(),
             schema_version: package.schema_version(),
             runtime_extension: package.runtime_extension().map(|key| key.as_str().to_owned()),
@@ -483,14 +483,14 @@ fn describe_packages(manifest: &UiAuthoringManifest, elements: &[UiElementDescri
 }
 
 /// Describe one component definition.
-fn describe_component(definition: &ComponentDefinition) -> UiComponentDescription {
-    UiComponentDescription {
+fn describe_component(definition: &ComponentDefinition) -> UIComponentDescription {
+    UIComponentDescription {
         name: definition.name.clone(),
         range: definition.range,
         params: definition
             .params
             .iter()
-            .map(|param| UiComponentParamDescription {
+            .map(|param| UIComponentParamDescription {
                 name: param.name.clone(),
                 value_type: param.param_type.name(),
                 default: param.default.clone(),
@@ -500,7 +500,7 @@ fn describe_component(definition: &ComponentDefinition) -> UiComponentDescriptio
         slots: definition
             .slots
             .iter()
-            .map(|slot| UiComponentSlotDescription {
+            .map(|slot| UIComponentSlotDescription {
                 name: slot.name.clone(),
                 range: slot.range,
             })

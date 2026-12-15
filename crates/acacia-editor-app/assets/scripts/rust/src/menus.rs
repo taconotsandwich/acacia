@@ -1,5 +1,5 @@
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPopupReason};
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
 use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
@@ -577,7 +577,7 @@ impl Menus {
         switcher: &WindowMenu,
         menu_bar: bool,
         text_focused: bool,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
     ) {
         self.model = menus.to_vec();
         self.model.push(switcher.clone());

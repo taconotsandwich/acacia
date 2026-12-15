@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 use acacia_value::Value;
 
 #[derive(Clone, PartialEq)]
-pub struct UiCollectionRow {
+pub struct UICollectionRow {
     key: String,
     parent: Option<String>,
     fields: Vec<(&'static str, Value)>,
 }
 
-impl UiCollectionRow {
+impl UICollectionRow {
     pub fn new(key: impl Into<String>) -> Self {
         Self {
             key: key.into(),
@@ -44,9 +44,9 @@ impl UiCollectionRow {
 }
 
 #[derive(Clone, Default)]
-pub struct UiCollectionRows(BTreeMap<&'static str, Vec<UiCollectionRow>>);
+pub struct UICollectionRows(BTreeMap<&'static str, Vec<UICollectionRow>>);
 
-impl UiCollectionRows {
+impl UICollectionRows {
     pub fn clear(&mut self) {
         self.0.clear();
     }
@@ -56,7 +56,7 @@ impl UiCollectionRows {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         name: &'static str,
-        rows: Vec<UiCollectionRow>,
+        rows: Vec<UICollectionRow>,
     ) -> bool {
         if self.0.get(name) == Some(&rows) {
             return false;

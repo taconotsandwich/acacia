@@ -43,8 +43,8 @@ impl WindowEditor {
     }
 
     /// Read the window's document back.
-    pub fn read<R>(&self, read: impl FnOnce(&acacia_ui_mount::MountedUiInstance) -> R) -> R {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn read<R>(&self, read: impl FnOnce(&acacia_ui_mount::MountedUIInstance) -> R) -> R {
+        let store = self.app.world.resource::<UIDocumentStore>();
         read(store.get(self.canvas).unwrap())
     }
 
@@ -148,7 +148,7 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
     assert_eq!(view.error, None);
     let canvas = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .iter()
         .find(|(canvas, document)| **canvas != entity && document.element_handle(landmark).is_some())
         .map(|(canvas, _)| *canvas)

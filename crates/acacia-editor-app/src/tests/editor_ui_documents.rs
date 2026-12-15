@@ -79,7 +79,7 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
     services.shutdown_with_host();
 }
 
-fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUiDocument, String> {
+fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUIDocument, String> {
     EditorUiDocuments::default()
         .load(project, id)
         .map(|loaded| loaded.document)
@@ -125,7 +125,7 @@ fn asset_id(project_root: &Path, path: &str) -> AssetId {
 }
 
 /// Every text node of `document`, in document order.
-fn text_of(document: &CompiledUiDocument) -> String {
+fn text_of(document: &CompiledUIDocument) -> String {
     (0..document.nodes().len() as u32)
         .filter_map(|index| document.text(CompiledNodeId::new(index)))
         .collect()

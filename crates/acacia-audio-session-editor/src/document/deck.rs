@@ -9,7 +9,7 @@ use acacia_editor_rs::ui::presentation::{UiActionEvent, UiCollectionField, UiCol
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
 
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows};
-use acacia_editor_rs::{UiPresentation, WindowHandle};
+use acacia_editor_rs::{UIPresentation, WindowHandle};
 
 use super::DocumentError;
 use super::check::Diagnostic;
@@ -342,7 +342,7 @@ impl DocumentDeck {
 
     /// The presentation of the mounted panel's document, once it is up. A
     /// window with no canvas yet has none; a failing GUI returns an error.
-    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Result<Option<UiPresentation>, DocumentError> {
+    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Result<Option<UIPresentation>, DocumentError> {
         let Some(mounted) = &self.mounted else {
             return Ok(None);
         };
@@ -385,7 +385,7 @@ impl DocumentDeck {
         Ok(())
     }
 
-    fn show_chrome(&self, presentation: &UiPresentation) {
+    fn show_chrome(&self, presentation: &UIPresentation) {
         let (Some(session), Some(mounted)) = (&self.session, &self.mounted) else {
             return;
         };
@@ -525,7 +525,7 @@ impl DocumentDeck {
 
 /// List the document's panels in the picker, each keyed by its place in
 /// `panels_for`, and mark the one mounted.
-fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted) -> Result<(), DocumentError> {
+fn list_panels(presentation: &UIPresentation, data_type: &str, mounted: &Mounted) -> Result<(), DocumentError> {
     let panels = panels_for(data_type);
     let records: Vec<_> = panels
         .iter()

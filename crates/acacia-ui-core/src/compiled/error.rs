@@ -7,7 +7,7 @@ use thiserror::Error;
 /// A compiled document is only ever built through this validation, so no
 /// consumer has to defend itself against an index that does not resolve.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
-pub enum CompiledUiDocumentError {
+pub enum CompiledUIDocumentError {
     #[error("compiled ui document: binding target '{target}' on node {node} cannot carry this value")]
     InvalidBindingTarget { node: u32, target: String },
     #[error("compiled ui document: invalid table at node {node}")]

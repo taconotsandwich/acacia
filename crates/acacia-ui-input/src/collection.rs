@@ -15,8 +15,8 @@ pub(super) fn projected_row_root(view: MountedDom<'_>, view_element: u32, target
 }
 
 pub(super) fn select(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: acacia_ui_api::UiActionModifiers,
     target: u32,
@@ -97,8 +97,8 @@ pub(super) fn select(
 }
 
 pub(super) fn jump(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: acacia_ui_api::UiActionModifiers,
     op: Option<StepOp>,
@@ -141,15 +141,15 @@ pub(super) fn jump(
         StepOp::PageDecrement => (at + page).min(keys.len() - 1),
         _ => return false,
     };
-    let previous = state.focused_node.map(|node| UiActionSource::new(state, node));
+    let previous = state.focused_node.map(|node| UIActionSource::new(state, node));
     let Ok(target) = state.materialize_collection_target(focus.view, &keys[index], focus.local) else {
         return true;
     };
     let Some(target) = focus_target(state.view(), target) else {
         return true;
     };
-    seat_focus(state, Some(target), UiFocusModality::Keyboard);
-    let next = UiActionSource::new(state, target);
+    seat_focus(state, Some(target), UIFocusModality::Keyboard);
+    let next = UIActionSource::new(state, target);
     if previous.as_ref().map(|source| source.element) != Some(next.element) {
         focus::flush_field_commit(state, stream.as_deref_mut(), canvas, state.target_window, modifiers);
         push_focus_change(

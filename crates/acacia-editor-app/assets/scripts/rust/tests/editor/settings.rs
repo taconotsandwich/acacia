@@ -10,7 +10,7 @@ use acacia_editor_host::managed_editor::{
     presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
-use acacia_ui_mount::UiCanvasMount;
+use acacia_ui_mount::UICanvasMount;
 
 #[path = "settings/failure.rs"]
 mod failure;
@@ -25,11 +25,11 @@ fn section_titles(thread: &SessionThread) -> Vec<String> {
         .collect()
 }
 
-fn source(app: &App, entity: acacia_core::Entity, name: &str) -> acacia_ui_mount::UiActionSource {
-    let store = app.world.resource::<UiDocumentStore>();
+fn source(app: &App, entity: acacia_core::Entity, name: &str) -> acacia_ui_mount::UIActionSource {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(name).unwrap();
-    acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
+    acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
 }
 
 fn page(path: &str, scope: &str, keywords: &[&str]) -> EditorSettingsPageDeclaration {
@@ -63,7 +63,7 @@ fn click_header(app: &mut App, thread: &SessionThread, entity: acacia_core::Enti
     fields::scroll(app, entity, index as f32 * 26.0);
     let title = fields::element(app, entity, &rows[index], "field-fold");
     let rect = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), title).unwrap()
     };
     click_at(app, [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 4.0]);
@@ -222,9 +222,9 @@ fn user_scope_settings_save_outside_the_project() {
     };
     let field = fields::element(&app, entity, &row(), "field-value");
     let field = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
     };
     type_field(&mut app, entity, &field, "24");
     submit_field(&mut app, entity, field);
@@ -364,7 +364,7 @@ fn drain(marker: &std::path::Path) -> String {
 
 /// Whether the shell shows the settings page area, and where its content is.
 fn page_area(app: &App, entity: acacia_core::Entity) -> (bool, acacia_ui_api::UiElementRect) {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
     let area = shell.element_handle("settings-page").unwrap();
     let content = shell.element_handle("settings-page-content").unwrap();
@@ -377,7 +377,7 @@ fn page_area(app: &App, entity: acacia_core::Entity) -> (bool, acacia_ui_api::Ui
 /// The canvas presenting the Acme document, if any.
 fn acme_canvas(app: &App) -> Option<acacia_core::Entity> {
     app.world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .iter()
         .find(|(_, document)| document.element_handle("acme-apply").is_some())
         .map(|(canvas, _)| *canvas)
@@ -385,7 +385,7 @@ fn acme_canvas(app: &App) -> Option<acacia_core::Entity> {
 
 /// The centre of `element` of the Acme document.
 fn acme_point(app: &App, canvas: acacia_core::Entity, element: &str) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let rect =
         acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(element).unwrap())
@@ -454,11 +454,11 @@ fn settings_gui(rust: bool) {
     assert!(content.width.get() > 0.0 && content.height.get() > 0.0, "{content:?}");
     let canvas = acme_canvas(&app).unwrap_or_else(|| panic!("no canvas presents {ACME_DOCUMENT}"));
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let shell = store.get(entity).unwrap();
         assert_eq!(
-            app.world.get_component::<UiCanvasMount>(canvas).as_deref(),
-            Some(&UiCanvasMount {
+            app.world.get_component::<UICanvasMount>(canvas).as_deref(),
+            Some(&UICanvasMount {
                 host: entity,
                 element: shell.element_handle("settings-page-content").unwrap(),
             }),
@@ -477,7 +477,7 @@ fn settings_gui(rust: bool) {
     click_at(&mut app, apply);
     carry_declarations(&mut app, &thread);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, document.element_handle("acme-size").unwrap()).unwrap(),

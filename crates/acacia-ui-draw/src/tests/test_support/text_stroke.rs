@@ -18,14 +18,14 @@ pub(crate) fn stroked_canvas(css: &str) -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
-pub(crate) fn painted_glyphs(world: &World) -> Vec<acacia_ui_paint::UiTextInstance> {
-    world.resource::<UiDrawList>().text_instances.clone()
+pub(crate) fn painted_glyphs(world: &World) -> Vec<acacia_ui_paint::UITextInstance> {
+    world.resource::<UIDrawList>().text_instances.clone()
 }
 
 pub(crate) const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 pub(crate) const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 
-pub(crate) fn edges(quad: &acacia_ui_paint::UiTextInstance) -> [f32; 4] {
+pub(crate) fn edges(quad: &acacia_ui_paint::UITextInstance) -> [f32; 4] {
     [
         quad.position[0],
         quad.position[1],

@@ -1,12 +1,12 @@
 use super::*;
-fn id(window: u64, slot: u64, generation: u32) -> UiDynamicSourceId {
-    UiDynamicSourceId::new(WindowId(window), UiElementId::new(slot, generation))
+fn id(window: u64, slot: u64, generation: u32) -> UIDynamicSourceId {
+    UIDynamicSourceId::new(WindowId(window), UiElementId::new(slot, generation))
 }
 
 #[test]
 fn rgba8_frame_bytes_are_four_per_pixel() {
-    assert_eq!(UiDynamicSourceFormat::Rgba8.frame_bytes(4, 3), 48);
-    assert_eq!(UiDynamicSourceFormat::Rgba8.frame_bytes(0, 3), 0);
+    assert_eq!(UIDynamicSourceFormat::Rgba8.frame_bytes(4, 3), 48);
+    assert_eq!(UIDynamicSourceFormat::Rgba8.frame_bytes(0, 3), 0);
 }
 
 #[test]
@@ -19,23 +19,23 @@ fn an_id_is_the_window_and_the_element_occupant() {
 
 #[test]
 fn ids_that_compare_equal_hash_equal() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 7, 2), UiDynamicSourceFormat::Rgba8);
-    assert_eq!(sources.format(id(1, 7, 2)), Some(UiDynamicSourceFormat::Rgba8));
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 7, 2), UIDynamicSourceFormat::Rgba8);
+    assert_eq!(sources.format(id(1, 7, 2)), Some(UIDynamicSourceFormat::Rgba8));
 }
 
 #[test]
 fn registering_reports_whether_the_source_is_new() {
-    let mut sources = UiDynamicImageSources::new();
-    assert!(sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8));
-    assert!(!sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8));
+    let mut sources = UIDynamicImageSources::new();
+    assert!(sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8));
+    assert!(!sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8));
     assert_eq!(sources.len(), 1);
 }
 
 #[test]
 fn unregistering_reports_whether_the_source_was_there() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8);
     assert!(sources.unregister(id(1, 0, 1)));
     assert!(!sources.unregister(id(1, 0, 1)));
     assert!(sources.is_empty());
@@ -43,8 +43,8 @@ fn unregistering_reports_whether_the_source_was_there() {
 
 #[test]
 fn a_remounted_element_is_a_different_source() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 4, 1), UiDynamicSourceFormat::Rgba8);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 4, 1), UIDynamicSourceFormat::Rgba8);
     assert!(sources.contains(id(1, 4, 1)));
     assert!(!sources.contains(id(1, 4, 2)));
     assert_eq!(sources.format(id(1, 4, 2)), None);
@@ -52,17 +52,17 @@ fn a_remounted_element_is_a_different_source() {
 
 #[test]
 fn the_same_element_on_two_windows_is_two_sources() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 4, 1), UiDynamicSourceFormat::Rgba8);
-    sources.register(id(2, 4, 1), UiDynamicSourceFormat::Rgba8);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 4, 1), UIDynamicSourceFormat::Rgba8);
+    sources.register(id(2, 4, 1), UIDynamicSourceFormat::Rgba8);
     assert_eq!(sources.len(), 2);
 }
 
 #[test]
 fn iter_reports_every_registered_source() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 4, 1), UiDynamicSourceFormat::Rgba8);
-    sources.register(id(1, 5, 1), UiDynamicSourceFormat::Rgba8);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 4, 1), UIDynamicSourceFormat::Rgba8);
+    sources.register(id(1, 5, 1), UIDynamicSourceFormat::Rgba8);
     let mut seen: Vec<u64> = sources.iter().map(|(id, _)| id.element.slot).collect();
     seen.sort_unstable();
     assert_eq!(seen, vec![4, 5]);
@@ -83,18 +83,18 @@ fn a_refusal_says_which_counts_disagreed() {
 // Admission: what the registry refuses before any device is involved
 // -----------------------------------------------------------------------
 
-fn frame(width: u32, height: u32, pixels: &[u8]) -> UiDynamicFrame<'_> {
-    UiDynamicFrame {
+fn frame(width: u32, height: u32, pixels: &[u8]) -> UIDynamicFrame<'_> {
+    UIDynamicFrame {
         width,
         height,
         revision: 1,
-        payload: crate::UiDynamicFramePayload::Rgba8(pixels),
+        payload: crate::UIDynamicFramePayload::Rgba8(pixels),
     }
 }
 
 #[test]
 fn an_unregistered_source_is_refused() {
-    let sources = UiDynamicImageSources::new();
+    let sources = UIDynamicImageSources::new();
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(1, 1, &[0; 4])),
         Err(UiDynamicSourceRefusal::Unregistered)
@@ -103,8 +103,8 @@ fn an_unregistered_source_is_refused() {
 
 #[test]
 fn a_zero_sized_frame_is_refused() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(0, 4, &[])),
         Err(UiDynamicSourceRefusal::ZeroSized)
@@ -117,8 +117,8 @@ fn a_zero_sized_frame_is_refused() {
 
 #[test]
 fn a_frame_whose_pixels_do_not_match_its_size_is_refused() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 12])),
         Err(UiDynamicSourceRefusal::PixelCountMismatch {
@@ -130,34 +130,34 @@ fn a_frame_whose_pixels_do_not_match_its_size_is_refused() {
 
 #[test]
 fn a_well_formed_frame_is_admitted_with_the_registered_format() {
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Rgba8);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8);
     assert_eq!(
         sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])).ok(),
-        Some(UiDynamicSourceFormat::Rgba8)
+        Some(UIDynamicSourceFormat::Rgba8)
     );
 }
 
 #[test]
 fn pumps_run_in_registration_order() {
-    fn first(_: &acacia_ecs::World, _: &mut UiDynamicFrameSink<'_>) {}
-    fn second(_: &acacia_ecs::World, _: &mut UiDynamicFrameSink<'_>) {}
+    fn first(_: &acacia_ecs::World, _: &mut UIDynamicFrameSink<'_>) {}
+    fn second(_: &acacia_ecs::World, _: &mut UIDynamicFrameSink<'_>) {}
 
-    let mut pumps = UiDynamicFramePumps::new();
+    let mut pumps = UIDynamicFramePumps::new();
     assert!(pumps.is_empty());
     pumps.register(first);
     pumps.register(second);
     assert_eq!(pumps.len(), 2);
-    assert!(std::ptr::fn_addr_eq(pumps.pumps()[0], first as UiDynamicFramePump));
-    assert!(std::ptr::fn_addr_eq(pumps.pumps()[1], second as UiDynamicFramePump));
+    assert!(std::ptr::fn_addr_eq(pumps.pumps()[0], first as UIDynamicFramePump));
+    assert!(std::ptr::fn_addr_eq(pumps.pumps()[1], second as UIDynamicFramePump));
 }
 
 #[test]
 fn planar_admission_checks_odd_dimensions_strides_and_transforms() {
     let source = id(1, 4, 2);
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(source, UiDynamicSourceFormat::Yuv420Planar);
-    let mut planes = UiDynamicPlanarFrame {
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(source, UIDynamicSourceFormat::Yuv420Planar);
+    let mut planes = UIDynamicPlanarFrame {
         y: &[0; 11],
         u: &[128; 5],
         v: &[128; 5],
@@ -168,11 +168,11 @@ fn planar_admission_checks_odd_dimensions_strides_and_transforms() {
         src_transfer_function: [0.0; 4],
         sample_transform: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
     };
-    let offered = |planes| UiDynamicFrame {
+    let offered = |planes| UIDynamicFrame {
         width: 3,
         height: 3,
         revision: 0,
-        payload: UiDynamicFramePayload::Yuv420Planar(planes),
+        payload: UIDynamicFramePayload::Yuv420Planar(planes),
     };
     assert!(sources.admit(source, &offered(planes)).is_ok());
     planes.v = &[128; 4];
@@ -205,9 +205,9 @@ fn planar_admission_checks_odd_dimensions_strides_and_transforms() {
 
 #[test]
 fn a_texture_source_holds_no_bytes_and_refuses_packed_pixels() {
-    assert_eq!(UiDynamicSourceFormat::Texture.frame_bytes(4, 4), 0);
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Texture);
+    assert_eq!(UIDynamicSourceFormat::Texture.frame_bytes(4, 4), 0);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UIDynamicSourceFormat::Texture);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])),
         Err(UiDynamicSourceRefusal::FormatMismatch)
@@ -222,9 +222,9 @@ fn a_texture_source_holds_no_bytes_and_refuses_packed_pixels() {
 
 #[test]
 fn an_nv12_source_holds_no_bytes_and_refuses_packed_pixels() {
-    assert_eq!(UiDynamicSourceFormat::Nv12.frame_bytes(4, 4), 0);
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Nv12);
+    assert_eq!(UIDynamicSourceFormat::Nv12.frame_bytes(4, 4), 0);
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UIDynamicSourceFormat::Nv12);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])),
         Err(UiDynamicSourceRefusal::FormatMismatch)

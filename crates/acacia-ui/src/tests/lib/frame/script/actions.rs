@@ -13,7 +13,7 @@ use acacia_ui_mount::action_events::UI_RETAINED_ACTION_FRAMES;
 fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
     let pushed = world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: source,
             ..Default::default()
@@ -29,13 +29,13 @@ fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
 /// Report one text action carrying `text`.
 fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str) {
     let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
-    let mut sink = acacia_ui_mount::action_events::UiActionSink::new(queue);
+    let mut sink = acacia_ui_mount::action_events::UIActionSink::new(queue);
     let text = sink
         .push_text(text)
         .expect("the frame arena holds the text");
     let pushed = sink.push(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: source,
             ..Default::default()
@@ -64,17 +64,17 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_selection_actions_flush_system(&mut world);
     let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
-    let mut sink = acacia_ui_mount::action_events::UiActionSink::new(queue);
+    let mut sink = acacia_ui_mount::action_events::UIActionSink::new(queue);
     let text = sink.push_text("new value").unwrap();
     assert!(sink.push(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: source,
             authored_id: "field-value".to_owned(),
             collection: Some((
                 source,
-                acacia_ui_mount::UiSelectionKey::Text("row-before-recycle".to_owned())
+                acacia_ui_mount::UISelectionKey::Text("row-before-recycle".to_owned())
             )),
             ..Default::default()
         },
@@ -234,7 +234,7 @@ fn a_cursor_that_falls_out_of_the_retained_window_reports_the_overrun() {
     ui_script_action_publish_system(&mut world);
 
     let overrun = world
-        .resource::<UiScriptActionCursor>()
+        .resource::<UIScriptActionCursor>()
         .overrun()
         .expect("a cursor behind the retained window overran");
     assert_eq!(
@@ -272,11 +272,11 @@ fn an_overrun_is_cleared_by_the_next_read_that_keeps_up() {
     }
     world.swap_events();
     ui_script_action_publish_system(&mut world);
-    assert!(world.resource::<UiScriptActionCursor>().overrun().is_some());
+    assert!(world.resource::<UIScriptActionCursor>().overrun().is_some());
 
     early(&mut world);
     assert!(
-        world.resource::<UiScriptActionCursor>().overrun().is_none(),
+        world.resource::<UIScriptActionCursor>().overrun().is_none(),
         "an overrun describes the most recent read, not the history of the \
          process"
     );
@@ -286,7 +286,7 @@ fn an_overrun_is_cleared_by_the_next_read_that_keeps_up() {
 fn nothing_is_published_without_a_cursor_to_read_from() {
     let (mut world, canvas) = world(CONTROLS);
     let go = element(&world, canvas, "go");
-    let removed = world.remove_resource::<UiScriptActionCursor>();
+    let removed = world.remove_resource::<UIScriptActionCursor>();
     assert!(removed.is_some());
 
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();

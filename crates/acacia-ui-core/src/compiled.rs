@@ -24,7 +24,7 @@ pub mod style;
 pub mod table;
 pub mod text;
 mod validate;
-pub use loader::CompiledUiDocumentLoader;
+pub use loader::CompiledUIDocumentLoader;
 
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, Resource};
@@ -40,7 +40,7 @@ pub use collection::{
     INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE,
 };
 pub use component::{CompiledComponentInstance, CompiledInstanceId};
-pub use error::CompiledUiDocumentError;
+pub use error::CompiledUIDocumentError;
 pub use node::{CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind};
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::{CompiledSource, CompiledSourceLocation};
@@ -65,10 +65,10 @@ pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 0;
 
 /// The tables a compiled document is made of.
 ///
-/// This is the wire form and the only way to build a [`CompiledUiDocument`].
+/// This is the wire form and the only way to build a [`CompiledUIDocument`].
 /// Filling it in is the compiler's job; validating it is this module's.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct CompiledUiDocumentParts {
+pub struct CompiledUIDocumentParts {
     /// Every string the document refers to.
     pub strings: CompiledStrings,
     /// Every node, in document order.
@@ -120,14 +120,14 @@ pub struct CompiledUiDocumentParts {
 
 /// A validated compiled document.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CompiledUiDocument {
-    parts: CompiledUiDocumentParts,
+pub struct CompiledUIDocument {
+    parts: CompiledUIDocumentParts,
     bytes: std::sync::Arc<[u8]>,
 }
 
-impl Resource for CompiledUiDocument {}
+impl Resource for CompiledUIDocument {}
 
-impl Asset for CompiledUiDocument {
+impl Asset for CompiledUIDocument {
     const TYPE_NAME: &'static str = "acacia.uicore.compileduidocument";
 }
 
@@ -136,19 +136,19 @@ impl Asset for CompiledUiDocument {
 #[derive(Serialize)]
 struct PayloadRef<'a> {
     schema_version: u32,
-    document: &'a CompiledUiDocumentParts,
+    document: &'a CompiledUIDocumentParts,
 }
 
 #[derive(Deserialize)]
 struct Payload {
     schema_version: u32,
-    document: CompiledUiDocumentParts,
+    document: CompiledUIDocumentParts,
 }
 
-impl CompiledUiDocument {
+impl CompiledUIDocument {
     /// Validate `parts` into a document.
     #[cfg(any(feature = "authoring", test))]
-    pub fn new(parts: CompiledUiDocumentParts) -> Result<Self, CompiledUiDocumentError> {
+    pub fn new(parts: CompiledUIDocumentParts) -> Result<Self, CompiledUIDocumentError> {
         validate::validate(&parts)?;
         let bytes = typed_payload::encode(
             Self::TYPE_NAME,
@@ -157,7 +157,7 @@ impl CompiledUiDocument {
                 document: &parts,
             },
         )
-        .map_err(|error| CompiledUiDocumentError::Encode(error.to_string()))?
+        .map_err(|error| CompiledUIDocumentError::Encode(error.to_string()))?
         .into();
         Ok(Self { parts, bytes })
     }
@@ -174,11 +174,11 @@ impl CompiledUiDocument {
     }
 
     /// The document `bytes` describe, or why they describe none.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, CompiledUiDocumentError> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, CompiledUIDocumentError> {
         let (version, _) = typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes)
-            .map_err(|error| CompiledUiDocumentError::Decode(error.to_string()))?;
+            .map_err(|error| CompiledUIDocumentError::Decode(error.to_string()))?;
         if version != COMPILED_UI_DOCUMENT_SCHEMA_VERSION {
-            return Err(CompiledUiDocumentError::UnsupportedSchemaVersion {
+            return Err(CompiledUIDocumentError::UnsupportedSchemaVersion {
                 found: version,
                 expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
             });
@@ -187,7 +187,7 @@ impl CompiledUiDocument {
             schema_version: _schema_version,
             document,
         } = typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| CompiledUiDocumentError::Decode(error.to_string()))?;
+            .map_err(|error| CompiledUIDocumentError::Decode(error.to_string()))?;
         validate::validate(&document)?;
         Ok(Self {
             parts: document,

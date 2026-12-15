@@ -16,10 +16,10 @@ use acacia_ui_api::{UiCommandError, UiElementId, UiElementRect, UiExtent, UiHitT
 use acacia_window::WindowId;
 
 use super::element_of;
-use crate::MountedUiInstance;
-use crate::mounted::UiDocumentStore;
+use crate::MountedUIInstance;
+use crate::mounted::UIDocumentStore;
 use crate::systems::node_window_rect;
-use crate::systems::window_hit::{UiCanvasTarget, hit_test_window, window_canvases};
+use crate::systems::window_hit::{UICanvasTarget, hit_test_window, window_canvases};
 
 /// The box an element occupies on its window, in logical window coordinates.
 ///
@@ -31,7 +31,7 @@ use crate::systems::window_hit::{UiCanvasTarget, hit_test_window, window_canvase
 /// refused.
 pub fn presentation_element_rect(
     world: &World,
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
 ) -> Result<UiElementRect, UiCommandError> {
     let node = element_of(state, element)?;
@@ -63,7 +63,7 @@ pub fn presentation_element_rect(
 /// them without converting anything. `None` when the window holds no canvas.
 pub fn presentation_hit_test_window(
     world: &World,
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     window: WindowId,
     window_position: [f32; 2],
 ) -> Option<UiHitTestResult> {
@@ -71,8 +71,8 @@ pub fn presentation_hit_test_window(
     let [window_x, window_y] = window_position;
     let hit = hit_test_window(world, store, window, window_position).and_then(|hit| {
         let node = match hit.target {
-            UiCanvasTarget::Element(node) => node,
-            UiCanvasTarget::Scrollbar(bar) => bar.node,
+            UICanvasTarget::Element(node) => node,
+            UICanvasTarget::Scrollbar(bar) => bar.node,
         };
         Some((store.get(hit.canvas)?, node))
     });

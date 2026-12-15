@@ -35,7 +35,7 @@ pub(crate) fn key_defaults<'a>(
         });
     }
     if event.phase == UiEventPhase::End && event.key == "Space" {
-        if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {
+        if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
             for &canvas in canvases {
                 if let Some(state) = store.get_mut(canvas) {
                     state.space_activation = None;
@@ -55,8 +55,8 @@ fn publish_key(
     canvases: &[acacia_core::Entity],
     event: &UiInputKeyTransition,
 ) -> Option<u64> {
-    let store = world.get_resource::<UiDocumentStore>()?;
-    let screens = world.get_resource::<UiScreenStack>();
+    let store = world.get_resource::<UIDocumentStore>()?;
+    let screens = world.get_resource::<UIScreenStack>();
     let canvas = navigate::answering_canvas_with_screens(&store, screens.as_deref(), canvases)?;
     let state = store.get(canvas)?;
     let target = state
@@ -67,7 +67,7 @@ fn publish_key(
         return None;
     }
     let mut queue = world.resources().borrow_mut::<acacia_events::EngineEventQueue>()?;
-    let mut stream = UiActionSink::new(&mut queue);
+    let mut stream = UIActionSink::new(&mut queue);
     let text = stream.push_text(&event.key)?;
     push_node_event(
         Some(&mut stream),

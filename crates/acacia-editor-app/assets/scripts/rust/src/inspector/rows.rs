@@ -4,7 +4,7 @@
 //! the trailing action band, or a field editor.
 
 use acacia_editor::presentation::inspector::{ArrayActions, FieldFeedback, InspectorRow};
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 /// What the rows of one inspector target show beyond their own data.
 #[derive(Clone, Copy, Default)]
@@ -146,7 +146,7 @@ pub fn field_row(
     scrub: Option<(Option<usize>, f64, &str)>,
     range_drag: Option<f32>,
     gui_height: f32,
-) -> UiCollectionRow {
+) -> UICollectionRow {
     let kind = row.editor_kind.as_str();
     let shape = RowShape::of(kind);
     let section = shape.section;
@@ -162,7 +162,7 @@ pub fn field_row(
     let badge = section_badge(section, row, cx);
     let range_val = range_drag.unwrap_or_else(|| range_value(row, scrub));
     let swatch = row.swatch_color;
-    let ui_row = UiCollectionRow::new(&row.key)
+    let ui_row = UICollectionRow::new(&row.key)
         .text("kind", shape.class(scrubbable))
         .text("card-slice", card_slice)
         .number(

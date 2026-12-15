@@ -14,7 +14,7 @@ fn main_window_frame_has_no_toolbar_row_between_menubar_and_dock() {
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
             acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
@@ -54,7 +54,7 @@ fn project_switcher_opens_menu_and_routes_return_to_launcher() {
     let trigger = menus::point(&app, entity, "project-switcher", None);
     click_at(&mut app, trigger);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let switcher = acacia_ui_mount::presentation_element_rect(
             &app.world,
@@ -96,7 +96,7 @@ fn project_switcher_opens_native_menu_when_host_menus_are_native() {
 
     let trigger = menus::point(&app, entity, "project-switcher", None);
     let switcher = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::presentation_element_rect(
             &app.world,
@@ -108,7 +108,7 @@ fn project_switcher_opens_native_menu_when_host_menus_are_native() {
     click_at(&mut app, trigger);
 
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let popup = document
             .resolve(document.element_handle("project-switcher-menu").unwrap())
@@ -162,7 +162,7 @@ fn a_bar_menu_opens_flush_under_its_item() {
     let (mut app, thread, entity) = fixture();
     menus::open(&mut app, entity, "menu-edit");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = |id: &str| {
             acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap())
@@ -180,7 +180,7 @@ fn a_bar_menu_opens_flush_under_its_item() {
 fn document_reload_rebinds_surfaces_and_session_presentation() {
     let (mut app, thread, entity) = fixture();
     let (instance, generation, old_surface) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         (
             document.document_instance(),
@@ -196,7 +196,7 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
         app.update();
     }
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(document.document_instance(), instance);
         assert_ne!(document.generation(), generation);
@@ -220,7 +220,7 @@ fn authored_editor_mounts_and_tracks_the_session() {
     let (mut app, thread, entity) = fixture();
     let snapshot = thread.handle().read();
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let context = document.element_handle("status-context").unwrap();
         assert_eq!(
@@ -231,17 +231,17 @@ fn authored_editor_mounts_and_tracks_the_session() {
     }
     let undo = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .element_handle("menu-edit-open")
         .unwrap();
-    use acacia_ui_mount::UiActionQueueExt;
+    use acacia_ui_mount::UIActionQueueExt;
     let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         entity,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: undo,
             ..Default::default()
@@ -268,7 +268,7 @@ fn panel_text_follows_the_editor_type_scale() {
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         for (selector, size) in [
             ("#menu-file-open", 12.0),
@@ -299,7 +299,7 @@ fn panel_text_follows_the_editor_type_scale() {
         let tab = document
             .collection_item_handle(
                 document.element_handle("dock-tabs").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text("log".into()),
+                &acacia_ui_mount::UISelectionKey::Text("log".into()),
                 "dock-tab",
             )
             .unwrap();
@@ -314,7 +314,7 @@ fn editor_shell_surfaces_use_borderless_tokens_without_legacy_grays() {
     let (mut app, thread, entity) = fixture();
     run_until_idle(&mut app);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let assert_bg = |selector: &str, token: acacia_editor_theme::Rgba8| {
             let node = document.dom().query_selector(selector).unwrap();

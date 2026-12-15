@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment};
 
-use crate::popup::UiPopupBehavior;
+use crate::popup::UIPopupBehavior;
 
 use super::*;
 
@@ -55,8 +55,8 @@ fn spaced(side: UiPopupSide, offset: UiLengthPercentage) -> UiPopupPlacement {
 
 /// A popup that owns nothing and dismisses on nothing, which is what the
 /// layer's own behaviour is measured against.
-fn plain() -> UiPopupBehavior {
-    UiPopupBehavior::default()
+fn plain() -> UIPopupBehavior {
+    UIPopupBehavior::default()
 }
 
 include!("placement.rs");

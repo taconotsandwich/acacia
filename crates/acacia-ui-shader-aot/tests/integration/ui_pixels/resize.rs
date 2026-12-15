@@ -1,6 +1,6 @@
 use acacia_render::ScreenSize;
 use acacia_rhi::TextureFormat;
-use acacia_ui_paint::{ClipId, ClipShape, UiColorMatrix, UiDrawEntryId, UiEffect, UiLayerId, UiOverlayDrawList};
+use acacia_ui_paint::{ClipId, ClipShape, UIColorMatrix, UIDrawEntryId, UIEffect, UILayerId, UIOverlayDrawList};
 
 use super::{CanvasMode, SIZE, configured_world, render_prepared, scene};
 
@@ -52,7 +52,7 @@ fn resized_attachments_bound_overlay_and_camera_clips_when_window_metrics_lag() 
                 effects.push(Vec::new());
             }
             if isolated {
-                effects.push(vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]);
+                effects.push(vec![UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5))]);
             }
             let mut list = scene(&effects);
             let clip = list.clips.push_rect(ClipId::ROOT, [20.0, 20.0, 16.0, 16.0]);
@@ -92,12 +92,12 @@ fn resized_backdrop_capture_uses_its_source_attachment_extent() {
         return;
     };
     let mut list = scene(&[]);
-    let layer = list.layers.open(UiLayerId::ROOT, 1, 6.0);
+    let layer = list.layers.open(UILayerId::ROOT, 1, 6.0);
     list.layers.set_chain(
         layer,
         vec![
-            UiEffect::Backdrop,
-            UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5)),
+            UIEffect::Backdrop,
+            UIEffect::ColorMatrix(UIColorMatrix::brightness(0.5)),
         ],
     );
     let clip = list
@@ -108,13 +108,13 @@ fn resized_backdrop_capture_uses_its_source_attachment_extent() {
     list.layers.close(layer, 1);
     list.layers.set_canvas(
         layer,
-        UiDrawEntryId {
+        UIDrawEntryId {
             entity: acacia_core::Entity::new(1, 1),
             view_index: 1,
         },
     );
     let (mut world, feature) = configured_world(&gpu, list, FORMAT, CanvasMode::Overlay, |world| {
-        let entries = world.resource_mut::<UiOverlayDrawList>();
+        let entries = world.resource_mut::<UIOverlayDrawList>();
         entries.entries[0].screen_rect = Some([8, 4, 48, 48]);
         let mut next = entries.entries[0].clone();
         next.entity = acacia_core::Entity::new(1, 1);

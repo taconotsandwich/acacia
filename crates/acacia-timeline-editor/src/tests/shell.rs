@@ -5,13 +5,13 @@ use acacia_ui_api::{
     AbiType, UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiCollectionRecord, UiDocumentInstanceId,
     UiPresentationCommandData, UiValueData,
 };
-use acacia_ui_script::{UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRows, UiPresentationCommands};
 
 #[test]
 fn publish_clamps_extreme_negative_clip_start_to_finite_pixels() {
     let mut timeline = Timeline::default();
     let mut commands = UiPresentationCommands::default();
-    let mut collections = UiCollectionRows::default();
+    let mut collections = UICollectionRows::default();
     let elements = Elements::default();
     let document = UiDocumentInstanceId::new(1);
 

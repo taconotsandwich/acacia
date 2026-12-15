@@ -77,7 +77,7 @@ pub(super) fn sync_window_text_input(
         candidate_area,
         purpose: to_window_purpose(purpose),
     });
-    acacia_window::claim_text_input(world, window, acacia_window::TextInputOwner::Ui, claim);
+    acacia_window::claim_text_input(world, window, acacia_window::TextInputOwner::UI, claim);
 }
 
 /// Where the platform stands its candidate window for `control`: the caret the
@@ -88,11 +88,11 @@ pub(super) fn sync_window_text_input(
 /// geometry is the one the last paint used, which is the caret the person
 /// composing is looking at.
 pub(super) fn candidate_area(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     control: u32,
     scale: f32,
     sizes: &HashMap<WindowId, (f32, f32)>,
-    preview: Option<&UiScreenCameraAuthoringPreview>,
+    preview: Option<&UIScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<acacia_core::Rect> {
     let caret = controls::text_input_caret_rect(state, control)?;
@@ -116,7 +116,7 @@ pub(super) fn candidate_area(
 /// caret and never grows a range out of it, `all` takes the whole value on the
 /// press, and the rest select by pointer as written.
 pub(super) fn place_caret(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
     position: [f32; 2],
     extend: bool,
@@ -150,7 +150,7 @@ pub(super) fn place_caret(
 ///
 /// The step's text arrived before its key, so the text goes in first.
 pub(super) fn apply_text_input_frame(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     focused: u32,
     events: &[UiInputTextEvent],
     composition: &UiInputComposition,
@@ -191,7 +191,7 @@ pub(super) fn apply_text_input_frame(
 
 /// Make the edits `keys` ask for at `focused`'s caret: Up and Down move it a
 /// line in a multi-line field, to where it stands on the next line.
-fn apply_edit_keys(state: &mut MountedUiInstance, focused: u32, mut keys: TextEditKeys) {
+fn apply_edit_keys(state: &mut MountedUIInstance, focused: u32, mut keys: TextEditKeys) {
     if controls::field_variant::is_multiline(state.view(), focused)
         && (keys.up || keys.down)
         && let Some(hit) = controls::vertical_text_hit(state, focused, keys.down)
@@ -213,7 +213,7 @@ fn apply_edit_keys(state: &mut MountedUiInstance, focused: u32, mut keys: TextEd
 
 /// Hand the platform's composition state to the field, which is the only place
 /// a preedit is kept.
-fn sync_text_composition(state: &mut MountedUiInstance, focused: u32, composition: &UiInputComposition) {
+fn sync_text_composition(state: &mut MountedUIInstance, focused: u32, composition: &UiInputComposition) {
     if !composition.active || composition.preedit.is_empty() {
         clear_text_composition(state, focused);
         return;

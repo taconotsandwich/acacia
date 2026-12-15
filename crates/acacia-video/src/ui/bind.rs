@@ -1,23 +1,23 @@
 use acacia_ecs::World;
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicNv12Frame, UiDynamicPlanarFrame,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicFrameSink, UIDynamicNv12Frame, UIDynamicPlanarFrame,
 };
 
-use super::VideoUiScratch;
+use super::VideoUIScratch;
 use super::scratch::UploadedFrame;
 use crate::decode::{FramePayload, compose};
 use crate::instance::VideoState;
 
 /// Offer changed planar frames through paint's single dynamic-source sink.
-pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+pub fn video_ui_bind_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
     let (Some(state), Some(scratch)) = (
         world.get_resource::<VideoState>(),
-        world.get_resource::<VideoUiScratch>(),
+        world.get_resource::<VideoUIScratch>(),
     ) else {
         return;
     };
-    let store = world.get_resource::<UiDocumentStore>();
+    let store = world.get_resource::<UIDocumentStore>();
     let mut uploads = scratch
         .uploads
         .lock()
@@ -73,7 +73,7 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
             continue;
         }
         let payload = match &frame.payload {
-            FramePayload::Yuv420Planar(planes) => UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
+            FramePayload::Yuv420Planar(planes) => UIDynamicFramePayload::Yuv420Planar(UIDynamicPlanarFrame {
                 y: &planes.y,
                 u: &planes.u,
                 v: &planes.v,
@@ -84,7 +84,7 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                 src_transfer_function: frame.color.src_transfer_function(),
                 sample_transform: transform,
             }),
-            FramePayload::GpuNv12(gpu) => UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+            FramePayload::GpuNv12(gpu) => UIDynamicFramePayload::Nv12(UIDynamicNv12Frame {
                 frame: &gpu.frame,
                 consumer: &gpu.consumer,
                 yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
@@ -96,7 +96,7 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         let outcome = sink
             .submit(
                 source,
-                UiDynamicFrame {
+                UIDynamicFrame {
                     width: upload_width,
                     height: upload_height,
                     revision,

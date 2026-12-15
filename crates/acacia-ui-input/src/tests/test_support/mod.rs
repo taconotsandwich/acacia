@@ -1,26 +1,26 @@
 use crate::*;
-pub(crate) use acacia_ui_mount::UiActionQueueExt;
+pub(crate) use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::systems::*;
 
-use acacia_ui_mount::popup::UiPopupAnchor;
+use acacia_ui_mount::popup::UIPopupAnchor;
 
-use acacia_ui_mount::semantics::{UiSemanticRole, UiSemanticValue};
+use acacia_ui_mount::semantics::{UISemanticRole, UISemanticValue};
 use acacia_ui_mount::test_support::systems::*;
 use {acacia_window::WindowCommand, acacia_window::WindowCommands};
 
-use acacia_ui_mount::popup::UiPopupBehavior;
+use acacia_ui_mount::popup::UIPopupBehavior;
 
 use acacia_ecs::World;
 
 use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId};
 
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_ui_layout::DirtyFlags;
 
 use {
-    acacia_ui_paint::UiDrawList, acacia_ui_paint::UiOverlayDrawList, acacia_ui_paint::UiScreenCameraDrawList,
-    acacia_ui_paint::UiWorldSpaceDrawList,
+    acacia_ui_paint::UIDrawList, acacia_ui_paint::UIOverlayDrawList, acacia_ui_paint::UIScreenCameraDrawList,
+    acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
 use acacia_ui_text::{FontSystem, GlyphAtlas};

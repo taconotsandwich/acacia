@@ -308,7 +308,7 @@ impl HierarchyFixture {
     }
 
     fn visible(&self, element: &str) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let element = document.element_handle(element).unwrap();
         acacia_ui_mount::presentation_visible(document, element).unwrap()
@@ -318,7 +318,7 @@ impl HierarchyFixture {
     /// the same hit test a press runs.
     fn wire_points(&self, x: f32) -> BTreeMap<EdgeId, [f32; 2]> {
         let canvas = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
             rect(&self.app, self.entity, document.element_handle("graph-canvas").unwrap())
         };
@@ -389,7 +389,7 @@ fn double_clicking_a_container_enters_it_and_the_crumbs_and_up_button_walk_back(
 
     fixture.enter(machine);
     let up = {
-        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let store = fixture.app.world.resource::<UIDocumentStore>();
         store
             .get(fixture.entity)
             .unwrap()

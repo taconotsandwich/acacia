@@ -14,7 +14,7 @@ fn editor_viewport_app_registers_ui_preview_path() {
         "Viewport must preserve UiCanvas instead of dropping it as unknown"
     );
     assert!(
-        app.world.get_resource::<acacia_ui_mount::UiDocumentAssets>().is_some(),
+        app.world.get_resource::<acacia_ui_mount::UIDocumentAssets>().is_some(),
         "Viewport must provide the UI document cache used by UiCanvas"
     );
     let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
@@ -84,7 +84,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     let document = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &markup);
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(document_id, &markup);
     app.world
         .get_component_mut::<acacia_ui_mount::UiCanvas>(entity)
         .unwrap()
@@ -92,14 +92,14 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
 
     app.update();
 
-    let overlay = app.world.get_resource::<acacia_ui_paint::UiOverlayDrawList>().unwrap();
+    let overlay = app.world.get_resource::<acacia_ui_paint::UIOverlayDrawList>().unwrap();
     assert_eq!(overlay.entries.len(), 1);
     assert!(
         overlay.entries[0].batch_count > 0,
         "overlay canvas must reference at least one UI batch"
     );
 
-    let draw_list = app.world.get_resource::<acacia_ui_paint::UiDrawList>().unwrap();
+    let draw_list = app.world.get_resource::<acacia_ui_paint::UIDrawList>().unwrap();
     assert!(
         !draw_list.rect_instances.is_empty(),
         "styled overlay UI must generate visible rect geometry"

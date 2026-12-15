@@ -16,9 +16,9 @@
 use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
 use acacia_ui_style::{InterestDelay, LengthPercentageAuto, PositionAnchor, PositionArea};
 
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
-use super::{UiPopupAnchor, UiPopupBehavior};
+use super::{UIPopupAnchor, UIPopupBehavior};
 
 /// The web popover mode attribute (`""`, `"auto"`, `"manual"`, `"hint"`).
 pub(crate) const POPOVER: &str = "popover";
@@ -54,7 +54,7 @@ const DEFAULT_TOOLTIP_DELAY_SECS: f64 = 0.5;
 ///
 /// The tag/attribute is read once, to pick the defaults below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiPopupTag {
+pub enum UIPopupTag {
     /// A hint shown while its invoker has interest (`popover="hint"`).
     Tooltip,
     /// An authored popover (`popover="auto"` or `popover="manual"`).
@@ -63,7 +63,7 @@ pub enum UiPopupTag {
     Dialog,
 }
 
-impl UiPopupTag {
+impl UIPopupTag {
     /// Where this kind of popup goes when CSS `position-area` is unset.
     fn placement(self) -> (UiPopupSide, UiPopupAlignment) {
         match self {
@@ -74,15 +74,15 @@ impl UiPopupTag {
 }
 
 /// What `node` is written as, or `None` for an element that is no popup.
-pub fn tag(view: MountedDom<'_>, node: u32) -> Option<UiPopupTag> {
+pub fn tag(view: MountedDom<'_>, node: u32) -> Option<UIPopupTag> {
     if let Some(popover) = view.value(node, POPOVER) {
         return Some(if popover.trim() == "hint" {
-            UiPopupTag::Tooltip
+            UIPopupTag::Tooltip
         } else {
-            UiPopupTag::Popover
+            UIPopupTag::Popover
         });
     }
-    (view.node(node).tag == "dialog").then_some(UiPopupTag::Dialog)
+    (view.node(node).tag == "dialog").then_some(UIPopupTag::Dialog)
 }
 
 /// Whether `node` is in HTML's auto popover state: `popover` empty or `auto`
@@ -92,31 +92,31 @@ pub(crate) fn is_auto_popover(view: MountedDom<'_>, node: u32) -> bool {
 }
 
 /// Non-modal popup behavior for `node`, reading `popover`, `closedby`, and tag defaults.
-pub fn behavior(view: MountedDom<'_>, node: u32) -> UiPopupBehavior {
+pub fn behavior(view: MountedDom<'_>, node: u32) -> UIPopupBehavior {
     behavior_with_modal(view, node, false)
 }
 
 /// Modal popup behavior for `node` (`open_modal` / `TryOpenModal` / `command="show-modal"`).
-pub fn modal_behavior(view: MountedDom<'_>, node: u32) -> UiPopupBehavior {
+pub fn modal_behavior(view: MountedDom<'_>, node: u32) -> UIPopupBehavior {
     behavior_with_modal(view, node, true)
 }
 
-fn behavior_with_modal(view: MountedDom<'_>, node: u32, modal: bool) -> UiPopupBehavior {
+fn behavior_with_modal(view: MountedDom<'_>, node: u32, modal: bool) -> UIPopupBehavior {
     if let Some((dismiss_on_click_away, dismiss_on_escape)) = closed_by(view, node) {
-        return UiPopupBehavior {
+        return UIPopupBehavior {
             modal,
             dismiss_on_click_away,
             dismiss_on_escape,
         };
     }
     let (dismiss_on_click_away, dismiss_on_escape) = match tag(view, node) {
-        Some(UiPopupTag::Popover) if is_auto_popover(view, node) => (true, true),
-        Some(UiPopupTag::Popover) => (false, false),
-        Some(UiPopupTag::Tooltip) => (true, true),
-        Some(UiPopupTag::Dialog) => (false, modal),
+        Some(UIPopupTag::Popover) if is_auto_popover(view, node) => (true, true),
+        Some(UIPopupTag::Popover) => (false, false),
+        Some(UIPopupTag::Tooltip) => (true, true),
+        Some(UIPopupTag::Dialog) => (false, modal),
         None => (true, true),
     };
-    UiPopupBehavior {
+    UIPopupBehavior {
         modal,
         dismiss_on_click_away,
         dismiss_on_escape,
@@ -138,7 +138,7 @@ pub fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
     let (side, alignment) = match style.position_area {
         PositionArea::Area { side, alignment } => (side.into(), alignment.into()),
         PositionArea::None => {
-            tag(view, node).map_or((UiPopupSide::Bottom, UiPopupAlignment::Start), UiPopupTag::placement)
+            tag(view, node).map_or((UiPopupSide::Bottom, UiPopupAlignment::Start), UIPopupTag::placement)
         }
     };
     let facing = match side {
@@ -165,7 +165,7 @@ pub fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
 /// as written, so `"#menu"` names an element whose id is `#menu`.
 /// `acacia-contextmenu` is the engine's own and also reads a leading `#`,
 /// surrounding whitespace, and `none` for no menu.
-pub fn invoker_target(state: &MountedUiInstance, invoker: u32, attribute: &str) -> Option<u32> {
+pub fn invoker_target(state: &MountedUIInstance, invoker: u32, attribute: &str) -> Option<u32> {
     let value = state.view().value(invoker, attribute)?;
     let named = if attribute == CONTEXT_MENU {
         value.trim().trim_start_matches('#')
@@ -180,29 +180,29 @@ pub fn invoker_target(state: &MountedUiInstance, invoker: u32, attribute: &str) 
 
 /// What `node` opens against: its owning `<select>`, the element whose `title` it shows, CSS
 /// `position-anchor`, or an invoker (`interestfor`, `acacia-contextmenu`, `commandfor`).
-pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
+pub fn anchor(state: &MountedUIInstance, node: u32) -> Option<UIPopupAnchor> {
     let view = state.view();
     if let Some(select) = crate::systems::controls::select::popup_owner(view, node) {
-        return Some(UiPopupAnchor::Element(select));
+        return Some(UIPopupAnchor::Element(select));
     }
     if let Some(owner) = state.tooltip_owner(node) {
-        return Some(UiPopupAnchor::Element(owner));
+        return Some(UIPopupAnchor::Element(owner));
     }
     match &view.style(node).position_anchor {
         PositionAnchor::None => return None,
-        PositionAnchor::Name(name) => return find_by_anchor_name(state, node, name).map(UiPopupAnchor::Element),
+        PositionAnchor::Name(name) => return find_by_anchor_name(state, node, name).map(UIPopupAnchor::Element),
         PositionAnchor::Auto => {}
     }
     // An unanchored `<dialog>` is positioned via its CSS insets and
     // `margin: auto` rather than attaching to the button that invoked
     // `command="show-modal"`.
-    if tag(view, node) == Some(UiPopupTag::Dialog) && view.style(node).position_area == PositionArea::None {
+    if tag(view, node) == Some(UIPopupTag::Dialog) && view.style(node).position_area == PositionArea::None {
         return None;
     }
     for attr in [INTEREST_FOR, CONTEXT_MENU, COMMAND_FOR] {
         for cand in view.live_nodes() {
             if invoker_target(state, cand.index(), attr) == Some(node) {
-                return Some(UiPopupAnchor::Element(cand.index()));
+                return Some(UIPopupAnchor::Element(cand.index()));
             }
         }
     }
@@ -215,12 +215,12 @@ pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
 /// Unanchored `<dialog>` elements with `position-area: none` are positioned by
 /// CSS layout in the top layer; anchored dialogs (with an explicit anchor or a
 /// non-`none` `position-area`) and popovers keep anchor placement.
-pub(crate) fn uses_anchor_placement(view: MountedDom<'_>, node: u32, anchor: UiPopupAnchor, root: u32) -> bool {
+pub(crate) fn uses_anchor_placement(view: MountedDom<'_>, node: u32, anchor: UIPopupAnchor, root: u32) -> bool {
     match tag(view, node) {
-        Some(UiPopupTag::Dialog) => {
-            view.style(node).position_area != PositionArea::None || anchor != UiPopupAnchor::Element(root)
+        Some(UIPopupTag::Dialog) => {
+            view.style(node).position_area != PositionArea::None || anchor != UIPopupAnchor::Element(root)
         }
-        Some(UiPopupTag::Popover | UiPopupTag::Tooltip) => view.style(node).position_area != PositionArea::None,
+        Some(UIPopupTag::Popover | UIPopupTag::Tooltip) => view.style(node).position_area != PositionArea::None,
         None => true,
     }
 }
@@ -230,7 +230,7 @@ pub fn has_modal_backdrop(view: MountedDom<'_>, node: u32) -> bool {
     view.node(node).tag == "dialog" && view.popups.entry(node).is_some_and(|open| open.behavior.modal)
 }
 
-fn find_by_anchor_name(state: &MountedUiInstance, popup: u32, name: &str) -> Option<u32> {
+fn find_by_anchor_name(state: &MountedUIInstance, popup: u32, name: &str) -> Option<u32> {
     let view = state.view();
     let item = state.projected_item(popup);
     if let Some((view_index, item_index)) = item
@@ -267,14 +267,14 @@ pub fn keeps_secondary_press(view: MountedDom<'_>, node: u32) -> bool {
 }
 
 /// The element that declares `acacia-contextmenu` pointing to `popup`, when any.
-pub fn context_target(state: &MountedUiInstance, popup: u32) -> Option<u32> {
+pub fn context_target(state: &MountedUIInstance, popup: u32) -> Option<u32> {
     state
         .live_nodes()
         .find_map(|cand| (invoker_target(state, cand.index(), CONTEXT_MENU) == Some(popup)).then_some(cand.index()))
 }
 
 /// Context menu popup resolved for `target` via `acacia-contextmenu`.
-pub fn context_menu_target(state: &MountedUiInstance, target: u32) -> Option<u32> {
+pub fn context_menu_target(state: &MountedUIInstance, target: u32) -> Option<u32> {
     let view = state.view();
     let mut current = Some(target);
     while let Some(node) = current {

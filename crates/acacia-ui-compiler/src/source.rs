@@ -25,8 +25,8 @@ pub const LOCAL_ID_ATTRIBUTE: &str = "acacia-id";
 
 /// One authored document, as written.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiSourceDocument {
-    nodes: Vec<UiSourceNode>,
+pub struct UISourceDocument {
+    nodes: Vec<UISourceNode>,
     root: u32,
     documents: Vec<String>,
     pub(crate) imports_resolved: bool,
@@ -36,7 +36,7 @@ pub struct UiSourceDocument {
     pub(crate) imports: Vec<(u32, u32)>,
 }
 
-impl UiSourceDocument {
+impl UISourceDocument {
     /// Source files in this composition; index zero is the entry document.
     pub fn documents(&self) -> &[String] {
         &self.documents
@@ -60,12 +60,12 @@ impl UiSourceDocument {
     }
 
     /// Every node, in document order.
-    pub fn nodes(&self) -> &[UiSourceNode] {
+    pub fn nodes(&self) -> &[UISourceNode] {
         &self.nodes
     }
 
     /// The node at `index`.
-    pub fn node(&self, index: u32) -> Option<&UiSourceNode> {
+    pub fn node(&self, index: u32) -> Option<&UISourceNode> {
         self.nodes.get(index as usize)
     }
 
@@ -111,7 +111,7 @@ impl UiSourceDocument {
         let node = self.node(index)?;
         let mut text = String::new();
         for child in &node.children {
-            if let Some(run) = self.node(*child).and_then(UiSourceNode::text) {
+            if let Some(run) = self.node(*child).and_then(UISourceNode::text) {
                 text.push_str(run);
             }
         }
@@ -137,8 +137,8 @@ impl UiSourceDocument {
     }
 
     /// The authored lines the node at `index` covers.
-    pub fn range(&self, index: u32) -> Option<UiSourceRange> {
-        self.node(index).map(UiSourceNode::range)
+    pub fn range(&self, index: u32) -> Option<UISourceRange> {
+        self.node(index).map(UISourceNode::range)
     }
 }
 
@@ -150,7 +150,7 @@ impl UiSourceDocument {
 /// as a whole, which is what a problem with no place in the markup is reported
 /// against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct UiSourceRange {
+pub struct UISourceRange {
     /// Index into the source composition's document table.
     pub document: u32,
     /// The first line covered.
@@ -159,7 +159,7 @@ pub struct UiSourceRange {
     pub end: u32,
 }
 
-impl UiSourceRange {
+impl UISourceRange {
     /// The range covering `line` alone.
     pub const fn line(line: u32) -> Self {
         Self {
@@ -195,7 +195,7 @@ impl UiSourceRange {
     }
 }
 
-impl fmt::Display for UiSourceRange {
+impl fmt::Display for UISourceRange {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_single_line() {
             return write!(f, "line {}", self.start);
@@ -206,7 +206,7 @@ impl fmt::Display for UiSourceRange {
 
 /// One node of an authored document.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiSourceNode {
+pub struct UISourceNode {
     /// Index of the file this node was authored in.
     pub document: u32,
     /// The node's parent, or `None` for the document element.
@@ -219,51 +219,51 @@ pub struct UiSourceNode {
     /// or `line` again for a void element and a run of text written on one.
     pub end_line: u32,
     /// What the author wrote.
-    pub kind: UiSourceNodeKind,
+    pub kind: UISourceNodeKind,
 }
 
-impl UiSourceNode {
+impl UISourceNode {
     /// The authored lines this node covers.
-    pub fn range(&self) -> UiSourceRange {
-        UiSourceRange::new(self.line, self.end_line).in_document(self.document)
+    pub fn range(&self) -> UISourceRange {
+        UISourceRange::new(self.line, self.end_line).in_document(self.document)
     }
 
     /// This node's element, or `None` when it is text.
-    pub fn element(&self) -> Option<&UiSourceElement> {
+    pub fn element(&self) -> Option<&UISourceElement> {
         match &self.kind {
-            UiSourceNodeKind::Element(element) => Some(element),
-            UiSourceNodeKind::Text(_) => None,
+            UISourceNodeKind::Element(element) => Some(element),
+            UISourceNodeKind::Text(_) => None,
         }
     }
 
     /// This node's text, or `None` when it is an element.
     pub fn text(&self) -> Option<&str> {
         match &self.kind {
-            UiSourceNodeKind::Text(text) => Some(text),
-            UiSourceNodeKind::Element(_) => None,
+            UISourceNodeKind::Text(text) => Some(text),
+            UISourceNodeKind::Element(_) => None,
         }
     }
 }
 
 /// The two things an author writes.
 #[derive(Clone, Debug, PartialEq)]
-pub enum UiSourceNodeKind {
+pub enum UISourceNodeKind {
     /// An element with its attributes.
-    Element(UiSourceElement),
+    Element(UISourceElement),
     /// A run of text.
     Text(String),
 }
 
 /// One authored element.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiSourceElement {
+pub struct UISourceElement {
     /// The tag name, lowercased by the HTML parser.
     pub tag: String,
     /// The authored attributes, in source order.
     pub attributes: Vec<(String, String)>,
 }
 
-impl UiSourceElement {
+impl UISourceElement {
     /// The value of the attribute named `name`.
     pub fn attribute(&self, name: &str) -> Option<&str> {
         self.attributes
@@ -274,9 +274,9 @@ impl UiSourceElement {
 }
 
 /// Parse `markup` into its authored source tree.
-pub fn parse_ui_source(markup: &str) -> UiSourceDocument {
+pub fn parse_ui_source(markup: &str) -> UISourceDocument {
     let (nodes, root) = parse_source(markup);
-    UiSourceDocument {
+    UISourceDocument {
         nodes,
         root,
         documents: vec![String::new()],

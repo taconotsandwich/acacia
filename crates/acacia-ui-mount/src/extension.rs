@@ -19,20 +19,20 @@ mod attach;
 mod driver;
 mod presentation;
 
-pub use attach::{UiExtensionAttachments, UiExtensionElement};
+pub use attach::{UIExtensionAttachments, UIExtensionElement};
 pub use driver::ui_extension_system;
 
 use acacia_ecs::{Resource, World};
-use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceFormat, UiDynamicSourceId};
+use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId};
 
-use crate::mounted::{UiDocumentStore, UiHandleRefusal};
+use crate::mounted::{UIDocumentStore, UIHandleRefusal};
 
 /// Why a package's request on one of its elements was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiExtensionRefusal {
+pub enum UIExtensionRefusal {
     /// The handle names nothing on the instance it was given to: it belongs to
     /// an earlier mount, or to another canvas.
-    Handle(UiHandleRefusal),
+    Handle(UIHandleRefusal),
     /// The value name is outside the package's own authoring fragment. A
     /// package writes what it published and nothing else, so `class`, `style`
     /// and the core control attributes stay out of its reach.
@@ -43,13 +43,13 @@ pub enum UiExtensionRefusal {
     AlreadyAttached,
 }
 
-impl From<UiHandleRefusal> for UiExtensionRefusal {
-    fn from(refusal: UiHandleRefusal) -> Self {
+impl From<UIHandleRefusal> for UIExtensionRefusal {
+    fn from(refusal: UIHandleRefusal) -> Self {
         Self::Handle(refusal)
     }
 }
 
-impl std::fmt::Display for UiExtensionRefusal {
+impl std::fmt::Display for UIExtensionRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Handle(refusal) => write!(f, "the handle names no live element: {refusal:?}"),
@@ -69,7 +69,7 @@ impl std::fmt::Display for UiExtensionRefusal {
 /// per element, when its canvas unmounts or replaces its document. An element's
 /// handle is issued before `on_mount` and refused after `on_unmount`, so an
 /// extension that keys its own state by handle never outlives what it keys.
-pub trait UiMountedExtension: Send + Sync + 'static {
+pub trait UIMountedExtension: Send + Sync + 'static {
     /// The runtime extension key this implements. It must equal the
     /// `runtime_extension` of the package descriptor its plugin registers,
     /// which is the key documents record.
@@ -86,19 +86,19 @@ pub trait UiMountedExtension: Send + Sync + 'static {
     }
 
     /// One of this extension's elements has been mounted.
-    fn on_mount(&self, frame: &mut UiExtensionFrame<'_>, element: UiExtensionElement) {
+    fn on_mount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         let _ = (frame, element);
     }
 
     /// Advance every live element of this extension by one frame.
-    fn update(&self, frame: &mut UiExtensionFrame<'_>) {
+    fn update(&self, frame: &mut UIExtensionFrame<'_>) {
         let _ = frame;
     }
 
     /// One of this extension's elements is gone. Its handle no longer resolves,
     /// so reads and writes through it are refused; the identity itself is still
     /// the key the extension filed its own state under.
-    fn on_unmount(&self, frame: &mut UiExtensionFrame<'_>, element: UiExtensionElement) {
+    fn on_unmount(&self, frame: &mut UIExtensionFrame<'_>, element: UIExtensionElement) {
         let _ = (frame, element);
     }
 }
@@ -106,19 +106,19 @@ pub trait UiMountedExtension: Send + Sync + 'static {
 /// The mounted extensions this runtime has.
 ///
 /// A package's plugin registers its extension here beside the package
-/// descriptor it registers in [`crate::packages::UiPackageRegistry`]: the
+/// descriptor it registers in [`crate::packages::UIPackageRegistry`]: the
 /// descriptor is what lets a document mount, this is what makes its elements
 /// do anything.
 #[derive(Default)]
-pub struct UiMountedExtensions {
-    extensions: Vec<Box<dyn UiMountedExtension>>,
+pub struct UIMountedExtensions {
+    extensions: Vec<Box<dyn UIMountedExtension>>,
 }
 
-impl Resource for UiMountedExtensions {}
+impl Resource for UIMountedExtensions {}
 
-impl std::fmt::Debug for UiMountedExtensions {
+impl std::fmt::Debug for UIMountedExtensions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("UiMountedExtensions")
+        f.debug_struct("UIMountedExtensions")
             .field(
                 "keys",
                 &self
@@ -131,7 +131,7 @@ impl std::fmt::Debug for UiMountedExtensions {
     }
 }
 
-impl UiMountedExtensions {
+impl UIMountedExtensions {
     /// A runtime with no mounted extensions.
     pub fn new() -> Self {
         Self::default()
@@ -140,7 +140,7 @@ impl UiMountedExtensions {
     /// Register `extension`, replacing whatever a previous registration of the
     /// same key left. Reinstalling a plugin therefore keeps one extension per
     /// key rather than running its callbacks twice.
-    pub fn register(&mut self, extension: Box<dyn UiMountedExtension>) {
+    pub fn register(&mut self, extension: Box<dyn UIMountedExtension>) {
         match self.extensions.iter_mut().find(|known| known.key() == extension.key()) {
             Some(known) => *known = extension,
             None => self.extensions.push(extension),
@@ -162,7 +162,7 @@ impl UiMountedExtensions {
 
     /// Every registered extension, in registration order. The position of an
     /// extension here is the index an attachment row records.
-    pub fn iter(&self) -> impl Iterator<Item = &dyn UiMountedExtension> {
+    pub fn iter(&self) -> impl Iterator<Item = &dyn UIMountedExtension> {
         self.extensions.iter().map(std::convert::AsRef::as_ref)
     }
 }
@@ -175,24 +175,24 @@ impl UiMountedExtensions {
 /// anything in between.
 ///
 /// `world` is the world minus the three UI resources this frame lends out
-/// ([`UiDocumentStore`], [`UiMountedExtensions`] and
-/// [`acacia_ui_paint::UiDynamicImageSources`]); they are put back when the
+/// ([`UIDocumentStore`], [`UIMountedExtensions`] and
+/// [`acacia_ui_paint::UIDynamicImageSources`]); they are put back when the
 /// frame ends. A package reaches its own resources through it as usual.
-pub struct UiExtensionFrame<'a> {
+pub struct UIExtensionFrame<'a> {
     /// Everything except the mounted UI state.
     pub world: &'a mut World,
     /// This extension's elements, and everything it may do with them.
-    pub elements: UiExtensionElements<'a>,
+    pub elements: UIExtensionElements<'a>,
 }
 
-impl UiExtensionFrame<'_> {
+impl UIExtensionFrame<'_> {
     /// Show `image` in one of this extension's elements through
-    /// [`crate::element_image::UiElementImages`], or with `None` stop showing it.
+    /// [`crate::element_image::UIElementImages`], or with `None` stop showing it.
     pub fn set_element_image(
         &mut self,
-        element: UiExtensionElement,
-        image: Option<crate::element_image::UiElementImage>,
-    ) -> Result<(), crate::element_image::UiElementImageRefusal> {
+        element: UIExtensionElement,
+        image: Option<crate::element_image::UIElementImage>,
+    ) -> Result<(), crate::element_image::UIElementImageRefusal> {
         crate::element_image::set_element_image_with(
             self.world,
             self.elements.store,
@@ -205,25 +205,25 @@ impl UiExtensionFrame<'_> {
 }
 
 /// The mounted elements one extension owns this frame.
-pub struct UiExtensionElements<'a> {
-    pub store: &'a mut UiDocumentStore,
-    pub sources: &'a mut UiDynamicImageSources,
-    pub rows: &'a [UiExtensionElement],
+pub struct UIExtensionElements<'a> {
+    pub store: &'a mut UIDocumentStore,
+    pub sources: &'a mut UIDynamicImageSources,
+    pub rows: &'a [UIExtensionElement],
     pub(crate) owned_values: &'static [&'static str],
 }
 
-impl UiExtensionElements<'_> {
+impl UIExtensionElements<'_> {
     /// This extension's live elements, in mount order.
     ///
     /// During `on_unmount` the departing element is not in here: it is the
     /// callback's own argument.
-    pub fn iter(&self) -> impl Iterator<Item = UiExtensionElement> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = UIExtensionElement> + '_ {
         self.rows.iter().copied()
     }
 
     /// One of this extension's live elements by position, so an extension can
     /// walk them by index while it writes through the same borrow.
-    pub fn get(&self, index: usize) -> Option<UiExtensionElement> {
+    pub fn get(&self, index: usize) -> Option<UIExtensionElement> {
         self.rows.get(index).copied()
     }
 
@@ -237,7 +237,7 @@ impl UiExtensionElements<'_> {
 
     /// One value of one of this extension's elements: what was written at
     /// runtime, or the authored attribute it started from.
-    pub fn value(&self, element: UiExtensionElement, name: &str) -> Result<Option<&str>, UiExtensionRefusal> {
+    pub fn value(&self, element: UIExtensionElement, name: &str) -> Result<Option<&str>, UIExtensionRefusal> {
         Ok(self.instance(element)?.value(element.element, name)?)
     }
 
@@ -249,25 +249,25 @@ impl UiExtensionElements<'_> {
     /// saying what the author wrote.
     pub fn set_value(
         &mut self,
-        element: UiExtensionElement,
+        element: UIExtensionElement,
         name: &str,
         value: &str,
-    ) -> Result<bool, UiExtensionRefusal> {
+    ) -> Result<bool, UIExtensionRefusal> {
         if !self.owned_values.contains(&name) {
-            return Err(UiExtensionRefusal::NotOwned { name: name.to_owned() });
+            return Err(UIExtensionRefusal::NotOwned { name: name.to_owned() });
         }
         Ok(self.instance_mut(element)?.set_value(element.element, name, value)?)
     }
 
     /// The text one of this extension's elements displays.
-    pub fn read_text(&self, element: UiExtensionElement) -> Result<Option<String>, UiExtensionRefusal> {
+    pub fn read_text(&self, element: UIExtensionElement) -> Result<Option<String>, UIExtensionRefusal> {
         Ok(self.instance(element)?.read_text(element.element)?)
     }
 
     /// Replace the text of one of this extension's elements, reporting whether
     /// it changed. An element with element children or several text runs holds
     /// no single writable slot and is refused.
-    pub fn set_text(&mut self, element: UiExtensionElement, value: &str) -> Result<bool, UiExtensionRefusal> {
+    pub fn set_text(&mut self, element: UIExtensionElement, value: &str) -> Result<bool, UIExtensionRefusal> {
         Ok(self.instance_mut(element)?.write_text(element.element, value)?)
     }
 
@@ -281,26 +281,26 @@ impl UiExtensionElements<'_> {
     /// element that replaced it.
     pub fn attach_dynamic_image(
         &mut self,
-        element: UiExtensionElement,
-        format: UiDynamicSourceFormat,
-    ) -> Result<UiDynamicSourceId, UiExtensionRefusal> {
+        element: UIExtensionElement,
+        format: UIDynamicSourceFormat,
+    ) -> Result<UIDynamicSourceId, UIExtensionRefusal> {
         let instance = self
             .store
             .get_mut(element.canvas)
-            .ok_or(UiHandleRefusal::ForeignInstance)?;
+            .ok_or(UIHandleRefusal::ForeignInstance)?;
         let node = instance.resolve(element.element)?;
         if instance.dynamic_image_at(node).is_some() {
-            return Err(UiExtensionRefusal::AlreadyAttached);
+            return Err(UIExtensionRefusal::AlreadyAttached);
         }
-        let id = UiDynamicSourceId::new(instance.target_window, element.element);
-        let mut live = instance.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+        let id = UIDynamicSourceId::new(instance.target_window, element.element);
+        let mut live = instance.live_node_mut(node).ok_or(UIHandleRefusal::Stale)?;
         live.set_dynamic_image(Some(id));
         self.sources.register(id, format);
         Ok(id)
     }
 
     /// The dynamic image source attached to this element, when it has one.
-    pub fn dynamic_image(&self, element: UiExtensionElement) -> Result<Option<UiDynamicSourceId>, UiExtensionRefusal> {
+    pub fn dynamic_image(&self, element: UIExtensionElement) -> Result<Option<UIDynamicSourceId>, UIExtensionRefusal> {
         let instance = self.instance(element)?;
         let node = instance.resolve(element.element)?;
         Ok(instance.dynamic_image_at(node))
@@ -308,11 +308,11 @@ impl UiExtensionElements<'_> {
 
     /// Take this element's dynamic image source away, reporting whether it had
     /// one. The element goes back to drawing whatever its style says.
-    pub fn detach_dynamic_image(&mut self, element: UiExtensionElement) -> Result<bool, UiExtensionRefusal> {
+    pub fn detach_dynamic_image(&mut self, element: UIExtensionElement) -> Result<bool, UIExtensionRefusal> {
         let instance = self
             .store
             .get_mut(element.canvas)
-            .ok_or(UiHandleRefusal::ForeignInstance)?;
+            .ok_or(UIHandleRefusal::ForeignInstance)?;
         let node = instance.resolve(element.element)?;
         let Some(id) = instance.dynamic_image_at(node) else {
             return Ok(false);
@@ -325,19 +325,19 @@ impl UiExtensionElements<'_> {
         Ok(true)
     }
 
-    fn instance(&self, element: UiExtensionElement) -> Result<&crate::mounted::MountedUiInstance, UiExtensionRefusal> {
+    fn instance(&self, element: UIExtensionElement) -> Result<&crate::mounted::MountedUIInstance, UIExtensionRefusal> {
         self.store
             .get(element.canvas)
-            .ok_or(UiExtensionRefusal::Handle(UiHandleRefusal::ForeignInstance))
+            .ok_or(UIExtensionRefusal::Handle(UIHandleRefusal::ForeignInstance))
     }
 
     fn instance_mut(
         &mut self,
-        element: UiExtensionElement,
-    ) -> Result<&mut crate::mounted::MountedUiInstance, UiExtensionRefusal> {
+        element: UIExtensionElement,
+    ) -> Result<&mut crate::mounted::MountedUIInstance, UIExtensionRefusal> {
         self.store
             .get_mut(element.canvas)
-            .ok_or(UiExtensionRefusal::Handle(UiHandleRefusal::ForeignInstance))
+            .ok_or(UIExtensionRefusal::Handle(UIHandleRefusal::ForeignInstance))
     }
 }
 

@@ -24,11 +24,11 @@ fn script_keyed_focus_materializes_a_template_target_and_returns_its_handle() {
         panic!("focus returns an element");
     };
     assert_eq!(refused(&world, missing), UiCommandError::UnknownElement);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(state.focused_node, Some(state.resolve(focused).unwrap()));
     assert_eq!(
-        state.collection_item_handle(list, &acacia_ui_mount::UiSelectionKey::Integer(500), "edit"),
+        state.collection_item_handle(list, &acacia_ui_mount::UISelectionKey::Integer(500), "edit"),
         Some(focused)
     );
     let list_node = state.resolve(list).unwrap();
@@ -67,7 +67,7 @@ fn keyed_focus_observes_visibility_changed_earlier_in_the_command_batch() {
         served(&world, focus),
         UiCommandResultValueData::Element(edit)
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(state.focused_node, Some(state.resolve(edit).unwrap()));
 }
@@ -95,7 +95,7 @@ fn focus_observes_visibility_writes_without_bypassing_authored_display() {
         refused(&world, refused_focus),
         UiCommandError::PropertyNotWritable
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(state.focused_node, Some(state.resolve(edit).unwrap()));
 }

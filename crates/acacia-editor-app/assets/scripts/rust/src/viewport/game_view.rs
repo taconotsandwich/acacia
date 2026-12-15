@@ -2,7 +2,7 @@ use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiValueData};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
 };
 
 use crate::{
@@ -98,7 +98,7 @@ impl GameView {
         snapshot: &EditorPanelSnapshot,
         camera: &str,
         cursor: Option<PlayCursor>,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
         elements: &Elements,
     ) {
         self.cursor = cursor;
@@ -116,7 +116,7 @@ impl GameView {
             .enumerate()
             .map(|(row, label)| {
                 let current = i32::try_from(row).is_ok_and(|row| row == index);
-                UiCollectionRow::new(row.to_string())
+                UICollectionRow::new(row.to_string())
                     .text("label", label)
                     .text("state", if current { "current" } else { "" })
                     .flag("enabled", true)

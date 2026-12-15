@@ -14,12 +14,12 @@
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError};
 use acacia_ui_core::CompiledItemSource;
 
-use crate::MountedUiInstance;
-use crate::mounted::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
+use crate::MountedUIInstance;
+use crate::mounted::{UISelectionKey, UiCollectionChange, UiCollectionRecord};
 
 /// What one collection currently holds, in projected order.
 pub fn presentation_collection(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     collection: UiCollectionId,
 ) -> Result<Vec<UiCollectionRecord>, UiCommandError> {
     records_of(state, collection).map(<[UiCollectionRecord]>::to_vec)
@@ -27,7 +27,7 @@ pub fn presentation_collection(
 
 /// Replace everything one collection holds, reporting whether anything changed.
 pub fn replace_presentation_collection(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     collection: UiCollectionId,
     records: Vec<UiCollectionRecord>,
 ) -> Result<bool, UiCommandError> {
@@ -43,7 +43,7 @@ pub fn replace_presentation_collection(
 /// there, or because an earlier change in the same batch removed it -- rejects
 /// the batch rather than being skipped.
 pub fn apply_presentation_collection_diff(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     collection: UiCollectionId,
     changes: &[UiCollectionChange],
 ) -> Result<bool, UiCommandError> {
@@ -56,7 +56,7 @@ pub fn apply_presentation_collection_diff(
 }
 
 /// What the collection `collection` holds, or why it holds nothing.
-fn records_of(state: &MountedUiInstance, collection: UiCollectionId) -> Result<&[UiCollectionRecord], UiCommandError> {
+fn records_of(state: &MountedUIInstance, collection: UiCollectionId) -> Result<&[UiCollectionRecord], UiCommandError> {
     state
         .collection_records(collection)
         .ok_or(UiCommandError::UnknownElement)
@@ -111,7 +111,7 @@ fn apply_change(records: &mut Vec<UiCollectionRecord>, change: &UiCollectionChan
 
 /// Where a record placed after `after` goes, refusing an `after` that names no
 /// record.
-fn place_after(records: &[UiCollectionRecord], after: Option<&UiSelectionKey>) -> Result<usize, UiCommandError> {
+fn place_after(records: &[UiCollectionRecord], after: Option<&UISelectionKey>) -> Result<usize, UiCommandError> {
     match after {
         Some(key) => require(records, key).map(|at| at + 1),
         None => Ok(0),
@@ -119,12 +119,12 @@ fn place_after(records: &[UiCollectionRecord], after: Option<&UiSelectionKey>) -
 }
 
 /// Where `key` stands, refusing a key that names no record.
-fn require(records: &[UiCollectionRecord], key: &UiSelectionKey) -> Result<usize, UiCommandError> {
+fn require(records: &[UiCollectionRecord], key: &UISelectionKey) -> Result<usize, UiCommandError> {
     position_of(records, key).ok_or(UiCommandError::TransactionRejected)
 }
 
 /// Where `key` stands among `records`.
-fn position_of(records: &[UiCollectionRecord], key: &UiSelectionKey) -> Option<usize> {
+fn position_of(records: &[UiCollectionRecord], key: &UISelectionKey) -> Option<usize> {
     records.iter().position(|record| record.key == *key)
 }
 
@@ -135,7 +135,7 @@ fn position_of(records: &[UiCollectionRecord], key: &UiSelectionKey) -> Option<u
 /// record that would leave an element showing the record before it is refused
 /// rather than projected.
 pub fn validate(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     collection: UiCollectionId,
     records: &[UiCollectionRecord],
 ) -> Result<(), UiCommandError> {
@@ -205,7 +205,7 @@ pub fn validate(
     Ok(())
 }
 
-fn duplicate_fields(fields: &[(UiCollectionFieldId, super::UiBindingValue)]) -> bool {
+fn duplicate_fields(fields: &[(UiCollectionFieldId, super::UIBindingValue)]) -> bool {
     fields
         .iter()
         .enumerate()
@@ -213,7 +213,7 @@ fn duplicate_fields(fields: &[(UiCollectionFieldId, super::UiBindingValue)]) -> 
 }
 
 /// Every field the templates projecting `collection` read.
-fn required_fields(state: &MountedUiInstance, collection: UiCollectionId) -> Vec<UiCollectionFieldId> {
+fn required_fields(state: &MountedUIInstance, collection: UiCollectionId) -> Vec<UiCollectionFieldId> {
     let mut fields = Vec::new();
     for view in state.collection_views_of(collection) {
         let Some(template) = state.item_template(view.template) else {
@@ -231,7 +231,7 @@ fn required_fields(state: &MountedUiInstance, collection: UiCollectionId) -> Vec
 }
 
 /// Store `records` and project them, reporting whether anything changed.
-fn commit(state: &mut MountedUiInstance, collection: UiCollectionId, records: Vec<UiCollectionRecord>) -> bool {
+fn commit(state: &mut MountedUIInstance, collection: UiCollectionId, records: Vec<UiCollectionRecord>) -> bool {
     let previous = state.collection_records(collection).unwrap_or_default().to_vec();
     let mut selects: Vec<(u32, bool)> = Vec::new();
     let mut non_select_views: Vec<u32> = Vec::new();

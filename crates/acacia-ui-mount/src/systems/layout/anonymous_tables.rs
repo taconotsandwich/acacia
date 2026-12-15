@@ -3,7 +3,7 @@
 //! which lays the run out as a table and paints nothing of its own. Table
 //! layout then supplies the anonymous rows and cells the run is missing.
 
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use acacia_core::Rect;
 use acacia_ui_layout::{TableBox, TableFormat, TableRole};
 use acacia_ui_style::{BorderStyle, Display, TableLayout};
@@ -58,7 +58,7 @@ fn holds_table_parts(display: Display) -> bool {
 /// The anonymous table around parts of `parent`: it inherits the table
 /// longhands that inherit and takes the initial value of the rest, so it
 /// has no borders of its own.
-fn table_box(state: &MountedUiInstance, parent: u32) -> TableBox {
+fn table_box(state: &MountedUIInstance, parent: u32) -> TableBox {
     let style = state.style(parent);
     TableBox {
         role: TableRole::Table(TableFormat {
@@ -76,7 +76,7 @@ fn table_box(state: &MountedUiInstance, parent: u32) -> TableBox {
 /// goes into `lists`. A run keeps the table it had while its first part
 /// stays first.
 pub(crate) fn wrap(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     parent: u32,
     children: Vec<taffy::NodeId>,
     lists: &mut HashMap<taffy::NodeId, Vec<taffy::NodeId>>,
@@ -152,7 +152,7 @@ pub(crate) fn wrap(
 
 /// Whether the table parts among the children of `parent` are no longer
 /// the ones its anonymous tables wrap, after a restyle changed a display.
-pub(crate) fn moved(state: &MountedUiInstance, parent: u32) -> bool {
+pub(crate) fn moved(state: &MountedUIInstance, parent: u32) -> bool {
     let view = state.view();
     let mut parts: Vec<u32> = if holds_table_parts(view.style(parent).display) {
         Vec::new()
@@ -178,7 +178,7 @@ pub(crate) fn moved(state: &MountedUiInstance, parent: u32) -> bool {
 }
 
 /// Keep each anonymous table's longhands in step with its parent's.
-pub(super) fn sync(state: &mut MountedUiInstance) {
+pub(super) fn sync(state: &mut MountedUIInstance) {
     let changes: Vec<_> = state
         .anonymous_tables
         .tables
@@ -194,7 +194,7 @@ pub(super) fn sync(state: &mut MountedUiInstance) {
 /// Give each wrapped part its box relative to the element it is a child
 /// of: where table layout put it inside its anonymous table, moved by
 /// where the table sits.
-pub(super) fn place(state: &mut MountedUiInstance) {
+pub(super) fn place(state: &mut MountedUIInstance) {
     for table in &state.anonymous_tables.tables {
         let origin = state.layout_tree.layout(table.node);
         for child in state.layout_tree.children(table.node) {

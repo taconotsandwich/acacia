@@ -5,7 +5,7 @@ use acacia_node::NodeFile;
 
 use crate::backend_contract::{self, Recording, Steps};
 use crate::{
-    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot,
+    FrameDescriptor, PlayError, PlayLog, PlayModeBackend, PlayRunMode, PlayStepResult, PlayUICanvasSnapshot,
     PlayViewport, PlayWorldDiff, PlayWorldQuery, PlayWorldTracker, PresentTarget,
 };
 
@@ -213,7 +213,7 @@ fn stepping_contract_rejects_a_backend_whose_frame_counter_stalls() {
 fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
     #[derive(Debug)]
     struct RecordingProbeBackend {
-        snapshot: PlayUiCanvasSnapshot,
+        snapshot: PlayUICanvasSnapshot,
     }
 
     impl PlayModeBackend for RecordingProbeBackend {
@@ -245,7 +245,7 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
             Ok(backend_contract::minimal_world())
         }
 
-        fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+        fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
             Ok(vec![self.snapshot.clone()])
         }
 
@@ -267,7 +267,7 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
     }
 
     let steps: Steps = Rc::default();
-    let expected = PlayUiCanvasSnapshot {
+    let expected = PlayUICanvasSnapshot {
         node_id: uuid::Uuid::from_u128(0xabc),
         presentation: vec![1, 2, 3],
     };
@@ -306,7 +306,7 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
 fn recording_forwards_set_run_mode_and_records_payload_outcomes() {
     #[derive(Debug)]
     struct ModeAndPayloadBackend {
-        snapshot: PlayUiCanvasSnapshot,
+        snapshot: PlayUICanvasSnapshot,
     }
 
     impl PlayModeBackend for ModeAndPayloadBackend {
@@ -330,7 +330,7 @@ fn recording_forwards_set_run_mode_and_records_payload_outcomes() {
             Err(PlayError::NotActive)
         }
 
-        fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+        fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
             Ok(vec![self.snapshot.clone()])
         }
 
@@ -351,7 +351,7 @@ fn recording_forwards_set_run_mode_and_records_payload_outcomes() {
         }
     }
 
-    let expected = PlayUiCanvasSnapshot {
+    let expected = PlayUICanvasSnapshot {
         node_id: uuid::Uuid::from_u128(0xdef),
         presentation: vec![7, 8, 9],
     };

@@ -13,12 +13,12 @@ use acacia_api_desc::DescriptorKey;
 use acacia_core::Asset;
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId};
 use acacia_ui_core::compiled::{
-    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledUiDocument, CompiledUiDocumentError,
+    COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledUIDocument, CompiledUIDocumentError,
 };
 
 use crate::compile::{compile_ui_document, compile_ui_source};
 use crate::descriptor::describe_ui_document;
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 use crate::manifest::assemble_authoring_manifest;
 
 /// A package that owns one element, standing in for any engine package a
@@ -73,13 +73,13 @@ fn manifest_with_package() -> UiAuthoringManifest {
 }
 
 /// The document an import compiles [`DOCUMENT`] into.
-fn compiled(manifest: &UiAuthoringManifest) -> CompiledUiDocument {
+fn compiled(manifest: &UiAuthoringManifest) -> CompiledUIDocument {
     compile_ui_document(DOCUMENT_PATH, DOCUMENT, manifest).expect("the document compiles")
 }
 
 /// The document a runtime mounts, read back from the bytes an import wrote.
-fn mount(document: &CompiledUiDocument) -> CompiledUiDocument {
-    CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes an import wrote are a document")
+fn mount(document: &CompiledUIDocument) -> CompiledUIDocument {
+    CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes an import wrote are a document")
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     );
     assert_eq!(package_element.package, 0, "it needs the one package");
 
-    let previewed_bindings: Vec<(&str, crate::UiBindingTargetDescription)> = description
+    let previewed_bindings: Vec<(&str, crate::UIBindingTargetDescription)> = description
         .bindings()
         .iter()
         .map(|binding| (binding.name.as_str(), binding.target.clone()))
@@ -222,11 +222,11 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
         [
             (
                 "status",
-                crate::UiBindingTargetDescription::Property(UiPropertyId::TEXT)
+                crate::UIBindingTargetDescription::Property(UiPropertyId::TEXT)
             ),
             (
                 "health",
-                crate::UiBindingTargetDescription::Property(UiPropertyId::VALUE)
+                crate::UIBindingTargetDescription::Property(UiPropertyId::VALUE)
             ),
         ]
     );
@@ -288,7 +288,7 @@ fn the_editor_and_the_import_write_the_same_bytes() {
         "one parse and one compiler serve the preview and the package"
     );
     assert_eq!(
-        CompiledUiDocument::from_bytes(&shipped.to_bytes()).expect("the bytes are a document"),
+        CompiledUIDocument::from_bytes(&shipped.to_bytes()).expect("the bytes are a document"),
         shipped,
         "the bytes carry the whole document, so a mount reads no source again"
     );
@@ -322,14 +322,14 @@ fn the_preview_diagnostics_are_the_import_errors() {
     );
     assert_eq!(description.document(), errors.document());
 
-    let kinds: Vec<&UiCompileErrorKind> = errors.errors().iter().map(|error| &error.kind).collect();
+    let kinds: Vec<&UICompileErrorKind> = errors.errors().iter().map(|error| &error.kind).collect();
     assert_eq!(
         kinds,
         [
-            &UiCompileErrorKind::UnknownElement {
+            &UICompileErrorKind::UnknownElement {
                 tag: "sprocket".to_owned()
             },
-            &UiCompileErrorKind::TextSlotRequired {
+            &UICompileErrorKind::TextSlotRequired {
                 attribute: "acacia-bind-text".to_owned(),
                 tag: "p".to_owned()
             },
@@ -361,7 +361,7 @@ fn stale_or_authored_bytes_are_refused_rather_than_reparsed() {
     // the compiler are rebuilt, never interpreted.
     const ENVELOPE_HEADER: usize = 4 + 2 + 4;
     const MAX_SCHEMA_VERSION_VARINT: [u8; 5] = [0xFF, 0xFF, 0xFF, 0xFF, 0x0F];
-    let schema_version = ENVELOPE_HEADER + CompiledUiDocument::TYPE_NAME.len();
+    let schema_version = ENVELOPE_HEADER + CompiledUIDocument::TYPE_NAME.len();
     assert_eq!(
         u32::from(bytes[schema_version]),
         COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
@@ -369,8 +369,8 @@ fn stale_or_authored_bytes_are_refused_rather_than_reparsed() {
     );
     bytes.splice(schema_version..=schema_version, MAX_SCHEMA_VERSION_VARINT);
 
-    let Err(CompiledUiDocumentError::UnsupportedSchemaVersion { found, expected }) =
-        CompiledUiDocument::from_bytes(&bytes)
+    let Err(CompiledUIDocumentError::UnsupportedSchemaVersion { found, expected }) =
+        CompiledUIDocument::from_bytes(&bytes)
     else {
         panic!("a document from another schema version is refused");
     };
@@ -380,7 +380,7 @@ fn stale_or_authored_bytes_are_refused_rather_than_reparsed() {
     // And there is no falling back to the source. This crate holds the only
     // HTML parse in the engine, so the file an author edits is not something a
     // runtime can read: it is refused as bytes, not compiled on the spot.
-    let Err(CompiledUiDocumentError::Decode(reason)) = CompiledUiDocument::from_bytes(DOCUMENT.as_bytes()) else {
+    let Err(CompiledUIDocumentError::Decode(reason)) = CompiledUIDocument::from_bytes(DOCUMENT.as_bytes()) else {
         panic!("authored markup is not a compiled document");
     };
     assert!(!reason.is_empty(), "the refusal says why");
@@ -406,10 +406,10 @@ fn a_document_needs_the_package_selection_it_was_compiled_against() {
     // element nothing implements.
     let errors = compile_ui_document(DOCUMENT_PATH, DOCUMENT, &engine_only)
         .expect_err("a build without the package cannot compile the document");
-    let kinds: Vec<&UiCompileErrorKind> = errors.errors().iter().map(|error| &error.kind).collect();
+    let kinds: Vec<&UICompileErrorKind> = errors.errors().iter().map(|error| &error.kind).collect();
     assert_eq!(
         kinds,
-        [&UiCompileErrorKind::UnknownElement {
+        [&UICompileErrorKind::UnknownElement {
             tag: "gizmo".to_owned()
         }]
     );

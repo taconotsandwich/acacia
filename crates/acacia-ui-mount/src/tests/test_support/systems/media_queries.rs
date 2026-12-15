@@ -10,7 +10,7 @@
 ///
 /// A document reaches the runtime as compiled bytes, so every test here also
 /// says that a condition survives the compiler and is read back the same.
-pub fn conditional_document() -> crate::CompiledUiDocument {
+pub fn conditional_document() -> crate::CompiledUIDocument {
     crate::test_support::document(
         r#"
             <html>
@@ -32,7 +32,7 @@ pub fn conditional_document() -> crate::CompiledUiDocument {
     )
 }
 
-pub fn element(state: &MountedUiInstance, selector: &str) -> u32 {
+pub fn element(state: &MountedUIInstance, selector: &str) -> u32 {
     state
         .dom()
         .query_selector(selector)

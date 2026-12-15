@@ -144,17 +144,17 @@ impl Panel {
     }
 
     fn element(&self, id: &str) -> UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
     fn item(&self, view: &str, key: &str, local: &str) -> Option<UiElementId> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
     }
@@ -173,7 +173,7 @@ impl Panel {
     }
 
     fn shown(&self, element: UiElementId) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)

@@ -76,7 +76,7 @@ Package: `acacia-ui`. Zone: tooling.
    `crates/acacia-editor-protocol/tests/integration/registry_architecture.rs`
    holds as a registry path.
 7. The selection outline reaches the runtime only as the
-   `UiDebugHighlight` resource; the runtime has no selected element.
+   `UIDebugHighlight` resource; the runtime has no selected element.
 8. The Live Debugger and Play inspection speak only through the generic
    Play inspection routes.
 9. Canvas guides and the selection outline take their colors from

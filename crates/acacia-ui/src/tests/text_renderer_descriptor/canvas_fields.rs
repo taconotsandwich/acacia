@@ -2,14 +2,14 @@ use acacia_app::App;
 use acacia_binary::Value;
 use acacia_core::{AssetId, Entity};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{RenderMode, UiCanvas};
 use acacia_window::{WindowId, WindowState, Windows};
 
 fn canvas_app() -> (App, NodeComponentRegistry) {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(crate::UiPlugin);
+    app.add_plugin(crate::UIPlugin);
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     (app, registry)
 }
@@ -196,7 +196,7 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     let loaded = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<CompiledUiDocument>(
+        .load_from_bytes::<CompiledUIDocument>(
             document,
             &acacia_ui_mount::test_support::compiled_bytes("<html><body><div>hi</div></body></html>"),
         );

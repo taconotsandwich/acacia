@@ -50,7 +50,7 @@ pub(super) fn line(editor: &Documents) -> String {
     let Some(canvas) = editor.canvas(POINT) else {
         return String::new();
     };
-    let store = editor.app.world.resource::<UiDocumentStore>();
+    let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     match presentation_binding(document, UiBindingId::from_name("blend-line")) {
         Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),

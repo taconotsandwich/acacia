@@ -13,7 +13,7 @@ use acacia_ui_api::{
     UiScrollAlignment, UiStateId, UiValue,
 };
 
-use super::arena::UiMessageArena;
+use super::arena::UIMessageArena;
 mod collection_focus;
 mod draw;
 mod listeners;
@@ -37,7 +37,7 @@ mod tree;
 /// offset itself.
 #[derive(Default, Debug)]
 pub struct UiPresentationCommands {
-    pub(super) arena: UiMessageArena,
+    pub(super) arena: UIMessageArena,
     commands: Vec<UiPresentationCommand>,
     next: u64,
     declared: Vec<UiElementId>,
@@ -145,7 +145,7 @@ impl UiPresentationCommands {
     /// frame. The identity counter is deliberately not reset: a command id is
     /// unique for the life of the queue, so a result can never be matched to
     /// the wrong request.
-    pub fn take(&mut self) -> (Vec<UiPresentationCommand>, UiMessageArena) {
+    pub fn take(&mut self) -> (Vec<UiPresentationCommand>, UIMessageArena) {
         (core::mem::take(&mut self.commands), core::mem::take(&mut self.arena))
     }
 

@@ -274,7 +274,7 @@ fn viewport_and_font_arrival_reach_inline_readers() {
             "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
         )),
     );
-    let mut fonts = UiFontAssets::new();
+    let mut fonts = UIFontAssets::new();
     fonts.catalog_scanned = true;
     fonts.handles.insert(id, handle);
     world.insert_resource(server);

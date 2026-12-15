@@ -1,4 +1,4 @@
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use acacia_ui_layout::computed_to_taffy;
 use acacia_ui_style::LengthPercentageAuto;
 
@@ -7,7 +7,7 @@ enum ResolvedColumnWidth {
     Auto,
 }
 
-fn col_nodes(state: &MountedUiInstance, table_view: u32) -> Vec<u32> {
+fn col_nodes(state: &MountedUIInstance, table_view: u32) -> Vec<u32> {
     let view = state.view();
     let mut cols = Vec::new();
     for &child in view.children(table_view) {
@@ -39,7 +39,7 @@ fn resolved_width(style_width: LengthPercentageAuto, table_width: f32) -> Option
     }
 }
 
-pub fn prepare(state: &mut MountedUiInstance) {
+pub fn prepare(state: &mut MountedUIInstance) {
     super::table_boxes::sync(state);
     for table_index in 0..state.tables.len() {
         let table_view = state.tables[table_index].view;
@@ -122,7 +122,7 @@ pub fn prepare(state: &mut MountedUiInstance) {
     }
 }
 
-pub fn settle(state: &MountedUiInstance) -> bool {
+pub fn settle(state: &MountedUIInstance) -> bool {
     state.tables.iter().any(|table| {
         let Some(view) = state
             .collection_views

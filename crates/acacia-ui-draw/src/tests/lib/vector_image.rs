@@ -30,7 +30,7 @@ fn a_drawing_imported_again_is_painted_again() {
 
     assert!(handle.reload_with(square(LIME)));
     ui_paint_system(&mut world);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(!list.path_vertices.is_empty());
     assert!(list.path_vertices.iter().all(|vertex| vertex.color == LIME));
 }
@@ -38,7 +38,7 @@ fn a_drawing_imported_again_is_painted_again() {
 #[test]
 fn an_img_naming_any_other_asset_is_still_sampled() {
     let world = painted("fill", "assets/photo.png", &square(RED));
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(list.path_vertices.is_empty());
     assert_eq!(list.image_instances.len(), 1);
 }

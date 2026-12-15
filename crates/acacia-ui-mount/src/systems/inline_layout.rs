@@ -3,7 +3,7 @@ use acacia_ui_style::{Display, Float, Position};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::canvas_state::{BlockChildSlot, InlineContextState, InlineLayoutState, SplitBlockRuns};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 mod bidi;
 pub(crate) mod cache;
@@ -133,7 +133,7 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
 
 /// Reserve first-write ownership immediately; its child list is attached with
 /// the rest of the batch at the frame boundary.
-pub(crate) fn stage_context(state: &mut MountedUiInstance, element: u32) {
+pub(crate) fn stage_context(state: &mut MountedUIInstance, element: u32) {
     if state
         .view()
         .live_node(element)
@@ -171,7 +171,7 @@ fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
 
 /// Take what the formatter owns out of the box tree before it is laid out:
 /// the text and inline elements it puts on lines make no box of their own.
-pub(super) fn prepare_inline_layout(state: &mut MountedUiInstance) {
+pub(super) fn prepare_inline_layout(state: &mut MountedUIInstance) {
     inputs::refresh_order(state);
     // The layout keeps what it laid a box out to until the box changes, and
     // what a context holds is not part of its box: one whose content changed
@@ -216,7 +216,7 @@ pub(super) fn prepare_inline_layout(state: &mut MountedUiInstance) {
 /// it), so nothing here reads `state.layout_tree`: a box between the lines
 /// is sized through the [`InlineContext`] instead.
 pub(super) struct CanvasInline<'a> {
-    pub(super) state: &'a mut MountedUiInstance,
+    pub(super) state: &'a mut MountedUIInstance,
     pub(super) font_system: Option<&'a mut acacia_ui_text::FontSystem>,
 }
 
@@ -226,7 +226,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
         known: taffy::Size<Option<f32>>,
         available: taffy::Size<taffy::AvailableSpace>,
         node: taffy::NodeId,
-        data: Option<&mut acacia_ui_layout::UiNodeData>,
+        data: Option<&mut acacia_ui_layout::UINodeData>,
         _style: &taffy::Style,
     ) -> taffy::Size<f32> {
         let (view, _, measure_cache, generated) = self.state.layout_measure_split_mut();
@@ -327,7 +327,7 @@ impl InlineLayoutDelegate for CanvasInline<'_> {
 
 /// Put what each context's lines were laid out into into the document, at
 /// where the layout put the context's box.
-pub(super) fn install_inline_layout(state: &mut MountedUiInstance) {
+pub(super) fn install_inline_layout(state: &mut MountedUIInstance) {
     let roots = std::mem::take(&mut state.inline_layout.order);
     for &root in &roots {
         if hidden(state, root) {
@@ -352,7 +352,7 @@ pub(super) fn install_inline_layout(state: &mut MountedUiInstance) {
 
 /// Whether `node` or an ancestor is not displayed, which leaves its lines
 /// out of the layout.
-fn hidden(state: &MountedUiInstance, node: u32) -> bool {
+fn hidden(state: &MountedUIInstance, node: u32) -> bool {
     let mut ancestor = Some(node);
     while let Some(node) = ancestor {
         if state.style(node).display == Display::None {
@@ -381,7 +381,7 @@ struct Discovery {
     unresolved: HashSet<u32>,
 }
 
-fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
+fn discovery_for(state: &MountedUIInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
     let mut discovery = Discovery::default();
     for node in nodes {
         let owner_in_flex_grid =
@@ -413,7 +413,7 @@ fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>
 ///
 /// Owning one reads the styles of an element and of its element children, so
 /// only a resolved node and its parent can have moved.
-pub(super) fn queue_moved_ownership(state: &mut MountedUiInstance, resolved: &[u32]) -> bool {
+pub(super) fn queue_moved_ownership(state: &mut MountedUIInstance, resolved: &[u32]) -> bool {
     let view = state.view();
     let candidates: BTreeSet<_> = resolved
         .iter()
@@ -436,7 +436,7 @@ pub(super) fn queue_moved_ownership(state: &mut MountedUiInstance, resolved: &[u
     !moved.is_empty() || contents_moved
 }
 
-fn ownership_moved(state: &MountedUiInstance, node: u32) -> bool {
+fn ownership_moved(state: &MountedUIInstance, node: u32) -> bool {
     let view = state.view();
     if view.node(node).is_text() {
         return false;

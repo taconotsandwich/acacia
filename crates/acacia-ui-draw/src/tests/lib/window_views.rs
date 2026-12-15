@@ -9,9 +9,9 @@
 fn overlay_entry(
     world: &World,
     entity: acacia_core::Entity,
-) -> acacia_ui_paint::UiCanvasDrawEntry {
+) -> acacia_ui_paint::UICanvasDrawEntry {
     world
-        .resource::<UiOverlayDrawList>()
+        .resource::<UIOverlayDrawList>()
         .entries
         .iter()
         .find(|entry| entry.entity == entity)

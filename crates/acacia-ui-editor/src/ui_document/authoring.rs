@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest};
 use acacia_ui_compiler::source::resolve_ui_source;
 use acacia_ui_compiler::{
-    UiDocumentDescription, UiSourceDocument, assemble_authoring_manifest, compile_ui_source, describe_ui_source,
+    UIDocumentDescription, UISourceDocument, assemble_authoring_manifest, compile_ui_source, describe_ui_source,
     parse_ui_source,
 };
 
@@ -23,7 +23,7 @@ use super::UiDocumentError;
 /// The parse is the engine's only HTML parse and it never fails: a document
 /// with mistakes still has an outline, so the editor can show the author what
 /// they wrote while [`check`] reports what is wrong with it.
-pub fn ui_source(markup: &str) -> UiSourceDocument {
+pub fn ui_source(markup: &str) -> UISourceDocument {
     parse_ui_source(markup)
 }
 
@@ -35,7 +35,7 @@ const EDITED_DOCUMENT: &str = "ui document";
 ///
 /// A document that does not compile is still described, so an inspector shows
 /// the author what they wrote while the diagnostics say what to fix.
-pub fn describe(path: Option<&Path>, markup: &str) -> Result<UiDocumentDescription, UiDocumentError> {
+pub fn describe(path: Option<&Path>, markup: &str) -> Result<UIDocumentDescription, UiDocumentError> {
     let manifest = authoring_manifest()?;
     Ok(describe_ui_source(
         &document_name(path),
@@ -48,7 +48,7 @@ pub fn describe(path: Option<&Path>, markup: &str) -> Result<UiDocumentDescripti
 pub(crate) fn compile(
     path: Option<&Path>,
     markup: &str,
-) -> Result<acacia_ui_compiler::CompiledUiDocument, UiDocumentError> {
+) -> Result<acacia_ui_compiler::CompiledUIDocument, UiDocumentError> {
     let manifest = authoring_manifest()?;
     compile_ui_source(&document_name(path), &resolved_source(path, markup)?, &manifest)
         .map_err(UiDocumentError::Compile)
@@ -66,7 +66,7 @@ fn document_name(path: Option<&Path>) -> std::borrow::Cow<'_, str> {
     path.map(Path::to_string_lossy).unwrap_or(EDITED_DOCUMENT.into())
 }
 
-fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UiSourceDocument, UiDocumentError> {
+fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UISourceDocument, UiDocumentError> {
     match path {
         Some(path) => resolve_ui_source(path, markup).map_err(UiDocumentError::Compile),
         None => Ok(parse_ui_source(markup)),

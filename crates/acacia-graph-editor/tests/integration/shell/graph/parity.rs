@@ -13,7 +13,7 @@ const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
 const INPUT: &str = "55555555-5555-4555-8555-555555555555";
 
 fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
@@ -27,7 +27,7 @@ fn port(app: &App, entity: acacia_core::Entity, id: &str) -> [f32; 4] {
 }
 
 fn is_open(app: &App, entity: acacia_core::Entity, id: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .view()
@@ -259,7 +259,7 @@ fn graph_create_popover_offers_the_exact_kind_follows_hover_and_stays_inside() {
     );
     let exact = element(&app, entity, "graph-create-exact");
     let enabled = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         !document.view().is_disabled(document.resolve(exact).unwrap())
     };
@@ -338,7 +338,7 @@ fn graph_zoom_readout_is_text_that_takes_no_press() {
     run_until_idle(&mut app);
     let readout = element(&app, entity, "graph-zoom-label");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, readout).as_deref(),
@@ -441,7 +441,7 @@ fn graph_node_kind_elides_from_its_box_start_like_slint() {
     assert!((kind[0] + kind[2] - right).abs() < 0.5, "{kind:?} {title:?}");
     assert!(kind[0] >= title[0] + title[2] - 0.5, "{kind:?} {title:?}");
     let align = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         format!("{:?}", document.style(document.resolve(label).unwrap()).text_align)
     };
@@ -521,7 +521,7 @@ fn graph_wheel_zooms_as_focus_leaves_and_not_under_the_context_menu() {
 fn graph_minimap_paints_over_the_marquee_like_slint() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let node = |id: &str| document.resolve(document.element_handle(id).unwrap()).unwrap();
         let layers = document.view().children(node("graph-canvas"));

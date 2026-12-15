@@ -8,13 +8,13 @@ use crate::error::{BuildError, ContentGroupBuildError};
 
 pub(super) fn validate_ui_payload(path: &str, type_name: &str, bytes: &[u8]) -> Result<(), BuildError> {
     if type_name == "acacia.uicore.compileduidocument" {
-        compiled_ui_stylesheet_links("UI document", path, bytes, UiDecodeKind::Document)?;
+        compiled_ui_stylesheet_links("UI document", path, bytes, UIDecodeKind::Document)?;
     }
     Ok(())
 }
 
 #[derive(Clone, Copy)]
-enum UiDecodeKind {
+enum UIDecodeKind {
     Document,
     GraphView,
 }
@@ -25,14 +25,14 @@ fn compiled_ui_stylesheet_links(
     _kind: &'static str,
     path: &str,
     bytes: &[u8],
-    decode_kind: UiDecodeKind,
+    decode_kind: UIDecodeKind,
 ) -> Result<Vec<String>, BuildError> {
-    let compiled = acacia_ui_core::CompiledUiDocument::from_bytes(bytes).map_err(|source| match decode_kind {
-        UiDecodeKind::Document => ContentGroupBuildError::IncompatibleUiDocument {
+    let compiled = acacia_ui_core::CompiledUIDocument::from_bytes(bytes).map_err(|source| match decode_kind {
+        UIDecodeKind::Document => ContentGroupBuildError::IncompatibleUIDocument {
             path: path.to_owned(),
             source,
         },
-        UiDecodeKind::GraphView => ContentGroupBuildError::InvalidGraphViewDocument {
+        UIDecodeKind::GraphView => ContentGroupBuildError::InvalidGraphViewDocument {
             path: path.to_owned(),
             source,
         },
@@ -52,9 +52,9 @@ fn compiled_ui_stylesheet_links(
     kind: &'static str,
     path: &str,
     _bytes: &[u8],
-    _decode_kind: UiDecodeKind,
+    _decode_kind: UIDecodeKind,
 ) -> Result<Vec<String>, BuildError> {
-    Err(ContentGroupBuildError::UiPackageNotCompiled {
+    Err(ContentGroupBuildError::UIPackageNotCompiled {
         kind,
         path: path.to_owned(),
     }
@@ -102,7 +102,7 @@ pub(super) fn editor_only_graph_view_asset_ids(
                     target: output_index.target.cache_key().to_owned(),
                 })?;
         let stylesheet_links =
-            compiled_ui_stylesheet_links("Graph view", entry.path(), &compiled, UiDecodeKind::GraphView)?;
+            compiled_ui_stylesheet_links("Graph view", entry.path(), &compiled, UIDecodeKind::GraphView)?;
         let source_path = entry
             .path()
             .split_once('#')

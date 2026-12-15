@@ -15,14 +15,14 @@ use acacia_ui_api::{
 
 use super::arena::arena_slice;
 use super::value::{binding_value, selection_key};
-use acacia_ui_mount::mounted::{UiCollectionChange, UiCollectionRecord, UiDocumentStore};
+use acacia_ui_mount::mounted::{UIDocumentStore, UiCollectionChange, UiCollectionRecord};
 use acacia_ui_mount::presentation::{
-    UiBindingValue, apply_presentation_collection_diff, replace_presentation_collection,
+    UIBindingValue, apply_presentation_collection_diff, replace_presentation_collection,
 };
 
 /// Replace everything one collection holds.
 pub(super) fn replace_collection(
-    store: &mut UiDocumentStore,
+    store: &mut UIDocumentStore,
     document_instance: acacia_ui_api::UiDocumentInstanceId,
     collection: UiCollectionId,
     records: UiSliceRef<WireRecord>,
@@ -36,7 +36,7 @@ pub(super) fn replace_collection(
 
 /// Apply an ordered diff to one collection.
 pub(super) fn apply_collection_diff(
-    store: &mut UiDocumentStore,
+    store: &mut UIDocumentStore,
     document_instance: acacia_ui_api::UiDocumentInstanceId,
     collection: UiCollectionId,
     changes: UiSliceRef<WireChange>,
@@ -55,7 +55,7 @@ pub(super) fn apply_collection_diff(
 
 /// The canvas whose mount projects `collection`.
 fn collection_owner(
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     document_instance: acacia_ui_api::UiDocumentInstanceId,
     collection: UiCollectionId,
 ) -> Result<Entity, UiCommandError> {
@@ -89,7 +89,7 @@ fn decode_record(record: WireRecord, arena: &[u8]) -> Result<UiCollectionRecord,
 fn decode_fields(
     fields: UiSliceRef<UiCollectionFieldValue>,
     arena: &[u8],
-) -> Result<Vec<(UiCollectionFieldId, UiBindingValue)>, UiCommandError> {
+) -> Result<Vec<(UiCollectionFieldId, UIBindingValue)>, UiCommandError> {
     let fields = arena_slice(arena, fields).ok_or(UiCommandError::WrongValueKind)?;
     let mut decoded = Vec::with_capacity(fields.len());
     for field in fields {

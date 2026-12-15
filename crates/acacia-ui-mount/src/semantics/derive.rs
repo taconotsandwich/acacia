@@ -12,18 +12,18 @@ use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_style::{Display, Visibility};
 
 use super::{
-    DESCRIPTION_ATTRIBUTE, LABEL_ATTRIBUTE, ROLE_ATTRIBUTE, UiSemanticActions, UiSemanticNode, UiSemanticRole,
-    UiSemanticState, UiSemanticTree, UiSemanticValue, VALUE_ATTRIBUTE,
+    DESCRIPTION_ATTRIBUTE, LABEL_ATTRIBUTE, ROLE_ATTRIBUTE, UISemanticActions, UISemanticNode, UISemanticRole,
+    UISemanticState, UISemanticTree, UISemanticValue, VALUE_ATTRIBUTE,
 };
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 use crate::systems::controls::{
     ControlKind, control_kind, control_range, control_value, is_within_disabled_control, progress,
 };
 use crate::systems::inert::written_inert;
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// What this mount means, derived from its nodes and the state on them.
-    pub fn derive_semantics(&self) -> UiSemanticTree {
+    pub fn derive_semantics(&self) -> UISemanticTree {
         let mut nodes = Vec::new();
         let view = self.view();
         // HTML makes everything outside a modal dialog inert, and inert nodes
@@ -45,7 +45,7 @@ impl MountedUiInstance {
             .focused_node
             .map(|node| self.identify(node))
             .filter(|id| nodes.iter().any(|node| node.id == *id));
-        UiSemanticTree { root, focus, nodes }
+        UISemanticTree { root, focus, nodes }
     }
 }
 
@@ -55,7 +55,7 @@ impl MountedUiInstance {
 /// element hidden by `visibility` contributes nothing itself but keeps that
 /// ancestor for its children, so a descendant that resolves back to visible
 /// reappears in the tree exactly where a reader would expect it.
-fn visit(instance: &MountedUiInstance, index: u32, parent: Option<usize>, out: &mut Vec<UiSemanticNode>) {
+fn visit(instance: &MountedUIInstance, index: u32, parent: Option<usize>, out: &mut Vec<UISemanticNode>) {
     let view = instance.view();
     if !view.node(index).is_element() {
         return;
@@ -87,17 +87,17 @@ fn visit(instance: &MountedUiInstance, index: u32, parent: Option<usize>, out: &
 }
 
 /// One included element.
-fn node_for(instance: &MountedUiInstance, index: u32, parent: Option<UiElementId>) -> UiSemanticNode {
+fn node_for(instance: &MountedUIInstance, index: u32, parent: Option<UiElementId>) -> UISemanticNode {
     let view = instance.view();
     let role = role_of(instance, index);
     let state = state_of(instance, index, role);
     let item_depth = view.live_node(index).and_then(|live| live.state().item_depth);
-    let level = if role == UiSemanticRole::Heading {
+    let level = if role == UISemanticRole::Heading {
         heading_level(view.node(index).tag.as_str()).or_else(|| item_depth.map(|depth| depth + 1))
     } else {
         item_depth.map(|depth| depth + 1)
     };
-    UiSemanticNode {
+    UISemanticNode {
         table: super::table::info(instance, index),
         level,
         id: instance.identify(index),
@@ -113,7 +113,7 @@ fn node_for(instance: &MountedUiInstance, index: u32, parent: Option<UiElementId
             .unwrap_or_default(),
         parent,
         children: Vec::new(),
-        active_descendant: if role == UiSemanticRole::ComboBox {
+        active_descendant: if role == UISemanticRole::ComboBox {
             crate::systems::controls::select::options(view, index)
                 .into_iter()
                 .find(|&option| crate::systems::controls::select::is_active(view, option))
@@ -131,7 +131,7 @@ fn node_for(instance: &MountedUiInstance, index: u32, parent: Option<UiElementId
                 actions.focus = true;
                 actions.invoke = true;
             }
-            if role == UiSemanticRole::ColumnHeader && !state.disabled {
+            if role == UISemanticRole::ColumnHeader && !state.disabled {
                 let sortable = instance
                     .table_column(index)
                     .is_some_and(|(table, column)| instance.tables[table].columns[column].sortable);
@@ -158,25 +158,25 @@ fn authored(view: MountedDom<'_>, index: u32, name: &str) -> Option<String> {
 }
 
 /// The role an author named, or the one the element derives from what it is.
-fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
+fn role_of(instance: &MountedUIInstance, index: u32) -> UISemanticRole {
     let view = instance.view();
     if let Some(named) = view
         .value(index, ROLE_ATTRIBUTE)
-        .and_then(UiSemanticRole::from_authored)
+        .and_then(UISemanticRole::from_authored)
     {
         return named;
     }
     if index == instance.root() {
-        return UiSemanticRole::Document;
+        return UISemanticRole::Document;
     }
     if view
         .live_node(index)
         .is_some_and(|live| live.state().item_depth.is_some())
     {
-        return UiSemanticRole::TreeItem;
+        return UISemanticRole::TreeItem;
     }
     if view.node(index).tag == "acacia-list-view" {
-        return UiSemanticRole::ListBox;
+        return UISemanticRole::ListBox;
     }
     if view
         .live_node(index)
@@ -185,43 +185,43 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
             .parent(index)
             .is_some_and(|parent| view.node(parent).tag == "acacia-list-view")
     {
-        return UiSemanticRole::Option;
+        return UISemanticRole::Option;
     }
     if view.node(index).tag == "acacia-tree-view" {
-        return UiSemanticRole::Tree;
+        return UISemanticRole::Tree;
     }
     if let Some(role) = super::table::role(instance, index) {
         return role;
     }
     match control_kind(view, index) {
-        Some(ControlKind::Button | ControlKind::Color | ControlKind::File) => return UiSemanticRole::Button,
-        Some(ControlKind::Toggle) => return UiSemanticRole::CheckBox,
-        Some(ControlKind::Radio) => return UiSemanticRole::Radio,
-        Some(ControlKind::Slider) => return UiSemanticRole::Slider,
-        Some(ControlKind::TextInput | ControlKind::DateTime) => return UiSemanticRole::TextInput,
-        Some(ControlKind::Select) => return UiSemanticRole::ComboBox,
-        Some(ControlKind::Option) => return UiSemanticRole::Option,
-        Some(ControlKind::Tab) => return UiSemanticRole::Tab,
-        Some(ControlKind::Disclosure) => return UiSemanticRole::Disclosure,
-        Some(ControlKind::SplitView) => return UiSemanticRole::Splitter,
+        Some(ControlKind::Button | ControlKind::Color | ControlKind::File) => return UISemanticRole::Button,
+        Some(ControlKind::Toggle) => return UISemanticRole::CheckBox,
+        Some(ControlKind::Radio) => return UISemanticRole::Radio,
+        Some(ControlKind::Slider) => return UISemanticRole::Slider,
+        Some(ControlKind::TextInput | ControlKind::DateTime) => return UISemanticRole::TextInput,
+        Some(ControlKind::Select) => return UISemanticRole::ComboBox,
+        Some(ControlKind::Option) => return UISemanticRole::Option,
+        Some(ControlKind::Tab) => return UISemanticRole::Tab,
+        Some(ControlKind::Disclosure) => return UISemanticRole::Disclosure,
+        Some(ControlKind::SplitView) => return UISemanticRole::Splitter,
         None => {}
     }
     // A progress bar is not a control kind -- nothing presses one -- but it is
     // still what it is to a reader.
     if crate::systems::controls::select::popup_owner(view, index).is_some() {
-        return UiSemanticRole::ListBox;
+        return UISemanticRole::ListBox;
     }
     if view.node(index).tag == "acacia-tabs" {
-        return UiSemanticRole::TabList;
+        return UISemanticRole::TabList;
     }
     if crate::systems::controls::panels::tabs_owner(view, index).is_some() {
-        return UiSemanticRole::TabPanel;
+        return UISemanticRole::TabPanel;
     }
     if progress::is_progress(view, index) {
-        return UiSemanticRole::Progress;
+        return UISemanticRole::Progress;
     }
     if view.node(index).tag == "img" {
-        return UiSemanticRole::Image;
+        return UISemanticRole::Image;
     }
     if let Some(role) = html_semantic_role(view, index) {
         return role;
@@ -233,23 +233,23 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
             .direct_text_content(index)
             .is_some_and(|text| !text.trim().is_empty());
     if carries_text {
-        UiSemanticRole::Label
+        UISemanticRole::Label
     } else {
-        UiSemanticRole::Group
+        UISemanticRole::Group
     }
 }
 
-fn html_semantic_role(view: MountedDom<'_>, index: u32) -> Option<UiSemanticRole> {
+fn html_semantic_role(view: MountedDom<'_>, index: u32) -> Option<UISemanticRole> {
     match view.node(index).tag.as_str() {
-        "dialog" => Some(UiSemanticRole::Dialog),
-        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => Some(UiSemanticRole::Heading),
-        "a" if view.value(index, "href").is_some() => Some(UiSemanticRole::Link),
-        "nav" => Some(UiSemanticRole::Navigation),
-        "main" => Some(UiSemanticRole::Main),
-        "header" => Some(UiSemanticRole::Banner),
-        "footer" => Some(UiSemanticRole::ContentInfo),
-        "aside" => Some(UiSemanticRole::Complementary),
-        "section" => Some(UiSemanticRole::Region),
+        "dialog" => Some(UISemanticRole::Dialog),
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => Some(UISemanticRole::Heading),
+        "a" if view.value(index, "href").is_some() => Some(UISemanticRole::Link),
+        "nav" => Some(UISemanticRole::Navigation),
+        "main" => Some(UISemanticRole::Main),
+        "header" => Some(UISemanticRole::Banner),
+        "footer" => Some(UISemanticRole::ContentInfo),
+        "aside" => Some(UISemanticRole::Complementary),
+        "section" => Some(UISemanticRole::Region),
         _ => None,
     }
 }
@@ -288,7 +288,7 @@ fn aria_bool(view: MountedDom<'_>, index: u32, name: &str) -> Option<bool> {
 /// table to its first `<caption>`'s text (HTML-AAM), and roles that support
 /// naming from content gather subtree text (never exposing a
 /// text input's or password's typed value as its name).
-fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<String> {
+fn name_of(view: MountedDom<'_>, index: u32, role: UISemanticRole) -> Option<String> {
     if let Some(label) = authored(view, index, LABEL_ATTRIBUTE) {
         return Some(label);
     }
@@ -307,10 +307,10 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     if crate::systems::controls::field_variant::is_password(view, index) {
         return None;
     }
-    if role == UiSemanticRole::Image {
+    if role == UISemanticRole::Image {
         return authored(view, index, "alt");
     }
-    if role == UiSemanticRole::Table
+    if role == UISemanticRole::Table
         && let Some(&caption) = view
             .children(index)
             .iter()
@@ -323,7 +323,7 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     {
         return Some(label);
     }
-    if role == UiSemanticRole::TextInput {
+    if role == UISemanticRole::TextInput {
         return None;
     }
     if let Some(label) = crate::systems::controls::input_button_label(view, index) {
@@ -416,46 +416,46 @@ fn collapse_whitespace(text: &str) -> String {
 }
 
 /// The value the element holds.
-fn value_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> UiSemanticValue {
+fn value_of(instance: &MountedUIInstance, index: u32, role: UISemanticRole) -> UISemanticValue {
     let view = instance.view();
     if crate::systems::controls::field_variant::is_numeric(view, index) {
         return number(view, index);
     }
     if crate::systems::controls::field_variant::is_password(view, index) {
-        return UiSemanticValue::Text(acacia_ui_text::mask_text(
+        return UISemanticValue::Text(acacia_ui_text::mask_text(
             &view.direct_text_content(index).unwrap_or_default(),
         ));
     }
     if let Some(authored) = authored(view, index, VALUE_ATTRIBUTE) {
-        return UiSemanticValue::Text(authored);
+        return UISemanticValue::Text(authored);
     }
     match role {
-        UiSemanticRole::CheckBox | UiSemanticRole::Radio => UiSemanticValue::Toggle(view.is_checked(index)),
-        UiSemanticRole::Slider => number(view, index),
-        UiSemanticRole::ComboBox => UiSemanticValue::Text(crate::systems::controls::select::display(view, index)),
-        UiSemanticRole::Splitter => {
+        UISemanticRole::CheckBox | UISemanticRole::Radio => UISemanticValue::Toggle(view.is_checked(index)),
+        UISemanticRole::Slider => number(view, index),
+        UISemanticRole::ComboBox => UISemanticValue::Text(crate::systems::controls::select::display(view, index)),
+        UISemanticRole::Splitter => {
             let (min, max) = crate::systems::controls::split::range(instance, index);
-            UiSemanticValue::Number {
+            UISemanticValue::Number {
                 value: control_value(view, index),
                 min,
                 max,
             }
         }
-        UiSemanticRole::TextInput => UiSemanticValue::Text(view.direct_text_content(index).unwrap_or_default()),
+        UISemanticRole::TextInput => UISemanticValue::Text(view.direct_text_content(index).unwrap_or_default()),
         // Work that cannot say how far along it is holds no number to report.
         // The state says so; a number nobody believes would not.
-        UiSemanticRole::Progress => match progress::display(view, index) {
+        UISemanticRole::Progress => match progress::display(view, index) {
             Some(ProgressDisplay::Determinate(_)) => number(view, index),
-            _ => UiSemanticValue::None,
+            _ => UISemanticValue::None,
         },
-        _ => UiSemanticValue::None,
+        _ => UISemanticValue::None,
     }
 }
 
 /// The number an element holds, and the range it moves in.
-fn number(view: MountedDom<'_>, index: u32) -> UiSemanticValue {
+fn number(view: MountedDom<'_>, index: u32) -> UISemanticValue {
     let (min, max) = control_range(view, index);
-    UiSemanticValue::Number {
+    UISemanticValue::Number {
         value: control_value(view, index),
         min,
         max,
@@ -463,9 +463,9 @@ fn number(view: MountedDom<'_>, index: u32) -> UiSemanticValue {
 }
 
 /// What is true of the element right now.
-fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> UiSemanticState {
+fn state_of(instance: &MountedUIInstance, index: u32, role: UISemanticRole) -> UISemanticState {
     let view = instance.view();
-    let two_state = matches!(role, UiSemanticRole::CheckBox | UiSemanticRole::Radio);
+    let two_state = matches!(role, UISemanticRole::CheckBox | UISemanticRole::Radio);
     let aria_checked = view.value(index, "aria-checked").map(str::trim);
     let checked = match aria_checked {
         Some(value) if value.eq_ignore_ascii_case("true") => true,
@@ -475,16 +475,16 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
     let indeterminate = match aria_checked {
         Some(value) if value.eq_ignore_ascii_case("mixed") => true,
         Some(value) if value.eq_ignore_ascii_case("true") || value.eq_ignore_ascii_case("false") => false,
-        _ => (two_state || role == UiSemanticRole::Progress) && view.is_indeterminate(index),
+        _ => (two_state || role == UISemanticRole::Progress) && view.is_indeterminate(index),
     };
-    UiSemanticState {
+    UISemanticState {
         disabled: is_within_disabled_control(view, index)
             || view.is_disabled(index)
             || aria_bool(view, index, "aria-disabled") == Some(true),
         read_only: control_kind(view, index) == Some(ControlKind::TextInput)
             && crate::systems::controls::text_field_policy(instance, index).read_only,
         selected: aria_bool(view, index, "aria-selected").unwrap_or_else(|| view.is_selected(index)),
-        orientation: matches!(role, UiSemanticRole::Splitter | UiSemanticRole::TabList).then(|| {
+        orientation: matches!(role, UISemanticRole::Splitter | UISemanticRole::TabList).then(|| {
             if view.value(index, "aria-orientation") == Some("vertical") {
                 acacia_window::WindowAccessibilityOrientation::Vertical
             } else {
@@ -499,12 +499,12 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
                     .map(|owner| crate::systems::controls::panels::expanded(view, owner))
             })
             .or_else(|| {
-                (role == UiSemanticRole::ComboBox).then(|| {
+                (role == UISemanticRole::ComboBox).then(|| {
                     crate::systems::controls::select::popup(view, index).is_some_and(|popup| view.is_open_popup(popup))
                 })
             })
             .or_else(|| {
-                (role == UiSemanticRole::Splitter).then(|| crate::systems::controls::split::expanded(view, index))
+                (role == UISemanticRole::Splitter).then(|| crate::systems::controls::split::expanded(view, index))
             }),
         focused: instance.focused_node == Some(index),
         checked,
@@ -517,46 +517,46 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
 /// A disabled control offers nothing, and focus is offered only where the
 /// ordinary focus path already seats it, so no action here is a promise the
 /// pointer and keyboard paths cannot keep.
-fn actions_of(role: UiSemanticRole, state: UiSemanticState) -> UiSemanticActions {
+fn actions_of(role: UISemanticRole, state: UISemanticState) -> UISemanticActions {
     if state.disabled {
-        return UiSemanticActions::default();
+        return UISemanticActions::default();
     }
     match role {
-        UiSemanticRole::Button
-        | UiSemanticRole::CheckBox
-        | UiSemanticRole::Radio
-        | UiSemanticRole::Option
-        | UiSemanticRole::Tab
-        | UiSemanticRole::Disclosure => UiSemanticActions {
+        UISemanticRole::Button
+        | UISemanticRole::CheckBox
+        | UISemanticRole::Radio
+        | UISemanticRole::Option
+        | UISemanticRole::Tab
+        | UISemanticRole::Disclosure => UISemanticActions {
             invoke: true,
-            ..UiSemanticActions::default()
+            ..UISemanticActions::default()
         },
-        UiSemanticRole::ComboBox => UiSemanticActions {
+        UISemanticRole::ComboBox => UISemanticActions {
             focus: true,
             invoke: true,
-            ..UiSemanticActions::default()
+            ..UISemanticActions::default()
         },
-        UiSemanticRole::Splitter => UiSemanticActions {
+        UISemanticRole::Splitter => UISemanticActions {
             focus: true,
             set_value: true,
             invoke: true,
-            ..UiSemanticActions::default()
+            ..UISemanticActions::default()
         },
-        UiSemanticRole::TreeItem => UiSemanticActions {
+        UISemanticRole::TreeItem => UISemanticActions {
             focus: true,
             invoke: state.expanded.is_some(),
-            ..UiSemanticActions::default()
+            ..UISemanticActions::default()
         },
-        UiSemanticRole::Slider => UiSemanticActions {
+        UISemanticRole::Slider => UISemanticActions {
             focus: true,
             set_value: true,
-            ..UiSemanticActions::default()
+            ..UISemanticActions::default()
         },
-        UiSemanticRole::TextInput => UiSemanticActions {
+        UISemanticRole::TextInput => UISemanticActions {
             focus: true,
             set_text: true,
-            ..UiSemanticActions::default()
+            ..UISemanticActions::default()
         },
-        _ => UiSemanticActions::default(),
+        _ => UISemanticActions::default(),
     }
 }

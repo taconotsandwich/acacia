@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
-use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
@@ -51,7 +51,7 @@ pub trait WorldView {
     fn apply_runtime_snapshot(
         &mut self,
         live: &[NodeData],
-        ui_snapshots: &[PlayUiCanvasSnapshot],
+        ui_snapshots: &[PlayUICanvasSnapshot],
     ) -> Result<(), WorldViewError>;
     fn capture_frame(
         &mut self,

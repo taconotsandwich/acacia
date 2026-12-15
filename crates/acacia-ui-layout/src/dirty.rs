@@ -1,4 +1,4 @@
-use acacia_ui_style::UiDamage;
+use acacia_ui_style::UIDamage;
 bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub struct DirtyFlags: u8 {
@@ -11,18 +11,18 @@ bitflags::bitflags! {
     }
 }
 
-impl From<UiDamage> for DirtyFlags {
+impl From<UIDamage> for DirtyFlags {
     /// What a style change costs, as the flags the frame loop drains.
     ///
     /// Compositing is not a dirty flag: a composited change is handed to the
     /// compositor by the transition runtime, and a change outside a transition
     /// costs the repaint the damage already states.
-    fn from(damage: UiDamage) -> Self {
+    fn from(damage: UIDamage) -> Self {
         let mut flags = Self::empty();
-        if damage.contains(UiDamage::LAYOUT) {
+        if damage.contains(UIDamage::LAYOUT) {
             flags |= Self::LAYOUT_DIRTY;
         }
-        if damage.contains(UiDamage::PAINT) {
+        if damage.contains(UIDamage::PAINT) {
             flags |= Self::PAINT_DIRTY;
         }
         flags

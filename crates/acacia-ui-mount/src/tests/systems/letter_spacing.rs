@@ -65,7 +65,7 @@ fn the_measure_key_records_the_tracking() {
         "<div id=\"a\">ab</div><div id=\"b\">ab</div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let mut keys = Vec::new();
@@ -102,7 +102,7 @@ fn an_inline_span_tracks_on_its_own() {
         "<div id=\"mixed\">mm<span id=\"tracked\">mm</span></div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let mixed = node_index(&world, entity, "#mixed");

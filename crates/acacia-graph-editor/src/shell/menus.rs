@@ -5,7 +5,7 @@ use crate::snapshot::GraphSnapshot;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::geometry;
@@ -417,7 +417,7 @@ impl Menus {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
         bounds: [f32; 4],
     ) {
         if (self.current == Some("graph-create-popup") && !self.view.create_open)
@@ -441,7 +441,7 @@ impl Menus {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(&row.kind)
+                    UICollectionRow::new(&row.kind)
                         .text("label", &row.label)
                         .text("category", &row.category)
                         .text(
@@ -464,7 +464,7 @@ impl Menus {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(&row.value)
+                    UICollectionRow::new(&row.value)
                         .text("label", &row.label)
                         .text(
                             "class",

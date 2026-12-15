@@ -28,7 +28,7 @@ fn wheel(
     travel: [f32; 2],
 ) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
     turn(
-        world.resource_mut::<UiDocumentStore>(),
+        world.resource_mut::<UIDocumentStore>(),
         &[Reach {
             canvas: entity,
             node,
@@ -76,7 +76,7 @@ fn a_wheel_glide_ends_and_settles_at_its_exact_duration() {
     );
     let viewport = node_index(&world, entity, "#viewport");
     crate::systems::scroll::wheel::turn(
-        world.resource_mut::<UiDocumentStore>(),
+        world.resource_mut::<UIDocumentStore>(),
         &[Reach {
             canvas: entity,
             node: viewport,
@@ -90,7 +90,7 @@ fn a_wheel_glide_ends_and_settles_at_its_exact_duration() {
         [-30.0, 0.0],
         0.0,
     );
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).unwrap();
     assert!(crate::systems::scroll::wheel::moving(state, 0.09));
     let first = crate::systems::scroll::wheel::tick(state, 0.09);

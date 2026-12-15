@@ -2,19 +2,19 @@
 //! `acacia-on-stop` compile to.
 
 use acacia_ui_api::{UiEventId, UiEventPhase, UiEventSet};
-use acacia_ui_core::compiled::{CompiledElement, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledElement, CompiledUIDocument};
 
 use super::{body_children, compile, document, kinds};
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 
 /// The first element under the body.
-fn first(document: &CompiledUiDocument) -> &CompiledElement {
+fn first(document: &CompiledUIDocument) -> &CompiledElement {
     document
         .element(body_children(document)[0])
         .expect("the body's first child is an element")
 }
 
-fn attribute_names(document: &CompiledUiDocument) -> Vec<&str> {
+fn attribute_names(document: &CompiledUIDocument) -> Vec<&str> {
     first(document)
         .attributes
         .iter()
@@ -30,10 +30,10 @@ fn an_attribute_no_selected_package_declares_is_refused() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "aria-bogus".into()
             },
-            UiCompileErrorKind::UnknownAttribute { name: "titel".into() },
+            UICompileErrorKind::UnknownAttribute { name: "titel".into() },
         ]
     );
     assert_eq!(errors.errors()[0].kind.rejected_value(), Some("aria-bogus"));
@@ -94,7 +94,7 @@ fn a_misspelled_engine_attribute_is_refused() {
     let refused: Vec<_> = kinds(&errors)
         .into_iter()
         .map(|kind| match kind {
-            UiCompileErrorKind::UnknownAttribute { name } => name,
+            UICompileErrorKind::UnknownAttribute { name } => name,
             other => panic!("unexpected {other:?}"),
         })
         .collect();
@@ -185,11 +185,11 @@ fn capture_attributes_reject_unknown_and_empty_event_lists() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on-capture".into(),
                 value: "no-event".into(),
             },
-            UiCompileErrorKind::EmptyEventList {
+            UICompileErrorKind::EmptyEventList {
                 attribute: "acacia-on-stop-capture".into(),
             },
         ]
@@ -218,15 +218,15 @@ fn a_name_no_published_event_spells_is_refused() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on".into(),
                 value: "drag-over".into()
             },
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on".into(),
                 value: "load".into()
             },
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on-stop".into(),
                 value: "Click".into()
             },
@@ -247,7 +247,7 @@ fn event_lists_split_on_ascii_whitespace_only() {
         .expect_err("U+00A0 belongs to the name, as in any set of space-separated tokens");
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownEvent {
+        [UICompileErrorKind::UnknownEvent {
             attribute: "acacia-on".into(),
             value: "change\u{a0}scroll".into()
         }]
@@ -260,7 +260,7 @@ fn an_empty_event_list_is_refused() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::EmptyEventList {
+        [UICompileErrorKind::EmptyEventList {
             attribute: "acacia-on-stop".into()
         }]
     );
@@ -301,13 +301,13 @@ fn audio_cue_attributes_are_refused() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "audio-cue-click".into()
             },
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "-acacia-audio-cue-click".into()
             },
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "audio-cue-volume".into()
             },
         ]
@@ -354,7 +354,7 @@ fn an_engine_attribute_the_web_names_otherwise_is_refused() {
             .expect_err("the engine reads no attribute by this name");
         assert_eq!(
             kinds(&errors),
-            [UiCompileErrorKind::UnknownAttribute { name: name.into() }],
+            [UICompileErrorKind::UnknownAttribute { name: name.into() }],
             "{name}"
         );
     }

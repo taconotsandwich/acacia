@@ -1,7 +1,7 @@
 #[test]
 fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_restores_focus() {
     use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputWindowFrame};
-    use acacia_ui_mount::screen_flow::{UiScreenDescriptor, UiScreenStack};
+    use acacia_ui_mount::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
     let base_doc = r#"<html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; display: flex; flex-direction: column; }
@@ -27,7 +27,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     }
     let overlay = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(overlay, build_test_state(&overlay_doc, None));
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
@@ -37,7 +37,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     let base_b = node_index(&world, base, "#base-b");
     let base_b_elem = self::canvas(&world, base).identify(base_b);
     acacia_ui_mount::try_presentation_focus(
-        world.resource_mut::<UiDocumentStore>().get_mut(base).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
         None,
         base,
         base_b_elem,
@@ -45,11 +45,11 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     .unwrap();
     assert_eq!(focused(&world, base), Some(base_b));
 
-    let mut desc = UiScreenDescriptor::new(overlay);
+    let mut desc = UIScreenDescriptor::new(overlay);
     desc.modal = true;
     desc.cancel_pops = true;
     desc.name = Some("confirm-dialog".to_owned());
-    UiScreenStack::push_screen(&mut world, desc);
+    UIScreenStack::push_screen(&mut world, desc);
 
     let top_ok = node_index(&world, overlay, "#top-ok");
     assert_eq!(focused(&world, base), None);
@@ -87,14 +87,14 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
             ..Default::default()
         },
     );
-    assert_eq!(world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
+    assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
     assert_eq!(focused(&world, base), Some(base_b), "popped screen must restore underlying focus");
     assert_eq!(focused(&world, overlay), None);
 
     // Push non-cancel-poppable screen: UI/Cancel keeps screen open.
-    let mut locked = UiScreenDescriptor::new(overlay);
+    let mut locked = UIScreenDescriptor::new(overlay);
     locked.cancel_pops = false;
-    UiScreenStack::push_screen(&mut world, locked);
+    UIScreenStack::push_screen(&mut world, locked);
     send_step(
         &mut world,
         UiInputKeyStep {
@@ -102,13 +102,13 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
             ..Default::default()
         },
     );
-    assert_eq!(world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
+    assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
 }
 
 #[test]
 fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
     use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputWindowFrame};
-    use acacia_ui_mount::screen_flow::{UiScreenDescriptor, UiScreenStack};
+    use acacia_ui_mount::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
     let base_doc = r#"<html><head><style>
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
@@ -126,16 +126,16 @@ fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
     }
     let overlay = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(overlay, build_test_state(&overlay_doc, None));
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    let mut desc = UiScreenDescriptor::new(overlay);
+    let mut desc = UIScreenDescriptor::new(overlay);
     desc.modal = true;
     desc.cancel_pops = true;
-    UiScreenStack::push_screen(&mut world, desc);
+    UIScreenStack::push_screen(&mut world, desc);
 
     let search = node_index(&world, overlay, "#search");
     assert_eq!(focused(&world, overlay), Some(search));
@@ -162,14 +162,14 @@ fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
     send_cancel(&mut world);
     assert_eq!(field_text(&world, overlay, search), "");
     assert_eq!(
-        world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID),
+        world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID),
         1,
         "clearing a non-empty search field consumes Escape"
     );
 
     send_cancel(&mut world);
     assert_eq!(
-        world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID),
+        world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID),
         0,
         "an already empty search field lets Escape pop the screen"
     );

@@ -1,17 +1,17 @@
-use super::{UiDocumentStore, input_canvas, tap_key, ui_layout_system, ui_style_resolution_system};
-use acacia_ui_mount::UiActionQueueExt;
+use super::{UIDocumentStore, input_canvas, tap_key, ui_layout_system, ui_style_resolution_system};
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::test_support::systems::tree::{MARKUP, fill, key};
 
 #[test]
 fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
     let (mut world, entity) = input_canvas(MARKUP, 300, 300);
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     super::click_at(&mut world, [60.0, 10.0]);
     tap_key(&mut world, &[], "Enter");
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let tree = state.element_handle("tree").unwrap();
         assert_eq!(
@@ -27,7 +27,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
     for (press, release) in [([8.0, 10.0], [60.0, 10.0]), ([60.0, 10.0], [8.0, 10.0])] {
         super::pointer_frame(&mut world, press, &["LeftButton"]);
         super::pointer_frame(&mut world, release, &[]);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let tree = state.element_handle("tree").unwrap();
         assert_eq!(
@@ -42,7 +42,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
     for button in ["RightButton", "MiddleButton"] {
         super::pointer_frame(&mut world, [8.0, 10.0], &[button]);
         super::pointer_frame(&mut world, [8.0, 10.0], &[]);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_tree_expanded(state, state.element_handle("tree").unwrap(), &key(1)),
@@ -55,7 +55,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         super::click_at(&mut world, [8.0, 10.0]);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_tree_expanded(state, state.element_handle("tree").unwrap(), &key(1)),
@@ -94,7 +94,7 @@ fn tree_touch_disclosure_uses_the_transformed_gutter() {
         "width: 200px; height: 100px; transform: translate(40px, 20px) scale(2); transform-origin: 0 0;",
     );
     let (mut world, entity) = input_canvas(&markup, 500, 500);
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     for point in [[56.0, 40.0], [160.0, 40.0]] {
@@ -104,14 +104,14 @@ fn tree_touch_disclosure_uses_the_transformed_gutter() {
         }
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_tree_expanded(state, state.element_handle("tree").unwrap(), &key(1)),
             Ok(true)
         );
     }
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(
         acacia_ui_mount::presentation_selected_keys(state, state.element_handle("tree").unwrap()),

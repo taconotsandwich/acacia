@@ -1,8 +1,8 @@
 use acacia_ui_api::UiCollectionFieldId;
-use acacia_ui_core::compiled::CompiledUiDocument;
+use acacia_ui_core::compiled::CompiledUIDocument;
 
 #[derive(Clone, Debug)]
-pub struct UiTableColumn {
+pub struct UITableColumn {
     pub header: u32,
     pub cell: u32,
     pub field: UiCollectionFieldId,
@@ -10,13 +10,13 @@ pub struct UiTableColumn {
 }
 
 #[derive(Clone, Debug)]
-pub struct UiTable {
+pub struct UITable {
     pub view: u32,
     pub header: u32,
-    pub columns: Vec<UiTableColumn>,
+    pub columns: Vec<UITableColumn>,
 }
 
-pub fn tables(compiled: &CompiledUiDocument, mounted: &[Option<u32>]) -> Vec<UiTable> {
+pub fn tables(compiled: &CompiledUIDocument, mounted: &[Option<u32>]) -> Vec<UITable> {
     compiled
         .tables()
         .iter()
@@ -29,13 +29,13 @@ pub fn tables(compiled: &CompiledUiDocument, mounted: &[Option<u32>]) -> Vec<UiT
             let root = compiled.item_templates()[view.template as usize].root;
             let mut cells = vec![None; compiled.nodes().len()];
             super::push_compiled_node(compiled, root, None, &mut Vec::new(), &mut cells);
-            UiTable {
+            UITable {
                 view: mounted[table.view.value() as usize].expect("mounted table"),
                 header: mounted[table.header.value() as usize].expect("mounted header"),
                 columns: table
                     .columns
                     .iter()
-                    .map(|column| UiTableColumn {
+                    .map(|column| UITableColumn {
                         header: mounted[column.header.value() as usize].expect("mounted column"),
                         cell: cells[column.cell.value() as usize].expect("template cell"),
                         field: column.field,

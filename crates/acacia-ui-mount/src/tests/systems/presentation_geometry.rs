@@ -41,7 +41,7 @@ input { width: 20px; height: 20px; }
     assert!(element_rect(&world, entity, "first").is_ok());
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         let first = state.element_handle("first").expect("authored id");
         assert_eq!(crate::set_presentation_visible(state, first, false), Ok(true));
@@ -56,7 +56,7 @@ input { width: 20px; height: 20px; }
         "an element the runtime gate hid draws nothing, so its box is empty"
     );
 
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("the canvas is mounted");
     let first = state.element_handle("first").expect("authored id");
     let second = state.element_handle("second").expect("authored id");
@@ -82,7 +82,7 @@ fn a_hit_test_names_the_element_and_measures_from_its_own_box() {
     let (world, entity) = input_canvas_scaled(GEOMETRY_DOC, 400, 400, 2.0);
     let far = node_index(&world, entity, "#far");
     let state = canvas(&world, entity);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let hit_test = |point| {
         crate::presentation_hit_test_window(&world, &store, PRIMARY_WINDOW_ID, point)
             .expect("the window holds a canvas")

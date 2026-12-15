@@ -1,4 +1,4 @@
-use acacia_ui_paint::{UiColorMatrix, UiEffect};
+use acacia_ui_paint::{UIColorMatrix, UIEffect};
 
 use super::*;
 
@@ -19,7 +19,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         "the highest z-index sibling should receive the hit"
     );
 
-    let rects = &world.resource::<UiDrawList>().rect_instances;
+    let rects = &world.resource::<UIDrawList>().rect_instances;
     let top = rects.last().expect("overlapping elements should paint rects");
     assert!(
         top.color[0] > 0.9 && top.color[2] < 0.1,
@@ -62,7 +62,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     ui_paint_system(&mut world);
 
     let colors: Vec<[u8; 3]> = world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .rect_instances
         .iter()
         .map(|r| {
@@ -196,14 +196,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let (mut world, _entity) = input_canvas(doc, 200, 100);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert_eq!(
         list.layers.len(),
         2,
         "root + single group-opacity layer for #group only"
     );
     let (_, chain) = list.layers.chains().next().expect("one layer chain");
-    assert_eq!(chain, [UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]);
+    assert_eq!(chain, [UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5))]);
     // Inside #group's isolated surface, both rects paint opaque (alpha = 1.0) so overlapping
     // #child replaces #group cleanly before compositing the whole group at 0.5 alpha.
     assert_eq!(list.rect_instances[0].color[3], 1.0);
@@ -225,7 +225,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let (mut world, _entity) = input_canvas(doc, 100, 100);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     // Expect root + isolator backdrop-root layer + #reader's backdrop layer.
     assert!(
         list.layers.len() >= 3,
@@ -248,11 +248,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 120, 120);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(
         list.layers
             .chains()
-            .any(|(_, chain)| chain.contains(&UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)))),
+            .any(|(_, chain)| chain.contains(&UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5)))),
         "the box is faded through a group layer"
     );
 }
@@ -276,17 +276,17 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     ui_paint_system(&mut world);
     assert!(
         world
-            .resource::<UiDrawList>()
+            .resource::<UIDrawList>()
             .layers
             .chains()
-            .any(|(_, chain)| chain.contains(&UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)))),
+            .any(|(_, chain)| chain.contains(&UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5)))),
         "the glyphs and their rule are faded through a group layer"
     );
 
     let (mut world, _entity) = input_canvas(&doc("none"), 120, 120);
     ui_paint_system(&mut world);
     assert!(
-        world.resource::<UiDrawList>().layers.is_empty(),
+        world.resource::<UIDrawList>().layers.is_empty(),
         "plain text pays for no surface"
     );
 }

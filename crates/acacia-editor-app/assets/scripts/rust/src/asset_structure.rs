@@ -5,7 +5,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 use crate::presentation;
 
@@ -86,7 +86,7 @@ pub fn publish(
     document: UiDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     press: Option<(&str, Option<TreeDropTarget>)>,
-    collections: &mut UiCollectionRows,
+    collections: &mut UICollectionRows,
 ) {
     let (panel, shown) = rows(snapshot);
     let rename = acacia_editor::presentation::rename::RenameSession::asset_element(snapshot, &panel.asset_id);
@@ -113,7 +113,7 @@ pub fn publish(
             } else {
                 ""
             };
-            UiCollectionRow::new(key)
+            UICollectionRow::new(key)
                 .text("name", &row.name)
                 .text("fill", fill)
                 .number("depth", f64::from(row.depth.clamp(0, DEPTHS)))

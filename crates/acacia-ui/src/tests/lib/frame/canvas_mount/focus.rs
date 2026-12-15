@@ -31,7 +31,7 @@ fn tab_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
     let panel = element(&world, host, "panel");
     let child = world.spawn();
     world.add_component(child, overlay(loaded(TAB_CHILD), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element: panel });
+    world.add_component(child, UICanvasMount { host, element: panel });
     settle(&mut world);
     (world, host, child)
 }

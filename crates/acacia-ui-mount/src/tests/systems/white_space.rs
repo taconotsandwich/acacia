@@ -95,7 +95,7 @@ fn the_measure_key_records_the_mode() {
         "<div id=\"a\">a  b</div><div id=\"b\">a  b</div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let mut keys = Vec::new();
@@ -285,7 +285,7 @@ fn css_white_space_preserves_whitespace_only_runs_around_block_children() {
         );
         let (world, entity) = input_canvas(&html, 200, 100);
         let node = node_index(&world, entity, "#block");
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let rect = store.get(entity).unwrap().layout_rect(node).unwrap();
         if preserves_break {
             assert!(rect.y >= 20.0, "{mode} preserves the preceding blank line");

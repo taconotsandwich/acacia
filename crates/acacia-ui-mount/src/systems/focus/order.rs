@@ -32,7 +32,7 @@ use acacia_core::Rect;
 use acacia_ui_api::UiFocusDirection;
 use acacia_ui_style::NavTarget;
 
-use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
 use crate::systems::controls::{self, ControlKind, control_kind};
 
 use super::{active_trap, contains, focus_target, is_focusable, tab_index};
@@ -62,7 +62,7 @@ pub fn is_sequential(step: UiFocusDirection) -> bool {
 ///
 /// Tab from the keys walks the window's order instead, which is this canvas's
 /// own wherever no canvas is mounted in it or around it.
-pub fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u32> {
+pub fn focus_step(state: &MountedUIInstance, step: UiFocusDirection) -> Option<u32> {
     let view = state.view();
     let scope = active_trap(view).unwrap_or(view.root());
     let from = state.focused_node.filter(|&node| contains(view, scope, node));
@@ -128,7 +128,7 @@ fn tab_order(view: MountedDom<'_>, scope: u32, focused: Option<u32>, step: UiFoc
 
 /// Where Tab moves the window's focus from `canvas`, the canvas answering for
 /// it: the canvas it lands on and the element there.
-pub fn window_step(store: &UiDocumentStore, canvas: Entity, step: UiFocusDirection) -> Option<(Entity, u32)> {
+pub fn window_step(store: &UIDocumentStore, canvas: Entity, step: UiFocusDirection) -> Option<(Entity, u32)> {
     let mounted = mounted_at(store);
     let from = store.get(canvas)?.focused_node.map(|node| (canvas, node));
     let order = canvas_order(store, &mounted, walk_root(store, canvas), from, step, &mut Vec::new());
@@ -137,7 +137,7 @@ pub fn window_step(store: &UiDocumentStore, canvas: Entity, step: UiFocusDirecti
 
 /// The placed canvases mounted in each canvas, each with the node of the
 /// element it is at, in the order they are drawn there.
-fn mounted_at(store: &UiDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
+fn mounted_at(store: &UIDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
     let mut mounted: BTreeMap<Entity, Vec<(u32, Entity)>> = BTreeMap::new();
     for (&entity, state) in store.iter() {
         let Some(mount) = state.mount else {
@@ -157,7 +157,7 @@ fn mounted_at(store: &UiDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
 /// nearest from it outward that has a modal scope up, since focus may not
 /// leave that, and failing that the one the window holds at the root of its
 /// chain of hosts.
-fn walk_root(store: &UiDocumentStore, canvas: Entity) -> Entity {
+fn walk_root(store: &UIDocumentStore, canvas: Entity) -> Entity {
     let mut current = canvas;
     let mut seen = vec![canvas];
     while let Some(state) = store.get(current) {
@@ -179,7 +179,7 @@ fn walk_root(store: &UiDocumentStore, canvas: Entity) -> Entity {
 /// order of every canvas mounted at an element of it coming where that element
 /// is, after what the element holds -- where the mounted canvas is drawn.
 fn canvas_order(
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     mounted: &BTreeMap<Entity, Vec<(u32, Entity)>>,
     canvas: Entity,
     focused: Option<(Entity, u32)>,
@@ -292,7 +292,7 @@ pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UiFocusDirection) -> O
 /// The nearest element `step`'s way by geometry, preferring the one most in
 /// line with where focus is now. An element that was never laid out is nowhere,
 /// so it is nowhere to go.
-fn spatial(state: &MountedUiInstance, scope: u32, from: u32, step: UiFocusDirection) -> Option<u32> {
+fn spatial(state: &MountedUIInstance, scope: u32, from: u32, step: UiFocusDirection) -> Option<u32> {
     let view = state.view();
     let here = state.layout_rect(from)?;
     let mut best: Option<(f32, u32)> = None;
@@ -334,7 +334,7 @@ fn score(step: UiFocusDirection, here: &Rect, there: &Rect) -> Option<f32> {
     (along >= 0.0).then_some(along + ACROSS_WEIGHT * across)
 }
 
-pub fn collection_focus_step(state: &mut MountedUiInstance, step: UiFocusDirection) -> Option<Option<u32>> {
+pub fn collection_focus_step(state: &mut MountedUIInstance, step: UiFocusDirection) -> Option<Option<u32>> {
     if !matches!(step, UiFocusDirection::Up | UiFocusDirection::Down) {
         return None;
     }

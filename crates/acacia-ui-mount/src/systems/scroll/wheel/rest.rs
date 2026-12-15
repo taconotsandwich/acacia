@@ -7,16 +7,16 @@
 //! came before, so a glide, a fling or a drag ends in one `End` while a jump
 //! that nothing holds ends on the frame it moved.
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 /// Remember that `node` moved, so it says when it comes to rest.
-pub fn moved(state: &mut MountedUiInstance, node: u32) {
+pub fn moved(state: &mut MountedUIInstance, node: u32) {
     state.wheel_boxes.entry(node).or_default().unsettled = true;
 }
 
 /// Settle every unsettled box on `state` that nothing holds any more, and
 /// answer them, so the caller says each came to rest.
-pub fn settle(state: &mut MountedUiInstance) -> Vec<u32> {
+pub fn settle(state: &mut MountedUIInstance) -> Vec<u32> {
     let grabbed = state.scrollbar_grab.map(|grab| grab.node);
     let mut settled = Vec::new();
     for (&node, held) in &mut state.wheel_boxes {

@@ -31,9 +31,9 @@ use acacia_ui_api::{UiPopupPlacement, UiPopupSide};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::Display;
 
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
-pub use authored::UiPopupTag;
+pub use authored::UIPopupTag;
 pub use place::{PlacedPopup, place_popup, place_popup_on_side};
 
 /// What a popup opens against.
@@ -44,7 +44,7 @@ pub use place::{PlacedPopup, place_popup, place_popup_on_side};
 /// the pointer was has to anchor to -- the pointer has left by the time the
 /// popup is on screen, and the place it was is what the popup belongs to.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiPopupAnchor {
+pub enum UIPopupAnchor {
     /// The box of one mounted node.
     Element(u32),
     /// A point in canvas coordinates.
@@ -60,7 +60,7 @@ pub enum UiPopupAnchor {
 /// three behaviours instead of the three widgets lets one manager be all of
 /// them, which is what the commits above this one build on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct UiPopupBehavior {
+pub struct UIPopupBehavior {
     /// Whether it owns the window's pointer and keys for as long as it is up.
     /// Nothing outside a modal popup can be pointed at or focused, on its own
     /// canvas or on any other the window holds.
@@ -73,7 +73,7 @@ pub struct UiPopupBehavior {
     pub dismiss_on_escape: bool,
 }
 
-impl UiPopupBehavior {
+impl UIPopupBehavior {
     /// What a menu does: it goes away when it is pressed away from or escaped,
     /// and while it is up it takes only the press that closes it.
     pub fn menu() -> Self {
@@ -117,11 +117,11 @@ pub struct OpenPopup {
     /// The node whose subgraph the popup projects.
     pub node: u32,
     /// What the popup is placed against.
-    pub anchor: UiPopupAnchor,
+    pub anchor: UIPopupAnchor,
     /// Where it was asked to open.
     pub placement: UiPopupPlacement,
     /// What it owns while it is up, and what closes it.
-    pub behavior: UiPopupBehavior,
+    pub behavior: UIPopupBehavior,
     /// The popup this one was opened from, when it was opened from one. A
     /// popup that goes away takes what it opened with it, however deeply
     /// nested: a submenu belongs to the menu it hangs off, not to the window.
@@ -157,11 +157,11 @@ impl OpenPopup {
 /// popup a person sees on top is the last one in this list, and it is the one
 /// a press or a key reaches first.
 #[derive(Default)]
-pub struct UiPopupLayer {
+pub struct UIPopupLayer {
     open: Vec<OpenPopup>,
 }
 
-impl UiPopupLayer {
+impl UIPopupLayer {
     /// Whether `node` is projected right now.
     pub fn is_open(&self, node: u32) -> bool {
         self.entry(node).is_some()
@@ -189,7 +189,7 @@ impl UiPopupLayer {
     }
 
     /// How the popup on `node` behaves, when one is open there.
-    pub fn behavior(&self, node: u32) -> Option<UiPopupBehavior> {
+    pub fn behavior(&self, node: u32) -> Option<UIPopupBehavior> {
         self.entry(node).map(|popup| popup.behavior)
     }
 
@@ -264,7 +264,7 @@ impl UiPopupLayer {
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Open `node` as a popup against `anchor`, and report whether that changed
     /// anything.
     ///
@@ -275,9 +275,9 @@ impl MountedUiInstance {
     pub fn open_popup(
         &mut self,
         node: u32,
-        anchor: UiPopupAnchor,
+        anchor: UIPopupAnchor,
         placement: UiPopupPlacement,
-        behavior: UiPopupBehavior,
+        behavior: UIPopupBehavior,
     ) -> bool {
         let owner = self.owner_for(anchor);
         self.open_popup_owned(node, anchor, placement, behavior, owner)
@@ -292,9 +292,9 @@ impl MountedUiInstance {
     pub fn open_popup_owned(
         &mut self,
         node: u32,
-        anchor: UiPopupAnchor,
+        anchor: UIPopupAnchor,
         placement: UiPopupPlacement,
-        behavior: UiPopupBehavior,
+        behavior: UIPopupBehavior,
         owner: Option<u32>,
     ) -> bool {
         if !self.is_live(node) {
@@ -401,8 +401,8 @@ impl MountedUiInstance {
 
     /// The popup an anchor sits inside, which is the popup that owns whatever
     /// opens against it.
-    fn owner_for(&self, anchor: UiPopupAnchor) -> Option<u32> {
-        let UiPopupAnchor::Element(node) = anchor else {
+    fn owner_for(&self, anchor: UIPopupAnchor) -> Option<u32> {
+        let UIPopupAnchor::Element(node) = anchor else {
             return None;
         };
         self.innermost_popup(node)
@@ -455,7 +455,7 @@ impl MountedUiInstance {
                 continue;
             };
             let anchor = match popup.anchor {
-                UiPopupAnchor::Element(node) => {
+                UIPopupAnchor::Element(node) => {
                     match crate::systems::coordinates::absolute_layout_rect(
                         self.view(),
                         &self.layout_tree,
@@ -466,7 +466,7 @@ impl MountedUiInstance {
                         None => continue,
                     }
                 }
-                UiPopupAnchor::Point([x, y]) => [x, y, 0.0, 0.0],
+                UIPopupAnchor::Point([x, y]) => [x, y, 0.0, 0.0],
             };
             let placed = if authored::flips_on_side(self.view(), popup.node, popup.placement.side) {
                 place_popup(anchor, size, viewport, popup.placement)
@@ -560,7 +560,7 @@ impl<'a> MountedDom<'a> {
 ///
 /// Cached geometry is in canvas coordinates, so a popup that moved invalidates
 /// every box under it and not just its own.
-fn mark_subtree_repaint(state: &mut MountedUiInstance, root: u32) {
+fn mark_subtree_repaint(state: &mut MountedUIInstance, root: u32) {
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
         state.placements.invalidate(node);

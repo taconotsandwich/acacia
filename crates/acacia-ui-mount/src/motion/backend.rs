@@ -4,22 +4,22 @@ use acacia_ui_api::action::UiEventKey;
 use acacia_ui_api::motion::{UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyWriteLayer};
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiElementId};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{UiDamage, descriptor};
+use acacia_ui_style::{UIDamage, descriptor};
 use acacia_value::Value;
 
 use super::targets::{apply_property_damage, is_author_important, restore_cascaded_longhand};
-use crate::action_events::{UiActionSink, UiActionSource};
+use crate::action_events::{UIActionSink, UIActionSource};
 use crate::canvas::UiCanvas;
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 
-pub struct MountUiPropertyBackend;
+pub struct MountUIPropertyBackend;
 
-impl UiPropertyBackend for MountUiPropertyBackend {
+impl UiPropertyBackend for MountUIPropertyBackend {
     fn is_element_alive(&self, world: &World, canvas: Entity, element: UiElementId) -> bool {
         if !world.is_alive(canvas) {
             return false;
         }
-        let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        let Some(store) = world.get_resource::<UIDocumentStore>() else {
             return false;
         };
         store.get(canvas).is_some_and(|state| state.resolve(element).is_ok())
@@ -29,7 +29,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         if let Some(comp) = world.get_component::<UiCanvas>(canvas) {
             return Some(comp.effective_clock());
         }
-        let store = world.get_resource::<UiDocumentStore>()?;
+        let store = world.get_resource::<UIDocumentStore>()?;
         store.get(canvas).map(|state| state.clock)
     }
 
@@ -48,7 +48,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         writes: &[UiCssPropertyWrite],
         finalize_composited_nodes: &[UiElementId],
     ) {
-        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
             return;
         };
         let Some(state) = store.get_mut(canvas) else {
@@ -65,7 +65,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             if write.layer == UiPropertyWriteLayer::CssAnimation && is_author_important(state, node_idx, &write.target)
             {
                 if let UiAnimTarget::Longhand(property) = write.target
-                    && descriptor(property).is_some_and(|row| row.damage().contains(UiDamage::COMPOSITE))
+                    && descriptor(property).is_some_and(|row| row.damage().contains(UIDamage::COMPOSITE))
                     && state.compositor_opacity.remove(&node_idx).is_some()
                     && let Some(mut live) = state.live_node_mut(node_idx)
                 {
@@ -104,7 +104,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
                         row.set_keyframe_value(&mut live.state_mut().computed_style, value);
                     }
                     let damage = row.damage();
-                    if damage.contains(UiDamage::COMPOSITE)
+                    if damage.contains(UIDamage::COMPOSITE)
                         && let Value::Float(multiplier) = value
                     {
                         if write.moving {
@@ -146,14 +146,14 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             return;
         }
         let resources = world.resources();
-        let Some(store) = resources.borrow::<UiDocumentStore>() else {
+        let Some(store) = resources.borrow::<UIDocumentStore>() else {
             return;
         };
         let Some(state) = store.get(canvas) else {
             return;
         };
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
+        let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
         let window = state.target_window;
         for &(element, key) in events {
             let Ok(node_idx) = state.resolve(element) else {
@@ -167,7 +167,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
                     state,
                     stream.as_mut(),
                     canvas,
-                    UiActionSource::new(state, node_idx),
+                    UIActionSource::new(state, node_idx),
                     window,
                     key,
                     UiActionModifiers::EMPTY,

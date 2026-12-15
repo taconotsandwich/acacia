@@ -99,7 +99,7 @@ pub fn a_selected_rule_follows_the_selection_the_parent_holds() {
     assert!(state.live_node_mut(list).unwrap().set_selection(
         crate::mounted::MountedSelection {
             index: None,
-            keys: vec![crate::mounted::UiSelectionKey::Text("a".to_owned())],
+            keys: vec![crate::mounted::UISelectionKey::Text("a".to_owned())],
         }
     ));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -131,7 +131,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
     assert!(state.live_node_mut(pick).unwrap().set_selection(
         crate::mounted::MountedSelection {
             index: None,
-            keys: vec![crate::mounted::UiSelectionKey::Text("b".to_owned())],
+            keys: vec![crate::mounted::UISelectionKey::Text("b".to_owned())],
         }
     ));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -164,15 +164,15 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
     let (mut world, entity) = input_canvas(col_doc, 300, 200);
     let rec = |k: i64, name: &str| {
         crate::UiCollectionRecord::new(
-            crate::UiSelectionKey::Integer(k),
+            crate::UISelectionKey::Integer(k),
             vec![(
                 acacia_ui_api::UiCollectionFieldId::from_name("name"),
-                crate::UiBindingValue::text(name.to_owned()),
+                crate::UIBindingValue::text(name.to_owned()),
             )],
         )
     };
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let st = store.get_mut(entity).unwrap();
         crate::replace_presentation_collection(
             st,
@@ -183,23 +183,23 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
     }
     ui_layout_system(&mut world);
     let (tbl_handle, r1_handle, r2_handle) = {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let st = store.get_mut(entity).unwrap();
         let tbl = st.element_handle("tbl").unwrap();
-        let r1 = st.collection_item_handle(tbl, &crate::UiSelectionKey::Integer(1), "row").unwrap();
-        let r2 = st.collection_item_handle(tbl, &crate::UiSelectionKey::Integer(2), "row").unwrap();
+        let r1 = st.collection_item_handle(tbl, &crate::UISelectionKey::Integer(1), "row").unwrap();
+        let r2 = st.collection_item_handle(tbl, &crate::UISelectionKey::Integer(2), "row").unwrap();
         let tbl_idx = st.resolve(tbl).unwrap();
         assert!(st.live_node_mut(tbl_idx).unwrap().set_selection(
             crate::mounted::MountedSelection {
                 index: None,
-                keys: vec![crate::UiSelectionKey::Integer(2)],
+                keys: vec![crate::UISelectionKey::Integer(2)],
             }
         ));
         (tbl, r1, r2)
     };
     let _ = tbl_handle;
     ui_style_resolution_system(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let st = store.get(entity).unwrap();
     let r1 = st.resolve(r1_handle).unwrap();
     let r2 = st.resolve(r2_handle).unwrap();

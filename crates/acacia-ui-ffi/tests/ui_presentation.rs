@@ -14,16 +14,16 @@ use acacia_loader::{
 use acacia_script_cs::test_harness::CoreClrTestHost;
 use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCollectionId, UiElementId, UiEventId, UiEventPhase,
     UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
+use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiActionSource, UiCanvas, UiDocumentStore,
-    UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIActionSource, UIDocumentStore,
+    UISelectionKey, UiCanvas, presentation_collection, presentation_element_rect, presentation_text,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
 
@@ -58,7 +58,7 @@ fn host() -> (&'static CoreClrTestHost, PathBuf) {
     (host, paths.assembly_dll.clone())
 }
 
-fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) -> Entity {
+fn mount(app: &mut App, document: Handle<CompiledUIDocument>, window: WindowId) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -90,7 +90,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
         .unwrap()
         .to_bytes();
     let id = AssetId::new();
-    let document = CompiledUiDocumentLoader
+    let document = CompiledUIDocumentLoader
         .load(&bytes, &mut LoadContext::new(id))
         .unwrap();
     let handle = Handle::new(id);
@@ -99,7 +99,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
 
     let mut app = App::new();
     app.add_plugin(InputPlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     let primary = WindowState {
         width: 320,
         height: 240,
@@ -126,7 +126,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
 }
 
 fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     for (index, canvas) in canvases.into_iter().enumerate() {
         let state = store.get(canvas).unwrap();
         let changed = index == 1;
@@ -155,7 +155,7 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
             }
         );
         if changed {
-            let key = UiSelectionKey::Integer(if stage == 0 { 30 } else { 100 });
+            let key = UISelectionKey::Integer(if stage == 0 { 30 } else { 100 });
             let item = state
                 .collection_item_handle(state.element_handle("view").unwrap(), &key, "edit")
                 .unwrap();
@@ -235,7 +235,7 @@ fn click(app: &mut App, canvas: Entity, element: UiElementId) {
     };
     assert!(app.world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
-        UiActionSource {
+        UIActionSource {
             node: 0,
             element,
             ..Default::default()
@@ -250,7 +250,7 @@ fn click(app: &mut App, canvas: Entity, element: UiElementId) {
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
     use acacia_ui_script::{
-        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, apply_presentation_messages,
+        UIPresentationForward, UIPresentationForwarder, UIPresentationProxy, apply_presentation_messages,
     };
     let (host, assembly_dll) = host();
     let _serial = host.serial();
@@ -269,10 +269,10 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
 
     // The presenting thread holds no world, only a proxy for the one canvas
     // this thread presents to it.
-    let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, UiPresentationForward)>();
+    let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, UIPresentationForward)>();
     let (answer, answers) = std::sync::mpsc::channel::<(i32, Vec<Vec<u8>>)>();
     let presenter = std::thread::spawn(move || {
-        let proxy = UiPresentationProxy::default();
+        let proxy = UIPresentationProxy::default();
         let _bound = proxy.bind();
         for (stage, forward) in deliveries {
             proxy.receive(forward);
@@ -284,7 +284,7 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
             answer.send((status, proxy.take_recorded())).unwrap();
         }
     });
-    let mut forwarder = UiPresentationForwarder::default();
+    let mut forwarder = UIPresentationForwarder::default();
     forwarder.present(canvases[1]);
     let mut run = |app: &mut App, stage: u32| {
         let forward = forwarder.forward(&app.world).expect("something to deliver");
@@ -299,7 +299,7 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     apply_presentation_messages(&app.world, &recorded);
     app.update();
     let note = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let text = |canvas: Entity, id: &str| {
             let state = store.get(canvas).unwrap();
             presentation_text(state, state.element_handle(id).unwrap())

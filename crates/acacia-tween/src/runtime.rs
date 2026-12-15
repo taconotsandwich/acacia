@@ -116,7 +116,7 @@ pub struct TweenRuntime {
     previews_open: bool,
     scheduled: Vec<ScheduledNotification>,
     #[cfg(feature = "ui")]
-    pub(crate) ui_tracks: ui_tracks::UiTrackBank,
+    pub(crate) ui_tracks: ui_tracks::UITrackBank,
 }
 
 impl Resource for TweenRuntime {}
@@ -197,7 +197,7 @@ impl TweenRuntime {
             resetting: false,
             previews_open: false,
             #[cfg(feature = "ui")]
-            ui_tracks: ui_tracks::UiTrackBank::default(),
+            ui_tracks: ui_tracks::UITrackBank::default(),
         })
     }
 

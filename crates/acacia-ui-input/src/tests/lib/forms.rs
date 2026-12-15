@@ -27,7 +27,7 @@ input, button { display: block; width: 60px; height: 20px; }
 
 pub(super) fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
     let node = node_index(world, canvas, selector);
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(canvas).unwrap();
     let element = state.identify(node);
     acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
@@ -141,7 +141,7 @@ fn a_form_button_in_a_popup_answers_to_its_form() {
     let (mut world, canvas) = navigation_world(PAGE);
     let pop = node_index(&world, canvas, "#pop");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let element = state.identify(pop);
         assert!(acacia_ui_mount::try_presentation_open_popup(state, None, canvas, element, None).unwrap());

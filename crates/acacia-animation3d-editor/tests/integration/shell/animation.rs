@@ -67,7 +67,7 @@ duration = 0.125
 }
 
 pub(super) fn text_value(app: &App, entity: acacia_core::Entity, id: &str) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
@@ -159,12 +159,12 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
     let point = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let key = document
             .collection_item_handle(
                 document.element_handle("animation-keys").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text("1".into()),
+                &acacia_ui_mount::UISelectionKey::Text("1".into()),
                 "animation-key",
             )
             .unwrap();
@@ -186,7 +186,7 @@ fn animation_key_selection_and_scrubbing_do_not_edit_source() {
     );
     assert_eq!(thread.handle().read().snapshot.animation_selection.playhead, 0.125);
     let (start, end) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,

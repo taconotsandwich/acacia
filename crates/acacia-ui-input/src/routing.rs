@@ -119,11 +119,11 @@ fn finish_step(world: &World, canvases: &[acacia_core::Entity], answer: &WindowA
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue
         .as_deref_mut()
-        .map(acacia_ui_mount::action_events::UiActionSink::new);
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        .map(acacia_ui_mount::action_events::UIActionSink::new);
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
-    if let Some(mut captures) = resources.borrow_mut::<UiPointerCapture>() {
+    if let Some(mut captures) = resources.borrow_mut::<UIPointerCapture>() {
         captures.retain(|window, pointer, capture| {
             window != answer.window
                 || (answer.held.contains(&pointer)

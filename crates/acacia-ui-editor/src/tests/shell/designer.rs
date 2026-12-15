@@ -9,10 +9,10 @@ use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_loader::Handle;
 use acacia_ui_mount::systems::ui_canvas_sync_system;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UiCanvas, UiCanvasMount, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UICanvasMount, UIDocumentStore, UiCanvas,
     UiEventId, UiEventPhase,
 };
-use acacia_ui_script::{UiActionEvent, UiScriptActionCursor, ui_script_action_publish_system};
+use acacia_ui_script::{UIScriptActionCursor, UiActionEvent, ui_script_action_publish_system};
 use acacia_ui_style::Stylesheet;
 
 use super::{UiDesignerMount, sync_designer_canvas};
@@ -21,7 +21,7 @@ use super::{UiDesignerMount, sync_designer_canvas};
 fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
     crate::initialize_editor_registry();
     let mut app = App::new();
-    app.world.register_component::<UiCanvasMount>("UiCanvasMount");
+    app.world.register_component::<UICanvasMount>("UICanvasMount");
     let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
     demand.take_work();
     app.world.insert_resource(demand);
@@ -35,16 +35,16 @@ fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
         r#"<html><body><div id="ui-designer-canvas"></div></body></html>"#,
     );
     let host = app.world.spawn();
-    let mounted = MountedUiInstance::new(Arc::new(doc), None);
+    let mounted = MountedUIInstance::new(Arc::new(doc), None);
     let target_element = mounted.element_handle("ui-designer-canvas").unwrap();
-    let mut store = UiDocumentStore::new();
+    let mut store = UIDocumentStore::new();
     store.insert(host, mounted);
     app.world.insert_resource(store);
 
     let alive_canvas = app.world.spawn();
     app.world.add_component(
         alive_canvas,
-        UiCanvasMount {
+        UICanvasMount {
             host,
             element: target_element,
         },
@@ -91,7 +91,7 @@ const SECOND_CSS: &str = "#second-marker { width: 20px; }";
 const SHELL: &str = r#"<html><body><div id="ui-designer-canvas"></div></body></html>"#;
 
 /// A canvas on the primary window showing `document`.
-fn shell_canvas(document: acacia_ui_core::CompiledUiDocument) -> UiCanvas {
+fn shell_canvas(document: acacia_ui_core::CompiledUIDocument) -> UiCanvas {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
@@ -145,8 +145,8 @@ fn preview() -> (tempfile::TempDir, SessionThread, App) {
     acacia_ui_mount::canvas::register_canvas_components(&mut app.world);
     app.world
         .insert_resource(FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand));
-    app.world.insert_resource(UiDocumentStore::new());
-    app.world.insert_resource(UiScriptActionCursor::new());
+    app.world.insert_resource(UIDocumentStore::new());
+    app.world.insert_resource(UIScriptActionCursor::new());
     app.world.register_event::<UiActionEvent>();
     app.world.insert_resource(thread.handle());
     app.world.insert_resource(UiDesignerMount::default());
@@ -196,7 +196,7 @@ fn previewing_first(app: &mut App) -> Entity {
 
 /// The sheets given to the canvas's stylesheet links, in link order.
 fn linked_sheets(app: &App, canvas: Entity) -> Vec<Stylesheet> {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     store
         .get(canvas)
         .unwrap()
@@ -220,7 +220,7 @@ fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
     let canvas = previewing_first(&mut app);
     let first = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .document_instance();
@@ -237,7 +237,7 @@ fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
     );
     assert_eq!(app.world.resource::<UiDesignerMount>().canvas, Some(canvas));
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_ne!(state.document_instance(), first);
         assert_eq!(state.element_handle("first-marker"), None);
@@ -257,7 +257,7 @@ fn a_new_revision_of_the_previewed_document_replaces_it_in_place() {
     let canvas = previewing_first(&mut app);
     let first = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .document_instance();
@@ -265,7 +265,7 @@ fn a_new_revision_of_the_previewed_document_replaces_it_in_place() {
     std::fs::write(project.path().join("ui/first.html"), FIRST_PAGE_REVISED).unwrap();
     assert_eq!(frame(&mut app), [], "a revision does not remount");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(state.document_instance(), first);
         assert_eq!(state.element_handle("first-marker"), None);

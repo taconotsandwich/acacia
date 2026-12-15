@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::canvas::{CanvasScaleMode, RenderMode};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 use crate::systems::controls::control_kind;
 use crate::systems::coordinates::{absolute_node_coordinates, content_rect};
 use crate::systems::focus::is_focusable;
@@ -29,7 +29,7 @@ const TEXT_PREVIEW_MAX_CHARS: usize = 120;
 
 /// Controls how much computed-style data each inspected node includes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum UiStyleInspectionMode {
+pub enum UIStyleInspectionMode {
     /// Include only longhands whose computed value differs from initial.
     #[default]
     NonInitial,
@@ -41,7 +41,7 @@ pub enum UiStyleInspectionMode {
 
 /// Optional filter and selection query sent with an `"acacia.ui"` inspection request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UiInspectionQuery {
+pub struct UIInspectionQuery {
     /// Restrict inspection to a single mounted canvas entity UUID.
     pub canvas_entity: Option<Uuid>,
     /// Select a mounted DOM node index for detailed computed style readback.
@@ -49,20 +49,20 @@ pub struct UiInspectionQuery {
     /// Fallback selector (`acacia-id` or HTML `id`) for detailed computed style readback.
     pub selected_element_id: Option<String>,
     /// Per-element computed style detail level in the tree payload.
-    pub style_mode: UiStyleInspectionMode,
+    pub style_mode: UIStyleInspectionMode,
     /// Optional case-insensitive substring filter over CSS property names.
     pub style_property_filter: Option<String>,
     /// Whether elements hidden by `display: none` or `visible == false` are returned.
     pub include_hidden: bool,
 }
 
-impl Default for UiInspectionQuery {
+impl Default for UIInspectionQuery {
     fn default() -> Self {
         Self {
             canvas_entity: None,
             selected_node: None,
             selected_element_id: None,
-            style_mode: UiStyleInspectionMode::NonInitial,
+            style_mode: UIStyleInspectionMode::NonInitial,
             style_property_filter: None,
             include_hidden: true,
         }
@@ -71,13 +71,13 @@ impl Default for UiInspectionQuery {
 
 /// Wire mirror of [`RenderMode`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum UiCanvasRenderMode {
+pub enum UICanvasRenderMode {
     ScreenSpaceOverlay,
     ScreenSpaceCamera,
     WorldSpace,
 }
 
-impl From<RenderMode> for UiCanvasRenderMode {
+impl From<RenderMode> for UICanvasRenderMode {
     fn from(mode: RenderMode) -> Self {
         match mode {
             RenderMode::ScreenSpaceOverlay => Self::ScreenSpaceOverlay,
@@ -89,13 +89,13 @@ impl From<RenderMode> for UiCanvasRenderMode {
 
 /// Wire mirror of [`CanvasScaleMode`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum UiCanvasScaleMode {
+pub enum UICanvasScaleMode {
     ConstantPixelSize,
     ScaleWithScreenSize,
     ConstantPhysicalSize,
 }
 
-impl From<CanvasScaleMode> for UiCanvasScaleMode {
+impl From<CanvasScaleMode> for UICanvasScaleMode {
     fn from(mode: CanvasScaleMode) -> Self {
         match mode {
             CanvasScaleMode::ConstantPixelSize => Self::ConstantPixelSize,
@@ -107,14 +107,14 @@ impl From<CanvasScaleMode> for UiCanvasScaleMode {
 
 /// Wire snapshot of a mounted element's generational [`acacia_ui_api::UiElementId`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UiElementIdSnapshot {
+pub struct UIElementIdSnapshot {
     pub slot: u64,
     pub generation: u32,
 }
 
 /// Single longhand entry in an element's computed style inspection output.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UiComputedStyleEntry {
+pub struct UIComputedStyleEntry {
     pub property: String,
     pub value: String,
     pub non_initial: bool,
@@ -123,17 +123,17 @@ pub struct UiComputedStyleEntry {
 
 /// Full computed style readback for a selected element.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UiElementStyleDetail {
+pub struct UIElementStyleDetail {
     pub node_index: u32,
-    pub element_id: UiElementIdSnapshot,
-    pub entries: Vec<UiComputedStyleEntry>,
+    pub element_id: UIElementIdSnapshot,
+    pub entries: Vec<UIComputedStyleEntry>,
 }
 
 /// Inspected live UI element snapshot within a mounted canvas.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct UiElementInspection {
+pub struct UIElementInspection {
     pub node_index: u32,
-    pub element_id: UiElementIdSnapshot,
+    pub element_id: UIElementIdSnapshot,
     pub authored_id: Option<String>,
     pub id_attr: Option<String>,
     pub tag: String,
@@ -152,18 +152,18 @@ pub struct UiElementInspection {
     pub pressed: bool,
     pub disabled: bool,
     pub text_preview: Option<String>,
-    pub computed_styles: Vec<UiComputedStyleEntry>,
+    pub computed_styles: Vec<UIComputedStyleEntry>,
 }
 
 /// Inspected live UI canvas snapshot including its element hierarchy and optional
 /// selected-element computed styles.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct UiCanvasInspection {
+pub struct UICanvasInspection {
     pub canvas_entity: Uuid,
     pub document_instance: u64,
     pub generation: u32,
-    pub render_mode: UiCanvasRenderMode,
-    pub scale_mode: UiCanvasScaleMode,
+    pub render_mode: UICanvasRenderMode,
+    pub scale_mode: UICanvasScaleMode,
     pub sort_layer: u8,
     pub sort_order: i16,
     pub target_window: u64,
@@ -175,13 +175,13 @@ pub struct UiCanvasInspection {
     pub focused_node: Option<u32>,
     pub hovered_node: Option<u32>,
     pub pressed_node: Option<u32>,
-    pub elements: Vec<UiElementInspection>,
-    pub selected_computed_styles: Option<UiElementStyleDetail>,
+    pub elements: Vec<UIElementInspection>,
+    pub selected_computed_styles: Option<UIElementStyleDetail>,
 }
 
-/// Component metadata passed alongside a [`MountedUiInstance`] when snapshotting a canvas.
+/// Component metadata passed alongside a [`MountedUIInstance`] when snapshotting a canvas.
 #[derive(Clone, Debug, Default)]
-pub struct UiCanvasSnapshotContext {
+pub struct UICanvasSnapshotContext {
     pub sort_layer: u8,
     pub sort_order: i16,
     pub document_asset: Option<Uuid>,
@@ -196,14 +196,14 @@ fn initial_style() -> &'static ComputedStyle {
 
 /// Error returned when encoding or decoding a UI inspection query or canvas payload.
 #[derive(Debug)]
-pub enum UiInspectionCodecError {
+pub enum UIInspectionCodecError {
     EncodeQuery(acacia_binary::BinaryError),
     DecodeQuery(acacia_binary::BinaryError),
     EncodeCanvas(acacia_binary::BinaryError),
     DecodeCanvas(acacia_binary::BinaryError),
 }
 
-impl std::fmt::Display for UiInspectionCodecError {
+impl std::fmt::Display for UIInspectionCodecError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::EncodeQuery(error) => write!(f, "encode UI inspection query: {error}"),
@@ -214,7 +214,7 @@ impl std::fmt::Display for UiInspectionCodecError {
     }
 }
 
-impl std::error::Error for UiInspectionCodecError {
+impl std::error::Error for UIInspectionCodecError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::EncodeQuery(error)
@@ -225,41 +225,41 @@ impl std::error::Error for UiInspectionCodecError {
     }
 }
 
-/// Encodes a [`UiInspectionQuery`] into the canonical typed payload wire format.
-pub fn encode_ui_query(query: &UiInspectionQuery) -> Result<Vec<u8>, UiInspectionCodecError> {
+/// Encodes a [`UIInspectionQuery`] into the canonical typed payload wire format.
+pub fn encode_ui_query(query: &UIInspectionQuery) -> Result<Vec<u8>, UIInspectionCodecError> {
     acacia_binary::typed_payload::encode(UI_INSPECTION_QUERY_PAYLOAD, query)
-        .map_err(UiInspectionCodecError::EncodeQuery)
+        .map_err(UIInspectionCodecError::EncodeQuery)
 }
 
-/// Decodes a [`UiInspectionQuery`] from `query`, treating an empty slice as
-/// [`UiInspectionQuery::default`].
-pub fn decode_ui_query(query: &[u8]) -> Result<UiInspectionQuery, UiInspectionCodecError> {
+/// Decodes a [`UIInspectionQuery`] from `query`, treating an empty slice as
+/// [`UIInspectionQuery::default`].
+pub fn decode_ui_query(query: &[u8]) -> Result<UIInspectionQuery, UIInspectionCodecError> {
     if query.is_empty() {
-        return Ok(UiInspectionQuery::default());
+        return Ok(UIInspectionQuery::default());
     }
     acacia_binary::typed_payload::decode(UI_INSPECTION_QUERY_PAYLOAD, query)
-        .map_err(UiInspectionCodecError::DecodeQuery)
+        .map_err(UIInspectionCodecError::DecodeQuery)
 }
 
-/// Encodes a [`UiCanvasInspection`] into the canonical typed payload wire format.
-pub fn encode_ui_canvas(canvas: &UiCanvasInspection) -> Result<Vec<u8>, UiInspectionCodecError> {
+/// Encodes a [`UICanvasInspection`] into the canonical typed payload wire format.
+pub fn encode_ui_canvas(canvas: &UICanvasInspection) -> Result<Vec<u8>, UIInspectionCodecError> {
     acacia_binary::typed_payload::encode(UI_INSPECTION_CANVAS_PAYLOAD, canvas)
-        .map_err(UiInspectionCodecError::EncodeCanvas)
+        .map_err(UIInspectionCodecError::EncodeCanvas)
 }
 
-/// Decodes a [`UiCanvasInspection`] from a typed inspection record payload.
-pub fn decode_ui_canvas(payload: &[u8]) -> Result<UiCanvasInspection, UiInspectionCodecError> {
+/// Decodes a [`UICanvasInspection`] from a typed inspection record payload.
+pub fn decode_ui_canvas(payload: &[u8]) -> Result<UICanvasInspection, UIInspectionCodecError> {
     acacia_binary::typed_payload::decode(UI_INSPECTION_CANVAS_PAYLOAD, payload)
-        .map_err(UiInspectionCodecError::DecodeCanvas)
+        .map_err(UIInspectionCodecError::DecodeCanvas)
 }
 
-/// Captures a structured [`UiCanvasInspection`] snapshot for a single mounted canvas.
+/// Captures a structured [`UICanvasInspection`] snapshot for a single mounted canvas.
 pub fn snapshot_mounted_canvas(
     canvas_entity: Uuid,
-    instance: &MountedUiInstance,
-    context: &UiCanvasSnapshotContext,
-    query: &UiInspectionQuery,
-) -> UiCanvasInspection {
+    instance: &MountedUIInstance,
+    context: &UICanvasSnapshotContext,
+    query: &UIInspectionQuery,
+) -> UICanvasInspection {
     let view = instance.view();
     let root_node = view.root();
     let filter_lower = query
@@ -289,17 +289,17 @@ pub fn snapshot_mounted_canvas(
     let selected_computed_styles = selected_target.map(|idx| {
         let style = view.style(idx);
         let id = instance.identify(idx);
-        UiElementStyleDetail {
+        UIElementStyleDetail {
             node_index: idx,
-            element_id: UiElementIdSnapshot {
+            element_id: UIElementIdSnapshot {
                 slot: id.slot,
                 generation: id.generation,
             },
-            entries: extract_styles(style, UiStyleInspectionMode::All, filter_lower.as_deref()),
+            entries: extract_styles(style, UIStyleInspectionMode::All, filter_lower.as_deref()),
         }
     });
 
-    UiCanvasInspection {
+    UICanvasInspection {
         canvas_entity,
         document_instance: instance.document_instance().value(),
         generation: instance.generation(),
@@ -323,17 +323,17 @@ pub fn snapshot_mounted_canvas(
 
 #[allow(clippy::too_many_arguments)]
 fn collect_element(
-    instance: &MountedUiInstance,
+    instance: &MountedUIInstance,
     view: MountedDom<'_>,
     idx: u32,
     parent_node: Option<u32>,
     inherited_clip: Option<[f32; 4]>,
     depth: u32,
     pressed_node: Option<u32>,
-    query: &UiInspectionQuery,
+    query: &UIInspectionQuery,
     property_filter: Option<&str>,
     selected_target: &mut Option<u32>,
-    out: &mut Vec<UiElementInspection>,
+    out: &mut Vec<UIElementInspection>,
 ) -> bool {
     let node = view.node(idx);
     if !matches!(node.kind, DomNodeKind::Element) {
@@ -395,9 +395,9 @@ fn collect_element(
     let text_preview = view.direct_text_content(idx).and_then(|text| trim_preview(&text));
     let computed_styles = extract_styles(style, query.style_mode, property_filter);
 
-    out.push(UiElementInspection {
+    out.push(UIElementInspection {
         node_index: idx,
-        element_id: UiElementIdSnapshot {
+        element_id: UIElementIdSnapshot {
             slot: elem_id.slot,
             generation: elem_id.generation,
         },
@@ -444,7 +444,7 @@ fn collect_element(
     true
 }
 
-fn matches_selection(idx: u32, authored_id: Option<&str>, id_attr: Option<&str>, query: &UiInspectionQuery) -> bool {
+fn matches_selection(idx: u32, authored_id: Option<&str>, id_attr: Option<&str>, query: &UIInspectionQuery) -> bool {
     if let Some(selected) = query.selected_node {
         return selected == idx;
     }
@@ -456,10 +456,10 @@ fn matches_selection(idx: u32, authored_id: Option<&str>, id_attr: Option<&str>,
 
 fn extract_styles(
     style: &ComputedStyle,
-    mode: UiStyleInspectionMode,
+    mode: UIStyleInspectionMode,
     property_filter: Option<&str>,
-) -> Vec<UiComputedStyleEntry> {
-    if mode == UiStyleInspectionMode::SummaryOnly {
+) -> Vec<UIComputedStyleEntry> {
+    if mode == UIStyleInspectionMode::SummaryOnly {
         return Vec::new();
     }
     let initial = initial_style();
@@ -472,13 +472,13 @@ fn extract_styles(
             continue;
         }
         let non_initial = row.changed(initial, style);
-        if mode == UiStyleInspectionMode::NonInitial && !non_initial {
+        if mode == UIStyleInspectionMode::NonInitial && !non_initial {
             continue;
         }
         let Some(decl) = row.computed_declaration(style) else {
             continue;
         };
-        entries.push(UiComputedStyleEntry {
+        entries.push(UIComputedStyleEntry {
             property: name.to_string(),
             value: decl.format_css(),
             non_initial,

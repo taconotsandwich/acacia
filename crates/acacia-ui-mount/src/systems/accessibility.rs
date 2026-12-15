@@ -24,11 +24,11 @@ use acacia_window::{
     WindowId,
 };
 
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
-use crate::semantics::{UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticValue};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
+use crate::semantics::{UISemanticActions, UISemanticNode, UISemanticRole, UISemanticValue};
 
 use super::controls;
-use super::{UiFrameContext, canvas_layout_size, canvas_window_placement, ui_frame_context};
+use super::{UIFrameContext, canvas_layout_size, canvas_window_placement, ui_frame_context};
 
 /// The window's own node, the one every canvas on it hangs under. Issued
 /// element ids start at one, so no published element can claim this identity.
@@ -167,7 +167,7 @@ impl AccessibilityNodeIds {
         Some((offset, affinity))
     }
 
-    pub(crate) fn retire_stale(&mut self, canvases: &BTreeMap<Entity, MountedUiInstance>) {
+    pub(crate) fn retire_stale(&mut self, canvases: &BTreeMap<Entity, MountedUIInstance>) {
         let mut retired = Vec::new();
         self.to_element.retain(|_, (entity, element)| {
             let alive = canvases
@@ -185,7 +185,7 @@ impl AccessibilityNodeIds {
         }
     }
 
-    pub(crate) fn retire_stale_for(&mut self, entity: Entity, state: &MountedUiInstance) {
+    pub(crate) fn retire_stale_for(&mut self, entity: Entity, state: &MountedUIInstance) {
         let mut retired = Vec::new();
         self.to_element.retain(|_, (owner, element)| {
             if *owner != entity {
@@ -223,7 +223,7 @@ impl AccessibilityNodeIds {
 
 /// The opaque platform accessibility node id issued for `element`, if it has
 /// been published and its generation has not retired.
-pub fn accessibility_node_id(store: &UiDocumentStore, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
+pub fn accessibility_node_id(store: &UIDocumentStore, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
     store.accessibility_ids.platform_id(element)
 }
 
@@ -231,7 +231,7 @@ pub fn accessibility_node_id(store: &UiDocumentStore, element: UiElementId) -> O
 /// and full element handle (slot plus generation), or `None` if unknown or
 /// retired.
 pub fn resolve_accessibility_node(
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     id: WindowAccessibilityNodeId,
 ) -> Option<(Entity, UiElementId)> {
     store.accessibility_ids.resolve(id)
@@ -241,7 +241,7 @@ pub fn resolve_accessibility_node(
 /// belonging to `owner` into a UTF-8 byte offset in the field's published text
 /// and a line-wrap affinity.
 pub fn resolve_accessibility_text_position(
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     owner: UiElementId,
     position: WindowAccessibilityTextPosition,
 ) -> Option<(usize, TextAffinity)> {
@@ -259,10 +259,10 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let Some(mut accessibility) = resources.borrow_mut::<WindowAccessibility>() else {
         return;
     };
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
-    let screens = resources.borrow::<crate::screen_flow::UiScreenStack>();
+    let screens = resources.borrow::<crate::screen_flow::UIScreenStack>();
     let covered: HashSet<_> = store
         .iter()
         .map(|(&entity, _)| entity)
@@ -289,7 +289,7 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
 }
 
 /// A window with nothing on it yet: the root a reader lands on.
-fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccessibilityTree {
+fn window_tree(window: WindowId, frame_context: &UIFrameContext) -> WindowAccessibilityTree {
     let (width, height) = frame_context.window_sizes.get(&window).copied().unwrap_or((0.0, 0.0));
     let scale = frame_context.window_scale(window);
     WindowAccessibilityTree {
@@ -323,8 +323,8 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
 fn append_canvas(
     out: &mut WindowAccessibilityTree,
     entity: Entity,
-    state: &MountedUiInstance,
-    frame_context: &UiFrameContext,
+    state: &MountedUIInstance,
+    frame_context: &UIFrameContext,
     ids: &mut AccessibilityNodeIds,
 ) {
     let semantics = state.semantics();
@@ -399,7 +399,7 @@ fn append_canvas(
 
 fn published_node(
     entity: Entity,
-    node: &UiSemanticNode,
+    node: &UISemanticNode,
     bounds: [f32; 4],
     ids: &mut AccessibilityNodeIds,
 ) -> WindowAccessibilityNode {
@@ -431,51 +431,51 @@ fn published_node(
     }
 }
 
-fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
+fn published_role(role: UISemanticRole) -> WindowAccessibilityRole {
     match role {
         // A document is one canvas inside a window, not a window of its own.
-        UiSemanticRole::Document | UiSemanticRole::Group => WindowAccessibilityRole::Group,
-        UiSemanticRole::Dialog => WindowAccessibilityRole::Dialog,
-        UiSemanticRole::Label => WindowAccessibilityRole::Label,
-        UiSemanticRole::Image => WindowAccessibilityRole::Image,
-        UiSemanticRole::Button => WindowAccessibilityRole::Button,
-        UiSemanticRole::CheckBox => WindowAccessibilityRole::CheckBox,
-        UiSemanticRole::Radio => WindowAccessibilityRole::Radio,
-        UiSemanticRole::Slider => WindowAccessibilityRole::Slider,
-        UiSemanticRole::TextInput => WindowAccessibilityRole::TextInput,
-        UiSemanticRole::Progress => WindowAccessibilityRole::Progress,
-        UiSemanticRole::ComboBox => WindowAccessibilityRole::ComboBox,
-        UiSemanticRole::ListBox => WindowAccessibilityRole::ListBox,
-        UiSemanticRole::Option => WindowAccessibilityRole::Option,
-        UiSemanticRole::Tab => WindowAccessibilityRole::Tab,
-        UiSemanticRole::TabList => WindowAccessibilityRole::TabList,
-        UiSemanticRole::TabPanel => WindowAccessibilityRole::TabPanel,
-        UiSemanticRole::Disclosure => WindowAccessibilityRole::Disclosure,
-        UiSemanticRole::Splitter => WindowAccessibilityRole::Splitter,
-        UiSemanticRole::Tree => WindowAccessibilityRole::Tree,
-        UiSemanticRole::TreeItem => WindowAccessibilityRole::TreeItem,
-        UiSemanticRole::Table => WindowAccessibilityRole::Table,
-        UiSemanticRole::Row => WindowAccessibilityRole::Row,
-        UiSemanticRole::Cell => WindowAccessibilityRole::Cell,
-        UiSemanticRole::ColumnHeader => WindowAccessibilityRole::ColumnHeader,
-        UiSemanticRole::RowHeader => WindowAccessibilityRole::RowHeader,
-        UiSemanticRole::Heading => WindowAccessibilityRole::Heading,
-        UiSemanticRole::Link => WindowAccessibilityRole::Link,
-        UiSemanticRole::Navigation => WindowAccessibilityRole::Navigation,
-        UiSemanticRole::Main => WindowAccessibilityRole::Main,
-        UiSemanticRole::Banner => WindowAccessibilityRole::Banner,
-        UiSemanticRole::ContentInfo => WindowAccessibilityRole::ContentInfo,
-        UiSemanticRole::Complementary => WindowAccessibilityRole::Complementary,
-        UiSemanticRole::Region => WindowAccessibilityRole::Region,
+        UISemanticRole::Document | UISemanticRole::Group => WindowAccessibilityRole::Group,
+        UISemanticRole::Dialog => WindowAccessibilityRole::Dialog,
+        UISemanticRole::Label => WindowAccessibilityRole::Label,
+        UISemanticRole::Image => WindowAccessibilityRole::Image,
+        UISemanticRole::Button => WindowAccessibilityRole::Button,
+        UISemanticRole::CheckBox => WindowAccessibilityRole::CheckBox,
+        UISemanticRole::Radio => WindowAccessibilityRole::Radio,
+        UISemanticRole::Slider => WindowAccessibilityRole::Slider,
+        UISemanticRole::TextInput => WindowAccessibilityRole::TextInput,
+        UISemanticRole::Progress => WindowAccessibilityRole::Progress,
+        UISemanticRole::ComboBox => WindowAccessibilityRole::ComboBox,
+        UISemanticRole::ListBox => WindowAccessibilityRole::ListBox,
+        UISemanticRole::Option => WindowAccessibilityRole::Option,
+        UISemanticRole::Tab => WindowAccessibilityRole::Tab,
+        UISemanticRole::TabList => WindowAccessibilityRole::TabList,
+        UISemanticRole::TabPanel => WindowAccessibilityRole::TabPanel,
+        UISemanticRole::Disclosure => WindowAccessibilityRole::Disclosure,
+        UISemanticRole::Splitter => WindowAccessibilityRole::Splitter,
+        UISemanticRole::Tree => WindowAccessibilityRole::Tree,
+        UISemanticRole::TreeItem => WindowAccessibilityRole::TreeItem,
+        UISemanticRole::Table => WindowAccessibilityRole::Table,
+        UISemanticRole::Row => WindowAccessibilityRole::Row,
+        UISemanticRole::Cell => WindowAccessibilityRole::Cell,
+        UISemanticRole::ColumnHeader => WindowAccessibilityRole::ColumnHeader,
+        UISemanticRole::RowHeader => WindowAccessibilityRole::RowHeader,
+        UISemanticRole::Heading => WindowAccessibilityRole::Heading,
+        UISemanticRole::Link => WindowAccessibilityRole::Link,
+        UISemanticRole::Navigation => WindowAccessibilityRole::Navigation,
+        UISemanticRole::Main => WindowAccessibilityRole::Main,
+        UISemanticRole::Banner => WindowAccessibilityRole::Banner,
+        UISemanticRole::ContentInfo => WindowAccessibilityRole::ContentInfo,
+        UISemanticRole::Complementary => WindowAccessibilityRole::Complementary,
+        UISemanticRole::Region => WindowAccessibilityRole::Region,
     }
 }
 
-fn published_value(value: &UiSemanticValue) -> WindowAccessibilityValue {
+fn published_value(value: &UISemanticValue) -> WindowAccessibilityValue {
     match value {
-        UiSemanticValue::None => WindowAccessibilityValue::None,
-        UiSemanticValue::Text(text) => WindowAccessibilityValue::Text(text.clone()),
-        UiSemanticValue::Toggle(on) => WindowAccessibilityValue::Toggle(*on),
-        UiSemanticValue::Number { value, min, max } => WindowAccessibilityValue::Number {
+        UISemanticValue::None => WindowAccessibilityValue::None,
+        UISemanticValue::Text(text) => WindowAccessibilityValue::Text(text.clone()),
+        UISemanticValue::Toggle(on) => WindowAccessibilityValue::Toggle(*on),
+        UISemanticValue::Number { value, min, max } => WindowAccessibilityValue::Number {
             value: f64::from(*value),
             min: f64::from(*min),
             max: f64::from(*max),
@@ -483,7 +483,7 @@ fn published_value(value: &UiSemanticValue) -> WindowAccessibilityValue {
     }
 }
 
-fn published_actions(actions: UiSemanticActions) -> WindowAccessibilityActions {
+fn published_actions(actions: UISemanticActions) -> WindowAccessibilityActions {
     WindowAccessibilityActions {
         focus: actions.focus,
         invoke: actions.invoke,

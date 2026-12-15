@@ -10,7 +10,7 @@ use std::path::Path;
 use std::collections::HashSet;
 
 use acacia_ui_compiler::{
-    UiAuthoredElementRole, authored_element_is_void, authored_element_role, is_authoring_identity,
+    UIAuthoredElementRole, authored_element_is_void, authored_element_role, is_authoring_identity,
 };
 
 use super::html_spans::HtmlSpanError;
@@ -28,7 +28,7 @@ pub fn add_missing_authoring_ids(path: Option<&Path>, markup: &str) -> Result<(S
         .collect::<HashSet<_>>();
     let mut insertions = Vec::new();
     for element in tree.elements() {
-        if authored_element_role(element.tag()) == UiAuthoredElementRole::Document
+        if authored_element_role(element.tag()) == UIAuthoredElementRole::Document
             || element.attribute(LOCAL_ID_ATTRIBUTE).is_some()
         {
             continue;

@@ -60,7 +60,7 @@ fn a_hovered_bar_draws_a_button_at_each_end_and_tracks_part_states() {
 
     {
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .expect("the canvas is mounted");
         bar::hover(

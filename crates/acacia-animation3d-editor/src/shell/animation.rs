@@ -352,7 +352,7 @@ impl ShellPanel for Animation {
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui_script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UICollectionRows,
     ) {
         Animation::publish(self, commands, document, generation, snapshot, elements, collections);
     }

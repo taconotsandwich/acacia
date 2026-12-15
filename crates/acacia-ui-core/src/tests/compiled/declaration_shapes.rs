@@ -27,7 +27,7 @@ struct Manifest {
 
 /// The values of one longhand the manifest samples: its initial value, then
 /// every spelling of its closed keyword set.
-fn samples(descriptor: &acacia_ui_style::UiPropertyDescriptor) -> Vec<&'static str> {
+fn samples(descriptor: &acacia_ui_style::UIPropertyDescriptor) -> Vec<&'static str> {
     let mut samples = vec![descriptor.initial()];
     for keyword in descriptor.keywords() {
         if !samples.contains(keyword) {

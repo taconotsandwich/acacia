@@ -4,20 +4,20 @@ pub(crate) mod style;
 mod telemetry;
 
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewState};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use std::sync::LazyLock;
 use {
     acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError, UiElementId},
-    acacia_ui_mount::{MountedUiInstance, UiBindingValue, UiCollectionRecord, UiSelectionKey},
+    acacia_ui_mount::{MountedUIInstance, UIBindingValue, UISelectionKey, UiCollectionRecord},
 };
 
 pub(crate) const TOP_BAR_HEIGHT: f32 = 36.0;
 pub(crate) const NODE_HEADER_HEIGHT: f32 = 38.0;
 pub(crate) const PORT_ROW_HEIGHT: f32 = 24.0;
 
-pub(crate) fn document() -> &'static CompiledUiDocument {
-    static DOCUMENT: LazyLock<CompiledUiDocument> = LazyLock::new(|| {
-        CompiledUiDocument::from_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/graph-view.uic")))
+pub(crate) fn document() -> &'static CompiledUIDocument {
+    static DOCUMENT: LazyLock<CompiledUIDocument> = LazyLock::new(|| {
+        CompiledUIDocument::from_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/graph-view.uic")))
             .expect("build-compiled graph template")
     });
     &DOCUMENT
@@ -44,35 +44,35 @@ impl ProjectedRecord {
     fn text(&mut self, name: &str, value: &str) {
         self.record.fields.push((
             UiCollectionFieldId::from_name(name),
-            UiBindingValue::text(value.to_owned()),
+            UIBindingValue::text(value.to_owned()),
         ));
     }
 
     fn boolean(&mut self, name: &str, value: bool) {
         self.record
             .fields
-            .push((UiCollectionFieldId::from_name(name), UiBindingValue::boolean(value)));
+            .push((UiCollectionFieldId::from_name(name), UIBindingValue::boolean(value)));
     }
 
     pub(crate) fn number(&mut self, name: &str, value: f32) {
         self.record.fields.push((
             UiCollectionFieldId::from_name(name),
-            UiBindingValue::number(f64::from(value)),
+            UIBindingValue::number(f64::from(value)),
         ));
     }
 }
 
 /// Keyed content and typed presentation values for the fixed graph template.
 #[derive(Clone, Debug)]
-pub struct GraphViewUiProjection {
+pub struct GraphViewUIProjection {
     title: String,
     domain: String,
     collections: Vec<(&'static str, Vec<ProjectedRecord>)>,
 }
 
-impl GraphViewUiProjection {
+impl GraphViewUIProjection {
     /// Apply a frame while retaining the canvas and surviving record identities.
-    pub fn apply(&self, state: &mut MountedUiInstance) -> Result<bool, UiCommandError> {
+    pub fn apply(&self, state: &mut MountedUIInstance) -> Result<bool, UiCommandError> {
         let mut changed = false;
         for (name, records) in &self.collections {
             changed |= acacia_ui_mount::replace_presentation_collection(
@@ -117,7 +117,7 @@ impl GraphViewUiProjection {
         Ok(changed)
     }
 
-    pub(crate) fn identities(&self, state: &MountedUiInstance) -> Vec<(UiElementId, GraphViewElementId)> {
+    pub(crate) fn identities(&self, state: &MountedUIInstance) -> Vec<(UiElementId, GraphViewElementId)> {
         self.collections
             .iter()
             .flat_map(|(name, records)| {
@@ -133,7 +133,7 @@ impl GraphViewUiProjection {
     }
 }
 
-pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphViewUiProjection {
+pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphViewUIProjection {
     let groups = asset
         .groups()
         .iter()
@@ -187,7 +187,7 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
             record
         })
         .collect();
-    GraphViewUiProjection {
+    GraphViewUIProjection {
         title: asset.title().to_owned(),
         domain: format!("{} · v{}", asset.domain().label(), asset.domain_version()),
         collections: vec![
@@ -200,7 +200,7 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
     }
 }
 
-pub(crate) fn key(id: GraphViewElementId) -> UiSelectionKey {
+pub(crate) fn key(id: GraphViewElementId) -> UISelectionKey {
     let value = match id {
         GraphViewElementId::Node(id) => format!("node:{id}"),
         GraphViewElementId::Port(id) => format!("port:{id}"),
@@ -209,7 +209,7 @@ pub(crate) fn key(id: GraphViewElementId) -> UiSelectionKey {
         GraphViewElementId::Note(id) => format!("note:{id}"),
         GraphViewElementId::Variable(id) => format!("variable:{id}"),
     };
-    UiSelectionKey::Text(value)
+    UISelectionKey::Text(value)
 }
 
 pub(crate) const PORT_METRICS: acacia_graph_view::geometry::GraphNodeBoxMetrics =

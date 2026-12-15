@@ -32,9 +32,9 @@ use acacia_ui_api::{
 use acacia_ui_style::Visibility;
 
 use acacia_ui_mount::mounted::interaction::DefaultAction;
-use acacia_ui_mount::popup::{TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag, authored};
+use acacia_ui_mount::popup::{TooltipHover, UIPopupAnchor, UIPopupBehavior, UIPopupTag, authored};
 use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
-use acacia_ui_mount::systems::window_hit::{UiModalReach, window_popups};
+use acacia_ui_mount::systems::window_hit::{UIModalReach, window_popups};
 
 use super::focus;
 use super::*;
@@ -50,7 +50,7 @@ struct PopupFrame {
     /// The node it projects.
     node: u32,
     /// What it owns while it is up, and what closes it.
-    behavior: UiPopupBehavior,
+    behavior: UIPopupBehavior,
     /// The element it was opened against. A press there is the popup's own,
     /// the way pressing a menu's title or a select's box is.
     anchor: Option<u32>,
@@ -71,20 +71,20 @@ pub(super) struct PopupStack {
     /// The window's popups, the frontmost first.
     frames: Vec<PopupFrame>,
     /// What they leave a pointer able to reach.
-    modal: UiModalReach,
+    modal: UIModalReach,
 }
 
 /// Read the popups one window has up, in the order a pointer meets them.
-pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -> PopupStack {
+pub(super) fn stack(store: &UIDocumentStore, canvases: &[acacia_core::Entity]) -> PopupStack {
     let frames = window_popups(store, canvases)
         .map(|(canvas, state, popup)| {
             let view = state.view();
             let area = authored::context_target(state, popup.node);
             let anchor = match popup.anchor {
-                UiPopupAnchor::Element(node) if Some(node) != area && node != state.root() => Some(node),
+                UIPopupAnchor::Element(node) if Some(node) != area && node != state.root() => Some(node),
                 _ => None,
             };
-            let tooltip = authored::tag(view, popup.node) == Some(UiPopupTag::Tooltip);
+            let tooltip = authored::tag(view, popup.node) == Some(UIPopupTag::Tooltip);
             PopupFrame {
                 canvas,
                 node: popup.node,
@@ -98,7 +98,7 @@ pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -
         .collect();
     PopupStack {
         frames,
-        modal: UiModalReach::read(store, canvases),
+        modal: UIModalReach::read(store, canvases),
     }
 }
 
@@ -122,7 +122,7 @@ impl PopupStack {
     }
 
     /// What a pointer can reach while these popups are up.
-    pub(super) fn modal(&self) -> &UiModalReach {
+    pub(super) fn modal(&self) -> &UIModalReach {
         &self.modal
     }
 
@@ -135,7 +135,7 @@ impl PopupStack {
     /// landed on underneath.
     pub(super) fn take_presses(
         &self,
-        state: &MountedUiInstance,
+        state: &MountedUIInstance,
         canvas: acacia_core::Entity,
         pointers: &[UiInputPointerFrame],
         positions: &[Option<[f32; 2]>],
@@ -181,7 +181,7 @@ impl PopupStack {
     /// dialog for `closedby="any"` light dismiss.
     fn on_popup(
         &self,
-        state: &MountedUiInstance,
+        state: &MountedUIInstance,
         canvas: acacia_core::Entity,
         node: u32,
         position: Option<[f32; 2]>,
@@ -218,7 +218,7 @@ impl PopupStack {
     pub(super) fn note_press(
         &self,
         witness: &mut PressWitness,
-        state: &MountedUiInstance,
+        state: &MountedUIInstance,
         canvas: acacia_core::Entity,
         pointers: &[UiInputPointerFrame],
         positions: &[Option<[f32; 2]>],
@@ -262,8 +262,8 @@ impl PressWitness {
 /// past it. That is what makes a stack of menus collapse on one press away from
 /// them while a dialog with a menu open inside it loses only the menu.
 pub(super) fn dismiss(
-    store: &mut UiDocumentStore,
-    stream: &mut Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: &mut Option<&mut UIActionSink<'_>>,
     stack: &PopupStack,
     presses: &PressWitness,
     keyboard: &UiInputKeyStep,
@@ -302,8 +302,8 @@ pub(super) fn dismiss(
 
 /// Close one popup, say why it closed, and settle the focus it was holding.
 fn close(
-    store: &mut UiDocumentStore,
-    stream: &mut Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: &mut Option<&mut UIActionSink<'_>>,
     frame: PopupFrame,
     modifiers: UiActionModifiers,
     reason: UiPopupReason,
@@ -337,8 +337,8 @@ fn close(
 /// pressed is still resting there, wherever it travels, so the hint of a
 /// control being pressed stays and nothing it is dragged over raises its own.
 pub(super) fn tooltips(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     bound: Option<u32>,
     modifiers: UiActionModifiers,
@@ -407,7 +407,7 @@ pub(super) fn tooltips(
         state.view().style(tooltip).position_anchor,
         acacia_ui_style::PositionAnchor::Auto
     ) {
-        opening.anchor = UiPopupAnchor::Element(invoker);
+        opening.anchor = UIPopupAnchor::Element(invoker);
         opening.within = Some(invoker);
     }
     manager::open_as(state, stream, canvas, tooltip, opening, modifiers);
@@ -416,7 +416,7 @@ pub(super) fn tooltips(
 /// How long the tooltip the pointer rests on still waits before it opens or
 /// closes, in seconds, when one is waiting. Nothing but time drives it, so the
 /// frame it changes on has to be asked for ahead.
-pub(super) fn tooltip_wait(state: &MountedUiInstance, now: f64) -> Option<f64> {
+pub(super) fn tooltip_wait(state: &MountedUIInstance, now: f64) -> Option<f64> {
     let hover = state.tooltip_hover?;
     if let Some(left_since) = hover.left_since
         && state.popups.is_open(hover.tooltip)
@@ -434,13 +434,13 @@ pub(super) fn tooltip_wait(state: &MountedUiInstance, now: f64) -> Option<f64> {
 /// The `(invoker, tooltip)` pair the pointer is inside the invoker of,
 /// innermost first. An invoker's `interestfor` hint wins over the hint its own
 /// `title` shows.
-fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<(u32, u32)> {
+fn tooltip_for(state: &MountedUIInstance, hovered: u32) -> Option<(u32, u32)> {
     let view = state.view();
     let mut current = Some(hovered);
     while let Some(invoker) = current {
         if let Some(tooltip) =
             authored::invoker_target(state, invoker, authored::INTEREST_FOR).or_else(|| state.tooltip_node(invoker))
-            && authored::tag(view, tooltip) == Some(UiPopupTag::Tooltip)
+            && authored::tag(view, tooltip) == Some(UIPopupTag::Tooltip)
             && view.is_visible(tooltip)
             && view.style(tooltip).visibility == Visibility::Visible
             && says_something(view, tooltip)
@@ -455,11 +455,11 @@ fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<(u32, u32)> {
 /// The `(invoker, tooltip)` pair of the element focus was moved onto by the
 /// keyboard, when its `interestfor` names a hint: focus shows interest as
 /// hovering does. A `title` is the pointer's alone, as in browsers.
-fn focused_interest(state: &MountedUiInstance) -> Option<(u32, u32)> {
+fn focused_interest(state: &MountedUIInstance) -> Option<(u32, u32)> {
     let invoker = state.focused_node.filter(|_| state.focus_visible)?;
     let view = state.view();
     let tooltip = authored::invoker_target(state, invoker, authored::INTEREST_FOR)?;
-    (authored::tag(view, tooltip) == Some(UiPopupTag::Tooltip)
+    (authored::tag(view, tooltip) == Some(UIPopupTag::Tooltip)
         && view.is_visible(tooltip)
         && view.style(tooltip).visibility == Visibility::Visible
         && says_something(view, tooltip))
@@ -484,8 +484,8 @@ fn says_something(view: MountedDom<'_>, node: u32) -> bool {
 /// it, which is the same menu answering about somewhere else rather than two
 /// menus disagreeing about what was asked.
 pub(super) fn context_menu(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     witness: &mut PressWitness,
     canvas: acacia_core::Entity,
     target: u32,
@@ -499,7 +499,7 @@ pub(super) fn context_menu(
         .popups
         .iter()
         .map(|popup| popup.node)
-        .filter(|&node| node != menu && authored::tag(state.view(), node) == Some(UiPopupTag::Popover))
+        .filter(|&node| node != menu && authored::tag(state.view(), node) == Some(UIPopupTag::Popover))
         .collect();
     for node in replaced {
         manager::close(
@@ -512,8 +512,8 @@ pub(super) fn context_menu(
         );
     }
     let (anchor, reason) = match at {
-        Some(point) => (UiPopupAnchor::Point(point), UiPopupReason::ContextPointer),
-        None => (UiPopupAnchor::Element(target), UiPopupReason::Invoke),
+        Some(point) => (UIPopupAnchor::Point(point), UiPopupReason::ContextPointer),
+        None => (UIPopupAnchor::Element(target), UiPopupReason::Invoke),
     };
     let mut opening = PopupOpening::authored(state, menu, reason);
     opening.anchor = anchor;
@@ -538,8 +538,8 @@ const BUILT_IN_COMMANDS: [&str; 6] = [
 /// a listener of the `command` it fires may cancel it. Answers whether
 /// `target` invoked one.
 pub(super) fn invoke_command(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     target: u32,
@@ -571,7 +571,7 @@ pub(super) fn invoke_command(
         state,
         stream.as_deref_mut(),
         canvas,
-        UiActionSource::new(state, popup),
+        UIActionSource::new(state, popup),
         state.target_window,
         key,
         modifiers,
@@ -580,7 +580,7 @@ pub(super) fn invoke_command(
             argument: UiOptionValue::none(),
         }),
     );
-    if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+    if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
         let action = DefaultAction::RunCommand {
             invoker: state.identify(invoker),
             target: state.identify(popup),
@@ -595,8 +595,8 @@ pub(super) fn invoke_command(
 /// Run the built-in `command` that `invoker` names at `popup`, answering
 /// whether it is one.
 pub(super) fn run_command(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     invoker: u32,
@@ -643,8 +643,8 @@ pub(super) fn run_command(
 }
 
 fn open_invoked(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     invoker: u32,
     popup: u32,
@@ -658,10 +658,10 @@ fn open_invoked(
     };
     let view = state.view();
     let anchor_to_invoker = matches!(view.style(popup).position_anchor, acacia_ui_style::PositionAnchor::Auto)
-        && (authored::tag(view, popup) != Some(UiPopupTag::Dialog)
+        && (authored::tag(view, popup) != Some(UIPopupTag::Dialog)
             || view.style(popup).position_area != acacia_ui_style::PositionArea::None);
     if anchor_to_invoker {
-        opening.anchor = UiPopupAnchor::Element(invoker);
+        opening.anchor = UIPopupAnchor::Element(invoker);
     }
     opening.within = Some(invoker);
     manager::open_as(state, stream, canvas, popup, opening, modifiers);
@@ -675,8 +675,8 @@ fn open_invoked(
 /// are the same act with different meanings, so both go through here: the popup
 /// says what happened, and then it goes.
 pub(super) fn submit_or_cancel(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     target: u32,
@@ -697,7 +697,7 @@ pub(super) fn submit_or_cancel(
         state,
         stream.as_deref_mut(),
         canvas,
-        UiActionSource::new(state, popup),
+        UIActionSource::new(state, popup),
         state.target_window,
         key,
         modifiers,
@@ -709,7 +709,7 @@ pub(super) fn submit_or_cancel(
         }),
     );
     // A submission a listener may cancel closes the popup once it has not.
-    if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+    if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
         let popup = state.identify(popup);
         super::default_action::hold(state, event, modifiers, DefaultAction::SubmitPopup { popup });
         return true;
@@ -719,8 +719,8 @@ pub(super) fn submit_or_cancel(
 
 /// Close `popup` as a submission does, once no listener canceled it.
 pub(super) fn close_submitted(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     popup: u32,
     modifiers: UiActionModifiers,
@@ -731,7 +731,7 @@ pub(super) fn close_submitted(
 /// What invoking `target` means to the popup it sits in, when it means
 /// anything: the `type` written on it or on something it sits inside, up to the
 /// popup itself.
-fn submission(state: &MountedUiInstance, popup: u32, target: u32) -> Option<(UiEventKey, UiPopupReason)> {
+fn submission(state: &MountedUIInstance, popup: u32, target: u32) -> Option<(UiEventKey, UiPopupReason)> {
     let view = state.view();
     let mut current = Some(target);
     while let Some(node) = current {

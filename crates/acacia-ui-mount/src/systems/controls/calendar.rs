@@ -13,7 +13,7 @@
 
 use super::date_time::{self, DAY_MS, DateKind, DateRange};
 use super::picker::{self, PickerSection};
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 const MONTH_NAMES: [&str; 12] = [
     "January",
@@ -136,7 +136,7 @@ pub(crate) fn sections(kind: DateKind) -> &'static [PickerSection] {
 }
 
 /// Make `section` under `root`, appending its nodes to `nodes`.
-pub(crate) fn build(state: &mut MountedUiInstance, section: PickerSection, root: u32, nodes: &mut Vec<u32>) {
+pub(crate) fn build(state: &mut MountedUIInstance, section: PickerSection, root: u32, nodes: &mut Vec<u32>) {
     match section {
         PickerSection::Calendar | PickerSection::Months => {
             let header = state.push_picker_node(Some(root), "header");
@@ -190,7 +190,7 @@ pub(crate) fn build(state: &mut MountedUiInstance, section: PickerSection, root:
 
 /// Read `input`'s value into the picker as it opens for it: the calendar
 /// shows the month of its date, else of today, else of `min`.
-pub(crate) fn picker_opened(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn picker_opened(state: &mut MountedUIInstance, input: u32) {
     let view = state.view();
     let Some(kind) = DateKind::of(view, input) else {
         return;
@@ -246,7 +246,7 @@ fn month_start(months: i64) -> (i64, i64, u32) {
 }
 
 /// Show `input`'s value and what it allows in the sections it picks with.
-pub(crate) fn sync(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn sync(state: &mut MountedUIInstance, input: u32) {
     let view = state.view();
     let Some(kind) = DateKind::of(view, input) else {
         return;
@@ -284,7 +284,7 @@ fn aria(on: bool) -> Option<&'static str> {
 }
 
 fn sync_calendar(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     nodes: &[u32],
     kind: DateKind,
     range: &DateRange,
@@ -332,7 +332,7 @@ fn sync_calendar(
 }
 
 fn sync_months(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     nodes: &[u32],
     range: &DateRange,
     number: Option<f64>,
@@ -352,7 +352,7 @@ fn sync_months(
 }
 
 fn sync_clock(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     nodes: &[u32],
     kind: DateKind,
     range: &DateRange,
@@ -399,7 +399,7 @@ fn sync_clock(
 }
 
 /// Write `value` as the open picker's input's value from a pick.
-fn pick(state: &mut MountedUiInstance, input: u32, value: &str) -> bool {
+fn pick(state: &mut MountedUIInstance, input: u32, value: &str) -> bool {
     let changed = picker::write_value(state, input, value);
     sync(state, input);
     changed
@@ -419,7 +419,7 @@ fn day_value(kind: DateKind, day: i64, number: Option<f64>) -> Option<String> {
 }
 
 /// Take a click on `node` in the open picker.
-pub fn click(state: &mut MountedUiInstance, node: u32) -> CalendarClick {
+pub fn click(state: &mut MountedUIInstance, node: u32) -> CalendarClick {
     let Some(input) = picker::open_owner(state) else {
         return CalendarClick::Nothing;
     };
@@ -494,7 +494,7 @@ pub fn click(state: &mut MountedUiInstance, node: u32) -> CalendarClick {
 /// holds; an empty value takes the rest from midnight of the day the
 /// calendar is on.
 fn set_time(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     input: u32,
     kind: DateKind,
     number: Option<f64>,
@@ -518,7 +518,7 @@ fn set_time(
 
 /// Move the keyboard through the open picker. Answers whether the input's
 /// value changed, which only a time step does.
-pub fn move_active(state: &mut MountedUiInstance, by: CalendarMove) -> bool {
+pub fn move_active(state: &mut MountedUIInstance, by: CalendarMove) -> bool {
     let Some(input) = picker::open_owner(state) else {
         return false;
     };
@@ -577,7 +577,7 @@ pub fn move_active(state: &mut MountedUiInstance, by: CalendarMove) -> bool {
 
 /// Pick the day, week or month the keyboard is on, when the input allows
 /// it. Answers whether the value changed and whether anything was picked.
-pub fn choose_active(state: &mut MountedUiInstance) -> Option<bool> {
+pub fn choose_active(state: &mut MountedUIInstance) -> Option<bool> {
     let input = picker::open_owner(state)?;
     let kind = DateKind::of(state.view(), input)?;
     let active = state.input_picker.as_ref()?.date.active;

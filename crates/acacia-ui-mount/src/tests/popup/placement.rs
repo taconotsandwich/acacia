@@ -332,11 +332,11 @@ fn an_arrow_at_its_parents_vertical_midpoint_reads_the_bottom_corner_radii() {
     let pop = crate::test_support::systems::node_index(&world, entity, "#pop");
     let arrow = crate::test_support::systems::node_index(&world, entity, "#arrow");
     {
-        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let store = world.resource_mut::<crate::UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(state.open_popup(
             pop,
-            UiPopupAnchor::Element(anchor),
+            UIPopupAnchor::Element(anchor),
             placement(UiPopupSide::Bottom, UiPopupAlignment::Start),
             plain(),
         ));
@@ -344,7 +344,7 @@ fn an_arrow_at_its_parents_vertical_midpoint_reads_the_bottom_corner_radii() {
     crate::test_support::systems::settle_documents(&mut world);
     crate::systems::ui_popup_placement_system(&mut world);
 
-    let store = world.resource::<crate::UiDocumentStore>();
+    let store = world.resource::<crate::UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(state.popups.nudge(arrow), Some([5.0, 0.0]));
 }

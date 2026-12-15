@@ -14,7 +14,7 @@ use crate::parity::create;
 #[test]
 fn the_list_takes_the_free_width_beside_a_fixed_inspector() {
     let fixture = Fixture::new();
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let rect =
         |id| acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, fixture.element(id)).unwrap();
@@ -28,26 +28,26 @@ fn the_list_takes_the_free_width_beside_a_fixed_inspector() {
 
 /// Whether the project list has a row keyed `key`.
 fn listed(fixture: &Fixture, key: &str) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     document
         .collection_item_handle(
             fixture.element("projects"),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             "project-card",
         )
         .is_some()
 }
 
 fn classes(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> Vec<String> {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let node = document.resolve(element).unwrap();
     document.view().classes(node).to_vec()
 }
 
 fn visible(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     document.is_visible_at(document.resolve(element).unwrap())
 }
@@ -73,7 +73,7 @@ fn running_projects_list_above_the_recent_ones_with_their_own_dot() {
     let dot = |key: &str| classes(&fixture, fixture.item("projects", key, "status-dot"));
     assert!(dot(second).iter().any(|class| class == "is-running"));
     assert_eq!(dot(first), ["status-dot"]);
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(
             store.get(fixture.canvas).unwrap(),
@@ -86,7 +86,7 @@ fn running_projects_list_above_the_recent_ones_with_their_own_dot() {
 
 /// The text one row's `id` shows.
 fn row_text(fixture: &Fixture, key: &str, id: &str) -> String {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.item("projects", key, id)).unwrap()
 }
 
@@ -101,7 +101,7 @@ fn rows_show_the_path_and_last_open_and_mark_a_missing_folder() {
     assert!(std::path::Path::new(&subtitle).ends_with("first"), "{subtitle}");
     assert_eq!(row_text(&fixture, key, "card-status"), "Just now");
     {
-        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let store = fixture.app.world.resource::<UIDocumentStore>();
         let mounted = store.get(fixture.canvas).unwrap();
         let header = fixture.item("projects", "header:Recent", "section-header");
         let node = mounted.resolve(header).unwrap();
@@ -224,14 +224,14 @@ fn the_sort_select_switches_between_last_opened_and_name() {
     create(&mut fixture, "first");
     assert_eq!(
         fixture.selected_key("project-sort"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("last-opened".into()))
+        Some(acacia_ui_mount::UISelectionKey::Text("last-opened".into()))
     );
     fixture.click(fixture.element("project-sort"));
     fixture.click(fixture.element("sort-name"));
     assert_eq!(fixture.state().controller.list().sort, ProjectSort::Name);
     assert_eq!(
         fixture.selected_key("project-sort"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("name".into()))
+        Some(acacia_ui_mount::UISelectionKey::Text("name".into()))
     );
 }
 

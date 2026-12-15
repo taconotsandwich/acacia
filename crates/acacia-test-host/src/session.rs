@@ -280,7 +280,7 @@ impl TestSession {
                     failure.source = source;
                     self.fail(failure);
                 }
-            } else if let acacia_test::TestCommand::Ui { target, action, source } = command {
+            } else if let acacia_test::TestCommand::UI { target, action, source } = command {
                 if let Err(mut failure) = host.execute_ui(&self.aliases, &target, action) {
                     failure.source = source;
                     self.fail(failure);

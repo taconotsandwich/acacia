@@ -19,7 +19,7 @@ fn a_name_the_host_does_not_expose_resolves_to_nothing() {
     let events = wiring::build_event_access_registry();
 
     assert!(
-        resources.resolve("UiDocumentStore").is_none(),
+        resources.resolve("UIDocumentStore").is_none(),
         "the allowlist is the whole answer: a resource the host holds but does \
          not expose is not reachable by naming it"
     );

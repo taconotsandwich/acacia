@@ -18,8 +18,8 @@ const MARKUP: &str = r#"<html><body><div id="panel"><span id="label">authored</s
 
 /// One mount of `MARKUP`, wired the way a canvas wires it: a layout node per
 /// document node, parented as the document parents them.
-fn mount() -> MountedUiInstance {
-    let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
+fn mount() -> MountedUIInstance {
+    let mut state = MountedUIInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
     for i in 0..state.nodes.len() {
         let style = computed_to_taffy(&state.nodes[i].computed_style);
         let taffy_node = state.layout_tree.add_node(style, i as u32);
@@ -42,7 +42,7 @@ fn mount() -> MountedUiInstance {
 }
 
 /// The node an authored id names.
-fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
+fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
     state
         .find_authored_node(authored_id)
         .expect("test document authors this id")
@@ -57,7 +57,7 @@ fn content(text: &str) -> ComputedStyle {
 }
 
 /// Where `child` sits among `parent`'s layout children.
-fn position(state: &MountedUiInstance, parent: u32, child: taffy::NodeId) -> Option<usize> {
+fn position(state: &MountedUIInstance, parent: u32, child: taffy::NodeId) -> Option<usize> {
     let parent_node = state.nodes[parent as usize].taffy_node?;
     state
         .layout_tree

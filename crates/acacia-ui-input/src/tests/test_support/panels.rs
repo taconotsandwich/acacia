@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ui_style::Display;
-use {acacia_ui_mount::UiBindingValue, acacia_ui_mount::set_presentation_binding};
+use {acacia_ui_mount::UIBindingValue, acacia_ui_mount::set_presentation_binding};
 
 pub fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_header() {
     let (mut world, entity) = navigation_world(PAGE);
@@ -45,11 +45,11 @@ pub fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
     settle_documents(&mut world);
     tab_key(&mut world);
     assert_eq!(focused(&world, entity), Some(node_index(&world, entity, "#inside")));
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     set_presentation_binding(
         state,
         acacia_ui_api::UiBindingId::from_name("expanded"),
-        UiBindingValue::boolean(false),
+        UIBindingValue::boolean(false),
     )
     .unwrap();
     assert_eq!(state.focused_node, Some(header));
@@ -57,7 +57,7 @@ pub fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
     settle_documents(&mut world);
     let tree = semantics(&mut world, entity);
     let semantic = tree.iter().find(|node| node.node == header).unwrap();
-    assert_eq!(semantic.role, acacia_ui_mount::UiSemanticRole::Disclosure);
+    assert_eq!(semantic.role, acacia_ui_mount::UISemanticRole::Disclosure);
     assert_eq!(semantic.state.expanded, Some(false));
     assert!(tree.iter().all(|node| node.node != content));
 }
@@ -75,7 +75,7 @@ pub fn tabs_use_only_the_authored_orientation_and_report_accessibility_selection
     settle_documents(&mut world);
     let tree = semantics(&mut world, entity);
     let semantic = tree.iter().find(|node| node.node == a).unwrap();
-    assert_eq!(semantic.role, acacia_ui_mount::UiSemanticRole::Tab);
+    assert_eq!(semantic.role, acacia_ui_mount::UISemanticRole::Tab);
     assert!(semantic.state.selected);
 }
 

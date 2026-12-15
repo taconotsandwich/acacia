@@ -11,7 +11,7 @@ use acacia_ui_style::{
 };
 use acacia_ui_text::{BreakPolicy, Font};
 
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TextMeasureKey {
@@ -80,43 +80,43 @@ pub struct TextMeasureKey {
 }
 
 // ---------------------------------------------------------------------------
-// UiDocumentAssets: loaded UI documents keyed by AssetId
+// UIDocumentAssets: loaded UI documents keyed by AssetId
 // ---------------------------------------------------------------------------
 
-pub struct UiDocumentAssets {
-    documents: HashMap<AssetId, Arc<CompiledUiDocument>>,
+pub struct UIDocumentAssets {
+    documents: HashMap<AssetId, Arc<CompiledUIDocument>>,
 }
 
-impl Resource for UiDocumentAssets {}
+impl Resource for UIDocumentAssets {}
 
-impl UiDocumentAssets {
+impl UIDocumentAssets {
     pub fn new() -> Self {
         Self {
             documents: HashMap::new(),
         }
     }
 
-    pub fn insert(&mut self, id: AssetId, doc: CompiledUiDocument) {
+    pub fn insert(&mut self, id: AssetId, doc: CompiledUIDocument) {
         self.documents.insert(id, Arc::new(doc));
     }
 
-    pub fn get(&self, id: AssetId) -> Option<&Arc<CompiledUiDocument>> {
+    pub fn get(&self, id: AssetId) -> Option<&Arc<CompiledUIDocument>> {
         self.documents.get(&id)
     }
 
-    pub fn remove(&mut self, id: AssetId) -> Option<Arc<CompiledUiDocument>> {
+    pub fn remove(&mut self, id: AssetId) -> Option<Arc<CompiledUIDocument>> {
         self.documents.remove(&id)
     }
 }
 
-impl Default for UiDocumentAssets {
+impl Default for UIDocumentAssets {
     fn default() -> Self {
         Self::new()
     }
 }
 
 // ---------------------------------------------------------------------------
-// UiFontAssets: packaged font files keyed by AssetId
+// UIFontAssets: packaged font files keyed by AssetId
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -133,16 +133,16 @@ pub struct FontFaceLoad {
     pub registered: bool,
 }
 
-pub struct UiFontAssets {
+pub struct UIFontAssets {
     pub handles: HashMap<AssetId, Handle<Font>>,
     pub registered: HashMap<AssetId, bool>,
     pub font_faces: HashMap<FontFaceLoadKey, FontFaceLoad>,
     pub catalog_scanned: bool,
 }
 
-impl Resource for UiFontAssets {}
+impl Resource for UIFontAssets {}
 
-impl UiFontAssets {
+impl UIFontAssets {
     pub fn new() -> Self {
         Self {
             handles: HashMap::new(),
@@ -153,7 +153,7 @@ impl UiFontAssets {
     }
 }
 
-impl Default for UiFontAssets {
+impl Default for UIFontAssets {
     fn default() -> Self {
         Self::new()
     }
@@ -165,7 +165,7 @@ impl Default for UiFontAssets {
 /// arrives after focus moved on lands nowhere rather than in whatever field is
 /// focused when it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiPendingPaste {
+pub struct UIPendingPaste {
     pub control: u32,
     pub request: acacia_window::WindowClipboardRequestId,
 }
@@ -301,7 +301,7 @@ impl InlineLayoutState {
 /// deliberately no runtime concept of a "selected element": the shell owns
 /// selection and submits only a plain rect, colour, and thickness here.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct UiDebugHighlight {
+pub struct UIDebugHighlight {
     /// Absolute canvas-layout-space rect `[x, y, width, height]` to outline, or
     /// `None` to draw nothing -- selection cleared, or the id resolved to no live
     /// element this frame (e.g. a document edit removed it).
@@ -313,4 +313,4 @@ pub struct UiDebugHighlight {
     pub thickness: f32,
 }
 
-impl Resource for UiDebugHighlight {}
+impl Resource for UIDebugHighlight {}

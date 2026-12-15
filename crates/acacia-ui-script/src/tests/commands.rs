@@ -31,7 +31,7 @@ fn served_property(world: &World, command: UiCommandId) -> UiPropertyValueData {
 
 /// The text `element` holds on `canvas`, read straight from the mount.
 fn mounted_text(world: &World, canvas: Entity, element: UiElementId) -> String {
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     acacia_ui_mount::presentation_text(state, element)
         .expect("the element holds text")
@@ -60,7 +60,7 @@ fn a_date_input_reads_and_takes_its_value_as_a_number_and_clearing_it_empties_it
     const DAY: f64 = 86_400_000.0;
 
     let held = |world: &World| {
-        let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+        let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
         let state = store.get(canvas).expect("the canvas is mounted");
         let node = acacia_ui_mount::presentation::element_of(state, day).expect("the input is mounted");
         acacia_ui_mount::systems::controls::picker::value(state.view(), node).to_owned()
@@ -147,7 +147,7 @@ fn a_text_selection_is_written_read_and_typed_over() {
         range(2, 2),
         "the caret follows the text put in"
     );
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(field).expect("the handle is live");
     assert_eq!(state.direct_text_content(node).as_deref(), Some("ly"));
@@ -168,7 +168,7 @@ fn text_ranges_are_written_through_their_typed_command() {
 
     assert_eq!(served(&world, written), UiCommandResultValueData::None);
     assert_eq!(refused(&world, unknown), UiCommandError::WrongValueKind);
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(field).expect("the handle is live");
     let view = state.view();
@@ -313,11 +313,11 @@ const MOUNT_PAGE: &str = concat!(
 fn mount_at(world: &mut World, page: Entity, host: Entity, at: &str) {
     let element = element(world, host, at);
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(page)
         .expect("the page is mounted");
     state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-        acacia_ui_mount::UiCanvasMount { host, element },
+        acacia_ui_mount::UICanvasMount { host, element },
     ));
     acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state);
 }
@@ -348,7 +348,7 @@ fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
     assert_eq!(hit_at(&mut world, [50.0, 50.0]), (Some(target), [30.0, 10.0]));
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(host).expect("the host is mounted");
         let anchor = state.dom().query_selector("#anchor").expect("authored");
         let menu = state.dom().query_selector("#menu").expect("authored");
@@ -362,9 +362,9 @@ fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
         };
         assert!(state.open_popup(
             menu,
-            acacia_ui_mount::UiPopupAnchor::Element(anchor),
+            acacia_ui_mount::UIPopupAnchor::Element(anchor),
             below,
-            acacia_ui_mount::UiPopupBehavior::default(),
+            acacia_ui_mount::UIPopupBehavior::default(),
         ));
     }
     frame(&mut world);
@@ -437,7 +437,7 @@ fn the_command_pass_can_register_and_remove_a_listener() {
     let go = element(&world, canvas, "go");
     let event = UiEventId::Click.at(UiEventPhase::End);
     let attached = |world: &World| {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         has_listener(state, state.resolve(go).unwrap(), event)
     };

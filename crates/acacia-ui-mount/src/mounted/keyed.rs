@@ -1,4 +1,4 @@
-use super::{MountedSelection, MountedUiInstance, UiSelectionKey};
+use super::{MountedSelection, MountedUIInstance, UISelectionKey};
 use acacia_ui_api::{UiCommandError, UiElementId, UiPropertyId, UiSelectionMode};
 
 #[derive(Clone, Debug)]
@@ -8,14 +8,14 @@ pub(crate) struct PendingSelection {
     pub selection: MountedSelection,
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     pub(crate) fn validate_selection_binding(
         &self,
         element: u32,
         target: UiPropertyId,
-        value: &crate::UiBindingValue,
+        value: &crate::UIBindingValue,
     ) -> Result<(), UiCommandError> {
-        use crate::UiBindingValue as BindingValue;
+        use crate::UIBindingValue as BindingValue;
         use acacia_value::Value;
         let selection = match (target, value) {
             (UiPropertyId::SELECTED_INDEX, BindingValue::Value(Value::Int(index))) => MountedSelection {
@@ -40,7 +40,7 @@ impl MountedUiInstance {
             .position(|view| view.element == element && view.overscan.is_some())
     }
 
-    pub fn logical_keys(&self, view: usize) -> Vec<UiSelectionKey> {
+    pub fn logical_keys(&self, view: usize) -> Vec<UISelectionKey> {
         let definition = &self.collection_views[view];
         let records = self.collection_records(definition.collection).unwrap_or_default();
         let Some(projection) = self.collections.projection(view) else {

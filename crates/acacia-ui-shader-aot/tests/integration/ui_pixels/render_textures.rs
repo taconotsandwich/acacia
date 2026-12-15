@@ -14,19 +14,19 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraViewport, CameraViewportProviders};
 use acacia_rhi::{Handle, TextureFormat};
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
-use acacia_ui_paint::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
-use acacia_ui_paint::{UiDrawList, UiDynamicFramePumps, UiDynamicImageSources};
+use acacia_ui_paint::batch::{UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
+use acacia_ui_paint::{UIDrawList, UIDynamicFramePumps, UIDynamicImageSources};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
     acacia_ui_api::UiElementId,
     acacia_ui_mount::{
-        UiDocumentStore, UiElementImage, UiElementImages, set_element_image, ui_element_image_pump,
+        UIDocumentStore, UIElementImage, UIElementImages, set_element_image, ui_element_image_pump,
         ui_element_image_system,
     },
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -74,7 +74,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let state = build_canvas_state_from_doc(
         &compiled,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceCamera,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -109,16 +109,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     providers.register_viewport_provider(whole_viewport);
     providers.register_target_texture_provider(drawn_into);
     world.insert_resource(providers);
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let canvas = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+    world.resource_mut::<UIDocumentStore>().insert(canvas, state);
     settle(&mut world);
     world
 }
@@ -139,8 +139,8 @@ fn a_canvas_drawn_into_a_render_texture_draws_in_its_pixels() {
         return;
     };
     let mut laid_out = texture_canvas();
-    let list = laid_out.remove_resource::<UiDrawList>().unwrap();
-    let entries = laid_out.remove_resource::<UiScreenCameraDrawList>().unwrap();
+    let list = laid_out.remove_resource::<UIDrawList>().unwrap();
+    let entries = laid_out.remove_resource::<UIScreenCameraDrawList>().unwrap();
     let [entry] = entries.entries.as_slice() else {
         panic!("one canvas is drawn for the camera");
     };
@@ -194,7 +194,7 @@ fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTexture>, top:
 
 /// The gallery's `#image` element, by its canvas and handle.
 fn image_element(authored: &World) -> (Entity, UiElementId) {
-    let store = authored.resource::<UiDocumentStore>();
+    let store = authored.resource::<UIDocumentStore>();
     let (canvas, state) = store.iter().next().expect("the gallery canvas is mounted");
     (*canvas, state.element_handle("image").unwrap())
 }
@@ -208,16 +208,16 @@ fn showing<R: Resource>(
     prepare: impl FnOnce(&mut World),
 ) -> (World, Box<dyn RenderFeature>) {
     settle(authored);
-    let list = authored.remove_resource::<UiDrawList>().unwrap();
+    let list = authored.remove_resource::<UIDrawList>().unwrap();
     configured_world(gpu, list, OUTPUT, CanvasMode::Overlay, |world| {
-        world.insert_resource(authored.remove_resource::<UiOverlayDrawList>().unwrap());
-        world.insert_resource(authored.remove_resource::<UiDocumentStore>().unwrap());
-        world.insert_resource(authored.remove_resource::<UiDynamicImageSources>().unwrap());
-        world.insert_resource(authored.remove_resource::<UiElementImages>().unwrap());
+        world.insert_resource(authored.remove_resource::<UIOverlayDrawList>().unwrap());
+        world.insert_resource(authored.remove_resource::<UIDocumentStore>().unwrap());
+        world.insert_resource(authored.remove_resource::<UIDynamicImageSources>().unwrap());
+        world.insert_resource(authored.remove_resource::<UIElementImages>().unwrap());
         world.insert_resource(authored.remove_resource::<R>().unwrap());
         world.insert_resource(authored.remove_resource::<TextureStore>().unwrap());
         world.insert_resource(acacia_loader::AssetServer::new());
-        let mut pumps = UiDynamicFramePumps::new();
+        let mut pumps = UIDynamicFramePumps::new();
         pumps.register(ui_element_image_pump);
         world.insert_resource(pumps);
         prepare(world);
@@ -245,7 +245,7 @@ fn an_element_shows_the_render_texture_it_was_handed() {
         &mut authored,
         canvas,
         element,
-        Some(UiElementImage::RenderTexture(target.value())),
+        Some(UIElementImage::RenderTexture(target.value())),
     )
     .unwrap();
     let (mut world, feature) = showing::<RenderTextureRegistry>(&gpu, &mut authored, |world| {
@@ -314,7 +314,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
         &mut authored,
         canvas,
         element,
-        Some(UiElementImage::Texture(texture.value())),
+        Some(UIElementImage::Texture(texture.value())),
     )
     .unwrap();
     let (world, feature) = showing::<RuntimeTextureRegistry>(&gpu, &mut authored, |_| {});

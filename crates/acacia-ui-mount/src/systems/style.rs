@@ -24,7 +24,7 @@ use restyle::{
 
 use crate::containers::Containers;
 use crate::css_loader::CascadingStyleSheets;
-use crate::mounted::{MountedUiInstance, SelectionStyle, UiDocumentStore};
+use crate::mounted::{MountedUIInstance, SelectionStyle, UIDocumentStore};
 
 /// What the surface reports about how a document is being read, beyond the box
 /// it is laid out in: how it is pointed at, and whether less motion was asked
@@ -35,7 +35,7 @@ use crate::mounted::{MountedUiInstance, SelectionStyle, UiDocumentStore};
 /// the same answer. The defaults are the ones CSS states for a surface that
 /// says nothing: a fine pointer that can hover, and motion as authored.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub struct UiMediaPreferences {
+pub struct UIMediaPreferences {
     /// What the reader points with.
     pub pointer: PointerPrecision,
     /// Whether the reader can hover.
@@ -46,7 +46,7 @@ pub struct UiMediaPreferences {
     pub color_scheme: ColorScheme,
 }
 
-impl Resource for UiMediaPreferences {}
+impl Resource for UIMediaPreferences {}
 
 fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
     let mut drained = Vec::with_capacity(source.len());
@@ -69,7 +69,7 @@ pub fn ui_css_load_system(world: &mut World) {
     let Some(server) = resources.borrow::<AssetServer>() else {
         return;
     };
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
 
@@ -119,7 +119,7 @@ pub fn ui_css_load_system(world: &mut World) {
 /// mounted clone is removed from the cascade.
 pub fn ui_css_restyle_system(world: &mut World) {
     let reloaded_assets = super::canvas_sync::reloaded_asset_ids(world);
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
         return;
     };
 
@@ -200,7 +200,7 @@ pub(crate) struct CanvasMotionBatch {
 
 pub(crate) fn begin_motion_batches(
     world: &World,
-    preferences: UiMediaPreferences,
+    preferences: UIMediaPreferences,
 ) -> (Option<&'static dyn UiMotionHost>, Vec<CanvasMotionBatch>) {
     let Some(host) = world
         .get_resource::<UiMotionPort>()
@@ -211,7 +211,7 @@ pub(crate) fn begin_motion_batches(
         return (None, Vec::new());
     };
     let mut batches = Vec::new();
-    if let Some(store) = world.get_resource::<UiDocumentStore>() {
+    if let Some(store) = world.get_resource::<UIDocumentStore>() {
         let mut active_tr = Vec::new();
         for (&canvas, state) in store.iter() {
             host.collect_canvas_transition_elements(world, canvas, &mut active_tr);
@@ -270,8 +270,8 @@ pub(crate) fn flush_motion_batches(
 pub fn ui_style_resolution_system(world: &mut World) {
     crate::motion::ensure_property_port(world);
     let preferences = world
-        .get_resource::<UiMediaPreferences>()
-        .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
+        .get_resource::<UIMediaPreferences>()
+        .map_or_else(UIMediaPreferences::default, |preferences| *preferences);
     let (host, mut motion_batches) = begin_motion_batches(world, preferences);
 
     {
@@ -282,7 +282,7 @@ pub fn ui_style_resolution_system(world: &mut World) {
         let fonts = resources
             .borrow::<acacia_ui_text::FontSystem>()
             .map(|fonts| fonts.metrics_source());
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
             return;
         };
         for (&entity, state) in store.iter_mut() {
@@ -313,9 +313,9 @@ pub fn ui_style_resolution_system(world: &mut World) {
 /// hundredths of nothing are nothing. The size is recorded either way, so the
 /// values that read it are resolved again once it is known.
 pub(crate) fn media_for_canvas(
-    state: &MountedUiInstance,
-    frame_context: &super::UiFrameContext,
-    preferences: UiMediaPreferences,
+    state: &MountedUIInstance,
+    frame_context: &super::UIFrameContext,
+    preferences: UIMediaPreferences,
 ) -> MediaEnvironment {
     let (width, height) = super::layout::canvas_size(state, frame_context).unwrap_or((0.0, 0.0));
     MediaEnvironment {
@@ -336,16 +336,16 @@ pub(crate) fn media_for_canvas(
     }
 }
 
-pub fn settle_pending_styles(state: &mut MountedUiInstance) {
+pub fn settle_pending_styles(state: &mut MountedUIInstance) {
     resolve_styles_for_canvas(state, state.last_style_environment.unwrap_or_default(), 0.0);
 }
 
-pub fn resolve_styles_for_canvas(state: &mut MountedUiInstance, media: MediaEnvironment, _time_secs: f64) {
+pub fn resolve_styles_for_canvas(state: &mut MountedUIInstance, media: MediaEnvironment, _time_secs: f64) {
     resolve_styles_with_motion(state, media, None);
 }
 
 pub(crate) fn resolve_styles_with_motion(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     media: MediaEnvironment,
     mut motion: Option<&mut CanvasMotionBatch>,
 ) {
@@ -369,7 +369,7 @@ pub(crate) fn resolve_styles_with_motion(
 }
 
 fn resolve_dirty_styles(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     media: MediaEnvironment,
     mut motion: Option<&mut CanvasMotionBatch>,
 ) -> Vec<u32> {
@@ -736,7 +736,7 @@ fn resolve_dirty_styles(
 /// is the absence of a highlight rather than an invisible one, and a colour
 /// nobody wrote is the colour the rest of the text is already drawn in.
 fn selection_fragment_style(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     node: u32,
     media: MediaEnvironment,
     authored: bool,
@@ -770,7 +770,7 @@ fn selection_fragment_style(
 /// What a `::placeholder` rule says a control's hint text is drawn in, or
 /// `None` when no `::placeholder` rule targets `node`.
 fn placeholder_fragment_color(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     node: u32,
     media: MediaEnvironment,
     authored: bool,
@@ -804,7 +804,7 @@ fn placeholder_fragment_color(
 /// The computed style of one derived pseudo-element of `node`, before
 /// deciding whether it lives as a layout `GeneratedBox` or inline content.
 fn authored_pseudo_style(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     node: u32,
     slot: PseudoElement,
     part_state: PseudoState,
@@ -839,7 +839,7 @@ fn authored_pseudo_style(
 /// button's label, and its font and colour are the input's unless a rule
 /// says otherwise.
 fn file_selector_button(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     node: u32,
     slot: PseudoElement,
     media: MediaEnvironment,
@@ -867,7 +867,7 @@ fn file_selector_button(
 }
 
 fn sync_inline_pseudo_style(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     slot: PseudoElement,
     inline_pseudo: Option<ComputedStyle>,

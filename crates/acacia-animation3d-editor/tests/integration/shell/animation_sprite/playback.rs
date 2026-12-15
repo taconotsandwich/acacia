@@ -228,7 +228,7 @@ fn the_panel_asks_for_the_image_of_the_frame_the_preview_is_on() {
     let mut project = fixture();
     let sprites = project.sprites.clone();
     let image = {
-        let store = project.app.world.resource::<UiDocumentStore>();
+        let store = project.app.world.resource::<UIDocumentStore>();
         store
             .get(project.entity)
             .unwrap()

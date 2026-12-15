@@ -1,6 +1,6 @@
 use super::{capture, restore};
 use crate::{
-    MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionId, UiCollectionRecord, UiSelectionKey,
+    MountedUIInstance, UIBindingValue, UISelectionKey, UiCollectionChange, UiCollectionId, UiCollectionRecord,
 };
 use std::sync::Arc;
 
@@ -12,36 +12,36 @@ const MARKUP: &str = r#"<html><head><template name="row">
     acacia-items="rows" acacia-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
     <menu id="menu" popover="auto"><button id="action">act</button></menu></body></html>"#;
 
-fn mount(source: &str) -> MountedUiInstance {
-    MountedUiInstance::new(
+fn mount(source: &str) -> MountedUIInstance {
+    MountedUIInstance::new(
         Arc::new(crate::test_support::document(source)),
         Some("project://ui/test.html"),
     )
 }
 
-fn record(key: UiSelectionKey, text: &str) -> UiCollectionRecord {
+fn record(key: UISelectionKey, text: &str) -> UiCollectionRecord {
     UiCollectionRecord::new(
         key,
         vec![(
             crate::UiCollectionFieldId::from_name("label"),
-            UiBindingValue::text(text.into()),
+            UIBindingValue::text(text.into()),
         )],
     )
 }
 
-fn fill(state: &mut MountedUiInstance) {
+fn fill(state: &mut MountedUIInstance) {
     crate::replace_presentation_collection(
         state,
         UiCollectionId::from_name("rows"),
         vec![
-            record(UiSelectionKey::Integer(0), "integer zero"),
-            record(UiSelectionKey::Text(String::new()), "empty text"),
+            record(UISelectionKey::Integer(0), "integer zero"),
+            record(UISelectionKey::Text(String::new()), "empty text"),
         ],
     )
     .unwrap();
 }
 
-fn label(state: &MountedUiInstance, key: &UiSelectionKey) -> crate::UiElementId {
+fn label(state: &MountedUIInstance, key: &UISelectionKey) -> crate::UiElementId {
     state
         .collection_item_handle(state.element_handle("list").unwrap(), key, "label")
         .unwrap()
@@ -51,12 +51,12 @@ fn label(state: &MountedUiInstance, key: &UiSelectionKey) -> crate::UiElementId 
 fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
     let mut source = mount(MARKUP);
     fill(&mut source);
-    let old = label(&source, &UiSelectionKey::Integer(0));
+    let old = label(&source, &UISelectionKey::Integer(0));
     crate::apply_presentation_collection_diff(
         &mut source,
         UiCollectionId::from_name("rows"),
         &[UiCollectionChange::Remove {
-            key: UiSelectionKey::Integer(0),
+            key: UISelectionKey::Integer(0),
         }],
     )
     .unwrap();
@@ -64,13 +64,13 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
         &mut source,
         UiCollectionId::from_name("rows"),
         &[UiCollectionChange::Insert {
-            after: Some(UiSelectionKey::Text(String::new())),
-            record: record(UiSelectionKey::Integer(0), "recycled"),
+            after: Some(UISelectionKey::Text(String::new())),
+            record: record(UISelectionKey::Integer(0), "recycled"),
         }],
     )
     .unwrap();
-    assert_eq!(source.resolve(old), Err(crate::UiHandleRefusal::Stale));
-    let current = label(&source, &UiSelectionKey::Integer(0));
+    assert_eq!(source.resolve(old), Err(crate::UIHandleRefusal::Stale));
+    let current = label(&source, &UISelectionKey::Integer(0));
     source.write_text(current, "runtime label").unwrap();
     source.write_class(current, "selected-record", true).unwrap();
     source
@@ -79,11 +79,11 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
 
     let mut target = mount(MARKUP);
     fill(&mut target);
-    let previous = label(&target, &UiSelectionKey::Integer(0));
+    let previous = label(&target, &UISelectionKey::Integer(0));
     restore(&mut target, &capture(&source).unwrap()).unwrap();
     assert!(target.resolve(previous).is_err());
-    let zero = label(&target, &UiSelectionKey::Integer(0));
-    let empty = label(&target, &UiSelectionKey::Text(String::new()));
+    let zero = label(&target, &UISelectionKey::Integer(0));
+    let empty = label(&target, &UISelectionKey::Text(String::new()));
     assert_eq!(target.read_text(zero).unwrap().as_deref(), Some("runtime label"));
     assert_eq!(target.read_text(empty).unwrap().as_deref(), Some("empty text"));
     assert!(
@@ -106,7 +106,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     let menu = source.resolve(source.element_handle("menu").unwrap()).unwrap();
     source.focused_node = Some(field);
     source.focus_visible = true;
-    source.focus_modality = crate::UiFocusModality::Keyboard;
+    source.focus_modality = crate::UIFocusModality::Keyboard;
     {
         let mut live = source.live_node_mut(field).unwrap();
         live.set_pseudo_state(crate::PseudoState::FOCUS);
@@ -114,13 +114,13 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     }
     source.open_popup_owned(
         menu,
-        crate::UiPopupAnchor::Element(field),
+        crate::UIPopupAnchor::Element(field),
         acacia_ui_api::UiPopupPlacement {
             side: acacia_ui_api::UiPopupSide::Bottom,
             alignment: acacia_ui_api::UiPopupAlignment::Start,
             offset: acacia_ui_api::UiLengthPercentage::ZERO,
         },
-        crate::UiPopupBehavior::menu(),
+        crate::UIPopupBehavior::menu(),
         None,
     );
     let mut live_field = source.live_node_mut(field).unwrap();
@@ -146,7 +146,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     assert_eq!(target.document.bytes(), source.document.bytes());
     let field = target.resolve(target.element_handle("field").unwrap()).unwrap();
     assert_eq!(target.focused_node, Some(field));
-    assert_eq!(target.focus_modality, crate::UiFocusModality::Keyboard);
+    assert_eq!(target.focus_modality, crate::UIFocusModality::Keyboard);
     assert_eq!(
         target.view().live_node(field).unwrap().state().scroll_offset,
         [3.0, 0.0]
@@ -156,7 +156,7 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     assert_eq!(target.popups.len(), 1);
     assert_eq!(
         target.popups.iter().next().unwrap().anchor,
-        crate::UiPopupAnchor::Element(field)
+        crate::UIPopupAnchor::Element(field)
     );
 }
 
@@ -199,14 +199,14 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
         &mut source,
         UiCollectionId::from_name("rows"),
         vec![
-            record(UiSelectionKey::Integer(0), "parent"),
-            record(UiSelectionKey::Text(String::new()), "child").with_parent(UiSelectionKey::Integer(0)),
+            record(UISelectionKey::Integer(0), "parent"),
+            record(UISelectionKey::Text(String::new()), "child").with_parent(UISelectionKey::Integer(0)),
         ],
     )
     .unwrap();
     let view = source.element_handle("list").unwrap();
-    crate::set_presentation_tree_expanded(&mut source, view, &UiSelectionKey::Integer(0), true).unwrap();
-    let child = label(&source, &UiSelectionKey::Text(String::new()));
+    crate::set_presentation_tree_expanded(&mut source, view, &UISelectionKey::Integer(0), true).unwrap();
+    let child = label(&source, &UISelectionKey::Text(String::new()));
     source.write_text(child, "expanded child").unwrap();
     let child_node = source.resolve(child).unwrap();
     assert!(source.live_node_mut(child_node).unwrap().write_class("dimmed", true));
@@ -214,9 +214,9 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     restore(&mut target, &capture(&source).unwrap()).unwrap();
     assert_eq!(
         target.collections.projection(0).unwrap().expanded,
-        vec![UiSelectionKey::Integer(0)]
+        vec![UISelectionKey::Integer(0)]
     );
-    let child = label(&target, &UiSelectionKey::Text(String::new()));
+    let child = label(&target, &UISelectionKey::Text(String::new()));
     assert_eq!(target.read_text(child).unwrap().as_deref(), Some("expanded child"));
     assert_eq!(
         target.classes_at(target.resolve(child).unwrap()),
@@ -224,6 +224,6 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     );
     assert_eq!(
         target.collection_records(UiCollectionId::from_name("rows")).unwrap()[1].parent,
-        Some(UiSelectionKey::Integer(0))
+        Some(UISelectionKey::Integer(0))
     );
 }

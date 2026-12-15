@@ -5,7 +5,7 @@ const BOUND_VISIBILITY: &str = r#"<html><head><style>
 
 fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {
     let instance = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .document_instance();
@@ -95,7 +95,7 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
         );
         let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
             world
-                .resource_mut::<UiDocumentStore>()
+                .resource_mut::<UIDocumentStore>()
                 .get_mut(canvas)
                 .unwrap(),
             &replacement,
@@ -106,7 +106,7 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
         frame(&mut world);
         presented_visibility(&world, screen, false);
         let instance = world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
             .document_instance();

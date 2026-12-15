@@ -7,19 +7,19 @@ pub fn ui_paint_system(world: &mut World) {
     // Editor-only selection highlight. Read (and copy out) before any mutable
     // world borrow below; absent for shipped games, so this is a no-op for them.
     let selection_highlight = world
-        .get_resource::<UiDebugHighlight>()
+        .get_resource::<UIDebugHighlight>()
         .and_then(|highlight| highlight.rect.map(|rect| (rect, highlight.color, highlight.thickness)));
     // The image masks `hit-test-alpha` reads are asked for here and built by
     // the upload, so they outlive a frame.
-    if !world.resources().contains::<acacia_ui_paint::UiImageCoverage>() {
-        world.insert_resource(acacia_ui_paint::UiImageCoverage::default());
+    if !world.resources().contains::<acacia_ui_paint::UIImageCoverage>() {
+        world.insert_resource(acacia_ui_paint::UIImageCoverage::default());
     }
     let frame_context = ui_frame_context(world);
     let prepared_world_text = super::world_text::prepare_world_text(world);
     let resources = world.resources();
-    let mut overlay_list = resources.borrow_mut::<UiOverlayDrawList>();
-    let mut camera_list = resources.borrow_mut::<UiScreenCameraDrawList>();
-    let mut world_list = resources.borrow_mut::<UiWorldSpaceDrawList>();
+    let mut overlay_list = resources.borrow_mut::<UIOverlayDrawList>();
+    let mut camera_list = resources.borrow_mut::<UIScreenCameraDrawList>();
+    let mut world_list = resources.borrow_mut::<UIWorldSpaceDrawList>();
     if let Some(list) = overlay_list.as_deref_mut() {
         list.entries.clear();
     }
@@ -29,7 +29,7 @@ pub fn ui_paint_system(world: &mut World) {
     if let Some(list) = world_list.as_deref_mut() {
         list.entries.clear();
     }
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     if let Some(mut atlas) = resources.borrow_mut::<acacia_ui_text::GlyphAtlas>() {
@@ -41,7 +41,7 @@ pub fn ui_paint_system(world: &mut World) {
     if let Some(server) = resources.borrow::<acacia_loader::AssetServer>() {
         super::vector::resolve_vector_images(&mut store, &server);
     }
-    if let Some(mut coverage) = resources.borrow_mut::<acacia_ui_paint::UiImageCoverage>() {
+    if let Some(mut coverage) = resources.borrow_mut::<acacia_ui_paint::UIImageCoverage>() {
         acacia_ui_mount::systems::geometry::coverage::share_coverage(
             store.iter_mut().map(|(_, state)| state),
             &mut coverage,
@@ -64,7 +64,7 @@ pub fn ui_paint_system(world: &mut World) {
         if state.mount.is_some() {
             continue;
         }
-        overlay_builder.begin_canvas(acacia_ui_paint::UiDrawEntryId {
+        overlay_builder.begin_canvas(acacia_ui_paint::UIDrawEntryId {
             entity: *entity,
             view_index: next_view_index,
         });
@@ -105,7 +105,7 @@ pub fn ui_paint_system(world: &mut World) {
         let view_index = next_view_index;
         next_view_index = next_view_index.saturating_add(view_count);
 
-        let entry = UiCanvasDrawEntry {
+        let entry = UICanvasDrawEntry {
             entity: *entity,
             target_window: state.target_window,
             sort_layer: state.sort_layer,
@@ -136,7 +136,7 @@ pub fn ui_paint_system(world: &mut World) {
             }
             acacia_ui_mount::canvas::RenderMode::WorldSpace => {
                 if let Some(list) = world_list.as_deref_mut() {
-                    list.entries.push(UiCanvasDrawEntry {
+                    list.entries.push(UICanvasDrawEntry {
                         target_camera: None,
                         ..entry
                     });
@@ -156,7 +156,7 @@ pub fn ui_paint_system(world: &mut World) {
     }
 
     let draw_list = overlay_builder.finish();
-    if let Some(mut existing) = resources.borrow_mut::<UiDrawList>() {
+    if let Some(mut existing) = resources.borrow_mut::<UIDrawList>() {
         *existing = draw_list;
     }
 

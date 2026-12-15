@@ -17,7 +17,7 @@ fn select_compiles_options_into_a_picker_popup_and_infers_selection_bindings() {
     assert_eq!(popup.children.len(), 2);
     assert_eq!(document.bindings().len(), 2);
     let bytes = document.to_bytes();
-    assert_eq!(CompiledUiDocument::from_bytes(&bytes).unwrap(), document);
+    assert_eq!(CompiledUIDocument::from_bytes(&bytes).unwrap(), document);
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn duplicate_static_option_keys_are_rejected_before_mount() {
     assert!(
         kinds(&errors)
             .iter()
-            .any(|kind| matches!(kind, UiCompileErrorKind::InvalidSelectOptions { .. }))
+            .any(|kind| matches!(kind, UICompileErrorKind::InvalidSelectOptions { .. }))
     );
 }
 
@@ -65,7 +65,7 @@ fn a_select_keeps_a_leading_button_as_its_own_child_after_the_picker() {
     assert!(
         kinds(&errors)
             .iter()
-            .any(|kind| matches!(kind, UiCompileErrorKind::InvalidSelectOptions { .. })),
+            .any(|kind| matches!(kind, UICompileErrorKind::InvalidSelectOptions { .. })),
         "only a button in front of the options is the select's own"
     );
 }
@@ -112,14 +112,14 @@ fn select_accepts_optgroup_children_and_collection_backed_optgroups() {
     assert!(
         kinds(&dup)
             .iter()
-            .any(|kind| matches!(kind, UiCompileErrorKind::InvalidSelectOptions { .. }))
+            .any(|kind| matches!(kind, UICompileErrorKind::InvalidSelectOptions { .. }))
     );
 
     let bad_child = compile(r#"<select><optgroup label="G"><div>nope</div></optgroup></select>"#).unwrap_err();
     assert!(
         kinds(&bad_child)
             .iter()
-            .any(|kind| matches!(kind, UiCompileErrorKind::InvalidSelectOptions { .. }))
+            .any(|kind| matches!(kind, UICompileErrorKind::InvalidSelectOptions { .. }))
     );
 
     let bad_template = compile(concat!(
@@ -130,6 +130,6 @@ fn select_accepts_optgroup_children_and_collection_backed_optgroups() {
     assert!(
         kinds(&bad_template)
             .iter()
-            .any(|kind| matches!(kind, UiCompileErrorKind::InvalidSelectOptions { .. }))
+            .any(|kind| matches!(kind, UICompileErrorKind::InvalidSelectOptions { .. }))
     );
 }

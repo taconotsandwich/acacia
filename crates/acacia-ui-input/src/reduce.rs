@@ -110,7 +110,7 @@ pub(crate) fn press_focus(view: MountedDom<'_>, from: u32) -> PressFocus {
 /// node it sits inside, which is how HTML's "Pseudo-classes" defines each of
 /// them: a row is hovered while the pointer is on its label, and pressed
 /// while the label is.
-pub(crate) fn refresh_pseudo_states(state: &mut MountedUiInstance, hovered: Option<u32>, pressed: Option<u32>) {
+pub(crate) fn refresh_pseudo_states(state: &mut MountedUIInstance, hovered: Option<u32>, pressed: Option<u32>) {
     // Each line of ancestors is walked once here rather than asked about node
     // by node below.
     let mut lines = vec![PseudoState::empty(); state.node_count()];
@@ -182,7 +182,7 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUiInstance, hovered: Opti
 /// `input::slider-thumb:active` resolve and repaint as the pointer interacts
 /// with the thumb.
 pub(crate) fn refresh_slider_thumb_part_states(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     hovered: Option<u32>,
     pressed: Option<u32>,
     position: Option<[f32; 2]>,
@@ -194,7 +194,7 @@ pub(crate) fn refresh_slider_thumb_part_states(
     let hovered_slider = hovered
         .and_then(|node| nearest_interactive_control(state.view(), node))
         .filter(|&node| control_kind(state.view(), node) == Some(ControlKind::Slider));
-    let point_on_thumb = |state: &MountedUiInstance, slider: u32| -> bool {
+    let point_on_thumb = |state: &MountedUIInstance, slider: u32| -> bool {
         let Some([x, y]) = position else {
             return false;
         };
@@ -234,7 +234,7 @@ pub(crate) fn refresh_slider_thumb_part_states(
 /// This is the write committed platform text already takes, so a control with
 /// no writable text slot keeps what it was authored with here too. An open
 /// composition is uncommitted text about to be replaced, so it is dropped.
-pub(crate) fn replace_text(state: &mut MountedUiInstance, control: u32, text: &str) -> Option<String> {
+pub(crate) fn replace_text(state: &mut MountedUIInstance, control: u32, text: &str) -> Option<String> {
     if state.direct_text_content(control).as_deref() == Some(text) {
         return None;
     }
@@ -257,7 +257,7 @@ pub(crate) fn replace_text(state: &mut MountedUiInstance, control: u32, text: &s
 /// Move a text input's selection to `(anchor, focus)` through the field edit
 /// path, clearing any open composition first.
 pub(crate) fn set_text_selection(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
     anchor: (usize, TextAffinity),
     focus: (usize, TextAffinity),
@@ -288,7 +288,7 @@ pub(crate) fn set_text_selection(
 ///
 /// Runs through the same field edit path as keyboard input so undo history,
 /// read-only checks, length limits and input filters match typing.
-pub(crate) fn replace_selected_text(state: &mut MountedUiInstance, control: u32, text: &str) -> Option<String> {
+pub(crate) fn replace_selected_text(state: &mut MountedUIInstance, control: u32, text: &str) -> Option<String> {
     field_edit::clear_text_composition(state, control);
     if text.is_empty() {
         let value = state.direct_text_content(control).unwrap_or_default();

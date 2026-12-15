@@ -316,7 +316,7 @@ const COLLECTION_ATTRIBUTES: &[&str] = &[
 /// every reader -- the compiler, the importer, the editor -- asking one place
 /// what an element is instead of keeping a tag table of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiAuthoredElementRole {
+pub enum UIAuthoredElementRole {
     /// The document's own frame: read for structure and stylesheets, never
     /// mounted, and never given an authoring identity.
     Document,
@@ -330,16 +330,16 @@ pub enum UiAuthoredElementRole {
 ///
 /// An element no fragment declares is still described as mounting: whether it
 /// exists at all is the manifest's answer, not this one.
-pub fn authored_element_role(tag: &str) -> UiAuthoredElementRole {
+pub fn authored_element_role(tag: &str) -> UIAuthoredElementRole {
     let lowered = tag.to_ascii_lowercase();
     let name = lowered.as_str();
     if DOCUMENT_ELEMENTS.contains(&name) {
-        return UiAuthoredElementRole::Document;
+        return UIAuthoredElementRole::Document;
     }
     if COMPONENT_ELEMENTS.contains(&name) || SLOT_ELEMENTS.contains(&name) || TEMPLATE_ELEMENTS.contains(&name) {
-        return UiAuthoredElementRole::Definition;
+        return UIAuthoredElementRole::Definition;
     }
-    UiAuthoredElementRole::Mounted
+    UIAuthoredElementRole::Mounted
 }
 
 /// Whether HTML closes `tag` at its own tag.

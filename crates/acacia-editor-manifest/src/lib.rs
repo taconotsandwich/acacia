@@ -62,7 +62,7 @@ use acacia_tilemap::TilemapPlugin2D;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 use acacia_tilemap::tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-ui")]
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 #[cfg(feature = "editor-package-acacia-water")]
 use acacia_water::WaterPlugin;
 
@@ -150,11 +150,11 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // ShadowCaster).
     #[cfg(feature = "editor-package-acacia-lighting2d")]
     app.add_plugin(LightPlugin2D);
-    // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
+    // UI canvas authoring metadata. `UIPlugin` is headless-safe here: it seeds
     // UI resources and registers the UiCanvas descriptor without requiring a
     // window or GPU device.
     #[cfg(feature = "editor-package-acacia-ui")]
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let registry = app.world.resource::<NodeComponentRegistry>();
     let mut manifest = DescriptorManifest::new();

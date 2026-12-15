@@ -9,7 +9,7 @@
 use acacia_ui_text::ClipboardAction;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
-use acacia_ui_mount::canvas_state::UiPendingPaste;
+use acacia_ui_mount::canvas_state::UIPendingPaste;
 
 use super::*;
 
@@ -20,7 +20,7 @@ use super::*;
 /// to the field twice: the request made this frame is still outstanding when it
 /// is recorded.
 pub(super) fn apply_clipboard_frame(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
     window: WindowId,
     intent: Option<UiInputClipboardIntent>,
@@ -56,7 +56,7 @@ pub(super) fn apply_clipboard_frame(
         // so it never opens a request it would have to throw away.
         Some(UiInputClipboardIntent::Paste) if !controls::text_field_policy(state, control).read_only => {
             let request = frames.read_clipboard_text(window, commands);
-            state.pending_paste = Some(UiPendingPaste { control, request });
+            state.pending_paste = Some(UIPendingPaste { control, request });
         }
         Some(UiInputClipboardIntent::Paste) | None => {}
     }
@@ -66,7 +66,7 @@ pub(super) fn apply_clipboard_frame(
 /// The text this frame's answer carries, if the paste `control` is waiting for
 /// was answered. An answer that carries no text still ends the wait.
 fn answered_paste(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
     window: WindowId,
     frames: &WindowInputFrames,
@@ -89,7 +89,7 @@ fn answered_paste(
 /// removed nothing either and the clipboard and the field never disagree about
 /// what happened.
 fn hand_over(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
     action: ClipboardAction<'_>,
     window: WindowId,
@@ -104,7 +104,7 @@ fn hand_over(
 /// Ask the field for one clipboard exchange: what it hands over, and the text
 /// it is left holding when the exchange changed it.
 fn exchange(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     control: u32,
     action: ClipboardAction<'_>,
 ) -> (Option<String>, Option<String>) {

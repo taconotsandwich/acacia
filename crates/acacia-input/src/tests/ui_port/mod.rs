@@ -485,7 +485,7 @@ path = "Keyboard/Space"
             .primary()
             .intent_log
             .was_pressed_this_frame(attack_id, input.frame),
-        "UiTextInput claim blocks gameplay Attack key"
+        "UITextInput claim blocks gameplay Attack key"
     );
     assert_eq!(
         port.frames[0].key_steps[0].text_events,
@@ -513,7 +513,7 @@ path = "Keyboard/Space"
             .primary()
             .intent_log
             .was_pressed_this_frame(attack_id, input.frame),
-        "releasing UiTextInput lets gameplay Attack fire again"
+        "releasing UITextInput lets gameplay Attack fire again"
     );
 }
 

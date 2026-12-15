@@ -71,7 +71,7 @@ impl acacia_ui_api::UiListenerHost for Cancel {
         assert_eq!(calls.len(), 1);
         if self.preactivated {
             let handle = calls[0].action.origin;
-            let store = world.resource::<UiDocumentStore>();
+            let store = world.resource::<UIDocumentStore>();
             let canvas = acacia_ui_mount::presentation::element_owner(&store, handle).unwrap();
             let state = store.get(canvas).unwrap();
             assert!(state.is_checked(state.resolve(handle).unwrap()));
@@ -92,7 +92,7 @@ fn cancel_next(
     use acacia_ui_api::{
         UiCommandId, UiCommandListener, UiListenerHostKind, UiListenerHosts, UiListenerId, UiListenerOptions,
     };
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
     let target = state
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(1),
@@ -121,7 +121,7 @@ fn checked(world: &World, canvas: acacia_core::Entity, node: u32) -> bool {
 fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
     let popup = node_index(world, canvas, selector);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let element = state.identify(popup);
         assert!(acacia_ui_mount::try_presentation_open_popup(state, None, canvas, element, None).unwrap());
@@ -227,7 +227,7 @@ fn a_canceled_submit_keeps_its_popup_open() {
     cancel_next(&mut world, canvas, dialog, SUBMIT, false);
     use acacia_ui_api::{UiCommandId, UiCommandListener, UiListenerHostKind, UiListenerId, UiListenerOptions};
     let done = node_index(&world, canvas, "#done");
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
     state
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(2),

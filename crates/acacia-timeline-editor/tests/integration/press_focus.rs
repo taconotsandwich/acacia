@@ -18,7 +18,7 @@ fn focused(app: &App) -> Option<UiElementId> {
 fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> UiElementId {
     click_at(app, menus::point(app, entity, "hierarchy-filter", None));
     let filter = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
     };
     assert_eq!(focused(app), Some(filter), "a click focuses the filter");
@@ -41,12 +41,12 @@ fn clip_body(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> 
     let view = thread.handle().read().snapshot.timeline_panel.clone().unwrap();
     let clip = &view.clips[0];
     let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let body = document
         .collection_item_handle(
             document.element_handle("timeline-clips").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key),
+            &acacia_ui_mount::UISelectionKey::Text(key),
             "timeline-clip-body",
         )
         .unwrap();

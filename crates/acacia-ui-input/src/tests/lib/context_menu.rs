@@ -32,8 +32,8 @@ fn order_of(world: &World, kind: (UiEventId, UiEventPhase)) -> usize {
         .unwrap_or_else(|| panic!("{kind:?} expected in {kinds:?}"))
 }
 
-fn anchor(world: &World, canvas: acacia_core::Entity, menu: u32) -> UiPopupAnchor {
-    let store = world.resource::<UiDocumentStore>();
+fn anchor(world: &World, canvas: acacia_core::Entity, menu: u32) -> UIPopupAnchor {
+    let store = world.resource::<UIDocumentStore>();
     store.get(canvas).unwrap().popups.entry(menu).unwrap().anchor
 }
 
@@ -69,7 +69,7 @@ fn a_secondary_release_reports_contextmenu_after_pointerup_and_before_its_menu()
     assert!(asked < order_of(&world, (UiEventId::Popup, UiEventPhase::Start)));
     settle(&mut world);
     assert!(up(&world, canvas, menu));
-    assert_eq!(anchor(&world, canvas, menu), UiPopupAnchor::Point([22.0, 12.0]));
+    assert_eq!(anchor(&world, canvas, menu), UIPopupAnchor::Point([22.0, 12.0]));
 
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [22.0, 12.0], &[]);
     assert!(addressed(&world, MENU).is_empty(), "nothing more asks once it is up");
@@ -161,7 +161,7 @@ fn the_context_menu_key_asks_about_the_focused_element() {
     assert_eq!([facts.window_x, facts.window_y], [25.0, 10.0], "the middle of #a");
     settle(&mut world);
     assert!(up(&world, canvas, menu));
-    assert_eq!(anchor(&world, canvas, menu), UiPopupAnchor::Element(opener));
+    assert_eq!(anchor(&world, canvas, menu), UIPopupAnchor::Element(opener));
 
     // Shift+F10 asks the same, as it goes down.
     let (mut world, canvas) = page();
@@ -172,5 +172,5 @@ fn the_context_menu_key_asks_about_the_focused_element() {
 }
 
 fn canvas_view_root(world: &World, canvas: acacia_core::Entity) -> u32 {
-    world.resource::<UiDocumentStore>().get(canvas).unwrap().view().root()
+    world.resource::<UIDocumentStore>().get(canvas).unwrap().view().root()
 }

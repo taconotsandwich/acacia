@@ -116,7 +116,7 @@ fn decode(type_name: &str, bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeE
 #[cfg(feature = "acacia-ui")]
 fn decode_ui_document(bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     Some(
-        acacia_ui_core::CompiledUiDocument::from_bytes(bytes)
+        acacia_ui_core::CompiledUIDocument::from_bytes(bytes)
             .map(drop)
             .map_err(StaleOutputDecodeError::from),
     )

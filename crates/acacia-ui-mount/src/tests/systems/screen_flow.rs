@@ -1,6 +1,6 @@
 #[test]
 fn screen_stack_push_replace_pop_restores_focus_and_visibility() {
-    use crate::screen_flow::{UiScreenDescriptor, UiScreenStack};
+    use crate::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
     let base_doc = crate::test_support::document(
         r#"<html><body>
@@ -21,71 +21,71 @@ fn screen_stack_push_replace_pop_restores_focus_and_visibility() {
     );
 
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     let base = world.spawn();
     let modal = world.spawn();
     let sub = world.spawn();
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         store.insert(base, build_test_state(&base_doc, None));
         store.insert(modal, build_test_state(&modal_doc, None));
         store.insert(sub, build_test_state(&sub_doc, None));
     }
 
     // Seed focus on base #opts before pushing modal screen.
-    let opts = element(world.resource::<UiDocumentStore>().get(base).unwrap(), "#opts");
+    let opts = element(world.resource::<UIDocumentStore>().get(base).unwrap(), "#opts");
     crate::systems::focus::seat_focus(
-        world.resource_mut::<UiDocumentStore>().get_mut(base).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
         Some(opts),
-        crate::systems::focus::UiFocusModality::Keyboard,
+        crate::systems::focus::UIFocusModality::Keyboard,
     );
-    assert_eq!(world.resource::<UiDocumentStore>().get(base).unwrap().focused_node, Some(opts));
+    assert_eq!(world.resource::<UIDocumentStore>().get(base).unwrap().focused_node, Some(opts));
 
     // Push modal screen with manage_visibility: focus leaves base & seats #resume on modal.
-    let mut modal_desc = UiScreenDescriptor::new(modal);
+    let mut modal_desc = UIScreenDescriptor::new(modal);
     modal_desc.manage_visibility = true;
     modal_desc.name = Some("pause".to_owned());
-    let _modal_id = UiScreenStack::push_screen(&mut world, modal_desc);
+    let _modal_id = UIScreenStack::push_screen(&mut world, modal_desc);
 
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let resume = element(store.get(modal).unwrap(), "#resume");
         assert_eq!(store.get(base).unwrap().focused_node, None);
         assert_eq!(store.get(modal).unwrap().focused_node, Some(resume));
         assert!(store.get(modal).unwrap().is_visible_at(store.get(modal).unwrap().root()));
-        assert!(world.resource::<UiScreenStack>().is_canvas_covered(PRIMARY_WINDOW_ID, base, &store));
-        assert!(!world.resource::<UiScreenStack>().is_canvas_covered(PRIMARY_WINDOW_ID, modal, &store));
+        assert!(world.resource::<UIScreenStack>().is_canvas_covered(PRIMARY_WINDOW_ID, base, &store));
+        assert!(!world.resource::<UIScreenStack>().is_canvas_covered(PRIMARY_WINDOW_ID, modal, &store));
     }
 
     // Replace modal with sub-screen: inherits base saved focus, hides replaced modal.
-    let mut sub_desc = UiScreenDescriptor::new(sub);
+    let mut sub_desc = UIScreenDescriptor::new(sub);
     sub_desc.manage_visibility = true;
     sub_desc.name = Some("settings".to_owned());
-    let _sub_id = UiScreenStack::replace_screen(&mut world, sub_desc);
+    let _sub_id = UIScreenStack::replace_screen(&mut world, sub_desc);
 
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let apply = element(store.get(sub).unwrap(), "#apply");
         assert!(!store.get(modal).unwrap().is_visible_at(store.get(modal).unwrap().root()));
         assert_eq!(store.get(modal).unwrap().focused_node, None);
         assert_eq!(store.get(sub).unwrap().focused_node, Some(apply));
-        assert_eq!(world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
+        assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
     }
 
     // Pop sub-screen: hides sub-screen and restores focus directly onto base #opts.
-    let popped = UiScreenStack::pop_screen(&mut world, PRIMARY_WINDOW_ID).expect("top screen popped");
+    let popped = UIScreenStack::pop_screen(&mut world, PRIMARY_WINDOW_ID).expect("top screen popped");
     assert_eq!(popped.name, "settings");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     assert!(!store.get(sub).unwrap().is_visible_at(store.get(sub).unwrap().root()));
     assert_eq!(store.get(base).unwrap().focused_node, Some(opts));
-    assert_eq!(world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
+    assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
 }
 
 #[test]
 fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
     use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiInputPromptInfo};
-    use acacia_ui_paint::UiImageSource;
+    use acacia_ui_paint::UIImageSource;
 
     let doc = crate::test_support::document(
         r#"<html><body>
@@ -95,11 +95,11 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
         </body></html>"#,
     );
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(UiInputPort::default());
     let canvas_entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(canvas_entity, build_test_state(&doc, None));
 
     let xbox_glyph = uuid::Uuid::new_v4();
@@ -134,7 +134,7 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
     crate::systems::prompt::ui_input_prompt_sync_system(&mut world);
 
     let (active_node, ps_node) = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas_entity).unwrap();
         let active_node = element(state, "#active");
         let ps_node = element(state, "#ps");
@@ -142,12 +142,12 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
         assert_eq!(state.view().value(active_node, "data-device-kind"), Some("gamepad"));
         assert_eq!(
             state.view().image_source(active_node),
-            Some(&UiImageSource::Asset(xbox_glyph.to_string()))
+            Some(&UIImageSource::Asset(xbox_glyph.to_string()))
         );
         assert_eq!(state.direct_text_content(ps_node).as_deref(), Some("Cross"));
         assert_eq!(
             state.view().image_source(ps_node),
-            Some(&UiImageSource::Asset(ps_glyph.to_string()))
+            Some(&UIImageSource::Asset(ps_glyph.to_string()))
         );
         (active_node, ps_node)
     };
@@ -182,7 +182,7 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
 
     crate::systems::prompt::ui_input_prompt_sync_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas_entity).unwrap();
     assert_eq!(state.direct_text_content(active_node).as_deref(), Some("Enter"));
     assert_eq!(state.view().value(active_node, "data-device-kind"), Some("keyboard"));

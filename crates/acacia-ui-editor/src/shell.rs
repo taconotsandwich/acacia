@@ -13,7 +13,7 @@ use acacia_editor_ui::{
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
 };
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, Windows};
 
 use crate::authoring_source::{is_ui_document_asset, ui_document_source_path};
@@ -377,7 +377,7 @@ impl ShellPanel for GameUi {
         _: u32,
         snapshot: &EditorPanelSnapshot,
         _: &Elements,
-        _: &mut UiCollectionRows,
+        _: &mut UICollectionRows,
     ) {
         for mode in [
             UiDocumentPreviewMode::Document,

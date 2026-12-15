@@ -238,8 +238,8 @@ impl<'w> ScriptCtx<'w> {
 
     /// Access the UI presentation surface scoped to `canvas`.
     #[cfg(feature = "ui")]
-    pub fn ui_presentation(&mut self, canvas: Entity) -> crate::ui::UiPresentation<'_, 'w> {
-        crate::ui::UiPresentation::new(self, canvas)
+    pub fn ui_presentation(&mut self, canvas: Entity) -> crate::ui::UIPresentation<'_, 'w> {
+        crate::ui::UIPresentation::new(self, canvas)
     }
 
     pub(crate) fn for_behavior(mut self, cid: ComponentTypeId) -> Self {

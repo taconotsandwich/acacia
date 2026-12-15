@@ -17,7 +17,7 @@ fn pointer_on_box(world: &mut World, held: bool) {
 }
 
 fn box_checked(world: &World, canvas: Entity) -> bool {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.dom().query_selector("#box").expect("the document authors #box");
     state.is_checked(node)
@@ -31,7 +31,7 @@ struct CheckboxListener {
 impl UiListenerHost for CheckboxListener {
     fn dispatch(&self, world: &mut World, calls: &[UiListenerCall<'_>], outcome: &mut UiDispatchOutcome) {
         assert_eq!(calls.len(), 1);
-        let mut event = acacia_ui_script::UiEvent::new(world, calls[0], outcome).unwrap();
+        let mut event = acacia_ui_script::UIEvent::new(world, calls[0], outcome).unwrap();
         assert!(event.cancelable());
         assert_eq!(event.target(), event.current_target());
         assert!(box_checked(world, self.canvas), "the checkbox is preactivated during dispatch");
@@ -47,7 +47,7 @@ impl UiListenerHost for CheckboxListener {
 #[test]
 fn a_listener_can_roll_back_checkbox_activation_in_the_release_frame() {
     let (mut world, canvas) = world(CHECKBOX);
-    let element = world.resource::<UiDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
+    let element = world.resource::<UIDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
     for cancel in [true, false] {
         let mut hosts = UiListenerHosts::default();
         hosts.set(UiListenerHostKind::Rust, CheckboxListener { canvas, cancel });
@@ -89,7 +89,7 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
                 ui_script_command_system(world);
                 assert_eq!(*self.seen.lock().unwrap(), [UiEventId::Click]);
             } else {
-                let store = world.resource::<UiDocumentStore>();
+                let store = world.resource::<UIDocumentStore>();
                 let canvas = acacia_ui_mount::presentation::element_owner(&store, self.input).unwrap();
                 let state = store.get(canvas).unwrap();
                 assert_eq!(
@@ -108,7 +108,7 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
     );
     let (mut world, canvas) = world(&page);
     let [button, input, modal] = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         ["box", "field", "modal"].map(|name| state.element_handle(name).unwrap())
     };
@@ -148,7 +148,7 @@ fn a_listener_can_despawn_the_canvas_before_a_click_default() {
         r#"<form><button id="box" type="submit">Go</button></form>"#,
     );
     let (mut world, canvas) = world(&html);
-    let button = world.resource::<UiDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
+    let button = world.resource::<UIDocumentStore>().get(canvas).unwrap().element_handle("box").unwrap();
     let mut hosts = UiListenerHosts::default();
     hosts.set(UiListenerHostKind::Rust, Despawn(canvas));
     world.insert_resource(hosts);

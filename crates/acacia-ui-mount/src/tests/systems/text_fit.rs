@@ -54,7 +54,7 @@ fn a_narrower_box_refits_its_text() {
     );
     let wide = text_shape(&world, entity);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         let node = state.find_authored_node("t").expect("the div is authored");
         assert!(state.live_node_mut(node).unwrap().write_class("narrow", true));

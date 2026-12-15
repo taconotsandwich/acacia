@@ -17,16 +17,16 @@ pub const UI_VECTOR_IMAGE_SCHEMA_VERSION: u32 = 0;
 
 /// One imported SVG drawing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct UiVectorImage {
+pub struct UIVectorImage {
     /// Its natural size in CSS pixels, which is what object-fit fits.
     pub size: [f32; 2],
     /// What it paints, back to front.
-    pub shapes: Vec<UiVectorShape>,
+    pub shapes: Vec<UIVectorShape>,
 }
 
 /// One filled outline of a drawing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct UiVectorShape {
+pub struct UIVectorShape {
     /// SVG path data in the drawing's own pixels, every transform applied.
     pub path: String,
     /// Whether the inside is decided even-odd rather than non-zero.
@@ -36,15 +36,15 @@ pub struct UiVectorShape {
     pub color: Color,
 }
 
-impl Resource for UiVectorImage {}
+impl Resource for UIVectorImage {}
 
-impl Asset for UiVectorImage {
+impl Asset for UIVectorImage {
     const TYPE_NAME: &'static str = "acacia.uicore.uivectorimage";
 }
 
 /// Why bytes describe no vector image.
 #[derive(Debug, thiserror::Error)]
-pub enum UiVectorImageError {
+pub enum UIVectorImageError {
     #[error("vector image encode failed: {0}")]
     Encode(String),
     #[error("vector image decode failed: {0}")]
@@ -59,33 +59,33 @@ pub enum UiVectorImageError {
 #[derive(Serialize)]
 struct PayloadRef<'a> {
     schema_version: u32,
-    image: &'a UiVectorImage,
+    image: &'a UIVectorImage,
 }
 
 #[derive(Deserialize)]
 struct Payload {
     schema_version: u32,
-    image: UiVectorImage,
+    image: UIVectorImage,
 }
 
-impl UiVectorImage {
+impl UIVectorImage {
     /// The image as the bytes an import writes.
     #[cfg(any(feature = "authoring", test))]
-    pub fn to_bytes(&self) -> Result<Vec<u8>, UiVectorImageError> {
+    pub fn to_bytes(&self) -> Result<Vec<u8>, UIVectorImageError> {
         self.validate()?;
         let payload = PayloadRef {
             schema_version: UI_VECTOR_IMAGE_SCHEMA_VERSION,
             image: self,
         };
-        typed_payload::encode(Self::TYPE_NAME, &payload).map_err(|error| UiVectorImageError::Encode(error.to_string()))
+        typed_payload::encode(Self::TYPE_NAME, &payload).map_err(|error| UIVectorImageError::Encode(error.to_string()))
     }
 
     /// The image `bytes` describe, or why they describe none.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, UiVectorImageError> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, UIVectorImageError> {
         let (version, _) = typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes)
-            .map_err(|error| UiVectorImageError::Decode(error.to_string()))?;
+            .map_err(|error| UIVectorImageError::Decode(error.to_string()))?;
         if version != UI_VECTOR_IMAGE_SCHEMA_VERSION {
-            return Err(UiVectorImageError::UnsupportedSchemaVersion {
+            return Err(UIVectorImageError::UnsupportedSchemaVersion {
                 found: version,
                 expected: UI_VECTOR_IMAGE_SCHEMA_VERSION,
             });
@@ -94,37 +94,37 @@ impl UiVectorImage {
             schema_version: _schema_version,
             image,
         } = typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| UiVectorImageError::Decode(error.to_string()))?;
+            .map_err(|error| UIVectorImageError::Decode(error.to_string()))?;
         image.validate()?;
         Ok(image)
     }
 
     /// A size paint can fit and colours it can blend; path data is checked
     /// where it is parsed, which is paint.
-    fn validate(&self) -> Result<(), UiVectorImageError> {
+    fn validate(&self) -> Result<(), UIVectorImageError> {
         if !self.size.iter().all(|side| side.is_finite() && *side > 0.0) {
-            return Err(UiVectorImageError::Invalid("its size must be finite and positive"));
+            return Err(UIVectorImageError::Invalid("its size must be finite and positive"));
         }
-        let finite = |shape: &UiVectorShape| {
+        let finite = |shape: &UIVectorShape| {
             [shape.color.r, shape.color.g, shape.color.b, shape.color.a]
                 .into_iter()
                 .all(f32::is_finite)
         };
         if !self.shapes.iter().all(finite) {
-            return Err(UiVectorImageError::Invalid("its colours must be finite"));
+            return Err(UIVectorImageError::Invalid("its colours must be finite"));
         }
         Ok(())
     }
 }
 
 /// Loads the bytes a vector image import wrote.
-pub struct UiVectorImageLoader;
+pub struct UIVectorImageLoader;
 
-impl AssetLoader for UiVectorImageLoader {
-    type Asset = UiVectorImage;
+impl AssetLoader for UIVectorImageLoader {
+    type Asset = UIVectorImage;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<UiVectorImage, AssetError> {
-        UiVectorImage::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<UIVectorImage, AssetError> {
+        UIVectorImage::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

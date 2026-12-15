@@ -1,9 +1,9 @@
-use super::{ImageTextureEntry, SampledTexture, UiGpuBuffers};
+use super::{ImageTextureEntry, SampledTexture, UIGpuBuffers};
 use crate::dynamic_source::{
-    UiDynamicFrame, UiDynamicNv12Frame, UiDynamicPlanarFrame, UiDynamicSourceId, UiDynamicSourceRefusal,
+    UIDynamicFrame, UIDynamicNv12Frame, UIDynamicPlanarFrame, UIDynamicSourceId, UiDynamicSourceRefusal,
 };
-use crate::instance::UiImageSource;
-use crate::pipeline::UiPipelineRes;
+use crate::instance::UIImageSource;
+use crate::pipeline::UIPipelineRes;
 use acacia_gpu::{GpuDevice, GpuError, api};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -19,8 +19,8 @@ pub(crate) struct YuvImage {
     uniform: Option<[f32; 40]>,
 }
 
-impl UiGpuBuffers {
-    pub(crate) fn yuv_source_kind(&self, source: &UiImageSource) -> Option<YuvSourceKind> {
+impl UIGpuBuffers {
+    pub(crate) fn yuv_source_kind(&self, source: &UIImageSource) -> Option<YuvSourceKind> {
         self.sources
             .get(source)
             .and_then(|entry| entry.yuv.as_ref().map(|yuv| yuv.kind))
@@ -28,19 +28,19 @@ impl UiGpuBuffers {
 
     /// The transform from quad coordinate to plane coordinate that `source`'s
     /// last admitted YUV frame is drawn through.
-    pub(crate) fn planar_sample_transform(&self, source: &UiImageSource) -> Option<[f32; 6]> {
+    pub(crate) fn planar_sample_transform(&self, source: &UIImageSource) -> Option<[f32; 6]> {
         extract_sample_transform(self.sources.get(source)?.yuv.as_ref()?.uniform)
     }
 
     pub(super) fn submit_planar_frame(
         &mut self,
         gpu: &GpuDevice,
-        pipeline: &UiPipelineRes,
-        id: UiDynamicSourceId,
-        frame: &UiDynamicFrame<'_>,
-        planes: UiDynamicPlanarFrame<'_>,
+        pipeline: &UIPipelineRes,
+        id: UIDynamicSourceId,
+        frame: &UIDynamicFrame<'_>,
+        planes: UIDynamicPlanarFrame<'_>,
     ) -> Result<(), GpuError> {
-        let key = UiImageSource::Dynamic(id);
+        let key = UIImageSource::Dynamic(id);
         let width = frame.width;
         let height = frame.height;
         let needs_texture = self.sources.get(&key).is_none_or(|entry| {
@@ -97,10 +97,10 @@ impl UiGpuBuffers {
     pub(super) fn submit_nv12_frame(
         &mut self,
         gpu: &GpuDevice,
-        pipeline: &UiPipelineRes,
-        id: UiDynamicSourceId,
+        pipeline: &UIPipelineRes,
+        id: UIDynamicSourceId,
         revision: u64,
-        nv12: UiDynamicNv12Frame<'_>,
+        nv12: UIDynamicNv12Frame<'_>,
     ) -> Result<(), UiDynamicSourceRefusal> {
         let frame = nv12.frame;
         if frame.device != gpu.id() {
@@ -115,7 +115,7 @@ impl UiGpuBuffers {
             nv12.src_transfer_function,
             nv12.sample_transform,
         );
-        let key = UiImageSource::Dynamic(id);
+        let key = UIImageSource::Dynamic(id);
         let can_keep_entry = self.sources.get(&key).is_some_and(|entry| {
             nv12_entry_is_reusable(entry.yuv.as_ref().map(|yuv| yuv.kind), entry.sampled.is_some())
         });
@@ -212,7 +212,7 @@ fn create_color_uniform_buffer(gpu: &GpuDevice, label: &'static str) -> Result<a
 
 fn nv12_bind_groups(
     gpu: &GpuDevice,
-    pipeline: &UiPipelineRes,
+    pipeline: &UIPipelineRes,
     luma: &api::TextureView,
     chroma: &api::TextureView,
     color: &api::Buffer,
@@ -246,7 +246,7 @@ fn nv12_bind_groups(
 
 fn create_entry(
     gpu: &GpuDevice,
-    pipeline: &UiPipelineRes,
+    pipeline: &UIPipelineRes,
     width: u32,
     height: u32,
 ) -> Result<ImageTextureEntry, GpuError> {
@@ -319,7 +319,7 @@ fn plane_texture(gpu: &GpuDevice, width: u32, height: u32) -> Result<api::Textur
     )
 }
 
-pub(super) fn color_uniform(planes: UiDynamicPlanarFrame<'_>) -> [f32; 40] {
+pub(super) fn color_uniform(planes: UIDynamicPlanarFrame<'_>) -> [f32; 40] {
     color_uniform_parts(
         planes.yuv_conversion_matrix,
         planes.gamut_conversion_matrix,

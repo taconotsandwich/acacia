@@ -1,9 +1,9 @@
 use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_script_rs::{ScriptCtx, ui::UiListener};
+use acacia_script_rs::{ScriptCtx, ui::UIListener};
 use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase, UiListenerOptions};
-use acacia_ui_script::{UiActionEvent, UiEvent, UiPresentationSnapshot};
+use acacia_ui_script::{UIEvent, UiActionEvent, UiPresentationSnapshot};
 
 use crate::{EditorShell, elements::Elements};
 
@@ -17,7 +17,7 @@ mod text_input;
 pub(crate) mod toolbar;
 
 pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, element: UiElementId) {
-    let listener = UiListener::method(ctx, prevent_game_key_default);
+    let listener = UIListener::method(ctx, prevent_game_key_default);
     let _ = ctx.ui_presentation(canvas).add_event_listener(
         element,
         UiEventId::Key,
@@ -31,7 +31,7 @@ pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, elem
     );
 }
 
-fn prevent_game_key_default(_: &mut EditorShell, event: &mut UiEvent<'_>, ctx: &mut ScriptCtx<'_>) {
+fn prevent_game_key_default(_: &mut EditorShell, event: &mut UIEvent<'_>, ctx: &mut ScriptCtx<'_>) {
     // Keep editor navigation from taking focus before the Game View routes
     // the physical key to the game.
     if ctx

@@ -228,14 +228,14 @@ fn a_sampled_value_costs_what_its_row_declares() {
     );
     let row = registry::descriptor(longhand("width")).expect("width has a row");
     assert_eq!(width.damage, row.damage());
-    assert!(width.damage.contains(UiDamage::LAYOUT));
+    assert!(width.damage.contains(UIDamage::LAYOUT));
 
     let color = sample(
         &mut style,
         &segment("color", color_val(black()), color_val(white())),
         0.5,
     );
-    assert_eq!(color.damage, UiDamage::PAINT);
+    assert_eq!(color.damage, UIDamage::PAINT);
 }
 
 /// A compositor-promoted property is free while it moves: the compositor
@@ -246,14 +246,14 @@ fn a_promoted_property_costs_nothing_until_it_stops() {
     let fade = segment("opacity", Value::Float(1.0), Value::Float(0.0));
 
     let moving = sample(&mut style, &fade, 0.25);
-    assert_eq!(moving.damage, UiDamage::NONE);
+    assert_eq!(moving.damage, UIDamage::NONE);
     assert_eq!(moving.composited, Composited::Multiply(0.75));
     assert!(moving.running);
     assert_eq!(style.opacity, 0.75);
 
     let stopped = sample(&mut style, &fade, 1.0);
     assert_eq!(stopped.composited, Composited::Done);
-    assert!(stopped.damage.contains(UiDamage::PAINT));
+    assert!(stopped.damage.contains(UIDamage::PAINT));
     assert!(!stopped.running);
     assert_eq!(style.opacity, 0.0);
 }
@@ -274,7 +274,7 @@ fn a_segment_on_a_property_with_no_descriptor_stops_at_once() {
     let sample = sample(&mut style, &unknown, 0.0);
 
     assert!(!sample.running);
-    assert_eq!(sample.damage, UiDamage::NONE);
+    assert_eq!(sample.damage, UIDamage::NONE);
     assert_eq!(sample.composited, Composited::No);
 }
 
@@ -288,7 +288,7 @@ fn percentage_lengths_and_box_geometry_interpolate_cleanly() {
     );
     let res = sample(&mut style, &width_pct, 0.25);
     assert_eq!(style.width, LengthPercentageAuto::Percent(30.0));
-    assert!(res.damage.contains(UiDamage::LAYOUT));
+    assert!(res.damage.contains(UIDamage::LAYOUT));
 
     // Zero pixel baseline interpolates smoothly toward percentage targets.
     let margin_seg = segment(

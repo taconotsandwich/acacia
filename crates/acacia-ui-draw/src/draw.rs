@@ -11,13 +11,13 @@ use std::borrow::Cow;
 use acacia_core::Rect;
 use acacia_ui_api::UiDrawKind;
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UiTextInstance;
+use acacia_ui_paint::UITextInstance;
 use acacia_ui_style::ComputedStyle;
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
 
 use super::path::{fill_path, stroke_path};
-use super::{MountedDom, NodeGeometry, UiDocumentStore, srgb_rgba};
-use acacia_ui_mount::presentation::{DrawShapes, UiDrawItem};
+use super::{MountedDom, NodeGeometry, UIDocumentStore, srgb_rgba};
+use acacia_ui_mount::presentation::{DrawShapes, UIDrawItem};
 use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs, use_sdf_text};
 
 /// Set the text of every draw list that is not yet set for the scale, the faces
@@ -27,7 +27,7 @@ use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs, us
 /// Placing glyphs can grow the atlas and move glyphs placed before, so the
 /// placement is read back only once every list has placed its own; a list whose
 /// glyphs moved is painted again.
-pub(super) fn shape_draw_lists(store: &mut UiDocumentStore, fonts: &mut FontSystem, atlas: &mut GlyphAtlas) {
+pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSystem, atlas: &mut GlyphAtlas) {
     let faces = fonts.face_count();
     for (_, state) in store.iter_mut() {
         let scale = state.atlas_scale;
@@ -105,7 +105,7 @@ pub(super) fn shape_draw_lists(store: &mut UiDocumentStore, fonts: &mut FontSyst
 
 /// One text item set in the element's font at the item's size, wrapping at the
 /// item's width when it has one.
-fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UiDrawItem) -> ShapedText {
+fn shape(fonts: &mut FontSystem, style: &ComputedStyle, item: &UIDrawItem) -> ShapedText {
     let size = item.font_size;
     let mut shaper = TextShaper::new(fonts, size, style.line_height.resolve(size));
     let attributes = TextAttributes {
@@ -182,7 +182,7 @@ fn append_text(geometry: &mut NodeGeometry, shaped: &ShapedText, origin: [f32; 2
             if glyph.sdf_px_range > 0.0 {
                 geometry.text_sdf_ranges.insert(index, glyph.sdf_px_range);
             }
-            geometry.text.push(UiTextInstance {
+            geometry.text.push(UITextInstance {
                 position: [
                     origin[0] + glyph.x + glyph.raster_offset[0],
                     origin[1] + glyph.y + glyph.raster_offset[1],

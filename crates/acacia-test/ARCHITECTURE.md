@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `descriptor` | `TestDescriptor`, `TestDescriptorError`, `TestOptions` (with defaults and `validate`), `TestOptionsError`, `TestHost`, `TestPresentation`, `TestGpuAdapter`, `TestLanguage`, `SourceLocation` |
 | `session`, `worker` | Session requests and responses, `TestProgress`; the `ProjectTestWorker` trait, request and response envelopes, evidence transfer and its size limits |
-| `command`, `ui` | `TestCommand` (capture, UI, snapshot and input commands) and `UiTestAction`; UI targets, windows, keys |
+| `command`, `ui` | `TestCommand` (capture, UI, snapshot and input commands) and `UITestAction`; UI targets, windows, keys |
 | `result`, `observation`, `recording` | `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `InputRecording`, `InputRecordingError` |
 | `snapshot`, `image`, `aliases` | Snapshot comparison (`SnapshotToleranceError`), image tolerance (`ImageToleranceError`), fixture aliases |
 | `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `metadata` and `ui` |

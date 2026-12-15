@@ -3,7 +3,7 @@
 //! refuses live reads, so a write answers whether it was taken and the world's
 //! own verdict stays on the thread that applies it.
 
-use super::{UiPresentation, UiPresentationError};
+use super::{UIPresentation, UiPresentationError};
 use acacia_ui_api::{
     UiBool, UiCollectionId, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
     UiCommandCollectionRecords, UiCommandId, UiCommandResultValueData, UiCommandStateName, UiCommandTargetClass,
@@ -12,7 +12,7 @@ use acacia_ui_api::{
     presentation::{UiBindingWrite, UiCollectionChange, UiCollectionRecord, UiValue, push_str},
 };
 
-impl UiPresentation {
+impl UIPresentation {
     fn write(
         &self,
         build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UiPresentationError>,

@@ -5,10 +5,10 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, RenderTargetSettings, ScreenSize};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
-use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry, UiOverlayDrawList, UiScreenCameraDrawList};
+use acacia_ui_paint::batch::{BatchKind, UIBatch, UICanvasDrawEntry, UIOverlayDrawList, UIScreenCameraDrawList};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::feature::{UiOverlayFeature, UiScreenCameraFeature};
-use acacia_ui_paint::{UiColorMatrix, UiDrawList, UiEffect, UiGpuBuffers, UiLayerId, UiRectInstance};
+use acacia_ui_paint::feature::{UIOverlayFeature, UIScreenCameraFeature};
+use acacia_ui_paint::{UIColorMatrix, UIDrawList, UIEffect, UIGpuBuffers, UILayerId, UIRectInstance};
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
 
 use super::{SIZE, modes, render_prepared, shaders};
@@ -22,8 +22,8 @@ fn base_entry(
     batch_start: usize,
     batch_count: usize,
     view_index: u32,
-) -> UiCanvasDrawEntry {
-    UiCanvasDrawEntry {
+) -> UICanvasDrawEntry {
+    UICanvasDrawEntry {
         entity: Entity::new(id, 1),
         target_window: window,
         sort_layer: 1,
@@ -43,11 +43,11 @@ fn base_entry(
     }
 }
 
-fn push_solid_rect(list: &mut UiDrawList, origin: [f32; 2], size: [f32; 2], color: [f32; 4]) -> usize {
+fn push_solid_rect(list: &mut UIDrawList, origin: [f32; 2], size: [f32; 2], color: [f32; 4]) -> usize {
     let instance_start = list.rect_instances.len() as u32;
-    list.rect_instances.push(UiRectInstance::solid(origin, size, color));
+    list.rect_instances.push(UIRectInstance::solid(origin, size, color));
     let batch_index = list.batches.len();
-    list.batches.push(UiBatch {
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start,
         instance_count: 1,
@@ -93,7 +93,7 @@ fn multi_window_world(gpu: &acacia_gpu::GpuDevice, format: TextureFormat) -> Wor
         height: SIZE,
     });
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
-    world.insert_resource(UiGpuBuffers::new());
+    world.insert_resource(UIGpuBuffers::new());
     world
 }
 
@@ -105,22 +105,22 @@ fn secondary_window_renders_its_own_overlay_canvas_at_its_own_scale_and_excludes
     let format = TextureFormat::Rgba8UnormSrgb;
     let mut world = multi_window_world(&gpu, format);
 
-    let mut list = UiDrawList::new();
+    let mut list = UIDrawList::new();
     // Canvas 0 (primary): full opaque red box.
     push_solid_rect(&mut list, [0.0, 0.0], [64.0, 64.0], [1.0, 0.0, 0.0, 1.0]);
     let primary_entry = base_entry(1, PRIMARY_WINDOW_ID, [64.0, 64.0], 0, 1, 0);
 
     // Canvas 1 (secondary, 128x64 @ 2x => 64x32 logical): full green box + isolated blue child layer.
     push_solid_rect(&mut list, [0.0, 0.0], [64.0, 32.0], [0.0, 1.0, 0.0, 1.0]);
-    let layer = list.layers.open(UiLayerId::ROOT, 2, 0.0);
+    let layer = list.layers.open(UILayerId::ROOT, 2, 0.0);
     list.layers
-        .set_chain(layer, vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.8))]);
+        .set_chain(layer, vec![UIEffect::ColorMatrix(UIColorMatrix::opacity(0.8))]);
     push_solid_rect(&mut list, [16.0, 8.0], [32.0, 16.0], [0.0, 0.0, 1.0, 1.0]);
     list.layers.grow(layer, [16.0, 8.0, 32.0, 16.0]);
     list.layers.close(layer, 3);
     let secondary_entry = base_entry(2, SECOND_WINDOW, [64.0, 32.0], 1, 2, 1);
 
-    world.insert_resource(UiOverlayDrawList {
+    world.insert_resource(UIOverlayDrawList {
         entries: vec![primary_entry, secondary_entry],
     });
     world.insert_resource(list);
@@ -135,7 +135,7 @@ fn secondary_window_renders_its_own_overlay_canvas_at_its_own_scale_and_excludes
     let secondary_pixels = render_prepared(
         &gpu,
         &world,
-        &UiOverlayFeature,
+        &UIOverlayFeature,
         format,
         modes::CanvasMode::Overlay,
         [SIZE * 2, SIZE],
@@ -168,7 +168,7 @@ fn secondary_window_renders_its_own_overlay_canvas_at_its_own_scale_and_excludes
     let primary_pixels = render_prepared(
         &gpu,
         &world,
-        &UiOverlayFeature,
+        &UIOverlayFeature,
         format,
         modes::CanvasMode::Overlay,
         [SIZE, SIZE],
@@ -189,17 +189,17 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
     let mut world = multi_window_world(&gpu, format);
     let camera = Entity::new(100, 1);
 
-    let mut list = UiDrawList::new();
+    let mut list = UIDrawList::new();
     push_solid_rect(&mut list, [0.0, 0.0], [64.0, 64.0], [1.0, 0.0, 0.0, 1.0]);
     push_solid_rect(&mut list, [0.0, 0.0], [32.0, 32.0], [0.0, 0.0, 1.0, 1.0]);
 
-    let primary_entry = UiCanvasDrawEntry {
+    let primary_entry = UICanvasDrawEntry {
         target_camera: Some(camera),
         screen_rect: Some([0, 0, 64, 64]),
         depth_test: true,
         ..base_entry(1, PRIMARY_WINDOW_ID, [64.0, 64.0], 0, 1, 0)
     };
-    let secondary_entry = UiCanvasDrawEntry {
+    let secondary_entry = UICanvasDrawEntry {
         target_camera: Some(camera),
         screen_rect: Some([16, 16, 32, 32]),
         depth_test: true,
@@ -213,7 +213,7 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
         kind: Some(CameraSourceKind::Camera3D),
         culling_mask: u32::MAX,
     });
-    world.insert_resource(UiScreenCameraDrawList {
+    world.insert_resource(UIScreenCameraDrawList {
         entries: vec![primary_entry, secondary_entry],
     });
     world.insert_resource(list);
@@ -231,7 +231,7 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
         pass.write_color("ldr", format);
         pass.write_depth("depth", acacia_render::RenderTargetSettings::default().depth_format);
     });
-    UiScreenCameraFeature.build(&mut inspect_graph, &world);
+    UIScreenCameraFeature.build(&mut inspect_graph, &world);
     let cam_passes = acacia_render::debug::pass_names(&inspect_graph)
         .into_iter()
         .filter(|&name| name == "ui_screen_camera")
@@ -241,7 +241,7 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
     let pixels = render_prepared(
         &gpu,
         &world,
-        &UiScreenCameraFeature,
+        &UIScreenCameraFeature,
         format,
         modes::CanvasMode::Camera {
             screen_rect: Some([16, 16, 32, 32]),

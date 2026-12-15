@@ -105,8 +105,8 @@ fn a_collected_viewport_is_sanitized_on_the_way_in() {
     };
 
     assert_eq!(
-        UiCameraViewport::from(unusable).as_array(),
-        UiCameraViewport::FULL.as_array()
+        UICameraViewport::from(unusable).as_array(),
+        UICameraViewport::FULL.as_array()
     );
 }
 
@@ -119,7 +119,7 @@ fn an_ordinary_viewport_survives_the_crossing_unchanged() {
         height: 0.25,
     };
 
-    assert_eq!(UiCameraViewport::from(half).as_array(), [0.25, 0.5, 0.5, 0.25]);
+    assert_eq!(UICameraViewport::from(half).as_array(), [0.25, 0.5, 0.5, 0.25]);
 }
 
 /// Which camera draws into which render texture, for the providers below.
@@ -174,7 +174,7 @@ fn a_camera_drawing_into_a_render_texture_reports_the_texture_size() {
 fn a_world_with_no_camera_registry_reports_no_targets_and_no_viewports() {
     let world = World::new();
     let mut viewports = HashMap::new();
-    viewports.insert(Entity::new(0, 1), UiCameraViewport::FULL);
+    viewports.insert(Entity::new(0, 1), UICameraViewport::FULL);
 
     collect_ui_camera_viewports(&world, &mut viewports);
 
@@ -202,8 +202,8 @@ fn a_registered_validator_answers_for_the_ui() {
 fn a_canvas_on_a_node_with_no_transform_is_placed_nowhere() {
     let mut world = World::new();
     let placement = world.spawn();
-    for space in [UiViewSpace::World3D, UiViewSpace::World2D] {
-        let view = UiViewProjection {
+    for space in [UIViewSpace::World3D, UIViewSpace::World2D] {
+        let view = UIViewProjection {
             space,
             view_projection: Mat4::IDENTITY,
             camera_rotation: Quat::IDENTITY,
@@ -234,7 +234,7 @@ fn the_current_view_crosses_as_the_ui_view_projection() {
 
     let view = current_ui_view_projection(&world).expect("a current view is present");
 
-    assert_eq!(view.space, UiViewSpace::World2D);
+    assert_eq!(view.space, UIViewSpace::World2D);
     assert_eq!(view.view_projection, Mat4::from_scale(glam::Vec3::splat(2.0)));
     assert_eq!(view.camera_rotation, Quat::from_rotation_z(0.5));
 }

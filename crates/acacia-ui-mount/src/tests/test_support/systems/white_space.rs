@@ -24,7 +24,7 @@ pub fn shape_under(white_space: &str, text: &str) -> ShapedText {
         white_space, text
     );
     let (world, entity) = input_canvas(&html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = node_index(&world, entity, "#t");
     let text_node = state.dom().node(element).children[0];

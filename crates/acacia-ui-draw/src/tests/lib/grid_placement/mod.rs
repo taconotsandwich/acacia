@@ -57,7 +57,7 @@ fn dense_placement_moves_a_box_without_moving_its_paint_or_hit_order() {
 
     // Paint order is the authored order, not the placed order: the child that
     // now sits further right is still drawn first, because it is written first.
-    let rects = &world.resource::<UiDrawList>().rect_instances;
+    let rects = &world.resource::<UIDrawList>().rect_instances;
     let painted: Vec<[f32; 2]> = rects
         .iter()
         .filter(|rect| is_red(rect.color) || is_blue(rect.color))

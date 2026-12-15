@@ -27,14 +27,14 @@ pub(crate) fn select(fixture: &mut Fixture, path: &Path) {
 }
 
 fn has_class(fixture: &Fixture, element: acacia_ui_api::UiElementId, class: &str) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let mounted = store.get(fixture.canvas).unwrap();
     let node = mounted.resolve(element).unwrap();
     mounted.view().classes(node).iter().any(|token| token == class)
 }
 
 fn input(fixture: &Fixture, id: &str) -> String {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id)).unwrap()
 }
 
@@ -170,7 +170,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     let selected = fixture.item("projects", first.to_str().unwrap(), "project-card");
     let unselected = fixture.item("projects", second.to_str().unwrap(), "project-card");
 
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let mounted = store.get(fixture.canvas).unwrap();
     let near_rgb = |node, rgb: [u8; 3], label: &str| {
         let color = mounted.style(node).background_color;

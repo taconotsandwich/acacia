@@ -9,13 +9,13 @@
 
 use acacia_ui_core::dom::DomNode;
 
-use super::MountedUiInstance;
+use super::MountedUIInstance;
 use super::node::MountedNode;
 
 /// Default label shown when a `<details>` has no direct `<summary>` child.
 pub(crate) const DEFAULT_SUMMARY_TEXT: &str = "Details";
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Ensure a `<details>` without an authored direct `<summary>` owns an
     /// internal default `<summary>` child.
     pub(crate) fn sync_default_summary(&mut self, details: u32) {

@@ -54,8 +54,8 @@ pub fn show_element(
     inline: UiScrollAlignment,
 ) -> (bool, Vec<(u32, [f32; 2])>) {
     let mut queue = acacia_events::EngineEventQueue::new();
-    let mut stream = crate::action_events::UiActionSink::new(&mut queue);
-    let store = world.resource_mut::<UiDocumentStore>();
+    let mut stream = crate::action_events::UIActionSink::new(&mut queue);
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("the canvas is mounted");
     let element = state
         .element_handle(authored_id)

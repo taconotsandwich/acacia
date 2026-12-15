@@ -24,7 +24,7 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
     let b = node_index(&world, entity, "#b");
     let ga = node_index(&world, entity, "#ga");
     let gb = node_index(&world, entity, "#gb");
-    let rect_of = |state: &crate::mounted::MountedUiInstance, idx| {
+    let rect_of = |state: &crate::mounted::MountedUIInstance, idx| {
         let r = crate::systems::coordinates::absolute_layout_rect(
             state.view(),
             &state.layout_tree,
@@ -49,7 +49,7 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
     // Dynamically switch `#wrap` from `contents` to `block`: `#wrap` becomes a
     // single flex item holding stacked block children `#a` and `#b`.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(state.live_node_mut(wrap).unwrap().write_class("as-block", true));
     }
@@ -63,7 +63,7 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
 
     // Switch back to `contents`: `#a` and `#b` unbox directly into `#flex` again.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(state.live_node_mut(wrap).unwrap().write_class("as-block", false));
     }

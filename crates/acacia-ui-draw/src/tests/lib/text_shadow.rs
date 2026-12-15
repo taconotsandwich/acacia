@@ -35,7 +35,7 @@ fn a_box_shadow_with_no_colour_uses_currentcolor() {
     );
     let (mut world, _) = input_canvas(html, 200, 200);
     ui_paint_system(&mut world);
-    let shadows = &world.resource::<UiDrawList>().shadow_instances;
+    let shadows = &world.resource::<UIDrawList>().shadow_instances;
     assert_eq!(shadows.len(), 1, "one shadow expected: {shadows:?}");
     assert_eq!(shadows[0].color, GREEN);
 }
@@ -85,7 +85,7 @@ pub(crate) fn a_blurred_shadow_is_the_drop_shadow_of_a_layer_holding_the_glyphs(
 #[test]
 fn a_zero_blur_is_a_hard_shadow_with_no_layer() {
     let world = shadowed_canvas("Ag", "text-shadow: 2px 3px 0px #00ff00;");
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     assert!(draw_list.layers.is_empty(), "a hard shadow pays for no surface");
     let quads = &draw_list.text_instances;
     assert_eq!(quads.len(), 4, "a shadow and a fill per glyph: {quads:?}");
@@ -103,7 +103,7 @@ fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
 #[test]
 fn a_hard_shadow_stands_on_its_text_s_baseline_moved_by_the_offset() {
     let world = shadowed_canvas("Ag", "margin-top: 10px; text-shadow: 2px 3px #00ff00;");
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     assert_eq!(draw_list.text_instances.len(), 4, "a shadow and a fill per glyph");
     let baseline = |index: usize| {
         draw_list

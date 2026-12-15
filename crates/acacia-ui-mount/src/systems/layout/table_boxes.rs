@@ -3,11 +3,11 @@
 //! A table a collection backs keeps its own column projection and is left
 //! unmarked with everything in it.
 
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use acacia_ui_layout::{TableSpans, table_box};
 use acacia_ui_style::Display;
 
-pub(super) fn sync(state: &mut MountedUiInstance) {
+pub(super) fn sync(state: &mut MountedUIInstance) {
     let mut changes = Vec::new();
     for live in state.live_nodes() {
         let Some(taffy) = live.state().taffy_node else {
@@ -35,7 +35,7 @@ pub(super) fn sync(state: &mut MountedUiInstance) {
 /// a cell paints the grid line segments along its edges, whichever box's
 /// border won each of them (CSS 2.1 §17.6.2).
 pub(in crate::systems) fn repaint_collapsed_cells(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     index: u32,
     old: &acacia_ui_style::ComputedStyle,
 ) {
@@ -94,7 +94,7 @@ fn is_table_part(display: Display) -> bool {
 }
 
 /// Whether the nearest table at or above `index` is one a collection backs.
-fn in_collection_table(state: &MountedUiInstance, index: u32) -> bool {
+fn in_collection_table(state: &MountedUIInstance, index: u32) -> bool {
     let view = state.view();
     let mut cursor = Some(index);
     while let Some(node) = cursor {
@@ -109,7 +109,7 @@ fn in_collection_table(state: &MountedUiInstance, index: u32) -> bool {
 /// `colspan` and `rowspan` on a cell (HTML §4.9.11), `span` on a column or
 /// column group (HTML §4.9.3, §4.9.4), with the limits and fallbacks the
 /// HTML table model gives them.
-fn spans(state: &MountedUiInstance, index: u32, display: Display) -> TableSpans {
+fn spans(state: &MountedUIInstance, index: u32, display: Display) -> TableSpans {
     let number = |name: &str| {
         state
             .view()

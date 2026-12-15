@@ -10,7 +10,7 @@
 use acacia_ui_api::{UiCommandError, UiElementId};
 
 use super::element_of;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 use crate::systems::controls::date_time::DateKind;
 use crate::systems::controls::{
     ControlKind, control_kind, control_range, control_value, field_edit, field_variant, picker, set_control_value,
@@ -40,7 +40,7 @@ fn value_as_number_at(view: MountedDom<'_>, node: u32) -> Option<f64> {
 /// Write `number` as the value of the control at `node`, or empty it with
 /// `None`, reporting whether it changed. The caller has refused a number
 /// that is not finite.
-pub(crate) fn set_value_as_number_at(state: &mut MountedUiInstance, node: u32, number: Option<f64>) -> bool {
+pub(crate) fn set_value_as_number_at(state: &mut MountedUIInstance, node: u32, number: Option<f64>) -> bool {
     let view = state.view();
     if let Some(kind) = DateKind::of(view, node) {
         let text = number.and_then(|number| kind.format(number)).unwrap_or_default();
@@ -68,7 +68,7 @@ pub(crate) fn set_value_as_number_at(state: &mut MountedUiInstance, node: u32, n
 /// The value of the input `element` names as a number, or `None` while it
 /// holds none.
 pub fn presentation_value_as_number(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
 ) -> Result<Option<f64>, UiCommandError> {
     let node = element_of(state, element)?;
@@ -81,7 +81,7 @@ pub fn presentation_value_as_number(
 /// Write `number` as the value of the input `element` names, or empty it
 /// with `None`, reporting whether it changed.
 pub fn set_presentation_value_as_number(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
     number: Option<f64>,
 ) -> Result<bool, UiCommandError> {

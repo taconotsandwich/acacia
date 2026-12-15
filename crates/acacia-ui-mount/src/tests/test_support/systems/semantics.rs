@@ -4,16 +4,16 @@
 // paths drive, so these build a real canvas, drive it the ordinary way, and
 // then read what the derivation made of it.
 
-use crate::semantics::{UiSemanticNode, UiSemanticRole, UiSemanticTree, UiSemanticValue};
+use crate::semantics::{UISemanticNode, UISemanticRole, UISemanticTree, UISemanticValue};
 
 /// The semantic tree of `entity`'s canvas, derived by the ordinary pass.
-pub fn semantics(world: &mut World, entity: acacia_core::Entity) -> UiSemanticTree {
+pub fn semantics(world: &mut World, entity: acacia_core::Entity) -> UISemanticTree {
     ui_semantics_system(world);
     canvas(world, entity).semantics().clone()
 }
 
 /// The one semantic node named `name`.
-pub fn named<'a>(tree: &'a UiSemanticTree, name: &str) -> &'a UiSemanticNode {
+pub fn named<'a>(tree: &'a UISemanticTree, name: &str) -> &'a UISemanticNode {
     tree.iter()
         .find(|node| node.name.as_deref() == Some(name))
         .unwrap_or_else(|| panic!("no semantic node is named {name}"))
@@ -42,9 +42,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let tree = semantics(&mut world, entity);
     let stated = named(&tree, "Play");
 
-    assert_eq!(stated.role, UiSemanticRole::Button);
+    assert_eq!(stated.role, UISemanticRole::Button);
     assert_eq!(stated.description.as_deref(), Some("starts the song"));
-    assert_eq!(stated.value, UiSemanticValue::Text("ready".to_owned()));
+    assert_eq!(stated.value, UISemanticValue::Text("ready".to_owned()));
     // The stated role decides what may be asked of it.
     assert!(stated.actions.invoke);
 }

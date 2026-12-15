@@ -5,7 +5,7 @@ use acacia_ui_api::input_port::UiInputPort;
 use acacia_ui_api::{
     UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
 };
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, TextInputOwner, WindowCommands, WindowInputFrames, WindowMenus, Windows,
 };
@@ -86,7 +86,7 @@ pub struct LauncherShell {
     document: Option<(UiDocumentInstanceId, u32)>,
     revision: u64,
     last_action: u64,
-    collections: UiCollectionRows,
+    collections: UICollectionRows,
     keys: keys::Keys,
     menu: menu::Menu,
     create_dialog: CreateDialog,
@@ -102,7 +102,7 @@ impl Update for LauncherShell {
         // text input, which it does for as long as a text field has focus.
         let text_focused = cx
             .resource::<TextInputClaims>()
-            .is_some_and(|claims| claims.get(PRIMARY_WINDOW_ID, TextInputOwner::Ui).is_some());
+            .is_some_and(|claims| claims.get(PRIMARY_WINDOW_ID, TextInputOwner::UI).is_some());
         let (menu_actions, native_results) = cx
             .resource_mut::<WindowMenus>()
             .map(|mut menus| {

@@ -2,7 +2,7 @@ use acacia_app::App;
 use acacia_ecs::{Entity, Phase};
 use acacia_script_fields::PendingScriptFields;
 use acacia_ui_script::{
-    UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
+    UIScriptActionCursor, UIScriptCommandResults, UiPresentationCommands, UiPresentationSnapshot,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
@@ -11,7 +11,7 @@ use {
         UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCommandError, UiElementId, UiEventId, UiEventPhase,
         UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
     },
-    acacia_ui_mount::{UiActionQueueExt, UiDocumentStore},
+    acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
 };
 
 #[path = "fixtures/ui/mod.rs"]
@@ -43,15 +43,15 @@ fn author_on_new(app: &mut App, script: &str) {
     app.world.add_component(entity, pending);
 }
 
-/// Install the resources and the three passes `UiPlugin` installs for the
+/// Install the resources and the three passes `UIPlugin` installs for the
 /// script surface, at the phases it installs them at.
 fn install_presentation_surface(app: &mut App) {
-    app.add_resource(UiDocumentStore::new());
+    app.add_resource(UIDocumentStore::new());
     app.add_resource(EngineEventQueue::new());
     app.add_resource(UiPresentationCommands::new());
     app.add_resource(UiPresentationSnapshot::new());
-    app.add_resource(UiScriptActionCursor::new());
-    app.add_resource(UiScriptCommandResults::default());
+    app.add_resource(UIScriptActionCursor::new());
+    app.add_resource(UIScriptCommandResults::default());
     app.world.register_event::<acacia_ui_script::UiActionEvent>();
     app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
@@ -67,7 +67,7 @@ fn push_click(app: &mut App) {
     stream.begin_frame();
     let pushed = stream.push_ui_action(
         Entity::new(1, 1),
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element: UiElementId::new(4, 1),
             ..Default::default()

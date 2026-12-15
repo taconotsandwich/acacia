@@ -39,7 +39,7 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
         let node = node_index(&world, entity, selector);
         let elem = self::canvas(&world, entity).identify(node);
         acacia_ui_mount::try_presentation_focus(
-            world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+            world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
             None,
             entity,
             elem,
@@ -76,7 +76,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     use acacia_ui_api::input_port::{
         UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputWindowFrame, UiTextInputPurpose,
     };
-    use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenStack};
+    use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenStack};
 
     let markup = r#"<html><head><style>
         html, body { margin: 0; padding: 0; width: 960px; height: 540px; }
@@ -94,9 +94,9 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     </body></html>"#;
 
     let (mut world, base) = input_canvas(markup, 960, 540);
-    world.insert_resource(UiScreenStack::default());
-    world.insert_resource(UiKeyboardInsets::default());
-    world.insert_resource(UiOnScreenKeyboard::default());
+    world.insert_resource(UIScreenStack::default());
+    world.insert_resource(UIKeyboardInsets::default());
+    world.insert_resource(UIOnScreenKeyboard::default());
     if !world.resources().contains::<UiInputPort>() {
         world.insert_resource(UiInputPort::default());
     }
@@ -105,7 +105,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     let email = node_index(&world, base, "#email");
     let email_elem = self::canvas(&world, base).identify(email);
     acacia_ui_mount::try_presentation_focus(
-        world.resource_mut::<UiDocumentStore>().get_mut(base).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
         None,
         base,
         email_elem,
@@ -146,7 +146,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         active_scheme: Some("KeyboardMouse".to_owned()),
     }];
     ui_input_system(&mut world);
-    assert!(!world.resource::<UiOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
+    assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
 
     // 2. When native touch OSK is active, gamepad submit skips opening modal fallback OSK.
     world.resource_mut::<UiInputPort>().set_native_touch_osk_active(true);
@@ -158,10 +158,10 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
             ..Default::default()
         },
     );
-    assert!(!world.resource::<UiOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
+    assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
     world.resource_mut::<UiInputPort>().set_native_touch_osk_active(false);
 
-    // 3. Gamepad UI/Submit opens modal OSK with Email layout, pushing onto UiScreenStack & updating inset.
+    // 3. Gamepad UI/Submit opens modal OSK with Email layout, pushing onto UIScreenStack & updating inset.
     send_gamepad_step(
         &mut world,
         UiInputKeyStep {
@@ -170,14 +170,14 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
             ..Default::default()
         },
     );
-    assert!(world.resource::<UiOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
+    assert!(world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
     assert_eq!(
-        world.resource::<UiOnScreenKeyboard>().active_purpose(PRIMARY_WINDOW_ID),
+        world.resource::<UIOnScreenKeyboard>().active_purpose(PRIMARY_WINDOW_ID),
         Some(UiTextInputPurpose::Email)
     );
-    assert_eq!(world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
+    assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
     assert_eq!(
-        world.resource::<UiKeyboardInsets>().0.get(&PRIMARY_WINDOW_ID).copied(),
+        world.resource::<UIKeyboardInsets>().0.get(&PRIMARY_WINDOW_ID).copied(),
         Some(crate::osk::OSK_KEYBOARD_INSET_HEIGHT)
     );
 
@@ -191,7 +191,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     );
 
     let osk_canvas = world
-        .resource::<UiOnScreenKeyboard>()
+        .resource::<UIOnScreenKeyboard>()
         .active_canvas(PRIMARY_WINDOW_ID)
         .expect("OSK canvas spawned");
     assert!(
@@ -221,7 +221,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         },
     );
     assert_eq!(
-        world.resource::<UiOnScreenKeyboard>().active_draft(PRIMARY_WINDOW_ID),
+        world.resource::<UIOnScreenKeyboard>().active_draft(PRIMARY_WINDOW_ID),
         Some("aw")
     );
 
@@ -254,15 +254,15 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "backspace");
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:y");
     assert_eq!(
-        world.resource::<UiOnScreenKeyboard>().active_draft(PRIMARY_WINDOW_ID),
+        world.resource::<UIOnScreenKeyboard>().active_draft(PRIMARY_WINDOW_ID),
         Some("aw@y")
     );
 
     // Commit via Done key -> writes draft into #email, clears inset & OSK, pops stack, restores focus!
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "done");
-    assert!(!world.resource::<UiOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
-    assert_eq!(world.resource::<UiScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
-    assert!(!world.resource::<UiKeyboardInsets>().0.contains_key(&PRIMARY_WINDOW_ID));
+    assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
+    assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 0);
+    assert!(!world.resource::<UIKeyboardInsets>().0.contains_key(&PRIMARY_WINDOW_ID));
     assert_eq!(self::canvas(&world, base).direct_text_content(email).as_deref(), Some("aw@y"));
     assert_eq!(focused(&world, base), Some(email));
     assert!(frame_kinds(&world).contains(&(UiEventId::Submit, UiEventPhase::End)));
@@ -279,7 +279,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     let pw = node_index(&world, base, "#pw");
     let pw_elem = self::canvas(&world, base).identify(pw);
     acacia_ui_mount::try_presentation_focus(
-        world.resource_mut::<UiDocumentStore>().get_mut(base).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
         None,
         base,
         pw_elem,
@@ -295,7 +295,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     );
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:z");
     let pw_osk_canvas = world
-        .resource::<UiOnScreenKeyboard>()
+        .resource::<UIOnScreenKeyboard>()
         .active_canvas(PRIMARY_WINDOW_ID)
         .unwrap();
     let draft_node = node_index(&world, pw_osk_canvas, "#osk-draft");
@@ -310,7 +310,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
             ..Default::default()
         },
     );
-    assert!(!world.resource::<UiOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
+    assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
     assert_eq!(self::canvas(&world, base).direct_text_content(pw).as_deref(), Some("init"));
     assert_eq!(focused(&world, base), Some(pw));
 
@@ -324,7 +324,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         let node = node_index(&world, base, selector);
         let elem = self::canvas(&world, base).identify(node);
         acacia_ui_mount::try_presentation_focus(
-            world.resource_mut::<UiDocumentStore>().get_mut(base).unwrap(),
+            world.resource_mut::<UIDocumentStore>().get_mut(base).unwrap(),
             None,
             base,
             elem,
@@ -339,7 +339,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
             },
         );
         let c = world
-            .resource::<UiOnScreenKeyboard>()
+            .resource::<UIOnScreenKeyboard>()
             .active_canvas(PRIMARY_WINDOW_ID)
             .unwrap();
         let st = self::canvas(&world, c);

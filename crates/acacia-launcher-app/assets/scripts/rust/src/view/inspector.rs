@@ -4,7 +4,7 @@
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
 use acacia_launcher::project::ProjectInfo;
 use acacia_launcher::project::checks::ProjectCheck;
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 use super::View;
 use super::projects::display_path;
@@ -94,7 +94,7 @@ fn facts(view: &mut View, selection: Option<&ProjectInfo>) {
             .into_iter()
             .enumerate()
             .map(|(index, row)| {
-                UiCollectionRow::new(format!("check:{index}"))
+                UICollectionRow::new(format!("check:{index}"))
                     .text("glyph", row.tone.glyph())
                     .text("title", row.title)
                     .text("detail", row.detail)
@@ -127,7 +127,7 @@ const SHOWN_PACKAGES: usize = 6;
 /// A chip for each package `project` ends up with, the ones it asks for
 /// first, and past the first few one chip that counts the rest and names
 /// them in its tooltip.
-fn package_chips(project: &ProjectInfo) -> Vec<UiCollectionRow> {
+fn package_chips(project: &ProjectInfo) -> Vec<UICollectionRow> {
     let requested = |package: &String| project.requested_engine_packages.contains(package);
     let mut packages: Vec<&String> = project.engine_packages.iter().collect();
     packages.sort_by_key(|package| !requested(package));
@@ -136,7 +136,7 @@ fn package_chips(project: &ProjectInfo) -> Vec<UiCollectionRow> {
     let mut chips: Vec<_> = packages[..shown]
         .iter()
         .map(|package| {
-            UiCollectionRow::new(package.as_str())
+            UICollectionRow::new(package.as_str())
                 .text("id", package.as_str())
                 .text("class", if requested(package) { "chip-accent" } else { "" })
                 .text("rest", "")
@@ -145,7 +145,7 @@ fn package_chips(project: &ProjectInfo) -> Vec<UiCollectionRow> {
     if folded {
         let rest = &packages[shown..];
         chips.push(
-            UiCollectionRow::new("more")
+            UICollectionRow::new("more")
                 .text("id", format!("+{}", rest.len()))
                 .text("class", "more")
                 .text(

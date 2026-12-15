@@ -24,7 +24,7 @@ impl WorldViewExtension for UiSelectionHighlight {
 
     fn initialize(&self, app: &mut acacia_app::App) {
         app.world
-            .insert_resource(acacia_ui_paint::UiScreenCameraAuthoringPreview::default());
+            .insert_resource(acacia_ui_paint::UIScreenCameraAuthoringPreview::default());
     }
     fn element_at(&self, context: &WorldViewContext<'_>, normalized: [f32; 2]) -> Option<String> {
         super::ui_hit_test::ui_document_element_at_normalized(context, normalized)
@@ -61,7 +61,7 @@ impl WorldViewExtension for UiSelectionHighlight {
         world: &mut World,
         entity_to_node: &std::collections::HashMap<acacia_core::Entity, String>,
         skipped: &mut std::collections::HashSet<uuid::Uuid>,
-        snapshots: &[acacia_editor::play::PlayUiCanvasSnapshot],
+        snapshots: &[acacia_editor::play::PlayUICanvasSnapshot],
     ) -> Result<(), acacia_editor_host::world_view::WorldViewError> {
         super::world_loading::apply_runtime_ui_snapshots(world, entity_to_node, skipped, snapshots)
     }

@@ -8,7 +8,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Responsibilities
 
 - Exports `UiCanvas` with its mount and clock, `TextRenderer`, element
-  images, `UiScreenStack` and the presentation batch. Holds no UI logic:
+  images, `UIScreenStack` and the presentation batch. Holds no UI logic:
   each export checks its arguments and calls in.
 
 ## Layout
@@ -28,7 +28,7 @@ Package: `acacia-ui`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
 2. A presentation batch runs on the world entered on this thread, else
-   through the bound `UiPresentationProxy`, which refuses a batch that
+   through the bound `UIPresentationProxy`, which refuses a batch that
    needs the live world with `Unsupported`. Live result buffers stay owned
    by a `HandleTable` until `acacia_ui_presentation_result_release`
    reclaims them; releasing a stale or already-freed buffer returns

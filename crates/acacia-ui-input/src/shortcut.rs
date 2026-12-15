@@ -49,8 +49,8 @@ pub(crate) struct Chord<'a> {
 /// nearest whoever pressed the keys. A canvas a host's modal scope covers has
 /// none: the scope owns the keys.
 pub(super) fn answering_canvas(
-    store: &UiDocumentStore,
-    screens: Option<&acacia_ui_mount::screen_flow::UiScreenStack>,
+    store: &UIDocumentStore,
+    screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
     canvases: &[acacia_core::Entity],
     keyboard: &UiInputKeyStep,
     suppress_escape: bool,
@@ -67,7 +67,7 @@ pub(super) fn answering_canvas(
 /// The element on `state` whose chord the keys just made, and the modifiers
 /// of the matching chord, when one has it.
 fn commanded(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     keyboard: &UiInputKeyStep,
     suppress_escape: bool,
 ) -> Option<(u32, UiActionModifiers)> {
@@ -98,7 +98,7 @@ fn commanded(
 /// The keys reach one place at a time. A field being typed into has them, and
 /// so does a slider being stepped, so what they did there is not also a
 /// command -- which is what lets a bare letter be a shortcut at all.
-fn answered_by_focus(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> bool {
+fn answered_by_focus(state: &MountedUIInstance, keyboard: &UiInputKeyStep) -> bool {
     let view = state.view();
     let Some(focused) = state.focused_node else {
         return false;

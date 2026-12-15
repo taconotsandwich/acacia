@@ -16,12 +16,12 @@ use acacia_render::material::{
 use acacia_rhi::{ShaderStages, TextureFormat};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 use acacia_ui_api::UiElementId;
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
-use acacia_ui_paint::UiGpuBuffers;
-use acacia_ui_paint::feature::UiOverlayFeature;
+use acacia_ui_paint::UIGpuBuffers;
+use acacia_ui_paint::feature::UIOverlayFeature;
 use acacia_ui_script::UiPresentationCommands;
 use acacia_value::Value;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -49,12 +49,12 @@ var tex: texture_2d<f32>;
 var tex_sampler: sampler;
 
 @vertex
-fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUiVertexOutput {
+fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {
     return acacia_ui_vertex(vertex_index);
 }
 
 @fragment
-fn fs_main(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {
     var base = mix(params.tint, vec4<f32>(0.0, 1.0, 0.0, 1.0), clamp(params.mix_amount, 0.0, 1.0));
     if (params.use_tex > 0.5) {
         base = textureSampleLevel(tex, tex_sampler, input.uv, 0.0);
@@ -151,7 +151,7 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
         }],
         passes: vec![MaterialPass {
             name: "ui".to_string(),
-            phase: MaterialPassPhase::Ui,
+            phase: MaterialPassPhase::UI,
             vertex_entry: "vs_main".to_string(),
             fragment_entry: Some("fs_main".to_string()),
             cull: MaterialCullMode::None,
@@ -309,7 +309,7 @@ fn setup_app_with_motion(
     motion_host: Option<&'static dyn acacia_ui_api::motion::UiMotionHost>,
 ) -> (App, acacia_core::Entity) {
     let mut app = App::new();
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     if let Some(host) = motion_host {
         app.world
             .insert_resource(acacia_ui_api::motion::UiMotionPort::new(host));
@@ -328,7 +328,7 @@ fn setup_app_with_motion(
         ..Default::default()
     });
     app.world.insert_resource(acacia_app::Time::new());
-    app.world.insert_resource(UiGpuBuffers::new());
+    app.world.insert_resource(UIGpuBuffers::new());
     populate_assets(app.world.resource_mut::<AssetServer>(), fixture);
 
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
@@ -337,7 +337,7 @@ fn setup_app_with_motion(
     let doc_handle = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(doc_id, &compiled.to_bytes());
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(doc_id, &compiled.to_bytes());
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
@@ -369,7 +369,7 @@ fn render_overlay(gpu: &GpuDevice, world: &World) -> Vec<u8> {
     render_prepared(
         gpu,
         world,
-        &UiOverlayFeature,
+        &UIOverlayFeature,
         TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         [SIZE; 2],
@@ -378,7 +378,7 @@ fn render_overlay(gpu: &GpuDevice, world: &World) -> Vec<u8> {
 
 fn element_id(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .element_handle(id)

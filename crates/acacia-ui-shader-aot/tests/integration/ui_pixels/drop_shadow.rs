@@ -2,14 +2,14 @@
 // The scene's one rect is red over (16, 16) to (40, 40), on black.
 
 use super::{assert_pixel, pixel, render, scene};
-use acacia_ui_paint::UiEffect;
+use acacia_ui_paint::UIEffect;
 
 const HALF_BLUE: [f32; 4] = [0.0, 0.0, 1.0, 0.5];
 
 fn shadowed(gpu: &acacia_gpu::GpuDevice, offset: [f32; 2], deviation: f32) -> Vec<u8> {
     render(
         gpu,
-        scene(&[vec![UiEffect::DropShadow {
+        scene(&[vec![UIEffect::DropShadow {
             offset,
             deviation,
             color: HALF_BLUE,

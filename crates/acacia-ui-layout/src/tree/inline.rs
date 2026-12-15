@@ -17,7 +17,7 @@ use taffy::{
 };
 
 use super::taffy_view::LayoutTreeView;
-use super::{LayoutTree, UiNodeData};
+use super::{LayoutTree, UINodeData};
 
 /// What lays out a tree's leaves and inline formatting contexts during
 /// [`LayoutTree::compute_with_inline`].
@@ -29,7 +29,7 @@ pub trait InlineLayoutDelegate {
         known: Size<Option<f32>>,
         available: Size<AvailableSpace>,
         node: taffy::NodeId,
-        data: Option<&mut UiNodeData>,
+        data: Option<&mut UINodeData>,
         style: &taffy::Style,
     ) -> Size<f32>;
 

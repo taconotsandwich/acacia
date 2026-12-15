@@ -1,6 +1,6 @@
 use crate::canvas_state::TextMeasureKey;
 use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ComputedStyle, Direction, Display, FontStyle, LengthPercentage, Overflow, RangeClass, TextFit, TextOverflow,
@@ -178,7 +178,7 @@ pub(in crate::systems) fn measure_text_node(
     known: taffy::Size<Option<f32>>,
     available: taffy::Size<taffy::AvailableSpace>,
     id: taffy::NodeId,
-    ctx: Option<&mut acacia_ui_layout::UiNodeData>,
+    ctx: Option<&mut acacia_ui_layout::UINodeData>,
 ) -> taffy::Size<f32> {
     let Some(ctx) = ctx else {
         return taffy::Size::ZERO;
@@ -366,7 +366,7 @@ fn shape_at(
 /// After layout settles, reshape any text node whose final layout width differs
 /// from the width it was last shaped at, so the stored (paint-facing) shape
 /// wraps at the node's actual box width.
-pub(super) fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+pub(super) fn reshape_text_at_final_widths(state: &mut MountedUIInstance, font_system: &mut FontSystem) {
     let mut cursor = 0u32;
     while let Some(idx) = state.next_live_index(cursor) {
         cursor = idx + 1;
@@ -426,7 +426,7 @@ pub(super) fn reshape_text_at_final_widths(state: &mut MountedUiInstance, font_s
 /// A control that derives nothing this frame drops any shape left over from the
 /// state it was in before, which is what makes a placeholder disappear the
 /// moment a value or a preedit takes the field's display.
-pub(super) fn reshape_control_display_text(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
+pub(super) fn reshape_control_display_text(state: &mut MountedUIInstance, font_system: &mut FontSystem) {
     let mut cursor = 0u32;
     while let Some(control) = state.next_live_index(cursor) {
         cursor = control + 1;
@@ -526,8 +526,8 @@ fn generated_shape_key(owner: u32, derived: &GeneratedBox, box_width: f32) -> Op
 /// says whether it has to be shaped again. Nothing else about a box is
 /// involved: a box whose text, font and width are all the ones it was last
 /// shaped at keeps the glyphs it already has, atlas placement included.
-pub(super) fn reshape_generated_content(state: &mut MountedUiInstance, font_system: &mut FontSystem) {
-    let MountedUiInstance {
+pub(super) fn reshape_generated_content(state: &mut MountedUIInstance, font_system: &mut FontSystem) {
+    let MountedUIInstance {
         generated,
         layout_tree,
         measure_cache,

@@ -309,12 +309,12 @@ pub enum MaterialPassPhase {
     Transparent,
     Shadow,
     DepthOnly,
-    Ui,
+    UI,
 }
 
 impl MaterialPassPhase {
     pub fn default_depth_write(self) -> bool {
-        !matches!(self, Self::Transparent | Self::Ui)
+        !matches!(self, Self::Transparent | Self::UI)
     }
 }
 

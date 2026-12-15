@@ -1,7 +1,7 @@
 //! What a form's buttons are, what Enter in one of its fields submits, and
 //! what resetting it restores (HTML §4.10.6, §4.10.21).
 
-use crate::UiDocumentStore;
+use crate::UIDocumentStore;
 use crate::systems::controls::form::{self, ImplicitSubmission};
 use crate::test_support::systems::navigation_world;
 
@@ -37,7 +37,7 @@ two</textarea>
 #[test]
 fn a_button_submits_unless_its_type_says_reset_or_button() {
     let (world, canvas) = navigation_world(PAGE);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let view = state.view();
     let id = |selector: &str| state.find_authored_node(selector).expect(selector);
@@ -63,7 +63,7 @@ fn a_button_submits_unless_its_type_says_reset_or_button() {
 #[test]
 fn enter_submits_through_the_default_button_or_a_lone_field() {
     let (world, canvas) = navigation_world(PAGE);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let view = state.view();
     let id = |selector: &str| state.find_authored_node(selector).expect(selector);
@@ -84,10 +84,10 @@ fn enter_submits_through_the_default_button_or_a_lone_field() {
 #[test]
 fn a_reset_restores_what_each_control_was_written_with() {
     let (mut world, canvas) = navigation_world(PAGE);
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(canvas).unwrap();
     let id =
-        |state: &crate::mounted::MountedUiInstance, selector: &str| state.find_authored_node(selector).expect(selector);
+        |state: &crate::mounted::MountedUIInstance, selector: &str| state.find_authored_node(selector).expect(selector);
     let [on, off, a, b, level, mid, label, notes, settings] =
         ["on", "off-box", "a", "b", "level", "mid", "label", "notes", "settings"].map(|selector| id(state, selector));
     crate::systems::controls::set_checked(state, on, false);
@@ -134,10 +134,10 @@ fn a_form_attribute_names_the_form_a_control_belongs_to() {
 <button id="send" form="right">Send</button>
 </body></html>"#;
     let (mut world, canvas) = navigation_world(page);
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(canvas).unwrap();
     let id =
-        |state: &crate::mounted::MountedUiInstance, selector: &str| state.find_authored_node(selector).expect(selector);
+        |state: &crate::mounted::MountedUIInstance, selector: &str| state.find_authored_node(selector).expect(selector);
     let [left, right, inside, away, lost, not_a_form, kept, out, r1, r2, r3, send] = [
         "left",
         "right",
@@ -206,13 +206,13 @@ fn a_reset_restores_each_select_to_its_default_selection() {
 </select>
 </form></body></html>"#;
     let (mut world, canvas) = navigation_world(page);
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(canvas).unwrap();
     let id =
-        |state: &crate::mounted::MountedUiInstance, selector: &str| state.find_authored_node(selector).expect(selector);
+        |state: &crate::mounted::MountedUIInstance, selector: &str| state.find_authored_node(selector).expect(selector);
     let [f, size, plain, many, m, l, first, second, x, y, z] =
         ["f", "size", "plain", "many", "m", "l", "first", "second", "x", "y", "z"].map(|selector| id(state, selector));
-    let chosen = |state: &crate::mounted::MountedUiInstance, select: u32| {
+    let chosen = |state: &crate::mounted::MountedUIInstance, select: u32| {
         let view = state.view();
         select::options(view, select)
             .into_iter()

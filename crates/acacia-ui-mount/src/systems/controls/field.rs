@@ -15,7 +15,7 @@ pub fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> 
 /// caret lands on the cluster edge the click looked like it landed on. A field
 /// with nothing shaped, empty or showing only its placeholder, has exactly one
 /// caret position.
-pub fn text_input_hit(state: &MountedUiInstance, control: u32, position: [f32; 2]) -> Option<TextHit> {
+pub fn text_input_hit(state: &MountedUIInstance, control: u32, position: [f32; 2]) -> Option<TextHit> {
     let (layout, transform) = text_input_layout(state, control)?;
     let layout = field_scroll::scrolled(&layout, field_scroll::field_scroll(state, control, &layout));
     let position = transform.inverse()?.apply(position);
@@ -39,7 +39,7 @@ pub fn text_input_hit(state: &MountedUiInstance, control: u32, position: [f32; 2
 ///
 /// A placeholder is displayed rather than held, so a field showing one is shaped
 /// but has no text to place a caret in.
-pub(super) fn text_input_shape(state: &MountedUiInstance, control: u32) -> Option<(&ShapedText, &str)> {
+pub(super) fn text_input_shape(state: &MountedUIInstance, control: u32) -> Option<(&ShapedText, &str)> {
     if placeholder_display_text(state.view(), control).is_some() {
         return None;
     }
@@ -133,7 +133,7 @@ pub(crate) fn text_input_caret(line: &TextInputLine, shaped: Option<&ShapedText>
 /// -- the platform's candidate window among them -- stands where the caret the
 /// user sees does. While an input method is composing, the caret it reports
 /// inside its preedit is the one that counts.
-pub fn text_input_caret_rect(state: &MountedUiInstance, control: u32) -> Option<Rect> {
+pub fn text_input_caret_rect(state: &MountedUIInstance, control: u32) -> Option<Rect> {
     if !is_text_input(state.view(), control) {
         return None;
     }
@@ -158,7 +158,7 @@ pub fn text_input_caret_rect(state: &MountedUiInstance, control: u32) -> Option<
 /// Where in its display text `control` shows its caret: the selection's caret,
 /// the input method's caret inside its preedit while composing, and the masked
 /// position in a password field.
-pub fn display_caret(state: &MountedUiInstance, control: u32) -> usize {
+pub fn display_caret(state: &MountedUIInstance, control: u32) -> usize {
     let field = state.text_field(control);
     let selection = field.map_or_else(TextSelection::default, TextFieldState::selection);
     let caret = field.and_then(TextFieldState::composition).map_or_else(
@@ -172,7 +172,7 @@ pub fn display_caret(state: &MountedUiInstance, control: u32) -> usize {
     }
 }
 
-pub fn vertical_text_hit(state: &MountedUiInstance, control: u32, down: bool) -> Option<TextHit> {
+pub fn vertical_text_hit(state: &MountedUIInstance, control: u32, down: bool) -> Option<TextHit> {
     let (shaped, text) = text_input_shape(state, control)?;
     let selection = state.text_field(control)?.selection();
     let rect = shaped.caret_rect(text, selection.caret(), selection.affinity())?;
@@ -220,7 +220,7 @@ pub fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'
 /// run a parent paints for it -- it is written onto the element itself and has
 /// to be derived here to be shaped at all. `None` means the element paints the
 /// text children it was authored with, which is what every other element does.
-pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Option<String> {
+pub(crate) fn control_display_text(state: &MountedUIInstance, idx: u32) -> Option<String> {
     let view = state.view();
     if super::select::is_select(view, idx) {
         // A select written with its own button shows that instead.
@@ -247,7 +247,7 @@ pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
 /// selection the composition opened on. A field that displays anything but
 /// its value -- a password's mask, or the placeholder of an empty field --
 /// draws none.
-pub(crate) fn control_display_ranges(state: &MountedUiInstance, idx: u32) -> Vec<acacia_ui_text::ClassedRange> {
+pub(crate) fn control_display_ranges(state: &MountedUIInstance, idx: u32) -> Vec<acacia_ui_text::ClassedRange> {
     let view = state.view();
     let Some(live) = view.live_node(idx) else {
         return Vec::new();
@@ -289,7 +289,7 @@ pub(crate) fn control_display_ranges(state: &MountedUiInstance, idx: u32) -> Vec
 /// Drop the derived shape stored under a control's own node index. Called when
 /// the derived text disappears -- a composition commits or cancels, or a value
 /// arrives and takes the field's display back from its placeholder.
-pub(crate) fn remove_control_display_shape(state: &mut MountedUiInstance, control: u32) {
+pub(crate) fn remove_control_display_shape(state: &mut MountedUIInstance, control: u32) {
     state.shaped_text.remove(&control);
     state.shaped_text_keys.remove(&control);
     state.shaped_text_atlas_keys.remove(&control);
@@ -306,7 +306,7 @@ pub fn placeholder_color(style: &ComputedStyle, authored_placeholder: Option<Col
     })
 }
 
-pub(crate) fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
+pub(crate) fn text_input_layout(state: &MountedUIInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
     let coordinates = crate::systems::coordinates::absolute_node_coordinates(
         state.view(),
         &state.layout_tree,

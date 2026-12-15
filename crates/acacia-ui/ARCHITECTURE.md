@@ -1,6 +1,6 @@
 # acacia-ui
 
-The UI package's facade: `UiPlugin` assembles the UI crates into one
+The UI package's facade: `UIPlugin` assembles the UI crates into one
 frame (input, scripts, style, layout, paint and upload) and the crate
 re-exports the surface games and engine crates use.
 
@@ -25,18 +25,18 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | the re-exported UI surface |
-| `src/plugin.rs` | `UiPlugin`, `UiPluginWithOverlayTarget`, resources, loaders, schedule |
+| `src/plugin.rs` | `UIPlugin`, `UIPluginWithOverlayTarget`, resources, loaders, schedule |
 | `src/node_descriptors.rs` | `register_ui_canvas_descriptor`, `register_text_renderer_descriptor` |
-| `src/inspection.rs` | `UiInspectionProvider`, `ui_inspection_provider` |
+| `src/inspection.rs` | `UIInspectionProvider`, `ui_inspection_provider` |
 | `src/scene_assets.rs` | asset references a scene's UI components carry |
 | `examples/platform_conformance.rs`, `examples/platform_conformance/` | platform scenarios at two scales |
 
 ## Key types
 
-- `UiPlugin`: the UI frame with the default overlay target.
-- `UiPluginWithOverlayTarget`: the same frame drawing its overlay into
-  a named render target (`UiPlugin::with_overlay_target`).
-- `UiInspectionProvider`: answers `UiInspectionQuery` for mounted
+- `UIPlugin`: the UI frame with the default overlay target.
+- `UIPluginWithOverlayTarget`: the same frame drawing its overlay into
+  a named render target (`UIPlugin::with_overlay_target`).
+- `UIInspectionProvider`: answers `UIInspectionQuery` for mounted
   canvases.
 
 ## Flow
@@ -57,8 +57,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Building `UiPlugin` twice installs nothing twice: a second build
-   finds `UiFrameContext` and returns. `UiPluginWithOverlayTarget` is
+1. Building `UIPlugin` twice installs nothing twice: a second build
+   finds `UIFrameContext` and returns. `UIPluginWithOverlayTarget` is
    an explicit re-target and always builds.
 2. The presentation commands, snapshot and action cursor exist whether
    or not a script host is assembled, so a direct Rust caller and a
@@ -134,8 +134,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `UiPlugin::with_overlay_target`, added by
-  `crates/acacia-runtime/src/plugins/tail.rs`; `UiPlugin`, added by
+- `UIPlugin::with_overlay_target`, added by
+  `crates/acacia-runtime/src/plugins/tail.rs`; `UIPlugin`, added by
   `crates/acacia-editor-manifest/src/lib.rs` and editor World View
   stages.
-- `UiInspectionProvider`, registered by `UiPlugin`.
+- `UIInspectionProvider`, registered by `UIPlugin`.

@@ -8,8 +8,8 @@
 
 use acacia_ui_api::UiPointerButton;
 use acacia_ui_api::input_port::{UiInputDeviceKind, UiTextInputPurpose};
-use acacia_ui_mount::screen_flow::UiScreenStack;
-use acacia_ui_mount::systems::window_hit::{UiCanvasTarget, UiWindowPointing, canvas_target_at};
+use acacia_ui_mount::screen_flow::UIScreenStack;
+use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIWindowPointing, canvas_target_at};
 
 use super::publish::invoke_pointer;
 use super::reduce;
@@ -28,7 +28,7 @@ pub(super) use key_defaults::key_defaults;
 /// actions accompany only a step that takes the keys.
 pub(super) fn route_step(
     world: &World,
-    frame_context: &UiFrameContext,
+    frame_context: &UIFrameContext,
     window: WindowId,
     canvases: &[acacia_core::Entity],
     time: Option<&acacia_app::Time>,
@@ -45,15 +45,15 @@ pub(super) fn route_step(
     let pointer = pointers.primary_frame();
 
     let pointing = {
-        let captures = world.get_resource::<UiPointerCapture>();
+        let captures = world.get_resource::<UIPointerCapture>();
         let held = |pointer| {
             captures
                 .as_deref()
                 .and_then(|captures| captures.canvas_holding(window, pointer))
         };
         world
-            .get_resource::<UiDocumentStore>()
-            .map(|store| UiWindowPointing::read(world, frame_context, &store, canvases, &pointers.all, held))
+            .get_resource::<UIDocumentStore>()
+            .map(|store| UIWindowPointing::read(world, frame_context, &store, canvases, &pointers.all, held))
             .unwrap_or_default()
     };
 
@@ -84,15 +84,15 @@ pub(super) fn route_step(
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
         let mut stream = stream_queue
             .as_deref_mut()
-            .map(acacia_ui_mount::action_events::UiActionSink::new);
+            .map(acacia_ui_mount::action_events::UIActionSink::new);
         // Clipboard reads/writes stay gated on live window clipboard access.
         let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
         let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
         let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
-        let mut store = resources.borrow_mut::<UiDocumentStore>()?;
-        let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
-        let screens = resources.borrow::<UiScreenStack>();
-        let osk = resources.borrow::<super::osk::UiOnScreenKeyboard>();
+        let mut store = resources.borrow_mut::<UIDocumentStore>()?;
+        let mut captures = resources.borrow_mut::<UIPointerCapture>()?;
+        let screens = resources.borrow::<UIScreenStack>();
+        let osk = resources.borrow::<super::osk::UIOnScreenKeyboard>();
         let screens_ref = screens.as_deref();
         let active_osk_canvas = osk.as_deref().and_then(|res| res.active_canvas(window));
         let allow_gamepad_osk = (active_device_kind == UiInputDeviceKind::Gamepad
@@ -159,7 +159,7 @@ pub(super) fn route_step(
                 .map(|(position, &stopped)| position.filter(|_| !stopped))
                 .collect();
             let mut scrolling = Scrolling::read(state, &reachable, popups.modal(), entity, &mut carried, now);
-            let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
+            let hit = |state: &MountedUIInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
                 reachable
                     .iter()
                     .zip(&pointers.all)
@@ -172,8 +172,8 @@ pub(super) fn route_step(
                             return None;
                         }
                         match canvas_target_at(state, entity, (*position)?, popups.modal())? {
-                            UiCanvasTarget::Element(node) => Some(node),
-                            UiCanvasTarget::Scrollbar(_) => None,
+                            UICanvasTarget::Element(node) => Some(node),
+                            UICanvasTarget::Scrollbar(_) => None,
                         }
                     })
                     .collect()
@@ -455,7 +455,7 @@ pub(super) fn route_step(
 }
 
 struct StateGestureEnv<'a> {
-    state: &'a MountedUiInstance,
+    state: &'a MountedUIInstance,
 }
 
 impl UiGestureEnv for StateGestureEnv<'_> {
@@ -478,7 +478,7 @@ impl UiGestureEnv for StateGestureEnv<'_> {
 struct Contacts<'a> {
     dragged: Option<UiPointerId>,
     primary: UiPointerId,
-    captures: &'a mut UiPointerCapture,
+    captures: &'a mut UIPointerCapture,
 }
 
 impl Contacts<'_> {
@@ -489,8 +489,8 @@ impl Contacts<'_> {
     /// only its press reports the cancel.
     fn take_over(
         &mut self,
-        state: &mut MountedUiInstance,
-        mut stream: Option<&mut UiActionSink<'_>>,
+        state: &mut MountedUIInstance,
+        mut stream: Option<&mut UIActionSink<'_>>,
         frame: &RoutedFrame<'_>,
         taken: &[UiPointerId],
     ) {
@@ -515,8 +515,8 @@ impl Contacts<'_> {
 }
 
 fn recognize_canvas_gestures(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     port: &mut UiInputPort,
     mut contacts_held: Contacts<'_>,
@@ -578,7 +578,7 @@ fn recognize_canvas_gestures(
                     state,
                     stream.as_deref_mut(),
                     frame.canvas,
-                    UiActionSource::new(state, node),
+                    UIActionSource::new(state, node),
                     frame.window,
                     UiEventId::Pinch.at(phase),
                     frame.modifiers,
@@ -593,7 +593,7 @@ fn recognize_canvas_gestures(
                     state,
                     stream.as_deref_mut(),
                     frame.canvas,
-                    UiActionSource::new(state, node),
+                    UIActionSource::new(state, node),
                     frame.window,
                     UiEventId::Pan.at(phase),
                     frame.modifiers,
@@ -610,7 +610,7 @@ fn recognize_canvas_gestures(
                     state,
                     stream.as_deref_mut(),
                     frame.canvas,
-                    UiActionSource::new(state, node),
+                    UIActionSource::new(state, node),
                     frame.window,
                     key,
                     frame.modifiers,
@@ -620,7 +620,7 @@ fn recognize_canvas_gestures(
                     position: frame.position(facts.pointer),
                     pressed_disclosure: disclosure,
                 };
-                if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+                if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
                     super::default_action::hold_activation(state, event, frame.modifiers, node, Some(activation));
                 } else if invoke_pointer(
                     state,

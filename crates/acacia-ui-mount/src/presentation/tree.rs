@@ -1,7 +1,7 @@
-use crate::{MountedUiInstance, UiSelectionKey};
+use crate::{MountedUIInstance, UISelectionKey};
 use acacia_ui_api::{UiCommandError, UiElementId};
 
-fn target(state: &MountedUiInstance, element: UiElementId, key: &UiSelectionKey) -> Result<usize, UiCommandError> {
+fn target(state: &MountedUIInstance, element: UiElementId, key: &UISelectionKey) -> Result<usize, UiCommandError> {
     let node = super::element_of(state, element)?;
     let view = state.tree_view_index(node).ok_or(UiCommandError::WrongValueKind)?;
     let collection = state.collection_views[view].collection;
@@ -18,9 +18,9 @@ fn target(state: &MountedUiInstance, element: UiElementId, key: &UiSelectionKey)
 
 /// Whether a tree projects the children of a record, including offscreen records.
 pub fn presentation_tree_expanded(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
-    key: &UiSelectionKey,
+    key: &UISelectionKey,
 ) -> Result<bool, UiCommandError> {
     let view = target(state, element, key)?;
     Ok(state
@@ -31,9 +31,9 @@ pub fn presentation_tree_expanded(
 
 /// Expand or collapse one full typed record key in this tree view.
 pub fn set_presentation_tree_expanded(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
-    key: &UiSelectionKey,
+    key: &UISelectionKey,
     expanded: bool,
 ) -> Result<bool, UiCommandError> {
     let view = target(state, element, key)?;

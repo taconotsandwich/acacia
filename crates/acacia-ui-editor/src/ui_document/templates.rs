@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 use std::path::Path;
 
-use acacia_ui_compiler::UiSourceDocument;
+use acacia_ui_compiler::UISourceDocument;
 
 use super::{
     LOCAL_ID_ATTRIBUTE, UiDocumentError, element_with_local_id, embedded_style_blocks, html_spans,
@@ -297,7 +297,7 @@ pub fn insert_ui_element_template_with_registry(
     Ok((inserted, new_id))
 }
 
-fn next_template_element_id(source: &UiSourceDocument, base: &str) -> String {
+fn next_template_element_id(source: &UISourceDocument, base: &str) -> String {
     let ids = (0..source.nodes().len() as u32)
         .filter_map(|index| local_id(source, index))
         .collect::<HashSet<_>>();

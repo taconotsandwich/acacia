@@ -11,7 +11,7 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::LineHeight;
 use acacia_ui_text::ShapedText;
 
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 
 /// The element a script draws into.
 pub const DRAW_ELEMENT: &str = "canvas";
@@ -19,7 +19,7 @@ pub const DRAW_ELEMENT: &str = "canvas";
 /// One item a script draws, in the element's own pixels from the top left of
 /// its border box. Colours are straight-alpha sRGB, as a style colour is.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiDrawItem {
+pub struct UIDrawItem {
     /// What the item paints.
     pub kind: UiDrawKind,
     /// How a path decides its inside.
@@ -40,7 +40,7 @@ pub struct UiDrawItem {
     pub data: String,
 }
 
-impl UiDrawItem {
+impl UIDrawItem {
     /// Whether paint can draw this item: its numbers are finite, its stroke is
     /// not negative, and text has a size to be set in. Path data is read when
     /// the item is painted, as an authored `d` is.
@@ -68,7 +68,7 @@ impl UiDrawItem {
 /// A draw list as its element holds it.
 #[derive(Clone, Debug)]
 pub struct DrawList {
-    pub items: Vec<UiDrawItem>,
+    pub items: Vec<UIDrawItem>,
     /// The text items as paint last set them, or `None` until it has.
     pub shapes: Option<DrawShapes>,
 }
@@ -96,15 +96,15 @@ pub struct DrawShapes {
 /// Only a `<canvas>` element holds a draw list, and a list paint could not
 /// draw is refused whole rather than drawn in part.
 pub fn replace_presentation_draw_list(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     element: UiElementId,
-    items: Vec<UiDrawItem>,
+    items: Vec<UIDrawItem>,
 ) -> Result<bool, UiCommandError> {
     let node = super::element_of(state, element)?;
-    if state.view().node(node).tag != DRAW_ELEMENT || !items.iter().all(UiDrawItem::drawable) {
+    if state.view().node(node).tag != DRAW_ELEMENT || !items.iter().all(UIDrawItem::drawable) {
         return Err(UiCommandError::WrongValueKind);
     }
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     let slot = &mut live.state_mut().draw_list;
     let current = slot.as_deref().map_or(&[][..], |list| list.items.as_slice());
     if current == items.as_slice() {
@@ -117,12 +117,12 @@ pub fn replace_presentation_draw_list(
 
 /// What `element` draws, in the order it was handed over.
 pub fn presentation_draw_list(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: UiElementId,
-) -> Result<Vec<UiDrawItem>, UiCommandError> {
+) -> Result<Vec<UIDrawItem>, UiCommandError> {
     let node = super::element_of(state, element)?;
     let view = state.view();
-    let live = view.live_node(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let live = view.live_node(node).ok_or(crate::UIHandleRefusal::Stale)?;
     Ok(live
         .state()
         .draw_list

@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::ui_style_properties::{UiEditorControl, ui_style_authoring_field};
+use crate::ui_style_properties::{UIEditorControl, ui_style_authoring_field};
 use acacia_editor::state::AssetEntry;
 
 use super::super::style_specs::UI_STYLE_GROUPS;
@@ -69,12 +69,12 @@ fn every_style_row_carries_its_registry_control() {
         let field = ui_style_authoring_field(row.field_key.as_str())
             .unwrap_or_else(|| panic!("`{}` is a property the engine has", row.field_key));
         let editor_kind = match field.control() {
-            UiEditorControl::Keyword => "ui-style-enum",
-            UiEditorControl::Color => "ui-style-color",
-            UiEditorControl::Length
-            | UiEditorControl::Number { .. }
-            | UiEditorControl::Integer
-            | UiEditorControl::Text => "ui-style-text",
+            UIEditorControl::Keyword => "ui-style-enum",
+            UIEditorControl::Color => "ui-style-color",
+            UIEditorControl::Length
+            | UIEditorControl::Number { .. }
+            | UIEditorControl::Integer
+            | UIEditorControl::Text => "ui-style-text",
         };
         assert_eq!(
             row.editor_kind.as_str(),
@@ -86,7 +86,7 @@ fn every_style_row_carries_its_registry_control() {
         // Only a keyword control offers its keywords as a closed list of
         // variants; a length that also takes `auto` is still typed, not picked.
         let variants = match field.control() {
-            UiEditorControl::Keyword => field.keywords().len(),
+            UIEditorControl::Keyword => field.keywords().len(),
             _ => 0,
         };
         assert_eq!(row.variants.len(), variants);

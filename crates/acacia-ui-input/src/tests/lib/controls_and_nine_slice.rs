@@ -85,7 +85,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     acacia_ui_mount::systems::controls::set_control_value(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap(),
         s,
@@ -202,7 +202,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(input)
@@ -230,7 +230,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(shelf)

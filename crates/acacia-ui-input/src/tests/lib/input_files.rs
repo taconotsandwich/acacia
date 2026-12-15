@@ -59,7 +59,7 @@ fn answer(
 }
 
 fn files(world: &World, canvas: acacia_core::Entity, input: u32) -> Vec<PathBuf> {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     file::files(store.get(canvas).unwrap().view(), input).to_vec()
 }
 
@@ -153,7 +153,7 @@ fn where_no_host_shows_file_dialogs_activating_asks_nothing() {
     for native in [None, Some(false)] {
         let (mut world, canvas, one, _) = page(native);
         click_at(&mut world, ON_ONE);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         assert_eq!(file::dialog(store.get(canvas).unwrap()), None, "{native:?}");
         drop(store);
         assert!(addressed(&world, CANCEL).is_empty());
@@ -190,7 +190,7 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     let mut hosts = UiListenerHosts::default();
     hosts.set(UiListenerHostKind::Rust, Observe(seen.clone()));
     world.insert_resource(hosts);
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
     for (id, (event, phase)) in [INPUT, CHANGE, CANCEL].into_iter().enumerate() {
         state
             .add_event_listener(UiCommandListener {

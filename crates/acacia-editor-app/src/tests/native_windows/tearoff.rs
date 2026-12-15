@@ -37,7 +37,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                     .is_ready(&app.world, window);
                 app.run_frame(FrameExecution::RenderOnly);
                 app.world.resource_mut::<WindowCommands>().queue.clear();
-                let entries = &app.world.resource::<acacia_ui_paint::UiOverlayDrawList>().entries;
+                let entries = &app.world.resource::<acacia_ui_paint::UIOverlayDrawList>().entries;
                 main_frames += usize::from(
                     entries
                         .iter()
@@ -52,7 +52,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
                         .any(|entry| entry.target_window == window && entry.batch_count > 1),
                     "{title} at scale {scale}: first present contained only the background"
                 );
-                let store = app.world.resource::<acacia_ui_mount::UiDocumentStore>();
+                let store = app.world.resource::<acacia_ui_mount::UIDocumentStore>();
                 let document = store.get(canvas).unwrap();
                 let chrome = document.element_handle("dock-redock").unwrap();
                 assert!(document.semantics().get(chrome).is_some());

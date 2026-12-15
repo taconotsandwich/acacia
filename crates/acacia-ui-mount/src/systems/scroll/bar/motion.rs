@@ -10,7 +10,7 @@ use acacia_curve::Ease;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{ComputedStyle, PseudoElement, PseudoState, declares_movement, longhand_id, transition_for};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 /// How one value moves to a new target over `duration` seconds after `delay`
 /// seconds, paced by `timing`.
@@ -276,7 +276,7 @@ const SCROLLBAR_SLOTS: [PseudoElement; 4] = [
     PseudoElement::ScrollbarButton,
 ];
 
-fn node_scrollbar_eases(state: &MountedUiInstance, node: u32) -> bool {
+fn node_scrollbar_eases(state: &MountedUIInstance, node: u32) -> bool {
     SCROLLBAR_SLOTS.into_iter().any(|slot| {
         state
             .parts
@@ -288,7 +288,7 @@ fn node_scrollbar_eases(state: &MountedUiInstance, node: u32) -> bool {
 
 /// Step every bar on `state` that eases to `now`, repainting each box whose bar
 /// is drawn differently, and say how long after `now` the next one moves.
-pub fn step(state: &mut MountedUiInstance, now: f64) -> Option<f64> {
+pub fn step(state: &mut MountedUIInstance, now: f64) -> Option<f64> {
     let mut due: Option<f64> = None;
     let mut cursor = 0u32;
     while let Some(idx) = state.next_live_index(cursor) {

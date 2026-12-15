@@ -10,14 +10,14 @@
 use acacia_ui_api::UiPopupSide;
 use acacia_ui_style::LengthPercentage;
 
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 use super::PlacedPopup;
 
 /// The attribute that marks the element a popup points at its anchor with.
 const ARROW: &str = "acacia-popover-arrow";
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The arrow inside `popup`, and how far it moves from where its parent
     /// laid it out for the popup to point from `placed`. `None` for a popup
     /// with no arrow.

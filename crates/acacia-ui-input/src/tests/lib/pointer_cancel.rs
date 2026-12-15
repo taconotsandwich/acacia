@@ -111,7 +111,7 @@ fn a_cancelled_press_reports_pointercancel_and_neither_releases_nor_clicks() {
         assert!(!pressed(&world, entity, target), "{case}: nothing stays pressed");
         assert_eq!(
             world
-                .resource::<crate::UiPointerCapture>()
+                .resource::<crate::UIPointerCapture>()
                 .bound_on(PRIMARY_WINDOW_ID)
                 .count(),
             0,

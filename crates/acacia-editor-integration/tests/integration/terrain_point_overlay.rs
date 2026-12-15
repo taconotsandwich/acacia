@@ -25,7 +25,7 @@ use acacia_terrain2d_editor as _;
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
 };
-use acacia_ui_mount::{UiActionQueueExt, UiActionSink, UiActionSource, UiDocumentStore};
+use acacia_ui_mount::{UIActionQueueExt, UIActionSink, UIActionSource, UIDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
@@ -51,12 +51,12 @@ fn window_focus(app: &mut App, focused: bool) {
         });
 }
 
-fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UiActionSource, value: &str) {
-    let store = app.world.resource_mut::<UiDocumentStore>();
+fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UIActionSource, value: &str) {
+    let store = app.world.resource_mut::<UIDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
-    let mut stream = UiActionSink::new(queue);
+    let mut stream = UIActionSink::new(queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
@@ -71,7 +71,7 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
     run_until_idle(app);
 }
 
-fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mount::UiActionSource) {
+fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mount::UIActionSource) {
     finish_field(
         app,
         entity,
@@ -83,7 +83,7 @@ fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mo
 fn finish_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: acacia_ui_mount::UiActionSource,
+    source: acacia_ui_mount::UIActionSource,
     key: acacia_ui_api::UiEventKey,
 ) {
     let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
@@ -264,15 +264,15 @@ impl PointEditor {
             .to_vec()
     }
 
-    fn control(&self, id: &str) -> (acacia_core::Entity, UiActionSource) {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn control(&self, id: &str) -> (acacia_core::Entity, UIActionSource) {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let (canvas, document) = store
             .iter()
             .find(|(_, doc)| doc.element_handle(id).is_some())
             .unwrap_or_else(|| panic!("the point overlay must present {id}"));
         (
             *canvas,
-            UiActionSource::new(
+            UIActionSource::new(
                 document,
                 document.resolve(document.element_handle(id).unwrap()).unwrap(),
             ),
@@ -281,7 +281,7 @@ impl PointEditor {
 
     fn text(&self, id: &str) -> String {
         let (canvas, source) = self.control(id);
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), source.element).unwrap()
     }
 

@@ -58,8 +58,8 @@ struct Report {
 /// carried something did not click what it let go of, so routing publishes no
 /// activation behind a completed drag.
 pub(super) fn recognize(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     port: &mut UiInputPort,
 ) -> Option<UiPointerId> {
@@ -133,7 +133,7 @@ pub(super) fn recognize(
 
 /// Follow a pointer that pressed on a drag source. A canvas follows one drag,
 /// so a press while one is already followed is not one.
-fn press(state: &mut MountedUiInstance, frame: &RoutedFrame<'_>) {
+fn press(state: &mut MountedUIInstance, frame: &RoutedFrame<'_>) {
     for pointer in frame.pointers {
         if pointer.down.is_none() {
             continue;
@@ -158,8 +158,8 @@ fn press(state: &mut MountedUiInstance, frame: &RoutedFrame<'_>) {
 /// whether it opened this frame. A press that lifts first, or whose source
 /// stops accepting input, was never a drag and is forgotten silently.
 fn start(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     port: &mut UiInputPort,
 ) -> bool {
@@ -211,8 +211,8 @@ fn start(
 /// hears `dragleave`, as the drag-and-drop processing model orders them. A
 /// target that stopped accepting input still hears the drag left it.
 fn retarget(
-    state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     pointer: &UiInputPointerFrame,
     source: u32,
@@ -251,8 +251,8 @@ fn retarget(
 /// at the source. A drag let go over nothing drops on nothing and still closes,
 /// so the source always learns the drag is over.
 fn finish(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     pointer: &UiInputPointerFrame,
     source: u32,
@@ -294,15 +294,15 @@ fn finish(
 /// A drag that is giving up reports to whoever is still there to hear it, an
 /// element that stopped accepting input included -- that is usually why it is
 /// giving up, and the source that started a drag always learns it is over.
-fn is_addressable(state: &MountedUiInstance, node: u32) -> bool {
+fn is_addressable(state: &MountedUIInstance, node: u32) -> bool {
     (node as usize) < state.node_count()
 }
 
 /// Give up the drag, telling whoever is still there to hear it. The target
 /// learns the drag left it before the source learns the drag is off.
 fn cancel(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     source: u32,
     target: Option<u32>,
@@ -332,7 +332,7 @@ fn cancel(
 }
 
 /// Publish one drag action, carrying the value its source holds.
-fn publish(stream: Option<&mut UiActionSink<'_>>, frame: &RoutedFrame<'_>, state: &MountedUiInstance, report: Report) {
+fn publish(stream: Option<&mut UIActionSink<'_>>, frame: &RoutedFrame<'_>, state: &MountedUIInstance, report: Report) {
     let Some(stream) = stream else {
         return;
     };
@@ -345,7 +345,7 @@ fn publish(stream: Option<&mut UiActionSink<'_>>, frame: &RoutedFrame<'_>, state
         state,
         Some(stream),
         frame.canvas,
-        UiActionSource::new(state, report.addressee),
+        UIActionSource::new(state, report.addressee),
         frame.window,
         report.key,
         frame.modifiers,
@@ -360,7 +360,7 @@ fn publish(stream: Option<&mut UiActionSink<'_>>, frame: &RoutedFrame<'_>, state
 
 /// What the drag carries: the value its source holds, as text. A source
 /// holding no value carries none rather than something invented for it.
-fn dragged_value(stream: &mut UiActionSink<'_>, state: &MountedUiInstance, source: u32) -> UiValue {
+fn dragged_value(stream: &mut UIActionSink<'_>, state: &MountedUIInstance, source: u32) -> UiValue {
     let Some(text) = state.value_at(source, "value") else {
         return UiValue::none();
     };

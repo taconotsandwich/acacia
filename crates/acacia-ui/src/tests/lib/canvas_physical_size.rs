@@ -9,7 +9,7 @@ fn world_with_physical_size_canvas() -> (acacia_ecs::World, acacia_core::Entity)
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
     world.register_component::<UiCanvas>("UiCanvas");
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(WindowState {
         width: 1920,
         height: 1080,
@@ -38,7 +38,7 @@ fn layout_at_density(
     world.resource_mut::<WindowState>().pixels_per_inch = pixels_per_inch;
     ui_canvas_sync_system(world);
     ui_layout_system(world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     store
         .get(entity)
         .expect("canvas should be mounted")
@@ -88,7 +88,7 @@ fn constant_physical_size_saves_and_loads() {
 
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     let document = AssetId::new();
     let entity = app.world.spawn();
     app.world.assign_id(entity);
@@ -97,17 +97,17 @@ fn constant_physical_size_saves_and_loads() {
         entity,
         UiCanvas {
             scale_mode: CanvasScaleMode::ConstantPhysicalSize,
-            ..overlay_canvas(Handle::<CompiledUiDocument>::new(document))
+            ..overlay_canvas(Handle::<CompiledUIDocument>::new(document))
         },
     );
-    let node_file = save_world_node(&app.world, uuid::Uuid::new_v4(), "UiNode", &[entity])
+    let node_file = save_world_node(&app.world, uuid::Uuid::new_v4(), "UINode", &[entity])
         .expect("ui components should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
     assert!(toml.contains("ConstantPhysicalSize"), "{toml}");
 
     let mut loaded_app = App::new();
     loaded_app.add_plugin(NodePlugin);
-    loaded_app.add_plugin(UiPlugin);
+    loaded_app.add_plugin(UIPlugin);
     let registry = loaded_app
         .world
         .remove_resource::<NodeComponentRegistry>()

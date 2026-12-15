@@ -18,38 +18,38 @@ pub use acacia_ui_api::{
     UiStateId, UiUnitScalar, UiValue, UiValueData,
 };
 pub use acacia_ui_core::{
-    CascadingStyleSheets, CompiledBindingKind, CompiledUiDocument, CompiledUiDocumentLoader, CssLoader, DomNode,
+    CascadingStyleSheets, CompiledBindingKind, CompiledUIDocument, CompiledUIDocumentLoader, CssLoader, DomNode,
     DomNodeKind, DomTree, PseudoState,
 };
 pub use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_mount::action_events::{
-    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionQueueExt, UiActionRecord, UiActionSink,
-    UiActionSource,
+    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UIActionQueueExt, UIActionRecord, UIActionSink,
+    UIActionSource,
 };
 pub use acacia_ui_mount::audio_cue::ui_audio_cue_system;
 pub use acacia_ui_mount::canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount, UiCanvasMountRefusal,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasMount, UICanvasMountRefusal, UiCanvas,
     register_canvas_components, set_canvas_mount,
 };
-pub use acacia_ui_mount::canvas_state::{UiDebugHighlight, UiDocumentAssets};
+pub use acacia_ui_mount::canvas_state::{UIDebugHighlight, UIDocumentAssets};
 pub use acacia_ui_mount::element_image::{
-    UiElementImage, UiElementImageRefusal, UiElementImages, set_element_image, ui_element_image_pump,
+    UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,
     ui_element_image_system,
 };
 pub use acacia_ui_mount::extension::{
-    UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame, UiExtensionRefusal,
-    UiMountedExtension, UiMountedExtensions, ui_extension_system,
+    UIExtensionAttachments, UIExtensionElement, UIExtensionElements, UIExtensionFrame, UIExtensionRefusal,
+    UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
 pub use acacia_ui_mount::mounted::{
-    MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiCollectionChange, UiCollectionRecord,
-    UiDocumentStore, UiHandleRefusal, UiSelectionKey,
+    MountedDom, MountedNode, MountedSelection, MountedUIInstance, UIDocumentStore, UIHandleRefusal, UISelectionKey,
+    UiCollectionChange, UiCollectionRecord,
 };
-pub use acacia_ui_mount::packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
+pub use acacia_ui_mount::packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 pub use acacia_ui_mount::popup::{
-    OpenPopup, PlacedPopup, TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupLayer, UiPopupTag, place_popup,
+    OpenPopup, PlacedPopup, TooltipHover, UIPopupAnchor, UIPopupBehavior, UIPopupLayer, UIPopupTag, place_popup,
 };
 pub use acacia_ui_mount::presentation::{
-    DRAW_ELEMENT, UiBindingValue, UiBindingWrite, UiDrawItem, action_id_for_node, apply_presentation_bindings,
+    DRAW_ELEMENT, UIBindingValue, UIDrawItem, UiBindingWrite, action_id_for_node, apply_presentation_bindings,
     apply_presentation_collection_diff, clear_presentation_focus, move_presentation_focus, presentation_binding,
     presentation_checked, presentation_collection, presentation_draw_list, presentation_element_rect,
     presentation_enabled, presentation_focus_within, presentation_hit_test_window, presentation_number,
@@ -64,23 +64,23 @@ pub use acacia_ui_mount::presentation::{
     try_presentation_open_popup, try_presentation_replace_selection, try_presentation_scroll_into_view,
 };
 pub use acacia_ui_mount::screen_flow::{
-    UiKeyboardInsets, UiSavedScreenFocus, UiScreenDescriptor, UiScreenEntry, UiScreenStack,
+    UIKeyboardInsets, UISavedScreenFocus, UIScreenDescriptor, UIScreenEntry, UIScreenStack,
 };
 pub use acacia_ui_mount::semantics::{
-    UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree, UiSemanticValue,
+    UISemanticActions, UISemanticNode, UISemanticRole, UISemanticState, UISemanticTree, UISemanticValue,
 };
 pub use acacia_ui_style::{
     AudioCue, AudioCueSlot, AudioCues, ColorScheme, HoverKind, MediaEnvironment, PointerPrecision, custom_state_id,
     custom_state_name, intern_custom_state,
 };
-pub use plugin::UiPlugin;
+pub use plugin::UIPlugin;
 pub use {
-    acacia_ui_input::UiOnScreenKeyboard, acacia_ui_input::UiPointerCapture,
-    acacia_ui_mount::systems::focus::UiFocusModality, acacia_ui_mount::systems::focus::UiFocusScopeFrame,
-    acacia_ui_mount::systems::focus::UiFocusScopeKind, acacia_ui_mount::systems::hit_test::canvas_position_from_window,
+    acacia_ui_input::UIOnScreenKeyboard, acacia_ui_input::UIPointerCapture,
+    acacia_ui_mount::systems::focus::UIFocusModality, acacia_ui_mount::systems::focus::UIFocusScopeFrame,
+    acacia_ui_mount::systems::focus::UIFocusScopeKind, acacia_ui_mount::systems::hit_test::canvas_position_from_window,
     acacia_ui_mount::systems::hit_test::hit_test_canvas_at,
     acacia_ui_mount::systems::hit_test::hit_test_canvas_from_window,
-    acacia_ui_mount::systems::style::UiMediaPreferences,
+    acacia_ui_mount::systems::style::UIMediaPreferences,
 };
 
 #[cfg(test)]

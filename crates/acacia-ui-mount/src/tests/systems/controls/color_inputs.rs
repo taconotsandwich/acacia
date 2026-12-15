@@ -3,8 +3,8 @@
 
 use acacia_ui_api::{UiActionModifiers, UiPopupReason};
 
-use crate::UiDocumentStore;
-use crate::mounted::MountedUiInstance;
+use crate::UIDocumentStore;
+use crate::mounted::MountedUIInstance;
 use crate::systems::controls::color::{self, ColorGrab, ColorNudge, ColorWellMode};
 use crate::systems::controls::{ControlKind, control_kind, picker};
 use crate::test_support::systems::{input_canvas, node_index, settle_documents};
@@ -39,8 +39,8 @@ div { height: 3px; }
 <div id="last"></div>
 </body></html>"##;
 
-fn state(world: &mut acacia_ecs::World, canvas: acacia_core::Entity) -> &mut MountedUiInstance {
-    world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap()
+fn state(world: &mut acacia_ecs::World, canvas: acacia_core::Entity) -> &mut MountedUIInstance {
+    world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap()
 }
 
 #[test]

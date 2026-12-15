@@ -1,7 +1,7 @@
 //! Extract visual designer element geometry & CSS positioning metadata from a
-//! laid-out [`MountedUiInstance`].
+//! laid-out [`MountedUIInstance`].
 
-use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance};
+use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance};
 use acacia_ui_mount::systems::coordinates::absolute_node_coordinates;
 use acacia_ui_style::{Display, FlexDirection, LengthPercentageAuto, Position, Visibility};
 
@@ -9,7 +9,7 @@ use super::{DesignerElement, DesignerLength, DesignerPosition, intersect_rect, t
 
 /// Build a visual-order designer element snapshot for every authored node in
 /// `instance` carrying a `acacia-id`.
-pub fn extract_designer_elements(instance: &MountedUiInstance) -> Vec<DesignerElement> {
+pub fn extract_designer_elements(instance: &MountedUIInstance) -> Vec<DesignerElement> {
     let Some(canvas_size) = instance.last_layout_size else {
         return Vec::new();
     };
@@ -33,7 +33,7 @@ pub fn extract_designer_elements(instance: &MountedUiInstance) -> Vec<DesignerEl
 
 #[allow(clippy::too_many_arguments)]
 fn walk_node(
-    instance: &MountedUiInstance,
+    instance: &MountedUIInstance,
     view: MountedDom<'_>,
     idx: u32,
     canvas_size: [f32; 2],
@@ -115,7 +115,7 @@ fn walk_node(
 }
 
 fn containing_box(
-    instance: &MountedUiInstance,
+    instance: &MountedUIInstance,
     view: MountedDom<'_>,
     idx: u32,
     canvas_size: [f32; 2],
@@ -132,12 +132,12 @@ fn containing_box(
     node_box(instance, view, parent, parent_rect, padding_box_only)
 }
 
-fn node_padding_box(instance: &MountedUiInstance, view: MountedDom<'_>, idx: u32, border_box: [f32; 4]) -> [f32; 4] {
+fn node_padding_box(instance: &MountedUIInstance, view: MountedDom<'_>, idx: u32, border_box: [f32; 4]) -> [f32; 4] {
     node_box(instance, view, idx, border_box, true)
 }
 
 fn node_box(
-    instance: &MountedUiInstance,
+    instance: &MountedUIInstance,
     view: MountedDom<'_>,
     idx: u32,
     border_box: [f32; 4],

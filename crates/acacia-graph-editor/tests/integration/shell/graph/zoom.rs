@@ -27,7 +27,7 @@ fn graph_port_labels_keep_their_screen_size_at_any_zoom() {
             actual.iter().zip(expected).all(|(a, e)| (a - e).abs() < 0.01),
             "{id}: {actual:?} != {expected:?}"
         );
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let font = document.style(document.resolve(label).unwrap()).font_size;
         assert_eq!(font * 2.0, 10.0, "{id}");
@@ -62,7 +62,7 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
         height: host[3],
     };
     let fill = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let node = document.resolve(slider).unwrap();
         acacia_ui_mount::systems::controls::control_part_boxes(document.view(), node, &groove, &groove, 1.0)
@@ -110,7 +110,7 @@ fn graph_node_rules_keep_their_screen_width_at_any_zoom() {
     let property = format!("property:{SOURCE}:factor");
     let rule = item(&app, entity, "graph-items", &property, "graph-property");
     let rules = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let style = |element| document.style(document.resolve(element).unwrap());
         format!(

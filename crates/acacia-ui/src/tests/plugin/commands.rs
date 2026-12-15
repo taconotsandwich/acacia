@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ui_api::UiCollectionId;
-use acacia_ui_mount::UiActionQueueExt;
-use acacia_ui_mount::{UiCollectionRecord, UiSelectionKey};
+use acacia_ui_mount::UIActionQueueExt;
+use acacia_ui_mount::{UISelectionKey, UiCollectionRecord};
 
 #[test]
 fn nested_pointer_commands_identify_the_nearest_authored_owner() {
@@ -26,7 +26,7 @@ html, body { margin: 0; padding: 0; }
     drive_pointer(&mut app, [10.0, 10.0], &[]);
     app.run_frame(FrameExecution::UpdateOnly);
 
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let owner = state.element_handle("owner").unwrap();
     let label = state.element_handle("label").unwrap();
@@ -73,9 +73,9 @@ span { display: block; width: 100px; height: 40px; }
         )),
     );
     app.run_frame(FrameExecution::UpdateOnly);
-    let key = UiSelectionKey::Text("notes.txt".into());
+    let key = UISelectionKey::Text("notes.txt".into());
     acacia_ui_mount::replace_presentation_collection(
-        app.world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
+        app.world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
         UiCollectionId::from_name("files"),
         vec![UiCollectionRecord::new(key.clone(), vec![])],
     )
@@ -86,7 +86,7 @@ span { display: block; width: 100px; height: 40px; }
     drive_pointer(&mut app, [10.0, 10.0], &[]);
     app.run_frame(FrameExecution::UpdateOnly);
 
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let rows = state.element_handle("rows").unwrap();
     let item = state.collection_item_handle(rows, &key, "item").unwrap();

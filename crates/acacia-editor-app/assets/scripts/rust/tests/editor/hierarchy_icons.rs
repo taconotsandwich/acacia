@@ -33,7 +33,7 @@ fn project_target(
 fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
     let view = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .element_handle("hierarchy")
@@ -88,7 +88,7 @@ fn hierarchy_draws_project_icons_at_the_row_icon_size() {
                     && target.project == snapshot.project_path
             })
     );
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, container).unwrap();
     assert_eq!([rect.width.get(), rect.height.get()], [12.0, 12.0]);
@@ -137,7 +137,7 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
     project_target(&app, &thread, entity, &ids[60]);
     assert!(
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .resolve(original)

@@ -52,7 +52,7 @@ Package: `acacia-window`. Zone: runtime.
 - `WindowInputFrames`: one retained `WindowInputFrame` per window that
   reported input.
 - `TextInputClaims`: who wants text input on a window, `TextInputOwner`
-  `Ui` or `Game`; `claim_text_input` updates the window state at once and
+  `UI` or `Game`; `claim_text_input` updates the window state at once and
   queues only changes.
 - `WindowAccessibility`: `publish` keeps the last tree per window and
   hands the backend only the difference.

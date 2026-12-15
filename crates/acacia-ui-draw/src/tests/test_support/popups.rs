@@ -1,7 +1,7 @@
 pub fn an_open_popup_is_placed_against_the_anchor_it_was_given() {
     let (mut world, entity) = popup_canvas();
     let anchor = node_index(&world, entity, "#anchor");
-    let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    let menu = open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
 
     let state = canvas(&world, entity);
     assert_eq!(
@@ -41,13 +41,13 @@ pub(crate) fn popup_canvas() -> (World, acacia_core::Entity) {
 }
 
 /// Open `#menu` against `anchor` and run the frame that shows it.
-pub(crate) fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UiPopupAnchor) -> u32 {
+pub(crate) fn open_menu(world: &mut World, entity: acacia_core::Entity, anchor: UIPopupAnchor) -> u32 {
     let menu = node_index(world, entity, "#menu");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
-        .open_popup(menu, anchor, BELOW, acacia_ui_mount::UiPopupBehavior::default());
+        .open_popup(menu, anchor, BELOW, acacia_ui_mount::UIPopupBehavior::default());
     popup_frame(world);
     menu
 }

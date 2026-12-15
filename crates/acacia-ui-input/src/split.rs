@@ -1,5 +1,5 @@
 use super::{UiInputKeyStep, UiInputPointerFrame, step_op_from_port};
-use acacia_ui_mount::mounted::MountedUiInstance;
+use acacia_ui_mount::mounted::MountedUIInstance;
 use acacia_ui_mount::mounted::interaction::SplitGrab;
 use acacia_ui_mount::systems::controls::split;
 
@@ -9,7 +9,7 @@ pub(super) enum SplitPointerEvent {
 }
 
 pub(super) fn pointer(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     frame: &UiInputPointerFrame,
     target: Option<u32>,
     point: Option<[f32; 2]>,
@@ -97,7 +97,7 @@ pub(super) fn pointer(
     split::set_value(state, owner, value).map(|value| SplitPointerEvent::Drag(owner, value))
 }
 
-pub(super) fn keyboard(state: &mut MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<(u32, f32)> {
+pub(super) fn keyboard(state: &mut MountedUIInstance, keyboard: &UiInputKeyStep) -> Option<(u32, f32)> {
     let owner = state.focused_node.filter(|&node| {
         split::is_split(state.view(), node) && !super::is_within_disabled_control(state.view(), node)
     })?;

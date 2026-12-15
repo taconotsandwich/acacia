@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::ui_style_properties::{UiEditorControl, UiStyleAuthoringField, ui_style_authoring_field};
+use crate::ui_style_properties::{UIEditorControl, UiStyleAuthoringField, ui_style_authoring_field};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_editor_theme::Rgba8;
 
@@ -16,7 +16,7 @@ pub(super) fn ui_document_style_sources(
     snapshot: &EditorPanelSnapshot,
     source_file: &Path,
     markup: &str,
-    source: &crate::ui_document::UiSourceDocument,
+    source: &crate::ui_document::UISourceDocument,
 ) -> Result<Vec<UiDocumentStyleSource>, String> {
     let embedded = crate::ui_document::embedded_style_blocks(markup)
         .into_iter()
@@ -43,7 +43,7 @@ pub(super) fn ui_document_style_sources(
 
 pub(super) fn ui_document_style_property_rows(
     asset: &AssetEntry,
-    source: &crate::ui_document::UiSourceDocument,
+    source: &crate::ui_document::UISourceDocument,
     selected: &crate::ui_document::UiDocumentOutlineRow,
     sources: &[UiDocumentStyleSource],
 ) -> Vec<InspectorRow> {
@@ -134,9 +134,9 @@ fn ui_style_property_row(
     add_selector: Option<&str>,
 ) -> InspectorRow {
     let mut row = blank_inspector_row(match field.control() {
-        UiEditorControl::Keyword => "ui-style-enum",
-        UiEditorControl::Color => "ui-style-color",
-        UiEditorControl::Length | UiEditorControl::Number { .. } | UiEditorControl::Integer | UiEditorControl::Text => {
+        UIEditorControl::Keyword => "ui-style-enum",
+        UIEditorControl::Color => "ui-style-color",
+        UIEditorControl::Length | UIEditorControl::Number { .. } | UIEditorControl::Integer | UIEditorControl::Text => {
             "ui-style-text"
         }
     });
@@ -152,7 +152,7 @@ fn ui_style_property_row(
         .or_else(|| add_selector.map(|selector| format!("New rule {selector}")))
         .unwrap_or_else(|| "Needs id".to_string());
     match field.control() {
-        UiEditorControl::Keyword => {
+        UIEditorControl::Keyword => {
             let keywords = field.keywords();
             row.variants = keywords.iter().map(|keyword| String::from(*keyword)).collect();
             row.selected_index = keywords
@@ -161,10 +161,10 @@ fn ui_style_property_row(
                 .map(|index| index as i32)
                 .unwrap_or(-1);
         }
-        UiEditorControl::Color => {
+        UIEditorControl::Color => {
             row.swatch_color = css_swatch_color(row.value.as_str());
         }
-        UiEditorControl::Length | UiEditorControl::Number { .. } | UiEditorControl::Integer | UiEditorControl::Text => {
+        UIEditorControl::Length | UIEditorControl::Number { .. } | UIEditorControl::Integer | UIEditorControl::Text => {
         }
     }
     row

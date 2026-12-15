@@ -6,8 +6,8 @@ use super::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
     CompiledBindingTarget, CompiledComponentInstance, CompiledElement, CompiledInstanceId, CompiledLocalId,
     CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement, CompiledSource,
-    CompiledStringId, CompiledStringsBuilder, CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentError,
-    CompiledUiDocumentParts, PayloadRef,
+    CompiledStringId, CompiledStringsBuilder, CompiledTextSlot, CompiledUIDocument, CompiledUIDocumentError,
+    CompiledUIDocumentParts, PayloadRef,
 };
 use crate::authoring::core_authoring_fragment;
 use crate::compiled::{CompiledFontFace, CompiledKeyframes, CompiledStyleRule, CompiledStylesheetLink};
@@ -29,13 +29,13 @@ fn digest() -> UiAuthoringDigest {
 }
 
 /// `<body><label acacia-id="score">0</label></body>`, compiled by hand.
-fn parts() -> CompiledUiDocumentParts {
+fn parts() -> CompiledUIDocumentParts {
     document_parts(&[]).0
 }
 
 /// The same fixture, with `components` interned so a test can name the
 /// component an instance expanded.
-fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<CompiledStringId>) {
+fn document_parts(components: &[&str]) -> (CompiledUIDocumentParts, Vec<CompiledStringId>) {
     let mut strings = CompiledStringsBuilder::new();
     let document = strings.intern("ui/test.html");
     let body = strings.intern("body");
@@ -44,7 +44,7 @@ fn document_parts(components: &[&str]) -> (CompiledUiDocumentParts, Vec<Compiled
     let text = strings.intern("0");
     let named: Vec<CompiledStringId> = components.iter().map(|component| strings.intern(component)).collect();
 
-    let parts = CompiledUiDocumentParts {
+    let parts = CompiledUIDocumentParts {
         nodes: vec![
             CompiledNode {
                 parent: None,
@@ -120,20 +120,20 @@ fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElem
     }
 }
 
-fn error(parts: CompiledUiDocumentParts) -> CompiledUiDocumentError {
-    CompiledUiDocument::new(parts).expect_err("the document is invalid")
+fn error(parts: CompiledUIDocumentParts) -> CompiledUIDocumentError {
+    CompiledUIDocument::new(parts).expect_err("the document is invalid")
 }
 
 #[test]
 fn a_checked_document_answers_by_identity_and_round_trips() {
-    let document = CompiledUiDocument::new(parts()).expect("the parts describe a document");
+    let document = CompiledUIDocument::new(parts()).expect("the parts describe a document");
 
     assert_eq!(document.element_by_local_id("score"), Some(LABEL));
     assert_eq!(document.text_slot(LABEL).and_then(|slot| slot.text), Some(TEXT));
     assert_eq!(document.text(TEXT), Some("0"));
     assert_eq!(document.source().line(LABEL), Some(1));
 
-    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
     assert_eq!(decoded, document);
 }
 
@@ -141,7 +141,7 @@ fn a_checked_document_answers_by_identity_and_round_trips() {
 fn a_document_lists_its_nodes_its_elements_and_its_linked_stylesheets() {
     let (mut parts, named) = document_parts(&["ui/theme.css"]);
     parts.stylesheet_links.push(link(named[0], (0, 0, 0)));
-    let document = CompiledUiDocument::new(parts).expect("the parts describe a document");
+    let document = CompiledUIDocument::new(parts).expect("the parts describe a document");
 
     assert_eq!(document.nodes().len(), 3);
     assert_eq!(document.nodes()[TEXT.value() as usize].parent, Some(LABEL));
@@ -168,7 +168,7 @@ fn link(href: CompiledStringId, (rules, keyframes, font_faces): (u32, u32, u32))
 
 /// The fixture with one inline rule, one `@keyframes` rule and one
 /// `@font-face` rule for stylesheet links to sit among.
-fn styled_parts() -> (CompiledUiDocumentParts, CompiledStringId) {
+fn styled_parts() -> (CompiledUIDocumentParts, CompiledStringId) {
     let (mut parts, named) = document_parts(&["ui/theme.css"]);
     let name = parts.local_ids[0].name;
     parts.rules.push(CompiledStyleRule {
@@ -195,9 +195,9 @@ fn styled_parts() -> (CompiledUiDocumentParts, CompiledStringId) {
 fn stylesheet_links_sit_in_order_among_the_inline_styles() {
     let (mut parts, href) = styled_parts();
     parts.stylesheet_links = vec![link(href, (0, 0, 0)), link(href, (1, 0, 1)), link(href, (1, 1, 1))];
-    let document = CompiledUiDocument::new(parts).expect("every link sits at or after the one before it");
+    let document = CompiledUIDocument::new(parts).expect("every link sits at or after the one before it");
     assert_eq!(
-        CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode"),
+        CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes decode"),
         document
     );
     assert_eq!(document.stylesheet_links()[1], link(href, (1, 0, 1)));
@@ -210,7 +210,7 @@ fn a_stylesheet_link_past_the_inline_styles_is_rejected() {
         parts.stylesheet_links = vec![link(href, (1, 1, 1)), link(href, place)];
         assert_eq!(
             error(parts),
-            CompiledUiDocumentError::StylesheetLinkOutOfPlace { index: 1 },
+            CompiledUIDocumentError::StylesheetLinkOutOfPlace { index: 1 },
             "{place:?} counts past what the document holds"
         );
     }
@@ -223,7 +223,7 @@ fn a_stylesheet_link_before_an_earlier_one_is_rejected() {
         parts.stylesheet_links = vec![link(href, (1, 1, 1)), link(href, place)];
         assert_eq!(
             error(parts),
-            CompiledUiDocumentError::StylesheetLinkOutOfPlace { index: 1 },
+            CompiledUIDocumentError::StylesheetLinkOutOfPlace { index: 1 },
             "{place:?} goes back before the link written above it"
         );
     }
@@ -233,7 +233,7 @@ fn a_stylesheet_link_before_an_earlier_one_is_rejected() {
 fn a_stylesheet_link_names_a_string_in_the_table() {
     let mut parts = parts();
     parts.stylesheet_links.push(link(CompiledStringId::new(99), (0, 0, 0)));
-    assert_eq!(error(parts), CompiledUiDocumentError::StringOutOfRange { id: 99 });
+    assert_eq!(error(parts), CompiledUIDocumentError::StringOutOfRange { id: 99 });
 }
 
 #[test]
@@ -244,7 +244,7 @@ fn a_document_with_no_nodes_is_not_a_document() {
     parts.text_slots.clear();
     parts.source.locations.clear();
 
-    assert_eq!(error(parts), CompiledUiDocumentError::EmptyDocument);
+    assert_eq!(error(parts), CompiledUIDocumentError::EmptyDocument);
 }
 
 #[test]
@@ -252,11 +252,11 @@ fn the_root_is_a_parentless_element() {
     let mut parts = parts();
     parts.root = TEXT;
     parts.nodes[2].parent = None;
-    assert_eq!(error(parts), CompiledUiDocumentError::RootNotAnElement { node: 2 });
+    assert_eq!(error(parts), CompiledUIDocumentError::RootNotAnElement { node: 2 });
 
     let mut parts = self::parts();
     parts.nodes[0].parent = Some(LABEL);
-    assert_eq!(error(parts), CompiledUiDocumentError::RootHasParent { node: 0 });
+    assert_eq!(error(parts), CompiledUIDocumentError::RootHasParent { node: 0 });
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn a_child_that_names_another_parent_is_rejected() {
     let mut parts = parts();
     parts.nodes[1].parent = Some(TEXT);
 
-    assert_eq!(error(parts), CompiledUiDocumentError::ParentMismatch { node: 1 });
+    assert_eq!(error(parts), CompiledUIDocumentError::ParentMismatch { node: 1 });
 }
 
 #[test]
@@ -275,14 +275,14 @@ fn a_node_the_root_cannot_reach_is_rejected() {
     };
     label.children.clear();
 
-    assert_eq!(error(parts), CompiledUiDocumentError::UnreachableNode { node: 2 });
+    assert_eq!(error(parts), CompiledUIDocumentError::UnreachableNode { node: 2 });
 }
 
 #[test]
 fn an_index_that_does_not_resolve_is_rejected() {
     let mut parts = parts();
     parts.nodes[2].kind = CompiledNodeKind::Text(CompiledStringId::new(99));
-    assert_eq!(error(parts), CompiledUiDocumentError::StringOutOfRange { id: 99 });
+    assert_eq!(error(parts), CompiledUIDocumentError::StringOutOfRange { id: 99 });
 
     let mut parts = self::parts();
     parts.package_elements.push(CompiledPackageElement {
@@ -290,7 +290,7 @@ fn an_index_that_does_not_resolve_is_rejected() {
         entry: core_authoring_fragment().entries()[0].id(),
         package: 0,
     });
-    assert_eq!(error(parts), CompiledUiDocumentError::PackageOutOfRange { index: 0 });
+    assert_eq!(error(parts), CompiledUIDocumentError::PackageOutOfRange { index: 0 });
 }
 
 #[test]
@@ -301,7 +301,7 @@ fn one_authoring_identity_names_one_element() {
 
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::DuplicateLocalId {
+        CompiledUIDocumentError::DuplicateLocalId {
             name: "score".to_owned()
         }
     );
@@ -309,7 +309,7 @@ fn one_authoring_identity_names_one_element() {
 
 /// The same fixture, with the label's text bound to the name that identifies
 /// it.
-fn bound_parts() -> CompiledUiDocumentParts {
+fn bound_parts() -> CompiledUIDocumentParts {
     let mut parts = parts();
     parts.binding_slots = vec![CompiledBindingSlot {
         id: UiBindingId::from_name("score"),
@@ -327,7 +327,7 @@ fn bound_parts() -> CompiledUiDocumentParts {
 
 #[test]
 fn a_binding_is_reached_by_the_identity_its_name_derives() {
-    let document = CompiledUiDocument::new(bound_parts()).expect("the parts describe a document");
+    let document = CompiledUIDocument::new(bound_parts()).expect("the parts describe a document");
     let score = UiBindingId::from_name("score");
 
     let slot = document.binding_slot(score).expect("the slot resolves");
@@ -345,7 +345,7 @@ fn a_binding_is_reached_by_the_identity_its_name_derives() {
         "a name the document never bound reaches nothing"
     );
 
-    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
     assert_eq!(decoded, document);
 }
 
@@ -355,7 +355,7 @@ fn a_binding_slot_says_what_its_own_name_says() {
     parts.binding_slots[0].id = UiBindingId::from_name("lives");
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::BindingSlotNotDerived {
+        CompiledUIDocumentError::BindingSlotNotDerived {
             name: "score".to_owned()
         },
         "a consumer deriving the identity from the name would reach nothing"
@@ -366,7 +366,7 @@ fn a_binding_slot_says_what_its_own_name_says() {
     parts.binding_slots.push(slot);
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::DuplicateBindingSlot {
+        CompiledUIDocumentError::DuplicateBindingSlot {
             name: "score".to_owned()
         }
     );
@@ -375,7 +375,7 @@ fn a_binding_slot_says_what_its_own_name_says() {
     parts.bindings[0].slot = 1;
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::BindingSlotOutOfRange { index: 1 }
+        CompiledUIDocumentError::BindingSlotOutOfRange { index: 1 }
     );
 }
 
@@ -386,7 +386,7 @@ fn a_text_slot_names_a_text_child_of_its_element() {
 
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::TextSlotNotAChild { element: 0, text: 2 }
+        CompiledUIDocumentError::TextSlotNotAChild { element: 0, text: 2 }
     );
 }
 
@@ -397,7 +397,7 @@ fn every_node_carries_its_provenance() {
 
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::SourceLocationCountMismatch { nodes: 3, locations: 2 }
+        CompiledUIDocumentError::SourceLocationCountMismatch { nodes: 3, locations: 2 }
     );
 }
 
@@ -411,14 +411,14 @@ fn a_package_requirement_names_strings_in_the_table() {
         runtime_extension: None,
     });
 
-    assert_eq!(error(parts), CompiledUiDocumentError::StringOutOfRange { id: owner });
+    assert_eq!(error(parts), CompiledUIDocumentError::StringOutOfRange { id: owner });
 }
 
 #[test]
 fn bytes_from_another_schema_version_are_refused() {
     let parts = parts();
     let bytes = typed_payload::encode(
-        CompiledUiDocument::TYPE_NAME,
+        CompiledUIDocument::TYPE_NAME,
         &PayloadRef {
             schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
             document: &parts,
@@ -426,10 +426,10 @@ fn bytes_from_another_schema_version_are_refused() {
     )
     .unwrap();
 
-    let error = CompiledUiDocument::from_bytes(&bytes).expect_err("a stale document is rebuilt, not read");
+    let error = CompiledUIDocument::from_bytes(&bytes).expect_err("a stale document is rebuilt, not read");
     assert_eq!(
         error,
-        CompiledUiDocumentError::UnsupportedSchemaVersion {
+        CompiledUIDocumentError::UnsupportedSchemaVersion {
             found: COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
             expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
         }
@@ -446,22 +446,22 @@ fn bytes_from_another_schema_version_are_refused() {
 #[test]
 fn stale_schema_is_reported_before_decoding_its_different_body_layout() {
     let version = COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1;
-    let bytes = typed_payload::encode(CompiledUiDocument::TYPE_NAME, &(version, ())).unwrap();
+    let bytes = typed_payload::encode(CompiledUIDocument::TYPE_NAME, &(version, ())).unwrap();
     assert_eq!(
-        CompiledUiDocument::from_bytes(&bytes).unwrap_err(),
-        CompiledUiDocumentError::UnsupportedSchemaVersion {
+        CompiledUIDocument::from_bytes(&bytes).unwrap_err(),
+        CompiledUIDocumentError::UnsupportedSchemaVersion {
             found: version,
             expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
         }
     );
     let malformed = typed_payload::encode(
-        CompiledUiDocument::TYPE_NAME,
+        CompiledUIDocument::TYPE_NAME,
         &(COMPILED_UI_DOCUMENT_SCHEMA_VERSION, ()),
     )
     .unwrap();
     assert!(matches!(
-        CompiledUiDocument::from_bytes(&malformed),
-        Err(CompiledUiDocumentError::Decode(_))
+        CompiledUIDocument::from_bytes(&malformed),
+        Err(CompiledUIDocumentError::Decode(_))
     ));
 }
 
@@ -481,7 +481,7 @@ fn strings_are_interned_once() {
 
 /// The parts of the fixture, with `label` expanded inside one component
 /// instance nested inside another.
-fn nested_instances() -> CompiledUiDocumentParts {
+fn nested_instances() -> CompiledUIDocumentParts {
     let (mut parts, named) = document_parts(&["card", "badge"]);
     let (outer, inner) = (named[0], named[1]);
     parts.instances = vec![
@@ -509,7 +509,7 @@ fn nested_instances() -> CompiledUiDocumentParts {
 
 #[test]
 fn a_node_is_addressed_by_the_instances_it_stands_inside() {
-    let document = CompiledUiDocument::new(nested_instances()).expect("the parts describe a document");
+    let document = CompiledUIDocument::new(nested_instances()).expect("the parts describe a document");
 
     assert_eq!(document.instance_path(BODY), []);
     assert_eq!(
@@ -528,7 +528,7 @@ fn one_identity_names_one_element_in_each_expansion() {
     let mut parts = nested_instances();
     let name = parts.local_ids[0].name;
     parts.local_ids.push(CompiledLocalId { name, element: BODY });
-    let document = CompiledUiDocument::new(parts).expect("the two scopes are different");
+    let document = CompiledUIDocument::new(parts).expect("the two scopes are different");
 
     assert_eq!(
         document.element_by_local_id("score"),
@@ -547,7 +547,7 @@ fn a_node_in_an_instance_no_one_expanded_is_rejected() {
     let mut parts = parts();
     parts.nodes[1].instance = Some(CompiledInstanceId::new(0));
 
-    assert_eq!(error(parts), CompiledUiDocumentError::InstanceOutOfRange { id: 0 });
+    assert_eq!(error(parts), CompiledUIDocumentError::InstanceOutOfRange { id: 0 });
 }
 
 #[test]
@@ -557,7 +557,7 @@ fn an_instance_that_does_not_nest_inside_an_earlier_one_is_rejected() {
 
     assert_eq!(
         error(parts),
-        CompiledUiDocumentError::InstanceNotNested { id: 0 },
+        CompiledUIDocumentError::InstanceNotNested { id: 0 },
         "a path that could loop is refused before anyone walks it"
     );
 }
@@ -566,12 +566,12 @@ fn an_instance_that_does_not_nest_inside_an_earlier_one_is_rejected() {
 fn compiled_ui_document_loader_loads_html_imports() {
     use acacia_loader::loader::{AssetLoader, LoadContext};
 
-    let document = CompiledUiDocument::new(parts()).expect("the parts describe a document");
+    let document = CompiledUIDocument::new(parts()).expect("the parts describe a document");
     let bytes = document.to_bytes();
     let mut ctx = LoadContext::new(acacia_core::AssetId::new());
-    let loaded = super::CompiledUiDocumentLoader
+    let loaded = super::CompiledUIDocumentLoader
         .load(&bytes, &mut ctx)
         .expect("compiled document bytes load");
     assert_eq!(loaded, document);
-    assert_eq!(super::CompiledUiDocumentLoader.extensions(), ["html"]);
+    assert_eq!(super::CompiledUIDocumentLoader.extensions(), ["html"]);
 }

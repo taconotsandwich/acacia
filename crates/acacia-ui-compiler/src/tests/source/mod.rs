@@ -1,7 +1,7 @@
 use crate::authored_element_is_void;
 mod composition;
 
-use super::{UiSourceNodeKind, UiSourceRange, parse_ui_source};
+use super::{UISourceNodeKind, UISourceRange, parse_ui_source};
 
 #[test]
 fn builds_the_authored_tree_with_parents_and_children() {
@@ -42,13 +42,13 @@ fn an_element_covers_the_lines_from_its_opening_tag_to_its_closing_one() {
     let image = source.element_by_tag("img").expect("the image is parsed");
     assert_eq!(
         source.range(div),
-        Some(UiSourceRange::new(3, 6)),
+        Some(UISourceRange::new(3, 6)),
         "an element covers everything it holds, not the line it opened on"
     );
-    assert_eq!(source.range(span), Some(UiSourceRange::line(4)));
+    assert_eq!(source.range(span), Some(UISourceRange::line(4)));
     assert_eq!(
         source.range(image),
-        Some(UiSourceRange::line(5)),
+        Some(UISourceRange::line(5)),
         "a void element closes where it opened"
     );
 }
@@ -95,7 +95,7 @@ fn a_run_of_text_covers_the_lines_it_was_written_across() {
 
     let paragraph = source.element_by_tag("p").expect("the paragraph is parsed");
     let text = source.node(paragraph).unwrap().children[0];
-    assert_eq!(source.range(text), Some(UiSourceRange::new(3, 5)));
+    assert_eq!(source.range(text), Some(UISourceRange::new(3, 5)));
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn markup_without_a_body_still_has_one() {
 
     assert!(matches!(
         &source.node(body).unwrap().kind,
-        UiSourceNodeKind::Element(element) if element.tag == "body"
+        UISourceNodeKind::Element(element) if element.tag == "body"
     ));
     assert!(source.element_by_tag("div").is_some());
 }

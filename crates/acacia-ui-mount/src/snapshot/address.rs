@@ -1,10 +1,10 @@
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use crate::mounted::keyed_focus::CollectionFocus;
 use acacia_ui_core::compiled::CompiledNodeId;
 
-use super::{UiSnapshotError, invalid, model::Address};
+use super::{UISnapshotError, invalid, model::Address};
 
-pub fn capture(state: &MountedUiInstance, node: u32) -> Option<Address> {
+pub fn capture(state: &MountedUIInstance, node: u32) -> Option<Address> {
     if let Some(compiled) = state.compiled_nodes.get(node as usize) {
         return Some(Address::Authored(*compiled));
     }
@@ -20,11 +20,11 @@ pub fn capture(state: &MountedUiInstance, node: u32) -> Option<Address> {
     })
 }
 
-pub(super) fn require(state: &MountedUiInstance, node: u32) -> Result<Address, UiSnapshotError> {
+pub(super) fn require(state: &MountedUIInstance, node: u32) -> Result<Address, UISnapshotError> {
     capture(state, node).ok_or_else(|| invalid("snapshot references an unmounted node"))
 }
 
-pub fn authored(state: &MountedUiInstance, id: CompiledNodeId) -> Result<u32, UiSnapshotError> {
+pub fn authored(state: &MountedUIInstance, id: CompiledNodeId) -> Result<u32, UISnapshotError> {
     state
         .compiled_nodes
         .iter()
@@ -33,7 +33,7 @@ pub fn authored(state: &MountedUiInstance, id: CompiledNodeId) -> Result<u32, Ui
         .ok_or_else(|| invalid("snapshot names no authored node"))
 }
 
-pub fn resolve(state: &MountedUiInstance, address: &Address) -> Result<u32, UiSnapshotError> {
+pub fn resolve(state: &MountedUIInstance, address: &Address) -> Result<u32, UISnapshotError> {
     match address {
         Address::Authored(id) => authored(state, *id),
         Address::Item { view, key, node } => {
@@ -59,9 +59,9 @@ pub fn resolve(state: &MountedUiInstance, address: &Address) -> Result<u32, UiSn
 }
 
 pub(super) fn capture_logical_focus(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     focus: &CollectionFocus,
-) -> Result<Address, UiSnapshotError> {
+) -> Result<Address, UISnapshotError> {
     let view = state
         .collection_views
         .get(focus.view)
@@ -78,9 +78,9 @@ pub(super) fn capture_logical_focus(
 }
 
 pub(super) fn restore_logical_focus(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     focus: &Address,
-) -> Result<CollectionFocus, UiSnapshotError> {
+) -> Result<CollectionFocus, UISnapshotError> {
     let Address::Item { view, key, node } = focus else {
         return Err(invalid("logical focus must name a keyed template node"));
     };

@@ -10,7 +10,7 @@ use acacia_ui_api::{
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
 };
 use acacia_window::WindowInputFrames;
 
@@ -195,7 +195,7 @@ impl AssetBrowser {
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         if self.document != Some((document, generation)) {
             self.items.clear(commands);
@@ -247,7 +247,7 @@ impl AssetBrowser {
                 .iter()
                 .map(|node| {
                     let row = assets::folder_row(node, &snapshot.asset_browser_folder);
-                    UiCollectionRow::new(&row.path)
+                    UICollectionRow::new(&row.path)
                         .text("name", &row.name)
                         .number("depth", f64::from(row.depth.clamp(0, 16)))
                         .text("fill", if row.selected { "selected" } else { "" })
@@ -272,7 +272,7 @@ impl AssetBrowser {
                 keys.push(key.clone());
                 let count = count(&row);
                 let tooltip = if count.is_empty() { "Folder" } else { &count };
-                UiCollectionRow::new(key)
+                UICollectionRow::new(key)
                     .text("name", &row.name)
                     .text("class", "folder")
                     .text("icon", "folder")
@@ -314,10 +314,10 @@ impl AssetBrowser {
     }
 }
 
-fn asset_record(key: String, asset: &AssetEntry, snapshot: &EditorPanelSnapshot, list: bool) -> UiCollectionRow {
+fn asset_record(key: String, asset: &AssetEntry, snapshot: &EditorPanelSnapshot, list: bool) -> UICollectionRow {
     let state = assets::asset_state_label(&asset.lifecycle_state);
     let selected = !snapshot.selected_asset_id.is_empty() && asset.id == snapshot.selected_asset_id;
-    UiCollectionRow::new(key)
+    UICollectionRow::new(key)
         .text("name", &asset.name)
         .text("class", if selected { "selected" } else { "" })
         .text("icon", assets::asset_icon(asset))

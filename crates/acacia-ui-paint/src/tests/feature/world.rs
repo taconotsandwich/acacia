@@ -4,7 +4,7 @@ use acacia_gpu::GpuTextureId;
 use acacia_render::debug::{compiled_pass_names, pass_names, to_dot};
 use acacia_rhi::TextureFormat;
 
-fn world_ui_setup(cull_second_canvas: bool) -> (World, UiCanvasDrawEntry, UiCanvasDrawEntry, [UiLayerId; 3]) {
+fn world_ui_setup(cull_second_canvas: bool) -> (World, UICanvasDrawEntry, UICanvasDrawEntry, [UILayerId; 3]) {
     let mut world = World::new();
     world.register_component::<RenderLayers>("RenderLayers");
     let entity_a = world.spawn();
@@ -23,7 +23,7 @@ fn world_ui_setup(cull_second_canvas: bool) -> (World, UiCanvasDrawEntry, UiCanv
     let (list, entry_a, entry_b, layers) = two_canvas_layered_draw_list_for(entity_a, entity_b);
 
     world.insert_resource(list);
-    world.insert_resource(UiWorldSpaceDrawList {
+    world.insert_resource(UIWorldSpaceDrawList {
         entries: vec![entry_a.clone(), entry_b.clone()],
     });
     (world, entry_a, entry_b, layers)
@@ -92,14 +92,14 @@ fn world_space_feature_build_reads_only_each_canvass_root_layers() {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
     interleaved.mark_world_ui_interleaved();
-    UiWorldSpaceFeature::new("ldr", false).build(&mut interleaved, &world);
+    UIWorldSpaceFeature::new("ldr", false).build(&mut interleaved, &world);
     assert_eq!(pass_names(&interleaved), ["scene"]);
 
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("scene", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    UiWorldSpaceFeature::new("ldr", false).build(&mut graph, &world);
+    UIWorldSpaceFeature::new("ldr", false).build(&mut graph, &world);
 
     assert_eq!(
         pass_names(&graph),

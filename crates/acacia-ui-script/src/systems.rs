@@ -15,15 +15,15 @@ use acacia_ui_api::{
     UiPresentationCommand, UiPresentationCommandData,
 };
 
-use super::action::{UiActionEvent, UiScriptActionCursor};
+use super::action::{UIScriptActionCursor, UiActionEvent};
 use super::apply::{apply_commands, reads_layout};
-use super::arena::UiMessageArena;
+use super::arena::UIMessageArena;
 use super::commands::UiPresentationCommands;
 use super::project::{mount_marks, project};
-use super::snapshot::{UiPresentationSnapshot, UiScriptCommandResults};
+use super::snapshot::{UIScriptCommandResults, UiPresentationSnapshot};
 use acacia_events::EngineEventQueue;
-use acacia_ui_mount::action_events::{UiActionQueueExt, UiActionSink};
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::action_events::{UIActionQueueExt, UIActionSink};
+use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::systems::mount::routing_order;
 
 /// Publish the actions the stream has produced since this consumer last read
@@ -54,7 +54,7 @@ fn collect_actions(world: &World) -> Vec<UiActionEvent> {
     let Some(queue) = resources.borrow::<EngineEventQueue>() else {
         return Vec::new();
     };
-    let Some(mut cursor) = resources.borrow_mut::<UiScriptActionCursor>() else {
+    let Some(mut cursor) = resources.borrow_mut::<UIScriptActionCursor>() else {
         return Vec::new();
     };
     let window = queue.ui_action_window();
@@ -92,17 +92,17 @@ pub fn ui_script_command_system(world: &mut World) {
     };
     let (now, reads) = defer_reads(commands);
     let (mut results, mut out, mut held_reads) = world
-        .get_resource_mut::<UiScriptCommandResults>()
-        .map(UiScriptCommandResults::take)
+        .get_resource_mut::<UIScriptCommandResults>()
+        .map(UIScriptCommandResults::take)
         .unwrap_or_default();
     let order = routing_order(world);
     let applied = {
         let resources = world.resources();
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
             return;
         };
         let mut queue = resources.borrow_mut::<EngineEventQueue>();
-        let mut actions = queue.as_deref_mut().map(UiActionSink::new);
+        let mut actions = queue.as_deref_mut().map(UIActionSink::new);
         apply_commands(
             world,
             &mut store,
@@ -133,7 +133,7 @@ pub fn ui_script_command_system(world: &mut World) {
             .map(|(position, read)| (results.len() + position, read)),
     );
     results.extend(applied);
-    if let Some(mut pending) = world.resources().borrow_mut::<UiScriptCommandResults>() {
+    if let Some(mut pending) = world.resources().borrow_mut::<UIScriptCommandResults>() {
         pending.hold(results, out, held_reads);
     }
 }
@@ -171,7 +171,7 @@ fn answer_reads(
     world: &World,
     results: Vec<UiCommandResult>,
     reads: Vec<(usize, UiPresentationCommand)>,
-    arena: &mut UiMessageArena,
+    arena: &mut UIMessageArena,
 ) -> Vec<UiCommandResult> {
     if reads.is_empty() {
         return results;
@@ -180,11 +180,11 @@ fn answer_reads(
     let order = routing_order(world);
     let answers = {
         let resources = world.resources();
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
             return results;
         };
         let mut queue = resources.borrow_mut::<EngineEventQueue>();
-        let mut actions = queue.as_deref_mut().map(UiActionSink::new);
+        let mut actions = queue.as_deref_mut().map(UIActionSink::new);
         apply_commands(world, &mut store, actions.as_mut(), &order, &commands, &[], arena)
     };
     let mut answers = positions.into_iter().zip(answers).peekable();
@@ -215,7 +215,7 @@ fn forward_frame_request(world: &World) {
 
 /// The frame's queued commands and the arena they name, or `None` when nothing
 /// was queued.
-fn take_commands(world: &World) -> Option<(Vec<UiPresentationCommand>, UiMessageArena)> {
+fn take_commands(world: &World) -> Option<(Vec<UiPresentationCommand>, UIMessageArena)> {
     let mut queued = world.resources().borrow_mut::<UiPresentationCommands>()?;
     if queued.is_empty() {
         return None;
@@ -239,7 +239,7 @@ pub fn ui_script_snapshot_system(world: &mut World) {
     acacia_ui_mount::systems::selection_actions::flush_world(world);
     let (results, mut arena, reads) = world
         .resources()
-        .borrow_mut::<UiScriptCommandResults>()
+        .borrow_mut::<UIScriptCommandResults>()
         .map(|mut pending| pending.take())
         .unwrap_or_default();
     let results = answer_reads(world, results, reads, &mut arena);
@@ -251,7 +251,7 @@ pub fn ui_script_snapshot_system(world: &mut World) {
         let resources = world.resources();
         let (Some(commands), Some(store)) = (
             resources.borrow::<UiPresentationCommands>(),
-            resources.borrow::<UiDocumentStore>(),
+            resources.borrow::<UIDocumentStore>(),
         ) else {
             return;
         };
@@ -287,7 +287,7 @@ fn has_unread_actions(world: &World) -> bool {
     let resources = world.resources();
     let (Some(queue), Some(cursor)) = (
         resources.borrow::<EngineEventQueue>(),
-        resources.borrow::<UiScriptActionCursor>(),
+        resources.borrow::<UIScriptActionCursor>(),
     ) else {
         return false;
     };

@@ -17,7 +17,7 @@ pub enum WorldViewError {
     #[error("node instance expansion failed: {0}")]
     NodeInstanceExpansion(#[from] acacia_node::NodeError),
 
-    #[error("Game View renderer has no UiDocumentStore")]
+    #[error("Game View renderer has no UIDocumentStore")]
     MissingUiDocumentStore,
 
     #[error("{}", issues.join("; "))]

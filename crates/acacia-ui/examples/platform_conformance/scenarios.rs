@@ -7,7 +7,7 @@ use {
     acacia_ui_api::{
         UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerId, UiPointerType, UiPropertyId,
     },
-    acacia_ui_mount::{UiCanvas, UiDocumentStore},
+    acacia_ui_mount::{UIDocumentStore, UiCanvas},
 };
 
 use super::fixture::{Fixture, SECONDARY};
@@ -321,14 +321,14 @@ pub fn disposal(fixture: &mut Fixture) {
         !fixture
             .app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .contains(fixture.secondary)
     );
     assert!(
         fixture
             .app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .contains(fixture.primary)
     );
     assert!(fixture.actions().iter().any(
@@ -366,7 +366,7 @@ pub fn focus_loss(fixture: &mut Fixture) {
             fixture
                 .app
                 .world
-                .resource::<acacia_ui_input::UiPointerCapture>()
+                .resource::<acacia_ui_input::UIPointerCapture>()
                 .bound_on(SECONDARY)
                 .any(|(id, canvas, _)| { id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary })
         );
@@ -376,7 +376,7 @@ pub fn focus_loss(fixture: &mut Fixture) {
             fixture
                 .app
                 .world
-                .resource::<acacia_ui_input::UiPointerCapture>()
+                .resource::<acacia_ui_input::UIPointerCapture>()
                 .bound_on(SECONDARY)
                 .any(|(id, canvas, _)| id == UiPointerId::new(pointer.0 + 1) && canvas == fixture.secondary)
         );
@@ -392,7 +392,7 @@ pub fn focus_loss(fixture: &mut Fixture) {
             fixture
                 .app
                 .world
-                .resource::<acacia_ui_input::UiPointerCapture>()
+                .resource::<acacia_ui_input::UIPointerCapture>()
                 .bound_on(SECONDARY)
                 .next()
                 .is_none()

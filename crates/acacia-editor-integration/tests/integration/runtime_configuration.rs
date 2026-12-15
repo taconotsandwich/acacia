@@ -16,7 +16,7 @@ fn play_apps_of_a_ui_project_register_ui_canvas_descriptor() {
         registry.get_by_name("UiCanvas").is_some(),
         "play simulation must preserve UiCanvas when canonicalizing authoring worlds"
     );
-    assert!(app.world.get_resource::<acacia_ui_mount::UiDocumentAssets>().is_some());
+    assert!(app.world.get_resource::<acacia_ui_mount::UIDocumentAssets>().is_some());
 }
 
 #[test]

@@ -48,7 +48,7 @@ pub fn paint_scroll(view: MountedDom<'_>, idx: u32, content: &Rect, paint: &Text
 }
 
 /// The scroll `control` painted its text with, from its mounted state.
-pub fn field_scroll(state: &MountedUiInstance, control: u32, content: &Rect) -> [f32; 2] {
+pub fn field_scroll(state: &MountedUIInstance, control: u32, content: &Rect) -> [f32; 2] {
     if state.focused_node != Some(control) {
         return [0.0; 2];
     }

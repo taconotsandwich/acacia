@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_editor_play::PlayModeBackend;
 use acacia_script_rs::NodeRef;
-use acacia_test::{TestCommand, TestFailure, UiTestAction};
+use acacia_test::{TestCommand, TestFailure, UITestAction};
 
 use acacia_test_host::HostError;
 
@@ -89,8 +89,8 @@ impl acacia_test_host::Host for RuntimePlayBackend {
     fn execute_ui(
         &mut self,
         aliases: &BTreeMap<String, NodeRef>,
-        target: &acacia_test::UiTestTarget,
-        action: UiTestAction,
+        target: &acacia_test::UITestTarget,
+        action: UITestAction,
     ) -> Result<(), TestFailure> {
         self.require_gameplay_host()?;
         {

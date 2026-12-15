@@ -25,7 +25,7 @@ const ON_CANCEL: [f32; 2] = [20.0, 40.0];
 /// Select from `anchor` to `caret` in `field`'s text, the way a drag across it
 /// would.
 fn select_text(world: &mut World, canvas: acacia_core::Entity, field: u32, anchor: usize, caret: usize) {
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store
         .get_mut(canvas)
         .expect("the canvas should still be mounted");
@@ -46,16 +46,16 @@ fn select_text(world: &mut World, canvas: acacia_core::Entity, field: u32, ancho
 /// What the field focused on `canvas` has selected, and where its caret is.
 fn focused_selection(world: &World, canvas: acacia_core::Entity) -> acacia_ui_text::TextSelection {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas should still be mounted")
         .selection()
 }
 
 /// What moved focus to where it is on `canvas`.
-fn modality(world: &World, canvas: acacia_core::Entity) -> acacia_ui_mount::UiFocusModality {
+fn modality(world: &World, canvas: acacia_core::Entity) -> acacia_ui_mount::UIFocusModality {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas should still be mounted")
         .focus_modality
@@ -243,7 +243,7 @@ fn stacked_with_focus_behind(
     for canvas in [underneath, on_top] {
         let dialog = node_index(&world, canvas, "#dialog");
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas should still be mounted")
             .live_node_mut(dialog)
@@ -253,7 +253,7 @@ fn stacked_with_focus_behind(
     settle_documents(&mut world);
     let under_page = node_index(&world, underneath, "#page");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(underneath)
         .expect("the canvas should still be mounted")
         .focused_node = Some(under_page);
@@ -292,7 +292,7 @@ fn focus_a_pointer_seated_is_not_focus_a_scope_seated() {
     click_at(&mut world, ON_PAGE);
     assert_eq!(
         modality(&world, canvas),
-        acacia_ui_mount::UiFocusModality::Pointer,
+        acacia_ui_mount::UIFocusModality::Pointer,
         "a press put focus there, so nothing was navigated to"
     );
 
@@ -300,7 +300,7 @@ fn focus_a_pointer_seated_is_not_focus_a_scope_seated() {
 
     assert_eq!(
         modality(&world, canvas),
-        acacia_ui_mount::UiFocusModality::Programmatic,
+        acacia_ui_mount::UIFocusModality::Programmatic,
         "a scope seating its own focus is not a person navigating to it"
     );
 }

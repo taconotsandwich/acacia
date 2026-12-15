@@ -10,8 +10,8 @@ use std::ops::Range;
 use super::{CanvasMode, SIZE, gallery, render_configured};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_mount::{MountedUiInstance, UiDocumentStore};
-use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
+use acacia_ui_mount::{MountedUIInstance, UIDocumentStore};
+use acacia_ui_paint::{UIDrawList, UIOverlayDrawList};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
@@ -39,7 +39,7 @@ fn field(gpu: &acacia_gpu::GpuDevice, ranges: &[(Range<usize>, &str)]) -> Vec<u8
 
 /// The field [`field`] draws, with `extra` added to the sheet and `prepare`
 /// run on its mounted document and canvas before the frame.
-fn field_with(gpu: &acacia_gpu::GpuDevice, extra: &str, prepare: impl Fn(&mut MountedUiInstance, Entity)) -> Vec<u8> {
+fn field_with(gpu: &acacia_gpu::GpuDevice, extra: &str, prepare: impl Fn(&mut MountedUIInstance, Entity)) -> Vec<u8> {
     let css = format!(
         "#image {{ display: none; }} \
         #field {{ position: absolute; left: 2px; top: 4px; width: 60px; height: 30px; \
@@ -52,7 +52,7 @@ fn field_with(gpu: &acacia_gpu::GpuDevice, extra: &str, prepare: impl Fn(&mut Mo
         false,
         SIZE,
     );
-    for (canvas, state) in fixture.resource_mut::<UiDocumentStore>().iter_mut() {
+    for (canvas, state) in fixture.resource_mut::<UIDocumentStore>().iter_mut() {
         prepare(state, *canvas);
     }
     ui_style_resolution_system(&mut fixture);
@@ -63,9 +63,9 @@ fn field_with(gpu: &acacia_gpu::GpuDevice, extra: &str, prepare: impl Fn(&mut Mo
 }
 
 fn draw(gpu: &acacia_gpu::GpuDevice, mut fixture: World) -> Vec<u8> {
-    let list = fixture.remove_resource::<UiDrawList>().unwrap();
+    let list = fixture.remove_resource::<UIDrawList>().unwrap();
     assert!(!list.text_instances.is_empty());
-    let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
+    let entries = fixture.remove_resource::<UIOverlayDrawList>().unwrap();
     let atlas = fixture.remove_resource::<acacia_ui_text::GlyphAtlas>().unwrap();
     render_configured(
         gpu,
@@ -330,7 +330,7 @@ fn geometric_precision_scales_crisp_sdf_while_small_screen_text_stays_bitmap() {
         ui_layout_system(&mut fixture);
         ui_text_shaping_system(&mut fixture);
         ui_paint_system(&mut fixture);
-        let has_sdf = !fixture.resource::<UiDrawList>().text_sdf_ranges.is_empty();
+        let has_sdf = !fixture.resource::<UIDrawList>().text_sdf_ranges.is_empty();
         (draw(&gpu, fixture), has_sdf)
     };
 

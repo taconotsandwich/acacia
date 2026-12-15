@@ -18,7 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 240, 140);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let fill = list
         .rect_instances
         .iter()
@@ -45,7 +45,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 120, 120);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let kinds: Vec<BatchKind> = list.batches.iter().map(|b| b.kind).collect();
     assert_eq!(
         kinds,
@@ -86,11 +86,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 220, 220);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let img_idx = list
         .image_instances
         .iter()
-        .position(|i| matches!(i.placement, UiImagePlacement::Object(_)))
+        .position(|i| matches!(i.placement, UIImagePlacement::Object(_)))
         .expect("object image emitted");
     assert_eq!(
         list.image_corner_radii.get(&img_idx),
@@ -135,7 +135,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 </style></head><body><div id="backdrop"><img id="pic" src="strip.png"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 120, 120);
     ui_paint_system(&mut world);
-    world.resource_mut::<acacia_ui_paint::UiImageCoverage>().record_rgba8(
+    world.resource_mut::<acacia_ui_paint::UIImageCoverage>().record_rgba8(
         "strip.png",
         4,
         1,
@@ -143,11 +143,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     );
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let img_idx = list
         .image_instances
         .iter()
-        .position(|i| matches!(i.placement, UiImagePlacement::Object(_)))
+        .position(|i| matches!(i.placement, UIImagePlacement::Object(_)))
         .expect("img instance");
     let img = &list.image_instances[img_idx];
     // Content box: 10 + 15 = 25, size = (80 - 30) x (70 - 30) = 50 x 40.
@@ -156,11 +156,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     assert_eq!(list.image_corner_radii.get(&img_idx), Some(&[[5.0, 5.0]; 4]));
 
     // image_position resolves against content-box (50x40), not border-box (80x70).
-    let mut metrics = acacia_ui_paint::UiImageMetrics::default();
+    let mut metrics = acacia_ui_paint::UIImageMetrics::default();
     let mut resolved = std::collections::HashMap::new();
     resolved.insert(
-        UiImageSource::Asset("strip.png".to_owned()),
-        acacia_ui_paint::ResolvedUiImage {
+        UIImageSource::Asset("strip.png".to_owned()),
+        acacia_ui_paint::ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             size_px: [50.0, 20.0],
@@ -220,7 +220,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><div id="box"></div></body></html>"#;
     let (mut world, _) = input_canvas(default_origin_doc, 120, 80);
     ui_paint_system(&mut world);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert_eq!(list.gradient_instances.len(), 1);
     let grad = &list.gradient_instances[0];
     assert_eq!(grad.position, [0.0, 0.0]);
@@ -248,7 +248,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head><body><div id="box"></div></body></html>"#;
     let (mut world, _) = input_canvas(border_to_content_doc, 120, 80);
     ui_paint_system(&mut world);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert_eq!(list.gradient_instances[0].position, [0.0, 0.0]);
     assert_eq!(list.gradient_instances[0].size, [100.0, 60.0]);
     let grad_batch = list
@@ -272,7 +272,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let (mut world, _entity) = input_canvas(doc, 120, 120);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert_eq!(
         list.shadow_instances.len(),
         1,
@@ -296,7 +296,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 120, 120);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let kinds: Vec<BatchKind> = list.batches.iter().map(|batch| batch.kind).collect();
     assert_eq!(kinds, vec![BatchKind::Rect, BatchKind::Shadow]);
     assert_eq!(list.shadow_instances.len(), 1, "{:?}", list.shadow_instances);
@@ -311,7 +311,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 160, 160);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert_eq!(list.shadow_instances.len(), 1);
     let shadow = list.shadow_instances[0];
     assert_eq!(shadow.position, [-8.0, -8.0]);
@@ -328,7 +328,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let (mut world, _entity) = input_canvas(doc, 160, 160);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert_eq!(list.shadow_instances.len(), 1);
     let extra = list.shadow_extras.get(&0).expect("inset shadow extra");
     assert_eq!(extra.shape_rect, [28.0, 17.0, 70.0, 50.0]);
@@ -345,7 +345,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, _entity) = input_canvas(doc, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(
         list.shadow_instances.len() >= 2,
         "wrapping inline span emits one shadow per line fragment: {:?}",

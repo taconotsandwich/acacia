@@ -41,7 +41,7 @@ pub(super) fn pointer_facts(pointer: &UiInputPointerFrame, button: UiPointerButt
 /// down. Space going down on a button is remembered so its release, on that
 /// button, is the activation.
 pub(super) fn keyboard_target(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     keyboard: &UiInputKeyStep,
 ) -> Option<(u32, UiActionModifiers)> {
     let space_released = keyboard
@@ -83,7 +83,7 @@ pub(super) fn keyboard_target(
 /// Whether the keys may activate `target`: a control that answers to them, a
 /// link, a collection row or column, or an element carrying a command, while
 /// it is enabled and shown.
-fn activatable_by_keys(state: &MountedUiInstance, target: u32) -> bool {
+fn activatable_by_keys(state: &MountedUIInstance, target: u32) -> bool {
     let view = state.view();
     let activatable = match control_kind(view, target) {
         Some(
@@ -110,8 +110,8 @@ fn activatable_by_keys(state: &MountedUiInstance, target: u32) -> bool {
 /// there and, unless a listener cancels it, puts the form's controls back as
 /// they were written. Answers whether `button` was one.
 fn submit_or_reset_form(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -123,7 +123,7 @@ fn submit_or_reset_form(
     };
     if controls::form::is_reset_button(view, button) {
         push_form_reset(state, stream.as_deref_mut(), canvas, window, modifiers, form);
-        match stream.as_deref().and_then(UiActionSink::pending_default) {
+        match stream.as_deref().and_then(UIActionSink::pending_default) {
             Some(event) => {
                 let form = state.identify(form);
                 default_action::hold(state, event, modifiers, DefaultAction::ResetForm { form });
@@ -145,8 +145,8 @@ fn submit_or_reset_form(
 /// Report `submit` at `form`, carrying `action`: the command of the button
 /// that submitted it, or none when the form submitted itself.
 pub(super) fn push_form_submit(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -157,7 +157,7 @@ pub(super) fn push_form_submit(
         state,
         stream,
         canvas,
-        UiActionSource::new(state, form),
+        UIActionSource::new(state, form),
         window,
         UiEventId::Submit.at(UiEventPhase::End),
         modifiers,
@@ -170,8 +170,8 @@ pub(super) fn push_form_submit(
 
 /// Report `reset` at `form` as it is reset (HTML §4.10.21.4).
 fn push_form_reset(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -181,7 +181,7 @@ fn push_form_reset(
         state,
         stream,
         canvas,
-        UiActionSource::new(state, form),
+        UIActionSource::new(state, form),
         window,
         UiEventId::Reset.at(UiEventPhase::End),
         modifiers,
@@ -193,8 +193,8 @@ fn push_form_reset(
 /// technology. HTML fires it as a synthetic click: no pointer and no button,
 /// at no position, with a `detail` (click count) of 0.
 fn push_synthetic_click(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -229,8 +229,8 @@ fn push_synthetic_click(
 /// hold it while a listener of that `click` may cancel it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn activate_without_pointer(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -240,7 +240,7 @@ pub(super) fn activate_without_pointer(
 ) {
     if click {
         push_synthetic_click(state, stream.as_deref_mut(), canvas, window, modifiers, target);
-        if let Some(event) = stream.as_deref().and_then(UiActionSink::pending_default) {
+        if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
             default_action::hold_activation(state, event, modifiers, target, None);
             return;
         }
@@ -260,13 +260,13 @@ pub(super) fn clicks_when_activated(view: MountedDom<'_>, target: u32) -> bool {
 }
 
 fn invoke_text_input(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     target: u32,
-    modality: focus::UiFocusModality,
+    modality: focus::UIFocusModality,
 ) {
     if focus::is_focusable(state.view(), target)
         && focus::may_take(state.view(), Some(target))
@@ -279,18 +279,18 @@ fn invoke_text_input(
             canvas,
             window,
             modifiers,
-            previous.map(|node| UiActionSource::new(state, node)),
-            Some(UiActionSource::new(state, target)),
+            previous.map(|node| UIActionSource::new(state, node)),
+            Some(UIActionSource::new(state, target)),
         );
     }
-    if modality == focus::UiFocusModality::Keyboard && state.focused_node == Some(target) {
+    if modality == focus::UIFocusModality::Keyboard && state.focused_node == Some(target) {
         controls::field_edit::apply_op(state, target, acacia_ui_text::TextFieldOp::SelectAll);
     }
 }
 
 /// Whether a pointer click at `target` goes on to activate it, rather than
 /// stopping at a split's divider or a tree row's disclosure.
-pub(super) fn pointer_reaches_activation(state: &MountedUiInstance, target: u32, pointer: PointerActivation) -> bool {
+pub(super) fn pointer_reaches_activation(state: &MountedUIInstance, target: u32, pointer: PointerActivation) -> bool {
     !controls::split::is_split(state.view(), target)
         && !pointer.pressed_disclosure
         && pointer
@@ -301,8 +301,8 @@ pub(super) fn pointer_reaches_activation(state: &MountedUiInstance, target: u32,
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn invoke_pointer(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -337,7 +337,7 @@ pub(super) fn invoke_pointer(
             window,
             modifiers,
             target,
-            focus::UiFocusModality::Pointer,
+            focus::UIFocusModality::Pointer,
         );
         return true;
     }
@@ -356,8 +356,8 @@ pub(super) fn invoke_pointer(
 
 /// Apply the shared control and popup behavior for pointer, keyboard, and accessibility invocation.
 pub(super) fn invoke(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -372,8 +372,8 @@ pub(super) fn invoke(
 /// reports that change instead of making it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn activate(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -398,7 +398,7 @@ pub(super) fn activate(
             window,
             modifiers,
             owner,
-            focus::UiFocusModality::Keyboard,
+            focus::UIFocusModality::Keyboard,
         );
         return;
     }
@@ -422,7 +422,7 @@ pub(super) fn activate(
                 state,
                 stream.as_deref_mut(),
                 canvas,
-                UiActionSource::new(state, command_target),
+                UIActionSource::new(state, command_target),
                 window,
                 UiEventId::Command.at(UiEventPhase::End),
                 modifiers,
@@ -451,7 +451,7 @@ pub(super) fn activate(
             state,
             stream,
             canvas,
-            UiActionSource::new(state, header),
+            UIActionSource::new(state, header),
             window,
             UiEventKey::change(UiPropertyId::VALUE),
             modifiers,
@@ -478,7 +478,7 @@ pub(super) fn activate(
             } else {
                 controls::toggle_checked(state, control)
             };
-            let source = UiActionSource::new(state, control);
+            let source = UIActionSource::new(state, control);
             push_ui_event(
                 state,
                 stream.as_deref_mut(),
@@ -525,7 +525,7 @@ pub(super) fn activate(
                             state,
                             Some(stream),
                             canvas,
-                            UiActionSource::new(state, owner),
+                            UIActionSource::new(state, owner),
                             window,
                             UiEventKey::change(UiPropertyId::VALUE),
                             modifiers,
@@ -542,8 +542,8 @@ pub(super) fn activate(
 
 /// Publish the expansion changed by the shared tree input reducer.
 pub(super) fn tree_expansion(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: UiActionModifiers,
@@ -554,7 +554,7 @@ pub(super) fn tree_expansion(
         state,
         stream,
         canvas,
-        UiActionSource::new(state, root),
+        UIActionSource::new(state, root),
         window,
         UiEventKey::change(UiPropertyId::VALUE),
         modifiers,
@@ -568,8 +568,8 @@ pub(super) fn tree_expansion(
 /// arena is full publishes no action rather than one naming bytes it does not
 /// hold, which is the rule every payload with text follows.
 fn select_radio(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -584,8 +584,8 @@ fn select_radio(
 /// Publish the value a radio group took when `group` was checked: `input`,
 /// then `change`, once however many members went off.
 fn report_radio(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -598,7 +598,7 @@ fn report_radio(
     let Some(text) = stream.push_text(value) else {
         return;
     };
-    let source = UiActionSource::new(state, group);
+    let source = UIActionSource::new(state, group);
     push_ui_event(
         state,
         Some(stream),
@@ -623,10 +623,10 @@ fn report_radio(
 
 /// Publish a control's live numeric edit (`input`).
 pub(super) fn push_number_input(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    source: UiActionSource,
+    source: UIActionSource,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     value: f32,
@@ -645,10 +645,10 @@ pub(super) fn push_number_input(
 
 /// Publish a control's committed numeric value (`change`).
 pub(super) fn push_number_changed(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    source: UiActionSource,
+    source: UIActionSource,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     value: f32,

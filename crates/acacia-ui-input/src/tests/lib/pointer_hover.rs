@@ -270,7 +270,7 @@ fn content_a_key_scrolls_under_a_still_pointer_asks_for_the_frame_that_hovers_it
     pointer_frame(&mut world, [20.0, 20.0], &[]);
     assert_eq!(canvas(&world, entity).hovered_node, Some(a));
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let element = state.identify(list);
         acacia_ui_mount::try_presentation_focus(state, None, entity, element).unwrap();

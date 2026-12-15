@@ -1,7 +1,7 @@
 use super::*;
 use crate::compiled::{CompiledItemBinding, CompiledItemSource, CompiledItemTemplate};
 
-fn disclosure() -> CompiledUiDocumentParts {
+fn disclosure() -> CompiledUIDocumentParts {
     let (mut parts, named) = document_parts(&["details"]);
     let CompiledNodeKind::Element(element) = &mut parts.nodes[1].kind else {
         unreachable!()
@@ -21,19 +21,19 @@ fn disclosure() -> CompiledUiDocumentParts {
 #[test]
 fn expansion_binding_requires_a_disclosure_and_boolean_slot() {
     let parts = disclosure();
-    let document = CompiledUiDocument::new(parts.clone()).unwrap();
-    CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap();
+    let document = CompiledUIDocument::new(parts.clone()).unwrap();
+    CompiledUIDocument::from_bytes(&document.to_bytes()).unwrap();
     let mut wrong_kind = parts.clone();
     wrong_kind.binding_slots[0].kind = CompiledBindingKind::Number;
     assert!(matches!(
         error(wrong_kind),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
     let mut wrong_element = parts;
     wrong_element.bindings[0].element = BODY;
     assert!(matches!(
         error(wrong_element),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -59,7 +59,7 @@ fn projected_expansion_rejects_a_key_as_a_boolean_source() {
     });
     assert!(matches!(
         error(parts),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -137,8 +137,8 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
         inverted: false,
     }];
 
-    let document = CompiledUiDocument::new(parts.clone()).unwrap();
-    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap();
+    let document = CompiledUIDocument::new(parts.clone()).unwrap();
+    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).unwrap();
     assert_eq!(decoded, document);
 
     // Out-of-bounds declaration index is refused.
@@ -146,7 +146,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     oob.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 9 };
     assert!(matches!(
         error(oob),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Ordinary CSS longhand declaration is refused.
@@ -154,7 +154,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     non_custom.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 0 };
     assert!(matches!(
         error(non_custom),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Non-Number slot kind is refused.
@@ -162,7 +162,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     wrong_kind.binding_slots[0].kind = CompiledBindingKind::Text;
     assert!(matches!(
         error(wrong_kind),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Inverted custom property binding is refused.
@@ -170,7 +170,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     inverted.bindings[0].inverted = true;
     assert!(matches!(
         error(inverted),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Duplicate custom property declarations in inline_style are refused.
@@ -181,7 +181,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     dup_decl.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 0 };
     assert!(matches!(
         error(dup_decl),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Duplicate bindings targeting the same declaration are refused.
@@ -189,7 +189,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     dup_binding.bindings.push(dup_binding.bindings[0]);
     assert!(matches!(
         error(dup_binding),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -275,13 +275,13 @@ fn projected_custom_properties_reject_only_duplicate_declarations_on_an_element(
         },
     ];
 
-    CompiledUiDocument::new(parts.clone()).expect("distinct custom properties in one item element are valid");
+    CompiledUIDocument::new(parts.clone()).expect("distinct custom properties in one item element are valid");
 
     let mut duplicate = parts;
     duplicate.item_bindings.push(duplicate.item_bindings[0]);
     assert!(matches!(
         error(duplicate),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -295,13 +295,13 @@ fn non_text_property_binding_does_not_require_a_text_slot_while_text_does() {
         slot: 0,
         inverted: false,
     }];
-    CompiledUiDocument::new(enabled_on_body)
+    CompiledUIDocument::new(enabled_on_body)
         .expect("a non-text property binding does not require a text slot on its element");
 
     let mut text_on_body = bound_parts();
     text_on_body.bindings[0].element = BODY;
     assert!(matches!(
         error(text_on_body),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }

@@ -5,7 +5,7 @@
 
 use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 
 use crate::editor_driver::{fixture_from, run_until_idle};
 use crate::graph_animation3d::AnimationHooks;

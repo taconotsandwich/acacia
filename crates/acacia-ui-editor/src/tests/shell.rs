@@ -6,11 +6,11 @@ use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::{panels::ShellPanel, surfaces::EditorSurfaces};
 use acacia_ui_api::{UiBindingId, UiPresentationCommandData, UiValueData};
 use acacia_ui_mount::{
-    MountedUiInstance, UiDocumentStore,
+    MountedUIInstance, UIDocumentStore,
     systems::{layout::ui_layout_system, style::ui_style_resolution_system},
 };
 use acacia_ui_script::{
-    UiActionEvent, UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
+    UIScriptActionCursor, UIScriptCommandResults, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
     ui_script_action_publish_system, ui_script_command_system,
 };
 use acacia_ui_style::LengthPercentageAuto;
@@ -22,11 +22,11 @@ use crate::designer::StageTransform;
 fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
     crate::initialize_editor_registry();
     let mut app = App::new();
-    app.world.insert_resource(UiDocumentStore::new());
+    app.world.insert_resource(UIDocumentStore::new());
     app.world.insert_resource(UiPresentationCommands::new());
     app.world.insert_resource(UiPresentationSnapshot::new());
-    app.world.insert_resource(UiScriptActionCursor::new());
-    app.world.insert_resource(UiScriptCommandResults::default());
+    app.world.insert_resource(UIScriptActionCursor::new());
+    app.world.insert_resource(UIScriptCommandResults::default());
     app.world.register_event::<UiActionEvent>();
 
     let doc = acacia_editor_test_support::ui_documents::document(
@@ -34,8 +34,8 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
     );
     let canvas = app.world.spawn();
     app.world
-        .resource_mut::<UiDocumentStore>()
-        .insert(canvas, MountedUiInstance::new(Arc::new(doc), None));
+        .resource_mut::<UIDocumentStore>()
+        .insert(canvas, MountedUIInstance::new(Arc::new(doc), None));
     ui_style_resolution_system(&mut app.world);
     ui_layout_system(&mut app.world);
     ui_script_action_publish_system(&mut app.world);
@@ -64,11 +64,11 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
 #[test]
 fn publish_stage_geometry_places_frame_with_one_pixel_border() {
     let mut app = App::new();
-    app.world.insert_resource(UiDocumentStore::new());
+    app.world.insert_resource(UIDocumentStore::new());
     app.world.insert_resource(UiPresentationCommands::new());
     app.world.insert_resource(UiPresentationSnapshot::new());
-    app.world.insert_resource(UiScriptActionCursor::new());
-    app.world.insert_resource(UiScriptCommandResults::default());
+    app.world.insert_resource(UIScriptActionCursor::new());
+    app.world.insert_resource(UIScriptCommandResults::default());
 
     let doc = acacia_editor_test_support::ui_documents::document(concat!(
         "<html><head><style>",
@@ -83,9 +83,9 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
         "</body></html>",
     ));
     let canvas = app.world.spawn();
-    let mounted = MountedUiInstance::new(Arc::new(doc), None);
+    let mounted = MountedUIInstance::new(Arc::new(doc), None);
     let instance = mounted.document_instance();
-    app.world.resource_mut::<UiDocumentStore>().insert(canvas, mounted);
+    app.world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
 
     let stage = StageTransform {
         viewport: [0.0, 0.0, 400.0, 300.0],
@@ -116,7 +116,7 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
 
     ui_script_command_system(&mut app.world);
     ui_style_resolution_system(&mut app.world);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let mounted = store.get(canvas).unwrap();
     let handle = mounted.element_handle("ui-designer-canvas-frame").unwrap();
     let index = mounted.resolve(handle).unwrap();

@@ -16,11 +16,11 @@ const IN_OTHER_FIELD: [f32; 2] = [20.0, 42.0];
 fn bind_amount(world: &mut World, entity: acacia_core::Entity, text: &str) {
     acacia_ui_mount::set_presentation_binding(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap(),
         acacia_ui_api::UiBindingId::from_name("amount"),
-        acacia_ui_mount::UiBindingValue::text(text.into()),
+        acacia_ui_mount::UIBindingValue::text(text.into()),
     )
     .unwrap();
 }

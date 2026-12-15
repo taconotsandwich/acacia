@@ -123,7 +123,7 @@ fn a_new_canvas_paints_within_four_frames_while_the_session_is_busy() {
     for tick in 1..=4 {
         driver::host_frame(&mut app);
         frames.fetch_add(1, Ordering::SeqCst);
-        let store = app.world.resource::<acacia_ui_mount::UiDocumentStore>();
+        let store = app.world.resource::<acacia_ui_mount::UIDocumentStore>();
         if let Some(document) = store.get(canvas)
             && document
                 .element_handle("dock-redock")

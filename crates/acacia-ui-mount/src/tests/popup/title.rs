@@ -10,17 +10,17 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 #[test]
 fn a_title_owns_one_hint_popover_styled_as_its_tooltip_pseudo_element() {
     let (mut world, canvas) = navigation_world(TITLE_HTML);
-    let mut state = world.resource_mut::<crate::UiDocumentStore>().remove(canvas).unwrap();
+    let mut state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
     let save = state.find_authored_node("save").expect("save");
     let blank = state.find_authored_node("blank").expect("blank");
     let hint = state.tooltip_node(save).expect("a title owns a hint");
 
     assert_eq!(state.tooltip_node(blank), None, "a blank title says nothing");
     assert_eq!(state.tooltip_node(hint), None, "a hint has no hint of its own");
-    assert_eq!(authored::tag(state.view(), hint), Some(UiPopupTag::Tooltip));
+    assert_eq!(authored::tag(state.view(), hint), Some(UIPopupTag::Tooltip));
     assert_eq!(state.view().text(hint), Some("Save the scene"));
     assert_eq!(state.view().parent(hint), Some(state.root()));
-    assert_eq!(authored::anchor(&state, hint), Some(UiPopupAnchor::Element(save)));
+    assert_eq!(authored::anchor(&state, hint), Some(UIPopupAnchor::Element(save)));
     assert_eq!(
         authored::placement(state.view(), hint).side,
         acacia_ui_api::UiPopupSide::Top

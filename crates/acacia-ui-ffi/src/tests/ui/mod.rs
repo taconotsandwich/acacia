@@ -19,7 +19,7 @@ fn is_test_camera_target(world: &World, target: acacia_core::Entity) -> bool {
 fn setup() -> World {
     let mut world = World::new();
     world.register_component::<acacia_ui_mount::UiCanvas>("UiCanvas");
-    world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
+    world.insert_resource(acacia_ui_mount::UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world
 }

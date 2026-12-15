@@ -35,7 +35,7 @@ fn an_authored_rule_derives_a_box_that_is_measured_shaped_and_drawn() {
         );
     }
 
-    let drawn = world.resource::<acacia_ui_paint::UiDrawList>();
+    let drawn = world.resource::<acacia_ui_paint::UIDrawList>();
     assert!(
         drawn
             .text_instances
@@ -65,7 +65,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         state.layout_tree.layout(generated_box.taffy_node).x
     };
 
-    let drawn = world.resource::<acacia_ui_paint::UiDrawList>();
+    let drawn = world.resource::<acacia_ui_paint::UIDrawList>();
     let glyph = drawn
         .text_instances
         .iter()

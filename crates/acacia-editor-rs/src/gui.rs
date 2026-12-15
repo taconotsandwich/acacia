@@ -66,7 +66,7 @@ impl From<EditorContextError> for EditorGuiError {
     }
 }
 
-/// Why a [`UiPresentation`] command or query failed.
+/// Why a [`UIPresentation`] command or query failed.
 #[derive(Debug)]
 pub enum UiPresentationError {
     EditorGui(EditorGuiError),
@@ -216,13 +216,13 @@ impl<T: 'static> EditorGui<T> {
     /// `None` while no canvas is mounted: a window updates before its first
     /// canvas mounts, and again after a remount clears the old one. `Err` is a
     /// real failure, such as a GUI whose owner has retired.
-    pub fn presentation(&self) -> Result<Option<UiPresentation>, EditorGuiError> {
+    pub fn presentation(&self) -> Result<Option<UIPresentation>, EditorGuiError> {
         self.owner.check()?;
         let canvas = self.state.canvas.get();
         if canvas == 0 {
             return Ok(None);
         }
-        Ok(Some(UiPresentation {
+        Ok(Some(UIPresentation {
             owner: self.owner.clone(),
             state: self.state.clone(),
             canvas,
@@ -280,7 +280,7 @@ impl<T: 'static> EditorGui<T> {
 }
 
 #[derive(Clone)]
-pub struct UiPresentation {
+pub struct UIPresentation {
     owner: GuiOwner,
     state: Rc<GuiState>,
     canvas: u64,
@@ -296,7 +296,7 @@ impl<T: EditorWindow> EditorGui<T> {
     }
 }
 
-impl UiPresentation {
+impl UIPresentation {
     fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, UiPresentationError> {
         self.owner.check()?;
         if self.state.canvas.get() != self.canvas {

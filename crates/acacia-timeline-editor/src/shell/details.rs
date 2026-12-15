@@ -11,7 +11,7 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::presentation::{flag, text};
 use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
 
 use crate::{project::BUILTIN_TRACK_TYPES, session::TimelineKeys};
 
@@ -39,7 +39,7 @@ fn stamp(selection: &TimelineSelection) -> String {
 }
 
 fn field_rows(
-    rows: &mut Vec<UiCollectionRow>,
+    rows: &mut Vec<UICollectionRow>,
     drafts: &Details,
     scope: &str,
     title: &str,
@@ -49,7 +49,7 @@ fn field_rows(
         let key = format!("{scope}.{}", field.key);
         let value = drafts.shown("timeline-field-value", &key, field.value.clone());
         rows.push(
-            UiCollectionRow::new(key)
+            UICollectionRow::new(key)
                 .text("label", format!("{title} · {}", field.label))
                 .text("value", value)
                 .flag("has-choices", !field.choices.is_empty()),
@@ -88,7 +88,7 @@ impl Details {
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let selection = &snapshot.timeline_selection;
         let current = stamp(selection);
@@ -162,7 +162,7 @@ impl Details {
                 };
                 let time = self.shown("timeline-key-time", &row, time.to_string());
                 let value = self.shown("timeline-key-value", &row, key.value.clone());
-                UiCollectionRow::new(row)
+                UICollectionRow::new(row)
                     .text("time", time)
                     .text("value", value)
                     .text("class", if selection.key == Some(index) { "selected" } else { "" })

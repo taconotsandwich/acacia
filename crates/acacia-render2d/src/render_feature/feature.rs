@@ -204,7 +204,7 @@ fn collect_non_sprite_draws(world: &World, contributes: bool, world_ui_keys: &[u
     for (ui_index, &sort_key) in world_ui_keys.iter().enumerate() {
         ordered.push(NonSpriteDraw {
             sort_key,
-            kind: NonSpriteDrawKind::WorldUi(ui_index),
+            kind: NonSpriteDrawKind::WorldUI(ui_index),
         });
     }
     #[cfg(not(feature = "ui-integration"))]
@@ -605,7 +605,7 @@ impl RenderFeature for SpritesFeature {
                         }
                     }
                     #[cfg(feature = "ui-integration")]
-                    NonSpriteDrawKind::WorldUi(ui_index) => {
+                    NonSpriteDrawKind::WorldUI(ui_index) => {
                         if let Some(world_ui) = &world_ui
                             && let Some(layer_handles) = &world_ui_handles
                             && let Some(entry) = world_ui.entries.get(ui_index)
