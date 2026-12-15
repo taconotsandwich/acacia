@@ -165,7 +165,7 @@ fn run_native_tool(root: &Path, program: &str, args: &[String]) -> Result<(), Na
         .current_dir(root)
         .args(args)
         .status()
-        .map_err(|source| NativeLibsError::StartCommand {
+        .map_err(|source| NativeLibsError::Spawn {
             program: program.to_owned(),
             source,
         })?;

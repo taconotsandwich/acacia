@@ -78,9 +78,11 @@ pub(super) fn spawn_and_wait_with_cpu_seconds(
     child_pid_out: &AtomicU32,
     _interrupted: &AtomicBool,
 ) -> Result<ChildWaitResult, HostTelemetryError> {
-    let mut child = command
-        .spawn()
-        .map_err(|source| HostTelemetryError::SpawnCommand { source })?;
+    let program = command.get_program().to_string_lossy().into_owned();
+    let mut child = command.spawn().map_err(|source| HostTelemetryError::Spawn {
+        command: program,
+        source,
+    })?;
     child_pid_out.store(child.id(), Ordering::Release);
     let job = AccountingJob::attach(child.as_raw_handle() as HANDLE);
     let status = child

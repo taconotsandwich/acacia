@@ -11,7 +11,7 @@ use sha2::{Digest as _, Sha256};
 
 #[derive(Debug)]
 pub enum ArtifactError {
-    SpawnBuild {
+    BuildSpawn {
         label: String,
         source: io::Error,
     },
@@ -135,7 +135,7 @@ pub enum ArtifactError {
 impl fmt::Display for ArtifactError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::SpawnBuild { label, source } => write!(f, "start {label} build: {source}"),
+            Self::BuildSpawn { label, source } => write!(f, "start {label} build: {source}"),
             Self::MissingStdoutPipe { label } => write!(f, "{label} build has no stdout pipe"),
             Self::ReadBuildOutput { label, source } => write!(f, "read {label} build output: {source}"),
             Self::WaitBuild { label, source } => write!(f, "wait for {label} build: {source}"),
@@ -206,7 +206,7 @@ impl fmt::Display for ArtifactError {
 impl std::error::Error for ArtifactError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::SpawnBuild { source, .. }
+            Self::BuildSpawn { source, .. }
             | Self::ReadBuildOutput { source, .. }
             | Self::WaitBuild { source, .. }
             | Self::OpenSource { source, .. }
@@ -274,7 +274,7 @@ pub fn capture_cargo_artifacts(
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
-        .map_err(|source| ArtifactError::SpawnBuild {
+        .map_err(|source| ArtifactError::BuildSpawn {
             label: build_label.to_owned(),
             source,
         })?;

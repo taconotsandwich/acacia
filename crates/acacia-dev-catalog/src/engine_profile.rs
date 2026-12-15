@@ -390,7 +390,7 @@ fn run_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, EngineProfileError> {
     let mut command = Command::new("git");
     command.current_dir(root).args(args);
     let output =
-        run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(|source| EngineProfileError::RunGit {
+        run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(|source| EngineProfileError::GitSpawn {
             args: args.join(" "),
             source,
         })?;

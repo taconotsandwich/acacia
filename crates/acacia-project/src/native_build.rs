@@ -72,7 +72,7 @@ pub enum NativeBuildError {
     },
 
     #[error("native build step '{step}' failed to spawn '{program}' for target '{target}': {source}")]
-    SpawnFailed {
+    StepSpawn {
         step: String,
         target: String,
         program: String,
@@ -251,7 +251,7 @@ pub fn run_native_build_steps(
             Err(error)
                 if error.kind == acacia_process_supervisor::ProcessRunErrorKind::Spawn && error.cleanup_complete =>
             {
-                return Err(NativeBuildError::SpawnFailed {
+                return Err(NativeBuildError::StepSpawn {
                     step: step_id.clone(),
                     target: context.target.clone(),
                     program: step.run[0].clone(),

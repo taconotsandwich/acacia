@@ -29,7 +29,7 @@ pub enum WasmBindgenError {
         path: PathBuf,
         source: io::Error,
     },
-    StartInstall(io::Error),
+    InstallSpawn(io::Error),
     InstallFailed {
         version: String,
         status: ExitStatus,
@@ -41,7 +41,7 @@ pub enum WasmBindgenError {
     InvalidInstalledFile {
         path: PathBuf,
     },
-    RunVersion(io::Error),
+    VersionSpawn(io::Error),
     VersionMismatch {
         version: String,
         status: ExitStatus,
@@ -67,7 +67,7 @@ impl fmt::Display for WasmBindgenError {
             Self::CreateInstallRoot { path, source } => {
                 write!(f, "create wasm-bindgen installation root {}: {source}", path.display())
             }
-            Self::StartInstall(error) => write!(f, "start locked wasm-bindgen installation: {error}"),
+            Self::InstallSpawn(error) => write!(f, "start locked wasm-bindgen installation: {error}"),
             Self::InstallFailed { version, status } => {
                 write!(f, "install wasm-bindgen-cli {version} failed with {status}")
             }
@@ -81,7 +81,7 @@ impl fmt::Display for WasmBindgenError {
                     path.display()
                 )
             }
-            Self::RunVersion(error) => write!(f, "run installed wasm-bindgen --version: {error}"),
+            Self::VersionSpawn(error) => write!(f, "run installed wasm-bindgen --version: {error}"),
             Self::VersionMismatch {
                 version,
                 status,
@@ -101,7 +101,7 @@ impl std::error::Error for WasmBindgenError {
         match self {
             Self::WorkspaceRoot(error) => Some(error),
             Self::WorkspaceArtifact(error) => Some(error),
-            Self::ReadCargoLock(error) | Self::StartInstall(error) | Self::RunVersion(error) => Some(error),
+            Self::ReadCargoLock(error) | Self::InstallSpawn(error) | Self::VersionSpawn(error) => Some(error),
             Self::ParseCargoLock(error) => Some(error),
             Self::CreateInstallRoot { source, .. } | Self::InspectInstalled { source, .. } => Some(source),
             Self::UnexpectedArgs { .. }
@@ -176,7 +176,7 @@ fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), WasmBindgenErr
         .arg("--target-dir")
         .arg(root.join(WASM_BINDGEN_BUILD))
         .status()
-        .map_err(WasmBindgenError::StartInstall)?;
+        .map_err(WasmBindgenError::InstallSpawn)?;
     if status.success() {
         Ok(())
     } else {
@@ -232,7 +232,7 @@ fn validate_wasm_bindgen(executable: &Path, version: &str) -> Result<(), WasmBin
     let output = Command::new(executable)
         .arg("--version")
         .output()
-        .map_err(WasmBindgenError::RunVersion)?;
+        .map_err(WasmBindgenError::VersionSpawn)?;
     let expected = format!("wasm-bindgen {version}\n");
     if output.status.success() && output.stdout == expected.as_bytes() && output.stderr.is_empty() {
         Ok(())

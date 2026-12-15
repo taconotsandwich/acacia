@@ -25,7 +25,8 @@ pub enum HostTelemetryError {
         label: &'static str,
         source: io::Error,
     },
-    SpawnCommand {
+    Spawn {
+        command: String,
         source: io::Error,
     },
     WaitChild {
@@ -34,10 +35,6 @@ pub enum HostTelemetryError {
     },
     ReadPath {
         path: &'static str,
-        source: io::Error,
-    },
-    RunCommand {
-        command: String,
         source: io::Error,
     },
     NonZeroExit {
@@ -73,11 +70,10 @@ impl fmt::Display for HostTelemetryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InstallSignalHandler { label, source } => write!(f, "{label}: {source}"),
-            Self::SpawnCommand { source } => write!(f, "spawn profiled command: {source}"),
+            Self::Spawn { command, source } => write!(f, "spawn {command}: {source}"),
             Self::WaitChild { pid: Some(pid), source } => write!(f, "wait for child {pid}: {source}"),
             Self::WaitChild { pid: None, source } => write!(f, "wait for profiled command: {source}"),
             Self::ReadPath { path, source } => write!(f, "read {path}: {source}"),
-            Self::RunCommand { command, source } => write!(f, "run {command}: {source}"),
             Self::NonZeroExit { command, status } => write!(f, "{command} failed with {status}"),
             Self::ParseOutput { target } => write!(f, "parse {target}"),
             Self::ParseInt { target, source } => write!(f, "parse {target}: {source}"),
@@ -95,10 +91,9 @@ impl std::error::Error for HostTelemetryError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::InstallSignalHandler { source, .. }
-            | Self::SpawnCommand { source }
+            | Self::Spawn { source, .. }
             | Self::WaitChild { source, .. }
             | Self::ReadPath { source, .. }
-            | Self::RunCommand { source, .. }
             | Self::StatFs { source, .. }
             | Self::SystemCall { source, .. } => Some(source),
             Self::ParseInt { source, .. } => Some(source),

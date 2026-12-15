@@ -80,7 +80,7 @@ pub enum BundleError {
     MissingFileName {
         path: PathBuf,
     },
-    StartCommand {
+    Spawn {
         program: String,
         source: io::Error,
     },
@@ -182,7 +182,7 @@ impl fmt::Display for BundleError {
                 write!(f, "symlink {} to {}: {source}", link.display(), target.display())
             }
             Self::MissingFileName { path } => write!(f, "missing file name for {}", path.display()),
-            Self::StartCommand { program, source } => write!(f, "failed to start {program}: {source}"),
+            Self::Spawn { program, source } => write!(f, "failed to start {program}: {source}"),
             Self::NonZeroExit { program, args, status } => {
                 write!(f, "{program} {} failed with ", args.join(" "))?;
                 format_exit_status(*status, f)
@@ -240,7 +240,7 @@ impl std::error::Error for BundleError {
             | Self::Io { source, .. }
             | Self::CopyPath { source, .. }
             | Self::SymlinkPath { source, .. }
-            | Self::StartCommand { source, .. } => Some(source),
+            | Self::Spawn { source, .. } => Some(source),
             Self::AcquireStageLock { source, .. } => Some(source),
             Self::SerializeManifest { source } => Some(source),
             Self::SigningIdentityFailed { source, .. } => Some(source.as_ref()),

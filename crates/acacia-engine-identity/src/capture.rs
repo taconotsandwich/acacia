@@ -48,7 +48,7 @@ pub enum CaptureError {
         expected: EngineBuildIdentity,
         actual: EngineBuildIdentity,
     },
-    GitIo(io::Error),
+    GitSpawn(io::Error),
     GitFailed {
         stderr: String,
     },
@@ -86,7 +86,7 @@ impl fmt::Display for CaptureError {
                 formatter,
                 "engine identity changed during compilation: expected {expected}, found {actual}; rebuild with stable engine sources"
             ),
-            Self::GitIo(source) => write!(formatter, "read engine Git identity: {source}"),
+            Self::GitSpawn(source) => write!(formatter, "read engine Git identity: {source}"),
             Self::GitFailed { stderr } => write!(formatter, "read engine Git identity: {stderr}"),
             Self::GitOutputUtf8(source) => write!(formatter, "decode engine Git identity output: {source}"),
         }
@@ -100,7 +100,7 @@ impl std::error::Error for CaptureError {
             | Self::ReadManifest { source, .. }
             | Self::ReadStamp { source, .. }
             | Self::WriteStamp { source, .. }
-            | Self::GitIo(source) => Some(source),
+            | Self::GitSpawn(source) => Some(source),
             Self::ParseManifest { source, .. } => Some(source),
             Self::InvalidIdentity(source) => Some(source),
             Self::ParseStamp { source, .. } | Self::SerializeIdentity(source) => Some(source),
@@ -250,7 +250,7 @@ fn git(
         .env_remove("GIT_INDEX_FILE")
         .env_remove("GIT_COMMON_DIR")
         .env("GIT_OPTIONAL_LOCKS", "0");
-    let output = run(&mut command).map_err(CaptureError::GitIo)?;
+    let output = run(&mut command).map_err(CaptureError::GitSpawn)?;
     if !output.status.success() {
         return Err(CaptureError::GitFailed {
             stderr: String::from_utf8_lossy(&output.stderr).trim().into(),

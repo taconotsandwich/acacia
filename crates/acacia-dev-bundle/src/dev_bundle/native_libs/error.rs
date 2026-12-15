@@ -21,7 +21,7 @@ pub enum NativeLibsError {
         destination: PathBuf,
         source: io::Error,
     },
-    StartCommand {
+    Spawn {
         program: String,
         source: io::Error,
     },
@@ -83,7 +83,7 @@ impl fmt::Display for NativeLibsError {
                 source_path.display(),
                 destination.display()
             ),
-            Self::StartCommand { program, source } => write!(f, "failed to start {program}: {source}"),
+            Self::Spawn { program, source } => write!(f, "failed to start {program}: {source}"),
             Self::NonZeroExit { program, args, status } => {
                 write!(f, "{program} {} failed with ", args.join(" "))?;
                 format_exit_status(*status, f)
@@ -138,7 +138,7 @@ impl std::error::Error for NativeLibsError {
         match self {
             Self::ToolRequirement(error) => Some(error),
             Self::NativeLibrary(error) => Some(error),
-            Self::Io { source, .. } | Self::CopyPath { source, .. } | Self::StartCommand { source, .. } => Some(source),
+            Self::Io { source, .. } | Self::CopyPath { source, .. } | Self::Spawn { source, .. } => Some(source),
             Self::ParseBinary { source, .. } => Some(source),
             Self::NonZeroExit { .. }
             | Self::ToolIsSymlink { .. }

@@ -32,7 +32,7 @@ pub enum EngineProfileError {
         reference: String,
         root: PathBuf,
     },
-    RunGit {
+    GitSpawn {
         args: String,
         source: io::Error,
     },
@@ -66,7 +66,7 @@ impl fmt::Display for EngineProfileError {
             Self::GitRefNotFound { reference, root } => {
                 write!(f, "git ref `{reference}` was not found in {}", root.display())
             }
-            Self::RunGit { args, source } => write!(f, "git {args}: {source}"),
+            Self::GitSpawn { args, source } => write!(f, "git {args}: {source}"),
             Self::GitFailed { args, status, stderr } => {
                 write!(f, "git {args} failed with {status}: {stderr}")
             }
@@ -91,7 +91,7 @@ impl std::error::Error for EngineProfileError {
             Self::Covering(error) => Some(error.as_ref()),
             Self::ManagedProjects(error) => Some(error),
             Self::ManagedSources(error) => Some(error),
-            Self::RunGit { source, .. } => Some(source),
+            Self::GitSpawn { source, .. } => Some(source),
             Self::NonUtf8GitPath(error) => Some(error),
             Self::WorkspaceRoot(error) => Some(error),
             Self::ParseCoveringPaths(error) | Self::SerializePlan(error) => Some(error),

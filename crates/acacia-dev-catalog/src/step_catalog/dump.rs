@@ -73,7 +73,7 @@ pub(super) fn read(root: &Path) -> Result<Dump, super::StepCatalogError> {
         .arg(root.join("justfile"))
         .args(["--dump", "--dump-format", "json"]);
     let output =
-        run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(super::StepCatalogError::RunJustDump)?;
+        run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(super::StepCatalogError::JustDumpSpawn)?;
     if !output.status.success() {
         return Err(super::StepCatalogError::JustDumpFailed {
             status: output.status,

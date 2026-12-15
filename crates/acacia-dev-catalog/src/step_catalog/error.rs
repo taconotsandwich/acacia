@@ -14,7 +14,7 @@ pub enum StepCatalogError {
     Inventory(CargoInventoryError),
     Rows(Box<RowsError>),
     StepNeed(StepNeedError),
-    RunJustDump(io::Error),
+    JustDumpSpawn(io::Error),
     JustDumpFailed { status: ExitStatus, stderr: String },
     ParseJustDump(serde_json::Error),
     ParseFixtureEnv(serde_json::Error),
@@ -35,7 +35,7 @@ impl fmt::Display for StepCatalogError {
             Self::Inventory(error) => error.fmt(f),
             Self::Rows(error) => error.fmt(f),
             Self::StepNeed(error) => error.fmt(f),
-            Self::RunJustDump(error) => write!(f, "read the just verifier catalog: {error}"),
+            Self::JustDumpSpawn(error) => write!(f, "read the just verifier catalog: {error}"),
             Self::JustDumpFailed { status, stderr } => {
                 write!(
                     f,
@@ -72,7 +72,7 @@ impl std::error::Error for StepCatalogError {
             Self::Inventory(error) => Some(error),
             Self::Rows(error) => Some(error.as_ref()),
             Self::StepNeed(error) => Some(error),
-            Self::RunJustDump(error) => Some(error),
+            Self::JustDumpSpawn(error) => Some(error),
             Self::ParseJustDump(error) | Self::ParseFixtureEnv(error) => Some(error),
             Self::InvalidRecipe(error) => Some(error),
             Self::SerializeGroup { source, .. } => Some(source),

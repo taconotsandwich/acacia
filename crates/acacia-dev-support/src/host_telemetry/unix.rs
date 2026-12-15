@@ -57,9 +57,11 @@ pub(super) fn spawn_and_wait_with_cpu_seconds(
 ) -> Result<ChildWaitResult, HostTelemetryError> {
     use std::os::unix::process::ExitStatusExt;
 
-    let child = command
-        .spawn()
-        .map_err(|source| HostTelemetryError::SpawnCommand { source })?;
+    let program = command.get_program().to_string_lossy().into_owned();
+    let child = command.spawn().map_err(|source| HostTelemetryError::Spawn {
+        command: program,
+        source,
+    })?;
     let raw_pid = child.id();
     child_pid_out.store(raw_pid, Ordering::Release);
     let pid = raw_pid as libc::pid_t;
@@ -141,7 +143,7 @@ pub(super) fn sample_processes(profile_dir: Option<&Path>) -> Result<Vec<Process
     if let Some(dir) = profile_dir {
         command.env("ACACIA_PROFILE", dir);
     }
-    let output = command.output().map_err(|source| HostTelemetryError::RunCommand {
+    let output = command.output().map_err(|source| HostTelemetryError::Spawn {
         command: "ps".to_owned(),
         source,
     })?;
@@ -177,7 +179,7 @@ pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
     let total_out = Command::new("sysctl")
         .args(["-n", "hw.memsize"])
         .output()
-        .map_err(|source| HostTelemetryError::RunCommand {
+        .map_err(|source| HostTelemetryError::Spawn {
             command: "sysctl hw.memsize".to_owned(),
             source,
         })?;
@@ -196,7 +198,7 @@ pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
         })?;
     let vm_out = Command::new("vm_stat")
         .output()
-        .map_err(|source| HostTelemetryError::RunCommand {
+        .map_err(|source| HostTelemetryError::Spawn {
             command: "vm_stat".to_owned(),
             source,
         })?;
@@ -277,15 +279,14 @@ pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
 #[cfg(not(target_os = "linux"))]
 pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
     let probe = existing_ancestor(path);
-    let output =
-        Command::new("df")
-            .arg("-Pk")
-            .arg(&probe)
-            .output()
-            .map_err(|source| HostTelemetryError::RunCommand {
-                command: format!("df -Pk {}", probe.display()),
-                source,
-            })?;
+    let output = Command::new("df")
+        .arg("-Pk")
+        .arg(&probe)
+        .output()
+        .map_err(|source| HostTelemetryError::Spawn {
+            command: format!("df -Pk {}", probe.display()),
+            source,
+        })?;
     if !output.status.success() {
         return Err(HostTelemetryError::NonZeroExit {
             command: format!("df -Pk {}", probe.display()),

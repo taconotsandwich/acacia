@@ -16,13 +16,10 @@ pub(super) fn run_status(root: &Path, program: &str, args: &[String]) -> Result<
 }
 
 pub(super) fn run_prepared_status(label: &str, mut command: Command, args: &[String]) -> Result<(), BundleError> {
-    let status = command
-        .args(args)
-        .status()
-        .map_err(|source| BundleError::StartCommand {
-            program: label.to_owned(),
-            source,
-        })?;
+    let status = command.args(args).status().map_err(|source| BundleError::Spawn {
+        program: label.to_owned(),
+        source,
+    })?;
     if status.success() {
         Ok(())
     } else {

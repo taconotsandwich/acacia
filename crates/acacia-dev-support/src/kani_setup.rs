@@ -9,7 +9,7 @@ pub const CBMC_VERSION: &str = "6.11.0";
 #[derive(Debug)]
 pub enum KaniSetupError {
     VersionMismatch { expected_version: String, actual: String },
-    RunCargoInstallList { source: io::Error },
+    CargoInstallListSpawn { source: io::Error },
     CargoInstallListFailed { status: ExitStatus },
     WrapperVersionMismatch { found: String, pinned: String },
     WrapperNotInstalled,
@@ -29,7 +29,7 @@ impl fmt::Display for KaniSetupError {
                 f,
                 "expected cargo-kani {expected_version} with CBMC {CBMC_VERSION}, found {actual:?}"
             ),
-            Self::RunCargoInstallList { source } => write!(f, "cargo install --list: {source}"),
+            Self::CargoInstallListSpawn { source } => write!(f, "cargo install --list: {source}"),
             Self::CargoInstallListFailed { status } => write!(f, "cargo install --list failed: {status}"),
             Self::WrapperVersionMismatch { found, pinned } => {
                 write!(f, "kani-verifier {found} is installed, {pinned} is pinned")
@@ -54,7 +54,7 @@ impl fmt::Display for KaniSetupError {
 impl std::error::Error for KaniSetupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::RunCargoInstallList { source } => Some(source),
+            Self::CargoInstallListSpawn { source } => Some(source),
             Self::VersionMismatch { .. }
             | Self::CargoInstallListFailed { .. }
             | Self::WrapperVersionMismatch { .. }
@@ -94,7 +94,7 @@ pub fn require_setup(root: &Path, version: &str) -> Result<(), KaniSetupError> {
         &mut cargo(root, &["install", "--list"]),
         crate::process::VERIFIER_HELPER_TIMEOUT,
     )
-    .map_err(|source| KaniSetupError::RunCargoInstallList { source })?;
+    .map_err(|source| KaniSetupError::CargoInstallListSpawn { source })?;
     if !output.status.success() {
         eprint!("{}", String::from_utf8_lossy(&output.stderr));
         return Err(KaniSetupError::CargoInstallListFailed { status: output.status });

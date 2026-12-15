@@ -9,7 +9,7 @@ const LS_FILES_ARGS: [&str; 3] = ["ls-files", "--cached", "-z"];
 
 #[derive(Debug)]
 pub enum GitSourceFilesError {
-    Run {
+    Spawn {
         label: String,
         source: io::Error,
     },
@@ -26,7 +26,7 @@ pub enum GitSourceFilesError {
 impl fmt::Display for GitSourceFilesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Run { label, source } => write!(f, "{label}: {source}"),
+            Self::Spawn { label, source } => write!(f, "{label}: {source}"),
             Self::NonZeroExit { label, status } => write!(f, "{label} failed with {status}"),
             Self::NonUtf8Path { message, .. } => f.write_str(message),
         }
@@ -36,7 +36,7 @@ impl fmt::Display for GitSourceFilesError {
 impl std::error::Error for GitSourceFilesError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Run { source, .. } => Some(source),
+            Self::Spawn { source, .. } => Some(source),
             Self::NonUtf8Path { source, .. } => Some(source),
             Self::NonZeroExit { .. } => None,
         }
@@ -56,7 +56,7 @@ where
 {
     let mut command = Command::new("git");
     command.current_dir(root).args(LS_FILES_ARGS).args(trailing_args);
-    let output = run(&mut command).map_err(|source| GitSourceFilesError::Run {
+    let output = run(&mut command).map_err(|source| GitSourceFilesError::Spawn {
         label: error_label.to_owned(),
         source,
     })?;
