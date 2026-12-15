@@ -1,5 +1,5 @@
 use acacia_navigation3d::bake::NavMeshBuilder3D;
-use acacia_scripting_core::handle_tables::SyncHandleTable;
+use acacia_scripting_core::abi::SyncHandleTable;
 
 static BUILDER_REGISTRY: SyncHandleTable<NavMeshBuilder3D> = SyncHandleTable::new();
 

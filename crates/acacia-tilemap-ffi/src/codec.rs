@@ -5,10 +5,10 @@
 //! on id `0` and `InvalidHandle` on an id that is not live.
 
 use acacia_core::RectInt;
+use acacia_scripting_core::abi::SyncHandleTable;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
-use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_tilemap::{TileCell2D, TileData2D};
 use glam::IVec2;
@@ -99,9 +99,9 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_cell_bounds(
         Ok(out) => out,
         Err(status) => return status,
     };
-    match TILE_DATA.with_status(data, "tile data", |data| data.cell_bounds()) {
+    match TILE_DATA.with_checked(data, "tile data", |data| data.cell_bounds()) {
         Ok(bounds) => out.write(bounds),
-        Err(status) => status,
+        Err(err) => err.into(),
     }
 }
 
@@ -113,12 +113,12 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(data: u64, x: i32, y: i32,
     if out_tile.is_null() {
         return report("out_tile", ArgError::Null { len: None });
     }
-    match TILE_DATA.with_status(data, "tile data", |data| data.get_tile(IVec2::new(x, y))) {
+    match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(IVec2::new(x, y))) {
         Ok(tile) => {
             out_tile.write(tile_id_out(tile));
             StatusCode::Ok
         }
-        Err(status) => status,
+        Err(err) => err.into(),
     }
 }
 
@@ -136,10 +136,10 @@ pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(data: u64, x: i32, y: i32,
             return StatusCode::InvalidArgument;
         }
     };
-    match TILE_DATA.with_status(data, "tile data", |data| data.set_tile(IVec2::new(x, y), tile)) {
+    match TILE_DATA.with_mut_checked(data, "tile data", |data| data.set_tile(IVec2::new(x, y), tile)) {
         Ok(Ok(_)) => StatusCode::Ok,
         Ok(Err(err)) => bounds_error_status(err),
-        Err(status) => status,
+        Err(err) => err.into(),
     }
 }
 
@@ -158,10 +158,10 @@ pub extern "C" fn acacia_tilemap2d_tile_data_resize_bounds(
         set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
         return StatusCode::InvalidArgument;
     };
-    match TILE_DATA.with_status(data, "tile data", |data| data.resize_bounds(bounds)) {
+    match TILE_DATA.with_mut_checked(data, "tile data", |data| data.resize_bounds(bounds)) {
         Ok(Ok(_)) => StatusCode::Ok,
         Ok(Err(err)) => bounds_error_status(err),
-        Err(status) => status,
+        Err(err) => err.into(),
     }
 }
 
@@ -170,9 +170,9 @@ pub extern "C" fn acacia_tilemap2d_tile_data_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_compress_bounds(data: u64) -> StatusCode {
-    match TILE_DATA.with_status(data, "tile data", TileData2D::compress_bounds) {
+    match TILE_DATA.with_mut_checked(data, "tile data", TileData2D::compress_bounds) {
         Ok(Ok(_)) => StatusCode::Ok,
         Ok(Err(err)) => bounds_error_status(err),
-        Err(status) => status,
+        Err(err) => err.into(),
     }
 }

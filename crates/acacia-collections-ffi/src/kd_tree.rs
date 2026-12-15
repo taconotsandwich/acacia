@@ -1,8 +1,8 @@
 use crate::ffi_types::FfiNearestResult;
 use acacia_collections::{KdTree, NearestResult};
+use acacia_scripting_core::abi::SyncHandleTable;
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::report;
 use glam::Vec3;
 

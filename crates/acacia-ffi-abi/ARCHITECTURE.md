@@ -16,10 +16,11 @@ Package: none. Zone: runtime.
   accept.
 - Owns the writers `copy_truncating`, `copy_exact`, `write_iter` and
   `out_value`, which fill caller buffers without `unsafe`.
-- Owns `HandleTable<T>` and the `raw_box` and `raw_arc` helpers for heap
-  objects owned across calls.
+- Owns `HandleTable<T>`, the mutex-guarded `SyncHandleTable<T>` (with
+  `HandleError`), the thread-local `last_error` buffer under `std`, and the
+  `raw_box` and `raw_arc` helpers for heap objects owned across calls.
 - Re-exports `native_export` of `acacia-derive` on Windows MSVC.
-- Holds no engine types; it is `no_std` with `alloc`.
+- Holds no engine types; without `std` it is `no_std` with `alloc`.
 
 ## Layout
 
@@ -31,7 +32,8 @@ Package: none. Zone: runtime.
 | `out` | `Out` (`write`, `reborrow`) and `out_value` |
 | `read` | The pointer-and-length readers |
 | `write` | `Copied`, `copy_truncating`, `copy_exact`, `write_iter` |
-| `handle` | `HandleTable` |
+| `handle` | `HandleTable`, `SyncHandleTable` and `HandleError` |
+| `last_error` | Thread-local last-error buffer (`std`) |
 | `raw_box` | `into_raw`, `slice_into_raw`, `borrow`, `release`, `release_slice` |
 | `raw_arc` | `into_raw`, `borrow`, `retain`, `take`, `release` |
 
@@ -45,7 +47,9 @@ Package: none. Zone: runtime.
 - `Copied`: how many elements a writer wrote and how many the source
   needs; `copy_truncating` copies what fits and reports the full length.
 - `HandleTable<T>`: ids pack a slot index in the low 32 bits and a
-  generation in the high 32 bits.
+  generation in the high 32 bits. `SyncHandleTable<T>` wraps it in a mutex
+  for static FFI registries and reports lookup failures through `last_error`
+  and `HandleError`.
 
 ## Invariants and decisions
 
@@ -67,6 +71,10 @@ Package: none. Zone: runtime.
 - Dependents: 43 crates: the domain `-ffi` crates, `acacia-scripting-core`,
   `acacia-runtime`, `acacia-boot`, `acacia-boot-linkcheck`, `acacia-dylib`,
   `acacia-net`, `acacia-xatlas` and the editor crates.
+
+## Features
+
+- `std` (default): enables `SyncHandleTable`, `HandleError` and `last_error`.
 
 ## Testing
 

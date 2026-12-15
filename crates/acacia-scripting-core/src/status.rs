@@ -36,6 +36,16 @@ impl From<acacia_ffi_abi::ArgError> for StatusCode {
     }
 }
 
+#[cfg(feature = "std")]
+impl From<acacia_ffi_abi::HandleError> for StatusCode {
+    fn from(err: acacia_ffi_abi::HandleError) -> Self {
+        match err {
+            acacia_ffi_abi::HandleError::Null => Self::InvalidArgument,
+            acacia_ffi_abi::HandleError::NotLive => Self::InvalidHandle,
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/status/mod.rs"]
 mod tests;

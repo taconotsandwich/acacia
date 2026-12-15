@@ -1,8 +1,8 @@
 use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, TRUNCATED};
 use acacia_navigation3d::TileCoord;
 use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput};
+use acacia_scripting_core::abi::SyncHandleTable;
 use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
-use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::report;
 
 // =========================================================================

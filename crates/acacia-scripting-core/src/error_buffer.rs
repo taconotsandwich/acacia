@@ -2,19 +2,10 @@ use acacia_ffi_abi::ArgError;
 #[cfg(feature = "managed")]
 use acacia_ffi_abi::{copy_exact, query_out_slice};
 use alloc::string::String;
+#[cfg(not(feature = "std"))]
 use core::cell::RefCell;
 
 use crate::StatusCode;
-
-#[cfg(feature = "std")]
-thread_local! {
-    static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
-}
-
-#[cfg(feature = "std")]
-fn with_last_error<R>(f: impl FnOnce(&RefCell<String>) -> R) -> R {
-    LAST_ERROR.with(f)
-}
 
 #[cfg(not(feature = "std"))]
 /// With std off the buffer is process-global, not per thread, because the
@@ -31,6 +22,9 @@ fn with_last_error<R>(f: impl FnOnce(&RefCell<String>) -> R) -> R {
 /// Set the thread-local error message. Called by FFI functions before returning
 /// a non-Ok status code.
 pub fn set_last_error(msg: &str) {
+    #[cfg(feature = "std")]
+    acacia_ffi_abi::last_error::set(msg);
+    #[cfg(not(feature = "std"))]
     with_last_error(|e| {
         let mut buf = e.borrow_mut();
         buf.clear();
@@ -50,7 +44,14 @@ pub fn report(arg: &'static str, err: ArgError) -> StatusCode {
 /// log the detail a failed FFI call recorded with [`set_last_error`] (the FFI string
 /// accessor [`acacia_error_get_last`] is awkward to call from within the runtime).
 pub fn peek_last_error() -> String {
-    with_last_error(|e| e.borrow().clone())
+    #[cfg(feature = "std")]
+    {
+        acacia_ffi_abi::last_error::peek()
+    }
+    #[cfg(not(feature = "std"))]
+    {
+        with_last_error(|e| e.borrow().clone())
+    }
 }
 
 /// Copy the last error message into the caller-provided buffer as UTF-8 with a
@@ -74,8 +75,7 @@ pub unsafe extern "C" fn acacia_error_get_last(buf: *mut u8, buf_len: i32) -> i3
     // A rejected pair writes nothing and is not reported: reporting it would
     // replace the message being read.
     let out = unsafe { query_out_slice(buf, buf_len) }.unwrap_or_default();
-    with_last_error(|e| {
-        let error = e.borrow();
+    acacia_ffi_abi::last_error::with(|error| {
         let required = error.len() + 1; // +1 for null terminator
         if out.len() >= required {
             let copied = copy_exact(out, error.as_bytes());
@@ -90,9 +90,7 @@ pub unsafe extern "C" fn acacia_error_get_last(buf: *mut u8, buf_len: i32) -> i3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_error_clear() {
-    with_last_error(|e| {
-        e.borrow_mut().clear();
-    });
+    acacia_ffi_abi::last_error::clear();
 }
 
 #[cfg(all(test, feature = "managed"))]

@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::ffi_types::{FfiAudioClipAnalysisOptions, FfiAudioClipAnalysisProgress};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::SyncHandleTable;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::handle_tables::SyncHandleTable;
 
 use super::status_from_audio_error;
 use crate::value;

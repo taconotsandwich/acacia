@@ -81,10 +81,65 @@ fn a_slot_at_the_last_generation_is_retired_after_remove() {
     table.free.clear();
     table.slots[index as usize].generation = u32::MAX;
     table.slots[index as usize].value = Some(8);
+    table.live = 1;
     let last = pack(index, u32::MAX);
     assert_eq!(table.remove(last), Some(8));
     assert!(table.free.is_empty(), "the slot is not offered again");
     let next = table.insert(9).expect("a free slot");
     assert_ne!(unpack(next).0, index);
     assert_eq!(table.get(last), None);
+}
+
+#[test]
+fn len_values_and_retain_track_live_entries() {
+    let mut table = HandleTable::new();
+    assert!(table.is_empty());
+    let a = table.insert(1).expect("slot a");
+    let b = table.insert(2).expect("slot b");
+    let c = table.insert(3).expect("slot c");
+    assert_eq!(table.len(), 3);
+    assert!(!table.is_empty());
+    let sum: i32 = table.values().sum();
+    assert_eq!(sum, 6);
+
+    table.retain(|v| *v != 2);
+    assert_eq!(table.len(), 2);
+    assert_eq!(table.get(a), Some(&1));
+    assert_eq!(table.get(b), None);
+    assert_eq!(table.get(c), Some(&3));
+    assert_eq!(table.remove(b), None);
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn sync_insert_or_error_and_checked_lookup() {
+    use super::{HandleError, SyncHandleTable};
+
+    let table = SyncHandleTable::<String>::new();
+    let id = table.insert_or_error(String::from("mesh"), "mesh handles exhausted");
+
+    assert_ne!(id, 0);
+    assert_eq!(table.len(), 1);
+    assert_eq!(table.get_cloned(id), Some(String::from("mesh")));
+    assert_eq!(table.with(id, |s| s.len()), Some(4));
+    assert_eq!(table.with_checked(id, "mesh", |s| s.clone()), Ok(String::from("mesh")));
+    assert_eq!(
+        table.with_mut_checked(id, "mesh", |s| {
+            s.push_str("-v2");
+            s.clone()
+        }),
+        Ok(String::from("mesh-v2"))
+    );
+
+    assert_eq!(table.with_checked(0, "mesh", |_| ()), Err(HandleError::Null));
+    assert_eq!(crate::last_error::peek(), "null mesh handle");
+    assert_eq!(table.with_mut_checked(0, "mesh", |_| ()), Err(HandleError::Null));
+    assert_eq!(crate::last_error::peek(), "null mesh handle");
+
+    assert_eq!(table.remove(id), Some(String::from("mesh-v2")));
+    assert!(table.is_empty());
+    assert_eq!(table.get_cloned(id), None);
+    assert_eq!(table.with_checked(id, "mesh", |_| ()), Err(HandleError::NotLive));
+    assert!(crate::last_error::peek().contains("not live"));
+    assert_eq!(table.with_mut_checked(id, "mesh", |_| ()), Err(HandleError::NotLive));
 }

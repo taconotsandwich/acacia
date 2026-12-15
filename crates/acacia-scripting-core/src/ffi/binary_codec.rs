@@ -5,9 +5,9 @@ use core::fmt::Display;
 
 use acacia_binary::Value;
 
+use crate::abi::SyncHandleTable;
 use crate::abi::{ArgError, Out, copy_exact, out_slice, slice, utf8};
 use crate::error_buffer::{report, set_last_error};
-use crate::handle_tables::SyncHandleTable;
 use crate::status::StatusCode;
 
 /// Rejects an unreadable UTF-8 key or an empty property key.
@@ -264,13 +264,13 @@ pub unsafe fn encode_handle<T, E: Display>(
         Ok(out) => out,
         Err(err) => return report("out_buf", err),
     };
-    let bytes = match table.with_status(handle, kind, encode) {
+    let bytes = match table.with_mut_checked(handle, kind, encode) {
         Ok(Ok(bytes)) => bytes,
         Ok(Err(err)) => {
             set_last_error(&format!("{kind} cannot be encoded: {err}"));
             return StatusCode::InternalError;
         }
-        Err(status) => return status,
+        Err(err) => return err.into(),
     };
     let Ok(len) = i32::try_from(bytes.len()) else {
         set_last_error(&format!(
