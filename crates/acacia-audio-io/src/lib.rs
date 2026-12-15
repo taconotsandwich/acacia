@@ -31,6 +31,8 @@ pub use input::{
     AudioInput, AudioInputInspection, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId,
     AudioInputSessionInspection,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use output::ThreadOwnerError;
 pub use output::{
     AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputStream, OutputError, OutputProbeError,
     audio_has_error, probe_default_audio_output_device,

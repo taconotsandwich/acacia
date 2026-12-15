@@ -91,15 +91,14 @@ impl RenderWorker {
         &self,
         consumer: std::sync::Arc<super::device::DeviceConsumer>,
         frames: usize,
-    ) -> Result<(), String> {
+    ) -> Result<(), super::OutputError> {
         let mut producer = self
             .output
             .producer
             .lock()
-            .map_err(|_| "audio render worker failed".to_owned())?;
-        consumer
-            .prepare_callback(&mut producer, frames)
-            .map_err(|error| error.to_string())
+            .map_err(|_| super::OutputError::RendererPoisoned)?;
+        consumer.prepare_callback(&mut producer, frames)?;
+        Ok(())
     }
 
     pub(super) fn shutdown(&mut self) {

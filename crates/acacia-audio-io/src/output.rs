@@ -95,7 +95,7 @@ pub mod lifetime;
 #[cfg(not(feature = "test-support"))]
 mod lifetime;
 #[cfg(not(target_arch = "wasm32"))]
-pub use lifetime::ThreadOwner;
+pub use lifetime::{ThreadOwner, ThreadOwnerError};
 
 #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "benchmarks")))]
 pub mod workload;

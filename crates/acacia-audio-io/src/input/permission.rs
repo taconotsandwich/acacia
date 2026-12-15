@@ -22,6 +22,19 @@ pub enum PermissionError {
     QueryFailed(String),
 }
 
+impl From<std::io::Error> for PermissionError {
+    fn from(error: std::io::Error) -> Self {
+        Self::WatchSpawnFailed(Arc::new(error))
+    }
+}
+
+#[cfg(all(target_os = "android", not(test)))]
+impl From<crate::android::AndroidAudioError> for PermissionError {
+    fn from(error: crate::android::AndroidAudioError) -> Self {
+        Self::Android(Arc::new(error))
+    }
+}
+
 impl PartialEq for PermissionError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {

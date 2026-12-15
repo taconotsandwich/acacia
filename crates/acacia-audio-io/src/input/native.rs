@@ -187,9 +187,9 @@ pub(super) fn open(
             let watch = session.watch();
             session.ensure_platform()?;
             if session.suspended() {
-                return Err(AudioError::Device(
+                return Err(Box::new(AudioError::Device(
                     "cannot open capture while the audio session is suspended".into(),
-                ));
+                )));
             }
             #[cfg(target_os = "ios")]
             let processing = super::ios::processing::Lease::open(options.processing, watch.sender(), &session)?;
@@ -218,8 +218,14 @@ pub(super) fn open(
         },
         |_, (): ()| {},
         |input, _| input.service(),
-        AudioError::Device,
-    )?;
+    )
+    .map_err(|error| match error {
+        crate::output::ThreadOwnerError::Initialize(inner) => match inner.downcast::<AudioError>() {
+            Ok(audio_error) => *audio_error,
+            Err(other) => AudioError::Device(other.to_string()),
+        },
+        other => AudioError::Device(other.to_string()),
+    })?;
     Ok(Opened { owner, reader, device })
 }
 

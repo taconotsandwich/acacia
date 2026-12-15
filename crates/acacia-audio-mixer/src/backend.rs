@@ -19,6 +19,12 @@ pub enum AudioBackendError {
     UnknownBackend(String),
 }
 
+impl From<AudioError> for AudioBackendError {
+    fn from(error: AudioError) -> Self {
+        Self::InvalidDevice(error)
+    }
+}
+
 impl fmt::Display for AudioBackendError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

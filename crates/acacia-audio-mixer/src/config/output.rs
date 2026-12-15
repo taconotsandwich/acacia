@@ -6,23 +6,26 @@ use acacia_app::SettingsError;
 
 use super::AudioConfig;
 
+/// Error returned by a caller-supplied output opener callback.
+pub type BoxedOutputError = Box<dyn std::error::Error + Send + Sync>;
+
 /// Failures collected while opening the requested output and any configured fallbacks.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum OutputSelectionError<E> {
-    Primary(E),
+#[derive(Debug)]
+pub enum OutputSelectionError {
+    Primary(BoxedOutputError),
     DefaultFailed {
-        primary: E,
-        default: E,
+        primary: BoxedOutputError,
+        default: BoxedOutputError,
     },
     FallbackFailed {
-        primary: E,
-        default: Option<E>,
+        primary: BoxedOutputError,
+        default: Option<BoxedOutputError>,
         backend: AudioBackend,
-        fallback: E,
+        fallback: BoxedOutputError,
     },
 }
 
-impl<E: fmt::Display> fmt::Display for OutputSelectionError<E> {
+impl fmt::Display for OutputSelectionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Primary(primary) => write!(f, "{primary}"),
@@ -45,11 +48,11 @@ impl<E: fmt::Display> fmt::Display for OutputSelectionError<E> {
     }
 }
 
-impl<E: std::error::Error + 'static> std::error::Error for OutputSelectionError<E> {
+impl std::error::Error for OutputSelectionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Primary(primary) | Self::DefaultFailed { primary, .. } | Self::FallbackFailed { primary, .. } => {
-                Some(primary)
+                Some(primary.as_ref())
             }
         }
     }
@@ -70,20 +73,20 @@ impl AudioConfig {
 #[path = "../tests/config/output.rs"]
 mod tests;
 
-pub type SelectedOutput<T, C, E> = (T, C, Option<OutputSelectionError<E>>);
+pub type SelectedOutput<T, C> = (T, C, Option<OutputSelectionError>);
 
 pub trait AudioConfigOutputInternal: Sized {
-    fn select_output<T, E>(
+    fn select_output<T>(
         &self,
-        open: impl FnMut(&Self) -> Result<T, E>,
-    ) -> Result<SelectedOutput<T, Self, E>, OutputSelectionError<E>>;
+        open: impl FnMut(&Self) -> Result<T, Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Result<SelectedOutput<T, Self>, OutputSelectionError>;
 }
 
 impl AudioConfigOutputInternal for AudioConfig {
-    fn select_output<T, E>(
+    fn select_output<T>(
         &self,
-        mut open: impl FnMut(&Self) -> Result<T, E>,
-    ) -> Result<SelectedOutput<T, Self, E>, OutputSelectionError<E>> {
+        mut open: impl FnMut(&Self) -> Result<T, Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Result<SelectedOutput<T, Self>, OutputSelectionError> {
         let primary = match open(self) {
             Ok(output) => return Ok((output, self.clone(), None)),
             Err(error) => error,

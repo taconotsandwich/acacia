@@ -189,8 +189,14 @@ impl OutputLifetime {
                 output.apply_session();
                 None
             },
-            OutputError::OwnerInit,
-        )?;
+        )
+        .map_err(|error| match error {
+            ThreadOwnerError::Initialize(inner) => match inner.downcast::<OutputError>() {
+                Ok(output_error) => *output_error,
+                Err(other) => OutputError::Owner(ThreadOwnerError::Initialize(other)),
+            },
+            other => OutputError::Owner(other),
+        })?;
         Ok((
             Self {
                 _owner: owner,
@@ -266,10 +272,10 @@ impl OutputLifetime {
 
 fn recover(
     config: &AudioConfig,
-    open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, OutputError>,
+    mut open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, OutputError>,
 ) -> Result<RecoveredOutput, OutputError> {
     config
-        .select_output(open)
+        .select_output(|requested| open(requested).map_err(Into::into))
         .map(|(format, selected, _)| RecoveredOutput {
             format,
             device: selected.output_device,

@@ -202,9 +202,7 @@ impl WebOutput {
                     .as_ref()
                     .is_some_and(super::RenderWorker::has_failed)
                 {
-                    return Err(OutputError::Platform(
-                        "browser audio renderer stopped; restart the audio runtime".into(),
-                    ));
+                    return Err(OutputError::BrowserRendererStopped);
                 }
                 if !self.output.enter_manual()? {
                     return Ok(None);

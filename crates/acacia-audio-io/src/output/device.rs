@@ -167,11 +167,11 @@ impl DeviceConsumer {
         self.manual_suspended.store(false, Ordering::Release);
     }
 
-    pub(super) fn finish_suspend(&self) -> Result<bool, String> {
+    pub(super) fn finish_suspend(&self) -> Result<bool, OutputError> {
         match self.consumer.try_lock() {
             Ok(_) => Ok(true),
             Err(TryLockError::WouldBlock) => Ok(false),
-            Err(TryLockError::Poisoned(_)) => Err("audio output consumer failed".into()),
+            Err(TryLockError::Poisoned(_)) => Err(OutputError::ConsumerPoisoned),
         }
     }
 
@@ -289,11 +289,7 @@ impl DeviceStream {
             return Err(OutputError::SessionChangedDuringOpen);
         }
         #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-        self.stream
-            .as_ref()
-            .ok_or(OutputError::StreamRetired)?
-            .play()
-            .map_err(OutputError::StartStream)?;
+        self.stream.as_ref().ok_or(OutputError::StreamRetired)?.play()?;
         if self.failure.failed.load(Ordering::Acquire) {
             return Err(OutputError::StreamFailedDuringStartup);
         }
@@ -313,9 +309,7 @@ impl DeviceStream {
 impl AudioOutputStream {
     pub(super) fn reopen_web(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
         if self.renderer.as_ref().is_some_and(RenderWorker::has_failed) {
-            return Err(OutputError::Platform(
-                "browser audio renderer stopped; restart the audio runtime".into(),
-            ));
+            return Err(OutputError::BrowserRendererStopped);
         }
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
         let stream = build_stream(
@@ -327,8 +321,7 @@ impl AudioOutputStream {
             },
             spec.selected.sample_format(),
             self.consumer.clone(),
-        )
-        .map_err(|error| OutputError::Platform(format!("failed to reopen browser output: {error}")))?;
+        )?;
         stream.start(&self.consumer)?;
         if self.renderer.is_none() {
             self.renderer = Some(RenderWorker::start(self.access.clone())?);
@@ -383,7 +376,6 @@ impl AudioOutputStream {
             .as_ref()
             .ok_or(OutputError::RenderWorkerUnavailable)?
             .prepare_callback(self.consumer.clone(), stream.source_frames)
-            .map_err(OutputError::Platform)
             .and_then(|()| stream.start(&self.consumer));
         if let Err(error) = prepared {
             let _consumer = self.consumer.consumer.lock().unwrap_or_else(PoisonError::into_inner);

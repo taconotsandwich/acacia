@@ -80,15 +80,16 @@ fn prepare_process_runtime(
     let diagnostics = AudioDiagnostics::default();
     let mut effective_config = config.clone();
     let mut output_error = None;
-    let opened =
-        match config.select_output(|selected| open_process_output(selected, &diagnostics, &runtime_control, None)) {
-            Ok((output, selected, error)) => {
-                effective_config = selected;
-                output_error = error.map(|error| error.to_string());
-                Ok(output)
-            }
-            Err(error) => Err(error.to_string()),
-        };
+    let opened = match config.select_output(|selected| {
+        open_process_output(selected, &diagnostics, &runtime_control, None).map_err(Into::into)
+    }) {
+        Ok((output, selected, error)) => {
+            effective_config = selected;
+            output_error = error.map(|error| error.to_string());
+            Ok(output)
+        }
+        Err(error) => Err(error.to_string()),
+    };
     match opened {
         Ok((stream, resources)) => {
             #[cfg(target_arch = "wasm32")]
@@ -157,20 +158,17 @@ fn open_process_output(
     diagnostics: &AudioDiagnostics,
     runtime_control: &AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
-) -> Result<(OutputLifetime, acacia_audio_io::output::OutputResources), String> {
+) -> Result<(OutputLifetime, acacia_audio_io::output::OutputResources), acacia_audio_io::output::OutputError> {
     let (stream, resources) =
-        acacia_audio_io::output::open_output(config, diagnostics.clone(), runtime_control.clone(), clock)
-            .map_err(|error| error.to_string())?;
+        acacia_audio_io::output::open_output(config, diagnostics.clone(), runtime_control.clone(), clock)?;
     #[cfg(not(target_arch = "wasm32"))]
-    runtime_control
-        .stream_driver(
-            config.max_stream_voices as usize,
-            diagnostics.clone(),
-            resources.reclaims.clone(),
-            Arc::clone(&resources.clock),
-            runtime_control.render_resources().expect("opened renderer").limits,
-        )
-        .map_err(|error| error.to_string())?;
+    runtime_control.stream_driver(
+        config.max_stream_voices as usize,
+        diagnostics.clone(),
+        resources.reclaims.clone(),
+        Arc::clone(&resources.clock),
+        runtime_control.render_resources().expect("opened renderer").limits,
+    )?;
     Ok((stream, resources))
 }
 
@@ -220,7 +218,8 @@ pub(super) fn reopen_output(
         .store(true, std::sync::atomic::Ordering::Release);
     let generation = runtime_control.begin_generation();
     let diagnostics = AudioDiagnostics::default();
-    let (stream, resources) = open_process_output(config, &diagnostics, &runtime_control, Some(clock))?;
+    let (stream, resources) =
+        open_process_output(config, &diagnostics, &runtime_control, Some(clock)).map_err(|error| error.to_string())?;
     let mut effective_config = config.clone();
     effective_config.sample_rate = resources.clock.sample_rate();
     if let Some(format) = &resources.format {

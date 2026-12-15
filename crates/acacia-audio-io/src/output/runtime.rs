@@ -36,7 +36,7 @@ pub(super) fn prepare(
     }
     config
         .validate()
-        .map_err(|error| OutputError::InvalidConfig(error.to_string()))?;
+        .map_err(|error| OutputError::InvalidConfig(Box::new(error)))?;
     let channels = config.resolved_mix_layout(device_channels).channels();
     let (commands, receiver) = runtime_channel(config.command_queue_capacity);
     let (reclaim, reclaims) = reclaim_channel(config.virtual_voices as usize, &control.memory)?;

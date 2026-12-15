@@ -21,8 +21,8 @@ pub enum OutputError {
     },
     NoCurrentFormatConfig,
     Stream(cpal::Error),
-    StartStream(String),
-    InvalidConfig(String),
+    StartStream(cpal::Error),
+    InvalidConfig(Box<dyn std::error::Error + Send + Sync>),
     CurrentFormatReadFailed {
         primary: cpal::Error,
         fallback: Box<OutputError>,
@@ -38,12 +38,13 @@ pub enum OutputError {
     StreamFailedDuringStartup,
     StreamFailedDuringActivation,
     RendererPoisoned,
+    ConsumerPoisoned,
     RenderWorkerUnavailable,
     SessionSuspended {
         operation: &'static str,
     },
     #[cfg(not(target_arch = "wasm32"))]
-    OwnerInit(String),
+    Owner(super::ThreadOwnerError),
     #[cfg(not(target_arch = "wasm32"))]
     OwnerStopped {
         operation: &'static str,
@@ -58,9 +59,11 @@ pub enum OutputError {
         restore: Box<OutputError>,
     },
     #[cfg(not(target_arch = "wasm32"))]
-    RecoveryFailed(Box<OutputSelectionError<OutputError>>),
+    RecoveryFailed(Box<OutputSelectionError>),
     #[cfg(target_arch = "wasm32")]
     BrowserMainThreadRequired,
+    #[cfg(target_arch = "wasm32")]
+    BrowserRendererStopped,
     #[cfg(target_arch = "wasm32")]
     OwnerThreadRequired {
         operation: &'static str,
@@ -68,6 +71,13 @@ pub enum OutputError {
     #[cfg(target_arch = "wasm32")]
     RealtimeModeRequired,
     Platform(String),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl From<super::ThreadOwnerError> for OutputError {
+    fn from(error: super::ThreadOwnerError) -> Self {
+        Self::Owner(error)
+    }
 }
 
 impl From<AudioBackendError> for OutputError {
@@ -117,7 +127,7 @@ impl fmt::Display for OutputError {
             }
             Self::Stream(error) => write!(f, "{error}"),
             Self::StartStream(error) => write!(f, "failed to start audio stream: {error}"),
-            Self::InvalidConfig(message) => write!(f, "{message}"),
+            Self::InvalidConfig(error) => write!(f, "{error}"),
             Self::CurrentFormatReadFailed { primary, fallback } => {
                 write!(f, "{primary}; reading the device's current format failed: {fallback}")
             }
@@ -133,12 +143,13 @@ impl fmt::Display for OutputError {
             Self::StreamFailedDuringStartup => write!(f, "audio stream failed during startup"),
             Self::StreamFailedDuringActivation => write!(f, "audio stream failed during activation"),
             Self::RendererPoisoned => write!(f, "audio renderer failed"),
+            Self::ConsumerPoisoned => write!(f, "audio output consumer failed"),
             Self::RenderWorkerUnavailable => write!(f, "audio render worker is unavailable"),
             Self::SessionSuspended { operation } => {
                 write!(f, "cannot {operation} while the audio session is suspended")
             }
             #[cfg(not(target_arch = "wasm32"))]
-            Self::OwnerInit(message) => write!(f, "{message}"),
+            Self::Owner(error) => write!(f, "{error}"),
             #[cfg(not(target_arch = "wasm32"))]
             Self::OwnerStopped { operation } => write!(f, "{operation}"),
             #[cfg(not(target_arch = "wasm32"))]
@@ -156,6 +167,10 @@ impl fmt::Display for OutputError {
             #[cfg(target_arch = "wasm32")]
             Self::BrowserMainThreadRequired => {
                 write!(f, "audio output must be opened on the browser main thread")
+            }
+            #[cfg(target_arch = "wasm32")]
+            Self::BrowserRendererStopped => {
+                write!(f, "browser audio renderer stopped; restart the audio runtime")
             }
             #[cfg(target_arch = "wasm32")]
             Self::OwnerThreadRequired { operation } => {
@@ -176,12 +191,15 @@ impl std::error::Error for OutputError {
             Self::Backend(error) => Some(error),
             #[cfg(not(target_arch = "wasm32"))]
             Self::DeviceLookup(error) => Some(error),
-            Self::DefaultConfig(error) | Self::Stream(error) => Some(error),
+            Self::DefaultConfig(error) | Self::Stream(error) | Self::StartStream(error) => Some(error),
+            Self::InvalidConfig(error) => Some(error.as_ref()),
             Self::CurrentFormatReadFailed { primary, .. } | Self::CurrentFormatOpenFailed { primary, .. } => {
                 Some(primary)
             }
             Self::BuildReplacementFailed(error) => Some(error.as_ref()),
             Self::Audio(error) => Some(error),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Owner(error) => Some(error),
             #[cfg(not(target_arch = "wasm32"))]
             Self::SwitchAndRestoreFailed { primary, .. } => Some(primary.as_ref()),
             #[cfg(not(target_arch = "wasm32"))]
@@ -202,6 +220,12 @@ pub enum OutputProbeError {
     },
     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     WebActivationRequired,
+}
+
+impl From<OutputError> for OutputProbeError {
+    fn from(error: OutputError) -> Self {
+        Self::Open(error)
+    }
 }
 
 impl fmt::Display for OutputProbeError {

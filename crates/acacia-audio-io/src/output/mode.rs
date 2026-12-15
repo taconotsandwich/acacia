@@ -59,11 +59,11 @@ impl OutputAccess {
         }
     }
 
-    fn try_producer(&self) -> Result<Option<MutexGuard<'_, prepared::RenderProducer>>, String> {
+    fn try_producer(&self) -> Result<Option<MutexGuard<'_, prepared::RenderProducer>>, OutputError> {
         match self.producer.try_lock() {
             Ok(producer) => Ok(Some(producer)),
             Err(TryLockError::WouldBlock) => Ok(None),
-            Err(TryLockError::Poisoned(_)) => Err("audio renderer failed".into()),
+            Err(TryLockError::Poisoned(_)) => Err(OutputError::RendererPoisoned),
         }
     }
 
@@ -94,7 +94,7 @@ impl OutputAccess {
 
     /// Stop new production before waiting for any in-flight render or callback.
     /// A busy browser worker is retried on a later frame, never waited on here.
-    pub(super) fn enter_manual(&self) -> Result<bool, String> {
+    pub(super) fn enter_manual(&self) -> Result<bool, OutputError> {
         self.manual_requested.store(true, Ordering::Release);
         self.consumer.begin_suspend();
         let Some(_producer) = self.try_producer()? else {
@@ -138,7 +138,7 @@ impl OutputAccess {
         }
         let mut producer = self
             .try_producer()
-            .map_err(acacia_audio_core::AudioError::Device)?
+            .map_err(|error| acacia_audio_core::AudioError::Device(error.to_string()))?
             .ok_or_else(|| acacia_audio_core::AudioError::Device("audio renderer is busy".into()))?;
         if !self.clock.manual_output() {
             return Err(acacia_audio_core::AudioError::Device(
@@ -157,7 +157,7 @@ pub struct OutputModeChange {
 
 impl AudioOutputStream {
     pub(super) fn enter_manual(&mut self) -> Result<bool, OutputError> {
-        if !self.access.enter_manual().map_err(OutputError::Platform)? {
+        if !self.access.enter_manual()? {
             return Ok(false);
         }
         if let Some(stream) = self._stream.take() {

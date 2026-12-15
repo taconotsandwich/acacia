@@ -12,6 +12,12 @@ pub enum PhaseLoadError {
     FrameworkUnavailable(Arc<DylibError>),
 }
 
+impl From<DylibError> for PhaseLoadError {
+    fn from(error: DylibError) -> Self {
+        Self::FrameworkUnavailable(Arc::new(error))
+    }
+}
+
 impl fmt::Display for PhaseLoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

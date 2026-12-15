@@ -28,7 +28,6 @@ fn scheduled_service_runs_on_its_owner_and_shutdown_cancels_the_deadline() {
             }
             None
         },
-        std::convert::identity::<String>,
     )
     .unwrap();
     drop(requests);
@@ -62,7 +61,6 @@ fn event_service_keeps_handling_notifications_after_its_request_sender_is_droppe
             }
             None
         },
-        std::convert::identity::<String>,
     )
     .unwrap();
     drop(requests);
@@ -104,9 +102,12 @@ fn failed_initialization_returns_its_error_and_releases_partial_resources() {
             dropped,
             _not_send: Rc::new(()),
         };
-        Err("device unavailable".into())
+        Err(crate::output::OutputError::Platform("device unavailable".into()))
     });
-    assert!(matches!(result, Err(error) if error == "device unavailable"));
+    assert!(matches!(
+        result,
+        Err(ThreadOwnerError::Initialize(ref error)) if error.to_string() == "device unavailable"
+    ));
     assert!(observed.load(Ordering::Acquire));
 }
 
@@ -115,23 +116,26 @@ fn failed_startup_preserves_structured_memory_budget_errors() {
     let result = ThreadOwner::spawn_event_service(
         "test-budget-admission",
         || {
-            Err::<((), (), crossbeam_channel::Receiver<()>), _>(acacia_audio_core::AudioError::MemoryBudget {
+            Err::<((), (), crossbeam_channel::Receiver<()>), _>(Box::new(acacia_audio_core::AudioError::MemoryBudget {
                 category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
                 requested: 4096,
                 available: 1024,
-            })
+            }))
         },
         |_: &mut (), (): ()| {},
         |_, _: Option<()>| None,
-        acacia_audio_core::AudioError::Device,
     );
     assert!(matches!(
         result,
-        Err(acacia_audio_core::AudioError::MemoryBudget {
-            category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
-            requested: 4096,
-            available: 1024,
-        })
+        Err(ThreadOwnerError::Initialize(ref error))
+            if matches!(
+                error.downcast_ref::<acacia_audio_core::AudioError>(),
+                Some(acacia_audio_core::AudioError::MemoryBudget {
+                    category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
+                    requested: 4096,
+                    available: 1024,
+                })
+            )
     ));
 }
 

@@ -24,14 +24,12 @@ pub(super) fn open(
     let (owner, format, _requests) = ThreadOwner::spawn_event_service(
         "audio-secondary-output",
         move || {
-            let host =
-                acacia_audio_mixer::backend::host_for(backend, device.as_deref()).map_err(|error| error.to_string())?;
+            let host = acacia_audio_mixer::backend::host_for(backend, device.as_deref())?;
             let device = acacia_audio_io::devices::find_native_device(
                 &host,
                 acacia_audio_io::AudioDeviceKind::Output,
                 device.as_deref(),
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
             let default = device
                 .default_output_config()
                 .map_err(|error| format!("failed to get default output config: {error}"))?;
@@ -44,15 +42,12 @@ pub(super) fn open(
             let selected =
                 acacia_audio_io::device_config::config_at_rate(sample_rate, channels, default, &supported)
                     .ok_or_else(|| format!("device has no PCM configuration at the {sample_rate} Hz mix rate"))?;
-            renderer
-                .convert_to(&layout, selected.channels(), &memory)
-                .map_err(|error| error.to_string())?;
+            renderer.convert_to(&layout, selected.channels(), &memory)?;
             let mut pcm = acacia_audio_io::device_pcm::DevicePcm::new(
                 selected.channels(),
                 selected.sample_format(),
                 Some(&memory),
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
             let stream = device
                 .build_output_stream_raw(
                     selected.config(),
@@ -69,8 +64,7 @@ pub(super) fn open(
                 .map_err(|error| format!("failed to play output stream: {error}"))?;
             let format = AudioOutputFormat {
                 buffering: Default::default(),
-                backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())
-                    .map_err(|error| error.to_string())?,
+                backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())?,
                 device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
                 device_name: device
                     .description()
@@ -82,8 +76,8 @@ pub(super) fn open(
         },
         |_: &mut cpal::Stream, (): ()| {},
         |_, _: Option<()>| None,
-        std::convert::identity::<String>,
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
     Ok((owner, format))
 }
 /// The same split the main stream makes: an xrun or a route change does not

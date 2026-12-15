@@ -12,17 +12,23 @@ pub(super) enum PlatformStream {
 
 impl PlatformStream {
     #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-    pub(super) fn play(&self) -> Result<(), String> {
+    pub(super) fn play(&self) -> Result<(), super::super::OutputError> {
         match self {
-            Self::Native(stream) => stream.play().map_err(|error| error.to_string()),
+            #[cfg(not(target_os = "ios"))]
+            Self::Native(stream) => stream.play().map_err(super::super::OutputError::StartStream),
+            #[cfg(target_os = "ios")]
+            Self::Native(stream) => stream.play().map_err(super::super::OutputError::Audio),
             #[cfg(any(target_os = "macos", target_os = "ios"))]
-            Self::Phase(stream) => stream.play(),
+            Self::Phase(stream) => stream.play().map_err(super::super::OutputError::Platform),
         }
     }
 
-    pub(super) fn pause(&self) -> Result<(), String> {
+    pub(super) fn pause(&self) -> Result<(), super::super::OutputError> {
         match self {
-            Self::Native(stream) => stream.pause().map_err(|error| error.to_string()),
+            #[cfg(not(target_os = "ios"))]
+            Self::Native(stream) => stream.pause().map_err(super::super::OutputError::Stream),
+            #[cfg(target_os = "ios")]
+            Self::Native(stream) => stream.pause().map_err(super::super::OutputError::Audio),
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             Self::Phase(stream) => {
                 stream.pause();
