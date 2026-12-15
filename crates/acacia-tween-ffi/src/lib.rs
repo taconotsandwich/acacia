@@ -79,7 +79,7 @@ pub use capacity::{
     TweenCapacityFfi, TweenStatisticsFfi, acacia_tween_get_statistics, acacia_tween_init_capacity,
     acacia_tween_lease_observe,
 };
-pub use control::{acacia_tween_active_count, acacia_tween_kill_all_for_entity};
+pub use control::{acacia_tween_active_count, acacia_tween_kill_all};
 pub use diagnostics::{
     TweenAdvanceDiagnosticFfi, acacia_tween_copy_scheduled_diagnostics, acacia_tween_copy_snapshots,
 };
@@ -114,7 +114,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_clip_play, acacia_tween_start, acacia_tween_lease_release, acacia_tween_lease_snapshot, acacia_tween_lease_wait,
         acacia_tween_lease_control, acacia_tween_playback_snapshot, acacia_tween_playback_control,
         acacia_tween_playback_observe, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_advance_clock,
-        acacia_tween_dispatch, acacia_tween_active_count, acacia_tween_kill_all_for_entity,
+        acacia_tween_dispatch, acacia_tween_active_count, acacia_tween_kill_all,
         acacia_tween_init, acacia_tween_reset,
         #[cfg(feature = "test-fixtures")]
         acacia_test_tween_native_output_failure,

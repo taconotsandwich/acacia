@@ -70,7 +70,7 @@ fn world(
                 .add_event_listener(UiCommandListener {
                     command: UiCommandId::new(index as u64 + 1),
                     element: state.identify(nodes[node]),
-                    listener: UiListenerId::ZERO,
+                    listener: UiListenerId::default(),
                     event: UiEventId::Click,
                     phase: UiEventPhase::End,
                     host: UiListenerHostKind::Rust,
@@ -182,7 +182,7 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(100),
             element: outer,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Rust,
@@ -193,8 +193,8 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
             },
         })
         .unwrap();
-    assert_eq!(reused.get() as u32, ids[0].get() as u32);
-    assert_eq!((reused.get() >> 32) as u32, ((ids[0].get() >> 32) as u32) + 1);
+    assert_eq!(reused.value() as u32, ids[0].value() as u32);
+    assert_eq!((reused.value() >> 32) as u32, ((ids[0].value() >> 32) as u32) + 1);
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(1),
             element: a,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Rust,
@@ -248,7 +248,7 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
             },
         })
         .unwrap();
-    assert!(!first.is_zero());
+    assert_ne!(first.value(), 0);
     assert!(store.owns_listener(canvas, a, UiListenerHostKind::Rust, first));
     assert!(!store.owns_listener(canvas, b, UiListenerHostKind::Rust, first));
     assert!(!store.owns_listener(canvas, a, UiListenerHostKind::Managed, first));
@@ -301,7 +301,7 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(6),
             element: a,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Managed,
@@ -313,8 +313,8 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
         })
         .unwrap();
     assert_ne!(first, second);
-    assert_eq!(second.get() as u32, first.get() as u32);
-    assert_eq!((second.get() >> 32) as u32, ((first.get() >> 32) as u32) + 1);
+    assert_eq!(second.value() as u32, first.value() as u32);
+    assert_eq!((second.value() >> 32) as u32, ((first.value() >> 32) as u32) + 1);
 }
 
 #[test]
@@ -344,7 +344,7 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(1),
             element: a,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Rust,
@@ -370,7 +370,7 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(2),
             element: b,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Rust,
@@ -381,8 +381,8 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
             },
         })
         .unwrap();
-    assert_eq!(id_b.get() as u32, id_a.get() as u32);
-    assert_eq!((id_b.get() >> 32) as u32, ((id_a.get() >> 32) as u32) + 1);
+    assert_eq!(id_b.value() as u32, id_a.value() as u32);
+    assert_eq!((id_b.value() >> 32) as u32, ((id_a.value() >> 32) as u32) + 1);
 
     // Unmounting via ui_canvas_sync_system retires slots and notifies UiListenerHosts.
     let removed = Arc::new(Mutex::new(Vec::new()));
@@ -406,7 +406,7 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(3),
             element: c,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Managed,
@@ -417,8 +417,8 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
             },
         })
         .unwrap();
-    assert_eq!(id_c.get() as u32, id_b.get() as u32);
-    assert_eq!((id_c.get() >> 32) as u32, ((id_b.get() >> 32) as u32) + 1);
+    assert_eq!(id_c.value() as u32, id_b.value() as u32);
+    assert_eq!((id_c.value() >> 32) as u32, ((id_b.value() >> 32) as u32) + 1);
 }
 
 #[test]
@@ -452,7 +452,7 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(1),
             element: target,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Rust,
@@ -469,7 +469,7 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(2),
             element: target,
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Managed,

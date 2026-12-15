@@ -317,8 +317,8 @@ impl acacia_script_rs::Update for PresentationDriver {
                     .ui_presentation(canvas_a)
                     .add_event_listener(title_a, UiEventId::Click, UiEventPhase::End, opts, replacement)
                     .expect("replacement listener registers");
-                assert_eq!(id_reused.get() as u32, id_a.get() as u32);
-                assert_eq!((id_reused.get() >> 32) as u32, ((id_a.get() >> 32) as u32) + 1);
+                assert_eq!(id_reused.value() as u32, id_a.value() as u32);
+                assert_eq!((id_reused.value() >> 32) as u32, ((id_a.value() >> 32) as u32) + 1);
                 assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_reused));
                 self.stage = 2;
             }

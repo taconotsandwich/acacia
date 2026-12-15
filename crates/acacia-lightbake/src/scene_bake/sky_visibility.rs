@@ -1,9 +1,10 @@
 use std::f32::consts::PI;
 
+use acacia_core::Ray;
 use glam::Vec3;
 
 use crate::integrator::fibonacci_direction;
-use crate::{BakeCancelled, BakeControl, Ray, ShL1, TraceBackend};
+use crate::{BakeCancelled, BakeControl, ShL1, TraceBackend, TraceRay};
 
 /// Project visibility onto the same folded L1 basis as baked irradiance.
 /// No radiance, light source or material enters this geometry-only bake.
@@ -25,11 +26,11 @@ pub(super) fn bake<B: TraceBackend + ?Sized>(
         .map(|(index, &origin)| {
             control.checkpoint()?;
             rays.clear();
-            rays.extend(directions.iter().map(|&direction| Ray {
-                origin,
-                direction,
-                t_max: f32::INFINITY,
-            }));
+            rays.extend(
+                directions
+                    .iter()
+                    .map(|&direction| TraceRay::new(Ray::new(origin, direction), f32::INFINITY)),
+            );
             backend.occluded(&rays, &mut occluded);
             if occluded.iter().all(|&blocked| !blocked) {
                 control.report(index + 1, positions.len());

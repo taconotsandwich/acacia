@@ -14,6 +14,8 @@ use super::*;
 
 /// The handle the sink treats as carrying no load error.
 const MESSAGELESS_HANDLE: u64 = 41;
+/// The asset id the sink seam returns for any handle query.
+const SINK_ASSET_ID: AssetId = AssetId::from_bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
 
 /// One call, as the far side saw it. Deliberately not an `AssetOpError` or a
 /// `AssetState`: those are the types that cannot cross, which is why the seam
@@ -22,6 +24,7 @@ const MESSAGELESS_HANDLE: u64 = 41;
 enum Asked {
     LoadKey(String),
     LoadId(AssetId),
+    AssetId(u64),
     State(u64),
     Progress(u64),
     ErrorMessage(u64),
@@ -67,6 +70,10 @@ fn sink_seam() -> AssetSeam {
         load_id: |_, id| {
             record(Asked::LoadId(id));
             Ok(9)
+        },
+        asset_id: |handle| {
+            record(Asked::AssetId(handle));
+            Ok(SINK_ASSET_ID)
         },
         state: |handle| {
             record(Asked::State(handle));
@@ -140,6 +147,7 @@ fn an_unavailable_seam_fails_every_entry() {
 
     assert_eq!(seam.load_key(&world, "note"), Err(AssetError::Unavailable));
     assert_eq!(seam.load_id(&world, id), Err(AssetError::Unavailable));
+    assert_eq!(seam.asset_id(1), Err(AssetError::Unavailable));
     assert_eq!(seam.state(1), Err(AssetError::Unavailable));
     assert_eq!(seam.progress(1), Err(AssetError::Unavailable));
     assert_eq!(seam.error_message(1, &mut text), Err(AssetError::Unavailable));
@@ -173,6 +181,7 @@ fn every_entry_reaches_the_installed_seam() {
 
     assert_eq!(seam.load_key(&world, "note"), Ok(7));
     assert_eq!(seam.load_id(&world, id), Ok(9));
+    assert_eq!(seam.asset_id(10), Ok(SINK_ASSET_ID));
     assert_eq!(seam.state(11), Ok(AssetState::Loading));
     assert_eq!(seam.progress(12), Ok(0.25));
     assert_eq!(seam.error_message(13, &mut text), Ok(true));
@@ -189,14 +198,16 @@ fn every_entry_reaches_the_installed_seam() {
     assert_eq!(text, "assets/note.txt");
     assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Ok(()));
     assert_eq!(bytes, b"type = \"Weapon\"");
-    let handle = AssetHandle::<acacia_loader::Text>::adopt(18, seam);
-    assert_eq!(handle.with_loaded(|value| value.text.len()), Ok(16));
+    let handle = AssetHandle::<acacia_loader::Text>::adopt(18, SINK_ASSET_ID, seam);
+    assert_eq!(handle.asset_ref(), acacia_core::AssetRef::new(SINK_ASSET_ID));
+    assert_eq!(handle.asset(|value| value.text.len()), Ok(16));
 
     assert_eq!(
         drain_asked(),
         vec![
             Asked::LoadKey("note".to_string()),
             Asked::LoadId(id),
+            Asked::AssetId(10),
             Asked::State(11),
             Asked::Progress(12),
             Asked::ErrorMessage(13),
@@ -247,23 +258,25 @@ mod local_seam {
 
     #[test]
     fn borrowed_payload_stays_alive_during_reload_and_checks_the_requested_type() {
-        let loader = Handle::<Text>::new(AssetId::new());
+        let id = AssetId::new();
+        let loader = Handle::<Text>::new(id);
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
-        let script = AssetHandle::<Text>::adopt(raw, AssetSeam::local());
-        assert_eq!(script.with_loaded(|_| ()), Err(AssetError::NotLoaded));
+        let script = AssetHandle::<Text>::adopt(raw, id, AssetSeam::local());
+        assert_eq!(script.asset_ref(), acacia_core::AssetRef::new(id));
+        assert_eq!(script.asset(|_| ()), Err(AssetError::NotLoaded));
         assert!(loader.set_loading());
         assert!(loader.set_loaded(Text { text: "before".into() }));
         script
-            .with_loaded(|old| {
+            .asset(|old| {
                 assert!(loader.reload_with(Text { text: "after".into() }));
                 assert_eq!(old.text, "before");
-                assert_eq!(script.with_loaded(|new| new.text.len()), Ok(5));
+                assert_eq!(script.asset(|new| new.text.len()), Ok(5));
             })
             .unwrap();
         AssetSeam::local().add_ref(raw).unwrap();
-        let wrong = AssetHandle::<acacia_loader::Bytes>::adopt(raw, AssetSeam::local());
+        let wrong = AssetHandle::<acacia_loader::Bytes>::adopt(raw, id, AssetSeam::local());
         assert_eq!(
-            wrong.with_loaded(|_| panic!("wrong payload type")),
+            wrong.asset(|_| panic!("wrong payload type")),
             Err::<(), _>(AssetError::WrongType)
         );
         drop(wrong);
@@ -294,6 +307,7 @@ mod local_seam {
         assert_eq!(seam.path(&world, id, &mut text), Err(AssetError::NoAssetServer));
         assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Err(AssetError::NoAssetServer));
 
+        assert_eq!(seam.asset_id(unknown), Err(AssetError::InvalidHandle));
         assert_eq!(seam.state(unknown), Err(AssetError::InvalidHandle));
         assert_eq!(seam.add_ref(unknown), Err(AssetError::InvalidHandle));
         assert_eq!(seam.release(unknown), Err(AssetError::InvalidHandle));
@@ -347,5 +361,47 @@ mod local_seam {
         assert_eq!(seam.state(handle), Ok(AssetState::Failed));
         assert_eq!(seam.error_message(handle, &mut text), Ok(true));
         assert_eq!(text, "asset not found: note.txt");
+    }
+
+    #[test]
+    fn is_done_and_has_failed_track_all_asset_states() {
+        let id = AssetId::new();
+        let loader = Handle::<Text>::new(id);
+        let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
+        let handle = AssetHandle::<Text>::adopt(raw, id, AssetSeam::local());
+
+        assert_eq!(handle.state(), AssetState::NotLoaded);
+        assert!(!handle.is_loaded());
+        assert!(!handle.is_done());
+        assert!(!handle.has_failed());
+
+        assert!(loader.set_loading());
+        assert_eq!(handle.state(), AssetState::Loading);
+        assert!(!handle.is_loaded());
+        assert!(!handle.is_done());
+        assert!(!handle.has_failed());
+
+        assert!(loader.set_loaded(Text { text: "ok".into() }));
+        assert_eq!(handle.state(), AssetState::Loaded);
+        assert!(handle.is_loaded());
+        assert!(handle.is_done());
+        assert!(!handle.has_failed());
+
+        let fail_id = AssetId::new();
+        let fail_loader = Handle::<Text>::new(fail_id);
+        let fail_raw = alloc_asset_handle(UntypedHandle::from_typed(&fail_loader));
+        let fail_handle = AssetHandle::<Text>::adopt(fail_raw, fail_id, AssetSeam::local());
+        assert!(fail_loader.set_loading());
+        assert!(fail_loader.set_failed(Arc::new(LoaderError::NotFound("gone.txt".into()))));
+        assert_eq!(fail_handle.state(), AssetState::Failed);
+        assert!(!fail_handle.is_loaded());
+        assert!(fail_handle.is_done());
+        assert!(fail_handle.has_failed());
+
+        let missing = AssetHandle::<Text>::adopt(u64::MAX, AssetId::new(), AssetSeam::local());
+        assert_eq!(missing.state(), AssetState::Missing);
+        assert!(!missing.is_loaded());
+        assert!(missing.is_done());
+        assert!(missing.has_failed());
     }
 }

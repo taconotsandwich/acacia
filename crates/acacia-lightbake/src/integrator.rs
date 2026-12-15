@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glam::Vec3;
 
-use crate::backend::{Hit, Ray, TraceBackend};
+use acacia_core::Ray;
+
+use crate::backend::{Hit, TraceBackend, TraceRay};
 use crate::rng::{Pcg32, mix};
 use crate::sampling::cosine_hemisphere;
 use crate::scene::BakeScene;
@@ -163,11 +165,7 @@ fn bake_task<B: TraceBackend + ?Sized>(
                 radiance: Vec3::ZERO,
                 rng: Pcg32::new(key, sample as u64),
             });
-            rays.push(Ray {
-                origin: position,
-                direction,
-                t_max: f32::INFINITY,
-            });
+            rays.push(TraceRay::new(Ray::new(position, direction), f32::INFINITY));
         }
     }
     let mut active: Vec<usize> = (0..paths.len()).collect();
@@ -222,18 +220,18 @@ fn shade(
     scene: &BakeScene,
     path: &mut Path,
     index: usize,
-    ray: &Ray,
+    query: &TraceRay,
     hit: Option<&Hit>,
     rules: VertexRules,
     shadows: &mut Shadows,
-) -> Option<Ray> {
+) -> Option<TraceRay> {
     let Some(hit) = hit else {
         path.radiance += path.throughput * scene.environment;
         return None;
     };
     let triangle = &scene.triangles()[hit.triangle as usize];
     let material = scene.material(triangle.material);
-    let front = triangle.normal.dot(ray.direction) < 0.0;
+    let front = triangle.normal.dot(query.ray.direction) < 0.0;
     if !front && !material.two_sided {
         return None;
     }
@@ -243,16 +241,15 @@ fn shade(
     if !rules.reflects || throughput == Vec3::ZERO {
         return None;
     }
-    let point = ray.origin + ray.direction * hit.t;
+    let point = query.ray.get_point(hit.t);
     let offset = surface_offset(point);
     let origin = point + normal * offset;
     for light in &scene.lights {
         if let Some(sample) = light.sample(point, normal, path.rng.next_pair()) {
-            shadows.rays.push(Ray {
-                origin,
-                direction: sample.direction,
-                t_max: sample.distance - 2.0 * offset,
-            });
+            shadows.rays.push(TraceRay::new(
+                Ray::new(origin, sample.direction),
+                sample.distance - 2.0 * offset,
+            ));
             shadows.pending.push((index, throughput * sample.irradiance / PI));
         }
     }
@@ -265,18 +262,17 @@ fn shade(
         throughput /= survival;
     }
     path.throughput = throughput;
-    Some(Ray {
-        origin,
-        direction: cosine_hemisphere(normal, path.rng.next_pair()),
-        t_max: f32::INFINITY,
-    })
+    Some(TraceRay::new(
+        Ray::new(origin, cosine_hemisphere(normal, path.rng.next_pair())),
+        f32::INFINITY,
+    ))
 }
 
 /// One vertex's shadow rays and the radiance each adds to its path when
 /// nothing blocks it.
 #[derive(Default)]
 struct Shadows {
-    rays: Vec<Ray>,
+    rays: Vec<TraceRay>,
     pending: Vec<(usize, Vec3)>,
     occluded: Vec<bool>,
 }

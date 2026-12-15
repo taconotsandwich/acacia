@@ -64,9 +64,49 @@ crate::abi_id! {
     pub struct UiCommandId(u64);
 }
 
-crate::abi_id! {
-    /// Identity of one listener within its host.
-    pub struct UiListenerId(u64);
+/// Identity of one listener within its host, minted by the engine from a
+/// generational handle table.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct UiListenerId(u64);
+
+impl UiListenerId {
+    #[cfg(test)]
+    pub(crate) const ZERO: Self = Self(0);
+
+    #[cfg(test)]
+    pub(crate) const fn new(value: u64) -> Self {
+        Self(value)
+    }
+
+    /// Raw generational identifier value.
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn is_zero(self) -> bool {
+        self.0 == 0
+    }
+}
+
+impl crate::abi::AbiType for UiListenerId {
+    const ABI_NAME: &'static str = "UiListenerId";
+    const ABI_SIZE: u32 = <u64 as crate::abi::AbiType>::ABI_SIZE;
+    const ABI_ALIGN: u32 = <u64 as crate::abi::AbiType>::ABI_ALIGN;
+
+    fn abi_write(&self, out: &mut [u8]) {
+        crate::abi::AbiType::abi_write(&self.0, out);
+    }
+
+    fn abi_read(input: &[u8]) -> Result<Self, crate::abi::AbiError> {
+        Ok(Self(<u64 as crate::abi::AbiType>::abi_read(input)?))
+    }
+}
+
+impl crate::abi::AbiId for UiListenerId {
+    const ABI_REPR: &'static str = <u64 as crate::abi::AbiType>::ABI_NAME;
 }
 
 crate::abi_id! {

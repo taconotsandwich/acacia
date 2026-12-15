@@ -450,7 +450,7 @@ fn the_command_pass_can_register_and_remove_a_listener() {
     let UiCommandResultValueData::Listener(listener) = served(&world, added) else {
         panic!("AddEventListener must answer with the engine-minted UiListenerId");
     };
-    assert!(!listener.is_zero());
+    assert_ne!(listener.value(), 0);
     assert!(attached(&world));
 
     let removed = queue(&mut world, |commands| commands.remove_event_listener(go, UiListenerHostKind::Rust, listener));

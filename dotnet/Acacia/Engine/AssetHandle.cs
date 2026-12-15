@@ -9,6 +9,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
     private readonly Func<AssetState>? _state;
     private readonly Func<float>? _progress;
     private readonly Func<string?>? _error;
+    private readonly Func<byte[]>? _bytes;
+    private readonly Func<string>? _text;
     private bool _disposed;
 
     internal AssetHandle(
@@ -19,7 +21,9 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         Func<ulong, StatusCode>? release = null,
         Func<AssetState>? state = null,
         Func<float>? progress = null,
-        Func<string?>? error = null)
+        Func<string?>? error = null,
+        Func<byte[]>? bytes = null,
+        Func<string>? text = null)
     {
         AssetRef = asset;
         _handle = handle == 0 ? null : new AssetHandleState(handle, release);
@@ -28,6 +32,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         _state = state;
         _progress = progress;
         _error = error;
+        _bytes = bytes;
+        _text = text;
     }
 
     public AssetRef<T> AssetRef { get; }
@@ -85,6 +91,41 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
             if (_value == null)
                 throw new InvalidOperationException($"Asset '{AssetRef}' has no managed instance.");
             return _value;
+        }
+    }
+
+    public byte[] Bytes
+    {
+        get
+        {
+            EnsureNotDisposed();
+            if (_bytes is { } bytes)
+                return bytes();
+            if (_value is BytesAsset bytesAsset)
+                return bytesAsset.Bytes;
+            var handle = Handle;
+            if (handle == 0)
+                throw new InvalidOperationException($"Asset '{AssetRef}' has no binary payload.");
+            return ReadNativeBytes(handle);
+        }
+    }
+
+    public string Text
+    {
+        get
+        {
+            EnsureNotDisposed();
+            if (_text is { } text)
+                return text();
+            if (_value is TextAsset textAsset)
+                return textAsset.Text;
+            var handle = Handle;
+            if (handle == 0)
+                throw new InvalidOperationException($"Asset '{AssetRef}' has no text payload.");
+            return AssetServerAssetInterop.ReadUtf8(
+                handle,
+                NativeMethods.acacia_text_asset_text,
+                $"Asset '{AssetRef}' has no text payload.");
         }
     }
 
@@ -149,6 +190,22 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         }
 
         return RuntimeReferenceGuards.GetUtf8String(bytes);
+    }
+
+    private static unsafe byte[] ReadNativeBytes(ulong handle)
+    {
+        int len = AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_binary_asset_len(handle),
+            "BytesAsset is not loaded.");
+        byte[] bytes = new byte[len];
+        fixed (byte* ptr = bytes)
+        {
+            int required = NativeMethods.acacia_binary_asset_bytes(handle, (IntPtr)ptr, bytes.Length);
+            if (required != bytes.Length)
+                throw new InvalidOperationException("BytesAsset byte buffer contract was violated.");
+        }
+
+        return bytes;
     }
 
     private void EnsureNotDisposed()

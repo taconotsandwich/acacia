@@ -24,7 +24,7 @@ public sealed class UiScreenDescriptor
 /// <summary>
 /// Summary of the topmost screen currently active on a window's <see cref="UiScreenStack"/>.
 /// </summary>
-public readonly record struct UiScreenEntryRef(ulong Id, EntityRef Canvas);
+public readonly record struct UiScreenEntry(ulong Id, EntityRef Canvas);
 
 /// <summary>
 /// Per-window screen navigation stack built over the engine input context stack.
@@ -74,9 +74,9 @@ public static class UiScreenStack
     }
 
     /// <summary>
-    /// Return the topmost screen entry reference on <paramref name="window"/>, or <c>null</c> when empty.
+    /// Return the topmost screen entry on <paramref name="window"/>, or <c>null</c> when empty.
     /// </summary>
-    public static UiScreenEntryRef? Top(WindowId? window = null)
+    public static UiScreenEntry? Top(WindowId? window = null)
     {
         ulong windowId = (window ?? WindowId.Primary).Value;
         ulong canvasBits;
@@ -91,7 +91,7 @@ public static class UiScreenStack
             return null;
         var entity = new Entity { Bits = canvasBits };
         EntityGuards.EnsureAlive(entity);
-        return new UiScreenEntryRef(screenId, new EntityRef(entity));
+        return new UiScreenEntry(screenId, new EntityRef(entity));
     }
 
     private static ulong PushOrReplace(UiScreenDescriptor descriptor, bool replace)

@@ -8,7 +8,7 @@ use acacia_ecs::{Entity, World};
 use acacia_events::EngineEventQueue;
 use acacia_ffi_abi::HandleTable;
 use acacia_ui_api::{
-    UiActionEvent, UiCommandError, UiCommandListener, UiCommandListenerId, UiDispatchOutcome, UiDispatchPhase,
+    AbiType, UiActionEvent, UiCommandError, UiCommandListener, UiCommandListenerId, UiDispatchOutcome, UiDispatchPhase,
     UiElementId, UiEventKey, UiEventSet, UiListenerCall, UiListenerHostKind, UiListenerHosts, UiListenerId,
 };
 
@@ -33,15 +33,17 @@ impl ListenerHandleTable {
     }
 
     pub(crate) fn insert(&self, slot: ListenerSlot) -> Option<UiListenerId> {
-        self.lock().insert(slot).map(UiListenerId::new)
+        self.lock()
+            .insert(slot)
+            .map(|raw| UiListenerId::abi_read(&raw.to_le_bytes()).expect("u64 decodes as UiListenerId"))
     }
 
     pub(crate) fn get(&self, listener: UiListenerId) -> Option<ListenerSlot> {
-        self.lock().get(listener.get()).copied()
+        self.lock().get(listener.value()).copied()
     }
 
     pub(crate) fn remove(&self, listener: UiListenerId) -> Option<ListenerSlot> {
-        self.lock().remove(listener.get())
+        self.lock().remove(listener.value())
     }
 }
 
@@ -117,7 +119,7 @@ impl ListenerTable {
         {
             let mut table = self.handles.lock();
             for entry in self.nodes.values().flatten() {
-                table.remove(entry.listener.get());
+                table.remove(entry.listener.value());
                 retired.push((entry.host, entry.listener));
             }
         }
@@ -134,7 +136,7 @@ impl Drop for ListenerTable {
         }
         let mut table = self.handles.lock();
         for entry in self.nodes.values().flatten() {
-            table.remove(entry.listener.get());
+            table.remove(entry.listener.value());
         }
     }
 }

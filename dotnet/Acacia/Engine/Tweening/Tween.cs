@@ -133,7 +133,7 @@ public static partial class Tween
     public static void KillAll(EntityRef entity)
     {
         TweenTargets.RequireEntityIdentity(entity);
-        TweenLease.Check(NativeMethods.acacia_tween_kill_all_for_entity(entity.Inner));
+        TweenLease.Check(NativeMethods.acacia_tween_kill_all(entity.Inner));
     }
     public static unsafe uint ActiveCount
     {

@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the fourteen *operations* rather than forwarding an
+//! The seam names the fifteen *operations* rather than forwarding an
 //! `AssetOpError` or a `AssetState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -60,8 +60,9 @@ impl acacia_core::Asset for NodeAsset {
 
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
-    AssetOpError, add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress, handle_state,
-    load_by_id, load_by_key, raw_bytes, release_asset_handle, text_asset, type_name_for_id, with_loaded_asset,
+    AssetOpError, add_asset_ref, asset_path, binary_asset, handle_asset_id, handle_error_message, handle_progress,
+    handle_state, load_by_id, load_by_key, raw_bytes, release_asset_handle, text_asset, type_name_for_id,
+    with_loaded_asset,
 };
 
 mod ctx_api;
@@ -107,7 +108,7 @@ pub enum AssetError {
     /// one asked for.
     ///
     /// Checked before loading by [`ScriptCtx::load_asset_by_id`](super::ScriptCtx::load_asset_by_id)
-    /// against the catalog's type name. [`AssetHandle::with_loaded`] also raises
+    /// against the catalog's type name. [`AssetHandle::asset`] also raises
     /// this when the payload's Rust type identity differs from the requested type.
     /// It sits last to preserve the existing discriminants.
     WrongType,
@@ -162,6 +163,8 @@ pub struct AssetSeam {
     load_key: fn(&World, &str) -> Result<u64, AssetError>,
     /// Load the asset with a stable id, answering with its handle.
     load_id: fn(&World, AssetId) -> Result<u64, AssetError>,
+    /// The stable asset id a handle stands for.
+    asset_id: fn(u64) -> Result<AssetId, AssetError>,
     /// How far along the asset a handle stands for is.
     state: fn(u64) -> Result<AssetState, AssetError>,
     /// The fraction of an asset or group handle that has arrived, 0.0 to 1.0.
@@ -203,6 +206,7 @@ impl AssetSeam {
             spawn_node: |_, _, _| Err(StatusCode::NotReady),
             load_key: |_, _| Err(AssetError::Unavailable),
             load_id: |_, _| Err(AssetError::Unavailable),
+            asset_id: |_| Err(AssetError::Unavailable),
             state: |_| Err(AssetError::Unavailable),
             progress: |_| Err(AssetError::Unavailable),
             error_message: |_, _| Err(AssetError::Unavailable),
@@ -230,6 +234,7 @@ impl AssetSeam {
             with_loaded: |handle, visit| with_loaded_asset(handle, visit).map_err(flatten),
             load_key: |world, key| load_by_key(world, key).map_err(flatten),
             load_id: |world, id| load_by_id(world, id).map_err(flatten),
+            asset_id: |handle| handle_asset_id(handle).map_err(flatten),
             state: |handle| handle_state(handle).map_err(flatten),
             progress: |handle| handle_progress(handle).map_err(flatten),
             error_message: |handle, out| match handle_error_message(handle).map_err(flatten)? {
@@ -285,6 +290,11 @@ impl AssetSeam {
     /// stands for it.
     pub fn load_id(&self, world: &World, id: AssetId) -> Result<u64, AssetError> {
         (self.load_id)(world, id)
+    }
+
+    /// The stable asset id `handle` stands for.
+    pub fn asset_id(&self, handle: u64) -> Result<AssetId, AssetError> {
+        (self.asset_id)(handle)
     }
 
     /// How far along the asset `handle` stands for is.

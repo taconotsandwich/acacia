@@ -48,7 +48,7 @@ fn field_property(field: &BehaviorTaskField) -> PropertyDescriptor {
         BehaviorTaskFieldKind::String => (Keys::TYPE_STRING, Vec::new(), GraphValue::String(String::new())),
         BehaviorTaskFieldKind::Identifier => (Keys::TYPE_IDENTIFIER, Vec::new(), GraphValue::U64(0)),
         BehaviorTaskFieldKind::AssetRef { expected } => (Keys::TYPE_ASSET, Vec::new(), blank_asset(expected)),
-        BehaviorTaskFieldKind::Enum { enum_type, members } => {
+        BehaviorTaskFieldKind::Choice { enum_type, members } => {
             let choices = members
                 .iter()
                 .map(|member| PropertyChoice {

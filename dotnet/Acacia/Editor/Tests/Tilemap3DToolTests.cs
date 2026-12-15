@@ -26,7 +26,7 @@ public sealed class Tilemap3DToolTests
         Assert.True(data.Raycast(new(-1.5f, 5, 3.5f), -Vector3.UnitY, Vector3.One, 10, out var hit));
         Assert.Equal(new Vector3Int(-2, 1, 3), hit.Cell);
         Assert.Equal(orientation, hit.Value.Orientation);
-        using var decoded = TileData3D.Decode(data.Encode());
+        using var decoded = TileData3D.FromBytes(data.ToBytes());
         Assert.Equal(data.CellBounds, decoded.CellBounds);
         Assert.Equal(data.GetTile(hit.Cell), decoded.GetTile(hit.Cell));
         decoded.ResizeBounds(new(Vector3Int.Zero, new(2, 1, 2)));
@@ -36,7 +36,7 @@ public sealed class Tilemap3DToolTests
         decoded.GetUsedCells(cells);
         Assert.Equal(3, cells.Count);
         Assert.Throws<ArgumentOutOfRangeException>(() => data.SetTile(Vector3Int.Zero, -2, default));
-        Assert.Throws<InvalidDataException>(() => TileData3D.Decode([1, 2, 3]));
+        Assert.Throws<InvalidDataException>(() => TileData3D.FromBytes([1, 2, 3]));
     }
 
     [Fact]

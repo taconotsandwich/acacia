@@ -53,6 +53,10 @@ fn declared_in_source() -> BTreeSet<String> {
         let text = fs::read_to_string(file).expect("a source file is readable");
         let lines: Vec<&str> = text.lines().map(str::trim_start).collect();
         for (index, line) in lines.iter().enumerate() {
+            if let Some(name) = identifier_after(line, "impl crate::abi::AbiId for ") {
+                declared.insert(name);
+                continue;
+            }
             let Some(rest) = line.strip_prefix("crate::") else {
                 continue;
             };

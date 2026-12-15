@@ -1,6 +1,6 @@
 use super::effects::{DeferredEffects, DeferredInstantiation};
 use super::store::BehaviorTask;
-use super::{BehaviorFault, BehaviorInput, BehaviorStep, BehaviorThunk, WaitCondition};
+use super::{BehaviorFault, BehaviorInput, BehaviorPredicate, BehaviorStep, BehaviorThunk, WaitCondition};
 use crate::invoke::{DeferredScope, FrameTiming};
 use crate::lifecycle::DeclaredToggleScope;
 use crate::{Callback, ScriptCtx, ScriptSeams};
@@ -83,6 +83,52 @@ impl WorldService<'_> {
                 Ok((step, pending.commands(commands, states)))
             }
         }
+    }
+    pub fn check_predicate(
+        &self,
+        entity: Entity,
+        owner: ComponentTypeId,
+        predicate: &BehaviorPredicate,
+        timing: FrameTiming,
+        seams: &ScriptSeams,
+    ) -> Result<bool, BehaviorFault> {
+        let (world, declared) = match self {
+            Self::Exclusive(world) => (WorldAccess::from_shared(world), None),
+            Self::Declared {
+                world, access, name, ..
+            } => (*world, Some((*access, *name))),
+        };
+        let instance = if declared.is_some() {
+            world.component_row_by_id(entity, owner)
+        } else {
+            world.component_row_by_id_unasserted(entity, owner)
+        }
+        .ok_or(BehaviorFault::MissingImplementation)?;
+        let value = instance.any().ok_or(BehaviorFault::MissingImplementation)?;
+        let context = match declared {
+            None => ScriptCtx::new(
+                entity,
+                timing.delta_time,
+                timing.fixed_delta_time,
+                timing.elapsed,
+                world,
+                seams,
+            ),
+            Some((access, name)) => ScriptCtx::new_declared(
+                entity,
+                timing.delta_time,
+                timing.fixed_delta_time,
+                timing.elapsed,
+                world,
+                access,
+                seams,
+                name,
+                Callback::Update,
+            ),
+        }
+        .with_unscaled_timing(timing.unscaled_delta_time, timing.unscaled_elapsed)
+        .for_behavior(owner);
+        predicate.check(value, &context)
     }
     pub fn instantiate(
         &mut self,

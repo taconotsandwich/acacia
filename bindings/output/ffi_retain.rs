@@ -3457,7 +3457,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_init_capacity();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_kill_all_for_entity();
+        fn acacia_tween_kill_all();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_last_error();
         #[cfg(feature = "acacia-tweening")]
@@ -7225,7 +7225,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_init_capacity as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_kill_all_for_entity as *const () as usize);
+    black_box(acacia_tween_kill_all as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_last_error as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

@@ -42036,24 +42036,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     /// <summary>Kill every live tween targeting the given entity. Returns Ok even when nothing was killed.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_kill_all_for_entity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_kill_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_kill_all_for_entity_native(Entity entity);
+    private static partial StatusCode acacia_tween_kill_all_native(Entity entity);
 
-    internal static StatusCode acacia_tween_kill_all_for_entity(Entity entity)
+    internal static StatusCode acacia_tween_kill_all(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tween_kill_all_for_entity_native(entity);
+            return acacia_tween_kill_all_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tween_kill_all_for_entity_native(entity);
+            return acacia_tween_kill_all_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_tween_kill_all_for_entity", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_kill_all", __ffiStart);
         }
     }
 

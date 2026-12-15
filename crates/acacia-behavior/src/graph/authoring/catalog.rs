@@ -98,7 +98,7 @@ pub enum BehaviorTaskFieldKind {
     Int,
     Float,
     String,
-    Enum { enum_type: String, members: Vec<String> },
+    Choice { enum_type: String, members: Vec<String> },
     AssetRef { expected: DescriptorRef },
     Identifier,
 }
@@ -113,7 +113,7 @@ impl BehaviorTaskFieldKind {
             | (Self::String, GraphValue::String(_))
             | (Self::AssetRef { .. }, GraphValue::Asset(_))
             | (Self::Identifier, GraphValue::U64(_)) => true,
-            (Self::Enum { enum_type, members }, GraphValue::Enum(key)) => members
+            (Self::Choice { enum_type, members }, GraphValue::Enum(key)) => members
                 .iter()
                 .any(|member| key.as_str() == enum_choice_key(enum_type, member)),
             _ => false,
@@ -300,15 +300,15 @@ fn parse_field(field: ManifestField) -> Result<BehaviorTaskField, String> {
         "float" => BehaviorTaskFieldKind::Float,
         "string" => BehaviorTaskFieldKind::String,
         "identifier" => BehaviorTaskFieldKind::Identifier,
-        "enum" => {
+        "choice" => {
             let enum_type = field
                 .enum_type
-                .ok_or_else(|| format!("enum field '{name}' names no enum type"))?;
+                .ok_or_else(|| format!("choice field '{name}' names no enum type"))?;
             for member in &field.values {
                 descriptor(&enum_choice_key(&enum_type, member))
                     .map_err(|error| format!("field '{name}' member '{member}' cannot be a choice: {error}"))?;
             }
-            BehaviorTaskFieldKind::Enum {
+            BehaviorTaskFieldKind::Choice {
                 enum_type,
                 members: field.values,
             }
@@ -370,7 +370,7 @@ fn check_field_references(fields: &[BehaviorTaskField]) -> Result<(), String> {
                 (None, None) => true,
                 (Some(held), Some(value)) => matches!(
                     kind(held),
-                    Some(BehaviorTaskFieldKind::Enum { members, .. }) if members.contains(value)
+                    Some(BehaviorTaskFieldKind::Choice { members, .. }) if members.contains(value)
                 ),
                 _ => false,
             };
@@ -391,7 +391,7 @@ fn default_value(kind: &BehaviorTaskFieldKind, value: &serde_json::Value) -> Opt
         BehaviorTaskFieldKind::Float => value.as_f64().map(GraphValue::F64),
         BehaviorTaskFieldKind::String => value.as_str().map(|text| GraphValue::String(text.to_string())),
         BehaviorTaskFieldKind::Identifier => value.as_u64().map(GraphValue::U64),
-        BehaviorTaskFieldKind::Enum { enum_type, members } => {
+        BehaviorTaskFieldKind::Choice { enum_type, members } => {
             let member = value.as_str()?;
             members
                 .iter()

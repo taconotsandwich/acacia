@@ -229,7 +229,7 @@ pub use manifest_json::{
 pub use mask::{Callback, combine};
 pub use parallel::{DeclaredScriptNode, install_declared_script_nodes};
 pub use profiler::{Profiler, ProfilerScope};
-pub use reference::NodeRef;
+pub use reference::{NodePath, NodePathError, NodeRef};
 pub use registry::records::{
     AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
     CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus, CallbackThunk,

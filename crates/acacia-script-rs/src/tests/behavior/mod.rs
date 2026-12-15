@@ -29,6 +29,18 @@ enum Mode {
     Branch,
     Parallel(Arc<concurrency::Probe>),
     Trace(Arc<std::sync::Mutex<Vec<&'static str>>>, &'static str),
+    UntilReady {
+        target: Entity,
+    },
+    UntilAlreadyTrue,
+    DuringAlive {
+        target: Entity,
+    },
+    DuringAlreadyFalse,
+    PredicatePanic,
+    PredicateWrongType,
+    #[cfg(feature = "assets")]
+    AssetReady(crate::ctx::AssetHandle<acacia_loader::Text>),
 }
 #[derive(Clone, Default)]
 struct State {
@@ -137,6 +149,50 @@ impl State {
             Mode::Trace(log, label) => {
                 log.lock().unwrap().push(label);
                 BehaviorStep::Complete
+            }
+            Mode::UntilReady { target } => {
+                if step == 0 {
+                    BehaviorStep::until(move |this: &Left, cx| this.0.value >= 2 && !cx.is_alive(target))
+                } else {
+                    self.value += 10;
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::UntilAlreadyTrue => {
+                if step == 0 {
+                    self.value = 5;
+                    BehaviorStep::until(|this: &Left, cx| this.0.value == 5 && cx.is_alive(cx.entity()))
+                } else {
+                    self.value += 1;
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::DuringAlive { target } => {
+                if step == 0 {
+                    BehaviorStep::during(move |this: &Left, cx| this.0.value == 0 || cx.is_alive(target))
+                } else {
+                    self.value += 20;
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::DuringAlreadyFalse => {
+                if step == 0 {
+                    BehaviorStep::during(|this: &Left, cx| this.0.value > 0 && cx.is_alive(cx.entity()))
+                } else {
+                    self.value += 1;
+                    BehaviorStep::Complete
+                }
+            }
+            Mode::PredicatePanic => BehaviorStep::until(|_: &Left, _| panic!("predicate boom")),
+            Mode::PredicateWrongType => BehaviorStep::until(|_: &Right, _| true),
+            #[cfg(feature = "assets")]
+            Mode::AssetReady(handle) => {
+                if step == 0 {
+                    handle.ready()
+                } else {
+                    self.value = handle.asset(|t| t.text.len() as u32).unwrap_or(0);
+                    BehaviorStep::Complete
+                }
             }
         }
     }
@@ -414,4 +470,153 @@ fn exclusive_behaviors_prepare_in_script_execution_order() {
     assert_eq!(left.status(), BehaviorStatus::Completed);
     assert_eq!(right.status(), BehaviorStatus::Completed);
     assert_eq!(*log.lock().unwrap(), vec!["left", "right"]);
+}
+
+#[test]
+fn until_waits_across_frames_reading_state_and_context_and_resumes_immediately_when_true() {
+    for declared in [false, true] {
+        let mut f = Fixture::new(declared, false);
+        let target = f.world.spawn();
+        let handle = f.start(0, Mode::UntilReady { target });
+
+        // Frame 0: runs step 0, predicate is false (value == 0, target alive) -> waits.
+        let r0 = f.tick(0, BehaviorPhase::Update);
+        assert!(r0.failures.is_empty());
+        assert_eq!(r0.steps, 1);
+        assert_eq!(handle.status(), BehaviorStatus::Running);
+        let rows = f.world.get_component::<Behaviors>(f.entities[0]).unwrap().snapshots();
+        assert!(matches!(rows[0].wait, Some(WaitCondition::Predicate(_))));
+
+        // Frame 1: own state satisfied, but context target still alive -> still waits.
+        let cell = WorldAccess::from_shared(&f.world);
+        cell.component_row_mut_by_id_unasserted(f.entities[0], f.columns[0])
+            .unwrap()
+            .any_mut()
+            .unwrap()
+            .downcast_mut::<Left>()
+            .unwrap()
+            .0
+            .value = 2;
+        assert_eq!(f.tick(1, BehaviorPhase::Update).steps, 0);
+        assert_eq!(handle.status(), BehaviorStatus::Running);
+
+        // Non-Update phase does not advance predicate waits.
+        f.world.despawn(target);
+        assert_eq!(f.tick(1, BehaviorPhase::FixedUpdate).steps, 0);
+        assert_eq!(handle.status(), BehaviorStatus::Running);
+
+        // Frame 2: both state and context predicate satisfied -> resumes and completes.
+        let r2 = f.tick(2, BehaviorPhase::Update);
+        assert!(r2.failures.is_empty());
+        assert_eq!(r2.steps, 1);
+        assert_eq!(handle.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 12);
+
+        // Predicate already true resumes immediately on the same frame.
+        let immediate = f.start(0, Mode::UntilAlreadyTrue);
+        let r3 = f.tick(3, BehaviorPhase::Update);
+        assert!(r3.failures.is_empty());
+        assert_eq!(r3.steps, 2);
+        assert_eq!(immediate.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 6);
+    }
+}
+
+#[test]
+fn during_waits_while_true_and_resumes_when_false_or_immediately_if_already_false() {
+    for declared in [false, true] {
+        let mut f = Fixture::new(declared, false);
+        let target = f.world.spawn();
+        let handle = f.start(0, Mode::DuringAlive { target });
+
+        // Frame 0: predicate is already true (value == 0 || target alive) -> waits.
+        let r0 = f.tick(0, BehaviorPhase::Update);
+        assert!(r0.failures.is_empty());
+        assert_eq!(r0.steps, 1);
+        assert_eq!(handle.status(), BehaviorStatus::Running);
+
+        // Frame 1: state value becomes 1, target still alive -> predicate still true -> waits.
+        let cell = WorldAccess::from_shared(&f.world);
+        cell.component_row_mut_by_id_unasserted(f.entities[0], f.columns[0])
+            .unwrap()
+            .any_mut()
+            .unwrap()
+            .downcast_mut::<Left>()
+            .unwrap()
+            .0
+            .value = 1;
+        assert_eq!(f.tick(1, BehaviorPhase::Update).steps, 0);
+        assert_eq!(handle.status(), BehaviorStatus::Running);
+
+        // Frame 2: target despawned -> predicate becomes false -> resumes and completes.
+        f.world.despawn(target);
+        let r2 = f.tick(2, BehaviorPhase::Update);
+        assert!(r2.failures.is_empty());
+        assert_eq!(r2.steps, 1);
+        assert_eq!(handle.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 21);
+
+        // Predicate already false resumes immediately on the same frame.
+        let immediate = f.start(0, Mode::DuringAlreadyFalse);
+        let r3 = f.tick(3, BehaviorPhase::Update);
+        assert!(r3.failures.is_empty());
+        assert_eq!(r3.steps, 2);
+        assert_eq!(immediate.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 1);
+    }
+}
+
+#[test]
+fn predicate_faults_are_contained_and_typed_mismatches_report_invalid_wait() {
+    for (mode, expected) in [
+        (Mode::PredicatePanic, BehaviorFault::Panicked),
+        (Mode::PredicateWrongType, BehaviorFault::InvalidWait),
+    ] {
+        let mut f = Fixture::new(true, false);
+        let bad = f.start(0, mode);
+        let good = f.start(1, Mode::Complete);
+        assert_eq!(f.tick(0, BehaviorPhase::Update).failures.len(), 1);
+        assert_eq!(bad.status(), BehaviorStatus::Faulted(expected));
+        assert_eq!(good.status(), BehaviorStatus::Completed);
+    }
+}
+
+#[cfg(feature = "assets")]
+#[test]
+fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
+    use acacia_core::AssetId;
+    use acacia_loader::{Handle, Text, UntypedHandle};
+    use acacia_scripting_core::assets::alloc_asset_handle;
+
+    for declared in [false, true] {
+        let mut f = Fixture::new(declared, false);
+        let id = AssetId::new();
+        let loader = Handle::<Text>::new(id);
+        let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
+        assert!(loader.set_loading());
+        let handle = crate::ctx::AssetHandle::<Text>::adopt(raw, id, crate::ctx::AssetSeam::local());
+
+        let running = f.start(0, Mode::AssetReady(handle.clone()));
+        let r0 = f.tick(0, BehaviorPhase::Update);
+        assert!(r0.failures.is_empty());
+        assert_eq!(r0.steps, 1);
+        assert_eq!(running.status(), BehaviorStatus::Running);
+
+        assert_eq!(f.tick(1, BehaviorPhase::Update).steps, 0);
+        assert_eq!(running.status(), BehaviorStatus::Running);
+
+        assert!(loader.set_loaded(Text { text: "arrived".into() }));
+        let r2 = f.tick(2, BehaviorPhase::Update);
+        assert!(r2.failures.is_empty());
+        assert_eq!(r2.steps, 1);
+        assert_eq!(running.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 7);
+
+        let immediate = f.start(0, Mode::AssetReady(handle));
+        let r3 = f.tick(3, BehaviorPhase::Update);
+        assert!(r3.failures.is_empty());
+        assert_eq!(r3.steps, 2);
+        assert_eq!(immediate.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 7);
+    }
 }

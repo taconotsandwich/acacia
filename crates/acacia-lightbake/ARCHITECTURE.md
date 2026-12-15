@@ -26,7 +26,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `scene`, `light` | `BakeScene`, `BakeMaterial`, `MaterialId`, `BakeSceneError`; `BakeLight` with the renderer's units and falloff |
-| `backend`, `bvh` | `TraceBackend` (batched closest-hit and occlusion), `Ray`, `Hit`; `CpuBackend` over a binned-SAH BVH stored flat in depth-first order |
+| `backend`, `bvh` | `TraceBackend` (batched closest-hit and occlusion), `TraceRay` (wrapping `acacia_core::Ray` and `t_max`), `Hit`; `CpuBackend` over a binned-SAH BVH stored flat in depth-first order |
 | `integrator`, `sampling`, `rng`, `sh` | `bake_probes` and `BakeSettings`: wavefront path tracing in tasks of probes; disc, cone and hemisphere sampling; PCG32 streams; `ShL1` |
 | `control` | `BakeControl`, `BakeProgress`, `BakeCancelled` |
 | `scene_bake` | `bake_scene_lighting`, `SceneBake`, `SceneBakeError`, `parse_lighting_bake_profile`, `probe_sample` (`scene`) |

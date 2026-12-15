@@ -34,7 +34,7 @@ Package: `acacia-core`. Zone: runtime.
 | `asset_id` | `AssetId`, typed `AssetRef<T>`, the `Resource` and `Asset` traits, `AssetTypeId` |
 | `asset_resolution` | `resolve_asset_reference`: the assigned asset if available, else the project default, else built-in |
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |
-| `aabb2d`, `aabb3d`, `rect`, `rect_int`, `bounds_int`, `frustum` | Float and integer bounds; `Frustum` and `Plane` culling tests |
+| `aabb2d`, `aabb3d`, `rect`, `rect_int`, `bounds_int`, `frustum`, `ray` | Float and integer bounds; `Frustum`, `Plane` and `Ray` |
 | `node_pose`, `skin` | `NodePose2D` and `NodePose3D`; `SkinInfluence` (four joints and weights) |
 | `color` | `Color` (sRGB floats with linear conversion) and `Color32` (bytes) |
 | `clock` | `ClockId`, a validated clock name of at most `MAX_CLOCK_NAME_LEN` bytes |

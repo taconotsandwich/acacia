@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tilemap3D;
 
 internal interface ITileData3D
 {
-    byte[] Encode();
+    byte[] ToBytes();
     BoundsInt CellBounds { get; }
     int UsedCellCount { get; }
     TileCell3D GetTile(Vector3Int cell);

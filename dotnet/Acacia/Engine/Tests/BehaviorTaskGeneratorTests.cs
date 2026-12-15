@@ -246,7 +246,7 @@ public class BehaviorTaskGeneratorTests
         Assert.Equal("float", fields["Speed"].GetProperty("kind").GetString());
         Assert.False(fields["Speed"].GetProperty("required").GetBoolean());
         Assert.Equal(1.5, fields["Speed"].GetProperty("default").GetDouble());
-        Assert.Equal("enum", fields["Mode"].GetProperty("kind").GetString());
+        Assert.Equal("choice", fields["Mode"].GetProperty("kind").GetString());
         Assert.Equal("Game.Mode", fields["Mode"].GetProperty("enumType").GetString());
         Assert.Equal(new[] { "A", "B" }, fields["Mode"].GetProperty("values").EnumerateArray().Select(value => value.GetString()));
         Assert.Equal("B", fields["Mode"].GetProperty("default").GetString());

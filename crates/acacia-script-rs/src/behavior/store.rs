@@ -60,10 +60,17 @@ impl BehaviorHandle {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WaitAdvance {
+    Waiting,
+    Ready,
+    CheckPredicate,
+}
+
 pub(super) struct WaitRecord {
     pub condition: WaitCondition,
     started: BehaviorTick,
-    last_frame: u64,
+    pub(super) last_frame: u64,
 }
 impl WaitRecord {
     pub fn new(condition: WaitCondition, tick: BehaviorTick) -> Self {
@@ -73,29 +80,45 @@ impl WaitRecord {
             last_frame: tick.frame,
         }
     }
-    pub fn advance(&mut self, tick: BehaviorTick, delta: f32) -> Result<bool, BehaviorFault> {
+    pub fn advance(&mut self, tick: BehaviorTick, delta: f32) -> Result<WaitAdvance, BehaviorFault> {
         Ok(match &mut self.condition {
             WaitCondition::Seconds(remaining) => {
                 if !remaining.is_finite() || *remaining < 0.0 {
                     return Err(BehaviorFault::InvalidWait);
                 }
                 if tick.phase != BehaviorPhase::Update || tick.frame == self.last_frame {
-                    return Ok(false);
+                    return Ok(WaitAdvance::Waiting);
                 }
                 if !delta.is_finite() || delta < 0.0 {
                     return Err(BehaviorFault::InvalidWait);
                 }
                 self.last_frame = tick.frame;
                 *remaining -= f64::from(delta);
-                *remaining <= 0.0
+                if *remaining <= 0.0 {
+                    WaitAdvance::Ready
+                } else {
+                    WaitAdvance::Waiting
+                }
             }
             WaitCondition::Phase(phase) => {
-                tick.phase == *phase
+                let ready = tick.phase == *phase
                     && if *phase == BehaviorPhase::Update {
                         tick.frame > self.started.frame
                     } else {
                         tick.ordinal > self.started.ordinal
-                    }
+                    };
+                if ready {
+                    WaitAdvance::Ready
+                } else {
+                    WaitAdvance::Waiting
+                }
+            }
+            WaitCondition::Predicate(_) => {
+                if tick.phase != BehaviorPhase::Update || tick.frame == self.last_frame {
+                    WaitAdvance::Waiting
+                } else {
+                    WaitAdvance::CheckPredicate
+                }
             }
         })
     }
@@ -212,7 +235,7 @@ impl Behaviors {
                 status: task.handle.status(),
                 active: task.active,
                 ready: task.ready,
-                wait: task.wait.as_ref().map(|wait| wait.condition),
+                wait: task.wait.as_ref().map(|wait| wait.condition.clone()),
             })
             .collect()
     }
@@ -242,11 +265,14 @@ impl Behaviors {
                 && let Some(wait) = &mut task.wait
             {
                 match wait.advance(tick, delta) {
-                    Ok(true) => {
+                    Ok(WaitAdvance::Ready) => {
                         task.wait = None;
                         task.ready = true;
                     }
-                    Ok(false) => {}
+                    Ok(WaitAdvance::CheckPredicate) => {
+                        task.ready = true;
+                    }
+                    Ok(WaitAdvance::Waiting) => {}
                     Err(fault) => task.handle.fault(fault),
                 }
             }

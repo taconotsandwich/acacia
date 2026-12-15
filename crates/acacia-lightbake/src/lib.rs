@@ -34,7 +34,7 @@ mod scene;
 mod scene_bake;
 mod sh;
 
-pub use backend::{CpuBackend, Hit, Ray, TraceBackend};
+pub use backend::{CpuBackend, Hit, TraceBackend, TraceRay};
 pub use control::{BakeCancelled, BakeControl, BakeProgress};
 pub use integrator::{BakeSettings, bake_probes};
 pub use light::BakeLight;

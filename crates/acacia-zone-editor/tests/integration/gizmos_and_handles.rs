@@ -4,8 +4,8 @@
 use acacia_zone::{ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 use acacia_zone_editor::gizmos::geometry::{GizmoPrimitive, build_zone_2d_gizmos, build_zone_3d_gizmos};
 use acacia_zone_editor::gizmos::handles::{
-    EditedZoneProperty, Ray3D, ZoneHandleKind, build_handles_2d, build_handles_3d, drag_handle_2d, drag_handle_3d,
-    pick_handle_2d, pick_handle_3d,
+    EditedZoneProperty, ZoneHandleKind, build_handles_2d, build_handles_3d, drag_handle_2d, drag_handle_3d,
+    pick_handle_2d, pick_handle_3d, picking_ray,
 };
 use acacia_zone_editor::gizmos::hull::{convex_hull_edges, marching_squares_2d};
 use glam::{Quat, Vec2, Vec3};
@@ -213,7 +213,7 @@ fn zone_drag_handles_pick_and_update_2d_and_3d_shapes_and_blend_distance() {
         .iter()
         .find(|h| matches!(h.kind, ZoneHandleKind::BlendDistance))
         .expect("sphere blend handle");
-    let pick_ray = Ray3D::new(
+    let pick_ray = picking_ray(
         (radius_h.position + Vec3::new(0.0, 5.0, 0.0)).to_array(),
         Vec3::NEG_Y.to_array(),
     )
@@ -221,7 +221,7 @@ fn zone_drag_handles_pick_and_update_2d_and_3d_shapes_and_blend_distance() {
     let picked_3d = pick_handle_3d(&handles_3d, &pick_ray, Some(Vec3::new(0.0, 5.0, 0.0))).unwrap();
     assert_eq!(picked_3d.path, radius_h.path);
 
-    let drag_ray = Ray3D::new(
+    let drag_ray = picking_ray(
         (radius_h.position + Vec3::new(1.5, 5.0, 0.0)).to_array(),
         Vec3::NEG_Y.to_array(),
     )
@@ -230,7 +230,7 @@ fn zone_drag_handles_pick_and_update_2d_and_3d_shapes_and_blend_distance() {
     assert_eq!(dragged_3d.path, "Radius");
     assert!(matches!(dragged_3d.value, EditedZoneProperty::Float(r) if (r - 3.5).abs() < 0.05));
 
-    let blend_ray = Ray3D::new(
+    let blend_ray = picking_ray(
         (blend_h.position + blend_h.axis * 0.5 + Vec3::Z * 5.0).to_array(),
         Vec3::NEG_Z.to_array(),
     )

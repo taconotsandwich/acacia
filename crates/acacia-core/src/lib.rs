@@ -33,6 +33,7 @@ pub mod persistence;
 pub mod physics;
 pub mod playback;
 pub mod random;
+mod ray;
 mod rect;
 mod rect_int;
 mod skin;
@@ -70,6 +71,7 @@ pub use persistence::{
     SaveStorageStatus, SaveTask, SaveTaskHandle,
 };
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
+pub use ray::Ray;
 pub use rect::Rect;
 pub use rect_int::RectInt;
 pub use skin::SkinInfluence;

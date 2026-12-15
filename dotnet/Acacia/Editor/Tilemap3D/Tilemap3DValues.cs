@@ -29,11 +29,11 @@ internal static class Tilemap3DValues
             Matrix4x4.CreateTranslation(transform.Position);
     }
 
-    internal static TileData3D DecodeSource(byte[] source) => TileData3D.Decode(Convert.FromBase64String(
+    internal static TileData3D DecodeSource(byte[] source) => TileData3D.FromBytes(Convert.FromBase64String(
         SourceQuery(null, new { kind = "fromSource", source = System.Text.Encoding.UTF8.GetString(source) })));
 
     internal static byte[] EncodeSource(TileData3D data) => System.Text.Encoding.UTF8.GetBytes(
-        SourceQuery(Convert.ToBase64String(data.Encode()), new { kind = "toSource" }));
+        SourceQuery(Convert.ToBase64String(data.ToBytes()), new { kind = "toSource" }));
 
     private static string SourceQuery(string? bytes, object operation) => JsonSerializer.Deserialize<string>(
         EditorApi.Invoke<string>(EditorRoutes.TILEMAP3D_TILE_DATA_QUERY,

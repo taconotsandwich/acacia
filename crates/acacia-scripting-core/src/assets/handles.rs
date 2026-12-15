@@ -1,8 +1,16 @@
-use acacia_core::AssetState;
+use acacia_core::{AssetId, AssetState};
 
 use super::error::AssetOpError;
 use super::group::group_handles;
 use super::registry::asset_handles;
+
+/// The stable asset id an asset handle stands for.
+pub fn handle_asset_id(handle: u64) -> Result<AssetId, AssetOpError> {
+    asset_handles()
+        .get(&handle)
+        .map(|entry| entry.handle().id())
+        .ok_or(AssetOpError::InvalidHandle)
+}
 
 /// The loading state of an asset handle.
 pub fn handle_state(handle: u64) -> Result<AssetState, AssetOpError> {

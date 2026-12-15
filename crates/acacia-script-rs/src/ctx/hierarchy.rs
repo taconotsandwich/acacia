@@ -1,22 +1,23 @@
 //! Hierarchy queries and node liveness.
 //!
-//! [`parent`](super::ScriptCtx::parent) and
-//! [`children`](super::ScriptCtx::children) read the engine's `Parent` /
-//! `Children` components through the same name seam as any other component, so
-//! they never touch `ComponentTypeId::of`. [`find_node`](super::ScriptCtx::find_node)
-//! mirrors the engine's `acacia_node_find_by_name`: a flat, exact,
-//! case-sensitive first match over `Name`-bearing entities that skips
-//! entities inactive in the hierarchy unless the caller includes them. The
-//! engine has no hierarchical *path* lookup, so "path-or-name" reduces to a
-//! name.
+//! [`parent`](super::ScriptCtx::parent), [`children`](super::ScriptCtx::children),
+//! [`get_node`](super::ScriptCtx::get_node), [`get_node_on`](super::ScriptCtx::get_node_on),
+//! and [`get_world_node`](super::ScriptCtx::get_world_node) read the engine's
+//! `Parent`, `Children`, and `Name` components through the same name seam as any
+//! other component, so they never touch `ComponentTypeId::of`.
+//! [`find_node`](super::ScriptCtx::find_node) mirrors the engine's
+//! `acacia_node_find_by_name`: a flat, exact, case-sensitive first match over
+//! `Name`-bearing entities that skips entities inactive in the hierarchy unless
+//! the caller includes them.
 
 use alloc::vec::Vec;
 
-use acacia_ecs::{ActivityPolicyKind, Children, Entity, Name, Parent};
+use acacia_core::ComponentTypeId;
+use acacia_ecs::{ActivityPolicyKind, Children, Entity, Name, Parent, WorldAccess};
 
 use super::ScriptCtx;
 use crate::access::read_component;
-use crate::reference::NodeRef;
+use crate::reference::{NodePath, NodeRef};
 
 impl ScriptCtx<'_> {
     /// Resolve an authored [`NodeRef`] to its live [`Entity`], or `None` when the
@@ -98,8 +99,111 @@ impl ScriptCtx<'_> {
             .min_by_key(|entity| entity.index())
     }
 
+    /// Resolve a relative [`NodePath`] from this script's own node.
+    ///
+    /// Twin of C# `Node.GetNode(NodePath)` and `Node.TryGetNode(NodePath, out Node?)`
+    /// on the script's own node: `.` ([`NodePath::THIS`]) returns this node if
+    /// alive, and each `/` segment matches a direct child's exact `Name`.
+    ///
+    /// Reads `Children` and `Name` when walking child segments, so a
+    /// declared-access script must declare `read(Children)` and `read(Name)`.
+    pub fn get_node(&self, path: &NodePath) -> Option<Entity> {
+        self.get_node_on(self.entity, path)
+    }
+
+    /// Resolve a relative [`NodePath`] from `node`.
+    ///
+    /// Twin of C# `Node.GetNode(NodePath)` and `Node.TryGetNode(NodePath, out Node?)`
+    /// on another node handle: returns `None` if `node` is dead, `Some(node)`
+    /// for [`NodePath::THIS`], and otherwise walks direct children by exact
+    /// `Name` for each segment.
+    ///
+    /// Reads `Children` and `Name` when walking child segments, so a
+    /// declared-access script must declare `read(Children)` and `read(Name)`.
+    pub fn get_node_on(&self, node: Entity, path: &NodePath) -> Option<Entity> {
+        if !self.node_is_alive(node) {
+            return None;
+        }
+        if path.is_self() {
+            return Some(node);
+        }
+        let children_id = self.resolve::<Children>()?;
+        let name_id = self.resolve::<Name>()?;
+        if let Some(view) = self.declared_view() {
+            view.require_readable(children_id, "Children");
+            view.require_readable(name_id, "Name");
+        }
+        self.release_component_borrow();
+        let cell = self.world_access();
+        let mut current = node;
+        for segment in path.value().split('/') {
+            current = find_direct_child(cell, current, segment, children_id, name_id)?;
+        }
+        Some(current)
+    }
+
+    /// Resolve an absolute [`NodePath`] from the world's root nodes.
+    ///
+    /// Twin of C# `World.GetNode(NodePath)`: matches the first segment against
+    /// live root nodes (entities without a `Parent`, lowest entity index first)
+    /// and walks any remaining segments through direct children by exact `Name`.
+    /// Returns `None` for [`NodePath::THIS`] (`.`), which is relative.
+    ///
+    /// A declared-access script must declare `read(Name)`, `read(Parent)` (when
+    /// `Parent` is registered), and `read(Children)` for multi-segment paths.
+    pub fn get_world_node(&self, path: &NodePath) -> Option<Entity> {
+        if path.is_self() {
+            return None;
+        }
+        let name_id = self.resolve::<Name>()?;
+        let parent_id = self.resolve::<Parent>();
+        if let Some(view) = self.declared_view() {
+            view.require_readable(name_id, "Name");
+            if let Some(pid) = parent_id {
+                view.require_readable(pid, "Parent");
+            }
+        }
+        self.release_component_borrow();
+        let cell = self.world_access();
+        let mut segments = path.value().split('/');
+        let first = segments.next()?;
+        let mut current = cell
+            .archetypes()
+            .tables()
+            .filter(|table| table.has_component(name_id) && parent_id.is_none_or(|pid| !table.has_component(pid)))
+            .flat_map(|table| table.rows().map(|(_, entity)| entity))
+            .filter(|&node| read_component::<Name>(cell, node, name_id).is_some_and(|value| value.0 == first))
+            .min_by_key(|entity| entity.index())?;
+        if let Some(next_segment) = segments.next() {
+            let children_id = self.resolve::<Children>()?;
+            if let Some(view) = self.declared_view() {
+                view.require_readable(children_id, "Children");
+            }
+            current = find_direct_child(cell, current, next_segment, children_id, name_id)?;
+            for segment in segments {
+                current = find_direct_child(cell, current, segment, children_id, name_id)?;
+            }
+        }
+        Some(current)
+    }
+
     /// Whether `node` refers to a currently-live entity.
     pub fn is_alive(&self, node: Entity) -> bool {
         self.node_is_alive(node)
     }
+}
+
+fn find_direct_child(
+    cell: WorldAccess<'_>,
+    parent: Entity,
+    name: &str,
+    children_id: ComponentTypeId,
+    name_id: ComponentTypeId,
+) -> Option<Entity> {
+    let children = read_component::<Children>(cell, parent, children_id)?;
+    children
+        .0
+        .iter()
+        .copied()
+        .find(|&child| read_component::<Name>(cell, child, name_id).is_some_and(|value| value.0 == name))
 }

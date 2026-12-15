@@ -23,7 +23,7 @@ const MANIFEST: &str = r#"{
        "required": false, "default": 0,
        "claim": {"group": "key", "heldWhile": "Completion",
                  "heldValue": "WhenFinished", "zeroIsFree": true}},
-      {"name": "Completion", "kind": "enum", "enumType": "Game.Completion",
+      {"name": "Completion", "kind": "choice", "enumType": "Game.Completion",
        "values": ["Immediately", "WhenFinished"],
        "required": false, "default": "WhenFinished"}
     ]

@@ -444,7 +444,12 @@ public sealed partial record UiActionBatch(
 
 
 /// <summary>Identity of a registered UI listener.</summary>
-public readonly record struct UiListenerId(ulong Value);
+public readonly record struct UiListenerId
+{
+    internal UiListenerId(ulong value) => Value = value;
+
+    public ulong Value { get; }
+}
 
 public readonly record struct UiListenerOptions(bool Capture = false, bool Passive = false, bool Once = false);
 

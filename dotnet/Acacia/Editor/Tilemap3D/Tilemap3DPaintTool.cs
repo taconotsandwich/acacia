@@ -198,18 +198,18 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         committing = true;
         try
         {
-            using var next = TileData3D.Decode(data.Encode());
+            using var next = TileData3D.FromBytes(data.ToBytes());
             if (box is { } bounds) next.BoxFill(bounds, strokeTile, strokeOrientation);
             else foreach (var cell in stroke) next.SetTile(cell, strokeTile, strokeOrientation);
-            byte[] bytes = next.Encode();
-            if (bytes.AsSpan().SequenceEqual(data.Encode())) return;
+            byte[] bytes = next.ToBytes();
+            if (bytes.AsSpan().SequenceEqual(data.ToBytes())) return;
             string path = dataId.IsEmpty ? Tilemap3DValues.NewDataPath(WorldNodes.GetNode(target).Name) : EditorAssets.GetPath(dataId);
             using var scope = EditorUndo.BeginOperationScope("Paint tiles");
             var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
             if (dataId.IsEmpty) Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
             dataId = written;
             data.Dispose();
-            data = TileData3D.Decode(bytes);
+            data = TileData3D.FromBytes(bytes);
             committedPreview.Clear();
             committedPreview.UnionWith(stroke);
             committedBoxPreview = box;

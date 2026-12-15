@@ -43,7 +43,7 @@ public class BehaviorTaskConfigTests
         Assert.Equal(config, read);
         Assert.Equal(config.Values, read.Values);
         Assert.True(read.TryGet("Asset", out BehaviorTaskValue asset));
-        Assert.Equal(BehaviorTaskValueKind.AssetRef, asset.Kind);
+        Assert.Equal(BehaviorTaskFieldKind.AssetRef, asset.Kind);
         Assert.Equal(Asset.Value, asset.AsAsset);
         Assert.True(read.TryGet("Float", out BehaviorTaskValue single));
         Assert.Equal(1.5f, single.AsFloat);

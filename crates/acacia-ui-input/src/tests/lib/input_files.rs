@@ -189,7 +189,7 @@ fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
             .add_event_listener(UiCommandListener {
                 command: UiCommandId::new(id as u64 + 1),
                 element: state.identify(one),
-                listener: UiListenerId::ZERO,
+                listener: UiListenerId::default(),
                 event,
                 phase,
                 host: UiListenerHostKind::Rust,

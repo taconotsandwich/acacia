@@ -243,7 +243,7 @@ fn ui_event_prevent_default_cancels_active_cancelable_dispatch() {
     .expect("click action builds");
     let mut outcome = UiDispatchOutcome::default();
     let call = UiListenerCall {
-        listener: UiListenerId::new(1),
+        listener: UiListenerId::default(),
         options: UiListenerOptions {
             capture: false.into(),
             passive: false.into(),

@@ -233,6 +233,21 @@ public class UiCanonicalMessageTests
     }
 
     [Fact]
+    public void UiListenerIdIsOpaqueWithPublicValueGetterOnly()
+    {
+        var type = typeof(UiListenerId);
+        const System.Reflection.BindingFlags PublicInstance =
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+        Assert.Empty(type.GetConstructors(PublicInstance));
+
+        var valueProp = Assert.Single(type.GetProperties(PublicInstance));
+        Assert.Equal("Value", valueProp.Name);
+        Assert.NotNull(valueProp.GetGetMethod());
+        Assert.Null(valueProp.GetSetMethod());
+        Assert.Equal(42UL, new UiListenerId(42UL).Value);
+    }
+
+    [Fact]
     public void DirectResultReadsAnElementListInDocumentOrder()
     {
         byte[] message = ElementsMessage(new UiElementId(9, 2), new UiElementId(5, 1));

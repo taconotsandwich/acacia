@@ -32,7 +32,7 @@ pub use group::{
     dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed, group_is_complete,
     group_loaded_count, group_total_count, load_group, load_label, preload_label,
 };
-pub use handles::{handle_error_message, handle_progress, handle_state};
+pub use handles::{handle_asset_id, handle_error_message, handle_progress, handle_state};
 pub use loading::{load_by_id, load_by_key, reload_from_bytes};
 pub use payload::{binary_asset, binary_asset_len, text_asset};
 pub use registry::{

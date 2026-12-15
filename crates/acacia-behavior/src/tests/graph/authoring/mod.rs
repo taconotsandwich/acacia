@@ -31,7 +31,7 @@ const MANIFEST: &str = r#"{
       {"name": "Graph", "kind": "assetRef",
        "assetType": "BehaviorGraphAsset", "required": true},
       {"name": "Label", "kind": "string", "required": true},
-      {"name": "Mode", "kind": "enum", "enumType": "Game.Mode",
+      {"name": "Mode", "kind": "choice", "enumType": "Game.Mode",
        "values": ["Fast", "Slow"], "required": false, "default": "Slow"},
       {"name": "Slot", "kind": "identifier", "identifierType": "Game.Slot",
        "required": false, "default": 0},

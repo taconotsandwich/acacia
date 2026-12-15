@@ -17,7 +17,7 @@
 
 #[cfg(feature = "assets")]
 mod with_the_asset_stack {
-    use acacia_core::{Asset, AssetId, AssetState, PackCompression};
+    use acacia_core::{Asset, AssetId, AssetRef, AssetState, PackCompression};
     use acacia_ecs::{Access, World, WorldAccess};
     use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
     use acacia_loader::{AssetServer, Bytes, BytesLoader, Text, TextLoader};
@@ -188,6 +188,10 @@ mod with_the_asset_stack {
         let root = {
             let mut ctx = exclusive_ctx(scope.world(), &seams);
             let asset = ctx.load_asset_by_id::<crate::NodeAsset>(id).unwrap();
+            assert_eq!(asset.asset_ref(), AssetRef::<crate::NodeAsset>::new(id));
+            let by_key = ctx.load_asset::<crate::NodeAsset>("project://actor").unwrap();
+            assert_eq!(by_key.asset_ref(), AssetRef::<crate::NodeAsset>::new(id));
+            drop(by_key);
             ctx.spawn_node(&asset, crate::SpawnOptions::default()).unwrap()
         };
         assert_eq!(tabled(id), 0);
@@ -227,6 +231,7 @@ mod with_the_asset_stack {
 
         let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the catalog files the key");
 
+        assert_eq!(handle.asset_ref(), AssetRef::<Text>::new(fixture.text));
         assert_eq!(handle.state(), AssetState::Loaded);
         assert!(handle.is_loaded());
         assert_eq!(handle.progress(), 1.0);
@@ -276,6 +281,7 @@ mod with_the_asset_stack {
         let handle = ctx
             .load_asset_by_id::<Text>(fixture.text)
             .expect("the claim matches what the catalog recorded");
+        assert_eq!(handle.asset_ref(), AssetRef::<Text>::new(fixture.text));
         assert_eq!(handle.text().unwrap(), "hello");
     }
 
@@ -306,6 +312,7 @@ mod with_the_asset_stack {
         assert_eq!(tabled(fixture.text), 1);
 
         let clone = handle.clone();
+        assert_eq!(clone.asset_ref(), handle.asset_ref());
         assert_eq!(clone.text().unwrap(), "hello");
         drop(clone);
 

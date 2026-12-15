@@ -28,7 +28,7 @@ impl UiListenerHost for ManagedListeners {
                 .to_le_bytes(),
         );
         for call in calls {
-            payload.extend_from_slice(&call.listener.get().to_le_bytes());
+            payload.extend_from_slice(&call.listener.value().to_le_bytes());
             payload.extend_from_slice(&u32::from(call.options.passive.get()).to_le_bytes());
             payload.extend_from_slice(&u32::from(call.options.once.get()).to_le_bytes());
         }

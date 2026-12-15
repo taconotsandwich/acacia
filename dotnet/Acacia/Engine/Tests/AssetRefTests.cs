@@ -193,6 +193,30 @@ public class AssetRefTests
     }
 
     [Fact]
+    public void AssetHandle_BytesAndText_ExposePayloadsAndRejectMissingOrDisposed()
+    {
+        var bytesHandle = new AssetHandle<TestAsset>(
+            AssetRef<TestAsset>.From(Guid.NewGuid()),
+            handle: 0,
+            state: () => AssetState.Loaded,
+            bytes: () => [1, 2, 3]);
+        Assert.Equal(new byte[] { 1, 2, 3 }, bytesHandle.Bytes);
+        Assert.Throws<InvalidOperationException>(() => bytesHandle.Text);
+        bytesHandle.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => bytesHandle.Bytes);
+
+        var textHandle = new AssetHandle<TestAsset>(
+            AssetRef<TestAsset>.From(Guid.NewGuid()),
+            handle: 0,
+            state: () => AssetState.Loaded,
+            text: () => "hello");
+        Assert.Equal("hello", textHandle.Text);
+        Assert.Throws<InvalidOperationException>(() => textHandle.Bytes);
+        textHandle.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => textHandle.Text);
+    }
+
+    [Fact]
     public void AssetLoadError_RejectsInvalidShape()
     {
         Assert.Throws<ArgumentException>(() => new AssetLoadError(AssetId.Empty, "message"));

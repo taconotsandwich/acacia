@@ -76,7 +76,13 @@ impl ScriptCtx<'_> {
     pub fn load_asset<T: Asset>(&self, key: &str) -> Result<AssetHandle<T>, AssetError> {
         let seam = self.asset_seam();
         let raw = self.with_world(|world| seam.load_key(world, key))?;
-        Ok(AssetHandle::adopt(raw, seam))
+        match seam.asset_id(raw) {
+            Ok(id) => Ok(AssetHandle::adopt(raw, id, seam)),
+            Err(error) => {
+                let _ = seam.release(raw);
+                Err(error)
+            }
+        }
     }
 
     /// Load the asset with the stable id `id`, as a `T`, refusing the load when
@@ -92,7 +98,7 @@ impl ScriptCtx<'_> {
         }
         let seam = self.asset_seam();
         let raw = self.with_world(|world| seam.load_id(world, id))?;
-        Ok(AssetHandle::adopt(raw, seam))
+        Ok(AssetHandle::adopt(raw, id, seam))
     }
 
     /// The catalog type name recorded for `id`, e.g. `acacia.loader.text`.

@@ -101,7 +101,7 @@ fn proxy_listener_registration_requires_the_world() {
         vec![UiPresentationCommandData::AddEventListener(UiCommandListener {
             command: UiCommandId::new(1),
             element: element(&world, canvas, "go"),
-            listener: UiListenerId::new(2),
+            listener: UiListenerId::default(),
             event: UiEventId::Click,
             phase: UiEventPhase::End,
             host: UiListenerHostKind::Managed,

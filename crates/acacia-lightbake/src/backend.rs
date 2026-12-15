@@ -1,18 +1,23 @@
 //! How the integrator traces rays. It hands a backend whole batches of rays
 //! so a GPU or hardware ray-tracing backend can trace them in one dispatch.
 
-use glam::Vec3;
+use acacia_core::Ray;
 
 use crate::bvh::Bvh;
 use crate::scene::BakeScene;
 
-/// A ray that hits surfaces at distances in `(0, t_max)`.
+/// A bounded ray query that hits surfaces at distances in `(0, t_max)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Ray {
-    pub origin: Vec3,
-    /// Unit length.
-    pub direction: Vec3,
+pub struct TraceRay {
+    /// Origin and unit-length direction.
+    pub ray: Ray,
     pub t_max: f32,
+}
+
+impl TraceRay {
+    pub const fn new(ray: Ray, t_max: f32) -> Self {
+        Self { ray, t_max }
+    }
 }
 
 /// Where a ray first meets a triangle.
@@ -33,11 +38,11 @@ pub struct Hit {
 pub trait TraceBackend: Sync {
     /// Write the closest hit of `rays[i]` to `hits[i]`, `None` on a miss.
     /// Both slices have the same length.
-    fn closest_hits(&self, rays: &[Ray], hits: &mut [Option<Hit>]);
+    fn closest_hits(&self, rays: &[TraceRay], hits: &mut [Option<Hit>]);
 
     /// Write whether anything blocks `rays[i]` to `occluded[i]`. Both slices
     /// have the same length.
-    fn occluded(&self, rays: &[Ray], occluded: &mut [bool]);
+    fn occluded(&self, rays: &[TraceRay], occluded: &mut [bool]);
 }
 
 /// Traces on the CPU through the crate's own bounding volume hierarchy.
@@ -55,17 +60,17 @@ impl CpuBackend {
 }
 
 impl TraceBackend for CpuBackend {
-    fn closest_hits(&self, rays: &[Ray], hits: &mut [Option<Hit>]) {
+    fn closest_hits(&self, rays: &[TraceRay], hits: &mut [Option<Hit>]) {
         assert_eq!(rays.len(), hits.len(), "one hit slot per ray");
-        for (ray, hit) in rays.iter().zip(hits) {
-            *hit = self.bvh.closest_hit(ray);
+        for (query, hit) in rays.iter().zip(hits) {
+            *hit = self.bvh.closest_hit(&query.ray, query.t_max);
         }
     }
 
-    fn occluded(&self, rays: &[Ray], occluded: &mut [bool]) {
+    fn occluded(&self, rays: &[TraceRay], occluded: &mut [bool]) {
         assert_eq!(rays.len(), occluded.len(), "one result per ray");
-        for (ray, blocked) in rays.iter().zip(occluded) {
-            *blocked = self.bvh.occluded(ray);
+        for (query, blocked) in rays.iter().zip(occluded) {
+            *blocked = self.bvh.occluded(&query.ray, query.t_max);
         }
     }
 }
