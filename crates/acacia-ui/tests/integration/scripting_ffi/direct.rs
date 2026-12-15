@@ -19,10 +19,7 @@ fn call(writer: UIMessageWriter, commands: &[UIPresentationCommand]) -> Vec<u8> 
     // SAFETY: on Ok the export hands over a `len`-byte allocation that stays
     // valid until it is released.
     let bytes = unsafe { std::slice::from_raw_parts(pointer, len as usize) }.to_vec();
-    // SAFETY: the unchanged pair from one successful call, released once.
-    unsafe {
-        acacia_ui_presentation_result_release(pointer, len);
-    }
+    assert_eq!(acacia_ui_presentation_result_release(pointer, len), StatusCode::Ok);
     bytes
 }
 
@@ -227,10 +224,10 @@ fn direct_transport_checks_buffers_and_world_presence() {
     let (status, pointer, _) = execute(&[0u8; 32]);
     assert_eq!(status, StatusCode::InternalError);
     assert!(pointer.is_null());
-    // SAFETY: a null pointer is never freed.
-    unsafe {
-        acacia_ui_presentation_result_release(std::ptr::null_mut(), 0);
-    }
+    assert_eq!(
+        acacia_ui_presentation_result_release(std::ptr::null_mut(), 0),
+        StatusCode::Ok
+    );
 }
 
 #[test]
