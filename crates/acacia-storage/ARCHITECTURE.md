@@ -86,8 +86,7 @@ Package: `acacia-persistence`. Zone: runtime.
 - Dependents, each through its `acacia-persistence` feature unless
   noted: `acacia-runtime`, the `acacia` facade (re-exported as
   `persistence`), `acacia-build` (parses the protection names a build
-  bakes in); `acacia-persistence-ffi`;
-  `acacia-script-rs` (`persistence`); `acacia-persistence-editor` in
+  bakes in); `acacia-persistence-ffi`; `acacia-persistence-editor` in
   tests.
 
 ## Testing
@@ -97,7 +96,7 @@ Package: `acacia-persistence`. Zone: runtime.
   `testdata/serialization/storage/`, whose payloads are the C#-written
   trees in `testdata/serialization/persistence/`;
   `ACACIA_UPDATE_SERIALIZATION_FIXTURES` rewrites them.
-- Steps: `breadth.acacia-storage`; `fast.script-rs-persistence-tests`
+- Steps: `breadth.acacia-storage`; `fast.runtime-persistence-tests`
   runs Rust script saves and options against a real store.
 
 ## Entry points

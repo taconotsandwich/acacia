@@ -584,7 +584,6 @@ acacia-persistence = [
     "acacia-core",
     "dep:acacia-storage",
     "acacia-script-cs?/acacia-persistence",
-    "acacia-script-rs?/persistence",
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
@@ -762,3 +761,8 @@ workspace = true
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[[test]]
+name = "persistence_interop"
+path = "tests/persistence_interop/main.rs"
+required-features = ["acacia-persistence", "scripting-rs"]

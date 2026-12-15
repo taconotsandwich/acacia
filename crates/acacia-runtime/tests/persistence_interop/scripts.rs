@@ -1,17 +1,17 @@
-//! `ScriptCtx::saves` and `ScriptCtx::options` on a real store: a script's saves and options
-//! are the bytes the managed `SaveSystem` and `Options` write, and the calls apply the managed
-//! rules for metadata, missing options and field resets.
+//! `ScriptCtx::save_system` and `ScriptCtx::options` on a real store: a script's
+//! saves and options are the bytes the managed `SaveSystem` and `Options` write,
+//! and the calls apply the managed rules for metadata, missing options, and
+//! field resets.
 
 use std::collections::BTreeMap;
 
 use acacia_ecs::{Entity, World, WorldAccess};
+use acacia_runtime::script_persistence_seam;
 use acacia_script_rs::tree::{self, TreeObject};
 use acacia_script_rs::{PersistenceError, PersistenceSeam, SaveMetadata, ScriptCtx, ScriptSeams};
-use glam::Quat;
 
-use super::Store;
 use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
-use crate::support::fixture;
+use crate::{Store, fixture};
 
 /// Run `body` inside a script context over `world` whose seams reach `persistence`.
 fn in_script<R>(world: &World, persistence: PersistenceSeam, body: impl FnOnce(&ScriptCtx<'_>) -> R) -> R {
@@ -45,9 +45,9 @@ fn chapter_metadata() -> SaveMetadata {
 #[test]
 fn a_script_save_holds_the_tree_the_managed_save_system_writes() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        ctx.saves()
-            .write(0, &mut golden_save(), &chapter_metadata())
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        ctx.save_system()
+            .write(0, &mut golden_save(), Some(&chapter_metadata()))
             .expect("writes");
     });
     let document = store.save_system().read_raw(0).expect("reads").expect("a save");
@@ -59,12 +59,17 @@ fn a_script_save_holds_the_tree_the_managed_save_system_writes() {
 fn a_script_reads_the_csharp_written_slot() {
     let store = Store::new(4);
     store.place("saves/slot_0.bin", &fixture("storage/save.acsv"));
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        let save: GoldenSave = ctx.saves().read(0).expect("reads").expect("a save");
-        assert_eq!((save.level.as_str(), save.facing), ("forest", Quat::IDENTITY));
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        let result = ctx.save_system().read::<GoldenSave>(0).expect("reads");
+        assert!(result.exists);
+        let save = result.data.expect("a save");
+        assert_eq!(
+            (save.level.as_str(), save.facing.as_slice()),
+            ("forest", &[0.0, 0.0, 0.0, 1.0][..])
+        );
         assert_eq!(shared_quest_name(&save), "dragon");
 
-        let slots = ctx.saves().list().expect("lists");
+        let slots = ctx.save_system().list_slots().expect("lists");
         let [slot] = &slots[..] else {
             panic!("one slot: {slots:?}");
         };
@@ -76,23 +81,23 @@ fn a_script_reads_the_csharp_written_slot() {
 }
 
 #[test]
-fn an_empty_slot_reads_as_none_or_the_default() {
+fn an_empty_slot_reads_as_missing_or_the_default() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        let saves = ctx.saves();
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        let saves = ctx.save_system();
         assert_eq!(saves.exists(2), Ok(false));
-        assert!(saves.read::<GoldenSave>(2).expect("reads").is_none());
+        let empty = saves.read::<GoldenSave>(2).expect("reads");
+        assert!(!empty.exists);
+        assert!(empty.data.is_none());
         let fallback: GoldenSave = saves.read_or_default(2).expect("reads");
         assert!(fallback.level.is_empty() && fallback.quests.is_empty());
 
-        saves
-            .write(2, &mut golden_save(), &SaveMetadata::default())
-            .expect("writes");
+        saves.write(2, &mut golden_save(), None).expect("writes");
         assert_eq!(saves.exists(2), Ok(true));
         let stored: GoldenSave = saves.read_or_default(2).expect("reads");
         assert_eq!(stored.level, "forest");
 
-        saves.delete(2).expect("deletes");
+        saves.delete_slot(2).expect("deletes");
         assert_eq!(saves.exists(2), Ok(false));
     });
 }
@@ -105,9 +110,11 @@ fn play_time_and_thumbnail_are_stored_under_the_managed_keys() {
         playtime_seconds: Some(12.5),
         thumbnail_path: Some(String::from("shots/slot_1.png")),
     };
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        ctx.saves().write(1, &mut golden_save(), &metadata).expect("writes");
-        let slots = ctx.saves().list().expect("lists");
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        ctx.save_system()
+            .write(1, &mut golden_save(), Some(&metadata))
+            .expect("writes");
+        let slots = ctx.save_system().list_slots().expect("lists");
         let [slot] = &slots[..] else {
             panic!("one slot: {slots:?}");
         };
@@ -145,26 +152,24 @@ fn save_metadata_is_checked_as_the_managed_metadata_is() {
             ..SaveMetadata::default()
         },
     ];
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
+    in_script(&store.world, script_persistence_seam(), |ctx| {
         for metadata in &refused {
-            let result = ctx.saves().write(0, &mut golden_save(), metadata);
+            let result = ctx.save_system().write(0, &mut golden_save(), Some(metadata));
             assert!(
                 matches!(result, Err(PersistenceError::InvalidArgument(_))),
                 "{metadata:?}: {result:?}"
             );
         }
-        assert_eq!(ctx.saves().exists(0), Ok(false));
+        assert_eq!(ctx.save_system().exists(0), Ok(false));
     });
 }
 
 #[test]
 fn a_stored_key_the_type_does_not_have_fails_the_save_read_with_its_path() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        ctx.saves()
-            .write(3, &mut golden_options(), &SaveMetadata::default())
-            .expect("writes");
-        let result = ctx.saves().read::<GoldenSave>(3);
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        ctx.save_system().write(3, &mut golden_options(), None).expect("writes");
+        let result = ctx.save_system().read::<GoldenSave>(3);
         let Err(error @ PersistenceError::Serialization { .. }) = &result else {
             panic!("a serialization error: {result:?}");
         };
@@ -175,8 +180,8 @@ fn a_stored_key_the_type_does_not_have_fails_the_save_read_with_its_path() {
 #[test]
 fn a_slot_outside_the_store_names_the_range() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        let result = ctx.saves().write(9, &mut golden_save(), &SaveMetadata::default());
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        let result = ctx.save_system().write(9, &mut golden_save(), None);
         assert_eq!(
             result,
             Err(PersistenceError::InvalidSlot {
@@ -194,7 +199,7 @@ fn a_slot_outside_the_store_names_the_range() {
 #[test]
 fn script_options_hold_the_tree_the_managed_options_write() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
+    in_script(&store.world, script_persistence_seam(), |ctx| {
         ctx.options().save(&mut golden_options()).expect("saves");
     });
     let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
@@ -205,7 +210,7 @@ fn script_options_hold_the_tree_the_managed_options_write() {
 fn a_script_reads_the_csharp_written_options_file() {
     let store = Store::new(4);
     store.place("options.bin", &fixture("storage/options.acop"));
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
+    in_script(&store.world, script_persistence_seam(), |ctx| {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(golden_options()));
     });
 }
@@ -213,7 +218,7 @@ fn a_script_reads_the_csharp_written_options_file() {
 #[test]
 fn missing_options_are_stored_as_the_defaults_on_first_read() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
+    in_script(&store.world, script_persistence_seam(), |ctx| {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
     let defaults = tree::write(&mut GoldenOptions::default()).expect("writes");
@@ -224,7 +229,7 @@ fn missing_options_are_stored_as_the_defaults_on_first_read() {
 #[test]
 fn reset_stores_the_defaults() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
+    in_script(&store.world, script_persistence_seam(), |ctx| {
         let options = ctx.options();
         options.save(&mut golden_options()).expect("saves");
         assert_eq!(options.reset::<GoldenOptions>(), Ok(GoldenOptions::default()));
@@ -238,14 +243,14 @@ fn reset_stores_the_defaults() {
 #[test]
 fn reset_field_sets_one_stored_field_back_and_saves() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        let mut options = golden_options();
-        ctx.options().reset_field(&mut options, "quality").expect("resets");
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        ctx.options().save(&mut golden_options()).expect("saves");
+        let updated = ctx.options().reset_field::<GoldenOptions>("quality").expect("resets");
         let expected = GoldenOptions {
             master_volume: 0.5,
             quality: String::from("high"),
         };
-        assert_eq!(options, expected);
+        assert_eq!(updated, expected);
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(expected));
     });
 }
@@ -253,16 +258,14 @@ fn reset_field_sets_one_stored_field_back_and_saves() {
 #[test]
 fn reset_field_takes_the_stored_key_of_a_field_the_type_stores() {
     let store = Store::new(4);
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
-        let mut options = golden_options();
+    in_script(&store.world, script_persistence_seam(), |ctx| {
         for field in ["master_volume", "volume", "  "] {
-            let result = ctx.options().reset_field(&mut options, field);
+            let result = ctx.options().reset_field::<GoldenOptions>(field);
             assert!(
                 matches!(result, Err(PersistenceError::InvalidArgument(_))),
                 "{field}: {result:?}"
             );
         }
-        assert_eq!(options, golden_options());
     });
     let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, None);
@@ -276,7 +279,7 @@ fn a_stored_options_key_the_type_does_not_have_fails_strict() {
         .options()
         .save_raw(GoldenOptions::TYPE_ID, foreign)
         .expect("stores");
-    in_script(&store.world, PersistenceSeam::local(), |ctx| {
+    in_script(&store.world, script_persistence_seam(), |ctx| {
         let result = ctx.options().get::<GoldenOptions>();
         let Err(error @ PersistenceError::Serialization { .. }) = &result else {
             panic!("a serialization error: {result:?}");
@@ -290,11 +293,11 @@ fn without_a_store_the_calls_say_why() {
     let world = World::new();
     for (persistence, why) in [
         (PersistenceSeam::unavailable(), PersistenceError::Unavailable),
-        (PersistenceSeam::local(), PersistenceError::NotConfigured),
+        (script_persistence_seam(), PersistenceError::NotConfigured),
     ] {
         in_script(&world, persistence, |ctx| {
-            assert_eq!(ctx.saves().exists(0), Err(why.clone()));
-            assert_eq!(ctx.saves().list(), Err(why.clone()));
+            assert_eq!(ctx.save_system().exists(0), Err(why.clone()));
+            assert_eq!(ctx.save_system().list_slots(), Err(why.clone()));
             assert_eq!(ctx.options().get::<GoldenOptions>(), Err(why.clone()));
         });
     }

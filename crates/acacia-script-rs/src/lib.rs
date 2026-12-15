@@ -201,9 +201,12 @@ pub use callbacks::{
     OnDisable, OnEnable, Start, Update,
 };
 pub use ctx::{
-    AssetError, AssetHandle, AssetSeam, CommandSeam, ComponentIds, DataError, EventIds, EventStream, NodeAsset,
-    OptionsStore, PersistenceError, PersistenceSeam, ResourceIds, SaveMetadata, Saves, ScriptCtx, ScriptSeams,
-    SpawnOptions, SpawnPlacement,
+    AssetError, AssetHandle, AssetSeam, AutoSaveConfig, CommandSeam, ComponentIds, DataError, EventIds, EventStream,
+    NodeAsset, Options, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceRegistry,
+    PersistenceSeam, PersistenceSeamFunctions, PersistenceTypeSchema, RawAutoSaveConfig, RawOptionsChangedHandler,
+    ResourceIds, SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability, SaveStorageStatus,
+    SaveSystem, SaveTask, ScriptCtx, ScriptSeams, SpawnOptions, SpawnPlacement, clear_persistence_seam,
+    register_persistence_seam,
 };
 pub use field_access::{ScriptFieldAccess, ScriptFieldAccessError, ScriptFieldValues};
 pub use identity::{CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR, ScriptName, ScriptNameError};

@@ -66,8 +66,8 @@ pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};
 pub use persistence::{
     AutoSaveConfig, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema,
-    SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability, SaveStorageStatus, SaveTask,
-    SaveTaskHandle,
+    RawAutoSaveConfig, SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability,
+    SaveStorageStatus, SaveTask, SaveTaskHandle,
 };
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use rect::Rect;

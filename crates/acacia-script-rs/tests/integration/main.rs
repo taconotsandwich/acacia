@@ -8,7 +8,5 @@
 
 mod former_names;
 mod golden;
-#[cfg(feature = "persistence")]
-mod persistence_interop;
 mod support;
 mod tree_interop;

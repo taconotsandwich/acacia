@@ -5,11 +5,12 @@ use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
+use acacia_core::persistence::validate_persistence_name;
 use acacia_ecs::World;
 
 use crate::tree::{self, LoadMode, Table, TreeObject, VERSION_KEY};
 
-use super::{PersistenceError, PersistenceSeam, require_name};
+use super::{PersistenceError, PersistenceSeam};
 
 /// The options documents of the world's persistence store, from
 /// [`ScriptCtx::options`](crate::ScriptCtx::options).
@@ -17,15 +18,12 @@ use super::{PersistenceError, PersistenceSeam, require_name};
 /// A type's document is the value tree it writes, kept under its
 /// [`TreeObject::TYPE_ID`], the id the managed `Options` derives from the same
 /// name, so either language reads the options the other saved.
-///
-/// Unlike the managed `Options`, nothing here keeps a live instance: every
-/// [`get`](Self::get) reads the store, and no change is announced.
-pub struct OptionsStore<'a> {
+pub struct Options<'a> {
     seam: PersistenceSeam,
     world: &'a World,
 }
 
-impl<'a> OptionsStore<'a> {
+impl<'a> Options<'a> {
     pub(super) fn new(seam: PersistenceSeam, world: &'a World) -> Self {
         Self { seam, world }
     }
@@ -34,7 +32,7 @@ impl<'a> OptionsStore<'a> {
     /// `T::default()`, saved first, as the managed `Options.Get` does.
     pub fn get<T: TreeObject>(&self) -> Result<T, PersistenceError> {
         let mut bytes = Vec::new();
-        if self.seam.read_options(self.world, T::TYPE_ID, &mut bytes)? {
+        if self.seam.load_options(self.world, T::TYPE_ID, &mut bytes)? {
             return Ok(tree::read(&bytes, LoadMode::Strict)?);
         }
         self.reset()
@@ -44,7 +42,7 @@ impl<'a> OptionsStore<'a> {
     /// before-save hook, hence `&mut`.
     pub fn save<T: TreeObject>(&self, options: &mut T) -> Result<(), PersistenceError> {
         let bytes = tree::write(options)?;
-        self.seam.write_options(self.world, T::TYPE_ID, &bytes)
+        self.seam.save_options(self.world, T::TYPE_ID, &bytes)
     }
 
     /// Save `T::default()` as the options of `T` and hand it back.
@@ -54,25 +52,27 @@ impl<'a> OptionsStore<'a> {
         Ok(defaults)
     }
 
-    /// Set the stored field `field` of `options` back to the value
-    /// `T::default()` holds there, then save `options`.
+    /// Reset one stored field of `T` back to the value `T::default()` holds
+    /// there, save the updated options, and return the updated value.
     ///
-    /// `field` is the stored key, as the managed `Options.Reset(fieldName)`
+    /// `field_name` is the stored key, as the managed `Options.Reset(fieldName)`
     /// takes it.
-    pub fn reset_field<T: TreeObject>(&self, options: &mut T, field: &str) -> Result<(), PersistenceError> {
-        require_name(field, "An options field name")?;
+    pub fn reset_field<T: TreeObject>(&self, field_name: &str) -> Result<T, PersistenceError> {
+        validate_persistence_name(field_name, "An options field name")?;
         let mut defaults = tree::write_table(&mut T::default())?;
         let value = defaults
-            .remove(field)
-            .ok_or_else(|| PersistenceError::InvalidArgument(format!("{} stores no field '{field}'.", T::NAME)))?;
+            .remove(field_name)
+            .ok_or_else(|| PersistenceError::InvalidArgument(format!("{} stores no field '{field_name}'.", T::NAME)))?;
         let mut one = Table::new();
-        one.insert(field.to_string(), value);
+        one.insert(field_name.to_string(), value);
         // The current version, so an upgrade does not take the one field for an
         // older tree.
         if let Some(version) = defaults.remove(VERSION_KEY) {
             one.insert(VERSION_KEY.to_string(), version);
         }
-        tree::read_table_into(&one, options, LoadMode::Strict)?;
-        self.save(options)
+        let mut current = self.get::<T>()?;
+        tree::read_table_into(&one, &mut current, LoadMode::Strict)?;
+        self.save(&mut current)?;
+        Ok(current)
     }
 }

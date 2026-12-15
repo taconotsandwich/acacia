@@ -212,9 +212,9 @@ fast-script-rs-doc-tests:
 
 # Rust scripting saves and options on a real persistence store
 [private, group("fast")]
-[metadata("id=fast.script-rs-persistence-tests", "timeout=900", "host=any", "kind=libtest", "packages=acacia-persistence")]
-fast-script-rs-persistence-tests:
-    cargo test -p acacia-script-rs --features persistence --test integration --locked -- persistence_interop::
+[metadata("id=fast.runtime-persistence-tests", "timeout=900", "host=any", "kind=libtest", "packages=acacia-persistence")]
+fast-runtime-persistence-tests:
+    cargo test -p acacia-runtime --no-default-features --features acacia-persistence,scripting-rs --test persistence_interop --locked
 
 # Rust script attach with the node component registry
 [private, group("fast")]

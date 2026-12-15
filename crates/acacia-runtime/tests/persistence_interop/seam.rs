@@ -1,14 +1,15 @@
-//! `PersistenceSeam::local` against a real `SaveSystem`: the entries reach the
-//! store the world holds, keep its files, and report its failures.
+//! The runtime's registered `PersistenceSeam` against real `SaveSystem` and
+//! `Options` resources: the entries reach the store the world holds, keep its
+//! files, and report its failures.
 
 use std::collections::BTreeMap;
 
 use acacia_core::SaveDocument;
 use acacia_ecs::World;
-use acacia_script_rs::{PersistenceError, PersistenceSeam, ScriptSeams};
+use acacia_runtime::{register_script_persistence_seam, script_persistence_seam};
+use acacia_script_rs::{PersistenceError, ScriptSeams};
 
-use super::Store;
-use crate::support::fixture;
+use crate::{Store, fixture};
 
 fn metadata(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs
@@ -20,7 +21,7 @@ fn metadata(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 #[test]
 fn a_save_goes_through_the_world_store_and_back() {
     let store = Store::new(4);
-    let seam = PersistenceSeam::local();
+    let seam = script_persistence_seam();
     let pairs = metadata(&[("chapter", "2"), ("playtime_seconds", "12.5")]);
     seam.write_save(&store.world, 1, b"tree", &pairs).expect("writes");
 
@@ -32,7 +33,7 @@ fn a_save_goes_through_the_world_store_and_back() {
     assert_eq!(document.timestamp_unix_seconds, read.timestamp_unix_seconds);
 
     let mut slots = Vec::new();
-    seam.list_saves(&store.world, &mut slots).expect("lists");
+    seam.list_slots(&store.world, &mut slots).expect("lists");
     assert_eq!(slots.len(), 1);
     assert_eq!(
         (
@@ -43,7 +44,7 @@ fn a_save_goes_through_the_world_store_and_back() {
         (1, Some(12.5), None)
     );
 
-    seam.delete_save(&store.world, 1).expect("deletes");
+    seam.delete_slot(&store.world, 1).expect("deletes");
     assert_eq!(seam.save_exists(&store.world, 1), Ok(false));
     assert_eq!(seam.read_save(&store.world, 1, &mut read), Ok(false));
     assert_eq!(read.data, b"tree", "an empty slot leaves the buffer alone");
@@ -52,15 +53,15 @@ fn a_save_goes_through_the_world_store_and_back() {
 #[test]
 fn options_are_kept_per_type_id() {
     let store = Store::new(1);
-    let seam = PersistenceSeam::local();
-    seam.write_options(&store.world, 1, b"one").expect("writes");
-    seam.write_options(&store.world, 2, b"two").expect("writes");
+    let seam = script_persistence_seam();
+    seam.save_options(&store.world, 1, b"one").expect("writes");
+    seam.save_options(&store.world, 2, b"two").expect("writes");
 
     let mut read = Vec::new();
-    assert_eq!(seam.read_options(&store.world, 1, &mut read), Ok(true));
+    assert_eq!(seam.load_options(&store.world, 1, &mut read), Ok(true));
     assert_eq!(read, b"one");
     seam.reset_options(&store.world, 1).expect("resets");
-    assert_eq!(seam.read_options(&store.world, 1, &mut read), Ok(false));
+    assert_eq!(seam.load_options(&store.world, 1, &mut read), Ok(false));
     assert_eq!(read, b"one", "a missing document leaves the buffer alone");
     assert_eq!(store.options().load_raw(2).expect("reads"), Some(b"two".to_vec()));
 }
@@ -71,7 +72,10 @@ fn the_csharp_written_slot_file_reads_with_its_metadata_and_tree() {
     store.place("saves/slot_0.bin", &fixture("storage/save.acsv"));
 
     let mut read = SaveDocument::default();
-    assert_eq!(PersistenceSeam::local().read_save(&store.world, 0, &mut read), Ok(true));
+    assert_eq!(
+        script_persistence_seam().read_save(&store.world, 0, &mut read),
+        Ok(true)
+    );
     assert_eq!(read.timestamp_unix_seconds, 1_700_000_000);
     assert_eq!(read.metadata, metadata(&[("chapter", "2"), ("character", "Aría")]));
     assert_eq!(read.data, fixture("persistence/save.aval"));
@@ -81,7 +85,7 @@ fn the_csharp_written_slot_file_reads_with_its_metadata_and_tree() {
 fn a_slot_outside_the_store_range_is_an_invalid_slot() {
     let store = Store::new(4);
     assert_eq!(
-        PersistenceSeam::local().write_save(&store.world, 4, b"tree", &BTreeMap::new()),
+        script_persistence_seam().write_save(&store.world, 4, b"tree", &BTreeMap::new()),
         Err(PersistenceError::InvalidSlot {
             slot_index: 4,
             max_save_slots: 4,
@@ -94,7 +98,7 @@ fn a_store_failure_carries_the_store_message() {
     let store = Store::new(1);
     store.place("saves/slot_0.bin", b"junk");
     assert_eq!(
-        PersistenceSeam::local().read_save(&store.world, 0, &mut SaveDocument::default()),
+        script_persistence_seam().read_save(&store.world, 0, &mut SaveDocument::default()),
         Err(PersistenceError::InvalidData(String::from(
             "persistence document has invalid magic"
         )))
@@ -104,16 +108,17 @@ fn a_store_failure_carries_the_store_message() {
 #[test]
 fn a_world_without_a_store_is_not_configured() {
     let world = World::new();
-    let seam = PersistenceSeam::local();
+    let seam = script_persistence_seam();
     assert_eq!(seam.save_exists(&world, 0), Err(PersistenceError::NotConfigured));
     assert_eq!(
-        seam.read_options(&world, 1, &mut Vec::new()),
+        seam.load_options(&world, 1, &mut Vec::new()),
         Err(PersistenceError::NotConfigured)
     );
 }
 
 #[test]
-fn the_default_seams_reach_the_store_in_an_image_that_links_it() {
+fn registered_default_seams_reach_the_store() {
+    register_script_persistence_seam();
     let store = Store::new(1);
     let seams = ScriptSeams::default();
     assert_eq!(seams.persistence().save_exists(&store.world, 0), Ok(false));

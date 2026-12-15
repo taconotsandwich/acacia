@@ -276,6 +276,22 @@ impl<T> AutoSaveConfig<T> {
     }
 }
 
+/// Encoded save bytes and validated metadata pairs produced by an auto-save tick.
+pub type RawAutoSavePayload = (Vec<u8>, BTreeMap<String, String>);
+
+/// Type-erased factory invoked on each auto-save tick.
+pub type RawAutoSaveFactory = Box<dyn FnMut() -> Result<RawAutoSavePayload, PersistenceError> + Send + Sync>;
+
+/// Type-erased automatic save configuration crossing the persistence seam.
+pub struct RawAutoSaveConfig {
+    /// Save slot written by each auto-save tick.
+    pub slot_index: u32,
+    /// Seconds between automatic saves.
+    pub interval_seconds: f32,
+    /// Produces the encoded save bytes and validated metadata pairs on each tick.
+    pub payload_factory: RawAutoSaveFactory,
+}
+
 /// Opaque subscription handle returned by `Options::on_changed`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct OptionsChangedHandle(u64);
