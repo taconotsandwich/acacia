@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use acacia_app::SettingsScope;
 use acacia_binary::{Table, Value};
 
-use crate::{BootError, decode_boot_content, scoped_setting_identity};
+use crate::{BootError, ScopedSettingPathError, decode_boot_content, scoped_setting_identity};
 
 use super::fixtures::{content_image, node_bytes, runtime_manifest};
 
@@ -65,15 +65,34 @@ fn scoped_setting_identity_accepts_project_and_player() {
 
 #[test]
 fn scoped_setting_identity_rejects_user_scope_and_bad_paths() {
+    assert_eq!(
+        scoped_setting_identity("settings/user/editor.acaciadata"),
+        Err(ScopedSettingPathError::InvalidScope(
+            "settings/user/editor.acaciadata".to_string()
+        ))
+    );
     for path in [
-        "settings/user/editor.acaciadata",
         "",
         "/settings/project/render_layers.acaciadata",
         "settings/project/../render_layers.acaciadata",
-        "settings/project/.acaciadata",
-        "settings/project/layers.toml",
         "project/render_layers.acaciadata",
     ] {
-        assert!(scoped_setting_identity(path).is_err(), "path should fail: {path}");
+        assert_eq!(
+            scoped_setting_identity(path),
+            Err(ScopedSettingPathError::InvalidPath(path.to_string())),
+            "path should fail: {path}"
+        );
     }
+    assert_eq!(
+        scoped_setting_identity("settings/project/.acaciadata"),
+        Err(ScopedSettingPathError::EmptyKey(
+            "settings/project/.acaciadata".to_string()
+        ))
+    );
+    assert_eq!(
+        scoped_setting_identity("settings/project/layers.toml"),
+        Err(ScopedSettingPathError::MissingExtension(
+            "settings/project/layers.toml".to_string()
+        ))
+    );
 }

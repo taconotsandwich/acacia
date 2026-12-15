@@ -125,7 +125,8 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
         type_name: Some(Tileset3D::TYPE_NAME.into()),
         tiles,
     }
-    .to_source()?;
+    .to_source()
+    .map_err(|error| error.to_string())?;
     let model = Path::new(&asset.path);
     let folder = model
         .parent()

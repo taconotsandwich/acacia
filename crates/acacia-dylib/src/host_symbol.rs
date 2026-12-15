@@ -1,5 +1,33 @@
-use alloc::string::{String, ToString};
-use core::mem;
+use core::{fmt, mem};
+
+/// Error returned when resolving a symbol from the process's main program image.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HostSymbolError {
+    MissingNulTerminator,
+    InteriorNul,
+    InvalidTypeSize { actual: usize, expected: usize },
+    MainImageUnavailable,
+    UnsupportedPlatform,
+}
+
+impl fmt::Display for HostSymbolError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingNulTerminator => f.write_str("host symbol name must be NUL-terminated"),
+            Self::InteriorNul => f.write_str("host symbol name contains an interior NUL"),
+            Self::InvalidTypeSize { actual, expected } => {
+                write!(
+                    f,
+                    "host symbol type must have pointer size (got {actual} bytes, expected {expected})"
+                )
+            }
+            Self::MainImageUnavailable => f.write_str("failed to open the main program image"),
+            Self::UnsupportedPlatform => f.write_str("host symbol lookup is unavailable on this platform"),
+        }
+    }
+}
+
+impl core::error::Error for HostSymbolError {}
 
 /// Resolve an optional copyable symbol from the process's main image.
 ///
@@ -17,15 +45,17 @@ use core::mem;
 /// exact `extern` signature, or a data symbol's pointer type. The size check
 /// below only rejects non-pointer-sized `T`; it cannot see a wrong signature,
 /// and calling or reading through a mistyped `T` is undefined behavior.
-pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option<T>, String> {
+pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option<T>, HostSymbolError> {
     if symbol.last() != Some(&0) {
-        return Err("host symbol name must be NUL-terminated".to_string());
+        return Err(HostSymbolError::MissingNulTerminator);
     }
     if symbol[..symbol.len() - 1].contains(&0) {
-        return Err("host symbol name contains an interior NUL".to_string());
+        return Err(HostSymbolError::InteriorNul);
     }
-    if mem::size_of::<T>() != mem::size_of::<*mut core::ffi::c_void>() {
-        return Err("host symbol type must have pointer size".to_string());
+    let expected = mem::size_of::<*mut core::ffi::c_void>();
+    let actual = mem::size_of::<T>();
+    if actual != expected {
+        return Err(HostSymbolError::InvalidTypeSize { actual, expected });
     }
 
     #[cfg(unix)]
@@ -65,7 +95,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
         // image handle, which needs no release.
         let module = unsafe { GetModuleHandleW(core::ptr::null()) };
         if module.is_null() {
-            return Err("failed to open the main program image".to_string());
+            return Err(HostSymbolError::MainImageUnavailable);
         }
         // SAFETY: module is the live main-image handle, and symbol is
         // NUL-terminated with no interior NUL (checked above).
@@ -82,7 +112,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
     #[cfg(not(any(unix, windows)))]
     {
         let _ = symbol;
-        Err("host symbol lookup is unavailable on this platform".to_string())
+        Err(HostSymbolError::UnsupportedPlatform)
     }
 }
 

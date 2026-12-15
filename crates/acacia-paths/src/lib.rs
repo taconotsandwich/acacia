@@ -306,21 +306,38 @@ pub fn engine_workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// Error returned when locating the workspace root from the current directory.
+#[derive(Debug, thiserror::Error)]
+pub enum WorkspaceRootError {
+    #[error("failed to determine current directory: {0}")]
+    CurrentDir(#[source] std::io::Error),
+    #[error("read {}: {source}", path.display())]
+    ReadManifest {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("could not find workspace Cargo.toml")]
+    NotFound,
+}
+
 /// Return the workspace root: the nearest ancestor of the current directory
 /// whose `Cargo.toml` declares `[workspace]`.
-pub fn find_workspace_root() -> Result<PathBuf, String> {
-    let mut dir = std::env::current_dir().map_err(|err| err.to_string())?;
+pub fn find_workspace_root() -> Result<PathBuf, WorkspaceRootError> {
+    let mut dir = std::env::current_dir().map_err(WorkspaceRootError::CurrentDir)?;
     loop {
         let manifest = dir.join("Cargo.toml");
         if manifest.exists() {
-            let text =
-                std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
+            let text = std::fs::read_to_string(&manifest).map_err(|source| WorkspaceRootError::ReadManifest {
+                path: manifest.clone(),
+                source,
+            })?;
             if text.contains("[workspace]") {
                 return Ok(dir);
             }
         }
         if !dir.pop() {
-            return Err("could not find workspace Cargo.toml".to_string());
+            return Err(WorkspaceRootError::NotFound);
         }
     }
 }

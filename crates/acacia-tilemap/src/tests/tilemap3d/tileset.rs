@@ -171,5 +171,13 @@ fn tileset3d_source_roundtrips_and_reuses_runtime_validation() {
     assert_eq!(roundtrip.unwrap(), load(&source).0.unwrap());
     assert_eq!(dependencies, vec![id(MESH), id(MATERIAL)]);
     stored.tiles[0].parts[0].material = AssetId::NIL;
-    assert!(stored.to_source().unwrap_err().contains("has no material"));
+    let error = stored.to_source().unwrap_err();
+    assert!(matches!(
+        error,
+        crate::tilemap3d::Tileset3DError::MissingMaterial {
+            tile_id: 9,
+            part_index: 0
+        }
+    ));
+    assert!(error.to_string().contains("has no material"));
 }

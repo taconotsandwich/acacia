@@ -1,6 +1,8 @@
 #[cfg(feature = "std")]
 use alloc::format;
-use alloc::string::String;
+use alloc::string::ToString;
+use core::convert::Infallible;
+use core::fmt::Display;
 
 use crate::abi::{PLUGIN_LOAD_FAILED, PLUGIN_OK, PluginHost};
 
@@ -47,7 +49,10 @@ pub fn guard_entry_point<R>(_entry_point: &str, call: impl FnOnce() -> R) -> Res
 /// # Safety
 /// `host` must point to the host table the engine passed to `load`.
 #[doc(hidden)]
-pub unsafe fn run_plugin_load(host: *const PluginHost, load: impl FnOnce(&PluginHost) -> Result<(), String>) -> i32 {
+pub unsafe fn run_plugin_load<E: Display>(
+    host: *const PluginHost,
+    load: impl FnOnce(&PluginHost) -> Result<(), E>,
+) -> i32 {
     // SAFETY: this function's `# Safety` section requires `host` to point to the
     // engine's host table, which outlives the call to `load`.
     let host = unsafe { &*host };
@@ -55,8 +60,8 @@ pub unsafe fn run_plugin_load(host: *const PluginHost, load: impl FnOnce(&Plugin
     crate::profiler::connect_host(host);
     match guard_entry_point("load", || load(host)) {
         Ok(Ok(())) => PLUGIN_OK,
-        Ok(Err(message)) => {
-            crate::set_last_error(message);
+        Ok(Err(error)) => {
+            crate::set_last_error(error.to_string());
             PLUGIN_LOAD_FAILED
         }
         // The guard already reported the panic.
@@ -67,7 +72,7 @@ pub unsafe fn run_plugin_load(host: *const PluginHost, load: impl FnOnce(&Plugin
 /// The `load` of a Rust plugin that declares none. It still runs, because
 /// connecting to the host is what lets `set_last_error` reach C#.
 #[doc(hidden)]
-pub fn no_plugin_load(_host: &PluginHost) -> Result<(), String> {
+pub fn no_plugin_load(_host: &PluginHost) -> Result<(), Infallible> {
     Ok(())
 }
 

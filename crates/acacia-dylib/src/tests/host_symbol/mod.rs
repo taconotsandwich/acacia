@@ -1,4 +1,4 @@
-use super::main_program_symbol_value;
+use super::{HostSymbolError, main_program_symbol_value};
 
 #[test]
 fn absent_symbol_is_none() {
@@ -13,7 +13,7 @@ fn malformed_symbol_is_rejected() {
     // SAFETY: the malformed name is rejected before any lookup, so no value of
     // the asserted `extern "C" fn()` type is produced.
     let found = unsafe { main_program_symbol_value::<extern "C" fn()>(b"bad\0symbol\0") };
-    assert!(found.is_err());
+    assert_eq!(found.unwrap_err(), HostSymbolError::InteriorNul);
 }
 
 #[cfg(unix)]

@@ -228,11 +228,11 @@ pub struct StoredTileset3D {
 #[cfg(any(feature = "authoring", feature = "tilemap3d-authoring"))]
 impl StoredTileset3D {
     /// Validate through the runtime loader and encode a typed Tileset3D source.
-    pub fn to_source(&self) -> Result<String, String> {
+    pub fn to_source(&self) -> Result<String, super::tileset_loader::Tileset3DError> {
         super::tileset_loader::tileset_from_stored(self.clone())?;
         let mut stored = self.clone();
         stored.type_name = Some(Tileset3D::TYPE_NAME.into());
-        toml::to_string_pretty(&stored).map_err(|error| error.to_string())
+        toml::to_string_pretty(&stored).map_err(super::tileset_loader::Tileset3DError::EncodeToml)
     }
 }
 

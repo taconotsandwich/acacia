@@ -19,7 +19,7 @@ use identities::validate_declaration_identities;
 #[cfg(feature = "json")]
 pub use levels::DeclarationLevel;
 #[cfg(feature = "json")]
-pub use shortcut::ShortcutChord;
+pub use shortcut::{ShortcutChord, ShortcutParseError};
 
 /// One editor startup declaration document.
 ///
@@ -626,7 +626,8 @@ pub enum DeclarationError {
     InvalidShortcut {
         command_id: String,
         shortcut: String,
-        reason: String,
+        #[source]
+        reason: ShortcutParseError,
     },
     #[error("editor hook '{type_name}.{method}' has unsupported kind '{kind}'")]
     UnsupportedHookKind {

@@ -108,8 +108,11 @@ fn the_workspace_root_is_the_nearest_ancestor_declaring_a_workspace() {
     const CHILD: &str = "ACACIA_PATHS_WORKSPACE_FIXTURE";
     if let Some(root) = std::env::var_os(CHILD) {
         assert_eq!(
-            find_workspace_root().map(|found| found.canonicalize().unwrap()),
-            Ok(PathBuf::from(root))
+            find_workspace_root()
+                .expect("workspace root should resolve")
+                .canonicalize()
+                .unwrap(),
+            PathBuf::from(root)
         );
         return;
     }

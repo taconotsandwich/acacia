@@ -36,6 +36,21 @@ const KEYS: &[(&[&str], &str, &str)] = &[
     (&["Backquote", "`"], "Backquote", "Backquote"),
 ];
 
+/// Error returned when parsing a [`ShortcutChord`].
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ShortcutParseError {
+    #[error("it names no key")]
+    MissingKey,
+    #[error("it has an empty part")]
+    EmptyPart,
+    #[error("'{0}' is not Ctrl, Shift or Alt")]
+    UnknownModifier(String),
+    #[error("it names '{0}' twice")]
+    DuplicateModifier(String),
+    #[error("'{0}' is not a key a shortcut can name")]
+    UnknownKey(String),
+}
+
 /// A parsed shortcut chord.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ShortcutChord {
@@ -49,7 +64,7 @@ pub struct ShortcutChord {
 
 impl ShortcutChord {
     /// Parse `text`, as in `Ctrl+Shift+B`, `F5` or `Alt+Left`.
-    pub fn parse(text: &str) -> Result<Self, String> {
+    pub fn parse(text: &str) -> Result<Self, ShortcutParseError> {
         let mut chord = Self {
             key: String::new(),
             primary: false,
@@ -58,25 +73,25 @@ impl ShortcutChord {
         };
         let parts: Vec<&str> = text.split('+').map(str::trim).collect();
         let Some((key, modifiers)) = parts.split_last() else {
-            return Err("it names no key".into());
+            return Err(ShortcutParseError::MissingKey);
         };
         for modifier in modifiers {
             let flag = match modifier.to_ascii_lowercase().as_str() {
                 "ctrl" | "control" | "cmd" | "command" => &mut chord.primary,
                 "shift" => &mut chord.shift,
                 "alt" | "option" => &mut chord.alt,
-                "" => return Err("it has an empty part".into()),
-                _ => return Err(format!("'{modifier}' is not Ctrl, Shift or Alt")),
+                "" => return Err(ShortcutParseError::EmptyPart),
+                _ => return Err(ShortcutParseError::UnknownModifier((*modifier).to_string())),
             };
             if std::mem::replace(flag, true) {
-                return Err(format!("it names '{modifier}' twice"));
+                return Err(ShortcutParseError::DuplicateModifier((*modifier).to_string()));
             }
         }
         chord.key = key_name(key).ok_or_else(|| {
             if key.is_empty() {
-                "it names no key".to_string()
+                ShortcutParseError::MissingKey
             } else {
-                format!("'{key}' is not a key a shortcut can name")
+                ShortcutParseError::UnknownKey((*key).to_string())
             }
         })?;
         Ok(chord)

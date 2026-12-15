@@ -62,7 +62,7 @@ pub use tileset::{
     StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileBox3D,
     TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tileset3D, loaded_tileset,
 };
-pub use tileset_loader::Tileset3DLoader;
+pub use tileset_loader::{Tileset3DError, Tileset3DLoader};
 
 #[cfg(test)]
 #[path = "../tests/tilemap3d/mod.rs"]
