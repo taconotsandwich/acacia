@@ -1,7 +1,7 @@
 use super::*;
 
 fn split_lines(lines: &[&str]) -> Result<Body, String> {
-    split("recipe `verify::fixture`", lines)
+    split("recipe `verify::fixture`", lines).map_err(|error| error.to_string())
 }
 
 fn command(lines: &[&str]) -> Vec<String> {

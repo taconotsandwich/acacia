@@ -13,6 +13,8 @@ use crate::{
 
 use super::{Host, Libtest, Row, RowKind, Suite};
 
+mod error;
+pub use error::BreadthPolicyError;
 mod labels;
 mod ownership;
 mod partition;
@@ -134,8 +136,7 @@ pub fn breadth_rows(root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>,
     let named = crate::step_catalog::named_steps(root)?;
     let tree = crate::source_modules::workspace_tree(root)?;
     let mut rows = generate_rows(inventory, &catalog, &packages)?;
-    labels::label(&mut rows, &crate::platform_cfgs::platform_cfgs(root, &tree)?, &named)
-        .map_err(super::RowsError::BreadthPolicy)?;
+    labels::label(&mut rows, &crate::platform_cfgs::platform_cfgs(root, &tree)?, &named)?;
     let rows = ownership::partition(root, inventory, &tree, &named, rows)?;
     without_tests::validate(root, &rows)?;
     Ok(rows)
@@ -149,15 +150,15 @@ fn generate_rows(
     validate_policy(inventory, catalog, breadth_packages)?;
     let mut rows = Vec::new();
     for entry in &catalog.explicit {
-        push_declared_rows(&mut rows, entry, false).map_err(super::RowsError::BreadthPolicy)?;
+        push_declared_rows(&mut rows, entry, false)?;
     }
     for entry in &catalog.variants {
-        push_wide_rows(inventory, &mut rows, entry).map_err(super::RowsError::BreadthPolicy)?;
+        push_wide_rows(inventory, &mut rows, entry)?;
     }
-    push_default_rows(inventory, catalog, breadth_packages, &mut rows).map_err(super::RowsError::BreadthPolicy)?;
+    push_default_rows(inventory, catalog, breadth_packages, &mut rows)?;
     rows.sort_by(compare_rows);
-    validate_step_groups(&rows).map_err(super::RowsError::BreadthPolicy)?;
-    build_rows(&rows).map_err(super::RowsError::BreadthPolicy)
+    validate_step_groups(&rows)?;
+    Ok(build_rows(&rows)?)
 }
 
 fn validate_policy(
@@ -167,43 +168,44 @@ fn validate_policy(
 ) -> Result<(), super::RowsError> {
     let mut step_ids = BTreeSet::new();
     for entry in catalog.explicit.iter().chain(&catalog.variants) {
-        let package = inventory.packages.get(entry.package).ok_or_else(|| {
-            super::RowsError::BreadthPolicy(format!(
-                "breadth policy step `{}` names package `{}` absent from Cargo metadata",
-                entry.step_id, entry.package
-            ))
-        })?;
-        validate_step_prefix(entry, breadth_packages).map_err(super::RowsError::BreadthPolicy)?;
-        validate_fixture(entry.package, entry.fixture).map_err(super::RowsError::BreadthPolicy)?;
+        let package = inventory
+            .packages
+            .get(entry.package)
+            .ok_or_else(|| BreadthPolicyError::StepPackageAbsent {
+                step_id: entry.step_id.to_owned(),
+                package: entry.package.to_owned(),
+            })?;
+        validate_step_prefix(entry, breadth_packages)?;
+        validate_fixture(entry.package, entry.fixture)?;
         validate_command(entry.package, package, &entry.args)?;
         if !step_ids.insert(entry.step_id) {
-            return Err(super::RowsError::BreadthPolicy(format!(
-                "breadth policy has duplicate step ID `{}`",
-                entry.step_id
-            )));
+            return Err(BreadthPolicyError::DuplicateStepId {
+                step_id: entry.step_id.to_owned(),
+            }
+            .into());
         }
     }
     let mut default_packages = BTreeSet::new();
     for entry in &catalog.defaults {
-        let package = inventory.packages.get(entry.package).ok_or_else(|| {
-            super::RowsError::BreadthPolicy(format!(
-                "breadth default policy names package `{}` absent from Cargo metadata",
-                entry.package
-            ))
-        })?;
+        let package = inventory
+            .packages
+            .get(entry.package)
+            .ok_or_else(|| BreadthPolicyError::DefaultPackageAbsent {
+                package: entry.package.to_owned(),
+            })?;
         if !breadth_packages.contains(entry.package) {
-            return Err(super::RowsError::BreadthPolicy(format!(
-                "breadth default policy package `{}` is a named-step or excluded package, not a breadth package",
-                entry.package
-            )));
+            return Err(BreadthPolicyError::DefaultPackageNotBreadth {
+                package: entry.package.to_owned(),
+            }
+            .into());
         }
         if !default_packages.insert(entry.package) {
-            return Err(super::RowsError::BreadthPolicy(format!(
-                "breadth policy has duplicate default row for `{}`",
-                entry.package
-            )));
+            return Err(BreadthPolicyError::DuplicateDefaultRow {
+                package: entry.package.to_owned(),
+            }
+            .into());
         }
-        validate_fixture(entry.package, entry.fixture).map_err(super::RowsError::BreadthPolicy)?;
+        validate_fixture(entry.package, entry.fixture)?;
         if let Some(args) = &entry.args {
             validate_command(entry.package, package, args)?;
         }
@@ -211,19 +213,19 @@ fn validate_policy(
     Ok(())
 }
 
-fn validate_step_prefix(entry: &StepPolicy, breadth_packages: &BTreeSet<String>) -> Result<(), String> {
+fn validate_step_prefix(entry: &StepPolicy, breadth_packages: &BTreeSet<String>) -> Result<(), BreadthPolicyError> {
     if !breadth_packages.contains(entry.package) {
-        return Err(format!(
-            "breadth policy step `{}` names `{}`, which is a named-step or excluded package, not a breadth package",
-            entry.step_id, entry.package
-        ));
+        return Err(BreadthPolicyError::StepPackageNotBreadth {
+            step_id: entry.step_id.to_owned(),
+            package: entry.package.to_owned(),
+        });
     }
     let prefix = format!("breadth.{}", entry.package);
     if entry.step_id != prefix && !entry.step_id.starts_with(&format!("{prefix}.")) {
-        return Err(format!(
-            "breadth policy step `{}` does not match package `{}`",
-            entry.step_id, entry.package
-        ));
+        return Err(BreadthPolicyError::StepPrefixMismatch {
+            step_id: entry.step_id.to_owned(),
+            package: entry.package.to_owned(),
+        });
     }
     Ok(())
 }
@@ -242,7 +244,7 @@ fn validate_command(package_name: &str, package: &InventoryPackage, args: &[&str
     Ok(())
 }
 
-fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
+fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), BreadthPolicyError> {
     let valid = match fixture {
         Fixture::None => true,
         Fixture::ImportWorker => IMPORT_WORKER_OWNERS.contains(&package),
@@ -271,11 +273,17 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
     if valid {
         Ok(())
     } else {
-        Err(format!("breadth policy assigns an invalid fixture to `{package}`"))
+        Err(BreadthPolicyError::InvalidFixtureOwner {
+            package: package.to_owned(),
+        })
     }
 }
 
-fn push_declared_rows(rows: &mut Vec<TargetRow>, entry: &StepPolicy, package_wide: bool) -> Result<(), String> {
+fn push_declared_rows(
+    rows: &mut Vec<TargetRow>,
+    entry: &StepPolicy,
+    package_wide: bool,
+) -> Result<(), BreadthPolicyError> {
     let name = match entry.name {
         Some(name) => name,
         None => derived_name(entry.step_id)?,
@@ -296,7 +304,11 @@ fn push_declared_rows(rows: &mut Vec<TargetRow>, entry: &StepPolicy, package_wid
     Ok(())
 }
 
-fn push_wide_rows(inventory: &CargoInventory, rows: &mut Vec<TargetRow>, entry: &StepPolicy) -> Result<(), String> {
+fn push_wide_rows(
+    inventory: &CargoInventory,
+    rows: &mut Vec<TargetRow>,
+    entry: &StepPolicy,
+) -> Result<(), super::RowsError> {
     let package = &inventory.packages[entry.package];
     let targets = wide_targets(entry.package, package, &entry.args)?;
     let group = RowGroup {
@@ -320,7 +332,7 @@ fn push_default_rows(
     catalog: &Catalog,
     breadth_packages: &BTreeSet<String>,
     rows: &mut Vec<TargetRow>,
-) -> Result<(), String> {
+) -> Result<(), super::RowsError> {
     let defaults = catalog
         .defaults
         .iter()
@@ -346,7 +358,9 @@ fn push_default_rows(
         let package = inventory
             .packages
             .get(package_name.as_str())
-            .ok_or_else(|| format!("breadth package `{package_name}` is absent from Cargo metadata"))?;
+            .ok_or_else(|| BreadthPolicyError::BreadthPackageAbsent {
+                package: package_name.clone(),
+            })?;
         let has_library = package
             .targets
             .iter()
@@ -368,7 +382,7 @@ fn push_default_package(
     package_name: &str,
     package: &InventoryPackage,
     policy: Option<&DefaultPolicy>,
-) -> Result<(), String> {
+) -> Result<(), super::RowsError> {
     let package_name = policy.map_or_else(|| leak(package_name.to_owned()), |entry| entry.package);
     let args = policy
         .and_then(|entry| entry.args.clone())
@@ -394,14 +408,22 @@ fn push_default_package(
     Ok(())
 }
 
-fn wide_targets(package_name: &str, package: &InventoryPackage, args: &[&str]) -> Result<Vec<Target>, String> {
-    let selection = command_selection(args).map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
+fn wide_targets(
+    package_name: &str,
+    package: &InventoryPackage,
+    args: &[&str],
+) -> Result<Vec<Target>, super::RowsError> {
+    let selection = command_selection(args).map_err(|source| super::RowsError::BreadthPolicySelection {
+        package: package_name.to_owned(),
+        source,
+    })?;
     if !selection.cargo.targets.is_empty() || selection.filter_before_harness {
-        return Err(format!(
-            "breadth wide policy for `{package_name}` must select the whole package"
-        ));
+        return Err(BreadthPolicyError::WidePolicyNotWholePackage {
+            package: package_name.to_owned(),
+        }
+        .into());
     }
-    let enabled = enabled_features(package_name, package, &selection.cargo).map_err(|error| error.to_string())?;
+    let enabled = enabled_features(package_name, package, &selection.cargo)?;
     let mut targets = Vec::new();
     for target in &package.targets {
         if !target.tested_by_default || !target.feature_configuration_matches(&enabled) {
@@ -442,26 +464,31 @@ fn wide_targets(package_name: &str, package: &InventoryPackage, args: &[&str]) -
             }
             InventoryKind::CustomBuild => {}
             _ => {
-                return Err(format!(
-                    "breadth wide policy for `{package_name}` selects unsupported {} target `{}`",
-                    target.target_kind, target.name
-                ));
+                return Err(BreadthPolicyError::WidePolicyUnsupportedTarget {
+                    package: package_name.to_owned(),
+                    target_kind: target.target_kind.clone(),
+                    target_name: target.name.clone(),
+                }
+                .into());
             }
         }
     }
     targets.sort_by_key(|target| target.key);
     if targets.is_empty() {
-        return Err(format!(
-            "breadth wide policy for `{package_name}` selects no libtest targets"
-        ));
+        return Err(BreadthPolicyError::WidePolicyNoTargets {
+            package: package_name.to_owned(),
+        }
+        .into());
     }
     Ok(targets)
 }
 
-fn derived_name(step_id: &str) -> Result<&'static str, String> {
+fn derived_name(step_id: &str) -> Result<&'static str, BreadthPolicyError> {
     let rest = step_id
         .strip_prefix("breadth.")
-        .ok_or_else(|| format!("invalid breadth step ID `{step_id}`"))?;
+        .ok_or_else(|| BreadthPolicyError::InvalidStepPrefix {
+            step_id: step_id.to_owned(),
+        })?;
     Ok(leak(format!("{rest} breadth tests")))
 }
 
@@ -471,7 +498,7 @@ fn compare_rows(left: &TargetRow, right: &TargetRow) -> std::cmp::Ordering {
         .then_with(|| left.target_key.cmp(right.target_key))
 }
 
-fn validate_step_groups(rows: &[TargetRow]) -> Result<(), String> {
+fn validate_step_groups(rows: &[TargetRow]) -> Result<(), BreadthPolicyError> {
     let mut offset = 0;
     while offset < rows.len() {
         let first = &rows[offset];
@@ -488,27 +515,25 @@ fn validate_step_groups(rows: &[TargetRow]) -> Result<(), String> {
                 || row.fixture != first.fixture
                 || row.capability != first.capability
             {
-                return Err(format!(
-                    "breadth step `{}` has inconsistent command fields",
-                    first.step_id
-                ));
+                return Err(BreadthPolicyError::InconsistentStepGroup {
+                    step_id: first.step_id.to_owned(),
+                });
             }
         }
         if rows[offset..end]
             .windows(2)
             .any(|pair| pair[0].target_key >= pair[1].target_key)
         {
-            return Err(format!(
-                "breadth step `{}` has duplicate or unsorted targets",
-                first.step_id
-            ));
+            return Err(BreadthPolicyError::DuplicateOrUnsortedGroupTargets {
+                step_id: first.step_id.to_owned(),
+            });
         }
         offset = end;
     }
     Ok(())
 }
 
-fn build_rows(rows: &[TargetRow]) -> Result<Vec<Row>, String> {
+fn build_rows(rows: &[TargetRow]) -> Result<Vec<Row>, BreadthPolicyError> {
     let mut built = Vec::new();
     let mut offset = 0;
     while offset < rows.len() {
@@ -530,7 +555,7 @@ fn build_rows(rows: &[TargetRow]) -> Result<Vec<Row>, String> {
     }
     let ids = built.iter().map(|row| row.id).collect::<BTreeSet<_>>();
     if ids.len() != built.len() {
-        return Err("breadth policy produced duplicate step IDs".to_owned());
+        return Err(BreadthPolicyError::DuplicateBuiltStepIds);
     }
     Ok(built)
 }

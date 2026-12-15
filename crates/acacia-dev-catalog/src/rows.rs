@@ -15,7 +15,9 @@ pub use self::breadth::{BUILD_IMPORT_WORKER_FIXTURE, breadth_packages};
 #[cfg(test)]
 pub use self::feature_coverage::feature_row;
 pub use self::{
-    breadth::{Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_rows, coverage_partition},
+    breadth::{
+        BreadthPolicyError, Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_rows, coverage_partition,
+    },
     feature_coverage::feature_coverage_rows,
 };
 pub use error::RowsError;

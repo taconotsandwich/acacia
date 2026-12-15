@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use acacia_dev_support::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 
-use super::EnvValue;
+use super::{EnvValue, RecipeError};
 
 const METADATA_KEYS: &[&str] = &[
     "needs",
@@ -84,15 +84,10 @@ pub(super) fn read(root: &Path) -> Result<Dump, super::StepCatalogError> {
 }
 
 impl Dump {
-    pub(super) fn verify_module(&self) -> Result<&Module, String> {
-        let module = self
-            .modules
-            .get("verify")
-            .ok_or_else(|| "the justfile has no `verify` module".to_owned())?;
+    pub(super) fn verify_module(&self) -> Result<&Module, RecipeError> {
+        let module = self.modules.get("verify").ok_or(RecipeError::MissingVerifyModule)?;
         if let Some(name) = module.modules.keys().next() {
-            return Err(format!(
-                "the `verify` module has a submodule `{name}`; steps live in `verify` itself"
-            ));
+            return Err(RecipeError::VerifySubmodule { name: name.clone() });
         }
         Ok(module)
     }
@@ -212,31 +207,39 @@ fn render(expression: &Value, values: &BTreeMap<String, String>) -> String {
 impl Recipe {
     /// Rejects what the step runner does not run: public, shebang and
     /// parameterized recipes.
-    pub(super) fn check_plain(&self, what: &str) -> Result<(), String> {
+    pub(super) fn check_plain(&self, what: &str) -> Result<(), RecipeError> {
         if !self.private {
-            return Err(format!("{what}: steps, rows and groups recipes are private"));
+            return Err(RecipeError::NotPrivate {
+                recipe: what.to_owned(),
+            });
         }
         if self.shebang {
-            return Err(format!("{what}: shebang recipes are not supported"));
+            return Err(RecipeError::ShebangUnsupported {
+                recipe: what.to_owned(),
+            });
         }
         if !self.parameters.is_empty() {
-            return Err(format!("{what}: steps, rows and groups recipes take no parameters"));
+            return Err(RecipeError::ParameterizedUnsupported {
+                recipe: what.to_owned(),
+            });
         }
         Ok(())
     }
 
-    pub(super) fn lines(&self, what: &str) -> Result<Vec<&str>, String> {
+    pub(super) fn lines(&self, what: &str) -> Result<Vec<&str>, RecipeError> {
         self.body
             .iter()
             .map(|line| match line.as_slice() {
                 [Value::String(text)] => Ok(text.as_str()),
-                _ => Err(format!("{what}: a body line is plain text, without interpolation")),
+                _ => Err(RecipeError::InterpolatedBodyLine {
+                    recipe: what.to_owned(),
+                }),
             })
             .collect()
     }
 }
 
-pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, String> {
+pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, RecipeError> {
     let what = format!("recipe `verify::{name}`");
     let mut attributes = Attributes {
         env: Vec::new(),
@@ -247,7 +250,10 @@ pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, Stri
         if attribute.as_str() == Some("private") {
             continue;
         }
-        let unsupported = || format!("{what}: unsupported attribute {attribute}");
+        let unsupported = || RecipeError::UnsupportedAttribute {
+            recipe: what.clone(),
+            attribute: attribute.to_string(),
+        };
         let Some((key, value)) = attribute
             .as_object()
             .filter(|object| object.len() == 1)
@@ -261,7 +267,10 @@ pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, Stri
                     return Err(unsupported());
                 };
                 if attributes.env.iter().any(|(name, _)| name == key) {
-                    return Err(format!("{what}: env `{key}` is given twice"));
+                    return Err(RecipeError::DuplicateEnv {
+                        recipe: what.clone(),
+                        key: key.clone(),
+                    });
                 }
                 attributes.env.push((key.clone(), value.clone()));
             }
@@ -269,13 +278,22 @@ pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, Stri
             ("metadata", Value::Array(entries)) => {
                 for entry in entries {
                     let Some((key, value)) = entry.as_str().and_then(|entry| entry.split_once('=')) else {
-                        return Err(format!("{what}: metadata {entry} is not `key=value`"));
+                        return Err(RecipeError::MalformedMetadata {
+                            recipe: what.clone(),
+                            entry: entry.to_string(),
+                        });
                     };
                     if !METADATA_KEYS.contains(&key) {
-                        return Err(format!("{what}: unknown metadata key `{key}`"));
+                        return Err(RecipeError::UnknownMetadataKey {
+                            recipe: what.clone(),
+                            key: key.to_owned(),
+                        });
                     }
                     if attributes.metadata.insert(key.to_owned(), value.to_owned()).is_some() {
-                        return Err(format!("{what}: metadata key `{key}` is given twice"));
+                        return Err(RecipeError::DuplicateMetadataKey {
+                            recipe: what.clone(),
+                            key: key.to_owned(),
+                        });
                     }
                 }
             }
@@ -287,8 +305,11 @@ pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, Stri
 
 /// A literal, a path under the justfile's directory, or an `if` on the host
 /// operating system between those.
-pub(super) fn env_value(what: &str, key: &str, value: &Value) -> Result<EnvValue, String> {
-    evaluate(value).ok_or_else(|| format!("{what}: env `{key}` is neither a literal nor a path under the workspace"))
+pub(super) fn env_value(what: &str, key: &str, value: &Value) -> Result<EnvValue, RecipeError> {
+    evaluate(value).ok_or_else(|| RecipeError::InvalidEnvValue {
+        recipe: what.to_owned(),
+        key: key.to_owned(),
+    })
 }
 
 fn evaluate(value: &Value) -> Option<EnvValue> {

@@ -4,6 +4,8 @@ use acacia_dev_support::{WorkspaceRootError, step_needs::StepNeedError};
 
 use crate::{cargo_inventory::CargoInventoryError, engine_profile::EngineProfileError, rows::RowsError};
 
+use super::recipe_error::RecipeError;
+
 /// Failure while loading, validating, or grouping the verifier step catalog.
 #[derive(Debug)]
 pub enum StepCatalogError {
@@ -16,7 +18,7 @@ pub enum StepCatalogError {
     JustDumpFailed { status: ExitStatus, stderr: String },
     ParseJustDump(serde_json::Error),
     ParseFixtureEnv(serde_json::Error),
-    InvalidRecipe(String),
+    InvalidRecipe(RecipeError),
     MultipleGroupsRecipes { second: String, first: String },
     DuplicateStepId { id: String },
     UnknownDependency { step_id: String, dependency: String },
@@ -42,7 +44,7 @@ impl fmt::Display for StepCatalogError {
             }
             Self::ParseJustDump(error) => write!(f, "read the just verifier catalog: {error}"),
             Self::ParseFixtureEnv(error) => write!(f, "shared fixture environment: {error}"),
-            Self::InvalidRecipe(message) => f.write_str(message),
+            Self::InvalidRecipe(error) => error.fmt(f),
             Self::MultipleGroupsRecipes { second, first } => write!(
                 f,
                 "recipe `verify::{second}`: the catalog has one groups recipe, `verify::{first}`"
@@ -72,9 +74,9 @@ impl std::error::Error for StepCatalogError {
             Self::StepNeed(error) => Some(error),
             Self::RunJustDump(error) => Some(error),
             Self::ParseJustDump(error) | Self::ParseFixtureEnv(error) => Some(error),
+            Self::InvalidRecipe(error) => Some(error),
             Self::SerializeGroup { source, .. } => Some(source),
             Self::JustDumpFailed { .. }
-            | Self::InvalidRecipe(_)
             | Self::MultipleGroupsRecipes { .. }
             | Self::DuplicateStepId { .. }
             | Self::UnknownDependency { .. }
@@ -111,5 +113,11 @@ impl From<RowsError> for StepCatalogError {
 impl From<StepNeedError> for StepCatalogError {
     fn from(error: StepNeedError) -> Self {
         Self::StepNeed(error)
+    }
+}
+
+impl From<RecipeError> for StepCatalogError {
+    fn from(error: RecipeError) -> Self {
+        Self::InvalidRecipe(error)
     }
 }

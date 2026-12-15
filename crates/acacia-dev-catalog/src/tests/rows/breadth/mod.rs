@@ -116,16 +116,25 @@ fn policy_contains_only_the_three_exception_shapes() {
 #[test]
 fn policy_parser_rejects_malformed_exception_rows() {
     let unknown = policy_fixture("mystery\t-\t-\tacacia-core\t-\t-\t600\tnone\tnone\n");
-    assert!(policy::parse(unknown).unwrap_err().contains("unknown kind"));
+    assert!(matches!(
+        policy::parse(unknown).unwrap_err(),
+        BreadthPolicyError::UnknownKind { .. }
+    ));
 
     let wrong_package =
         policy_fixture("explicit\tbreadth.core\tfixture\tacacia-core\ttest|-p|acacia-render\tlib\t600\tnone\tnone\n");
-    assert!(policy::parse(wrong_package).unwrap_err().contains("exactly once"));
+    assert!(matches!(
+        policy::parse(wrong_package).unwrap_err(),
+        BreadthPolicyError::PackageSelectionCount { .. }
+    ));
 
     let unsorted_targets = policy_fixture(
         "explicit\tbreadth.acacia-core.extra\tfixture\tacacia-core\ttest|-p|acacia-core\ttest:z,lib\t600\tnone\tnone\n",
     );
-    assert!(policy::parse(unsorted_targets).unwrap_err().contains("strictly sorted"));
+    assert!(matches!(
+        policy::parse(unsorted_targets).unwrap_err(),
+        BreadthPolicyError::UnsortedTargets { .. }
+    ));
 }
 
 fn libtest(row: &Row) -> &Libtest {

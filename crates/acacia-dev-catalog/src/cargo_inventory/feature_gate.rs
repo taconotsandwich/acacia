@@ -370,23 +370,48 @@ struct FeatureProjection {
 
 enum ProjectionError {
     Syn { operator: String, source: syn::Error },
-    Message(String),
+    CfgArity(usize),
+    BareFeature,
+    UnmodeledOperator(String),
+    NonLiteralFeature,
+    EmptyFeature,
+    MixedAnyBranches,
+    NotArity(usize),
+    MixedNotBranch,
+    CfgAttrArity(usize),
 }
 
 impl ProjectionError {
     fn into_inventory_error(self, path: &Path, scope: &str, attribute: &'static str) -> CargoInventoryError {
-        match self {
-            Self::Syn { operator, source } => CargoInventoryError::InvalidPredicateSyntax {
-                path: path.to_path_buf(),
-                scope: scope.to_owned(),
-                attribute,
-                operator,
-                source,
-            },
-            Self::Message(message) => CargoInventoryError::SourceModel {
-                path: path.to_path_buf(),
-                message: format!("{scope} `{attribute}`: {message}"),
-            },
+        let message = match self {
+            Self::Syn { operator, source } => {
+                return CargoInventoryError::InvalidPredicateSyntax {
+                    path: path.to_path_buf(),
+                    scope: scope.to_owned(),
+                    attribute,
+                    operator,
+                    source,
+                };
+            }
+            Self::CfgArity(count) => format!("`cfg` requires exactly one predicate, found {count}"),
+            Self::BareFeature => "`feature` must use `feature = \"name\"`".to_owned(),
+            Self::UnmodeledOperator(operator) => format!("unmodeled cfg operator `{operator}`"),
+            Self::NonLiteralFeature => "feature predicate value must be a string literal".to_owned(),
+            Self::EmptyFeature => "feature predicate name must be nonempty".to_owned(),
+            Self::MixedAnyBranches => {
+                "mixed feature and non-feature branches inside `any(...)` cannot be projected honestly".to_owned()
+            }
+            Self::NotArity(count) => format!("`not(...)` requires exactly one predicate, found {count}"),
+            Self::MixedNotBranch => {
+                "mixed feature and non-feature predicates inside `not(...)` cannot be projected honestly".to_owned()
+            }
+            Self::CfgAttrArity(count) => {
+                format!("`cfg_attr(...)` requires one condition and at least one attribute, found {count} arguments")
+            }
+        };
+        CargoInventoryError::SourceModel {
+            path: path.to_path_buf(),
+            message: format!("{scope} `{attribute}`: {message}"),
         }
     }
 }
@@ -399,10 +424,7 @@ fn project_list(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
             source,
         })?;
     if predicates.len() != 1 {
-        return Err(ProjectionError::Message(format!(
-            "`cfg` requires exactly one predicate, found {}",
-            predicates.len()
-        )));
+        return Err(ProjectionError::CfgArity(predicates.len()));
     }
     project_meta(predicates.first().expect("one cfg predicate"))
 }
@@ -411,9 +433,7 @@ fn project_meta(meta: &Meta) -> Result<FeatureProjection, ProjectionError> {
     match meta {
         Meta::Path(path) => {
             if is_ident(path, "feature") {
-                return Err(ProjectionError::Message(
-                    "`feature` must use `feature = \"name\"`".to_owned(),
-                ));
+                return Err(ProjectionError::BareFeature);
             }
             Ok(non_feature_projection())
         }
@@ -422,28 +442,19 @@ fn project_meta(meta: &Meta) -> Result<FeatureProjection, ProjectionError> {
         Meta::List(list) if is_ident(&list.path, "all") => project_all(list),
         Meta::List(list) if is_ident(&list.path, "any") => project_any(list),
         Meta::List(list) if is_ident(&list.path, "not") => project_not(list),
-        Meta::List(list) => Err(ProjectionError::Message(format!(
-            "unmodeled cfg operator `{}`",
-            path_name(&list.path)
-        ))),
+        Meta::List(list) => Err(ProjectionError::UnmodeledOperator(path_name(&list.path))),
     }
 }
 
 fn project_feature(value: &MetaNameValue) -> Result<FeatureProjection, ProjectionError> {
     let Expr::Lit(expression) = &value.value else {
-        return Err(ProjectionError::Message(
-            "feature predicate value must be a string literal".to_owned(),
-        ));
+        return Err(ProjectionError::NonLiteralFeature);
     };
     let Lit::Str(feature) = &expression.lit else {
-        return Err(ProjectionError::Message(
-            "feature predicate value must be a string literal".to_owned(),
-        ));
+        return Err(ProjectionError::NonLiteralFeature);
     };
     if feature.value().is_empty() {
-        return Err(ProjectionError::Message(
-            "feature predicate name must be nonempty".to_owned(),
-        ));
+        return Err(ProjectionError::EmptyFeature);
     }
     Ok(FeatureProjection {
         predicate: Some(FeaturePredicate::Feature(feature.value())),
@@ -489,9 +500,7 @@ fn project_any(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
         }
     }
     if has_non_feature && !predicates.is_empty() {
-        return Err(ProjectionError::Message(
-            "mixed feature and non-feature branches inside `any(...)` cannot be projected honestly".to_owned(),
-        ));
+        return Err(ProjectionError::MixedAnyBranches);
     }
     let predicate = normalize_any(predicates);
     Ok(FeatureProjection {
@@ -504,16 +513,11 @@ fn project_any(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
 fn project_not(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
     let children = nested_meta(list)?;
     if children.len() != 1 {
-        return Err(ProjectionError::Message(format!(
-            "`not(...)` requires exactly one predicate, found {}",
-            children.len()
-        )));
+        return Err(ProjectionError::NotArity(children.len()));
     }
     let projection = project_meta(children.first().expect("one not predicate"))?;
     match (projection.predicate, projection.constant, projection.has_non_feature) {
-        (Some(_), None, true) => Err(ProjectionError::Message(
-            "mixed feature and non-feature predicates inside `not(...)` cannot be projected honestly".to_owned(),
-        )),
+        (Some(_), None, true) => Err(ProjectionError::MixedNotBranch),
         (Some(predicate), None, false) => Ok(FeatureProjection {
             predicate: Some(normalize_not(predicate)),
             constant: None,
@@ -537,10 +541,7 @@ fn nested_meta(list: &MetaList) -> Result<Vec<Meta>, ProjectionError> {
 fn cfg_attr_affects_cfg(list: &MetaList) -> Result<bool, ProjectionError> {
     let items = nested_meta(list)?;
     if items.len() < 2 {
-        return Err(ProjectionError::Message(format!(
-            "`cfg_attr(...)` requires one condition and at least one attribute, found {} arguments",
-            items.len()
-        )));
+        return Err(ProjectionError::CfgAttrArity(items.len()));
     }
     for attribute in &items[1..] {
         if is_ident(attribute.path(), "cfg") {

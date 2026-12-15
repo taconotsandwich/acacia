@@ -10,7 +10,7 @@ use crate::{
     platform_cfgs::PlatformCfgsError, source_modules::SourceModulesError, step_catalog::StepCatalogError,
 };
 
-use super::USAGE;
+use super::{USAGE, breadth::BreadthPolicyError};
 
 /// Failure while generating, validating, or printing verifier rows.
 #[derive(Debug)]
@@ -61,7 +61,7 @@ pub enum RowsError {
     StaleCoverageClaims {
         stale: Vec<String>,
     },
-    BreadthPolicy(String),
+    BreadthPolicy(BreadthPolicyError),
 }
 
 impl fmt::Display for RowsError {
@@ -109,7 +109,7 @@ impl fmt::Display for RowsError {
                 f,
                 "workspace package coverage claims packages absent from live Cargo metadata: {stale:?}"
             ),
-            Self::BreadthPolicy(message) => f.write_str(message),
+            Self::BreadthPolicy(error) => error.fmt(f),
         }
     }
 }
@@ -131,14 +131,14 @@ impl std::error::Error for RowsError {
             Self::Selection(error) | Self::BreadthPolicySelection { source: error, .. } => Some(error),
             Self::GpuSources(error) => Some(error),
             Self::ReadBreadthPolicy { source, .. } => Some(source),
+            Self::BreadthPolicy(error) => Some(error),
             Self::Usage
             | Self::NonUtf8EnvPath { .. }
             | Self::NoncanonicalPackage { .. }
             | Self::UnsortedOrDuplicatePackage { .. }
             | Self::InvalidExclusionRationale { .. }
             | Self::OverlappingCoverageClaims { .. }
-            | Self::StaleCoverageClaims { .. }
-            | Self::BreadthPolicy(_) => None,
+            | Self::StaleCoverageClaims { .. } => None,
         }
     }
 }
@@ -212,5 +212,11 @@ impl From<CargoSelectionError> for RowsError {
 impl From<GpuSourcesError> for RowsError {
     fn from(error: GpuSourcesError) -> Self {
         Self::GpuSources(error)
+    }
+}
+
+impl From<BreadthPolicyError> for RowsError {
+    fn from(error: BreadthPolicyError) -> Self {
+        Self::BreadthPolicy(error)
     }
 }

@@ -17,7 +17,7 @@ pub(super) fn bounded(
     inventory: &CargoInventory,
     exclusions: &BTreeMap<ExecutingTarget, BTreeSet<String>>,
     names: &BTreeSet<String>,
-) -> Result<Vec<Row>, String> {
+) -> Result<Vec<Row>, RowsError> {
     let excluded = exclude(&row.args, names)?;
     if units(&excluded) <= ARGUMENT_BUDGET {
         return Ok(vec![Row { args: excluded, ..row }]);
@@ -29,17 +29,19 @@ fn split(
     row: Row,
     inventory: &CargoInventory,
     exclusions: &BTreeMap<ExecutingTarget, BTreeSet<String>>,
-) -> Result<Vec<Row>, String> {
+) -> Result<Vec<Row>, RowsError> {
     let RowKind::Libtest(libtest) = &row.kind else {
-        return Err("only libtest rows can partition their tests".to_owned());
+        return Err(BreadthPolicyError::NonLibtestPartition.into());
     };
-    let selection = command_selection(&row.args).map_err(|error| error.to_string())?;
+    let selection = command_selection(&row.args)?;
     if !selection.cargo.targets.is_empty() || !selection.filters.is_empty() || !selection.skips.is_empty() {
-        return Err(format!("{}: cannot partition a prefiltered breadth command", row.id));
+        return Err(BreadthPolicyError::PrefilteredPartition {
+            row_id: row.id.to_owned(),
+        }
+        .into());
     }
     let package = libtest.suites[0].package;
-    let enabled =
-        enabled_features(package, &inventory.packages[package], &selection.cargo).map_err(|error| error.to_string())?;
+    let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)?;
     let end = row.args.iter().position(|arg| *arg == "--").unwrap_or(row.args.len());
     let mut suites = libtest.suites.clone();
     // Keep the original step ID for its library suite.
@@ -72,7 +74,7 @@ fn split(
                 .targets
                 .iter()
                 .find(|built| crate::cargo_selection::target_identity(built).as_ref() == Some(&target))
-                .ok_or_else(|| format!("missing breadth target {target:?}"))?;
+                .ok_or_else(|| BreadthPolicyError::MissingPartitionTarget { target: target.clone() })?;
             let retained = built
                 .ungated_tests
                 .iter()
@@ -97,10 +99,11 @@ fn split(
                 base_args.push("--exact");
             }
             if units(&base_args) > ARGUMENT_BUDGET {
-                return Err(format!(
-                    "{}: {suffix} command prefix exceeds the argument budget",
-                    row.id
-                ));
+                return Err(BreadthPolicyError::PrefixExceedsArgumentBudget {
+                    row_id: row.id.to_owned(),
+                    suffix,
+                }
+                .into());
             }
             let mut chunks = Vec::new();
             let mut chunk = base_args.clone();
@@ -108,7 +111,11 @@ fn split(
                 let name = leak(name);
                 if units(&chunk) + name.encode_utf16().count() + 3 > ARGUMENT_BUDGET {
                     if chunk.len() == base_args.len() {
-                        return Err(format!("{}: {suffix} test name exceeds the argument budget", row.id));
+                        return Err(BreadthPolicyError::TestNameExceedsArgumentBudget {
+                            row_id: row.id.to_owned(),
+                            suffix,
+                        }
+                        .into());
                     }
                     chunks.push(chunk);
                     chunk = base_args.clone();
@@ -139,10 +146,11 @@ fn split(
             args = exclude(&args, &excluded)?;
         }
         if units(&args) > ARGUMENT_BUDGET {
-            return Err(format!(
-                "{}: {suffix} selection still exceeds the argument budget",
-                row.id
-            ));
+            return Err(BreadthPolicyError::SelectionExceedsArgumentBudget {
+                row_id: row.id.to_owned(),
+                suffix,
+            }
+            .into());
         }
         let mut selected = row.clone();
         if !rows.is_empty() {

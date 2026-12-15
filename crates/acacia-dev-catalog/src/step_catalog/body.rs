@@ -1,6 +1,8 @@
 //! A step recipe's body: an optional line that removes the step's outputs,
 //! the one tool line, and an optional line that checks what the tool wrote.
 
+use super::RecipeError;
+
 pub(super) struct Body {
     /// Every line, one word per entry.
     pub(super) lines: Vec<Vec<String>>,
@@ -17,9 +19,11 @@ const CHECKS: &[&[&str]] = &[
 ];
 const FEATURE_CHECK: &[&str] = &["cargo", "run", "-p", "acacia-dev-check", "--", "feature-check"];
 
-pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
+pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, RecipeError> {
     if lines.is_empty() || lines.len() > 3 {
-        return Err(format!("{what}: a step body has one to three lines"));
+        return Err(RecipeError::BodyLineCount {
+            recipe: what.to_owned(),
+        });
     }
     let all = lines
         .iter()
@@ -33,9 +37,9 @@ pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
         lines.pop();
     }
     let [tool] = lines.as_slice() else {
-        return Err(format!(
-            "{what}: a step body is at most an `rm -f` of its outputs, one tool line, and a check line"
-        ));
+        return Err(RecipeError::BodyShape {
+            recipe: what.to_owned(),
+        });
     };
     let mut tool = tool.as_slice();
     let mut unset = Vec::new();
@@ -50,10 +54,13 @@ pub(super) fn split(what: &str, lines: &[&str]) -> Result<Body, String> {
         }
     }
     match tool.first() {
-        None => Err(format!("{what}: a step line runs a program")),
-        Some(program) if program.starts_with('-') || program.contains('=') => Err(format!(
-            "{what}: `{program}`: a step sets its environment with env attributes and only unsets names with `env -u`"
-        )),
+        None => Err(RecipeError::MissingProgram {
+            recipe: what.to_owned(),
+        }),
+        Some(program) if program.starts_with('-') || program.contains('=') => Err(RecipeError::InvalidProgramToken {
+            recipe: what.to_owned(),
+            token: program.clone(),
+        }),
         Some(_) => Ok(Body {
             lines: all,
             unset,
@@ -113,10 +120,12 @@ pub(super) fn cargo_words(command: &[String]) -> Vec<&str> {
 /// Splits a line as `sh` would, for the subset steps use: words of plain
 /// characters and single-quoted text. Anything else the shell would
 /// interpret is an error.
-fn words(what: &str, line: &str) -> Result<Vec<String>, String> {
+fn words(what: &str, line: &str) -> Result<Vec<String>, RecipeError> {
     let line = line.strip_prefix('@').unwrap_or(line);
     if line.starts_with('-') {
-        return Err(format!("{what}: a step line may not ignore its failure"));
+        return Err(RecipeError::IgnoredLineFailure {
+            recipe: what.to_owned(),
+        });
     }
     let mut words = Vec::new();
     let mut word: Option<String> = None;
@@ -136,13 +145,16 @@ fn words(what: &str, line: &str) -> Result<Vec<String>, String> {
         } else if character.is_ascii_alphanumeric() || "_./=:,+@%-".contains(character) {
             word.get_or_insert_with(String::new).push(character);
         } else {
-            return Err(format!(
-                "{what}: `{character}` outside single quotes is not supported in a step line"
-            ));
+            return Err(RecipeError::UnsupportedShellChar {
+                recipe: what.to_owned(),
+                character,
+            });
         }
     }
     if quoted {
-        return Err(format!("{what}: a single quote is not closed"));
+        return Err(RecipeError::UnclosedSingleQuote {
+            recipe: what.to_owned(),
+        });
     }
     words.extend(word);
     Ok(words)

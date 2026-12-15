@@ -2,6 +2,7 @@ use std::path::Path;
 
 use acacia_dev_support::cargo_target::CargoTestTarget;
 
+use super::BreadthPolicyError;
 use crate::rows::valid_step_id;
 
 const HEADER: &str = "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
@@ -68,50 +69,49 @@ pub(super) fn load(root: &Path) -> Result<Catalog, crate::rows::RowsError> {
         path: path.clone(),
         source,
     })?;
-    parse(Box::leak(source.into_boxed_str())).map_err(crate::rows::RowsError::BreadthPolicy)
+    parse(Box::leak(source.into_boxed_str())).map_err(crate::rows::RowsError::from)
 }
 
-pub(super) fn parse(source: &'static str) -> Result<Catalog, String> {
+pub(super) fn parse(source: &'static str) -> Result<Catalog, BreadthPolicyError> {
     if !source.ends_with('\n') {
-        return Err("breadth policy must end with one newline".to_owned());
+        return Err(BreadthPolicyError::MissingTrailingNewline);
     }
     let mut lines = source.lines();
     if lines.next() != Some(HEADER) {
-        return Err("breadth policy must start with the exact schema header".to_owned());
+        return Err(BreadthPolicyError::InvalidHeader);
     }
     let mut catalog = Catalog::default();
     for (offset, line) in lines.enumerate() {
         let line_number = offset + 2;
         if line.is_empty() || line.trim() != line {
-            return Err(format!(
-                "breadth policy line {line_number} must be nonempty with no surrounding whitespace"
-            ));
+            return Err(BreadthPolicyError::MalformedLine { line: line_number });
         }
         let fields = line.split('\t').collect::<Vec<_>>();
         if fields.len() != 9 {
-            return Err(format!(
-                "breadth policy line {line_number} must contain exactly 9 tab-separated fields"
-            ));
+            return Err(BreadthPolicyError::FieldCount { line: line_number });
         }
         parse_row(&mut catalog, line_number, &fields)?;
     }
     Ok(catalog)
 }
 
-fn parse_row(catalog: &mut Catalog, line_number: usize, fields: &[&'static str]) -> Result<(), String> {
+fn parse_row(catalog: &mut Catalog, line_number: usize, fields: &[&'static str]) -> Result<(), BreadthPolicyError> {
     let package = fields[3];
     if !valid_package(package) {
-        return Err(format!(
-            "breadth policy line {line_number} has invalid package `{package}`"
-        ));
+        return Err(BreadthPolicyError::InvalidPackage {
+            line: line_number,
+            package: package.to_owned(),
+        });
     }
     let timeout = fields[6]
         .parse::<u64>()
-        .map_err(|_| format!("breadth policy line {line_number} has invalid timeout `{}`", fields[6]))?;
+        .map_err(|source| BreadthPolicyError::InvalidTimeout {
+            line: line_number,
+            value: fields[6].to_owned(),
+            source,
+        })?;
     if !(30..=1800).contains(&timeout) {
-        return Err(format!(
-            "breadth policy line {line_number} timeout must be between 30 and 1800 seconds"
-        ));
+        return Err(BreadthPolicyError::TimeoutOutOfRange { line: line_number });
     }
     let fixture = parse_fixture(line_number, fields[7])?;
     let capability = parse_capability(line_number, fields[8])?;
@@ -156,73 +156,75 @@ fn parse_row(catalog: &mut Catalog, line_number: usize, fields: &[&'static str])
             });
         }
         kind => {
-            return Err(format!("breadth policy line {line_number} has unknown kind `{kind}`"));
+            return Err(BreadthPolicyError::UnknownKind {
+                line: line_number,
+                kind: kind.to_owned(),
+            });
         }
     }
     Ok(())
 }
 
-fn parse_step_id(line_number: usize, value: &'static str) -> Result<&'static str, String> {
+fn parse_step_id(line_number: usize, value: &'static str) -> Result<&'static str, BreadthPolicyError> {
     if !valid_step_id(value) || !value.starts_with("breadth.") || value.ends_with('.') {
-        return Err(format!(
-            "breadth policy line {line_number} has invalid step ID `{value}`"
-        ));
+        return Err(BreadthPolicyError::InvalidStepId {
+            line: line_number,
+            step_id: value.to_owned(),
+        });
     }
     Ok(value)
 }
 
-fn parse_name(line_number: usize, value: &'static str) -> Result<&'static str, String> {
+fn parse_name(line_number: usize, value: &'static str) -> Result<&'static str, BreadthPolicyError> {
     if value.is_empty() || value == "-" || value.contains('|') || value.contains(';') {
-        return Err(format!("breadth policy line {line_number} has invalid display name"));
+        return Err(BreadthPolicyError::InvalidDisplayName { line: line_number });
     }
     Ok(value)
 }
 
-fn require_marker(line_number: usize, field: &str, value: &str) -> Result<(), String> {
+fn require_marker(line_number: usize, field: &'static str, value: &str) -> Result<(), BreadthPolicyError> {
     if value != "-" {
-        return Err(format!("breadth policy line {line_number} {field} must be derived"));
+        return Err(BreadthPolicyError::ExpectedDerivedMarker {
+            line: line_number,
+            field,
+        });
     }
     Ok(())
 }
 
-fn parse_args(line_number: usize, package: &str, value: &'static str) -> Result<Vec<&'static str>, String> {
+fn parse_args(line_number: usize, package: &str, value: &'static str) -> Result<Vec<&'static str>, BreadthPolicyError> {
     let args = value.split('|').collect::<Vec<_>>();
     if args.iter().any(|argument| argument.is_empty()) || args.first() != Some(&"test") {
-        return Err(format!(
-            "breadth policy line {line_number} has noncanonical Cargo arguments"
-        ));
+        return Err(BreadthPolicyError::NoncanonicalCargoArgs { line: line_number });
     }
     let package_pairs = args
         .windows(2)
         .filter(|pair| pair[0] == "-p" && pair[1] == package)
         .count();
     if package_pairs != 1 || args.iter().filter(|arg| **arg == "-p").count() != 1 {
-        return Err(format!(
-            "breadth policy line {line_number} must select package `{package}` exactly once"
-        ));
+        return Err(BreadthPolicyError::PackageSelectionCount {
+            line: line_number,
+            package: package.to_owned(),
+        });
     }
     Ok(args)
 }
 
-fn parse_targets(line_number: usize, value: &'static str) -> Result<Vec<Target>, String> {
+fn parse_targets(line_number: usize, value: &'static str) -> Result<Vec<Target>, BreadthPolicyError> {
     if value == "-" || value.is_empty() {
-        return Err(format!(
-            "breadth policy line {line_number} explicit targets must be declared"
-        ));
+        return Err(BreadthPolicyError::MissingExplicitTargets { line: line_number });
     }
     let targets = value
         .split(',')
         .map(|target| parse_target(line_number, target))
         .collect::<Result<Vec<_>, _>>()?;
     if targets.windows(2).any(|pair| pair[0].key >= pair[1].key) {
-        return Err(format!(
-            "breadth policy line {line_number} targets must be strictly sorted and unique"
-        ));
+        return Err(BreadthPolicyError::UnsortedTargets { line: line_number });
     }
     Ok(targets)
 }
 
-fn parse_target(line_number: usize, value: &'static str) -> Result<Target, String> {
+fn parse_target(line_number: usize, value: &'static str) -> Result<Target, BreadthPolicyError> {
     if value == "lib" {
         return Ok(Target {
             key: value,
@@ -231,14 +233,16 @@ fn parse_target(line_number: usize, value: &'static str) -> Result<Target, Strin
         });
     }
     let Some((kind, name)) = value.split_once(':') else {
-        return Err(format!(
-            "breadth policy line {line_number} has invalid target `{value}`"
-        ));
+        return Err(BreadthPolicyError::InvalidTarget {
+            line: line_number,
+            value: value.to_owned(),
+        });
     };
     if !valid_target_name(name) {
-        return Err(format!(
-            "breadth policy line {line_number} has invalid target name `{name}`"
-        ));
+        return Err(BreadthPolicyError::InvalidTargetName {
+            line: line_number,
+            name: name.to_owned(),
+        });
     }
     let (key, target, lib_runner) = match kind {
         "lib" => ("lib", CargoTestTarget::Lib, Some(name)),
@@ -246,9 +250,10 @@ fn parse_target(line_number: usize, value: &'static str) -> Result<Target, Strin
         "bin" => (value, CargoTestTarget::Bin(name), None),
         "test" => (value, CargoTestTarget::IntegrationTest(name), None),
         _ => {
-            return Err(format!(
-                "breadth policy line {line_number} has unknown target kind `{kind}`"
-            ));
+            return Err(BreadthPolicyError::UnknownTargetKind {
+                line: line_number,
+                kind: kind.to_owned(),
+            });
         }
     };
     Ok(Target {
@@ -258,7 +263,7 @@ fn parse_target(line_number: usize, value: &'static str) -> Result<Target, Strin
     })
 }
 
-fn parse_fixture(line_number: usize, value: &str) -> Result<Fixture, String> {
+fn parse_fixture(line_number: usize, value: &str) -> Result<Fixture, BreadthPolicyError> {
     match value {
         "none" => Ok(Fixture::None),
         "import-worker" => Ok(Fixture::ImportWorker),
@@ -267,22 +272,24 @@ fn parse_fixture(line_number: usize, value: &str) -> Result<Fixture, String> {
         "import-worker-play-child-managed-editor" => Ok(Fixture::ImportWorkerPlayChildAndManagedEditor),
         "play-child" => Ok(Fixture::PlayChildOnly),
         "sibling-import-worker" => Ok(Fixture::SiblingImportWorker),
-        _ => Err(format!(
-            "breadth policy line {line_number} has unknown fixture `{value}`"
-        )),
+        _ => Err(BreadthPolicyError::UnknownFixture {
+            line: line_number,
+            fixture: value.to_owned(),
+        }),
     }
 }
 
-fn parse_capability(line_number: usize, value: &str) -> Result<Capability, String> {
+fn parse_capability(line_number: usize, value: &str) -> Result<Capability, BreadthPolicyError> {
     match value {
         "none" => Ok(Capability::None),
         "gpu-adapter" => Ok(Capability::GpuAdapter),
         "audio-output-device" => Ok(Capability::AudioOutputDevice),
         "metal-toolchain" => Ok(Capability::MetalToolchain),
         "dotnet-toolchain" => Ok(Capability::DotnetToolchain),
-        _ => Err(format!(
-            "breadth policy line {line_number} has unknown capability `{value}`"
-        )),
+        _ => Err(BreadthPolicyError::UnknownCapability {
+            line: line_number,
+            capability: value.to_owned(),
+        }),
     }
 }
 

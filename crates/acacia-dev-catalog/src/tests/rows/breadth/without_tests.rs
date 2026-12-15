@@ -42,7 +42,7 @@ fn a_package_row_stays_listed_while_its_targets_hold_no_test() {
         judged.push((package.to_owned(), *target));
         Ok(None)
     });
-    assert_eq!(result, Ok(()));
+    assert!(result.is_ok(), "{result:?}");
     // Doctests may hold no example, so only the library is read.
     assert_eq!(judged, [("acacia-alpha".to_owned(), CargoTestTarget::Lib)]);
 }
@@ -59,7 +59,8 @@ fn a_package_row_whose_target_holds_a_test_is_refused_naming_the_test() {
     let error = refuse_stale(&["breadth.acacia-alpha"], &rows, |_, target| {
         Ok(matches!(target, CargoTestTarget::IntegrationTest(_)).then(|| "cases::pins".to_owned()))
     })
-    .unwrap_err();
+    .unwrap_err()
+    .to_string();
     assert!(
         error.ends_with(
             "take each off the list:\n  breadth.acacia-alpha: acacia-alpha defines the test `cases::pins` in \
@@ -76,9 +77,9 @@ fn a_target_row_whose_tests_named_steps_own_is_not_read() {
         vec![suite("acacia-alpha", CargoTestTarget::IntegrationTest("integration"))],
     )];
     let result = refuse_stale(&["breadth.acacia-alpha.viewport"], &rows, |_, _| {
-        Err("a target row's tests are the ownership partition's".to_owned())
+        panic!("a target row's tests are the ownership partition's")
     });
-    assert_eq!(result, Ok(()));
+    assert!(result.is_ok(), "{result:?}");
 }
 
 #[test]
@@ -94,7 +95,9 @@ fn every_stale_entry_is_named_in_one_error() {
         ),
     ];
     let listed = ["breadth.acacia-alpha", "breadth.acacia-gone", "breadth.acacia-beta"];
-    let error = refuse_stale(&listed, &rows, |package, _| Ok(Some(format!("{package}::pins")))).unwrap_err();
+    let error = refuse_stale(&listed, &rows, |package, _| Ok(Some(format!("{package}::pins"))))
+        .unwrap_err()
+        .to_string();
     let entries = error.lines().skip(1).collect::<Vec<_>>();
     assert_eq!(
         entries,

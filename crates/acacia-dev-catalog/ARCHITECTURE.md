@@ -22,10 +22,10 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `step_catalog` | `CatalogStep`, `StepCatalogError`, `catalog_steps`, `full_catalog_steps`, `live_catalog_steps`, `named_steps`; recipe bodies (`src/step_catalog/body.rs`), the justfile dump, the shared fixture environment (`.config/just/fixture-env.json`) |
+| `step_catalog` | `CatalogStep`, `StepCatalogError`, `RecipeError`, `catalog_steps`, `full_catalog_steps`, `live_catalog_steps`, `named_steps`; recipe bodies (`src/step_catalog/body.rs`), the justfile dump, the shared fixture environment (`.config/just/fixture-env.json`) |
 | `src/step_catalog/guard.rs`, `src/step_catalog/omissions.rs`, `src/step_catalog/deferred_targets.tsv` | `validate_cargo_test_targets`: the Cargo test target guard and the ledger of targets no step runs, each with its reason |
 | `src/step_catalog/build_group.rs`, `src/step_catalog/build_folder.rs`, `src/step_catalog/cargo_test.rs` | `StepGroup`, `build_groups`, `print_build_groups`: which cargo test steps build the same executables and which build folders only some steps use |
-| `rows` | `Row`, `Host`, `RowKind`, `Family`, `RowsError`, `BIN_LANES`, `ROW_BIN_LANES`; `rows` prints a family |
+| `rows` | `Row`, `Host`, `RowKind`, `Family`, `RowsError`, `BreadthPolicyError`, `BIN_LANES`, `ROW_BIN_LANES`; `rows` prints a family |
 | `src/rows/breadth.rs`, `src/rows/breadth/` | One breadth row per package outside `NAMED_STEP_PACKAGES` and `EXCLUDED_PACKAGES`, the explicit rows of `src/rows/breadth/policy.tsv` (including the core package for the C# NativeAOT test hosts), host labels, GPU test ownership, the rows without tests and `Capability` |
 | `src/rows/feature_coverage.rs`, `cargo_hack` | Feature-check rows from `package_checks` (`CargoHackMatrixError`): per-package feature selections and Windows support |
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `CargoInventoryError`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection`, `CargoSelectionError` and which targets and tests a cargo command runs |

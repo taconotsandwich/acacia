@@ -42,7 +42,7 @@ fn labelled(row: Row) -> Result<(Host, &'static [&'static str]), String> {
     dev_any.host = "any-dev-only-host".to_owned();
     let tool = catalog_step("fixture.tool", None, &["cargo", "build"]);
     let mut rows = [row];
-    label(&mut rows, &cfgs, &[fixture, dev_any, tool])?;
+    label(&mut rows, &cfgs, &[fixture, dev_any, tool]).map_err(|error| error.to_string())?;
     let [row] = rows;
     Ok((row.host, row.tiers))
 }

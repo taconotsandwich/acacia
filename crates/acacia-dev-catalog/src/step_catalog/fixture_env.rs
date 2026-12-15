@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::EnvValue;
+use super::{EnvValue, RecipeError};
 
 pub(super) type Definitions = BTreeMap<String, BTreeMap<String, String>>;
 
@@ -13,18 +13,22 @@ pub(super) fn resolve(
     what: &str,
     names: Option<&str>,
     definitions: &Definitions,
-) -> Result<BTreeMap<String, EnvValue>, String> {
+) -> Result<BTreeMap<String, EnvValue>, RecipeError> {
     let Some(names) = names else {
         return Ok(BTreeMap::new());
     };
     let mut env = BTreeMap::new();
     let mut seen = BTreeSet::new();
     for name in names.split(',') {
-        let values = definitions
-            .get(name)
-            .ok_or_else(|| format!("{what}: unknown fixture environment `{name}`"))?;
+        let values = definitions.get(name).ok_or_else(|| RecipeError::UnknownFixtureEnv {
+            recipe: what.to_owned(),
+            name: name.to_owned(),
+        })?;
         if !seen.insert(name) {
-            return Err(format!("{what}: fixture environment `{name}` is named twice"));
+            return Err(RecipeError::DuplicateFixtureEnv {
+                recipe: what.to_owned(),
+                name: name.to_owned(),
+            });
         }
         env.extend(
             values

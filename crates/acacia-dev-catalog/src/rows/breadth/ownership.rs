@@ -14,7 +14,7 @@ use crate::{
     step_catalog::{CatalogStep, cargo_tests},
 };
 
-use super::leak;
+use super::{BreadthPolicyError, leak};
 
 #[path = "selection.rs"]
 mod selection;
@@ -63,7 +63,7 @@ pub(super) fn partition(
         let package = libtest
             .suites
             .first()
-            .ok_or_else(|| RowsError::BreadthPolicy("breadth row has no suites".to_owned()))?
+            .ok_or(BreadthPolicyError::RowHasNoSuites)?
             .package;
         let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)?;
         let mut exclusions = BTreeMap::<ExecutingTarget, BTreeSet<String>>::new();
@@ -117,8 +117,9 @@ pub(super) fn partition(
                 .targets
                 .iter()
                 .find(|built| crate::cargo_selection::target_identity(built).as_ref() == Some(&target))
-                .ok_or_else(|| {
-                    RowsError::BreadthPolicy(format!("breadth target {target:?} is absent from {package}"))
+                .ok_or_else(|| BreadthPolicyError::MissingInventoryTarget {
+                    package: package.to_owned(),
+                    target: target.clone(),
                 })?;
             for name in &names {
                 if exclusions.get(&target).is_some_and(|excluded| excluded.contains(name)) {
@@ -131,8 +132,8 @@ pub(super) fn partition(
                         .packages
                         .iter()
                         .find(|candidate| candidate.name.as_str() == package)
-                        .ok_or_else(|| {
-                            RowsError::BreadthPolicy(format!("Cargo metadata omits breadth package {package}"))
+                        .ok_or_else(|| BreadthPolicyError::MetadataOmitsPackage {
+                            package: package.to_owned(),
                         })?;
                     let source = package_metadata
                         .targets
@@ -149,22 +150,23 @@ pub(super) fn partition(
                                     .join("+")
                                     == built.target_kind
                         })
-                        .ok_or_else(|| {
-                            RowsError::BreadthPolicy(format!(
-                                "Cargo metadata omits breadth target {package}/{target:?}"
-                            ))
+                        .ok_or_else(|| BreadthPolicyError::MetadataOmitsTarget {
+                            package: package.to_owned(),
+                            target: target.clone(),
                         })?;
                     possibly_contains_test(source.src_path.as_std_path(), name, &libraries)?
                 };
                 if possible {
-                    return Err(RowsError::BreadthPolicy(format!(
-                        "{}: exact GPU exclusion {name} could remove an uncovered case in {target:?}",
-                        row.id
-                    )));
+                    return Err(BreadthPolicyError::ExclusionRemovesUncoveredCase {
+                        row_id: row.id.to_owned(),
+                        case_name: name.clone(),
+                        target,
+                    }
+                    .into());
                 }
             }
         }
-        result.extend(selection::bounded(row, inventory, &exclusions, &names).map_err(RowsError::BreadthPolicy)?);
+        result.extend(selection::bounded(row, inventory, &exclusions, &names)?);
     }
     Ok(result)
 }
@@ -191,7 +193,7 @@ fn named_ownership<'a>(
     named: &'a [CatalogStep],
     sources: &[SourceTest],
 ) -> Result<BTreeMap<Case, BTreeSet<&'a str>>, RowsError> {
-    let runs = cargo_tests(inventory, named).map_err(|errors| RowsError::BreadthPolicy(errors.join("\n")))?;
+    let runs = cargo_tests(inventory, named).map_err(BreadthPolicyError::NamedCargoTests)?;
     let mut owned = BTreeMap::<Case, BTreeSet<&str>>::new();
     for step in named {
         let Some(run) = runs.get(step.id.as_str()).filter(|run| !run.custom) else {
@@ -240,10 +242,10 @@ fn integration_runs(
         .any(|test| test.name == name && runs_test(selection, enabled, test))
 }
 
-fn exclude(args: &[&'static str], names: &BTreeSet<String>) -> Result<Vec<&'static str>, String> {
-    let selection = command_selection(args).map_err(|error| error.to_string())?;
+fn exclude(args: &[&'static str], names: &BTreeSet<String>) -> Result<Vec<&'static str>, RowsError> {
+    let selection = command_selection(args)?;
     if !selection.exact && (!selection.filters.is_empty() || !selection.skips.is_empty()) {
-        return Err("breadth exact exclusions cannot change existing substring filters".to_owned());
+        return Err(BreadthPolicyError::ExcludeConflictsWithSubstringFilters.into());
     }
     let mut args = args.to_vec();
     if !args.contains(&"--") {
