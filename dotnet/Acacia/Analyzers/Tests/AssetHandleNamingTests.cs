@@ -49,7 +49,12 @@ public sealed class AssetHandleNamingTests
 
         Assert.Equal(2, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI001", d.Id));
-        Assert.Contains(diags, d => d.GetMessage().Contains("Sprite"));
-        Assert.Contains(diags, d => d.GetMessage().Contains("TilesetAsset3D"));
+        Assert.Contains(
+            diags,
+            d => d.GetMessage().Contains("Sprite") && d.GetMessage().Contains("must end in 'Asset'"));
+        Assert.Contains(
+            diags,
+            d => d.GetMessage().Contains("TilesetAsset3D")
+                && d.GetMessage().Contains("places dimension suffix '3D' after 'Asset'"));
     }
 }

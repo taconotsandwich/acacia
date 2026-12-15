@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Acacia.Analyzers
 {
@@ -16,6 +17,35 @@ namespace Acacia.Analyzers
                 Name = name;
                 Detail = detail;
                 Normalized = NameConventions.NormalizeIdentifierWords(name);
+                ModuleHomes = new HashSet<string>(StringComparer.Ordinal);
+
+                if (!string.IsNullOrEmpty(detail))
+                {
+                    string[] tokens = detail.Split('|');
+                    for (int i = 0; i < tokens.Length; i++)
+                    {
+                        string tok = tokens[i];
+                        if (string.Equals(tok, "fallible", StringComparison.Ordinal))
+                        {
+                            IsFallible = true;
+                        }
+                        else if (string.Equals(tok, "trait", StringComparison.Ordinal))
+                        {
+                            IsTraitMethod = true;
+                        }
+                        else if (tok.StartsWith("mods=", StringComparison.Ordinal))
+                        {
+                            string mods = tok.Substring("mods=".Length);
+                            foreach (string mod in mods.Split(','))
+                            {
+                                if (mod.Length > 0)
+                                {
+                                    ModuleHomes.Add(NameConventions.NormalizeIdentifierWords(mod));
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             public string CrateName { get; }
@@ -24,30 +54,72 @@ namespace Acacia.Analyzers
             public string Name { get; }
             public string Detail { get; }
             public string Normalized { get; }
+            public bool IsFallible { get; }
+            public bool IsTraitMethod { get; }
+            public HashSet<string> ModuleHomes { get; }
         }
 
         internal sealed class RustTypeInfo
         {
-            public RustTypeInfo(string crateName, string kind, string name)
+            public RustTypeInfo(string crateName, string kind, string name, string detail, bool isPlaceholder = false)
             {
                 CrateName = crateName;
                 Kind = kind;
                 Name = name;
+                IsPlaceholder = isPlaceholder;
+                OrderedPublicFields = ParseOrderedPublicFields(detail);
             }
 
-            public string CrateName { get; }
+            public string CrateName { get; set; }
             public string Kind { get; set; }
             public string Name { get; }
+            public bool IsPlaceholder { get; set; }
+            public List<string> OrderedPublicFields { get; set; }
             public List<RustMember> Members { get; } = new List<RustMember>();
             public List<RustMember> Variants { get; } = new List<RustMember>();
             public Dictionary<string, List<RustMember>> VariantFields { get; } =
                 new Dictionary<string, List<RustMember>>(StringComparer.Ordinal);
+
+            public bool HasNewMethod =>
+                Members.Any(m => m.Kind == "method" && string.Equals(m.Name, "new", StringComparison.Ordinal));
+
+            internal static List<string> ParseOrderedPublicFields(string detail)
+            {
+                var result = new List<string>();
+                if (string.IsNullOrEmpty(detail))
+                {
+                    return result;
+                }
+
+                foreach (string tok in detail.Split('|'))
+                {
+                    if (tok.StartsWith("pub_fields=", StringComparison.Ordinal))
+                    {
+                        string raw = tok.Substring("pub_fields=".Length);
+                        foreach (string f in raw.Split(','))
+                        {
+                            if (f.Length > 0)
+                            {
+                                result.Add(f);
+                            }
+                        }
+                    }
+                }
+
+                return result;
+            }
         }
 
         public Dictionary<string, RustTypeInfo> TypesByName { get; } =
             new Dictionary<string, RustTypeInfo>(StringComparer.Ordinal);
 
         public List<RustMember> FreeItems { get; } = new List<RustMember>();
+
+        public Dictionary<string, List<RustMember>> FreeItemsByModuleHome { get; } =
+            new Dictionary<string, List<RustMember>>(StringComparer.Ordinal);
+
+        public Dictionary<string, RustMember> AttributesByNormalized { get; } =
+            new Dictionary<string, RustMember>(StringComparer.Ordinal);
 
         public static RustApiCatalog ParseForAssembly(string text, string targetAssembly)
         {
@@ -85,12 +157,34 @@ namespace Acacia.Analyzers
                     {
                         if (!catalog.TypesByName.TryGetValue(typeName, out RustTypeInfo? info))
                         {
-                            info = new RustTypeInfo(crateName, kind, typeName);
+                            info = new RustTypeInfo(crateName, kind, typeName, detail);
                             catalog.TypesByName[typeName] = info;
                         }
-                        else if (kind == "data_enum")
+                        else
                         {
-                            info.Kind = "data_enum";
+                            if (info.IsPlaceholder)
+                            {
+                                info.CrateName = crateName;
+                                info.Kind = kind;
+                                info.IsPlaceholder = false;
+                            }
+                            else if (kind == "data_enum")
+                            {
+                                info.Kind = "data_enum";
+                            }
+
+                            if (info.OrderedPublicFields.Count == 0 && !string.IsNullOrEmpty(detail))
+                            {
+                                info.OrderedPublicFields = RustTypeInfo.ParseOrderedPublicFields(detail);
+                            }
+                        }
+                    }
+                    else if (kind == "attribute" && !string.IsNullOrEmpty(memberName))
+                    {
+                        var attrMember = new RustMember(crateName, kind, string.Empty, memberName, detail);
+                        if (!catalog.AttributesByNormalized.ContainsKey(attrMember.Normalized))
+                        {
+                            catalog.AttributesByNormalized[attrMember.Normalized] = attrMember;
                         }
                     }
                     else if (kind == "variant")
@@ -123,7 +217,21 @@ namespace Acacia.Analyzers
                     }
                     else if (!string.IsNullOrEmpty(memberName))
                     {
-                        catalog.FreeItems.Add(new RustMember(crateName, kind, string.Empty, memberName, detail));
+                        var freeMember = new RustMember(crateName, kind, string.Empty, memberName, detail);
+                        catalog.FreeItems.Add(freeMember);
+                        if (kind == "fn" || kind == "const")
+                        {
+                            foreach (string home in freeMember.ModuleHomes)
+                            {
+                                if (!catalog.FreeItemsByModuleHome.TryGetValue(home, out List<RustMember>? list))
+                                {
+                                    list = new List<RustMember>();
+                                    catalog.FreeItemsByModuleHome[home] = list;
+                                }
+
+                                list.Add(freeMember);
+                            }
+                        }
                     }
                 }
             }
@@ -139,7 +247,7 @@ namespace Acacia.Analyzers
         {
             if (!catalog.TypesByName.TryGetValue(typeName, out RustTypeInfo? info))
             {
-                info = new RustTypeInfo(crateName, defaultKind, typeName);
+                info = new RustTypeInfo(crateName, defaultKind, typeName, string.Empty, isPlaceholder: true);
                 catalog.TypesByName[typeName] = info;
             }
 

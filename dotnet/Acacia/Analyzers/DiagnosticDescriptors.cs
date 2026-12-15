@@ -9,13 +9,13 @@ namespace Acacia.Analyzers
         public static readonly DiagnosticDescriptor AssetHandleSuffix = new DiagnosticDescriptor(
             id: "ACAAPI001",
             title: "Asset handle class must end in Asset after any dimension suffix",
-            messageFormat: "Asset handle '{0}' must end in 'Asset' after any dimension suffix "
-                + "(for example, 'Tileset3DAsset')",
+            messageFormat: "Asset handle '{0}' {1}",
             category: Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: false,
-            description: "Every C# class deriving from Acacia.Engine.Asset stands for one Rust asset type "
-                + "and must end in 'Asset', placed after any 2D/3D dimension suffix.");
+            description: "Every C# class deriving from Acacia.Engine.Asset (data assets included) "
+                + "stands for one Rust asset type and must end in 'Asset', placed after any 2D/3D "
+                + "dimension suffix.");
 
         public static readonly DiagnosticDescriptor AcronymAndDimensionSpelling = new DiagnosticDescriptor(
             id: "ACAAPI002",
@@ -55,8 +55,9 @@ namespace Acacia.Analyzers
             category: Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: false,
-            description: "Nested types are allowed only when non-public. Public types must live in "
-                + "their own top-level file.");
+            description: "Nested types are allowed only when non-public, except public sealed record "
+                + "variants nested inside their abstract record (data-enum form 2). Other public types "
+                + "must live in their own top-level file.");
 
         public static readonly DiagnosticDescriptor NoObsoleteAttribute = new DiagnosticDescriptor(
             id: "ACAAPI006",

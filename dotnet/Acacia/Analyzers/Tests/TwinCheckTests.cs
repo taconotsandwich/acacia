@@ -125,4 +125,230 @@ public sealed class TwinCheckTests
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Transform2D::rust_only_method"));
         Assert.Equal(4, diags.Length);
     }
+
+    [Fact]
+    public async Task InterfacePrefixMatchesRustTraitOnly()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-script-rs\tAcacia.Engine\tmethod\tUpdate\tupdate\ttrait",
+            "acacia-script-rs\tAcacia.Engine\ttrait\tUpdate\t\t",
+            "acacia-core\tAcacia.Engine\tstruct\tNotATrait\t\t");
+
+        string source = """
+            namespace Acacia.Engine;
+            public interface IUpdate { void Update(); }
+            public interface INotATrait { }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/TraitMap.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("IUpdate") || d.GetMessage().Contains("'Update'"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("INotATrait"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("NotATrait"));
+    }
+
+    [Fact]
+    public async Task TryOutBoolMatchesFallibleRustMethodOnly()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-curve\tAcacia.Engine\tstruct\tEase\t\t",
+            "acacia-curve\tAcacia.Engine\tmethod\tEase\tfrom_name\tassoc|fallible",
+            "acacia-curve\tAcacia.Engine\tmethod\tEase\tevaluate\tself");
+
+        string source = """
+            namespace Acacia.Engine;
+            public struct Ease
+            {
+                public static bool TryFromName(string name, out Ease ease) { ease = default; return true; }
+                public bool TryEvaluate(float t, out float v) { v = t; return true; }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/TryOut.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("TryFromName"));
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("from_name"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("Ease.TryEvaluate"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Ease::evaluate"));
+    }
+
+    [Fact]
+    public async Task StructFieldOrderConstructorMatchesStructLiteralWithoutNew()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-physics3d\tAcacia.Engine\tstruct\tContactPoint3D\t\tpub_fields=point,normal,depth",
+            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tpoint\t",
+            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tnormal\t",
+            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tdepth\t",
+            "acacia-physics3d\tAcacia.Engine\tstruct\tSwappedPoint\t\tpub_fields=point,normal",
+            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tpoint\t",
+            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tnormal\t");
+
+        string source = """
+            namespace Acacia.Engine;
+            public readonly struct ContactPoint3D
+            {
+                public float Point { get; }
+                public float Normal { get; }
+                public float Depth { get; }
+                public ContactPoint3D(float point, float normal, float depth)
+                {
+                    Point = point; Normal = normal; Depth = depth;
+                }
+            }
+            public readonly struct SwappedPoint
+            {
+                public float Point { get; }
+                public float Normal { get; }
+                public SwappedPoint(float normal, float point) { Point = point; Normal = normal; }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/StructLiteral.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("ContactPoint3D"));
+        Assert.Single(diags);
+        Assert.Equal("ACAAPI007", diags[0].Id);
+        Assert.Contains("SwappedPoint.ctor", diags[0].GetMessage());
+    }
+
+    [Fact]
+    public async Task ExceptionMatchesSameSubjectErrorOnly()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-tree\tAcacia.Engine\tstruct\tTreeError\t\t",
+            "acacia-net\tAcacia.Engine\tstruct\tNetError\t\t");
+
+        string source = """
+            using System;
+            namespace Acacia.Engine;
+            public sealed class NetException : Exception { }
+            public sealed class TreeValueException : Exception { }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/ExceptionMap.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.DoesNotContain(
+            diags,
+            d => d.GetMessage().Contains("NetException") || d.GetMessage().Contains("NetError"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("TreeValueException"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("TreeError"));
+    }
+
+    [Fact]
+    public async Task ModuleFreeFnAndConstMatchNamedStaticClassStrictly()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-physics2d\tAcacia.Engine\tfn\t\traycast\tmods=physics2d|fallible",
+            "acacia-physics2d\tAcacia.Engine\tconst\t\tMAX_HITS\tmods=physics2d",
+            "acacia-curve\tAcacia.Engine\tfn\t\tsample_linear\tmods=curve");
+
+        string source = """
+            namespace Acacia.Engine;
+            public static class Physics2D
+            {
+                public const int MaxHits = 16;
+                public static bool TryRaycast(float x, out int hit) { hit = 0; return true; }
+            }
+            public static class WrongClass
+            {
+                public static float SampleLinear(float x) => x;
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/ModuleStatic.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.DoesNotContain(
+            diags,
+            d => d.GetMessage().Contains("Physics2D")
+                || d.GetMessage().Contains("raycast")
+                || d.GetMessage().Contains("MAX_HITS"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("WrongClass"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("sample_linear"));
+    }
+
+    [Fact]
+    public async Task AttributeMatchesRustDeriveAndProcMacroAttributes()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-script-rs-derive\tAcacia.Engine\tattribute\t\tscript\tproc_macro_attribute",
+            "acacia-derive\tAcacia.Engine\tattribute\t\tcomponent\tderive_helper",
+            "acacia-derive\tAcacia.Engine\tattribute\t\torphan_attr\tderive_helper");
+
+        string source = """
+            using System;
+            namespace Acacia.Engine;
+            public sealed class ScriptAttribute : Attribute { }
+            public sealed class ComponentAttribute : Attribute { }
+            public sealed class MissingRustAttribute : Attribute { }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/AttributeMap.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.DoesNotContain(
+            diags,
+            d => d.GetMessage().Contains("ScriptAttribute") || d.GetMessage().Contains("ComponentAttribute"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("MissingRustAttribute"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("orphan_attr"));
+    }
+
+    [Fact]
+    public async Task UnapprovedParticlesTypedGetSetStillFlagsAsApiBug()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-vfx\tAcacia.Engine\tstruct\tParticleParameters\t\t",
+            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tget\tself|fallible",
+            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tset\tself");
+
+        string source = """
+            namespace Acacia.Engine;
+            public sealed class ParticleParameters
+            {
+                public float GetFloat(string name) => 0f;
+                public void SetFloat(string name, float v) { }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/ParticlesCheck.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("ParticleParameters.GetFloat"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("ParticleParameters.SetFloat"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ParticleParameters::get"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ParticleParameters::set"));
+    }
 }

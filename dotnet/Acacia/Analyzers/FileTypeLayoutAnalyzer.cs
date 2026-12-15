@@ -110,10 +110,20 @@ namespace Acacia.Analyzers
                 return;
             }
 
-            // Nested types are allowed only when non-public.
+            // Nested types are allowed only when non-public, except public sealed record
+            // variants nested directly inside their abstract record (data-enum form 2).
             if (symbol.ContainingType != null)
             {
-                if (symbol.DeclaredAccessibility == Accessibility.Public)
+                bool isDataEnumRecordVariant = symbol.IsRecord
+                    && symbol.IsSealed
+                    && symbol.ContainingType.IsRecord
+                    && symbol.ContainingType.IsAbstract
+                    && symbol.BaseType != null
+                    && SymbolEqualityComparer.Default.Equals(
+                        symbol.BaseType.OriginalDefinition,
+                        symbol.ContainingType.OriginalDefinition);
+
+                if (symbol.DeclaredAccessibility == Accessibility.Public && !isDataEnumRecordVariant)
                 {
                     foreach (SyntaxReference syntaxRef in symbol.DeclaringSyntaxReferences)
                     {

@@ -80,4 +80,37 @@ public sealed class FileTypeLayoutTests
         Assert.Contains(diags, d => d.Id == "ACAAPI004" && d.GetMessage().Contains("SplitType"));
         Assert.Contains(diags, d => d.Id == "ACAAPI005" && d.GetMessage().Contains("ExposedNested"));
     }
+
+    [Fact]
+    public async Task AllowsNestedSealedRecordVariantsOfAbstractRecordAndFlagsOtherPublicNestedTypes()
+    {
+        string goodDataEnum = """
+            namespace Acacia.Engine;
+            public abstract record TagPayload
+            {
+                public sealed record Float(float Value) : TagPayload;
+                public sealed record Int(int Value) : TagPayload;
+            }
+            """;
+        string badNested = """
+            namespace Acacia.Engine;
+            public abstract record BadOuter
+            {
+                public sealed record Unrelated(int X);
+                public sealed class NestedHelper : BadOuter { }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new FileTypeLayoutAnalyzer(),
+            [
+                ("/repo/dotnet/Acacia/Engine/TagPayload.cs", goodDataEnum),
+                ("/repo/dotnet/Acacia/Engine/BadOuter.cs", badNested),
+            ]);
+
+        Assert.Equal(2, diags.Length);
+        Assert.All(diags, d => Assert.Equal("ACAAPI005", d.Id));
+        Assert.Contains(diags, d => d.GetMessage().Contains("Unrelated"));
+        Assert.Contains(diags, d => d.GetMessage().Contains("NestedHelper"));
+    }
 }
