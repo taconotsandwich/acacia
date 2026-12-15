@@ -2,7 +2,7 @@
 //! outside them, resizing and compressing them, immediately and deferred.
 
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_tilemap_ffi::{acacia_tilemap_compress_bounds, acacia_tilemap_resize_bounds};
+use acacia_tilemap_ffi::{acacia_tilemap2d_compress_bounds, acacia_tilemap2d_resize_bounds};
 
 use super::*;
 
@@ -13,7 +13,7 @@ fn set_tile_outside_the_bounds_grows_them() {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![solid_def(), open_def()]);
         let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell2D::new(1)]);
 
-        assert_eq!(acacia_tilemap_set_tile(entity, -2, 3, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, -2, 3, 0), StatusCode::Ok);
 
         assert_eq!(cell_bounds(entity), (-2, 0, 3, 4));
         assert_eq!(tile_at(entity, -2, 3), 0);
@@ -21,7 +21,7 @@ fn set_tile_outside_the_bounds_grows_them() {
         assert_eq!(tile_at(entity, -1, 1), -1);
 
         // Clearing a cell outside the bounds leaves them alone.
-        assert_eq!(acacia_tilemap_set_tile(entity, 9, 9, -1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 9, 9, -1), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), (-2, 0, 3, 4));
     })
     .expect("no world is bound");
@@ -35,7 +35,7 @@ fn growth_past_i32_is_refused_and_leaves_the_bounds_alone() {
         let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![TileCell2D::EMPTY; 4]);
 
         assert_eq!(
-            acacia_tilemap_set_tile(entity, i32::MAX, 0, 0),
+            acacia_tilemap2d_set_tile(entity, i32::MAX, 0, 0),
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -63,14 +63,14 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
             ],
         );
 
-        assert_eq!(acacia_tilemap_resize_bounds(entity, 1, 1, 2, 3), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_resize_bounds(entity, 1, 1, 2, 3), StatusCode::Ok);
 
         assert_eq!(cell_bounds(entity), (1, 1, 2, 3));
         assert_eq!(tile_at(entity, 1, 1), 0);
         assert_eq!(tile_at(entity, 0, 0), -1);
 
         // Empty bounds hold nothing.
-        assert_eq!(acacia_tilemap_resize_bounds(entity, 4, 4, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_resize_bounds(entity, 4, 4, 0, 0), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), (4, 4, 0, 0));
         assert_eq!(tile_at(entity, 1, 1), -1);
     })
@@ -86,7 +86,7 @@ fn resize_bounds_rejects_bounds_it_cannot_hold() {
 
         for (x, y, width, height) in [(0, 0, -1, 1), (0, 0, 1, -1), (i32::MAX, 0, 1, 1)] {
             assert_eq!(
-                acacia_tilemap_resize_bounds(entity, x, y, width, height),
+                acacia_tilemap2d_resize_bounds(entity, x, y, width, height),
                 StatusCode::InvalidArgument,
                 "({x}, {y}, {width}, {height})"
             );
@@ -95,13 +95,13 @@ fn resize_bounds_rejects_bounds_it_cannot_hold() {
 
         let bare = acacia_entity_create();
         assert_eq!(
-            acacia_tilemap_resize_bounds(bare, 0, 0, 1, 1),
+            acacia_tilemap2d_resize_bounds(bare, 0, 0, 1, 1),
             StatusCode::ComponentNotFound
         );
 
         let [mut x, mut y, mut width] = [Slot::new(0), Slot::new(0), Slot::new(0)];
         assert_eq!(
-            acacia_tilemap_get_cell_bounds(entity, x.out(), y.out(), width.out(), Out::null()),
+            acacia_tilemap2d_get_cell_bounds(entity, x.out(), y.out(), width.out(), Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_height: null pointer");
@@ -120,12 +120,12 @@ fn deferred_growth_and_resize_land_at_the_flush() {
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(acacia_tilemap_set_tile(entity, 3, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 3, 0, 0), StatusCode::Ok);
         // The script reads its own pending tile; the bounds read stays committed.
         assert_eq!(tile_at(entity, 3, 0), 0);
         assert_eq!(cell_bounds(entity), (0, 0, 1, 1));
 
-        assert_eq!(acacia_tilemap_resize_bounds(entity, 2, 0, 2, 1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_resize_bounds(entity, 2, 0, 2, 1), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), (0, 0, 1, 1));
 
         end_script_overlay();
@@ -153,21 +153,21 @@ fn compress_bounds_shrinks_to_the_tiles_now_and_at_the_flush() {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
         let entity = spawn_tilemap(tileset, UVec2::new(3, 3), vec![TileCell2D::EMPTY; 9]);
         let e = acacia_core::Entity::from(entity);
-        assert_eq!(acacia_tilemap_set_tile(entity, 1, 2, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 1, 2, 0), StatusCode::Ok);
 
-        assert_eq!(acacia_tilemap_compress_bounds(entity), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_compress_bounds(entity), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), (1, 2, 1, 1));
         assert_eq!(tile_at(entity, 1, 2), 0);
 
         let bare = acacia_entity_create();
-        assert_eq!(acacia_tilemap_compress_bounds(bare), StatusCode::ComponentNotFound);
+        assert_eq!(acacia_tilemap2d_compress_bounds(bare), StatusCode::ComponentNotFound);
 
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(acacia_tilemap_set_tile(entity, -1, 2, 0), StatusCode::Ok);
-        assert_eq!(acacia_tilemap_set_tile(entity, 1, 2, -1), StatusCode::Ok);
-        assert_eq!(acacia_tilemap_compress_bounds(entity), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, -1, 2, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 1, 2, -1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_compress_bounds(entity), StatusCode::Ok);
         assert_eq!(cell_bounds(entity), (1, 2, 1, 1));
 
         end_script_overlay();

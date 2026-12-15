@@ -14,7 +14,7 @@ fn write_heights_rejects_null_and_misaligned_heights() {
         create_scripted_tile(entity, 4);
         // SAFETY: the null buffer is rejected before any read.
         let status =
-            unsafe { acacia_terrain_write_heights(entity, 0, 0, 0, 0, 2, 2, std::ptr::null(), 4) };
+            unsafe { acacia_terrain3d_write_heights(entity, 0, 0, 0, 0, 2, 2, std::ptr::null(), 4) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "heights_ptr: null pointer with length 4");
 
@@ -22,7 +22,7 @@ fn write_heights_rejects_null_and_misaligned_heights() {
         let misaligned = floats.as_ptr().cast::<u8>().wrapping_add(1).cast::<f32>();
         // SAFETY: the misaligned pointer is rejected before any read.
         let status =
-            unsafe { acacia_terrain_write_heights(entity, 0, 0, 0, 0, 1, 1, misaligned, 1) };
+            unsafe { acacia_terrain3d_write_heights(entity, 0, 0, 0, 0, 1, 1, misaligned, 1) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             peek_last_error(),
@@ -37,7 +37,7 @@ fn write_heights_reads_null_empty_heights_as_an_empty_buffer() {
         create_scripted_tile(entity, 4);
         // SAFETY: a zero length reads nothing, so null is an empty buffer.
         let status =
-            unsafe { acacia_terrain_write_heights(entity, 0, 0, 0, 0, 2, 2, std::ptr::null(), 0) };
+            unsafe { acacia_terrain3d_write_heights(entity, 0, 0, 0, 0, 2, 2, std::ptr::null(), 0) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
             peek_last_error(),
@@ -52,7 +52,7 @@ fn read_heights_rejects_null_output_with_a_length() {
         create_scripted_tile(entity, 4);
         // SAFETY: the null buffer is rejected before any write.
         let status = unsafe {
-            acacia_terrain_read_heights(entity, 0, 0, 0, 0, 2, 2, std::ptr::null_mut(), 4)
+            acacia_terrain3d_read_heights(entity, 0, 0, 0, 0, 2, 2, std::ptr::null_mut(), 4)
         };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(
@@ -70,7 +70,7 @@ fn create_tile_rejects_null_channels_with_a_length() {
             // SAFETY: `heights` is null or holds the 16 floats the call names;
             // each null channel is rejected before any read.
             unsafe {
-                acacia_terrain_create_tile(
+                acacia_terrain3d_create_tile(
                     entity,
                     0,
                     0,
@@ -104,7 +104,7 @@ fn sample_splat_rejects_negative_and_null_weight_buffers() {
         let sample = |max_weights: i32| {
             // SAFETY: the null buffer is rejected before any write.
             unsafe {
-                acacia_terrain_sample_splat(entity, 0.0, 0.0, std::ptr::null_mut(), max_weights)
+                acacia_terrain3d_sample_splat(entity, 0.0, 0.0, std::ptr::null_mut(), max_weights)
             }
         };
         assert_eq!(sample(-1), -1);

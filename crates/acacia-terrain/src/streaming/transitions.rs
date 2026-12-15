@@ -38,7 +38,7 @@ pub(super) fn apply_transitions_for_terrain(
         };
         // Script-created tiles are caller-owned: the source-distance
         // streaming machine never loads, unloads, or otherwise mutates
-        // their state. Only `acacia_terrain_release_tile` evicts them.
+        // their state. Only `acacia_terrain3d_release_tile` evicts them.
         if tile.scripted {
             continue;
         }

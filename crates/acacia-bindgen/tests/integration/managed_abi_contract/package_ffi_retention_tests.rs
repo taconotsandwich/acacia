@@ -8,11 +8,11 @@ fn domain_export_table_is_read_from_the_owning_crate() {
 
     let terrain = domain_table_exports(&root, "acacia_terrain3d_ffi").expect("read the terrain table");
     assert!(
-        terrain.contains(&"acacia_terrain_create_tile".to_owned()),
+        terrain.contains(&"acacia_terrain3d_create_tile".to_owned()),
         "{terrain:#?}"
     );
     assert!(
-        terrain.contains(&"acacia_terrain_editor_add_height".to_owned()),
+        terrain.contains(&"acacia_terrain3d_editor_add_height".to_owned()),
         "an entry carrying a cfg attribute is still an export: {terrain:#?}"
     );
     assert!(

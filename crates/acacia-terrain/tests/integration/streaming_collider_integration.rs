@@ -437,7 +437,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
 // ---------------------------------------------------------------------------
 //
 // A tile created through the terrain tile content API
-// (`acacia_terrain_create_tile`) lands in the *same* resident state a
+// (`acacia_terrain3d_create_tile`) lands in the *same* resident state a
 // streamed tile reaches: `state == Active`, a loaded `tile_data` handle,
 // `dirty_region == Some(full)`, and `scripted == true`. The upload
 // system latches `pending_collider_rebuild` exactly as it does for
@@ -448,7 +448,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
 // FFI from here) and drives the documented latch + sync, proving a
 // script-created tile becomes physics-eligible like any other.
 
-/// Build the resident-tile state `acacia_terrain_create_tile` leaves
+/// Build the resident-tile state `acacia_terrain3d_create_tile` leaves
 /// behind: an `Active`, `scripted` tile child whose loaded data carries
 /// `raw_height` in every R16Unorm texel, with a full dirty region.
 fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolution: u32, raw_height: u16) -> Entity {
@@ -480,7 +480,7 @@ fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolut
     tile.scripted = true;
     world.add_component(child, tile);
     // Establish the parent/child hierarchy the upload + physics systems
-    // walk (mirrors `acacia_terrain_create_tile`'s `set_parent` call).
+    // walk (mirrors `acacia_terrain3d_create_tile`'s `set_parent` call).
     world.set_parent(child, terrain_entity);
     child
 }

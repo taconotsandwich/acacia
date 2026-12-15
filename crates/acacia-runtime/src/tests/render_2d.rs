@@ -260,7 +260,7 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         #[cfg(feature = "acacia-particles2d")]
         &["acacia_particle_system2d_play"],
         #[cfg(feature = "acacia-terrain3d")]
-        &["acacia_terrain_create_tile"],
+        &["acacia_terrain3d_create_tile"],
         #[cfg(feature = "acacia-http-server")]
         &[
             "acacia_http_server_abi",

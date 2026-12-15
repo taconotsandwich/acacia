@@ -27,7 +27,7 @@ use acacia_terrain::{TerrainTile, TerrainTileData, TexelRect, sample_height_near
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_terrain_write_heights(
+pub unsafe extern "C" fn acacia_terrain3d_write_heights(
     entity: FfiEntity,
     x: u32,
     y: u32,
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
 /// tile; `out_heights_len` must equal `region_w * region_h`.
 ///
 /// Returns [`StatusCode::Ok`] on success. Status codes mirror
-/// [`acacia_terrain_write_heights`].
+/// [`acacia_terrain3d_write_heights`].
 ///
 /// # Safety
 ///
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_terrain_read_heights(
+pub unsafe extern "C" fn acacia_terrain3d_read_heights(
     entity: FfiEntity,
     x: u32,
     y: u32,

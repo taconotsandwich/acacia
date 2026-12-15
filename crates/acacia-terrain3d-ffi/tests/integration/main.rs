@@ -7,7 +7,7 @@
 //! crate declares.
 //!
 //! The target requires `authoring` because the completeness scan is textual:
-//! the `acacia_terrain_editor_*` exports are in this crate's sources whether or
+//! the `acacia_terrain3d_editor_*` exports are in this crate's sources whether or
 //! not they are compiled, so only the configuration that compiles all of them
 //! can prove the table complete.
 
@@ -157,7 +157,7 @@ fn with_scoped_world<R>(world: &mut World, test: impl FnOnce() -> R) -> R {
 
 fn sample_height_value(entity: FfiEntity, world_x: f32, world_z: f32) -> Result<f32, StatusCode> {
     let mut height = Slot::new(f32::NAN);
-    match acacia_terrain_try_sample_height(entity, world_x, world_z, height.out()) {
+    match acacia_terrain3d_try_sample_height(entity, world_x, world_z, height.out()) {
         StatusCode::Ok => Ok(height.get()),
         other => Err(other),
     }
@@ -225,7 +225,7 @@ fn create_scripted_tile(entity: FfiEntity, resolution: u32) {
     // SAFETY: `heights` holds the floats the call names; both empty channels
     // are null with a zero length.
     let status = unsafe {
-        acacia_terrain_create_tile(
+        acacia_terrain3d_create_tile(
             entity,
             0,
             0,

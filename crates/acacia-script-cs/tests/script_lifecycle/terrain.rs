@@ -15,7 +15,7 @@ use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
 use acacia_terrain3d_ffi::test_support::{
     HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState,
 };
-use acacia_terrain3d_ffi::{acacia_terrain_sample_normal, acacia_terrain_try_sample_height};
+use acacia_terrain3d_ffi::{acacia_terrain3d_sample_normal, acacia_terrain3d_try_sample_height};
 use glam::{UVec2, Vec2};
 
 const RESOLUTION: u32 = 4;
@@ -39,21 +39,21 @@ pub(super) fn retain_exports() {
     type NormalFn = extern "C" fn(FfiEntity, f32, f32, Out<'_, f32>, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
     type PairF32Fn = extern "C" fn(FfiEntity, Out<'_, f32>, Out<'_, f32>) -> StatusCode;
     type PairU32Fn = extern "C" fn(FfiEntity, Out<'_, u32>, Out<'_, u32>) -> StatusCode;
-    std::hint::black_box(terrain::acacia_terrain_try_sample_height as HeightFn);
-    std::hint::black_box(terrain::acacia_terrain_sample_normal as NormalFn);
-    std::hint::black_box(terrain::acacia_terrain_get_height_range as PairF32Fn);
-    std::hint::black_box(terrain::acacia_terrain_get_grid_size as PairU32Fn);
-    std::hint::black_box(terrain::acacia_terrain_get_resolutions as PairU32Fn);
-    std::hint::black_box(terrain::acacia_terrain_get_layer_count as extern "C" fn(FfiEntity) -> i32);
-    std::hint::black_box(terrain::acacia_terrain_get_tile_world_size as extern "C" fn(FfiEntity) -> f32);
+    std::hint::black_box(terrain::acacia_terrain3d_try_sample_height as HeightFn);
+    std::hint::black_box(terrain::acacia_terrain3d_sample_normal as NormalFn);
+    std::hint::black_box(terrain::acacia_terrain3d_get_height_range as PairF32Fn);
+    std::hint::black_box(terrain::acacia_terrain3d_get_grid_size as PairU32Fn);
+    std::hint::black_box(terrain::acacia_terrain3d_get_resolutions as PairU32Fn);
+    std::hint::black_box(terrain::acacia_terrain3d_get_layer_count as extern "C" fn(FfiEntity) -> i32);
+    std::hint::black_box(terrain::acacia_terrain3d_get_tile_world_size as extern "C" fn(FfiEntity) -> f32);
     std::hint::black_box(
-        terrain::acacia_terrain_get_physics as extern "C" fn(FfiEntity, Out<'_, FfiTerrainPhysics>) -> StatusCode,
+        terrain::acacia_terrain3d_get_physics as extern "C" fn(FfiEntity, Out<'_, FfiTerrainPhysics>) -> StatusCode,
     );
     std::hint::black_box(
-        terrain::acacia_terrain_get_settings as extern "C" fn(FfiEntity, Out<'_, FfiTerrainSettings>) -> StatusCode,
+        terrain::acacia_terrain3d_get_settings as extern "C" fn(FfiEntity, Out<'_, FfiTerrainSettings>) -> StatusCode,
     );
     std::hint::black_box(
-        terrain::acacia_terrain_set_settings as extern "C" fn(FfiEntity, In<'_, FfiTerrainSettings>) -> StatusCode,
+        terrain::acacia_terrain3d_set_settings as extern "C" fn(FfiEntity, In<'_, FfiTerrainSettings>) -> StatusCode,
     );
     // `TerrainStreamingSource.Enabled`, which the streaming-source probe
     // reads and writes.
@@ -164,12 +164,12 @@ fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
         let mut height = 0.0_f32;
         let mut normal = [0.0_f32; 3];
         assert_eq!(
-            acacia_terrain_try_sample_height(entity, PROBE_X, PROBE_Z, Out::from(&mut height)),
+            acacia_terrain3d_try_sample_height(entity, PROBE_X, PROBE_Z, Out::from(&mut height)),
             StatusCode::Ok
         );
         let [nx, ny, nz] = &mut normal;
         assert_eq!(
-            acacia_terrain_sample_normal(entity, PROBE_X, PROBE_Z, Out::from(nx), Out::from(ny), Out::from(nz),),
+            acacia_terrain3d_sample_normal(entity, PROBE_X, PROBE_Z, Out::from(nx), Out::from(ny), Out::from(nz),),
             StatusCode::Ok
         );
         (height, normal)

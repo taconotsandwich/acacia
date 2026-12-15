@@ -37,7 +37,7 @@ fn lookup_tile_property(
 /// when `key_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
+pub unsafe extern "C" fn acacia_tilemap2d_tile_property_bool(
     entity: FfiEntity,
     tile_id: i32,
     key_ptr: *const u8,
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
 /// when `key_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
+pub unsafe extern "C" fn acacia_tilemap2d_tile_property_i64(
     entity: FfiEntity,
     tile_id: i32,
     key_ptr: *const u8,
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
 /// when `key_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
+pub unsafe extern "C" fn acacia_tilemap2d_tile_property_f64(
     entity: FfiEntity,
     tile_id: i32,
     key_ptr: *const u8,
@@ -113,7 +113,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_tilemap_tile_property_string(
+pub unsafe extern "C" fn acacia_tilemap2d_tile_property_string(
     entity: FfiEntity,
     tile_id: i32,
     key_ptr: *const u8,

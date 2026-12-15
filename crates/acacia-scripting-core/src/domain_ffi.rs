@@ -152,14 +152,14 @@ impl DomainFfiExports {
 ///
 /// An export may carry attributes, which the expansion applies to its table
 /// entry. That is what a domain whose exports are not all compiled at once
-/// needs -- terrain's `acacia_terrain_editor_*` entry points exist only under
+/// needs -- terrain's `acacia_terrain3d_editor_*` entry points exist only under
 /// the crate's `authoring` feature:
 ///
 /// ```text
 /// exports: [
-///     acacia_terrain_raycast,
+///     acacia_terrain3d_raycast,
 ///     #[cfg(feature = "authoring")]
-///     acacia_terrain_editor_paint,
+///     acacia_terrain3d_editor_paint,
 /// ],
 /// ```
 ///

@@ -358,14 +358,14 @@ pub struct TerrainTile {
     pub target_mip: u32,
     /// Provenance marker: `true` when the tile's content was supplied
     /// by a script through the terrain tile content API
-    /// (`acacia_terrain_create_tile`) rather than streamed from disk
+    /// (`acacia_terrain3d_create_tile`) rather than streamed from disk
     /// by the camera-distance streaming system.
     ///
     /// Script-created tiles are caller-owned: the camera-distance
     /// streaming system ([`crate::streaming::terrain_streaming_system`])
     /// and the GPU memory-budget evictor both skip them, so they stay
     /// resident regardless of camera position until the script calls
-    /// `acacia_terrain_release_tile`. They are the only tiles a script
+    /// `acacia_terrain3d_release_tile`. They are the only tiles a script
     /// may evict. Defaults to `false` for streamed tiles spawned by
     /// [`TerrainTile::unloaded`].
     pub scripted: bool,

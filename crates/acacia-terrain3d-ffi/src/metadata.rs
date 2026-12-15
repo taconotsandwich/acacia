@@ -10,7 +10,7 @@ use acacia_terrain::Terrain3D;
 /// [`StatusCode::Ok`] on success.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_height_range(
+pub extern "C" fn acacia_terrain3d_get_height_range(
     entity: FfiEntity,
     out_min: Out<'_, f32>,
     out_max: Out<'_, f32>,
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_terrain_get_height_range(
 /// `u32` out-pointers. Returns [`StatusCode::Ok`] on success.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_grid_size(
+pub extern "C" fn acacia_terrain3d_get_grid_size(
     entity: FfiEntity,
     out_width: Out<'_, u32>,
     out_height: Out<'_, u32>,
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_terrain_get_grid_size(
 /// not loaded).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
+pub extern "C" fn acacia_terrain3d_get_layer_count(entity: FfiEntity) -> i32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -106,7 +106,7 @@ pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
 /// or `0.0` on error.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
+pub extern "C" fn acacia_terrain3d_get_tile_world_size(entity: FfiEntity) -> f32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -125,7 +125,7 @@ pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
 /// Returns [`StatusCode::Ok`] on success.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_resolutions(
+pub extern "C" fn acacia_terrain3d_get_resolutions(
     entity: FfiEntity,
     out_heightmap: Out<'_, u32>,
     out_splatmap: Out<'_, u32>,
@@ -165,7 +165,7 @@ pub extern "C" fn acacia_terrain_get_resolutions(
 /// Returns [`StatusCode::Ok`] on success.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_physics(entity: FfiEntity, out: Out<'_, FfiTerrainPhysics>) -> StatusCode {
+pub extern "C" fn acacia_terrain3d_get_physics(entity: FfiEntity, out: Out<'_, FfiTerrainPhysics>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }

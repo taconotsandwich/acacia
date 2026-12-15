@@ -13,11 +13,11 @@ public class TileData2DTests
 {
     private static bool Available() => NativeFfiFixture.IsAvailable("tilemap.tile-data", new[]
     {
-        "acacia_tilemap_tile_data_new", "acacia_tilemap_tile_data_decode",
-        "acacia_tilemap_tile_data_dispose", "acacia_tilemap_tile_data_encode",
-        "acacia_tilemap_tile_data_get_cell_bounds", "acacia_tilemap_tile_data_get_tile",
-        "acacia_tilemap_tile_data_set_tile", "acacia_tilemap_tile_data_resize_bounds",
-        "acacia_tilemap_tile_data_compress_bounds",
+        "acacia_tilemap2d_tile_data_new", "acacia_tilemap2d_tile_data_decode",
+        "acacia_tilemap2d_tile_data_dispose", "acacia_tilemap2d_tile_data_encode",
+        "acacia_tilemap2d_tile_data_get_cell_bounds", "acacia_tilemap2d_tile_data_get_tile",
+        "acacia_tilemap2d_tile_data_set_tile", "acacia_tilemap2d_tile_data_resize_bounds",
+        "acacia_tilemap2d_tile_data_compress_bounds",
     });
 
     private static RectInt Rect(int x, int y, int w, int h) => new(new Vector2Int(x, y), new Vector2Int(w, h));

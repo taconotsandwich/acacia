@@ -11,7 +11,7 @@ fn create_tile_fills_empty_cell_and_marks_active_scripted() {
         // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
         // zero length.
         let status = unsafe {
-            acacia_terrain_create_tile(
+            acacia_terrain3d_create_tile(
                 entity,
                 0,
                 0,
@@ -51,7 +51,7 @@ fn create_tile_on_occupied_cell_is_already_exists() {
         // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
         // zero length.
         let status = unsafe {
-            acacia_terrain_create_tile(
+            acacia_terrain3d_create_tile(
                 entity,
                 0,
                 0,
@@ -81,7 +81,7 @@ fn create_tile_rejects_out_of_grid_and_short_heights() {
         // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
         // zero length.
         let oob = unsafe {
-            acacia_terrain_create_tile(
+            acacia_terrain3d_create_tile(
                 entity,
                 5,
                 0,
@@ -99,7 +99,7 @@ fn create_tile_rejects_out_of_grid_and_short_heights() {
         // SAFETY: `heights` holds more floats than the call names; both empty channels are null
         // with a zero length.
         let short = unsafe {
-            acacia_terrain_create_tile(
+            acacia_terrain3d_create_tile(
                 entity,
                 0,
                 0,
@@ -130,7 +130,7 @@ fn create_tile_rejects_mismatched_optional_channels() {
         // SAFETY: each non-null buffer holds the elements the call names; the empty holes channel
         // is null with a zero length.
         let status = unsafe {
-            acacia_terrain_create_tile(
+            acacia_terrain3d_create_tile(
                 entity,
                 0,
                 0,
@@ -149,7 +149,7 @@ fn create_tile_rejects_mismatched_optional_channels() {
         // SAFETY: each non-null buffer holds the elements the call names; the empty splats channel
         // is null with a zero length.
         let status = unsafe {
-            acacia_terrain_create_tile(
+            acacia_terrain3d_create_tile(
                 entity,
                 0,
                 0,
@@ -184,7 +184,7 @@ fn create_then_read_heights_round_trips_both_formats() {
             // SAFETY: `heights` holds the floats the call names; both empty channels are null with
             // a zero length.
             let status = unsafe {
-                acacia_terrain_create_tile(
+                acacia_terrain3d_create_tile(
                     entity,
                     0,
                     0,
@@ -201,7 +201,7 @@ fn create_then_read_heights_round_trips_both_formats() {
             let mut out = vec![0.0f32; (res * res) as usize];
             // SAFETY: `out` holds the writable floats the call names.
             let status = unsafe {
-                acacia_terrain_read_heights(
+                acacia_terrain3d_read_heights(
                     entity,
                     0,
                     0,
@@ -246,7 +246,7 @@ fn write_heights_marks_only_the_written_region_dirty() {
         let region_heights = [42.0f32; 4];
         // SAFETY: `region_heights` holds the floats the call names.
         let status = unsafe {
-            acacia_terrain_write_heights(
+            acacia_terrain3d_write_heights(
                 entity,
                 0,
                 0,
@@ -265,7 +265,7 @@ fn write_heights_marks_only_the_written_region_dirty() {
         let mut out = vec![0.0f32; 4];
         // SAFETY: `out` holds the writable floats the call names.
         let status = unsafe {
-            acacia_terrain_read_heights(
+            acacia_terrain3d_read_heights(
                 entity,
                 0,
                 0,
@@ -302,7 +302,7 @@ fn write_heights_rejects_region_outside_tile() {
         let region_heights = [1.0f32; 4];
         // SAFETY: `region_heights` holds the floats the call names.
         let status = unsafe {
-            acacia_terrain_write_heights(
+            acacia_terrain3d_write_heights(
                 entity,
                 0,
                 0,
@@ -331,7 +331,7 @@ fn write_and_read_heights_require_resident_tile() {
         let region_heights = [1.0f32; 4];
         // SAFETY: `region_heights` holds the floats the call names.
         let write = unsafe {
-            acacia_terrain_write_heights(
+            acacia_terrain3d_write_heights(
                 entity,
                 0,
                 0,
@@ -348,7 +348,7 @@ fn write_and_read_heights_require_resident_tile() {
         let mut out = vec![0.0f32; 4];
         // SAFETY: `out` holds the writable floats the call names.
         let read = unsafe {
-            acacia_terrain_read_heights(
+            acacia_terrain3d_read_heights(
                 entity,
                 0,
                 0,
@@ -379,7 +379,7 @@ fn update_tile_replaces_resident_content() {
         // SAFETY: `replacement` holds the floats the call names; both empty channels are null with
         // a zero length.
         let status = unsafe {
-            acacia_terrain_update_tile(
+            acacia_terrain3d_update_tile(
                 entity,
                 0,
                 0,
@@ -396,7 +396,7 @@ fn update_tile_replaces_resident_content() {
         let mut out = vec![0.0f32; (res * res) as usize];
         // SAFETY: `out` holds the writable floats the call names.
         unsafe {
-            acacia_terrain_read_heights(
+            acacia_terrain3d_read_heights(
                 entity,
                 0,
                 0,
@@ -424,7 +424,7 @@ fn update_tile_on_empty_cell_is_invalid_handle() {
         // SAFETY: `heights` holds the floats the call names; both empty channels are null with a
         // zero length.
         let status = unsafe {
-            acacia_terrain_update_tile(
+            acacia_terrain3d_update_tile(
                 entity,
                 0,
                 0,
@@ -450,18 +450,18 @@ fn get_tile_state_reports_unloaded_then_active_then_unloaded() {
         let entity = FfiEntity::from(terrain_entity);
 
         let mut state = Slot::new(u32::MAX);
-        let status = acacia_terrain_get_tile_state(entity, 0, 0, state.out());
+        let status = acacia_terrain3d_get_tile_state(entity, 0, 0, state.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(state.get(), 0, "empty cell reports Unloaded");
 
         create_scripted_tile(entity, res);
-        let status = acacia_terrain_get_tile_state(entity, 0, 0, state.out());
+        let status = acacia_terrain3d_get_tile_state(entity, 0, 0, state.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(state.get(), 3, "created tile reports Active");
 
-        let status = acacia_terrain_release_tile(entity, 0, 0);
+        let status = acacia_terrain3d_release_tile(entity, 0, 0);
         assert_eq!(status, StatusCode::Ok);
-        let status = acacia_terrain_get_tile_state(entity, 0, 0, state.out());
+        let status = acacia_terrain3d_get_tile_state(entity, 0, 0, state.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(state.get(), 0, "released tile reports Unloaded");
     });
@@ -477,7 +477,7 @@ fn release_tile_succeeds_without_gpu_release_queue() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         create_scripted_tile(entity, 4);
-        assert_eq!(acacia_terrain_release_tile(entity, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_terrain3d_release_tile(entity, 0, 0), StatusCode::Ok);
     });
 
     assert!(world.get_resource::<TerrainGpuReleaseQueue>().is_none());
@@ -494,7 +494,7 @@ fn release_tile_enqueues_render_cleanup_when_queue_is_installed() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         create_scripted_tile(entity, 4);
-        assert_eq!(acacia_terrain_release_tile(entity, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_terrain3d_release_tile(entity, 0, 0), StatusCode::Ok);
     });
 
     let queued = world
@@ -514,7 +514,7 @@ fn release_tile_only_evicts_scripted_tiles() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
 
-        let status = acacia_terrain_release_tile(entity, 0, 0);
+        let status = acacia_terrain3d_release_tile(entity, 0, 0);
         assert_eq!(
             status,
             StatusCode::InvalidHandle,
@@ -536,7 +536,7 @@ fn release_tile_on_empty_cell_is_invalid_handle() {
     let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let status = acacia_terrain_release_tile(entity, 0, 0);
+        let status = acacia_terrain3d_release_tile(entity, 0, 0);
         assert_eq!(status, StatusCode::InvalidHandle);
     });
 }
@@ -560,7 +560,7 @@ fn create_tile_blob_is_byte_identical_across_runs() {
                 // SAFETY: `heights` holds the floats the call names; both empty channels are null
                 // with a zero length.
                 let status = unsafe {
-                    acacia_terrain_create_tile(
+                    acacia_terrain3d_create_tile(
                         entity,
                         0,
                         0,

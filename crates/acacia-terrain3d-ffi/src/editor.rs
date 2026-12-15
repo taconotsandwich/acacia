@@ -28,7 +28,7 @@ use glam::{UVec2, Vec3};
 /// reload races a concurrent loader).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_editor_set_height(
+pub extern "C" fn acacia_terrain3d_editor_set_height(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
@@ -68,7 +68,7 @@ pub extern "C" fn acacia_terrain_editor_set_height(
 /// deltaHeight, float falloff)`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_editor_add_height(
+pub extern "C" fn acacia_terrain3d_editor_add_height(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
@@ -118,7 +118,7 @@ pub extern "C" fn acacia_terrain_editor_add_height(
 /// float falloff)`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_editor_smooth(
+pub extern "C" fn acacia_terrain3d_editor_smooth(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
@@ -159,7 +159,7 @@ pub extern "C" fn acacia_terrain_editor_smooth(
 /// runs at full strength.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_editor_flatten(
+pub extern "C" fn acacia_terrain3d_editor_flatten(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
@@ -207,7 +207,7 @@ pub extern "C" fn acacia_terrain_editor_flatten(
 /// successful paint from a wasted call against a non-existent layer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_editor_paint(
+pub extern "C" fn acacia_terrain3d_editor_paint(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
@@ -258,7 +258,7 @@ pub extern "C" fn acacia_terrain_editor_paint(
 /// circular hole.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_editor_set_hole(
+pub extern "C" fn acacia_terrain3d_editor_set_hole(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,

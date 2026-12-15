@@ -517,7 +517,7 @@ fn enforce_memory_budget(
     // Script-created tiles are caller-owned and excluded entirely: the
     // budget evictor must never demote them, and they do not even count
     // toward the residency total (the script accepts responsibility for
-    // their memory when it calls `acacia_terrain_create_tile`).
+    // their memory when it calls `acacia_terrain3d_create_tile`).
     let mut active: Vec<(Entity, f32)> = Vec::new();
     for child in &children {
         let Some(tile) = world.get_component::<TerrainTile>(*child) else {

@@ -38,7 +38,7 @@ public sealed partial class Terrain3D
         int count;
         unsafe
         {
-            count = NativeMethods.acacia_terrain_sample_splat(
+            count = NativeMethods.acacia_terrain3d_sample_splat(
                 Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
         }
         if (count < 0)
@@ -55,7 +55,7 @@ public sealed partial class Terrain3D
         {
             fixed (float* ptr = weights)
             {
-                int written = NativeMethods.acacia_terrain_sample_splat(
+                int written = NativeMethods.acacia_terrain3d_sample_splat(
                     Entity.Inner, worldPosition.X, worldPosition.Z,
                     (nint)ptr, count);
                 if (written < 0)
@@ -77,7 +77,7 @@ public sealed partial class Terrain3D
     {
         ValidateQueryPosition(worldPosition);
         EnsureAttached();
-        int result = NativeMethods.acacia_terrain_is_hole(
+        int result = NativeMethods.acacia_terrain3d_is_hole(
             Entity.Inner, worldPosition.X, worldPosition.Z);
         return result switch
         {
@@ -113,7 +113,7 @@ public sealed partial class Terrain3D
         // character physics; AI / long-range queries may want a
         // larger value via a direct FFI call.
         float stepSize = TileWorldSize / (float)(HeightmapResolution - 1);
-        int result = NativeMethods.acacia_terrain_raycast(
+        int result = NativeMethods.acacia_terrain3d_raycast(
             Entity.Inner,
             origin.X, origin.Y, origin.Z,
             direction.X, direction.Y, direction.Z,
@@ -238,7 +238,7 @@ public sealed partial class Terrain3D
         {
             fixed (float* heightsPtr = heights)
             {
-                status = NativeMethods.acacia_terrain_write_heights(
+                status = NativeMethods.acacia_terrain3d_write_heights(
                     Entity.Inner, (uint)x, (uint)y,
                     (uint)region.X, (uint)region.Y, (uint)region.Width, (uint)region.Height,
                     (nint)heightsPtr, (uint)heights.Length);
@@ -270,7 +270,7 @@ public sealed partial class Terrain3D
         {
             fixed (float* heightsPtr = heights)
             {
-                status = NativeMethods.acacia_terrain_read_heights(
+                status = NativeMethods.acacia_terrain3d_read_heights(
                     Entity.Inner, (uint)x, (uint)y,
                     (uint)region.X, (uint)region.Y, (uint)region.Width, (uint)region.Height,
                     (nint)heightsPtr, (uint)heights.Length);
@@ -294,7 +294,7 @@ public sealed partial class Terrain3D
     {
         RequireNonNegativeTileCoord(x, y, nameof(ReleaseTile));
         ValidateAttachedTileCoord(x, y, nameof(ReleaseTile));
-        StatusCode status = NativeMethods.acacia_terrain_release_tile(
+        StatusCode status = NativeMethods.acacia_terrain3d_release_tile(
             Entity.Inner, (uint)x, (uint)y);
         ThrowIfContentFailed(status, nameof(ReleaseTile));
     }
@@ -312,7 +312,7 @@ public sealed partial class Terrain3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_get_tile_state(
+            status = NativeMethods.acacia_terrain3d_get_tile_state(
                 Entity.Inner, (uint)x, (uint)y, (nint)(&raw));
         }
         ThrowIfContentFailed(status, nameof(GetTileState));
@@ -344,7 +344,7 @@ public sealed partial class Terrain3D
             {
                 if (isCreate)
                 {
-                    status = NativeMethods.acacia_terrain_create_tile(
+                    status = NativeMethods.acacia_terrain3d_create_tile(
                         Entity.Inner, (uint)x, (uint)y,
                         (nint)heightsPtr, (uint)data.Heights.Length,
                         (nint)splatsPtr, (uint)data.Splats.Length,
@@ -352,7 +352,7 @@ public sealed partial class Terrain3D
                 }
                 else
                 {
-                    status = NativeMethods.acacia_terrain_update_tile(
+                    status = NativeMethods.acacia_terrain3d_update_tile(
                         Entity.Inner, (uint)x, (uint)y,
                         (nint)heightsPtr, (uint)data.Heights.Length,
                         (nint)splatsPtr, (uint)data.Splats.Length,

@@ -17,10 +17,10 @@ Package: `acacia-terrain3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `queries` | Height, normal, splat and hole sampling and `acacia_terrain_raycast`, over tile lookups built from the root's `TerrainTile` children |
+| `queries` | Height, normal, splat and hole sampling and `acacia_terrain3d_raycast`, over tile lookups built from the root's `TerrainTile` children |
 | `metadata`, `settings` | Grid, resolution and physics accessors; `FfiTerrainSettings` read and write |
-| `tile_content` | `acacia_terrain_create_tile`, `acacia_terrain_update_tile`, height reads and writes, tile state and release |
-| `editor` | The `acacia_terrain_editor_*` brush strokes (`authoring`) |
+| `tile_content` | `acacia_terrain3d_create_tile`, `acacia_terrain3d_update_tile`, height reads and writes, tile state and release |
+| `editor` | The `acacia_terrain3d_editor_*` brush strokes (`authoring`) |
 | `component_probe`, `ffi_types` | The component-existence probe; `src/ffi_types_terrain3d.rs`, written by `acacia-bindgen` from `api/terrain.toml` |
 
 ## Key types
@@ -43,7 +43,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
    script dispatch it is queued and recorded in the overlay, so a later
    read in the same callback sees it.
 5. A script tile fills only an empty cell, becomes `Active` at once and
-   sets `TerrainTile::scripted`; `acacia_terrain_release_tile` releases
+   sets `TerrainTile::scripted`; `acacia_terrain3d_release_tile` releases
    only such tiles. Height sampling never returns the collider's hole
    sentinel.
 

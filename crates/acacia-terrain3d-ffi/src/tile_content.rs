@@ -12,12 +12,12 @@ mod common;
 
 #[path = "write.rs"]
 mod write;
-pub use write::{acacia_terrain_create_tile, acacia_terrain_update_tile};
+pub use write::{acacia_terrain3d_create_tile, acacia_terrain3d_update_tile};
 
 #[path = "heights.rs"]
 mod heights;
-pub use heights::{acacia_terrain_read_heights, acacia_terrain_write_heights};
+pub use heights::{acacia_terrain3d_read_heights, acacia_terrain3d_write_heights};
 
 #[path = "lifecycle.rs"]
 mod lifecycle;
-pub use lifecycle::{acacia_terrain_get_tile_state, acacia_terrain_release_tile};
+pub use lifecycle::{acacia_terrain3d_get_tile_state, acacia_terrain3d_release_tile};

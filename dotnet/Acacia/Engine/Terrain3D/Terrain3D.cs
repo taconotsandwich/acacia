@@ -71,7 +71,7 @@ public sealed partial class Terrain3D : Component3D
         get
         {
             EnsureAttached();
-            float size = NativeMethods.acacia_terrain_get_tile_world_size(Entity.Inner);
+            float size = NativeMethods.acacia_terrain3d_get_tile_world_size(Entity.Inner);
             if (!float.IsFinite(size) || size <= 0.0f)
                 throw new InvalidOperationException("Terrain3D.TileWorldSize failed: the entity has no Terrain3D component.");
             return size;
@@ -96,7 +96,7 @@ public sealed partial class Terrain3D : Component3D
         get
         {
             EnsureAttached();
-            int count = NativeMethods.acacia_terrain_get_layer_count(Entity.Inner);
+            int count = NativeMethods.acacia_terrain3d_get_layer_count(Entity.Inner);
             if (count < 0)
                 throw new InvalidOperationException("Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not loaded.");
             return count;
@@ -110,7 +110,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_get_grid_size(
+            status = NativeMethods.acacia_terrain3d_get_grid_size(
                 Entity.Inner, (nint)(&width), (nint)(&height));
         }
         ThrowIfContentFailed(status, "GridSize");
@@ -124,7 +124,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_get_height_range(
+            status = NativeMethods.acacia_terrain3d_get_height_range(
                 Entity.Inner, (nint)(&min), (nint)(&max));
         }
         ThrowIfContentFailed(status, "HeightRange");
@@ -138,7 +138,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_get_resolutions(
+            status = NativeMethods.acacia_terrain3d_get_resolutions(
                 Entity.Inner, (nint)(&heightmap), (nint)(&splatmap));
         }
         ThrowIfContentFailed(status, "Resolutions");
@@ -264,7 +264,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_get_physics(Entity.Inner, (nint)(&physics));
+            status = NativeMethods.acacia_terrain3d_get_physics(Entity.Inner, (nint)(&physics));
         }
         ThrowIfContentFailed(status, "Physics");
         return physics;
@@ -329,7 +329,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_get_settings(Entity.Inner, (nint)(&settings));
+            status = NativeMethods.acacia_terrain3d_get_settings(Entity.Inner, (nint)(&settings));
         }
         ThrowIfContentFailed(status, "Settings");
         return settings;
@@ -340,7 +340,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_set_settings(Entity.Inner, (nint)(&settings));
+            status = NativeMethods.acacia_terrain3d_set_settings(Entity.Inner, (nint)(&settings));
         }
         ThrowIfContentFailed(status, "Settings");
     }
@@ -377,7 +377,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_try_sample_height(
+            status = NativeMethods.acacia_terrain3d_try_sample_height(
                 Entity.Inner, worldPosition.X, worldPosition.Z, (nint)(&sampled));
         }
         if (status == StatusCode.Ok)
@@ -418,7 +418,7 @@ public sealed partial class Terrain3D : Component3D
         StatusCode status;
         unsafe
         {
-            status = NativeMethods.acacia_terrain_sample_normal(
+            status = NativeMethods.acacia_terrain3d_sample_normal(
                 Entity.Inner, worldPosition.X, worldPosition.Z,
                 (nint)(&nx), (nint)(&ny), (nint)(&nz));
         }
@@ -486,7 +486,7 @@ public readonly record struct TexelRect(int X, int Y, int Width, int Height);
 /// <summary>
 /// Streaming/residency state of a terrain tile. Mirrors the Rust
 /// <c>acacia_terrain::TileState</c>; the integer values match the wire
-/// encoding of <c>acacia_terrain_get_tile_state</c>.
+/// encoding of <c>acacia_terrain3d_get_tile_state</c>.
 /// </summary>
 public enum TerrainTileState
 {

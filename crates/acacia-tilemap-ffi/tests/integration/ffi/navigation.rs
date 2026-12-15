@@ -1,6 +1,6 @@
 use super::*;
 use acacia_tilemap::{TileNavigation, TileNavigationShape};
-use acacia_tilemap_ffi::{acacia_tilemap_cell_has_navigation, acacia_tilemap_tile_has_navigation};
+use acacia_tilemap_ffi::{acacia_tilemap2d_cell_has_navigation, acacia_tilemap2d_tile_has_navigation};
 
 fn navigation_defs() -> Vec<TileDef2D> {
     let mut full = open_def();
@@ -40,13 +40,13 @@ fn navigation_queries_read_full_polygon_and_absent_data_without_a_navigation_fea
         );
         for (id, expected) in [(0, 1), (1, 1), (2, 0)] {
             assert_eq!(
-                query(|out| acacia_tilemap_tile_has_navigation(entity, id, out)),
+                query(|out| acacia_tilemap2d_tile_has_navigation(entity, id, out)),
                 (StatusCode::Ok, expected)
             );
         }
         for (x, expected) in [(-2, 1), (-1, 1), (0, 0), (1, 0), (2, 0), (3, 0)] {
             assert_eq!(
-                query(|out| acacia_tilemap_cell_has_navigation(entity, x, 3, out)),
+                query(|out| acacia_tilemap2d_cell_has_navigation(entity, x, 3, out)),
                 (StatusCode::Ok, expected)
             );
             scope.with_mut(|world| {
@@ -61,7 +61,7 @@ fn navigation_queries_read_full_polygon_and_absent_data_without_a_navigation_fea
         }
         for id in [-1, 3, i32::MAX] {
             assert_eq!(
-                query(|out| acacia_tilemap_tile_has_navigation(entity, id, out)),
+                query(|out| acacia_tilemap2d_tile_has_navigation(entity, id, out)),
                 (StatusCode::InvalidArgument, u8::MAX)
             );
         }
@@ -72,38 +72,38 @@ fn navigation_queries_read_full_polygon_and_absent_data_without_a_navigation_fea
 #[test]
 fn navigation_queries_validate_outputs_entities_components_and_assets() {
     assert_eq!(
-        query(|out| acacia_tilemap_tile_has_navigation(FfiEntity::from(acacia_core::Entity::PLACEHOLDER), 0, out)),
+        query(|out| acacia_tilemap2d_tile_has_navigation(FfiEntity::from(acacia_core::Entity::PLACEHOLDER), 0, out)),
         (StatusCode::InternalError, u8::MAX)
     );
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         assert_eq!(
-            acacia_tilemap_cell_has_navigation(entity, 0, 0, Out::null()),
+            acacia_tilemap2d_cell_has_navigation(entity, 0, 0, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_tilemap_tile_has_navigation(entity, 0, Out::null()),
+            acacia_tilemap2d_tile_has_navigation(entity, 0, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            query(|out| acacia_tilemap_cell_has_navigation(entity, 0, 0, out)),
+            query(|out| acacia_tilemap2d_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::ComponentNotFound, u8::MAX)
         );
         let unloaded = spawn_tilemap(Handle::new(AssetId::new()), UVec2::ONE, vec![TileCell2D::EMPTY]);
         assert_eq!(
-            query(|out| acacia_tilemap_cell_has_navigation(unloaded, 0, 0, out)),
+            query(|out| acacia_tilemap2d_cell_has_navigation(unloaded, 0, 0, out)),
             (StatusCode::InvalidArgument, u8::MAX)
         );
         assert_eq!(
-            query(|out| acacia_tilemap_tile_has_navigation(unloaded, 0, out)),
+            query(|out| acacia_tilemap2d_tile_has_navigation(unloaded, 0, out)),
             (StatusCode::InvalidArgument, u8::MAX)
         );
         with_world_mut(|world| {
             world.despawn(acacia_core::Entity::from(entity));
         });
         assert_eq!(
-            query(|out| acacia_tilemap_tile_has_navigation(entity, 0, out)),
+            query(|out| acacia_tilemap2d_tile_has_navigation(entity, 0, out)),
             (StatusCode::EntityDead, u8::MAX)
         );
     })
@@ -118,19 +118,19 @@ fn navigation_cell_query_observes_deferred_set_clear_and_growth() {
         let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell2D::new(2)]);
         enter_deferred();
         begin_script_overlay();
-        assert_eq!(acacia_tilemap_set_tile(entity, -3, 2, 1), StatusCode::Ok);
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, -3, 2, 1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 0), StatusCode::Ok);
         assert_eq!(
-            query(|out| acacia_tilemap_cell_has_navigation(entity, -3, 2, out)),
+            query(|out| acacia_tilemap2d_cell_has_navigation(entity, -3, 2, out)),
             (StatusCode::Ok, 1)
         );
         assert_eq!(
-            query(|out| acacia_tilemap_cell_has_navigation(entity, 0, 0, out)),
+            query(|out| acacia_tilemap2d_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::Ok, 1)
         );
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, -1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1), StatusCode::Ok);
         assert_eq!(
-            query(|out| acacia_tilemap_cell_has_navigation(entity, 0, 0, out)),
+            query(|out| acacia_tilemap2d_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::Ok, 0)
         );
         scope.with_mut(|world| {
@@ -144,11 +144,11 @@ fn navigation_cell_query_observes_deferred_set_clear_and_growth() {
         exit_deferred();
         scope.with_mut(flush_core_commands);
         assert_eq!(
-            query(|out| acacia_tilemap_cell_has_navigation(entity, -3, 2, out)),
+            query(|out| acacia_tilemap2d_cell_has_navigation(entity, -3, 2, out)),
             (StatusCode::Ok, 1)
         );
         assert_eq!(
-            query(|out| acacia_tilemap_cell_has_navigation(entity, 0, 0, out)),
+            query(|out| acacia_tilemap2d_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::Ok, 0)
         );
     })

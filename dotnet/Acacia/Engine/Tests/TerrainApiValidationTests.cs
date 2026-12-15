@@ -298,12 +298,12 @@ public class TerrainApiValidationTests
         // them only when native FFI is not required.
         string[] symbols =
         {
-            "acacia_terrain_create_tile",
-            "acacia_terrain_update_tile",
-            "acacia_terrain_write_heights",
-            "acacia_terrain_read_heights",
-            "acacia_terrain_release_tile",
-            "acacia_terrain_get_tile_state",
+            "acacia_terrain3d_create_tile",
+            "acacia_terrain3d_update_tile",
+            "acacia_terrain3d_write_heights",
+            "acacia_terrain3d_read_heights",
+            "acacia_terrain3d_release_tile",
+            "acacia_terrain3d_get_tile_state",
         };
         if (!NativeFfiFixture.IsAvailable("terrain.tile-content", symbols))
             return;

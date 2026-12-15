@@ -18,16 +18,16 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `cells`, `properties`, `coordinates` | Tiles, bounds, projection, collision and navigation checks; `bool`, `i64`, `f64` and string tile properties; `acacia_tilemap_tile_to_world` and `acacia_tilemap_world_to_tile` |
-| `codec` | The `acacia_tilemap_tile_data_*` handle exports |
+| `cells`, `properties`, `coordinates` | Tiles, bounds, projection, collision and navigation checks; `bool`, `i64`, `f64` and string tile properties; `acacia_tilemap2d_tile_to_world` and `acacia_tilemap2d_world_to_tile` |
+| `codec` | The `acacia_tilemap2d_tile_data_*` handle exports |
 | `common`, `overlays`, `component_probe` | Tilemap and tileset lookup, tile id checks and the deferred-read path; a script's pending tile writes; the component-existence probe |
 | `api/tilemap.toml` | The export descriptors `acacia-bindgen` reads through `API_SOURCE_DIRS` |
 
 ## Key types
 
 - `TileData2D` handles: generational `u64` ids in a `SyncHandleTable`. Every
-  call but `acacia_tilemap_tile_data_new`, `acacia_tilemap_tile_data_decode`
-  and `acacia_tilemap_tile_data_dispose` fails `InvalidArgument` on id 0
+  call but `acacia_tilemap2d_tile_data_new`, `acacia_tilemap2d_tile_data_decode`
+  and `acacia_tilemap2d_tile_data_dispose` fails `InvalidArgument` on id 0
   and `InvalidHandle` on a dead id.
 
 ## Invariants and decisions
