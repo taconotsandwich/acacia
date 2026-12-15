@@ -55,9 +55,9 @@ fn strip_world() -> World {
         Vec2::new(10.0, 2.0),
         Vec2::new(5.0, 2.0),
     ];
-    let navmesh = NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
+    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(left, 0), (right, 3)]).expect("valid strip");
     let mut nav = NavigationWorld2D::new();
-    nav.load_navmesh(0, navmesh);
+    nav.load_nav_mesh(0, nav_mesh);
     let mut world = World::new();
     world.insert_resource(nav);
     world
@@ -203,7 +203,7 @@ fn async_path_handles_resolve_once_and_then_go_away() {
 }
 
 #[test]
-fn sample_raycast_and_reachability_read_the_2d_navmesh() {
+fn sample_raycast_and_reachability_read_the_2d_nav_mesh() {
     let mut world = strip_world();
     enter_world(&mut world, |_| {
         let mut hit = blank_hit();

@@ -12,7 +12,7 @@ use glam::Vec2;
 use crate::NavPath2D;
 use crate::bake::BakeError2D;
 use crate::config::NavigationConfig2D;
-use crate::navmesh::NavMesh2D;
+use crate::nav_mesh::NavMesh2D;
 use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
 use crate::systems::ObservedObstacle2D;
 
@@ -68,7 +68,7 @@ impl NavigationWorld2D {
             .get_resource::<NavigationConfig2D>()
             .map(|config| config.clone())
             .unwrap_or_default();
-        let navmesh = crate::collect::scene_builder(world).bake(agent_type, &settings.bake)?;
+        let nav_mesh = crate::collect::scene_builder(world).bake(agent_type, &settings.bake)?;
         let costs = world
             .get_resource::<NavAreaCosts>()
             .map(|costs| costs.clone())
@@ -78,25 +78,25 @@ impl NavigationWorld2D {
         }
         let nav_world = world.resource_mut::<Self>();
         nav_world.sync_area_costs(&costs);
-        nav_world.load_navmesh(agent_type_id, navmesh);
+        nav_world.load_nav_mesh(agent_type_id, nav_mesh);
         Ok(())
     }
 
-    /// Load `navmesh` for `agent_type_id` with the costs synced last,
+    /// Load `nav_mesh` for `agent_type_id` with the costs synced last,
     /// replacing the one loaded before.
-    pub fn load_navmesh(&mut self, agent_type_id: u32, navmesh: NavMesh2D) {
-        let navmesh = Arc::new(navmesh);
-        self.base_meshes.insert(agent_type_id, navmesh.clone());
+    pub fn load_nav_mesh(&mut self, agent_type_id: u32, nav_mesh: NavMesh2D) {
+        let nav_mesh = Arc::new(nav_mesh);
+        self.base_meshes.insert(agent_type_id, nav_mesh.clone());
         self.carved_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
-        let mut query = NavMeshQuery2D::new(navmesh);
+        let mut query = NavMeshQuery2D::new(nav_mesh);
         query.set_area_costs(self.area_costs.costs(agent_type_id));
         self.queries.insert(agent_type_id, query);
         self.bump_generation(agent_type_id);
     }
 
     /// Drop the navmesh of `agent_type_id`.
-    pub fn unload_navmesh(&mut self, agent_type_id: u32) {
+    pub fn unload_nav_mesh(&mut self, agent_type_id: u32) {
         self.base_meshes.remove(&agent_type_id);
         self.carved_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
@@ -119,11 +119,11 @@ impl NavigationWorld2D {
     /// Bake-time statistics for the navmesh loaded for `agent_type_id`, or
     /// `None` when none is loaded. When obstacles have carved the navmesh,
     /// stats reflect the active carved mesh.
-    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats2D> {
+    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::nav_mesh::NavMeshStats2D> {
         let query = self.queries.get(&agent_type_id)?;
-        let mesh = query.navmesh();
+        let mesh = query.nav_mesh();
         let (bounds_min, bounds_max) = mesh.bounds();
-        Some(crate::navmesh::NavMeshStats2D {
+        Some(crate::nav_mesh::NavMeshStats2D {
             vertex_count: mesh.vertices().len() as u32,
             polygon_count: mesh.polygons().len() as u32,
             estimated_bytes: mesh.estimated_bytes(),
@@ -134,7 +134,7 @@ impl NavigationWorld2D {
 
     /// How often the navmesh of `agent_type_id` was loaded or unloaded, or
     /// `0` when it never was.
-    pub fn navmesh_generation(&self, agent_type_id: u32) -> u32 {
+    pub fn nav_mesh_generation(&self, agent_type_id: u32) -> u32 {
         self.generations.get(&agent_type_id).copied().unwrap_or(0)
     }
 

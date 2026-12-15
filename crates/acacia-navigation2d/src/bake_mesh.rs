@@ -1,7 +1,7 @@
 use glam::Vec2;
 
 use crate::bake::BakeError2D;
-use crate::navmesh::NavMesh2D;
+use crate::nav_mesh::NavMesh2D;
 
 pub(crate) fn build_mesh(
     agent_type_id: u32,

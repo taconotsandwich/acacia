@@ -10,7 +10,7 @@ use glam::Vec2;
 
 use crate::navigation_debug::{FfiNavMeshStats2D, acacia_nav2d_get_stats, acacia_nav2d_loaded_agent_types};
 
-fn simple_navmesh_2d(agent_type_id: u32) -> NavMesh2D {
+fn simple_nav_mesh_2d(agent_type_id: u32) -> NavMesh2D {
     let tri = vec![Vec2::ZERO, Vec2::new(2.0, 0.0), Vec2::new(0.0, 3.0)];
     NavMesh2D::from_convex_polygons(agent_type_id, &[(tri, 0)]).expect("valid triangle")
 }
@@ -18,7 +18,7 @@ fn simple_navmesh_2d(agent_type_id: u32) -> NavMesh2D {
 fn world_with_nav_2d(agent_type_id: u32) -> World {
     let mut world = World::new();
     let mut nav = NavigationWorld2D::new();
-    nav.load_navmesh(agent_type_id, simple_navmesh_2d(agent_type_id));
+    nav.load_nav_mesh(agent_type_id, simple_nav_mesh_2d(agent_type_id));
     world.insert_resource(nav);
     world
 }
@@ -52,7 +52,7 @@ fn loaded_agent_types_truncated_reports_total_and_succeeds() {
     let mut world = world_with_nav_2d(7);
     world
         .resource_mut::<NavigationWorld2D>()
-        .load_navmesh(8, simple_navmesh_2d(8));
+        .load_nav_mesh(8, simple_nav_mesh_2d(8));
     enter_world(&mut world, |_| {
         let mut buf = [0u32; 1];
         // SAFETY: `buf` holds 1 writable `u32` slot.

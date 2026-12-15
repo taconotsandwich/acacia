@@ -25,7 +25,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `bake`, `bake_mesh`, `collect` | `NavMeshBuilder2D`, `NavMeshBakeSettings2D`, `BakeError2D`; building a `NavMesh2D` from convex polygons; gathering a scene's surfaces, sources and obstacles |
-| `navmesh`, `query` | `NavMesh2D`, `NavMeshPolygon2D` and `NavMeshStats2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavMeshRaycastResult2D` |
+| `nav_mesh`, `query` | `NavMesh2D`, `NavMeshPolygon2D` and `NavMeshStats2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavMeshRaycastResult2D` |
 | `world` | `NavigationWorld2D` (navmeshes per agent type, carving, async paths through `PathHandle2D`) and `Avoidance2D` |
 | `components`, `source`, `node_descriptors` | The four components and the three descriptor functions |
 | `config` | `NavigationConfig2D`: auto bake, obstacle layers, bake settings |
@@ -58,7 +58,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
    the navmeshes; `nav_mesh_agent_system_2d` plans paths and steers;
    `rvo_step_system_2d` steps avoidance and `rvo_system_2d` moves each
    agent's `Transform2D`.
-4. In `PreRender`, `nav_debug_draw_navmesh_2d` and `nav_debug_draw_2d`
+4. In `PreRender`, `nav_debug_draw_nav_mesh_2d` and `nav_debug_draw_2d`
    fill `NavDebugDrawBuffer`.
 
 ## Invariants and decisions
@@ -75,7 +75,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
    shape, rotation or scale changes or it moves past its
    `carve_move_threshold`.
 4. Auto bake unloads only navmeshes it baked itself, so a navmesh loaded
-   through `load_navmesh` survives a scene with no walkable area.
+   through `load_nav_mesh` survives a scene with no walkable area.
 5. The plugin builds once per app through a schedule marker, and inserts
    a `NodeComponentRegistry` when the app has none.
 6. `authoring` is a tooling feature no game-linked edge turns on
@@ -106,7 +106,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers bake, config, components, navmesh, node
+- `src/tests/` covers bake, config, components, `nav_mesh`, node
   descriptors, query and world. `tests/integration/` runs apps for
   avoidance, scene bakes, debug draw, plugin registration and runtime
   bakes, and with `physics-2d` for collider obstacles.

@@ -238,7 +238,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
             }
             let nav_world = world.resource_mut::<NavigationWorld2D>();
             nav_world.sync_area_costs(&costs);
-            nav_world.load_navmesh(agent_type_id, mesh);
+            nav_world.load_nav_mesh(agent_type_id, mesh);
             StatusCode::Ok
         })
         .unwrap_or_else(no_world)

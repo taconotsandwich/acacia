@@ -47,7 +47,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
             .resource::<NavigationWorld2D>()
             .query(0)
             .unwrap()
-            .navmesh()
+            .nav_mesh()
             .bounds(),
         (Vec2::splat(0.5), Vec2::splat(7.5))
     );
@@ -66,7 +66,7 @@ fn unconfigured_agent_types_use_the_builtin_humanoid_but_explicit_lists_are_auth
             .resource::<NavigationWorld2D>()
             .query(3)
             .unwrap()
-            .navmesh()
+            .nav_mesh()
             .bounds(),
         (Vec2::ZERO, Vec2::splat(8.0))
     );
@@ -114,7 +114,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
         .resource::<NavigationWorld2D>()
         .query(0)
         .unwrap()
-        .navmesh()
+        .nav_mesh()
         .clone();
     assert_eq!(mesh.bounds(), (Vec2::new(10.0, 20.0), Vec2::new(18.0, 28.0)));
     assert!(mesh.locate(Vec2::new(14.0, 24.0)).is_none());
@@ -125,7 +125,7 @@ fn scene_bake_collects_active_transformed_surfaces_and_static_obstacles() {
             .resource::<NavigationWorld2D>()
             .query(0)
             .unwrap()
-            .navmesh()
+            .nav_mesh()
             .locate(Vec2::new(14.0, 24.0))
             .is_some()
     );
@@ -226,7 +226,7 @@ fn navigation2d_settings_roundtrip_and_scene_bake_uses_vertex_cap() {
             .resource::<NavigationWorld2D>()
             .query(0)
             .unwrap()
-            .navmesh()
+            .nav_mesh()
             .polygons()
             .iter()
             .all(|polygon| polygon.vertex_indices.len() == 3)

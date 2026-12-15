@@ -17,7 +17,7 @@ type AgentDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshAgent2D, &'stati
 type ObstacleDebugQuery2D<'w> = Query<'w, (Entity, &'static NavMeshObstacle2D, &'static WorldTransform2D), Active>;
 
 /// Draw every loaded 2D navmesh: polygon fills, edges and wireframe.
-pub fn nav_debug_draw_navmesh_2d(
+pub fn nav_debug_draw_nav_mesh_2d(
     config: Res<NavDebugConfig>,
     mut buffer: ResMut<NavDebugDrawBuffer>,
     nav_world: Res<NavigationWorld2D>,
@@ -37,7 +37,7 @@ pub fn nav_debug_draw_navmesh_2d(
         let Some(query) = nav_world.query(agent_type_id) else {
             continue;
         };
-        let mesh = query.navmesh();
+        let mesh = query.nav_mesh();
         for polygon in mesh.polygons() {
             let outline = polygon_outline(polygon, mesh.vertices());
             if outline.len() < 3 {

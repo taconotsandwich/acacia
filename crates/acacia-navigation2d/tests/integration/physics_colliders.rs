@@ -67,7 +67,7 @@ fn contains(app: &App, point: Vec2) -> bool {
         .resource::<NavigationWorld2D>()
         .query(0)
         .unwrap()
-        .navmesh()
+        .nav_mesh()
         .locate(point)
         .is_some()
 }
@@ -277,10 +277,10 @@ fn auto_bake_tracks_collider_changes_and_removal() {
     let entity = collider(&mut app, Collider2D::circle(1.0), Vec2::ZERO);
     tick(&mut app);
     assert!(!contains(&app, Vec2::ZERO));
-    let generation = app.world.resource::<NavigationWorld2D>().navmesh_generation(0);
+    let generation = app.world.resource::<NavigationWorld2D>().nav_mesh_generation(0);
     tick(&mut app);
     assert_eq!(
-        app.world.resource::<NavigationWorld2D>().navmesh_generation(0),
+        app.world.resource::<NavigationWorld2D>().nav_mesh_generation(0),
         generation
     );
     app.world
