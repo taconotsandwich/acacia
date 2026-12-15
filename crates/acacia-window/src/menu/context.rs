@@ -13,11 +13,32 @@ pub struct WindowContextMenuRequest {
     pub text_focused: bool,
 }
 
+/// Failure presenting a native context menu over a window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WindowContextMenuError {
+    WindowClosed,
+    UnsupportedPlatformWindow,
+    WindowHandle(String),
+    MenuBuild(String),
+}
+
+impl std::fmt::Display for WindowContextMenuError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::WindowClosed => f.write_str("The context menu's window closed."),
+            Self::UnsupportedPlatformWindow => f.write_str("The context menu requires an AppKit window."),
+            Self::WindowHandle(detail) | Self::MenuBuild(detail) => f.write_str(detail),
+        }
+    }
+}
+
+impl std::error::Error for WindowContextMenuError {}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowContextMenuResult {
     pub id: WindowContextMenuId,
     /// A chosen command, dismissal, or failure to present the native menu.
-    pub result: Result<Option<String>, String>,
+    pub result: Result<Option<String>, WindowContextMenuError>,
 }
 
 #[derive(Debug, Default)]
@@ -84,7 +105,7 @@ impl WindowMenus {
         &mut self,
         window: WindowId,
         id: WindowContextMenuId,
-        result: Result<Option<String>, String>,
+        result: Result<Option<String>, WindowContextMenuError>,
     ) -> bool {
         let Some((request, _)) = self.contexts.current.get(&window) else {
             return false;

@@ -31,8 +31,8 @@ Package: `acacia-window`. Zone: runtime.
 | `cursor` | `CursorIcon`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
 | `clipboard` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult` |
 | `accessibility` | `WindowAccessibility`: trees (including text runs, text selection, dialog modality and table cell slots and spans) producers publish, the updates and action requests a backend takes |
-| `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus and the actions they activate |
-| `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`) |
+| `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
+| `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
 | `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
 | `coordinates` | `WindowState::point_to`, a point from one window into another |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |

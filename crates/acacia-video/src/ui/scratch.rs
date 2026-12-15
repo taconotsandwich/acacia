@@ -29,7 +29,7 @@ impl Resource for VideoUiScratch {}
 #[derive(Default)]
 pub(super) struct Uploads {
     pub(super) frames: HashMap<VideoSurfaceId, UploadedFrame>,
-    pub(super) outcomes: Vec<(VideoSurfaceId, u32, Result<(), String>)>,
+    pub(super) outcomes: Vec<(VideoSurfaceId, u32, Result<(), crate::error::VideoPresentationError>)>,
     pub(super) next_revision: u64,
 }
 

@@ -103,7 +103,7 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
                     payload,
                 },
             )
-            .map_err(|error| format!("the GPU refused a video frame: {error}"));
+            .map_err(crate::error::VideoPresentationError::from);
         if outcome.is_err() {
             uploads.frames.remove(id);
         }

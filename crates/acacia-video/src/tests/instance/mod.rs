@@ -212,7 +212,7 @@ fn a_refused_frame_is_reported_once_however_often_it_is_refused() {
     state.open(id.clone(), session());
 
     for _ in 0..3 {
-        state.record_presentation(&id, Err("the GPU refused a video frame".into()));
+        state.record_presentation(&id, Err(crate::error::VideoPresentationError::FrameRefused));
     }
 
     let errors = state
@@ -232,7 +232,7 @@ fn a_refused_frame_is_readable_while_the_clip_is_still_playing() {
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
     state.open(id.clone(), session());
 
-    state.record_presentation(&id, Err("the GPU refused a video frame".into()));
+    state.record_presentation(&id, Err(crate::error::VideoPresentationError::FrameRefused));
 
     assert!(state.sessions.contains_key(&id), "nothing was torn down");
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
@@ -250,7 +250,7 @@ fn a_frame_reaching_the_gpu_ends_the_failure_and_says_so() {
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
     state.open(id.clone(), session());
 
-    state.record_presentation(&id, Err("the GPU refused a video frame".into()));
+    state.record_presentation(&id, Err(crate::error::VideoPresentationError::FrameRefused));
     state.record_presentation(&id, Ok(()));
 
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
