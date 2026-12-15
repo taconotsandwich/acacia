@@ -382,7 +382,7 @@ impl OpenSound {
             state.stop(voice, CUT).map_err(|error| error.to_string())?;
         }
         let options = AudioPlayOptions {
-            start_seconds: at,
+            start_time: at,
             ..AudioPlayOptions::default()
         };
         let voice = state.play(&self.clip, &options).map_err(|error| error.to_string())?;

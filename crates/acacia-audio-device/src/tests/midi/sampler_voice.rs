@@ -390,7 +390,7 @@ fn sampler_rejects_foreign_clocks_bad_limits_and_clip_transport_options_before_e
                 Some(&short_file()),
                 Default::default(),
                 &AudioPlayOptions {
-                    start_seconds: 1.0,
+                    start_time: 1.0,
                     ..Default::default()
                 }
             )

@@ -779,7 +779,7 @@ struct acacia_audio_source {
     float min_distance;
     float max_distance;
     uint8_t falloff_model;
-    uint8_t loop_enabled;
+    uint8_t looping;
     uint8_t is_playing;
     uint8_t cone_enabled;
     float cone_inner_angle;
@@ -2291,7 +2291,7 @@ struct acacia_audio_play_options {
     float playback_rate;
     float pan;
     float start_time;
-    uint8_t loop_enabled;
+    uint8_t looping;
     uint8_t priority;
     uint8_t attenuation_mode;
     uint8_t fade_in_shape;

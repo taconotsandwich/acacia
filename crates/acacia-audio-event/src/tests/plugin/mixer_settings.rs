@@ -343,7 +343,7 @@ impl Mix {
     }
 
     fn group(&self, name: &str) -> Option<ConcurrencySettings> {
-        self.app.world.resource::<AudioState>().concurrency_settings(name)
+        self.app.world.resource::<AudioState>().get_concurrency(name)
     }
 }
 

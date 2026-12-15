@@ -125,7 +125,7 @@ impl EventVoiceOptions {
             volume: (f64::from(self.volume) * f64::from(layer.map_or(1.0, |layer| layer.volume)))
                 .min(f64::from(f32::MAX)) as f32,
             playback_rate,
-            start_seconds: (self.seconds
+            start_time: (self.seconds
                 * if layer.is_some() {
                     f64::from(playback_rate) * f64::from(time_stretch.tempo)
                 } else {

@@ -349,7 +349,7 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
             &AudioPlayOptions {
                 volume: 0.3,
                 looping: true,
-                start_seconds: 0.002,
+                start_time: 0.002,
                 time_stretch: TimeStretchOptions {
                     tempo: 0.7,
                     transpose_semitones: 2.5,

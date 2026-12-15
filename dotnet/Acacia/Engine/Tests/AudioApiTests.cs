@@ -56,16 +56,16 @@ public class AudioApiTests
         {
             Bus = AudioBusId.Sfx,
             Volume = 0.5f,
-            Loop = false,
+            Looping = false,
         });
 
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Bus));
         Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Volume));
-        Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Loop));
+        Assert.True(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.Looping));
         Assert.False(((FfiAudioPlayOptionFlags)ffi.Flags).HasFlag(FfiAudioPlayOptionFlags.PlaybackRate));
         Assert.Equal(AudioBusId.Sfx.Value, ffi.BusId);
         Assert.Equal(0.5f, ffi.Volume);
-        Assert.Equal(0, ffi.LoopEnabled);
+        Assert.Equal(0, ffi.Looping);
     }
 
     [Fact]
@@ -327,7 +327,7 @@ public class AudioApiTests
         Assert.Equal(12, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.PlaybackRate)).ToInt32());
         Assert.Equal(16, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Pan)).ToInt32());
         Assert.Equal(20, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.StartTime)).ToInt32());
-        Assert.Equal(24, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.LoopEnabled)).ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Looping)).ToInt32());
         Assert.Equal(25, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.Priority)).ToInt32());
         Assert.Equal(26, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMode)).ToInt32());
         Assert.Equal(27, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.FadeInShape)).ToInt32());

@@ -78,7 +78,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
                     "Custom".to_string(),
                 ]),
             ),
-            field("LoopEnabled", "Loop Enabled", desc::FieldType::Bool),
+            field("Looping", "Looping", desc::FieldType::Bool),
             field("PlayOnStart", "Play On Start", desc::FieldType::Bool),
         ]
     }
@@ -135,7 +135,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "AttenuationModel".to_string(),
             Value::String(attenuation_model_to_str(&value.attenuation_model).to_string()),
         );
-        table.insert("LoopEnabled".to_string(), Value::Boolean(value.loop_enabled));
+        table.insert("Looping".to_string(), Value::Boolean(value.looping));
         table.insert("PlayOnStart".to_string(), Value::Boolean(value.play_on_start));
     }
 
@@ -169,7 +169,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
                 occlusion: f32_field(component, table, "Occlusion", 0.0)?,
                 obstruction: f32_field(component, table, "Obstruction", 0.0)?,
             },
-            loop_enabled: bool_field(component, table, "LoopEnabled", false)?,
+            looping: bool_field(component, table, "Looping", false)?,
             play_on_start: bool_field(component, table, "PlayOnStart", false)?,
         })
     }

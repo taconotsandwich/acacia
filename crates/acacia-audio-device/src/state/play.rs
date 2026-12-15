@@ -354,10 +354,28 @@ fn validate_options(options: &AudioPlayOptions) -> Result<(), AudioError> {
             reason: "must be finite and in the range -1..=1",
         });
     }
-    if !options.start_seconds.is_finite() || options.start_seconds < 0.0 {
+    if !options.start_time.is_finite() || options.start_time < 0.0 {
         return Err(AudioError::InvalidParameter {
-            name: "start_seconds",
+            name: "start_time",
             reason: "must be non-negative and finite",
+        });
+    }
+    if options.start_at.is_some() && options.quantize.is_some() {
+        return Err(AudioError::InvalidParameter {
+            name: "quantize",
+            reason: "cannot combine start_at and quantize",
+        });
+    }
+    if matches!(
+        options.quantize,
+        Some(
+            acacia_audio_clock::Quantization::NextBeatMultiple(0)
+                | acacia_audio_clock::Quantization::NextNoteDivision(0)
+        )
+    ) {
+        return Err(AudioError::InvalidParameter {
+            name: "quantize",
+            reason: "grid multiple must be nonzero",
         });
     }
     Ok(())

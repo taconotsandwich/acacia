@@ -275,7 +275,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioSource, min_distance) == 16);
     assert!(std::mem::offset_of!(FfiAudioSource, max_distance) == 20);
     assert!(std::mem::offset_of!(FfiAudioSource, falloff_model) == 24);
-    assert!(std::mem::offset_of!(FfiAudioSource, loop_enabled) == 25);
+    assert!(std::mem::offset_of!(FfiAudioSource, looping) == 25);
     assert!(std::mem::offset_of!(FfiAudioSource, is_playing) == 26);
     assert!(std::mem::offset_of!(FfiAudioSource, cone_enabled) == 27);
     assert!(std::mem::offset_of!(FfiAudioSource, cone_inner_angle) == 28);
@@ -529,7 +529,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, playback_rate) == 12);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, pan) == 16);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, start_time) == 20);
-    assert!(std::mem::offset_of!(FfiAudioPlayOptions, loop_enabled) == 24);
+    assert!(std::mem::offset_of!(FfiAudioPlayOptions, looping) == 24);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, priority) == 25);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, attenuation_mode) == 26);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, fade_in_shape) == 27);

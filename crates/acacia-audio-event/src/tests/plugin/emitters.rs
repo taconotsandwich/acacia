@@ -22,7 +22,7 @@ fn settings() -> AudioSourceSettings {
     AudioSourceSettings {
         sound: Some(sound),
         play_on_start: true,
-        loop_enabled: true,
+        looping: true,
         min_distance: 1.0,
         max_distance: 1_000.0,
         attenuation_model: AttenuationModel::Inverse,

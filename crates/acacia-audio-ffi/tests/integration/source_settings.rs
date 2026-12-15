@@ -31,7 +31,7 @@ fn ffi_source_data() -> FfiAudioSource {
         min_distance: 4.0,
         max_distance: 40.0,
         falloff_model: 2,
-        loop_enabled: 1,
+        looping: 1,
         is_playing: 0,
         cone_enabled: 0,
         cone_inner_angle: 360.0,

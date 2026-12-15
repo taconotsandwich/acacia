@@ -171,7 +171,7 @@ fn update_source(
             playback_rate: source.playback_rate,
             time_stretch: source.time_stretch,
             pan: source.pan,
-            looping: source.loop_enabled,
+            looping: source.looping,
             attenuation: Some(Attenuation {
                 min_distance: source.min_distance,
                 max_distance: source.max_distance,

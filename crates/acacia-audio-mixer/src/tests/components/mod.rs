@@ -19,7 +19,7 @@ fn component_default_has_playback_properties() {
     assert_eq!(e.min_distance, 1.0);
     assert_eq!(e.max_distance, 100.0);
     assert!(matches!(e.attenuation_model, AttenuationModel::InverseSquared));
-    assert!(!e.loop_enabled);
+    assert!(!e.looping);
 }
 
 #[test]

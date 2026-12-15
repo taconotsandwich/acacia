@@ -39,7 +39,7 @@ impl<'a> StartSource<'a> {
             Self::Clip(clip) => acacia_audio_core::validate_clip(clip, output_rate),
             Self::Midi(_, timeline, sampler) => {
                 sampler.validate_timeline(timeline, output_rate)?;
-                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some() {
+                if options.start_time != 0.0 || options.looping || options.loop_region.is_some() {
                     return Err(AudioError::InvalidParameter {
                         name: "MIDI sampler",
                         reason: "use MIDI timeline controls for seek and looping",
@@ -49,7 +49,7 @@ impl<'a> StartSource<'a> {
             }
             Self::Graph(graph) => {
                 if graph.sample_rate() != output_rate
-                    || options.start_seconds != 0.0
+                    || options.start_time != 0.0
                     || options.looping
                     || options.loop_region.is_some()
                 {
@@ -63,7 +63,7 @@ impl<'a> StartSource<'a> {
             Self::Granular(clip, granular) => {
                 acacia_audio_voice::voice::granular::validate_clip(clip)?;
                 granular.validate()?;
-                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some() {
+                if options.start_time != 0.0 || options.looping || options.loop_region.is_some() {
                     return Err(acacia_audio_voice::voice::granular::invalid(
                         "granular",
                         "use granular looping and seek controls",
@@ -73,7 +73,7 @@ impl<'a> StartSource<'a> {
             }
             Self::Oscillator(oscillator) => {
                 oscillator.validate(output_rate)?;
-                if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some() {
+                if options.start_time != 0.0 || options.looping || options.loop_region.is_some() {
                     return Err(AudioError::InvalidParameter {
                         name: "oscillator",
                         reason: "live oscillators have no clip to seek or loop",

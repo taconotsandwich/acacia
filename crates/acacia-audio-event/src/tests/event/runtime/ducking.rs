@@ -248,7 +248,7 @@ fn dsp_clock_pause_freezes_ducking_and_owner_scopes_stay_independent() {
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     configure(&mut h, "shared", DuckingMode::Age, true);
-    let mut options = h.audio.concurrency_settings("shared").unwrap();
+    let mut options = h.audio.get_concurrency("shared").unwrap();
     options.limit_to_owner = true;
     h.audio.configure_concurrency("shared", options).unwrap();
     let a = begin(&mut h, "a", &["shared"]);

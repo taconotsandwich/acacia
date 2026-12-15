@@ -35,7 +35,7 @@ pub struct AudioPlayOptions {
     /// Use `time_stretch` for independent tempo and transposition.
     pub playback_rate: f32,
     pub pan: f32,
-    pub start_seconds: f32,
+    pub start_time: f32,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
     pub marker_positions: Vec<f32>,
@@ -48,6 +48,7 @@ pub struct AudioPlayOptions {
     pub occlusion: acacia_audio_spatial::OcclusionParams,
     pub placement: Option<AudioPlacement>,
     pub start_at: Option<acacia_audio_clock::ScheduledTime>,
+    pub quantize: Option<acacia_audio_clock::Quantization>,
 }
 
 impl Default for AudioPlayOptions {
@@ -64,7 +65,7 @@ impl Default for AudioPlayOptions {
             volume: 1.0,
             playback_rate: 1.0,
             pan: 0.0,
-            start_seconds: 0.0,
+            start_time: 0.0,
             looping: false,
             loop_region: None,
             marker_positions: Vec::new(),
@@ -76,6 +77,7 @@ impl Default for AudioPlayOptions {
             occlusion: Default::default(),
             placement: None,
             start_at: None,
+            quantize: None,
         }
     }
 }

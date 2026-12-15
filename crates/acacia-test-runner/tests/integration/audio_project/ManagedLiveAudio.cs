@@ -205,7 +205,7 @@ public sealed class ManagedLiveAudio
     });
 
     private static AudioPlayOptions Options(bool looping) => new() {
-        Loop = looping, MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
+        Looping = looping, MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
     };
 
     [AfterEach]

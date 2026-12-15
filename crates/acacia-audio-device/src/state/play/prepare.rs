@@ -2,6 +2,8 @@ use super::*;
 pub(crate) use crate::state::output::objects::NamedSpatializer;
 use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
+use acacia_audio_clock::ports::ScheduleHost;
 use acacia_audio_midi::sampler::SamplerInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
@@ -100,9 +102,20 @@ impl AudioState {
             .transpose()?;
         let resample_history = acacia_audio_core::PreparedResampleHistory::new(source.mix_channels(), &self.memory())?;
         validate_options(options)?;
-        if let Some(at) = &options.start_at {
-            at.validate(self)?;
-        }
+        let start_at = match (&options.start_at, options.quantize) {
+            (Some(at), None) => {
+                at.validate(self)?;
+                Some(at.clone())
+            }
+            (None, None | Some(acacia_audio_clock::Quantization::Immediate)) => None,
+            (None, Some(quantization)) => Some(self.clock.schedule_quantized(
+                std::sync::Arc::clone(&self.clock),
+                self.deadline_sink(),
+                self.schedule_generation(),
+                quantization,
+            )?),
+            (Some(_), Some(_)) => unreachable!("validate_options rejects start_at and quantize together"),
+        };
         options.time_stretch.validate()?;
         let time_stretch_format = source.clip().map(|clip| (clip.sample_rate, clip.channels));
         let requires_transposition = options
@@ -164,7 +177,7 @@ impl AudioState {
         });
         let voice_position = position.unwrap_or(Vec3::ZERO);
         let playback_rate = options.playback_rate.clamp(MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
-        let mut start_frame = (f64::from(options.start_seconds) * f64::from(sample_rate)).round() as u64;
+        let mut start_frame = (f64::from(options.start_time) * f64::from(sample_rate)).round() as u64;
         let loop_region = options
             .loop_region
             .clone()
@@ -347,7 +360,7 @@ impl AudioState {
             priority: options.priority,
             protected: options.concurrency.protected,
             virtualization,
-            start_at: options.start_at.clone(),
+            start_at,
             start_frame,
             looping: loop_region.is_some(),
             loop_region,

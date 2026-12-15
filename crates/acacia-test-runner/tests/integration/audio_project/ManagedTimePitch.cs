@@ -67,7 +67,7 @@ internal static class ManagedTimePitch
     }
 
     private static AudioPlayOptions Options(AudioTimeStretchOptions stretch) => new() {
-        Loop = true, TimeStretch = stretch,
+        Looping = true, TimeStretch = stretch,
         MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
     };
 

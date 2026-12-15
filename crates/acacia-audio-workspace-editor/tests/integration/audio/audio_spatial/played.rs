@@ -352,7 +352,7 @@ fn typed_scene() -> Spatial {
             ("MinDistance", "30"),
             ("MaxDistance", "1000"),
             ("AttenuationModel", "Inverse"),
-            ("LoopEnabled", "true"),
+            ("Looping", "true"),
             ("PlayOnStart", "true"),
         ],
     );
@@ -521,7 +521,7 @@ fn emitter_scene(session: &mut EditorSession) {
         ("MinDistance", "1"),
         ("MaxDistance", "1000"),
         ("AttenuationModel", "Inverse"),
-        ("LoopEnabled", "true"),
+        ("Looping", "true"),
         ("PlayOnStart", "true"),
     ] {
         let set = session.set_node_component_field(&voice, SOURCE, field, value);

@@ -281,7 +281,7 @@ impl Engine {
             .play(
                 &clip,
                 &AudioPlayOptions {
-                    start_seconds: settings.start,
+                    start_time: settings.start,
                     looping: settings.looped.is_some(),
                     loop_region: settings.looped.as_ref().map(|seconds| selected.clip.frames_of(seconds)),
                     playback_rate: settings.rate,

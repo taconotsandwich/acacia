@@ -40,7 +40,7 @@ pub struct FfiAudioPlayOptions {
     pub playback_rate: f32,
     pub pan: f32,
     pub start_time: f32,
-    pub loop_enabled: u8,
+    pub looping: u8,
     pub priority: u8,
     pub attenuation_mode: u8,
     pub fade_in_shape: u8,
@@ -169,7 +169,7 @@ pub fn resolve_play_options(
         resolved.pan = defaults.pan;
         resolved.cone = defaults.cone;
         resolved.occlusion = defaults.occlusion;
-        resolved.looping = defaults.loop_enabled;
+        resolved.looping = defaults.looping;
         if let Some(data) = overlay {
             resolved.listeners = super::listeners::selection(data.listener_mask, data.listener_blend)?;
             resolved.bus = acacia_audio_core::BusId(data.bus_id);
@@ -193,7 +193,7 @@ pub fn resolve_play_options(
                 occlusion: data.occlusion,
                 obstruction: data.obstruction,
             };
-            resolved.looping = data.loop_enabled != 0;
+            resolved.looping = data.looping != 0;
         }
     }
 
@@ -249,13 +249,13 @@ pub fn resolve_play_options(
         resolved.pan = ffi.pan;
     }
     if ffi.flags & PLAY_OPT_LOOP != 0 {
-        resolved.looping = ffi.loop_enabled != 0;
+        resolved.looping = ffi.looping != 0;
     }
     if ffi.flags & PLAY_OPT_PRIORITY != 0 {
         resolved.priority = ffi.priority;
     }
     if ffi.flags & PLAY_OPT_START_TIME != 0 && ffi.start_time.is_finite() && ffi.start_time > 0.0 {
-        resolved.start_seconds = ffi.start_time;
+        resolved.start_time = ffi.start_time;
     }
     if ffi.flags & PLAY_OPT_FADE_IN != 0 {
         resolved.fade_in = resolve_fade(ffi.fade_in_seconds, ffi.fade_in_shape)?;

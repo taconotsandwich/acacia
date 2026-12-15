@@ -60,7 +60,7 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
             settings: AudioSourceSettings {
                 sound_id: Some(AssetId::new()),
                 volume: 0.75,
-                loop_enabled: true,
+                looping: true,
                 ..Default::default()
             },
         },
@@ -167,7 +167,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .get_component::<AudioSource3D>(loaded)
         .expect("audio component should load");
     assert_eq!(loaded_audio.volume, 0.75);
-    assert!(loaded_audio.loop_enabled);
+    assert!(loaded_audio.looping);
     assert!(loaded_app.world.get_component::<AudioListener3D>(loaded).is_some());
 }
 

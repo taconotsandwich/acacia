@@ -87,7 +87,7 @@ public static partial class Audio
     {
         ArgumentNullException.ThrowIfNull(graph);
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Loop == true || options.LoopRegion.HasValue)
+        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
             throw new ArgumentException("Source graph playback does not support clip seek or loop options.", nameof(options));
         using var scope = new AudioPlayScope(options);
         FfiAudioPlayOptions playback = scope.Value;

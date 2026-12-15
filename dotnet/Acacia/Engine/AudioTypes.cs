@@ -242,7 +242,7 @@ public readonly record struct AudioPlayOptions
     /// <summary>Start position in seconds.</summary>
     public float? StartTime { get; init; }
     /// <summary>Looping override.</summary>
-    public bool? Loop { get; init; }
+    public bool? Looping { get; init; }
     /// <summary>Source frame loop bounds, with an exclusive end. Supplying a region enables looping.</summary>
     public AudioLoopRegion? LoopRegion { get; init; }
     /// <summary>Marker positions in source seconds. A nonempty list replaces imported clip cues; marker indices refer to this list.</summary>
@@ -288,7 +288,7 @@ internal enum FfiAudioPlayOptionFlags : uint
     PlaybackRate = 1u << 2,
     Pan = 1u << 3,
     StartTime = 1u << 4,
-    Loop = 1u << 5,
+    Looping = 1u << 5,
     Priority = 1u << 6,
     FadeIn = 1u << 7,
     Attenuation = 1u << 8,
@@ -313,7 +313,7 @@ internal struct FfiAudioPlayOptions
     public float PlaybackRate;
     public float Pan;
     public float StartTime;
-    public byte LoopEnabled;
+    public byte Looping;
     public byte Priority;
     public byte AttenuationMode;
     public byte FadeInShape;
@@ -398,10 +398,10 @@ internal struct FfiAudioPlayOptions
             ffi.StartTime = startTime;
         }
 
-        if (options.Loop is { } loop)
+        if (options.Looping is { } looping)
         {
-            flags |= FfiAudioPlayOptionFlags.Loop;
-            ffi.LoopEnabled = loop ? (byte)1 : (byte)0;
+            flags |= FfiAudioPlayOptionFlags.Looping;
+            ffi.Looping = looping ? (byte)1 : (byte)0;
         }
 
         if (options.Priority is { } priority)

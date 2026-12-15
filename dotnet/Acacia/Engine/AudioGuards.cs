@@ -156,7 +156,7 @@ internal static class AudioGuards
         if (data.ConeEnabled != 0)
             new AudioCone { InnerAngle = data.ConeInnerAngle, OuterAngle = data.ConeOuterAngle, OuterGain = data.ConeOuterGain }.Validate();
         new AudioOcclusion { Occlusion = data.Occlusion, Obstruction = data.Obstruction }.Validate();
-        RequireBoolByte(data.LoopEnabled, $"{name}.{nameof(FfiAudioSource.LoopEnabled)}");
+        RequireBoolByte(data.Looping, $"{name}.{nameof(FfiAudioSource.Looping)}");
         RequireBoolByte(data.IsPlaying, $"{name}.{nameof(FfiAudioSource.IsPlaying)}");
     }
 

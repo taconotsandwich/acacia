@@ -10,7 +10,7 @@ fn group_configuration_admits_names_and_slots_before_allocating() {
     let memory = h.audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let name = "group".repeat(40);
-    assert_eq!(h.audio.concurrency_settings(&name), None);
+    assert_eq!(h.audio.get_concurrency(&name), None);
     for available in [0, name.len() as u64] {
         memory.set_limit(None, baseline + available).unwrap();
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
@@ -21,7 +21,7 @@ fn group_configuration_admits_names_and_slots_before_allocating() {
         });
         assert_eq!(operations.allocations, 0, "{operations:?}");
         assert_eq!(operations.deallocations, 0);
-        assert_eq!(h.audio.concurrency_settings(&name), None);
+        assert_eq!(h.audio.get_concurrency(&name), None);
         assert_eq!(memory.usage(None).reserved_bytes, baseline);
     }
     memory.set_limit(None, u64::MAX).unwrap();

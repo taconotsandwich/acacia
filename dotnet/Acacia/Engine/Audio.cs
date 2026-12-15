@@ -248,7 +248,7 @@ public static partial class Audio
             return;
 
         source.Play(options.Playback);
-        if (destroyOwnedNode && options.AutoDestroy && options.Playback.Loop != true && sound.Duration > 0.0)
+        if (destroyOwnedNode && options.AutoDestroy && options.Playback.Looping != true && sound.Duration > 0.0)
             source.Node.DestroyAfter(TimeSpan.FromSeconds(sound.Duration));
     }
 
@@ -263,7 +263,7 @@ public static partial class Audio
             return;
 
         source.Play(options.Playback);
-        if (destroyOwnedNode && options.AutoDestroy && options.Playback.Loop != true && sound.Duration > 0.0)
+        if (destroyOwnedNode && options.AutoDestroy && options.Playback.Looping != true && sound.Duration > 0.0)
             source.Node.DestroyAfter(TimeSpan.FromSeconds(sound.Duration));
     }
 

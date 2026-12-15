@@ -1,4 +1,4 @@
-use crate::clock::beat_clock::{BeatClock, BeatClockInternal};
+use crate::clock::beat_clock::{BeatClock, BeatClockInternal, SharedMusicalSchedule};
 use crate::ports::{DeadlineSink, ScheduleHost};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
@@ -232,6 +232,43 @@ pub trait BeatClockSchedulingInternal: Sized {
     ) -> Result<ScheduledTime, AudioError>;
 }
 
+impl SharedMusicalSchedule {
+    pub(super) fn retain_beat(
+        &mut self,
+        clock: Arc<DspClock>,
+        sink: Arc<dyn DeadlineSink>,
+        generation: u64,
+        beat: f64,
+        sample: u64,
+    ) -> Result<ScheduledTime, AudioError> {
+        self.deadlines.prune();
+        if self.deadlines.points.len() >= 4096 {
+            return Err(invalid("at most 4096 pending musical positions are supported"));
+        }
+        let insertion = self
+            .deadlines
+            .points
+            .prepare_insert(self.deadlines.points.len(), 1, sink.memory())?;
+        let point = Deadline::new(
+            RecordedDeadline {
+                id: recording::next_id(),
+                beat,
+                sample,
+                triggered: false,
+            },
+            clock,
+            generation,
+            sink.memory(),
+        )?;
+        insertion.commit(std::iter::once(Arc::clone(&point)));
+        self.deadlines.sink = Some(sink);
+        Ok(ScheduledTime::Musical(MusicalTime {
+            point,
+            offset_frames: 0,
+        }))
+    }
+}
+
 impl BeatClockSchedulingInternal for BeatClock {
     fn quantized_beat(&self, quantization: Quantization) -> Result<f64, AudioError> {
         if matches!(
@@ -258,32 +295,11 @@ impl BeatClockSchedulingInternal for BeatClock {
         if !self.uses_clock(&clock) {
             return Err(invalid("clock belongs to another audio runtime"));
         }
-        self.deadlines.prune();
-        if self.deadlines.points.len() >= 4096 {
-            return Err(invalid("at most 4096 pending musical positions are supported"));
-        }
         let sample = self.sample_for_beat(beat);
-        let insertion = self
-            .deadlines
-            .points
-            .prepare_insert(self.deadlines.points.len(), 1, sink.memory())?;
-        let point = Deadline::new(
-            RecordedDeadline {
-                id: recording::next_id(),
-                beat,
-                sample,
-                triggered: false,
-            },
-            clock,
-            generation,
-            sink.memory(),
-        )?;
-        insertion.commit(std::iter::once(Arc::clone(&point)));
-        self.deadlines.sink = Some(sink);
-        Ok(ScheduledTime::Musical(MusicalTime {
-            point,
-            offset_frames: 0,
-        }))
+        self.shared
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retain_beat(clock, sink, generation, beat, sample)
     }
 }
 

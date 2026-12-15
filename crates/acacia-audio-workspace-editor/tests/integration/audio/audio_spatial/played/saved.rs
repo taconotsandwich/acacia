@@ -46,7 +46,7 @@ fn box_scene(ear: Vec3) -> impl FnOnce(&mut EditorSession) {
             ("MinDistance", "1"),
             ("MaxDistance", "1000"),
             ("AttenuationModel", "Inverse"),
-            ("LoopEnabled", "true"),
+            ("Looping", "true"),
             ("PlayOnStart", "true"),
         ];
         place(session, "voice", SOURCE, VOICE_AT, voice);

@@ -46,7 +46,7 @@ internal static class ManagedMultiband
         using var clip = AudioClipAsset.Buffered(signal, channels: 2);
         AudioBus programBus = AudioMixer.MusicBus;
         AudioVoice Play(AudioBusId bus, float volume) => Audio.Play(clip.Asset, new AudioPlayOptions {
-            Bus = bus, Volume = volume, Loop = true,
+            Bus = bus, Volume = volume, Looping = true,
             MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
         });
         var program = Play(programBus.Id, 0.4f);

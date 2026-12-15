@@ -20,7 +20,7 @@ public class AudioOscillatorTests
             Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayOscillator(options));
             Assert.Throws<ArgumentOutOfRangeException>(() => voice.Oscillator = options);
         }
-        Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { Loop = true }));
+        Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { Looping = true }));
         Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { StartTime = 1 }));
         Assert.Throws<ArgumentException>(
             () => Audio.PlayOscillator(options: new AudioPlayOptions { Placement = default(AudioPlacement) }));

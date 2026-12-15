@@ -229,7 +229,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
                 min_distance: 1.0,
                 max_distance: 10.0,
                 falloff_model: 2,
-                loop_enabled: 0,
+                looping: 0,
                 is_playing: 0,
                 cone_enabled: 1,
                 cone_inner_angle: 30.0,

@@ -67,7 +67,7 @@ internal static class ManagedPresets
         AudioVoice? voice = null;
         try {
             voice = Audio.Play(clip.Asset, new AudioPlayOptions {
-                Loop = true,
+                Looping = true,
                 Preset = Convolution(key),
                 MixMatrix = new AudioChannelMixMatrix(2, 2, [1f, 0f, 0f, 1f]),
             });

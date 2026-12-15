@@ -96,7 +96,7 @@ public static partial class Audio
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Loop == true || options.LoopRegion.HasValue)
+        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
             throw new ArgumentException("Use granular looping and seek controls.", nameof(options));
         using var scope = new AudioPlayScope(options);
         FfiAudioPlayOptions playback = scope.Value;

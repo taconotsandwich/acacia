@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use acacia_ecs::Resource;
 
@@ -82,9 +82,35 @@ impl Default for TempoMap {
 }
 
 #[derive(Debug)]
+pub(super) struct SharedMusicalSchedule {
+    pub(super) tempo_map: TempoMap,
+    pub(super) deadlines: super::deadline::Deadlines,
+    pub(super) beats_per_bar: u8,
+    pub(super) beat_unit: u8,
+    pub(super) ticks_per_quarter_note: u16,
+    pub(super) origin_sample: u64,
+    pub(super) sample_rate: u32,
+}
+
+impl SharedMusicalSchedule {
+    pub(super) fn snapshot_clock(&self, clock: Arc<DspClock>) -> BeatClock {
+        BeatClock::unregistered(
+            clock,
+            self.tempo_map.clone(),
+            self.beats_per_bar,
+            self.beat_unit,
+            self.ticks_per_quarter_note,
+            self.origin_sample,
+            self.sample_rate,
+            Vec::new(),
+        )
+    }
+}
+
+#[derive(Debug)]
 pub struct BeatClock {
     tempo_map: TempoMap,
-    pub(super) deadlines: super::deadline::Deadlines,
+    pub(super) shared: Arc<Mutex<SharedMusicalSchedule>>,
     beats_per_bar: u8,
     beat_unit: u8,
     ticks_per_quarter_note: u16,
@@ -95,26 +121,76 @@ pub struct BeatClock {
 }
 
 impl BeatClock {
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn unregistered(
+        clock: Arc<DspClock>,
+        tempo_map: TempoMap,
+        beats_per_bar: u8,
+        beat_unit: u8,
+        ticks_per_quarter_note: u16,
+        origin_sample: u64,
+        sample_rate: u32,
+        subdivisions: Vec<super::Quantization>,
+    ) -> Self {
+        let shared = Arc::new(Mutex::new(SharedMusicalSchedule {
+            tempo_map: tempo_map.clone(),
+            deadlines: Default::default(),
+            beats_per_bar,
+            beat_unit,
+            ticks_per_quarter_note,
+            origin_sample,
+            sample_rate,
+        }));
+        Self {
+            tempo_map,
+            shared,
+            beats_per_bar,
+            beat_unit,
+            ticks_per_quarter_note,
+            origin_sample,
+            sample_rate,
+            clock,
+            subdivisions,
+        }
+    }
+
     pub fn new(clock: Arc<DspClock>) -> Self {
         let origin_sample = clock.current_samples();
         let sample_rate = clock.sample_rate();
         assert!(sample_rate > 0);
-        Self {
-            tempo_map: TempoMap::default(),
-            deadlines: Default::default(),
-            beats_per_bar: DEFAULT_BEATS_PER_BAR,
-            beat_unit: DEFAULT_BEAT_UNIT,
-            ticks_per_quarter_note: 480,
+        let beat_clock = Self::unregistered(
+            clock,
+            TempoMap::default(),
+            DEFAULT_BEATS_PER_BAR,
+            DEFAULT_BEAT_UNIT,
+            480,
             origin_sample,
             sample_rate,
-            clock,
-            subdivisions: Vec::new(),
-        }
+            Vec::new(),
+        );
+        beat_clock
+            .clock
+            .set_musical_schedule(Arc::downgrade(&beat_clock.shared));
+        beat_clock
     }
 
     pub fn with_tempo_map(clock: Arc<DspClock>, tempo_map: TempoMap) -> Self {
-        let mut beat_clock = Self::new(clock);
-        beat_clock.tempo_map = tempo_map;
+        let origin_sample = clock.current_samples();
+        let sample_rate = clock.sample_rate();
+        assert!(sample_rate > 0);
+        let beat_clock = Self::unregistered(
+            clock,
+            tempo_map,
+            DEFAULT_BEATS_PER_BAR,
+            DEFAULT_BEAT_UNIT,
+            480,
+            origin_sample,
+            sample_rate,
+            Vec::new(),
+        );
+        beat_clock
+            .clock
+            .set_musical_schedule(Arc::downgrade(&beat_clock.shared));
         beat_clock
     }
 
@@ -146,6 +222,10 @@ impl BeatClock {
             });
         }
         self.ticks_per_quarter_note = ticks;
+        self.shared
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .ticks_per_quarter_note = ticks;
         Ok(())
     }
 
@@ -183,7 +263,9 @@ impl BeatClock {
         }
         let mut updated = self.clone();
         updated.tempo_map.set_bpm_at(self.beat(), bpm);
-        self.deadlines.publish(&updated)?;
+        let mut shared = self.shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        shared.deadlines.publish(&updated)?;
+        shared.tempo_map = updated.tempo_map.clone();
         self.tempo_map = updated.tempo_map;
         Ok(())
     }
@@ -193,6 +275,9 @@ impl BeatClock {
         assert!(denominator > 0);
         self.beats_per_bar = numerator;
         self.beat_unit = denominator;
+        let mut shared = self.shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        shared.beats_per_bar = numerator;
+        shared.beat_unit = denominator;
     }
 
     /// Subscribed musical grids, ordered by quantization kind and value.
@@ -311,17 +396,16 @@ impl BeatClock {
 // changes to deadlines belonging to the original.
 impl Clone for BeatClock {
     fn clone(&self) -> Self {
-        Self {
-            tempo_map: self.tempo_map.clone(),
-            deadlines: Default::default(),
-            beats_per_bar: self.beats_per_bar,
-            beat_unit: self.beat_unit,
-            ticks_per_quarter_note: self.ticks_per_quarter_note,
-            origin_sample: self.origin_sample,
-            sample_rate: self.sample_rate,
-            clock: Arc::clone(&self.clock),
-            subdivisions: self.subdivisions.clone(),
-        }
+        Self::unregistered(
+            Arc::clone(&self.clock),
+            self.tempo_map.clone(),
+            self.beats_per_bar,
+            self.beat_unit,
+            self.ticks_per_quarter_note,
+            self.origin_sample,
+            self.sample_rate,
+            self.subdivisions.clone(),
+        )
     }
 }
 

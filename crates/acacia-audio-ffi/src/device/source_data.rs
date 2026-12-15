@@ -66,7 +66,7 @@ pub fn source_data(source: &AudioSourceSettings) -> FfiAudioSource {
         min_distance: source.min_distance,
         max_distance: source.max_distance,
         falloff_model: attenuation_model_to_ffi(&source.attenuation_model),
-        loop_enabled: if source.loop_enabled { 1 } else { 0 },
+        looping: if source.looping { 1 } else { 0 },
         is_playing: if !source.instances.is_empty() { 1 } else { 0 },
     }
 }
@@ -87,5 +87,5 @@ pub fn apply_source_data(source: &mut AudioSourceSettings, data: FfiAudioSource)
     source.min_distance = data.min_distance;
     source.max_distance = data.max_distance;
     apply_attenuation_model(data.falloff_model, &mut source.attenuation_model);
-    source.loop_enabled = data.loop_enabled != 0;
+    source.looping = data.looping != 0;
 }

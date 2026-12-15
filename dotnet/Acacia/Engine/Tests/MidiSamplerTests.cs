@@ -38,7 +38,7 @@ public class MidiSamplerTests
             options with { Queue = new() { Capacity = 65_536 }, MaxMessageBytes = 1_048_576 },
         }) Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayMidi(bank, sampler: invalid));
         Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, sampler: options));
-        Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { Loop = true }));
+        Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { Looping = true }));
         Assert.Throws<ArgumentException>(() => Audio.PlayMidi(bank, options: new() { StartTime = 1 }));
         Assert.Throws<ArgumentException>(
             () => Audio.PlayMidi(bank, options: new() { Placement = default(AudioPlacement) }));

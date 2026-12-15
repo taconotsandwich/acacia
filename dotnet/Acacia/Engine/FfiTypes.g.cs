@@ -520,7 +520,7 @@ internal struct FfiAudioSource
     public float MinDistance;
     public float MaxDistance;
     public byte FalloffModel;
-    public byte LoopEnabled;
+    public byte Looping;
     public byte IsPlaying;
     public byte ConeEnabled;
     public float ConeInnerAngle;

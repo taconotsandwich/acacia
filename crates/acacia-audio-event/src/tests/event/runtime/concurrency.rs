@@ -333,7 +333,7 @@ fn configuration_and_authored_groups_validate_before_mutation() {
         },
     ] {
         assert!(h.audio.configure_concurrency("shared", invalid).is_err());
-        assert!(h.audio.concurrency_settings("shared").is_none());
+        assert!(h.audio.get_concurrency("shared").is_none());
     }
     assert!(
         h.audio
@@ -360,7 +360,7 @@ fn configuration_and_authored_groups_validate_before_mutation() {
     assert!(h.audio.remove_concurrency("shared").is_err());
     h.events.stop(a, Fade::NONE).unwrap();
     h.audio.remove_concurrency("shared").unwrap();
-    assert!(h.audio.concurrency_settings("shared").is_none());
+    assert!(h.audio.get_concurrency("shared").is_none());
     let definition = event("roundtrip", &["dialogue", "ambience"]);
     assert_eq!(
         toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),

@@ -65,7 +65,7 @@ pub unsafe extern "C" fn acacia_audio_get_concurrency(
     };
     value::write_optional(
         out,
-        crate::device::status::read(|audio| audio.concurrency_settings(name).map(IntoFfi::into_ffi)),
+        crate::device::status::read(|audio| audio.get_concurrency(name).map(IntoFfi::into_ffi)),
     )
 }
 

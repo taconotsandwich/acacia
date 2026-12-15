@@ -12,7 +12,7 @@ public static partial class Audio
         if (timeline is null && native.Looping != 0)
             throw new ArgumentException("Looping requires a MIDI file timeline.", nameof(sampler));
         AudioGuards.RequirePlayOptions(options, nameof(options));
-        if (options.StartTime is { } start && start != 0 || options.Loop == true || options.LoopRegion.HasValue)
+        if (options.StartTime is { } start && start != 0 || options.Looping == true || options.LoopRegion.HasValue)
             throw new ArgumentException("Use MIDI looping and seek controls.", nameof(options));
         lock (bank.Handle.Gate)
         {

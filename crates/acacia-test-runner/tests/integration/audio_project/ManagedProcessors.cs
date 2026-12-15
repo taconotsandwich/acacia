@@ -198,7 +198,7 @@ internal static class ManagedProcessors
             Expect.True(root.IsAlive);
             Expect.Equal(new AudioProcessorStatus(AudioProcessorKind.Spatializer, 0, 0, 0), processor.Status);
             voice = Audio.Play(clip.Asset, new AudioPlayOptions {
-                Loop = true, Spatializer = new AudioSpatializer(name),
+                Looping = true, Spatializer = new AudioSpatializer(name),
                 Attenuation = new AudioAttenuation { MinDistance = 10, MaxDistance = 100 },
                 Placement = AudioPlacement.At3D(new Vector3(0, 0, 1)),
             });

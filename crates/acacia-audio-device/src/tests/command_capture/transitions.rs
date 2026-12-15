@@ -120,7 +120,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
         let next = clip();
         let options = AudioPlayOptions {
             start_at: Some(80.into()),
-            start_seconds: 0.001,
+            start_time: 0.001,
             looping: true,
             fade_in: Fade::s_curve(13.7 / 48000.0),
             volume: 0.35,
