@@ -4,7 +4,7 @@ using Acacia.Engine.Mathematics;
 namespace Acacia.Engine.Tilemap3D;
 
 /// <summary>A sparse 3D tile grid decoded from and encoded to
-/// <see cref="TileDataAsset3D"/> bytes.</summary>
+/// <see cref="TileData3DAsset"/> bytes.</summary>
 /// <remarks>
 /// The grid a <see cref="Tilemap3D"/> edits, with the same rules: tiles live
 /// inside <see cref="CellBounds"/>, every cell outside reads as empty, and
@@ -43,7 +43,7 @@ public sealed class TileData3D : IDisposable
         _handle = handle;
     }
 
-    /// <summary>Decodes <see cref="TileDataAsset3D"/> bytes.</summary>
+    /// <summary>Decodes <see cref="TileData3DAsset"/> bytes.</summary>
     /// <exception cref="InvalidDataException">The bytes are not a TileData3D payload.</exception>
     public static unsafe TileData3D Decode(ReadOnlySpan<byte> bytes)
     {
@@ -57,7 +57,7 @@ public sealed class TileData3D : IDisposable
         return new TileData3D(handle);
     }
 
-    /// <summary>Encodes the grid as <see cref="TileDataAsset3D"/> bytes.</summary>
+    /// <summary>Encodes the grid as <see cref="TileData3DAsset"/> bytes.</summary>
     public unsafe byte[] Encode()
     {
         ThrowIfDisposed();
