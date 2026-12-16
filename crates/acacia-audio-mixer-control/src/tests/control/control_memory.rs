@@ -4,27 +4,27 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::{BusConfig, SendConfig, VcaConfig};
+use acacia_audio_mixer::config::{AudioBusConfig, AudioSendConfig, AudioVcaConfig};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn config() -> AudioMixerSettings {
     AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Singing".into(),
                 vca: Some("Performers".into()),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Room".into(),
                 ..Default::default()
             },
         ],
-        vcas: vec![VcaConfig {
+        vcas: vec![AudioVcaConfig {
             name: "Performers".into(),
             volume_db: -6.0,
         }],
-        sends: vec![SendConfig {
+        sends: vec![AudioSendConfig {
             source: "Singing".into(),
             target: "Room".into(),
             level: 0.5,

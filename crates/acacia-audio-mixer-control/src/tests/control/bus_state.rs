@@ -3,12 +3,12 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
 
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>, BusId) {
     let config = AudioMixerSettings {
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Music".into(),
             ..Default::default()
         }],

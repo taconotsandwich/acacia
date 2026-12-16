@@ -3,13 +3,13 @@
 
 use acacia_app::App;
 use acacia_audio::{AudioMixer, AudioMixerSettings, AudioPlugin, AudioState};
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_loader::AssetLoaderPlugin;
 
 /// An engine with the file's buses. What a bus does to the sound stays out, as
 /// no row reads it and it can name what the stage has not loaded.
 pub(super) fn stage(config: &AudioMixerSettings) -> App {
-    let buses = config.buses.iter().cloned().map(|bus| BusConfig {
+    let buses = config.buses.iter().cloned().map(|bus| AudioBusConfig {
         vca: None,
         effects: Vec::new(),
         sidechain: None,

@@ -8,7 +8,7 @@ use acacia_audio_mixer::mixer::topology::BusRoute;
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::{config::AudioMixerSettings, config::BusConfig};
+use acacia_audio_mixer::{config::AudioBusConfig, config::AudioMixerSettings};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn config() -> AudioMixerSettings {
@@ -18,7 +18,7 @@ fn config() -> AudioMixerSettings {
         virtual_voices: 2,
         buses: ["A", "B"]
             .into_iter()
-            .map(|name| BusConfig {
+            .map(|name| AudioBusConfig {
                 name: name.into(),
                 ..Default::default()
             })

@@ -1,11 +1,11 @@
 use super::*;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::SidechainConfig;
 
 fn render(chunk: usize, attack_ms: f32, release_ms: f32) -> [f32; 192] {
     let config = config(vec![
-        BusConfig {
+        AudioBusConfig {
             sidechain: Some(SidechainConfig {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
@@ -68,7 +68,7 @@ fn sidechain_attack_and_release_are_independent_of_callback_size() {
 #[test]
 fn sidechain_uses_the_key_after_fader_and_combines_channel_power() {
     let config = config(vec![
-        BusConfig {
+        AudioBusConfig {
             sidechain: Some(SidechainConfig {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
@@ -78,7 +78,7 @@ fn sidechain_uses_the_key_after_fader_and_combines_channel_power() {
             }),
             ..bus("Music")
         },
-        BusConfig {
+        AudioBusConfig {
             volume_db: -6.0206,
             ..bus("Key")
         },

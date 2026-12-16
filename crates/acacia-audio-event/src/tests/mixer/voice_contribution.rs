@@ -11,8 +11,8 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, config::BusConfig, schema::hdr::HdrConfig,
-    schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioBusConfig, config::AudioMixerSettings,
+    schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -400,7 +400,7 @@ fn a_paused_voice_reads_zero_until_it_resumes() {
 #[test]
 fn a_voice_on_a_paused_bus_reads_zero() {
     let mut mix = Mix::configured(AudioMixerSettings {
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Sfx".into(),
             ..Default::default()
         }],
@@ -432,15 +432,15 @@ fn a_voice_on_a_paused_bus_reads_zero() {
 fn the_bus_path_climbs_from_the_voice_bus_to_master() {
     let mut mix = Mix::configured(AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Music".into(),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Music/Stems".into(),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Duck".into(),
                 parent: Some("Music".into()),
                 ..Default::default()

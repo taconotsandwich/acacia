@@ -5,7 +5,8 @@
 use acacia_audio::{AudioMixerSettings, SendTap};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer::{
-    config::BusConfig, config::RetiredBusConfig, config::SendConfig, config::SidechainConfig, config::VcaConfig,
+    config::AudioBusConfig, config::AudioRetiredBusConfig, config::AudioSendConfig, config::AudioVcaConfig,
+    config::SidechainConfig,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use serde::Deserialize;
@@ -25,8 +26,8 @@ pub struct SendChoice {
 }
 
 impl SendChoice {
-    fn config(&self) -> SendConfig {
-        SendConfig {
+    fn config(&self) -> AudioSendConfig {
+        AudioSendConfig {
             source: self.source.clone(),
             target: self.target.clone(),
             level: self.level,
@@ -108,7 +109,7 @@ pub fn plan_remove_send(text: &str, index: usize) -> Result<Vec<FieldEdit>, Mixe
     }])
 }
 
-fn send_at(config: &AudioMixerSettings, index: usize) -> Result<&SendConfig, MixerPlanError> {
+fn send_at(config: &AudioMixerSettings, index: usize) -> Result<&AudioSendConfig, MixerPlanError> {
     config.sends.get(index).ok_or(MixerPlanError::MissingSend { index })
 }
 
@@ -158,7 +159,7 @@ pub fn plan_clear_sidechain(text: &str, bus: &str) -> Result<Vec<FieldEdit>, Mix
 pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let index = config.vcas.len();
-    config.vcas.push(VcaConfig {
+    config.vcas.push(AudioVcaConfig {
         name: name.to_string(),
         volume_db,
     });
@@ -251,16 +252,16 @@ pub fn removal_consequences(
 #[derive(Clone, Debug, Deserialize, Default)]
 pub struct Routing {
     #[serde(default = "default_buses")]
-    pub buses: Vec<BusConfig>,
+    pub buses: Vec<AudioBusConfig>,
     #[serde(default)]
-    pub sends: Vec<SendConfig>,
+    pub sends: Vec<AudioSendConfig>,
     #[serde(default)]
-    pub vcas: Vec<VcaConfig>,
+    pub vcas: Vec<AudioVcaConfig>,
     #[serde(default)]
-    pub retired_buses: Vec<RetiredBusConfig>,
+    pub retired_buses: Vec<AudioRetiredBusConfig>,
 }
 
-fn default_buses() -> Vec<BusConfig> {
+fn default_buses() -> Vec<AudioBusConfig> {
     AudioMixerSettings::default().buses
 }
 

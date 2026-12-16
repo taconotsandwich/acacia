@@ -12,9 +12,9 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::BusConfig;
-use acacia_audio_mixer::config::VcaConfig;
+use acacia_audio_mixer::config::AudioVcaConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::graph::BusGraph;
@@ -32,12 +32,12 @@ fn config() -> AudioMixerSettings {
         physical_voices: 4,
         virtual_voices: 4,
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Room".into(),
                 id: Some(9),
                 ..Default::default()
@@ -87,7 +87,7 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     let mut replacement = config;
     replacement.buses[0].parent = Some("Room".into());
     replacement.buses[0].vca = Some("Music".into());
-    replacement.vcas.push(VcaConfig {
+    replacement.vcas.push(AudioVcaConfig {
         name: "Music".into(),
         volume_db: -2.5,
     });
@@ -234,7 +234,7 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
     let mut config = config();
     config.buses[0].volume_db = -80.0;
     for index in 0..8 {
-        config.buses.push(BusConfig {
+        config.buses.push(AudioBusConfig {
             name: format!("Return{index}"),
             id: Some(100 + index),
             ..Default::default()

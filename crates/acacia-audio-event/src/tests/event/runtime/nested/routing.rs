@@ -7,8 +7,8 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
@@ -19,21 +19,21 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 fn harness() -> Harness {
     let config = AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Parent".into(),
                 id: Some(1),
                 volume_db: -6.020_6,
                 effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Child".into(),
                 id: Some(2),
                 volume_db: -12.041_2,
                 effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Return".into(),
                 id: Some(3),
                 ..Default::default()

@@ -75,7 +75,8 @@ pub mod table;
 #[cfg(not(feature = "test-support"))]
 mod table;
 pub use mixer::{
-    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SidechainConfig, VcaConfig,
+    AudioBusConfig, AudioMasterConfig, AudioRetiredBusConfig, AudioSendConfig, AudioVcaConfig, ConcurrencyGroupConfig,
+    SidechainConfig,
 };
 use table::AudioConfigTable;
 
@@ -101,16 +102,16 @@ pub struct AudioMixerSettings {
     pub speed_of_sound: f32,
     #[serde(default)]
     pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
-    pub buses: Vec<BusConfig>,
+    pub buses: Vec<AudioBusConfig>,
     /// Ids of removed buses, which a bus without an explicit id skips.
     #[serde(default)]
-    pub retired_buses: Vec<RetiredBusConfig>,
+    pub retired_buses: Vec<AudioRetiredBusConfig>,
     #[serde(default)]
-    pub master: MasterConfig,
+    pub master: AudioMasterConfig,
     #[serde(default)]
-    pub sends: Vec<SendConfig>,
+    pub sends: Vec<AudioSendConfig>,
     #[serde(default)]
-    pub vcas: Vec<VcaConfig>,
+    pub vcas: Vec<AudioVcaConfig>,
     /// The game parameters that drive bus state, and the bus levels that feed
     /// parameters. Loaded into the event system, not the graph.
     #[serde(default)]
@@ -164,7 +165,7 @@ impl Default for AudioMixerSettings {
             speed_of_sound: 343.0,
             spatializer: Default::default(),
             retired_buses: Vec::new(),
-            master: MasterConfig::default(),
+            master: AudioMasterConfig::default(),
             sends: Vec::new(),
             vcas: Vec::new(),
             bus_bindings: Default::default(),
@@ -178,25 +179,25 @@ impl Default for AudioMixerSettings {
             audio_objects: Vec::new(),
             haptic_buses: Vec::new(),
             buses: vec![
-                BusConfig {
+                AudioBusConfig {
                     name: "Music".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "SFX".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Voice".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "UI".into(),
                     volume_db: 0.0,
-                    ..BusConfig::default()
+                    ..AudioBusConfig::default()
                 },
             ],
         }

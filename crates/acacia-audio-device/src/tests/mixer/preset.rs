@@ -36,7 +36,7 @@ impl Harness {
             mix_layout: Some(SpeakerLayout::mono()),
             buses: ["dry", "wet", "other"]
                 .into_iter()
-                .map(|name| acacia_audio_mixer::config::BusConfig {
+                .map(|name| acacia_audio_mixer::config::AudioBusConfig {
                     name: name.into(),
                     ..Default::default()
                 })

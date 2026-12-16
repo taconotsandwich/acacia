@@ -1,4 +1,4 @@
-use crate::config::{AudioMixerSettings, BusConfig, SendConfig};
+use crate::config::{AudioBusConfig, AudioMixerSettings, AudioSendConfig};
 use crate::mixer::MixerEngine;
 use crate::mixer::topology::{MAX_CONFIG_SENDS, MAX_DYNAMIC_SENDS};
 use crate::{AudioCommand, config::BusSend};
@@ -14,7 +14,7 @@ fn crowded() -> AudioMixerSettings {
     let pairs = (0..21_u32).flat_map(|source| (0..source).map(move |target| (source, target)));
     AudioMixerSettings {
         buses: (0..21)
-            .map(|index| BusConfig {
+            .map(|index| AudioBusConfig {
                 name: format!("B{index}"),
                 id: Some(100 + index),
                 ..Default::default()
@@ -22,7 +22,7 @@ fn crowded() -> AudioMixerSettings {
             .collect(),
         sends: pairs
             .take(193)
-            .map(|(source, target)| SendConfig {
+            .map(|(source, target)| AudioSendConfig {
                 source: format!("B{source}"),
                 target: format!("B{target}"),
                 level: 0.5,

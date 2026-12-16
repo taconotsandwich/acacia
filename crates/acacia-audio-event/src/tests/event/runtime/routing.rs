@@ -4,8 +4,8 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::BusId;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::routing::VoiceSend;
@@ -13,13 +13,13 @@ use acacia_audio_voice::voice::routing::VoiceSend;
 fn harness(capacity: usize) -> Harness {
     let config = AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 volume_db: -80.0,
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Return".into(),
                 id: Some(9),
                 ..Default::default()
@@ -127,13 +127,13 @@ fn queue_pressure_retries_every_event_voice_route_without_losing_accepted_edits(
 #[test]
 fn replacing_full_send_sets_removes_stale_routes_before_admitting_new_ones() {
     let mut config = AudioMixerSettings::default();
-    config.buses.push(BusConfig {
+    config.buses.push(AudioBusConfig {
         name: "Dry".into(),
         id: Some(41),
         volume_db: -80.0,
         ..Default::default()
     });
-    config.buses.extend((100..109).map(|bus| BusConfig {
+    config.buses.extend((100..109).map(|bus| AudioBusConfig {
         name: bus.to_string(),
         id: Some(bus),
         ..Default::default()

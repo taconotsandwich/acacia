@@ -6,20 +6,20 @@ use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget, FadeShape, SendTap};
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 
-fn bus(name: &str, effects: Vec<AudioEffectConfig>) -> BusConfig {
-    BusConfig {
+fn bus(name: &str, effects: Vec<AudioEffectConfig>) -> AudioBusConfig {
+    AudioBusConfig {
         name: name.into(),
         effects,
         ..Default::default()
     }
 }
 
-fn controls(buses: Vec<BusConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
+fn controls(buses: Vec<AudioBusConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
         buses,
         ..Default::default()

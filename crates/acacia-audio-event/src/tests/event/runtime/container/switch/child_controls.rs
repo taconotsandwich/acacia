@@ -4,7 +4,7 @@ use super::*;
 fn child_options_reach_each_selected_child() {
     let mut h = Harness::with_config(
         AudioMixerSettings {
-            buses: vec![BusConfig {
+            buses: vec![AudioBusConfig {
                 name: "Footsteps".into(),
                 id: Some(1),
                 ..Default::default()

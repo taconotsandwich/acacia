@@ -6,7 +6,7 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
@@ -30,18 +30,18 @@ impl Harness {
             sample_rate: 1_000,
             buffer_size: 4,
             buses: vec![
-                BusConfig {
+                AudioBusConfig {
                     name: "Silent".into(),
                     id: Some(10),
                     ..Default::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Dry".into(),
                     id: Some(11),
                     parent: Some("Silent".into()),
                     ..Default::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Return".into(),
                     id: Some(29),
                     ..Default::default()

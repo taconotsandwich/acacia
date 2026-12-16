@@ -14,7 +14,7 @@ use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioMixerSettings, config::BusConfig,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings,
     mixer::compensation::LatencyCompensationState, mixer::compensation::LatencyCompensationStatus,
     state::options::AudioPlayOptions,
 };
@@ -105,12 +105,12 @@ impl Harness {
             buffer_size: 4,
             physical_voices: 4,
             buses: vec![
-                BusConfig {
+                AudioBusConfig {
                     name: "Dry".into(),
                     id: Some(11),
                     ..Default::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Wet".into(),
                     id: Some(29),
                     effects: vec![limiter(3.0)],

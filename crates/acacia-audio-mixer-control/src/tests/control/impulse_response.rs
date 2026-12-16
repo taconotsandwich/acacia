@@ -3,8 +3,8 @@ use crate::fixture::MixerFixture;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioMasterConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::MasterConfig;
 use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 use acacia_audio_source_graph::MixerHost;
 use acacia_core::AssetId;
@@ -18,7 +18,7 @@ fn convolution() -> AudioEffectConfig {
 }
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
-        master: MasterConfig {
+        master: AudioMasterConfig {
             effects: vec![convolution()],
             ..Default::default()
         },
@@ -89,7 +89,7 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
 #[test]
 fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
     let config = AudioMixerSettings {
-        master: MasterConfig {
+        master: AudioMasterConfig {
             effects: vec![
                 convolution(),
                 AudioEffectConfig::ConvolutionReverb {

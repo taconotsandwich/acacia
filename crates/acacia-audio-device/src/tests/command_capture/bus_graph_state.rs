@@ -9,7 +9,7 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
-use acacia_audio_mixer::config::{AudioMixerSettings, BusConfig, BusSend, SidechainDuck};
+use acacia_audio_mixer::config::{AudioBusConfig, AudioMixerSettings, BusSend, SidechainDuck};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{
     graph::BusGraph,
@@ -26,19 +26,19 @@ use acacia_audio_voice::voice::modulation::ModulatorState;
 fn graph() -> Box<BusGraph> {
     let config = AudioMixerSettings {
         buffer_size: 64,
-        vcas: vec![acacia_audio_mixer::config::VcaConfig {
+        vcas: vec![acacia_audio_mixer::config::AudioVcaConfig {
             name: "Music".into(),
             volume_db: -3.0,
         }],
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 vca: Some("Music".into()),
                 effects: vec![AudioEffectConfig::Gain { gain_db: -2.0 }],
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Room".into(),
                 id: Some(9),
                 effects: vec![AudioEffectConfig::Delay {
@@ -48,7 +48,7 @@ fn graph() -> Box<BusGraph> {
                 }],
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Key".into(),
                 id: Some(23),
                 ..Default::default()

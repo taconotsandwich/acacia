@@ -3,8 +3,8 @@ use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{
-    config::AudioMixerSettings, config::BusConfig, config::SendConfig, config::SidechainConfig, config::VcaConfig,
-    config::db_to_linear,
+    config::AudioBusConfig, config::AudioMixerSettings, config::AudioSendConfig, config::AudioVcaConfig,
+    config::SidechainConfig, config::db_to_linear,
 };
 use acacia_binary::{Table, Value};
 
@@ -97,10 +97,10 @@ fn serde_round_trip() {
         stream_prebuffer_percent: 51,
         max_stream_voices: 8,
         speed_of_sound: 340.0,
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Master".into(),
             volume_db: -3.0,
-            ..BusConfig::default()
+            ..AudioBusConfig::default()
         }],
         ..AudioMixerSettings::default()
     };
@@ -173,10 +173,10 @@ volume_db = -2.5
 
     assert_eq!(
         config.buses,
-        vec![BusConfig {
+        vec![AudioBusConfig {
             name: "Ambience".to_string(),
             volume_db: -2.5,
-            ..BusConfig::default()
+            ..AudioBusConfig::default()
         }]
     );
 
@@ -197,11 +197,11 @@ fn settings_round_trip_routing_effects_and_sidechains() {
         key_bus: "Voice".into(),
         ..Default::default()
     });
-    config.vcas.push(VcaConfig {
+    config.vcas.push(AudioVcaConfig {
         name: "Game".into(),
         volume_db: -6.0,
     });
-    config.sends.push(SendConfig {
+    config.sends.push(AudioSendConfig {
         source: "SFX".into(),
         target: "Music".into(),
         level: 0.2,

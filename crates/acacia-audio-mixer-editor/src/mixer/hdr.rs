@@ -8,7 +8,7 @@ use acacia_audio::{
     AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin,
     AudioState, Fade, HdrConfig, HdrReleaseMode, SpeakerLayout,
 };
-use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_loader::AssetLoaderPlugin;
 
@@ -153,7 +153,7 @@ impl ViewMix {
             mix_layout: Some(SpeakerLayout::mono()),
             sample_rate: RATE,
             buffer_size: BLOCK as u32,
-            buses: vec![BusConfig {
+            buses: vec![AudioBusConfig {
                 name: VIEW_BUS.to_string(),
                 ..Default::default()
             }],

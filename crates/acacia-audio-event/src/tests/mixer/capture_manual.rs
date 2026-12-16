@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioClip, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_mixer::{config::AudioMixerSettings, config::BusConfig};
+use acacia_audio_mixer::{config::AudioBusConfig, config::AudioMixerSettings};
 use acacia_audio_pcm::AudioCaptureFormat;
 use acacia_loader::AssetLoaderPlugin;
 use std::path::{Path, PathBuf};
@@ -57,7 +57,7 @@ fn config() -> AudioMixerSettings {
     AudioMixerSettings {
         sample_rate: RATE,
         buffer_size: BLOCK as u32,
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Voice".into(),
             ..Default::default()
         }],

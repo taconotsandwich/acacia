@@ -101,7 +101,7 @@ fn effect_positions_follow_moves_and_forget_removed_effects() {
 #[test]
 fn resetting_costs_opens_a_new_window_for_every_bus_and_effect() {
     let config = AudioMixerSettings {
-        buses: vec![acacia_audio_mixer::config::BusConfig {
+        buses: vec![acacia_audio_mixer::config::AudioBusConfig {
             name: "Voice".into(),
             effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
             ..Default::default()

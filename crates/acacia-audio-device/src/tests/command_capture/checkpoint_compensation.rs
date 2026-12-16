@@ -8,8 +8,8 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
@@ -23,12 +23,12 @@ fn config() -> AudioMixerSettings {
         physical_voices: 4,
         virtual_voices: 4,
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Room".into(),
                 id: Some(9),
                 effects: vec![AudioEffectConfig::Limiter {

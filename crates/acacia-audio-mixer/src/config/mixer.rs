@@ -32,7 +32,7 @@ impl SecondaryOutputRow {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct MasterConfig {
+pub struct AudioMasterConfig {
     pub volume_db: f32,
     pub effects: Vec<AudioEffectConfig>,
     /// The bus's HDR window, in force from the first sample.
@@ -42,7 +42,7 @@ pub struct MasterConfig {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct BusConfig {
+pub struct AudioBusConfig {
     pub name: String,
     pub id: Option<u32>,
     pub parent: Option<String>,
@@ -59,7 +59,7 @@ pub struct BusConfig {
 /// bus cannot come to name another one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct RetiredBusConfig {
+pub struct AudioRetiredBusConfig {
     pub id: u32,
     pub name: Option<String>,
     /// The bus that took over the role of the removed one.
@@ -68,13 +68,13 @@ pub struct RetiredBusConfig {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct VcaConfig {
+pub struct AudioVcaConfig {
     pub name: String,
     pub volume_db: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SendConfig {
+pub struct AudioSendConfig {
     pub source: String,
     pub target: String,
     pub level: f32,

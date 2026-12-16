@@ -19,8 +19,8 @@ use acacia_audio_event_model::schema::{
 };
 use acacia_audio_event_model::{AudioEvent, Instrument};
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioMasterConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::MasterConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
@@ -344,7 +344,7 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
     assert_eq!(snapshot.effect_params, vec![("Master".to_string(), 0, 0, 0.25)]);
 
     let config = AudioMixerSettings {
-        master: MasterConfig {
+        master: AudioMasterConfig {
             effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
             ..Default::default()
         },

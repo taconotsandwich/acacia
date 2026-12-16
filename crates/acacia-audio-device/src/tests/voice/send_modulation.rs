@@ -4,7 +4,7 @@ use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
@@ -39,18 +39,18 @@ impl Harness {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1000,
             buses: vec![
-                BusConfig {
+                AudioBusConfig {
                     name: "Dry".into(),
                     id: Some(41),
                     volume_db: -80.0,
                     ..Default::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Return".into(),
                     id: Some(9),
                     ..Default::default()
                 },
-                BusConfig {
+                AudioBusConfig {
                     name: "Other".into(),
                     id: Some(31),
                     ..Default::default()

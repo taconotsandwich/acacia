@@ -2,7 +2,7 @@ use crate::mixer::state::MixerEngineInternal;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
-use crate::config::{AudioMixerSettings, BusConfig};
+use crate::config::{AudioBusConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
@@ -59,7 +59,7 @@ fn config() -> AudioMixerSettings {
     AudioMixerSettings {
         sample_rate: 1000,
         buffer_size: 4,
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "A".into(),
             ..Default::default()
         }],

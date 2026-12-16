@@ -16,9 +16,9 @@ pub struct PreparedConfig {
 impl PreparedConfig {
     pub fn new(config: &AudioMixerSettings, memory: &AudioMemory) -> Result<Self, AudioError> {
         let mut bytes = MetadataBytes(0);
-        bytes.count::<crate::BusConfig>(config.buses.len())?;
-        bytes.count::<crate::config::VcaConfig>(config.vcas.len())?;
-        bytes.count::<crate::config::SendConfig>(config.sends.len())?;
+        bytes.count::<crate::AudioBusConfig>(config.buses.len())?;
+        bytes.count::<crate::config::AudioVcaConfig>(config.vcas.len())?;
+        bytes.count::<crate::config::AudioSendConfig>(config.sends.len())?;
         bytes.effects(&config.master.effects)?;
         for bus in &config.buses {
             bytes.count::<u8>(bus.name.len())?;

@@ -207,7 +207,7 @@ fn pcm_stream_goes_by_bus_id_not_by_how_many_buses_stand() {
     let config = AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 32,
-        buses: vec![acacia_audio_mixer::config::BusConfig {
+        buses: vec![acacia_audio_mixer::config::AudioBusConfig {
             name: "Far".into(),
             id: Some(41),
             ..Default::default()

@@ -6,8 +6,8 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::config::BusConfig;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
 use acacia_audio_spatial::spatial::ListenerState;
@@ -174,7 +174,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 feedback: 0.37,
                 mix: 0.4,
             });
-            config.buses.push(BusConfig {
+            config.buses.push(AudioBusConfig {
                 name: "Room".into(),
                 id: Some(9),
                 effects: vec![AudioEffectConfig::Delay {

@@ -1,6 +1,6 @@
 use super::{
-    AudioMixerSettings, BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, VcaConfig,
-    deserialize_device_id, deserialize_finite_float,
+    AudioBusConfig, AudioMasterConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioVcaConfig,
+    ConcurrencyGroupConfig, deserialize_device_id, deserialize_finite_float,
 };
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
@@ -24,11 +24,11 @@ pub(super) struct AudioConfigTable {
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
     spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
-    buses: Vec<BusConfig>,
-    retired_buses: Vec<RetiredBusConfig>,
-    master: MasterConfig,
-    sends: Vec<SendConfig>,
-    vcas: Vec<VcaConfig>,
+    buses: Vec<AudioBusConfig>,
+    retired_buses: Vec<AudioRetiredBusConfig>,
+    master: AudioMasterConfig,
+    sends: Vec<AudioSendConfig>,
+    vcas: Vec<AudioVcaConfig>,
     #[serde(skip_serializing_if = "no_bindings")]
     bus_bindings: crate::AudioBusBindings,
     #[serde(skip_serializing_if = "Vec::is_empty")]

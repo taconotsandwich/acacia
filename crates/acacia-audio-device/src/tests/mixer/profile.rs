@@ -3,8 +3,8 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::config::BusConfig;
-use acacia_audio_mixer::config::SendConfig;
+use acacia_audio_mixer::config::AudioBusConfig;
+use acacia_audio_mixer::config::AudioSendConfig;
 use acacia_audio_mixer::config::SidechainConfig;
 use acacia_audio_mixer::mixer::BusCpuCost;
 #[cfg(test)]
@@ -35,7 +35,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
         bus("A"),
         bus("Return"),
         bus("Key"),
-        BusConfig {
+        AudioBusConfig {
             sidechain: Some(SidechainConfig {
                 key_bus: "Key".into(),
                 ..Default::default()
@@ -43,7 +43,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
             ..bus("Music")
         },
     ]);
-    config.sends.push(SendConfig {
+    config.sends.push(AudioSendConfig {
         source: "A".into(),
         target: "Return".into(),
         level: 1.0,
@@ -100,7 +100,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
 fn sparse_bus_ids_and_the_last_bus_use_layout_indices_for_costs() {
     let config = config(
         (0..63)
-            .map(|index| BusConfig {
+            .map(|index| AudioBusConfig {
                 id: Some(1000 + index),
                 ..bus(&format!("Bus{index}"))
             })

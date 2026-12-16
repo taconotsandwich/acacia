@@ -44,7 +44,7 @@ pub enum DocumentError {
     NoPanelForDataType {
         data_type: String,
     },
-    BusConfig(AudioBusGenError),
+    AudioBusConfig(AudioBusGenError),
     SettingsTable(SettingsDecodeError),
     Settings(SettingsError),
 }
@@ -99,7 +99,7 @@ impl From<std::string::FromUtf8Error> for DocumentError {
 
 impl From<AudioBusGenError> for DocumentError {
     fn from(error: AudioBusGenError) -> Self {
-        Self::BusConfig(error)
+        Self::AudioBusConfig(error)
     }
 }
 
@@ -149,7 +149,7 @@ impl fmt::Display for DocumentError {
             Self::NoPanelForDataType { data_type } => {
                 write!(f, "No audio panel shows data type '{data_type}'")
             }
-            Self::BusConfig(error) => write!(f, "{error}"),
+            Self::AudioBusConfig(error) => write!(f, "{error}"),
             Self::Settings(error) => write!(f, "{error}"),
         }
     }
@@ -168,7 +168,7 @@ impl std::error::Error for DocumentError {
             Self::ParseTomlDocument(error) => Some(error),
             Self::InvalidUtf8(error) => Some(error),
             Self::Io { source, .. } => Some(source),
-            Self::BusConfig(error) => Some(error),
+            Self::AudioBusConfig(error) => Some(error),
             Self::SettingsTable(error) => Some(error),
             Self::Settings(error) => Some(error),
             _ => None,

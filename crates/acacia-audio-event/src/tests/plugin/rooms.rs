@@ -20,7 +20,7 @@ use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{Instrument, StealingMode};
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{spatial::ListenerState, spatial::listeners::AudioListener};
@@ -428,18 +428,18 @@ fn route_commands_are_sent_only_when_a_route_changes() {
 fn reverb_app() -> App {
     app_with_config(AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 volume_db: -80.0,
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Verb".into(),
                 id: Some(9),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "HallVerb".into(),
                 id: Some(10),
                 ..Default::default()

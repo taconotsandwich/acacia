@@ -3,7 +3,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::config::{AudioMixerSettings, BusConfig, MasterConfig};
+use acacia_audio_mixer::config::{AudioBusConfig, AudioMasterConfig, AudioMixerSettings};
 use acacia_audio_mixer::mixer::{
     reclaim::reclaim_channel,
     state::{MixerEngine, MixerEngineInternal},
@@ -28,7 +28,7 @@ fn config() -> AudioMixerSettings {
         virtual_voices: PLAYS as u32,
         buffer_size: FRAMES as u32,
         sample_rate: RATE,
-        master: MasterConfig {
+        master: AudioMasterConfig {
             volume_db: 0.0,
             effects: vec![
                 AudioEffectConfig::LowPass {
@@ -54,7 +54,7 @@ fn config() -> AudioMixerSettings {
             ],
             ..Default::default()
         },
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Acceptance".into(),
             id: Some(1),
             effects: vec![
@@ -73,7 +73,7 @@ fn config() -> AudioMixerSettings {
                 },
                 AudioEffectConfig::Gain { gain_db: -1.0 },
             ],
-            ..BusConfig::default()
+            ..AudioBusConfig::default()
         }],
         ..AudioMixerSettings::default()
     }

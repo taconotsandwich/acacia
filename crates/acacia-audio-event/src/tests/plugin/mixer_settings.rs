@@ -9,15 +9,15 @@ use acacia_audio_core::{AudioClip, AudioMemory, ConcurrencyOptions, SpeakerLayou
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::{
+    config::AudioBusConfig, config::AudioMasterConfig, config::ConcurrencyGroupConfig, config::HapticBusRow,
+    config::SecondaryOutputRow,
+};
+use acacia_audio_mixer::{
     config::AudioMixerSettings, event::automation::Automation, event::automation::AutomationTarget,
     event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
     schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, schema::output::AudioObjectConfig,
     state::options::AudioPlayOptions,
-};
-use acacia_audio_mixer::{
-    config::BusConfig, config::ConcurrencyGroupConfig, config::HapticBusRow, config::MasterConfig,
-    config::SecondaryOutputRow,
 };
 
 #[path = "mixer_settings/boot_rows.rs"]
@@ -41,11 +41,11 @@ fn mixer(music: Option<HdrConfig>, master: Option<HdrConfig>) -> AudioMixerSetti
         mix_layout: Some(SpeakerLayout::mono()),
         sample_rate: 48_000,
         buffer_size: BLOCK as u32,
-        master: MasterConfig {
+        master: AudioMasterConfig {
             hdr: master,
             ..Default::default()
         },
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Music".to_string(),
             hdr: music,
             ..Default::default()
@@ -234,7 +234,7 @@ fn a_window_on_a_bus_the_mix_lacks_leaves_the_rest_applied() {
     let mut next = mixer(Some(WINDOW), None);
     next.buses.insert(
         0,
-        BusConfig {
+        AudioBusConfig {
             name: "Added".to_string(),
             hdr: Some(WINDOW),
             ..Default::default()

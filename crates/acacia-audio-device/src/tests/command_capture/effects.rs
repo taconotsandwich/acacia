@@ -28,7 +28,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
         virtual_voices: 4,
         buses: ["dry", "wet"]
             .into_iter()
-            .map(|name| acacia_audio_mixer::config::BusConfig {
+            .map(|name| acacia_audio_mixer::config::AudioBusConfig {
                 name: name.into(),
                 ..Default::default()
             })

@@ -5,7 +5,7 @@ use crate::fixture::MixerFixture;
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_analysis::{SpectrumOptions, SpectrumWindow};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_mixer::config::{AudioMixerSettings, BusConfig};
+use acacia_audio_mixer::config::{AudioBusConfig, AudioMixerSettings};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_source_graph::MixerHost;
@@ -18,7 +18,7 @@ fn config() -> AudioMixerSettings {
     AudioMixerSettings {
         sample_rate: RATE,
         buffer_size: 512,
-        buses: vec![BusConfig {
+        buses: vec![AudioBusConfig {
             name: "Voice".into(),
             ..Default::default()
         }],

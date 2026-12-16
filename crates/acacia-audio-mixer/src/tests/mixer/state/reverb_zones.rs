@@ -1,4 +1,4 @@
-use crate::config::{AudioMixerSettings, BusConfig};
+use crate::config::{AudioBusConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_core::{BusId, SpeakerLayout, VoiceId};
@@ -19,13 +19,13 @@ fn a_room_send_fades_in_on_the_dsp_clock() {
         physical_voices: 2,
         virtual_voices: 4,
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(41),
                 volume_db: -80.0,
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Room".into(),
                 id: Some(9),
                 ..Default::default()

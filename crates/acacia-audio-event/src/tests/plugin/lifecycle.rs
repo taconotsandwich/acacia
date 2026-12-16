@@ -103,7 +103,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         sample_rate: 22_050,
         physical_voices: 3,
         speed_of_sound: 111.0,
-        master: acacia_audio_mixer::config::MasterConfig {
+        master: acacia_audio_mixer::config::AudioMasterConfig {
             volume_db: -6.0,
             ..Default::default()
         },
@@ -113,7 +113,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         sample_rate: 48_000,
         physical_voices: 9,
         speed_of_sound: 222.0,
-        master: acacia_audio_mixer::config::MasterConfig {
+        master: acacia_audio_mixer::config::AudioMasterConfig {
             volume_db: -12.0,
             ..Default::default()
         },
@@ -161,7 +161,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
     let mutable_config = AudioMixerSettings {
         physical_voices: 9,
         speed_of_sound: 222.0,
-        master: acacia_audio_mixer::config::MasterConfig {
+        master: acacia_audio_mixer::config::AudioMasterConfig {
             volume_db: -12.0,
             ..Default::default()
         },

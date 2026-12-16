@@ -34,12 +34,12 @@ fn empty_point() -> FfiAudioAutomationPoint {
 fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
     let config = AudioMixerSettings {
         buses: vec![
-            BusConfig {
+            AudioBusConfig {
                 name: "Dry".into(),
                 id: Some(11),
                 ..Default::default()
             },
-            BusConfig {
+            AudioBusConfig {
                 name: "Wet".into(),
                 id: Some(29),
                 ..Default::default()
