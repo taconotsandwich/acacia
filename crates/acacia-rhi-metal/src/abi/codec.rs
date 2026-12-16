@@ -47,25 +47,30 @@ pub fn encode_metal_backend_abi(abi: &MetalBackendAbi) -> Result<Vec<u8>, MetalA
 
 pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAbiError> {
     let mut reader = Reader::new(bytes);
-    if reader.array::<4>("magic")? != *MAGIC {
-        return Err(MetalAbiError::new("Metal ABI magic is not MTLA"));
+    let magic = reader.array::<4>("magic")?;
+    if magic != *MAGIC {
+        return Err(MetalAbiError::InvalidMagic {
+            actual: magic,
+            expected: *MAGIC,
+        });
     }
     let version = reader.u32("version")?;
     if version != VERSION {
-        return Err(MetalAbiError::new(format!(
-            "Metal shader ABI: unsupported version {version}; expected {VERSION}"
-        )));
+        return Err(MetalAbiError::UnsupportedVersion {
+            actual: version,
+            expected: VERSION,
+        });
     }
     let platform = match reader.u8("target platform")? {
         1 => MetalTargetPlatform::MacOs,
         value => {
-            return Err(MetalAbiError::new(format!("unknown Metal target platform {value}")));
+            return Err(MetalAbiError::UnknownTargetPlatform { value });
         }
     };
     let environment = match reader.u8("target environment")? {
         1 => MetalTargetEnvironment::Native,
         value => {
-            return Err(MetalAbiError::new(format!("unknown Metal target environment {value}")));
+            return Err(MetalAbiError::UnknownTargetEnvironment { value });
         }
     };
     reader.zero_u16("header reserved field")?;
@@ -82,7 +87,9 @@ pub fn decode_metal_backend_abi(bytes: &[u8]) -> Result<MetalBackendAbi, MetalAb
         entry_points.push(decode_entry(&mut reader)?);
     }
     if !reader.is_empty() {
-        return Err(MetalAbiError::new("trailing bytes after Metal ABI"));
+        return Err(MetalAbiError::TrailingBytes {
+            remaining: reader.remaining_len(),
+        });
     }
     let abi = MetalBackendAbi {
         target: MetalTarget {
@@ -157,11 +164,11 @@ fn encode_entry(writer: &mut Writer, entry: &ShaderAbiEntry<MetalEntryPointExten
 fn decode_entry(reader: &mut Reader<'_>) -> Result<ShaderAbiEntry<MetalEntryPointExtension>, MetalAbiError> {
     let namespace = reader.u64("entry namespace")?;
     let local = reader.u64("entry local ID")?;
-    let id = ShaderEntryPointId::new(namespace, local)
-        .ok_or_else(|| MetalAbiError::new("Metal ABI entry point ID is zero"))?;
+    let id = ShaderEntryPointId::new(namespace, local).ok_or(MetalAbiError::ZeroEntryPointId { namespace, local })?;
     let stage = decode_stage(reader.u8("shader stage")?)?;
-    if reader.u8("entry flags")? != 0 {
-        return Err(MetalAbiError::new("unknown Metal ABI entry flags"));
+    let flags = reader.u8("entry flags")?;
+    if flags != 0 {
+        return Err(MetalAbiError::UnknownEntryFlags { flags });
     }
     reader.zero_u16("entry reserved field")?;
     let raw_workgroup_size = [
@@ -270,26 +277,27 @@ fn decode_baked_constant(reader: &mut Reader<'_>) -> Result<PipelineConstant, Me
         4 if bits <= u32::from(u16::MAX) => PipelineConstantValue::F16(bits as u16),
         5 => PipelineConstantValue::F32(f32::from_bits(bits)),
         1 | 4 => {
-            return Err(MetalAbiError::new("Metal ABI baked constant has a noncanonical value"));
+            return Err(MetalAbiError::NonCanonicalBakedConstant { id, tag, bits });
         }
         _ => {
-            return Err(MetalAbiError::new(format!("unknown Metal baked constant type {tag}")));
+            return Err(MetalAbiError::UnknownBakedConstantType { id, tag });
         }
     };
     Ok(PipelineConstant { id, value })
 }
 
 fn validate(abi: &MetalBackendAbi) -> Result<(), MetalAbiError> {
-    abi.shader
-        .validate_common()
-        .map_err(|error| MetalAbiError::new(error.to_string()))?;
+    abi.shader.validate_common().map_err(MetalAbiError::InvalidShaderAbi)?;
     let mut logical_entries = BTreeSet::new();
     for entry in &abi.shader.entry_points {
         let extension = &entry.extension;
         validate_name(&extension.logical_entry_point, "logical entry point")?;
         validate_encoded_name_length(&entry.emitted_symbol, "emitted function name")?;
         if !logical_entries.insert((stage_tag(entry.stage), extension.logical_entry_point.as_str())) {
-            return Err(MetalAbiError::new("Metal ABI contains a duplicate logical entry point"));
+            return Err(MetalAbiError::DuplicateLogicalEntryPoint {
+                stage: entry.stage,
+                name: extension.logical_entry_point.clone(),
+            });
         }
         validate_entry(entry)?;
     }
@@ -301,7 +309,10 @@ fn validate_entry(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<()
     match entry.stage {
         ShaderStage::Compute => {
             if extension.workgroup_size.is_none_or(|size| size.contains(&0)) {
-                return Err(MetalAbiError::new("Metal compute entry has no valid workgroup size"));
+                return Err(MetalAbiError::ComputeWorkgroupSizeMissingOrZero {
+                    entry: entry.id,
+                    workgroup_size: extension.workgroup_size,
+                });
             }
         }
         ShaderStage::Vertex | ShaderStage::Fragment => {
@@ -309,80 +320,136 @@ fn validate_entry(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<()
                 || extension.workgroup_memory_size != 0
                 || !extension.threadgroup_memory_lengths.is_empty()
             {
-                return Err(MetalAbiError::new(
-                    "Metal render entry contains compute workgroup metadata",
-                ));
+                return Err(MetalAbiError::RenderEntryHasWorkgroupMetadata {
+                    entry: entry.id,
+                    stage: entry.stage,
+                    workgroup_size: extension.workgroup_size,
+                    workgroup_memory_size: extension.workgroup_memory_size,
+                    threadgroup_memory_count: extension.threadgroup_memory_lengths.len(),
+                });
             }
         }
     }
-    if extension.threadgroup_memory_lengths.contains(&0)
-        || extension.threadgroup_memory_lengths.len() > 31
-        || extension
-            .threadgroup_memory_lengths
-            .iter()
-            .try_fold(0u32, |total, length| total.checked_add(*length))
-            .is_none_or(|dynamic| dynamic > extension.workgroup_memory_size)
+    if let Some(index) = extension
+        .threadgroup_memory_lengths
+        .iter()
+        .position(|length| *length == 0)
     {
-        return Err(MetalAbiError::new("Metal threadgroup memory metadata is invalid"));
+        return Err(MetalAbiError::ZeroThreadgroupMemoryLength { entry: entry.id, index });
+    }
+    if extension.threadgroup_memory_lengths.len() > 31 {
+        return Err(MetalAbiError::ThreadgroupMemoryCountExceedsLimit {
+            entry: entry.id,
+            count: extension.threadgroup_memory_lengths.len(),
+            max: 31,
+        });
     }
     if extension
-        .immediate_data_size
-        .is_some_and(|size| size == 0 || !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT))
-        || extension.immediate_data_size.is_some() != extension.immediates_buffer_slot.is_some()
+        .threadgroup_memory_lengths
+        .iter()
+        .try_fold(0u32, |total, length| total.checked_add(*length))
+        .is_none_or(|dynamic| dynamic > extension.workgroup_memory_size)
     {
-        return Err(MetalAbiError::new(
-            "Metal immediate-data size and slot are inconsistent",
-        ));
+        return Err(MetalAbiError::ThreadgroupMemoryExceedsWorkgroupMemory {
+            entry: entry.id,
+            workgroup_memory_size: extension.workgroup_memory_size,
+        });
+    }
+    if let Some(size) = extension.immediate_data_size
+        && (size == 0 || !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT))
+    {
+        return Err(MetalAbiError::InvalidImmediateDataSize {
+            entry: entry.id,
+            size,
+            alignment: acacia_rhi::IMMEDIATE_DATA_ALIGNMENT,
+        });
+    }
+    if extension.immediate_data_size.is_some() != extension.immediates_buffer_slot.is_some() {
+        return Err(MetalAbiError::ImmediateDataSlotMismatch {
+            entry: entry.id,
+            size: extension.immediate_data_size,
+            slot: extension.immediates_buffer_slot,
+        });
     }
     if extension.sized_bindings.is_empty() == extension.sizes_buffer_slot.is_some() {
-        return Err(MetalAbiError::new(
-            "Metal sized bindings and sizes buffer slot are inconsistent",
-        ));
+        return Err(MetalAbiError::SizedBindingsSlotMismatch {
+            entry: entry.id,
+            sized_binding_count: extension.sized_bindings.len(),
+            slot: extension.sizes_buffer_slot,
+        });
     }
-    if !strictly_sorted_by(&extension.bindings, |mapping| (mapping.group, mapping.binding)) {
-        return Err(MetalAbiError::new(
-            "Metal binding maps are not in canonical logical order",
-        ));
+    for pair in extension.bindings.windows(2) {
+        let previous = (pair[0].group, pair[0].binding);
+        let current = (pair[1].group, pair[1].binding);
+        if previous >= current {
+            return Err(MetalAbiError::BindingMapsNotCanonicalOrder {
+                entry: entry.id,
+                previous,
+                current,
+            });
+        }
     }
-    let sized_binding_keys: BTreeSet<_> = extension
-        .sized_bindings
-        .iter()
-        .map(|binding| (binding.group, binding.binding))
-        .collect();
-    if sized_binding_keys.len() != extension.sized_bindings.len() {
-        return Err(MetalAbiError::new(
-            "Metal sized bindings contain duplicate logical bindings",
-        ));
+    let mut sized_binding_keys = BTreeSet::new();
+    for binding in &extension.sized_bindings {
+        if !sized_binding_keys.insert((binding.group, binding.binding)) {
+            return Err(MetalAbiError::DuplicateSizedBinding {
+                entry: entry.id,
+                group: binding.group,
+                binding: binding.binding,
+            });
+        }
     }
-    if !strictly_sorted_by(&extension.buffer_binding_requirements, |requirement| {
-        (requirement.group, requirement.binding)
-    }) || extension
-        .buffer_binding_requirements
-        .iter()
-        .any(|requirement| requirement.minimum_size == 0)
-    {
-        return Err(MetalAbiError::new(
-            "Metal buffer binding requirements are not canonical",
-        ));
+    for pair in extension.buffer_binding_requirements.windows(2) {
+        let previous = (pair[0].group, pair[0].binding);
+        let current = (pair[1].group, pair[1].binding);
+        if previous >= current {
+            return Err(MetalAbiError::BufferBindingRequirementsNotCanonicalOrder {
+                entry: entry.id,
+                previous,
+                current,
+            });
+        }
     }
-    if !extension.function_constant_ids.windows(2).all(|pair| pair[0] < pair[1]) {
-        return Err(MetalAbiError::new(
-            "Metal function constants are not in canonical ID order",
-        ));
+    for requirement in &extension.buffer_binding_requirements {
+        if requirement.minimum_size == 0 {
+            return Err(MetalAbiError::ZeroBufferBindingRequirementSize {
+                entry: entry.id,
+                group: requirement.group,
+                binding: requirement.binding,
+            });
+        }
     }
-    if !strictly_sorted_by(&extension.baked_constants, |constant| constant.id)
-        || extension
-            .baked_constants
-            .iter()
-            .any(|constant| extension.function_constant_ids.binary_search(&constant.id).is_ok())
-        || extension
-            .baked_constants
-            .iter()
-            .any(|constant| !constant_is_finite(constant.value))
-    {
-        return Err(MetalAbiError::new(
-            "Metal baked constants are noncanonical, overlap live constants, or are non-finite",
-        ));
+    for pair in extension.function_constant_ids.windows(2) {
+        if pair[0] >= pair[1] {
+            return Err(MetalAbiError::FunctionConstantsNotCanonicalOrder {
+                entry: entry.id,
+                previous: pair[0],
+                current: pair[1],
+            });
+        }
+    }
+    for pair in extension.baked_constants.windows(2) {
+        if pair[0].id >= pair[1].id {
+            return Err(MetalAbiError::BakedConstantsNotCanonicalOrder {
+                entry: entry.id,
+                previous: pair[0].id,
+                current: pair[1].id,
+            });
+        }
+    }
+    for constant in &extension.baked_constants {
+        if extension.function_constant_ids.binary_search(&constant.id).is_ok() {
+            return Err(MetalAbiError::BakedConstantOverlapsFunctionConstant {
+                entry: entry.id,
+                id: constant.id,
+            });
+        }
+        if !constant_is_finite(constant.value) {
+            return Err(MetalAbiError::NonFiniteBakedConstant {
+                entry: entry.id,
+                id: constant.id,
+            });
+        }
     }
     validate_binding_maps(entry)
 }
@@ -397,15 +464,37 @@ fn constant_is_finite(value: PipelineConstantValue) -> bool {
 
 fn validate_binding_maps(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Result<(), MetalAbiError> {
     let extension = &entry.extension;
-    if extension.sizes_buffer_slot == Some(NO_SLOT)
-        || extension.immediates_buffer_slot == Some(NO_SLOT)
-        || extension.bindings.iter().any(|mapping| {
-            mapping.buffer == Some(NO_SLOT) || mapping.texture == Some(NO_SLOT) || mapping.sampler == Some(NO_SLOT)
-        })
-    {
-        return Err(MetalAbiError::new(
-            "Metal ABI uses the reserved no-slot sentinel as a native slot",
-        ));
+    if extension.sizes_buffer_slot == Some(NO_SLOT) {
+        return Err(MetalAbiError::ReservedSlotSentinelUsed {
+            entry: entry.id,
+            field: "sizes buffer slot",
+        });
+    }
+    if extension.immediates_buffer_slot == Some(NO_SLOT) {
+        return Err(MetalAbiError::ReservedSlotSentinelUsed {
+            entry: entry.id,
+            field: "immediates buffer slot",
+        });
+    }
+    for mapping in &extension.bindings {
+        if mapping.buffer == Some(NO_SLOT) {
+            return Err(MetalAbiError::ReservedSlotSentinelUsed {
+                entry: entry.id,
+                field: "binding buffer slot",
+            });
+        }
+        if mapping.texture == Some(NO_SLOT) {
+            return Err(MetalAbiError::ReservedSlotSentinelUsed {
+                entry: entry.id,
+                field: "binding texture slot",
+            });
+        }
+        if mapping.sampler == Some(NO_SLOT) {
+            return Err(MetalAbiError::ReservedSlotSentinelUsed {
+                entry: entry.id,
+                field: "binding sampler slot",
+            });
+        }
     }
     let mut buffers = BTreeSet::new();
     buffers.extend(extension.sizes_buffer_slot);
@@ -416,14 +505,40 @@ fn validate_binding_maps(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Re
         let class_count = usize::from(mapping.buffer.is_some())
             + usize::from(mapping.texture.is_some())
             + usize::from(mapping.sampler.is_some());
-        if class_count != 1
-            || mapping.buffer.is_some_and(|slot| !buffers.insert(slot))
-            || mapping.texture.is_some_and(|slot| !textures.insert(slot))
-            || mapping.sampler.is_some_and(|slot| !samplers.insert(slot))
+        if class_count != 1 {
+            return Err(MetalAbiError::InvalidBindingSlotClassCount {
+                entry: entry.id,
+                group: mapping.group,
+                binding: mapping.binding,
+                class_count,
+            });
+        }
+        if let Some(slot) = mapping.buffer
+            && !buffers.insert(slot)
         {
-            return Err(MetalAbiError::new(
-                "Metal binding map has an invalid or colliding native slot",
-            ));
+            return Err(MetalAbiError::DuplicateNativeSlot {
+                entry: entry.id,
+                kind: "buffer",
+                slot,
+            });
+        }
+        if let Some(slot) = mapping.texture
+            && !textures.insert(slot)
+        {
+            return Err(MetalAbiError::DuplicateNativeSlot {
+                entry: entry.id,
+                kind: "texture",
+                slot,
+            });
+        }
+        if let Some(slot) = mapping.sampler
+            && !samplers.insert(slot)
+        {
+            return Err(MetalAbiError::DuplicateNativeSlot {
+                entry: entry.id,
+                kind: "sampler",
+                slot,
+            });
         }
     }
     // A sized member the entry point does not bind belongs to another entry
@@ -434,9 +549,11 @@ fn validate_binding_maps(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Re
             .iter()
             .any(|mapping| mapping.group == sized.group && mapping.binding == sized.binding && mapping.buffer.is_none())
         {
-            return Err(MetalAbiError::new(
-                "Metal sized binding references a non-buffer binding",
-            ));
+            return Err(MetalAbiError::SizedBindingReferencesNonBuffer {
+                entry: entry.id,
+                group: sized.group,
+                binding: sized.binding,
+            });
         }
     }
     let mapped_buffers: BTreeSet<_> = extension
@@ -445,41 +562,34 @@ fn validate_binding_maps(entry: &ShaderAbiEntry<MetalEntryPointExtension>) -> Re
         .filter(|mapping| mapping.buffer.is_some())
         .map(|mapping| (mapping.group, mapping.binding))
         .collect();
-    let required_buffers: BTreeSet<_> = extension
-        .buffer_binding_requirements
-        .iter()
-        .map(|requirement| (requirement.group, requirement.binding))
-        .collect();
-    if !required_buffers.is_subset(&mapped_buffers) {
-        return Err(MetalAbiError::new(
-            "Metal buffer binding requirement references an unmapped buffer",
-        ));
+    for requirement in &extension.buffer_binding_requirements {
+        if !mapped_buffers.contains(&(requirement.group, requirement.binding)) {
+            return Err(MetalAbiError::UnmappedBufferBindingRequirement {
+                entry: entry.id,
+                group: requirement.group,
+                binding: requirement.binding,
+            });
+        }
     }
     Ok(())
 }
 
-fn validate_name(value: &str, field: &str) -> Result<(), MetalAbiError> {
-    if value.is_empty() || value.contains('\0') || value.len() > u16::MAX as usize {
-        Err(MetalAbiError::new(format!(
-            "Metal ABI {field} is empty, contains NUL, or is too long"
-        )))
-    } else {
-        Ok(())
+fn validate_name(value: &str, field: &'static str) -> Result<(), MetalAbiError> {
+    if value.is_empty() {
+        return Err(MetalAbiError::EmptyName { field });
     }
+    if value.contains('\0') {
+        return Err(MetalAbiError::NameContainsNul { field });
+    }
+    u16::try_from(value.len()).map_err(|source| MetalAbiError::FieldExceedsU16 { field, source })?;
+    Ok(())
 }
 
 /// Emptiness and NUL bytes are already rejected by [`ShaderAbi::validate_common`]; the length
 /// bound is Metal's own, because this codec writes strings with a u16 length prefix.
-fn validate_encoded_name_length(value: &str, field: &str) -> Result<(), MetalAbiError> {
-    if value.len() > u16::MAX as usize {
-        Err(MetalAbiError::new(format!("Metal ABI {field} is too long to encode")))
-    } else {
-        Ok(())
-    }
-}
-
-fn strictly_sorted_by<T, K: Ord>(values: &[T], key: impl Fn(&T) -> K) -> bool {
-    values.windows(2).all(|pair| key(&pair[0]) < key(&pair[1]))
+fn validate_encoded_name_length(value: &str, field: &'static str) -> Result<(), MetalAbiError> {
+    u16::try_from(value.len()).map_err(|source| MetalAbiError::FieldExceedsU16 { field, source })?;
+    Ok(())
 }
 
 const fn stage_tag(stage: ShaderStage) -> u8 {
@@ -495,7 +605,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, MetalAbiError> {
         1 => Ok(ShaderStage::Vertex),
         2 => Ok(ShaderStage::Fragment),
         3 => Ok(ShaderStage::Compute),
-        _ => Err(MetalAbiError::new(format!("unknown Metal shader stage {value}"))),
+        _ => Err(MetalAbiError::UnknownShaderStage { value }),
     }
 }
 

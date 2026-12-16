@@ -60,8 +60,11 @@ fn decoder_rejects_unsupported_version() {
     let unsupported = VERSION + 1;
     encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
-        decode_metal_backend_abi(&encoded).unwrap_err().to_string(),
-        format!("Metal shader ABI: unsupported version {unsupported}; expected {VERSION}")
+        decode_metal_backend_abi(&encoded).unwrap_err(),
+        MetalAbiError::UnsupportedVersion {
+            actual: unsupported,
+            expected: VERSION,
+        }
     );
 }
 
@@ -118,6 +121,7 @@ fn codec_accepts_a_mapped_buffer_with_no_size_requirement_of_its_own() {
 #[test]
 fn encoder_rejects_a_buffer_binding_requirement_for_an_unmapped_buffer() {
     let mut abi = fixture();
+    let entry = abi.shader.entry_points[0].id;
     abi.shader.entry_points[0]
         .extension
         .buffer_binding_requirements
@@ -128,8 +132,12 @@ fn encoder_rejects_a_buffer_binding_requirement_for_an_unmapped_buffer() {
         });
 
     assert_eq!(
-        encode_metal_backend_abi(&abi).unwrap_err().to_string(),
-        "Metal buffer binding requirement references an unmapped buffer"
+        encode_metal_backend_abi(&abi).unwrap_err(),
+        MetalAbiError::UnmappedBufferBindingRequirement {
+            entry,
+            group: 0,
+            binding: 1,
+        }
     );
 }
 
@@ -137,12 +145,16 @@ fn encoder_rejects_a_buffer_binding_requirement_for_an_unmapped_buffer() {
 fn decoder_rejects_trailing_bytes() {
     let mut encoded = encode_metal_backend_abi(&fixture()).unwrap();
     encoded.push(0);
-    assert!(decode_metal_backend_abi(&encoded).is_err());
+    assert_eq!(
+        decode_metal_backend_abi(&encoded).unwrap_err(),
+        MetalAbiError::TrailingBytes { remaining: 1 }
+    );
 }
 
 #[test]
 fn encoder_rejects_noncanonical_maps_and_baked_constants() {
     let mut abi = fixture();
+    let entry = abi.shader.entry_points[0].id;
     abi.shader.entry_points[0].extension.bindings.push(MetalBindingMap {
         group: 0,
         binding: 0,
@@ -150,15 +162,28 @@ fn encoder_rejects_noncanonical_maps_and_baked_constants() {
         texture: Some(0),
         sampler: None,
     });
-    assert!(encode_metal_backend_abi(&abi).is_err());
+    assert_eq!(
+        encode_metal_backend_abi(&abi).unwrap_err(),
+        MetalAbiError::BindingMapsNotCanonicalOrder {
+            entry,
+            previous: (0, 0),
+            current: (0, 0),
+        }
+    );
 
     let mut abi = fixture();
     abi.shader.entry_points[0].extension.function_constant_ids.push(11);
-    assert!(encode_metal_backend_abi(&abi).is_err());
+    assert_eq!(
+        encode_metal_backend_abi(&abi).unwrap_err(),
+        MetalAbiError::BakedConstantOverlapsFunctionConstant { entry, id: 11 }
+    );
 
     let mut abi = fixture();
     abi.shader.entry_points[0].extension.baked_constants[0].value = PipelineConstantValue::F32(f32::NAN);
-    assert!(encode_metal_backend_abi(&abi).is_err());
+    assert_eq!(
+        encode_metal_backend_abi(&abi).unwrap_err(),
+        MetalAbiError::NonFiniteBakedConstant { entry, id: 11 }
+    );
 }
 
 #[test]
@@ -176,6 +201,7 @@ fn codec_round_trips_a_sized_member_the_entry_point_does_not_bind() {
 #[test]
 fn encoder_rejects_a_sized_member_mapped_to_a_texture() {
     let mut abi = fixture();
+    let entry = abi.shader.entry_points[0].id;
     let extension = &mut abi.shader.entry_points[0].extension;
     extension.bindings.push(MetalBindingMap {
         group: 0,
@@ -189,7 +215,30 @@ fn encoder_rejects_a_sized_member_mapped_to_a_texture() {
         .push(MetalSizedBinding { group: 0, binding: 1 });
 
     assert_eq!(
-        encode_metal_backend_abi(&abi).unwrap_err().to_string(),
-        "Metal sized binding references a non-buffer binding"
+        encode_metal_backend_abi(&abi).unwrap_err(),
+        MetalAbiError::SizedBindingReferencesNonBuffer {
+            entry,
+            group: 0,
+            binding: 1,
+        }
+    );
+}
+
+#[test]
+fn encoder_preserves_common_shader_abi_error_as_source() {
+    use std::error::Error;
+
+    let mut abi = fixture();
+    abi.shader.interface_digest = [0; 32];
+    let error = encode_metal_backend_abi(&abi).unwrap_err();
+    assert_eq!(
+        error,
+        MetalAbiError::InvalidShaderAbi(acacia_rhi::ShaderAbiValidationError::ZeroInterfaceDigest)
+    );
+    assert!(
+        error
+            .source()
+            .and_then(|source| source.downcast_ref::<acacia_rhi::ShaderAbiValidationError>())
+            .is_some()
     );
 }

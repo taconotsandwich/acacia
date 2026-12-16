@@ -1,31 +1,12 @@
 mod codec;
-
-use std::{error::Error, fmt};
+mod error;
 
 use acacia_rhi::{PipelineConstant, ShaderAbi};
 
 pub use codec::decode_metal_backend_abi;
 #[cfg(any(feature = "authoring", test))]
 pub use codec::encode_metal_backend_abi;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MetalAbiError {
-    reason: String,
-}
-
-impl MetalAbiError {
-    pub(crate) fn new(reason: impl Into<String>) -> Self {
-        Self { reason: reason.into() }
-    }
-}
-
-impl fmt::Display for MetalAbiError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.reason)
-    }
-}
-
-impl Error for MetalAbiError {}
+pub use error::MetalAbiError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]

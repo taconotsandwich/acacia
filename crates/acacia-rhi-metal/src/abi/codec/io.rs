@@ -32,15 +32,14 @@ impl Writer {
         self.bytes(&value.to_le_bytes());
     }
 
-    pub(super) fn count(&mut self, value: usize, field: &str) -> Result<(), MetalAbiError> {
-        let value = u32::try_from(value).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds u32")))?;
+    pub(super) fn count(&mut self, value: usize, field: &'static str) -> Result<(), MetalAbiError> {
+        let value = u32::try_from(value).map_err(|source| MetalAbiError::FieldExceedsU32 { field, source })?;
         self.u32(value);
         Ok(())
     }
 
-    pub(super) fn string(&mut self, value: &str, field: &str) -> Result<(), MetalAbiError> {
-        let length =
-            u16::try_from(value.len()).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds u16")))?;
+    pub(super) fn string(&mut self, value: &str, field: &'static str) -> Result<(), MetalAbiError> {
+        let length = u16::try_from(value.len()).map_err(|source| MetalAbiError::FieldExceedsU16 { field, source })?;
         self.u16(length);
         self.bytes(value.as_bytes());
         Ok(())
@@ -60,66 +59,76 @@ impl<'a> Reader<'a> {
         self.remaining.is_empty()
     }
 
-    fn take(&mut self, count: usize, field: &str) -> Result<&'a [u8], MetalAbiError> {
+    pub(super) const fn remaining_len(&self) -> usize {
+        self.remaining.len()
+    }
+
+    fn take(&mut self, count: usize, field: &'static str) -> Result<&'a [u8], MetalAbiError> {
         if count > self.remaining.len() {
-            return Err(MetalAbiError::new(format!("truncated Metal ABI {field}")));
+            return Err(MetalAbiError::TruncatedField {
+                field,
+                needed: count,
+                remaining: self.remaining.len(),
+            });
         }
         let (value, rest) = self.remaining.split_at(count);
         self.remaining = rest;
         Ok(value)
     }
 
-    pub(super) fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], MetalAbiError> {
-        self.take(N, field)?
-            .try_into()
-            .map_err(|_| MetalAbiError::new(format!("invalid Metal ABI {field}")))
+    pub(super) fn array<const N: usize>(&mut self, field: &'static str) -> Result<[u8; N], MetalAbiError> {
+        Ok(self.take(N, field)?.try_into().expect("take returns exactly N bytes"))
     }
 
-    pub(super) fn u8(&mut self, field: &str) -> Result<u8, MetalAbiError> {
+    pub(super) fn u8(&mut self, field: &'static str) -> Result<u8, MetalAbiError> {
         Ok(self.take(1, field)?[0])
     }
 
-    pub(super) fn u16(&mut self, field: &str) -> Result<u16, MetalAbiError> {
+    pub(super) fn u16(&mut self, field: &'static str) -> Result<u16, MetalAbiError> {
         Ok(u16::from_le_bytes(self.array(field)?))
     }
 
-    pub(super) fn u32(&mut self, field: &str) -> Result<u32, MetalAbiError> {
+    pub(super) fn u32(&mut self, field: &'static str) -> Result<u32, MetalAbiError> {
         Ok(u32::from_le_bytes(self.array(field)?))
     }
 
-    pub(super) fn u64(&mut self, field: &str) -> Result<u64, MetalAbiError> {
+    pub(super) fn u64(&mut self, field: &'static str) -> Result<u64, MetalAbiError> {
         Ok(u64::from_le_bytes(self.array(field)?))
     }
 
-    pub(super) fn count(&mut self, field: &str) -> Result<usize, MetalAbiError> {
-        usize::try_from(self.u32(field)?).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} exceeds usize")))
+    pub(super) fn count(&mut self, field: &'static str) -> Result<usize, MetalAbiError> {
+        usize::try_from(self.u32(field)?).map_err(|source| MetalAbiError::FieldExceedsUsize { field, source })
     }
 
-    pub(super) fn zero_u16(&mut self, field: &str) -> Result<(), MetalAbiError> {
+    pub(super) fn zero_u16(&mut self, field: &'static str) -> Result<(), MetalAbiError> {
         if self.u16(field)? == 0 {
             Ok(())
         } else {
-            Err(MetalAbiError::new(format!("nonzero Metal ABI {field}")))
+            Err(MetalAbiError::NonZeroReservedField { field })
         }
     }
 
-    pub(super) fn zero(&mut self, count: usize, field: &str) -> Result<(), MetalAbiError> {
+    pub(super) fn zero(&mut self, count: usize, field: &'static str) -> Result<(), MetalAbiError> {
         if self.take(count, field)?.iter().all(|byte| *byte == 0) {
             Ok(())
         } else {
-            Err(MetalAbiError::new(format!("nonzero Metal ABI {field}")))
+            Err(MetalAbiError::NonZeroReservedField { field })
         }
     }
 
-    pub(super) fn string(&mut self, field: &str) -> Result<String, MetalAbiError> {
+    pub(super) fn string(&mut self, field: &'static str) -> Result<String, MetalAbiError> {
         let length = usize::from(self.u16(field)?);
         let value = self.take(length, field)?;
-        String::from_utf8(value.to_vec()).map_err(|_| MetalAbiError::new(format!("Metal ABI {field} is not UTF-8")))
+        String::from_utf8(value.to_vec()).map_err(|source| MetalAbiError::InvalidUtf8 { field, source })
     }
 
     pub(super) fn bounded_capacity(&self, count: usize, minimum_bytes: usize) -> Result<usize, MetalAbiError> {
         if count > self.remaining.len() / minimum_bytes {
-            Err(MetalAbiError::new("Metal ABI collection count exceeds remaining bytes"))
+            Err(MetalAbiError::CollectionCountExceedsRemainingBytes {
+                count,
+                minimum_entry_bytes: minimum_bytes,
+                remaining: self.remaining.len(),
+            })
         } else {
             Ok(count)
         }
