@@ -15,6 +15,8 @@ use super::script_seed::{SeedRow, parse_seed_diagnostics};
 use super::type_alias::{expand_type_aliases_with_provider, parse_alias_target};
 use super::vague_error_variant;
 
+mod public_api_parser;
+
 #[test]
 fn c_abi_accepts_valid_domain_operation_symbols() {
     let symbols = vec![
