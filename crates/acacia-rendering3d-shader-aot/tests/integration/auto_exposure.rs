@@ -17,7 +17,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_post::exposure::{luminance_bin, luminance_grid};
 use acacia_post::{
-    ExposureMeterFeature, LuminanceHistogram, adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
+    AcaciaExposureMeterFeature, LuminanceHistogram, adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
     view_luminance,
 };
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
@@ -223,7 +223,7 @@ impl MeterApp {
         install_exposure_meter(&mut app.world);
         let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(SceneFeature));
-        pipeline.add_feature(Box::new(ExposureMeterFeature));
+        pipeline.add_feature(Box::new(AcaciaExposureMeterFeature));
         app.add_resource(pipeline);
         app.add_resource(FrameOutputs::default());
         app.add_exclusive_system(Phase::Render, render_frame_outputs);

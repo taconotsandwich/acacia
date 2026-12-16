@@ -78,9 +78,9 @@ impl ShadowMap2D {
 /// The shadow-map generation feature. Adds a compute pass that writes
 /// [`SHADOW_MAP_2D_NAME`] from [`ShadowPreparedFrame`] data.
 #[derive(Default)]
-pub struct ShadowRenderFeature2D;
+pub struct AcaciaShadowRenderFeature2D;
 
-impl AcaciaRenderFeature for ShadowRenderFeature2D {
+impl AcaciaRenderFeature for AcaciaShadowRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d::shadow"
     }

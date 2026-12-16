@@ -86,7 +86,7 @@ Package: `acacia-rendering`. Zone: tooling.
    selection. The last is the active node, which framing, the light
    handles and the transform gizmo follow, unless an extension places it
    on a point of its own (`gizmo_anchor`), in Move, locked axes fixed.
-10. Each editor frame hands `acacia-render`'s `SelectionOutlineFeature`
+10. Each editor frame hands `acacia-render`'s `AcaciaSelectionOutlineFeature`
     the mesh triangles and sprite quads to ring
     (`ViewportRenderer::selection_outline`): the active node in the
     accent, the rest of the selection in the accent at 0.6, and the node

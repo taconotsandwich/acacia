@@ -180,7 +180,7 @@ fn light2d_active_absent_without_plugin() {
 
 /// `LightBuffer2D` requires real GPU access to initialise, so we verify the
 /// feature registration path instead: when `AcaciaRenderPipeline` is present the
-/// plugin must register `LightRenderFeature2D` under id `"acacia::light2d"`.
+/// plugin must register `AcaciaLightRenderFeature2D` under id `"acacia::light2d"`.
 #[test]
 fn light2d_render_feature_registers_when_pipeline_present() {
     let mut app = App::new();
@@ -203,7 +203,7 @@ fn light2d_render_feature_registers_when_pipeline_present() {
 fn light2d_render_feature_requires_sprite_color_and_normal() {
     use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 
-    let feature = acacia_light2d::LightRenderFeature2D::default();
+    let feature = acacia_light2d::AcaciaLightRenderFeature2D::default();
     let requires = feature.requires();
     assert!(
         requires.contains(&PipelineSlot::Color("sprite_color".into())),

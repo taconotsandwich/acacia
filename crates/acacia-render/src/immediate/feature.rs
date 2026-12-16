@@ -104,9 +104,9 @@ pub(super) fn overlay_batch_for_camera(world: &World, space: RenderViewSpace) ->
 }
 
 /// Draws depth-tested and occluded-silhouette primitives into `hdr` without view jitter.
-pub struct ImmediateDepthFeature;
+pub struct AcaciaImmediateDepthFeature;
 
-impl AcaciaRenderFeature for ImmediateDepthFeature {
+impl AcaciaRenderFeature for AcaciaImmediateDepthFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -194,9 +194,9 @@ impl AcaciaRenderFeature for ImmediateDepthFeature {
 }
 
 /// Draws overlay primitives in both 2D and 3D views directly onto [`FRAME_TARGET_GRAPH_OUTPUT`].
-pub struct ImmediateOverlayFeature;
+pub struct AcaciaImmediateOverlayFeature;
 
-impl AcaciaRenderFeature for ImmediateOverlayFeature {
+impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
     fn in_capture(&self) -> bool {
         false
     }

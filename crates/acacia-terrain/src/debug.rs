@@ -16,7 +16,7 @@ use acacia_ecs::Resource;
 /// Resource controlling the optional debug LOD-color overlay.
 ///
 /// Absent or `lod_overlay == false` means the
-/// `TerrainDebugLodFeature` short-circuits in its `build` step, so
+/// `AcaciaTerrainDebugLodFeature` short-circuits in its `build` step, so
 /// a release build never executes the debug pipeline by accident.
 /// The default-constructed value has the overlay off.
 #[derive(Debug, Default, Clone, Copy)]

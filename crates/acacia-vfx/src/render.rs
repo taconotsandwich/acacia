@@ -9,7 +9,7 @@
 //!   authored `texture` image and caches its group-1 bind group.
 //! * A per-frame view uniform ([`VfxViewBuffer`]) holding the active camera's
 //!   view-projection plus its world-space `right`/`up` basis.
-//! * [`VfxBillboardFeature`] — a [`AcaciaRenderFeature`] that adds the
+//! * [`AcaciaVfxBillboardFeature`] — a [`AcaciaRenderFeature`] that adds the
 //!   `vfx_billboard` pass (writing the configured color target and reading depth)
 //!   and replays every drawn emitter pool from `GpuParticleState` via one
 //!   indirect draw each.

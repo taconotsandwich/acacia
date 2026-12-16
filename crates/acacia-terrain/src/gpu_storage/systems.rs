@@ -3,7 +3,7 @@ use super::*;
 use acacia_render::AcaciaRenderPipeline;
 use acacia_render::feature::AcaciaRenderFeature;
 
-use crate::render::TerrainGBufferFeature;
+use crate::render::AcaciaTerrainGBufferFeature;
 
 /// ECS system that walks every [`Terrain3D`] entity and ensures it
 /// has a [`TerrainGpuStorage`] with allocated textures matching
@@ -89,7 +89,7 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
 /// Warn, as a terrain loads, when the frame draws without the terrain
 /// G-buffer pass: no rendering path but the deferred one draws terrain yet.
 fn warn_if_terrain_is_not_drawn(world: &World) {
-    let id = TerrainGBufferFeature.id();
+    let id = AcaciaTerrainGBufferFeature.id();
     let drawn = world.get_resource::<AcaciaRenderPipeline>().is_none_or(|pipeline| {
         pipeline
             .feature_info()

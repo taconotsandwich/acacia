@@ -31,7 +31,7 @@ use acacia_loader::AssetServer;
 use acacia_render::AcaciaRenderPipeline;
 
 use crate::budget::VfxBudget;
-use crate::render::feature::{VfxBillboardFeature, register_vfx_render_systems};
+use crate::render::feature::{AcaciaVfxBillboardFeature, register_vfx_render_systems};
 use crate::render::targets::VfxBillboardTarget;
 use crate::simulate::systems::vfx_budget_begin_frame;
 
@@ -153,7 +153,7 @@ impl Plugin for VfxRenderPlugin {
         // lazy-init builds a pipeline whose color format matches the pass.
         // The same feature draws GPU emitters (and runs their depth
         // collisions), so one pass orders every emitter.
-        let billboard = VfxBillboardFeature::new();
+        let billboard = AcaciaVfxBillboardFeature::new();
         let billboard_target = billboard.target().to_string();
         app.add_resource(VfxBillboardTarget::new(billboard_target));
         if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
@@ -174,7 +174,7 @@ impl Plugin for VfxRenderPlugin {
 
 fn insert_camera2d_vfx(pipeline: &mut AcaciaRenderPipeline) {
     use acacia_render::AcaciaRenderFeature;
-    let feature = VfxBillboardFeature::new();
+    let feature = AcaciaVfxBillboardFeature::new();
     if !pipeline.has_feature(feature.id()) {
         pipeline.add_feature(Box::new(feature));
     }

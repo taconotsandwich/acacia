@@ -36,9 +36,9 @@ pub use node_descriptors::{
     register_ambient_light_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
     register_shadow_caster_descriptor,
 };
-pub use render_feature::LightRenderFeature2D;
+pub use render_feature::AcaciaLightRenderFeature2D;
 pub use shadow::ShadowPreparedFrame;
-pub use shadow_pass::{SHADOW_MAP_2D_NAME, ShadowMap2D, ShadowRenderFeature2D};
+pub use shadow_pass::{SHADOW_MAP_2D_NAME, ShadowMap2D, AcaciaShadowRenderFeature2D};
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
@@ -114,7 +114,7 @@ pub fn add_light_2d_render_features(pipeline: &mut AcaciaRenderPipeline) {
     let output_target = light2d_output_target(pipeline);
     acacia_render::config::insert_feature_in_canonical_order(
         pipeline,
-        Box::new(LightRenderFeature2D::with_target(output_target)),
+        Box::new(AcaciaLightRenderFeature2D::with_target(output_target)),
     );
 }
 

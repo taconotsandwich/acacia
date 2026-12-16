@@ -17,7 +17,7 @@ use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
 
 use super::feature::{depth_batches_for_camera, overlay_batch_for_camera, world_view_projection};
-use super::{ImmediateDepthFeature, ImmediateOverlayFeature};
+use super::{AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature};
 
 fn world_view(space: RenderViewSpace) -> CurrentRenderView {
     CurrentRenderView::new(None, space, Mat4::IDENTITY, Quat::IDENTITY, None)
@@ -66,7 +66,7 @@ fn features_register_on_opposite_sides_of_presentation() {
         builder.write_color("sss_hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.publish_scene_color("sss_hdr");
     });
-    ImmediateDepthFeature.build(&mut graph, &world);
+    AcaciaImmediateDepthFeature.build(&mut graph, &world);
     graph.add_pass("tonemap", |builder| {
         builder.read_scene_color();
         builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
@@ -76,7 +76,7 @@ fn features_register_on_opposite_sides_of_presentation() {
         builder.read("ldr");
         builder.write_to("swapchain");
     });
-    ImmediateOverlayFeature.build(&mut graph, &world);
+    AcaciaImmediateOverlayFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("immediate graph should compile");
@@ -113,7 +113,7 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
     });
     let pass_count = graph.pass_count();
 
-    ImmediateDepthFeature.build(&mut graph, &world);
+    AcaciaImmediateDepthFeature.build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), pass_count + 1);
     let (visible, occluded) = depth_batches_for_camera(&world).expect("depth batch should be prepared");
@@ -182,7 +182,7 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
             builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
             builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
         });
-        ImmediateDepthFeature.build(&mut graph, &world);
+        AcaciaImmediateDepthFeature.build(&mut graph, &world);
         assert_eq!(graph.has_resource(REACTIVE), jitters, "jitters {jitters}");
 
         let reactive = graph.has_resource(REACTIVE);
@@ -233,9 +233,9 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     let pass_count = graph.pass_count();
 
-    ImmediateDepthFeature.build(&mut graph, &world);
+    AcaciaImmediateDepthFeature.build(&mut graph, &world);
     assert_eq!(graph.pass_count(), pass_count);
-    ImmediateOverlayFeature.build(&mut graph, &world);
+    AcaciaImmediateOverlayFeature.build(&mut graph, &world);
     assert_eq!(graph.pass_count(), pass_count + 1);
 }
 

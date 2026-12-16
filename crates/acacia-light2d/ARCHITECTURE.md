@@ -17,8 +17,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - Collects shadow-caster edges once per frame and gives each shadowed
   point light a slot and an edge range (`prepare_shadow_frame`).
 - Uploads the lights an output sees (`prepare_lights_2d`).
-- Draws the shadow map (`ShadowRenderFeature2D`) and the lighting
-  composite (`LightRenderFeature2D`).
+- Draws the shadow map (`AcaciaShadowRenderFeature2D`) and the lighting
+  composite (`AcaciaLightRenderFeature2D`).
 
 ## Layout
 
@@ -29,7 +29,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
 | `shadow`, `shadow_pass` | `prepare_shadow_frame` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
-| `render_feature` | `LightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
+| `render_feature` | `AcaciaLightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
 | `shader_package`, `shader_registry` | Baked shader lookup; `VARIANT_SETS`, with `shader-authoring` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -43,11 +43,11 @@ Package: `acacia-lighting2d`. Zone: runtime.
   cull point lights and to rebuild world positions in the shader.
 - `GpuLight2D`: the 64-byte light record; the point light's falloff and
   shadow slot ride in `spot_angles`.
-- `LightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,
+- `AcaciaLightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,
   `sprite_normal` and `shadow_map_2d` and writes its target, `ldr` when
   the pipeline has `acacia::composite` or `acacia::tonemap`, else the
   frame output.
-- `ShadowRenderFeature2D` (`acacia::light2d::shadow`): writes
+- `AcaciaShadowRenderFeature2D` (`acacia::light2d::shadow`): writes
   `SHADOW_MAP_2D_NAME`, an `R32Float` texture of `SHADOW_ANGLE_SAMPLES`
   angles by `SHADOW_LIGHT_SLOTS` lights holding the nearest occluder
   distance.
@@ -59,7 +59,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 2. Per output, `acacia-render2d` writes `LightViewport2D` and calls
    `prepare_lights_2d`, which uploads ambient, directional and visible
    point lights into `LightBuffer2D`.
-3. The sprite feature builds `ShadowRenderFeature2D` when it draws lit
+3. The sprite feature builds `AcaciaShadowRenderFeature2D` when it draws lit
    sprites; a lit `Camera2D` layer draws colour and normals.
 4. The `light2d` pass lights the sprites into the target, over the
    camera's background when the camera clears.

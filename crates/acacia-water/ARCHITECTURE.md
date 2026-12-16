@@ -36,7 +36,7 @@ Package: `acacia-water`. Zone: runtime.
 | `float` | `float_bodies` in `BUOYANCY_SET`; built with `physics-3d` |
 | `node_descriptor` | `register_water_surface_descriptor`, `register_buoyancy_descriptor` |
 | `plugin` | `WaterPlugin` |
-| `gpu` | `WaterGpuFields`, `update_gpu_water`, the cascade, scene-copy and surface pipelines, `WaterFeature`, motion vectors |
+| `gpu` | `WaterGpuFields`, `update_gpu_water`, the cascade, scene-copy and surface pipelines, `AcaciaWaterFeature`, motion vectors |
 | `shader_registry` | `variant_sets`: `water_cascades`, `water_scene`, `water_surface` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -63,7 +63,7 @@ Package: `acacia-water`. Zone: runtime.
    force through the physics force buffer.
 3. With `runtime-render`, `update_gpu_water` (`PreRender`, set
    `WaterGpu`, after `CollectDrawLists`) advances the GPU cascades to the
-   same clock and inserts `WaterFeature` into a 3D frame pipeline that
+   same clock and inserts `AcaciaWaterFeature` into a 3D frame pipeline that
    has an opaque feature while there is water to draw, removing it
    otherwise.
 4. The water pass copies the scene's colour and depth, then draws the

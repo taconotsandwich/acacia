@@ -24,7 +24,7 @@ use crate::opaque_batches::compact::{
 use crate::opaque_batches::draw::{OpaqueDrawTarget, drive_opaque_buckets, slice_binding_range};
 use crate::opaque_batches::{
     ALWAYS_VISIBLE_SENTINEL, AlphaVariant, BatchPipelineSpec, DrawRun, KEEP_GI_SENTINEL, OpaqueBatch, OpaqueBatches,
-    OpaqueBucket, OpaqueCompactionFeature,
+    OpaqueBucket, AcaciaOpaqueCompactionFeature,
 };
 use crate::sort_key::SortKey;
 
@@ -352,7 +352,7 @@ fn compaction_helpers_and_graph_feature_follow_batch_plan() {
         }
     );
 
-    let feature = OpaqueCompactionFeature::new();
+    let feature = AcaciaOpaqueCompactionFeature::new();
     assert_eq!(feature.produces().len(), 2);
     let mut empty_graph = RenderGraph::new(32, 32);
     feature.build(&mut empty_graph, &World::new());

@@ -106,11 +106,11 @@ use render::{
 pub struct AcaciaUIOverlayFeature;
 
 /// [`AcaciaUIOverlayFeature`] into `target` rather than the LDR target.
-pub struct UIOverlayTargetFeature {
+pub struct AcaciaUIOverlayTargetFeature {
     target: &'static str,
 }
 
-impl UIOverlayTargetFeature {
+impl AcaciaUIOverlayTargetFeature {
     pub fn new(target: &'static str) -> Self {
         Self { target }
     }
@@ -150,7 +150,7 @@ impl AcaciaRenderFeature for AcaciaUIOverlayFeature {
     }
 }
 
-impl AcaciaRenderFeature for UIOverlayTargetFeature {
+impl AcaciaRenderFeature for AcaciaUIOverlayTargetFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -320,7 +320,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
 
 mod screen_camera;
 pub use layer::UILayerHandles;
-pub use screen_camera::{AcaciaUIScreenCameraFeature, UIScreenCameraTargetFeature};
+pub use screen_camera::{AcaciaUIScreenCameraFeature, AcaciaUIScreenCameraTargetFeature};
 mod world;
 pub use world::{PreparedWorldUI, AcaciaUIWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
 

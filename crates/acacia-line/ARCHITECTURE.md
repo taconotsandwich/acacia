@@ -16,7 +16,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
   and distance along the line, and the params the shader expands them by.
 - Collects the ribbons into back-to-front `LineDrawLists`, keeps a GPU
   copy of each (`LineGpuResources`) and draws them in one pass of
-  `LineRenderFeature`, building every vertex from `vertex_index` in
+  `AcaciaLineRenderFeature`, building every vertex from `vertex_index` in
   `shaders/line/ribbon.wgsl`.
 
 ## Layout
@@ -29,7 +29,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `trail_renderer` | `TrailRenderer`, `TrailRingBuffer`, sampling, eviction and rebuilds |
 | `draw` | `LineSource`, `LineDrawCommand`, `LineDrawLists`, `line_renderer_collect_draws` |
 | `gpu` | `LineGpuResources` (pipeline, per-ribbon buffers, the view of each output), `LineRenderTarget`, `prepare_line_gpu_resources` |
-| `render_feature`, `plugin` | `LineRenderFeature`; `LinePlugin` |
+| `render_feature`, `plugin` | `AcaciaLineRenderFeature`; `LinePlugin` |
 | `shader_registry` | `VARIANT_SETS`, with `shader-authoring` |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
@@ -45,7 +45,7 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
 - `TrailRingBuffer`: a ring of trail points that doubles when full;
   points are recorded past `min_vertex_distance` and evicted by age, the
   oldest one interpolated.
-- `LineRenderFeature` (`LINE_RENDER_FEATURE_ID`): writes the colour target
+- `AcaciaLineRenderFeature` (`LINE_RENDER_FEATURE_ID`): writes the colour target
   of `LineRenderTarget` (`hdr` by default) and reads the scene depth,
   writing one when the graph has none.
 

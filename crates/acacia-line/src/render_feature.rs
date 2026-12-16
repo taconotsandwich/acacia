@@ -12,17 +12,17 @@ const TEMPORAL_AA_FEATURE_ID: &str = "acacia::temporal_anti_aliasing";
 const TONEMAP_FEATURE_ID: &str = "acacia::tonemap";
 const COMPOSITE_FEATURE_ID: &str = "acacia::composite";
 
-pub struct LineRenderFeature {
+pub struct AcaciaLineRenderFeature {
     target: Cow<'static, str>,
 }
 
-impl Default for LineRenderFeature {
+impl Default for AcaciaLineRenderFeature {
     fn default() -> Self {
         Self::with_target(LINE_COLOR_TARGET)
     }
 }
 
-impl LineRenderFeature {
+impl AcaciaLineRenderFeature {
     pub fn new() -> Self {
         Self::default()
     }
@@ -36,7 +36,7 @@ impl LineRenderFeature {
     }
 }
 
-impl AcaciaRenderFeature for LineRenderFeature {
+impl AcaciaRenderFeature for AcaciaLineRenderFeature {
     fn id(&self) -> &'static str {
         LINE_RENDER_FEATURE_ID
     }
@@ -105,7 +105,7 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         .min()
         .or_else(|| pipeline.feature_index(COMPOSITE_FEATURE_ID))
         .unwrap_or_else(|| pipeline.feature_count());
-    pipeline.insert_feature(insertion_index, Box::new(LineRenderFeature::with_target(target.target)));
+    pipeline.insert_feature(insertion_index, Box::new(AcaciaLineRenderFeature::with_target(target.target)));
 }
 
 #[cfg(test)]

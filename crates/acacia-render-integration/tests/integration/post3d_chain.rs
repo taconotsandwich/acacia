@@ -17,7 +17,7 @@ use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, AcaciaRenderFeatureConfig, AcaciaRendererConfig, AcaciaRenderPipeline, RenderTargetSettings};
 use acacia_ui_paint::{
-    BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList, UIOverlayTargetFeature,
+    BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList, AcaciaUIOverlayTargetFeature,
     UIRectInstance, UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
 use acacia_window::WindowId;
@@ -62,7 +62,7 @@ fn baseline_3d_world() -> World {
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneGeometryStub));
     pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
-    pipeline.add_feature(Box::new(UIOverlayTargetFeature::new("ldr")));
+    pipeline.add_feature(Box::new(AcaciaUIOverlayTargetFeature::new("ldr")));
     pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     world.insert_resource(pipeline);
 

@@ -67,7 +67,7 @@ pub use depth_copy::AcaciaDepthCopyFeature;
 pub use dof::{DepthOfFieldConfig, AcaciaDepthOfFieldFeature};
 #[cfg(feature = "post3d")]
 pub use exposure::{
-    ExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter, adapt_camera_exposure,
+    AcaciaExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter, adapt_camera_exposure,
     install_exposure_meter, read_back_view_luminance, view_luminance,
 };
 pub use fullscreen::{FullscreenPipelineRes, install_fullscreen_pipelines};

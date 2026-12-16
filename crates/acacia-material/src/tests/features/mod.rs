@@ -80,7 +80,7 @@ fn no_visible_entities_no_crash() {
 #[test]
 fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
     use crate::draw::{DrawCommand, MaterialPassBindGroups};
-    use crate::pbr_features::DepthNormalPrepassFeature;
+    use crate::pbr_features::AcaciaDepthNormalPrepassFeature;
     use acacia_core::AssetId;
     use acacia_gpu::{GpuBindGroupId, GpuBufferId};
     use acacia_mesh::MeshVertexAttributes;
@@ -89,7 +89,7 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
 
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
-    DepthNormalPrepassFeature.build(&mut graph, &world);
+    AcaciaDepthNormalPrepassFeature.build(&mut graph, &world);
     assert_eq!(acacia_render::debug::pass_names(&graph), ["depth_normal_prepass"]);
 
     let make_cmd = |material_passes, instances, crossfade| DrawCommand {

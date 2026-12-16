@@ -7,7 +7,7 @@ use acacia_ecs::WorldTransform2D;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, ImageLoader, Texture};
-use acacia_light2d::{LightActive2D, LightPlugin2D, LightRenderFeature2D};
+use acacia_light2d::{LightActive2D, LightPlugin2D, AcaciaLightRenderFeature2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, AcaciaRenderPipeline, RenderTargetSettings,
@@ -162,7 +162,7 @@ fn draw(app: &mut App, gpu: &GpuDevice, color: GpuTextureId, normal: GpuTextureI
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
     if app.world.get_resource::<LightActive2D>().is_some() {
         AcaciaSpritesFeature::with_target("sprite_color").build(&mut graph, &app.world);
-        LightRenderFeature2D::default().build(&mut graph, &app.world);
+        AcaciaLightRenderFeature2D::default().build(&mut graph, &app.world);
     } else {
         AcaciaSpritesFeature::default().build(&mut graph, &app.world);
     }

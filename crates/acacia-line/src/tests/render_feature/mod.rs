@@ -20,7 +20,7 @@ impl AcaciaRenderFeature for TestFeature {
 
 #[test]
 fn feature_declares_depth_and_color_slots() {
-    let feature = LineRenderFeature::new();
+    let feature = AcaciaLineRenderFeature::new();
 
     assert_eq!(feature.id(), LINE_RENDER_FEATURE_ID);
     assert_eq!(feature.target(), LINE_COLOR_TARGET);
@@ -39,7 +39,7 @@ fn feature_builds_color_and_depth_attachments() {
     let world = World::new();
     let mut graph = RenderGraph::new(64, 64);
 
-    LineRenderFeature::new().build(&mut graph, &world);
+    AcaciaLineRenderFeature::new().build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), 1);
     assert!(graph.has_resource(LINE_COLOR_TARGET));
@@ -121,7 +121,7 @@ fn registration_is_idempotent() {
 #[test]
 fn standalone_line_pipeline_validates() {
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(LineRenderFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaLineRenderFeature::new()));
 
     assert!(pipeline.validate().is_ok());
 }

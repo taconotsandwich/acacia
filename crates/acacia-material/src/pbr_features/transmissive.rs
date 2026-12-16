@@ -13,9 +13,9 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 /// pass after the snapshot, and the `hdr` write appends it to the writer
 /// chain after the skybox (the snapshot's source), before the transparent
 /// pass.
-pub struct ForwardTransmissiveFeature;
+pub struct AcaciaForwardTransmissiveFeature;
 
-impl AcaciaRenderFeature for ForwardTransmissiveFeature {
+impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
     fn id(&self) -> &'static str {
         "acacia::forward_transmissive"
     }

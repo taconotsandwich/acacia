@@ -20,7 +20,7 @@ pub(crate) mod realtime;
 use prepare::ProbeImage;
 pub(crate) use prepare::prepare;
 mod feature;
-pub use feature::ReflectionProbesFeature;
+pub use feature::AcaciaReflectionProbesFeature;
 
 pub(crate) const MAX_REFLECTION_PROBES: usize = 32;
 

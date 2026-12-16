@@ -188,9 +188,9 @@ impl SurfacePipeline {
 }
 
 /// Draws the world's water surfaces into the scene colour and depth.
-pub(crate) struct WaterFeature;
+pub(crate) struct AcaciaWaterFeature;
 
-impl AcaciaRenderFeature for WaterFeature {
+impl AcaciaRenderFeature for AcaciaWaterFeature {
     fn id(&self) -> &'static str {
         WATER_FEATURE_ID
     }
@@ -302,7 +302,7 @@ pub(crate) fn place_water_feature(world: &mut World, draws_water: bool) {
     };
     let wanted = draws_water && OPAQUE_FEATURE_IDS.iter().any(|id| pipeline.has_feature(id));
     match (wanted, pipeline.has_feature(WATER_FEATURE_ID)) {
-        (true, false) => insert_feature_in_canonical_order(pipeline, Box::new(WaterFeature)),
+        (true, false) => insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWaterFeature)),
         (false, true) => {
             pipeline.remove_feature(WATER_FEATURE_ID);
         }

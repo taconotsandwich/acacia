@@ -9,9 +9,9 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 ///
 /// The forward-opaque pass draws the same geometry after it and tests equal
 /// against the depth it wrote, which `@invariant` positions keep exact.
-pub(crate) struct DepthNormalPrepassFeature;
+pub(crate) struct AcaciaDepthNormalPrepassFeature;
 
-impl AcaciaRenderFeature for DepthNormalPrepassFeature {
+impl AcaciaRenderFeature for AcaciaDepthNormalPrepassFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
     }

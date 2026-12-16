@@ -19,7 +19,7 @@ pub(crate) mod hiz_history;
 pub(crate) mod transparent;
 
 pub(crate) use builder::{build_gpu_culled_batches, build_opaque_batches};
-pub use compact::OpaqueCompactionFeature;
+pub use compact::AcaciaOpaqueCompactionFeature;
 
 /// Transient graph buffer holding compacted [`DrawIndexedIndirectArgs`] records.
 pub(crate) const OPAQUE_INDIRECT_ARGS_BUFFER: &str = "opaque_indirect_args";

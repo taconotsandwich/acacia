@@ -11,11 +11,11 @@ use super::*;
 /// Copies the Forward / ForwardPlus scene depth and updates the per-view HiZ
 /// pyramid history after opaque geometry finishes drawing.
 #[derive(Default)]
-pub(crate) struct ForwardHiZFeature {
+pub(crate) struct AcaciaForwardHiZFeature {
     hiz_build: AcaciaHiZBuildFeature,
 }
 
-impl AcaciaRenderFeature for ForwardHiZFeature {
+impl AcaciaRenderFeature for AcaciaForwardHiZFeature {
     fn in_capture(&self) -> bool {
         false
     }

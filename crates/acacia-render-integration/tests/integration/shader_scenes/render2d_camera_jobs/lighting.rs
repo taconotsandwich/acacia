@@ -383,7 +383,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             chain.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::camera_2d_layer(
                 "sprite_color",
             )));
-            chain.add_feature(Box::new(acacia_light2d::LightRenderFeature2D::with_target("ldr")));
+            chain.add_feature(Box::new(acacia_light2d::AcaciaLightRenderFeature2D::with_target("ldr")));
             chain.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
             let mut renderers = acacia_render::CameraRenderers::default();
             renderers.insert_kind(acacia_render::CameraSourceKind::Camera2D, chain);

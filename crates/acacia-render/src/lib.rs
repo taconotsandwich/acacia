@@ -94,8 +94,8 @@ pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;
 #[cfg(feature = "immediate")]
 pub use immediate::{
-    ImmediateDepthFeature, ImmediateDrawGpu, ImmediateOverlayFeature, OutlineKind, OutlineShape, OutlineStyle,
-    SelectionOutline, SelectionOutlineFeature, prepare_immediate_draw_gpu,
+    AcaciaImmediateDepthFeature, ImmediateDrawGpu, AcaciaImmediateOverlayFeature, OutlineKind, OutlineShape, OutlineStyle,
+    SelectionOutline, AcaciaSelectionOutlineFeature, prepare_immediate_draw_gpu,
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::{

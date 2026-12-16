@@ -6,13 +6,13 @@ mod resources;
 
 #[test]
 fn feature_id_is_stable() {
-    let feature = LightRenderFeature2D::default();
+    let feature = AcaciaLightRenderFeature2D::default();
     assert_eq!(feature.id(), "acacia::light2d");
 }
 
 #[test]
 fn feature_requires_sprite_color_and_normal() {
-    let feature = LightRenderFeature2D::default();
+    let feature = AcaciaLightRenderFeature2D::default();
     let requires = feature.requires();
     assert_eq!(
         requires,
@@ -26,7 +26,7 @@ fn feature_requires_sprite_color_and_normal() {
 
 #[test]
 fn feature_produces_configured_target() {
-    let feature = LightRenderFeature2D::with_target("ldr");
+    let feature = AcaciaLightRenderFeature2D::with_target("ldr");
     let produces = feature.produces();
     assert_eq!(produces, vec![PipelineSlot::Color("ldr".into())]);
 }
@@ -48,7 +48,7 @@ fn build_adds_light2d_pass_to_graph() {
         b.write_color_fixed(SHADOW_MAP_2D_NAME, acacia_rhi::TextureFormat::R32Float, 256, 16);
     });
 
-    let feature = LightRenderFeature2D::default();
+    let feature = AcaciaLightRenderFeature2D::default();
     feature.build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), 3);

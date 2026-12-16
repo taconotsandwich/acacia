@@ -24,7 +24,7 @@ use crate::draw::{DrawCommand, DrawLists};
 use crate::retarget::PipelineTarget;
 use crate::unlit::UnlitPipelineRes;
 
-/// The id of [`ObjectMotionFeature`].
+/// The id of [`AcaciaObjectMotionFeature`].
 pub const OBJECT_MOTION: &str = "acacia::object_motion";
 
 const MOTION_BUCKETS: &[crate::OpaqueBucket] = &[
@@ -51,9 +51,9 @@ pub(super) enum MotionDrawMode {
 /// Rigid opaque draws reuse the GPU-culled [`crate::OpaqueBatches`] buffers;
 /// deformed draws bind their previous vertex stream. Transmissive and
 /// transparent draws write nothing.
-pub struct ObjectMotionFeature;
+pub struct AcaciaObjectMotionFeature;
 
-impl AcaciaRenderFeature for ObjectMotionFeature {
+impl AcaciaRenderFeature for AcaciaObjectMotionFeature {
     fn id(&self) -> &'static str {
         OBJECT_MOTION
     }

@@ -14,7 +14,7 @@ fn mip_count_follows_natural_chain_up_to_cap() {
 
 #[test]
 fn copy_feature_slots() {
-    let feature = SceneColorCopyFeature;
+    let feature = AcaciaSceneColorCopyFeature;
     assert_eq!(feature.id(), "acacia::scene_color_copy");
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
     assert_eq!(feature.produces(), vec![PipelineSlot::Buffer(SCENE_COLOR_READY.into())]);

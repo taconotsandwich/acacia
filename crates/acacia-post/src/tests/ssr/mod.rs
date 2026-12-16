@@ -14,7 +14,7 @@ use crate::ssr_temporal::{
 };
 use crate::uniforms::SsrParamsGpu;
 
-use super::history::SsrSceneHistoryFeature;
+use super::history::AcaciaSsrSceneHistoryFeature;
 use super::*;
 
 #[test]
@@ -188,7 +188,7 @@ fn diffused_frame_pipeline() -> AcaciaRenderPipeline {
             b.publish_scene_color("sss_hdr");
         });
     })));
-    pipeline.add_feature(Box::new(SsrSceneHistoryFeature));
+    pipeline.add_feature(Box::new(AcaciaSsrSceneHistoryFeature));
     pipeline.add_feature(Box::new(FrameStep("tonemap", |graph| {
         graph.add_pass("tonemap", |b| {
             b.read("sss_hdr");

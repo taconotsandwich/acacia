@@ -17,7 +17,7 @@ use crate::render_gpu::compute::GpuEmitterId;
 use crate::render_gpu::state::{GpuDrawList, GpuDrawShape};
 
 use super::draw_order::DrawRank;
-use super::feature::{VfxBillboardFeature, register_vfx_render_systems};
+use super::feature::{AcaciaVfxBillboardFeature, register_vfx_render_systems};
 use super::gpu_draw::{GpuStageView, GpuStaged, PipelineBatch, is_pipeline_not_ready, stage_gpu_draws};
 use super::output_depth::VFX_OUTPUT_DEPTH_TARGET;
 use super::prepare::{
@@ -311,7 +311,7 @@ fn texture_upload_no_op_without_gpu() {
 
 #[test]
 fn feature_ids_and_slots() {
-    let f = VfxBillboardFeature::new();
+    let f = AcaciaVfxBillboardFeature::new();
     assert_eq!(f.id(), "acacia::vfx_billboard");
     assert!(
         f.produces()
@@ -329,7 +329,7 @@ fn feature_defaults_to_swapchain_target() {
     // pure-2D pipeline nothing composites an "hdr" texture to the screen,
     // so the billboard pass must write the presentable target like the
     // sprite/tilemap passes or particles are never visible.
-    let f = VfxBillboardFeature::new();
+    let f = AcaciaVfxBillboardFeature::new();
     assert_eq!(f.target(), acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
     assert_eq!(VFX_COLOR_TARGET, acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
     assert!(f.produces().contains(&PipelineSlot::Color(
@@ -340,7 +340,7 @@ fn feature_defaults_to_swapchain_target() {
 #[test]
 fn feature_with_target_overrides_color_slot() {
     // The 3D/HDR path opts into the material tonemap chain via with_target.
-    let f = VfxBillboardFeature::with_target(VFX_HDR_COLOR_TARGET);
+    let f = AcaciaVfxBillboardFeature::with_target(VFX_HDR_COLOR_TARGET);
     assert_eq!(f.target(), "hdr");
     assert!(
         f.produces()
@@ -402,7 +402,7 @@ fn billboard_color_format_follows_target() {
 fn billboard_feature_build_adds_vfx_billboard_pass() {
     let world = World::new();
     let mut graph = acacia_render::graph::RenderGraph::new(64, 64);
-    VfxBillboardFeature::new().build(&mut graph, &world);
+    AcaciaVfxBillboardFeature::new().build(&mut graph, &world);
     graph.set_output(VFX_COLOR_TARGET);
     let compiled = graph.compile().unwrap();
     assert_eq!(

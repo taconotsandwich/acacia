@@ -297,7 +297,7 @@ impl AcaciaSpritesFeature {
         let forward_lit = self.layer == Render2DLayer::World3D && light2d_active(world);
         #[cfg(feature = "lighting-2d")]
         if lit || forward_lit {
-            acacia_light2d::ShadowRenderFeature2D.build(graph, world);
+            acacia_light2d::AcaciaShadowRenderFeature2D.build(graph, world);
         }
         let space = if lit {
             SpriteTargetSpace::Linear

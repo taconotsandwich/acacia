@@ -25,7 +25,7 @@ use acacia_rhi::Handle;
 use glam::{Mat4, Quat, Vec3};
 
 use crate::authored_features::register_authored_feature_constructors;
-use crate::feature::{UIOverlayTargetFeature, UIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature};
+use crate::feature::{AcaciaUIOverlayTargetFeature, AcaciaUIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature};
 
 /// The fraction of its render target a camera draws into.
 ///
@@ -335,7 +335,7 @@ fn insert_ui_features_into(pipeline: &mut AcaciaRenderPipeline, overlay_target: 
     };
     for feature in [
         Box::new(AcaciaUIWorldSpaceFeature::new(target, depth)) as Box<dyn AcaciaRenderFeature>,
-        Box::new(UIScreenCameraTargetFeature::new(target, depth)),
+        Box::new(AcaciaUIScreenCameraTargetFeature::new(target, depth)),
     ] {
         if pipeline.has_feature(feature.id()) {
             continue;
@@ -370,7 +370,7 @@ pub(crate) fn insert_overlay_feature_into(pipeline: &mut AcaciaRenderPipeline, o
         })
         .or_else(|| pipeline.feature_index("acacia::tonemap").map(|index| index + 1))
         .unwrap_or(pipeline.feature_count());
-    pipeline.insert_feature(idx, Box::new(UIOverlayTargetFeature::new(overlay_target)));
+    pipeline.insert_feature(idx, Box::new(AcaciaUIOverlayTargetFeature::new(overlay_target)));
 }
 
 #[cfg(test)]

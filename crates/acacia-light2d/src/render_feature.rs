@@ -1,4 +1,4 @@
-//! `LightRenderFeature2D` — fullscreen ambient + directional lighting pass.
+//! `AcaciaLightRenderFeature2D` — fullscreen ambient + directional lighting pass.
 //!
 //! Reads `sprite_color`, applies all 2D lights from `LightBuffer2D`, and
 //! blends the result over the configured target. Mirrors the deferred lighting pattern
@@ -25,7 +25,7 @@ use resources::build_draw_resources;
 /// `requires` — `sprite_color` and `sprite_normal` from the sprite forward
 /// pass, plus the 2D shadow map.
 /// `produces` — the configured final composited output.
-pub struct LightRenderFeature2D {
+pub struct AcaciaLightRenderFeature2D {
     /// Graph resource that receives the lit 2D color. In a 2D-only runtime this
     /// is the frame target; inside the composite pipeline this is `"ldr"`.
     pub target: std::borrow::Cow<'static, str>,
@@ -35,13 +35,13 @@ pub struct LightRenderFeature2D {
     view: StreamedBuffer,
 }
 
-impl Default for LightRenderFeature2D {
+impl Default for AcaciaLightRenderFeature2D {
     fn default() -> Self {
         Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
     }
 }
 
-impl LightRenderFeature2D {
+impl AcaciaLightRenderFeature2D {
     pub fn new() -> Self {
         Self::default()
     }
@@ -55,7 +55,7 @@ impl LightRenderFeature2D {
     }
 }
 
-impl AcaciaRenderFeature for LightRenderFeature2D {
+impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d"
     }

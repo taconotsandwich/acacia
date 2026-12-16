@@ -33,7 +33,7 @@ impl Plugin for PbrPlugin {
         );
         if let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderPipeline>() {
             let index = pipeline.feature_index("acacia::light_clusters").unwrap_or(0);
-            pipeline.insert_feature(index, Box::new(crate::ReflectionProbesFeature));
+            pipeline.insert_feature(index, Box::new(crate::AcaciaReflectionProbesFeature));
         }
         app.add_resource(SkyboxLoadState::default());
         app.schedule.add_exclusive_system(Phase::PreRender, load_skybox_cubemap);

@@ -12,7 +12,7 @@ use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 use acacia_render::config::{RenderFeatureConstructorRegistry, AcaciaRendererContext};
 
 use crate::{
-    AcaciaUIOverlayFeature, UIOverlayTargetFeature, AcaciaUIScreenCameraFeature, UIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature,
+    AcaciaUIOverlayFeature, AcaciaUIOverlayTargetFeature, AcaciaUIScreenCameraFeature, AcaciaUIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature,
 };
 
 /// Register every `acacia-ui` catalog feature's constructor into `registry`.
@@ -23,11 +23,11 @@ use crate::{
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     registry.register("acacia::ui_overlay", |_settings, context| match context {
         AcaciaRendererContext::Renderer3D => Ok(Box::new(AcaciaUIOverlayFeature)),
-        AcaciaRendererContext::Renderer2D => Ok(Box::new(UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
+        AcaciaRendererContext::Renderer2D => Ok(Box::new(AcaciaUIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
     });
     registry.register("acacia::ui_screen_camera", |_settings, context| match context {
         AcaciaRendererContext::Renderer3D => Ok(Box::new(AcaciaUIScreenCameraFeature)),
-        AcaciaRendererContext::Renderer2D => Ok(Box::new(UIScreenCameraTargetFeature::new("ldr", false))),
+        AcaciaRendererContext::Renderer2D => Ok(Box::new(AcaciaUIScreenCameraTargetFeature::new("ldr", false))),
     });
     registry.register("acacia::ui_world_space", |_settings, context| {
         Ok(Box::new(AcaciaUIWorldSpaceFeature::new(

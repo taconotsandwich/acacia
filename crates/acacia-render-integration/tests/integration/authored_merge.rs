@@ -243,7 +243,7 @@ fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
     world.insert_resource(pipeline);
@@ -285,7 +285,7 @@ fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
     pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
@@ -320,7 +320,7 @@ fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() 
     // light2d) whose authored 2D renderer lists sprites and ui_overlay with
     // empty settings tables. The plugin-built baseline targets the swapchain
     // (AcaciaSpritesFeature::default), matching the real 2D runtime's overlay flavor
-    // (UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
+    // (AcaciaUIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
     // exists in a 2D-only player, so a sprites pass reconstructed to the ldr
     // intermediate would leave the swapchain-targeted overlay unsatisfiable.
     // The settings-less entries must keep the plugin-built instances, so sprites
@@ -328,7 +328,7 @@ fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() 
     let mut world = World::new();
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::default()));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
     world.insert_resource(pipeline);

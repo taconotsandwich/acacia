@@ -19,9 +19,9 @@ use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 use crate::render::{TerrainPassKind, draw_terrain_passes};
 use crate::render_resources::TerrainRenderResources;
 
-pub(crate) struct TerrainForwardFeature;
+pub(crate) struct AcaciaTerrainForwardFeature;
 
-impl AcaciaRenderFeature for TerrainForwardFeature {
+impl AcaciaRenderFeature for AcaciaTerrainForwardFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_forward"
     }

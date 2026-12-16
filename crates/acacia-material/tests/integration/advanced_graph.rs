@@ -146,7 +146,7 @@ fn render_graph_pass_order_snapshot() {
 
 #[test]
 fn media_composition_follows_the_scene_color_snapshot() {
-    use acacia_material::{ForwardTransmissiveFeature, SceneColorCopyFeature, AcaciaSkyFeature};
+    use acacia_material::{AcaciaForwardTransmissiveFeature, AcaciaSceneColorCopyFeature, AcaciaSkyFeature};
     use acacia_render::camera::CurrentRenderCameraOutput;
     use acacia_render::{CameraClearMode, EnvironmentEffects, AcaciaRenderPipeline};
 
@@ -170,8 +170,8 @@ fn media_composition_follows_the_scene_color_snapshot() {
             pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
             pipeline.add_feature(Box::new(AcaciaVolumetricFeature::new()));
             pipeline.add_feature_enabled(Box::new(AcaciaSkyFeature::default()), sky);
-            pipeline.add_feature_enabled(Box::new(SceneColorCopyFeature), snapshot);
-            pipeline.add_feature_enabled(Box::new(ForwardTransmissiveFeature), snapshot);
+            pipeline.add_feature_enabled(Box::new(AcaciaSceneColorCopyFeature), snapshot);
+            pipeline.add_feature_enabled(Box::new(AcaciaForwardTransmissiveFeature), snapshot);
             let mut graph = RenderGraph::frame_scoped(32, 32);
             pipeline.build_graph(&mut graph, &world);
             let compiled = graph.compile().expect("media graph");

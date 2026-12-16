@@ -17,9 +17,9 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 /// `DrawLists::forward_pbr` for it. Because those lists are separate from
 /// `unlit`/`lit`, these draws are also excluded from the GPU-driven bindless
 /// batches by construction.
-pub struct ForwardOpaquePbrFeature;
+pub struct AcaciaForwardOpaquePbrFeature;
 
-impl AcaciaRenderFeature for ForwardOpaquePbrFeature {
+impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
     fn id(&self) -> &'static str {
         "acacia::forward_opaque_pbr"
     }

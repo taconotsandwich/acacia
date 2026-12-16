@@ -23,12 +23,12 @@ mod gbuffer_phase2;
 mod transmissive;
 
 pub use deferred::AcaciaDeferredLightingFeature;
-pub(crate) use depth_normal::DepthNormalPrepassFeature;
-pub(crate) use forward_hiz::ForwardHiZFeature;
-pub use forward_opaque::ForwardOpaquePbrFeature;
+pub(crate) use depth_normal::AcaciaDepthNormalPrepassFeature;
+pub(crate) use forward_hiz::AcaciaForwardHiZFeature;
+pub use forward_opaque::AcaciaForwardOpaquePbrFeature;
 pub use gbuffer::AcaciaGBufferFeature;
-pub(crate) use gbuffer_phase2::{GBufferPhase2Feature, Phase1DepthCopyFeature};
-pub use transmissive::ForwardTransmissiveFeature;
+pub(crate) use gbuffer_phase2::{AcaciaGBufferPhase2Feature, AcaciaPhase1DepthCopyFeature};
+pub use transmissive::AcaciaForwardTransmissiveFeature;
 
 /// Draw each of `draws` that its material draws in its pass, with the
 /// material's bind group for that pass, through the pipeline `pipeline_for`

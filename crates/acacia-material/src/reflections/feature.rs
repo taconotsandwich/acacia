@@ -4,9 +4,9 @@ use acacia_light3d::{EnvironmentLighting, PREFILTER_BASE_SIZE};
 use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderingPaths};
 use std::sync::Arc;
 
-pub struct ReflectionProbesFeature;
+pub struct AcaciaReflectionProbesFeature;
 
-impl AcaciaRenderFeature for ReflectionProbesFeature {
+impl AcaciaRenderFeature for AcaciaReflectionProbesFeature {
     fn id(&self) -> &'static str {
         "acacia::reflection_probes"
     }

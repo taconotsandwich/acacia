@@ -4,7 +4,7 @@
 // pass but with no fragment outputs; the raster fills the shadow
 // atlas depth buffer.
 //
-// `TerrainShadowFeature` iterates `ShadowState.cascades` and binds a
+// `AcaciaTerrainShadowFeature` iterates `ShadowState.cascades` and binds a
 // fresh per-cascade `cascade_view_proj` uniform at group 0 binding 0
 // before each cascade's draws. The shader is identical across
 // cascades — only the bind-group contents and the viewport rect

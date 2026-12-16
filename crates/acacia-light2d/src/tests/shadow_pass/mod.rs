@@ -3,13 +3,13 @@ use acacia_render::feature::AcaciaRenderFeature;
 
 #[test]
 fn feature_id_is_stable() {
-    let f = ShadowRenderFeature2D;
+    let f = AcaciaShadowRenderFeature2D;
     assert_eq!(f.id(), "acacia::light2d::shadow");
 }
 
 #[test]
 fn feature_produces_shadow_map_2d() {
-    let f = ShadowRenderFeature2D;
+    let f = AcaciaShadowRenderFeature2D;
     let produces = f.produces();
     assert_eq!(produces, vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]);
 }
@@ -22,7 +22,7 @@ fn build_adds_shadow2d_compute_pass() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    ShadowRenderFeature2D.build(&mut graph, &world);
+    AcaciaShadowRenderFeature2D.build(&mut graph, &world);
 
     assert!(graph.has_resource(SHADOW_MAP_2D_NAME));
     assert_eq!(graph.pass_count(), 1);

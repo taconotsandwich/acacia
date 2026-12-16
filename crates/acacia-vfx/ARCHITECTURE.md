@@ -32,7 +32,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `sub_emitter`, `events` | Child effects released on parent particle events; event configs, `CollisionProvider`, publishing to the engine event queue |
 | `gpu` | The device-free GPU half: `GpuFramePlan` and `GpuRunner`, the `GpuProgram` encoding, `ParticlePool` sizing, `decide_admission` |
 | `render_gpu` | The GPU executor: slots, pipelines, uploads, encoding, CPU-simulated particle packing/upload (`cpu`), the draw sort (`particle_sort.wgsl` writes the keys, `acacia-render`'s `KeyedSort` orders them), depth collision, alive-count readback, `read_gpu_pool` |
-| `render` | `VfxBillboardFeature` and its pass, `VfxRenderResources`, textures, `VfxViewRegistry`, shared `draw_gpu.wgsl` pipelines and draw order |
+| `render` | `AcaciaVfxBillboardFeature` and its pass, `VfxRenderResources`, textures, `VfxViewRegistry`, shared `draw_gpu.wgsl` pipelines and draw order |
 | `geometry`, `mesh_source` | Mesh vertex layout (`VfxGeometryVertex`); mesh surface sampling and its GPU triangle layout |
 | `node_descriptors`, `plugin` | Node-file descriptors for the four component keys; `VfxPlugin`, `VfxRenderPlugin` and the system sets |
 | `shader_registry` | `SHADER_VARIANT_SETS` for the offline shader compiler; built with `shader-authoring` or in tests |
@@ -67,7 +67,7 @@ Package: `acacia-rendering`. Zone: runtime.
    trail histories, encodes GPU simulation steps, sub-emitters and the
    draw-order sort across both backends, and publishes a `GpuDrawList`.
 3. Render: the output preparer of `acacia::vfx_billboard` stages each
-   registered view's pools from `GpuDrawList`; `VfxBillboardFeature`
+   registered view's pools from `GpuDrawList`; `AcaciaVfxBillboardFeature`
    draws both CPU-simulated and GPU-simulated emitters in one ordered
    indirect loop (`draw_gpu.wgsl`). Depth collision runs in the render
    graph once scene depth exists.

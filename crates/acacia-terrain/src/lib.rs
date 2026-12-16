@@ -173,8 +173,8 @@ pub use query::{
 };
 #[cfg(feature = "render-3d")]
 pub use render::{
-    TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS, TerrainDebugLodFeature, TerrainGBufferFeature,
-    TerrainShadowFeature, resources as render_resource_names,
+    TERRAIN_DEBUG_LOD_PASS, TERRAIN_GBUFFER_PASS, TERRAIN_SHADOW_PASS, AcaciaTerrainDebugLodFeature, AcaciaTerrainGBufferFeature,
+    AcaciaTerrainShadowFeature, resources as render_resource_names,
 };
 #[cfg(feature = "render-3d")]
 pub use render_plugin::TerrainRenderPlugin3D;

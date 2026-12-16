@@ -34,7 +34,7 @@ mod reflections;
 pub mod retarget;
 pub use reflections::{
     ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequestError, ReflectionBakeRequests, ReflectionBakeTicket,
-    ReflectionProbesFeature,
+    AcaciaReflectionProbesFeature,
 };
 pub mod scene_color;
 mod subsurface;
@@ -79,12 +79,12 @@ pub use material::{
     MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
     MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore,
 };
-pub use opaque_batches::{OpaqueBatches, OpaqueBucket, OpaqueCompactionFeature};
+pub use opaque_batches::{OpaqueBatches, OpaqueBucket, AcaciaOpaqueCompactionFeature};
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,
     PbrPipelineRes, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular, Subsurface, Transmission,
 };
-pub use pbr_features::{AcaciaDeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, AcaciaGBufferFeature};
+pub use pbr_features::{AcaciaDeferredLightingFeature, AcaciaForwardOpaquePbrFeature, AcaciaForwardTransmissiveFeature, AcaciaGBufferFeature};
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
@@ -94,7 +94,7 @@ pub use project_material::{
 };
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{
-    SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorCopyFeature, SceneColorTarget, prepare_scene_color_target,
+    SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, AcaciaSceneColorCopyFeature, SceneColorTarget, prepare_scene_color_target,
 };
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;

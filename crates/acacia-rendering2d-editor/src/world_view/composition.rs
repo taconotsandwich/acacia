@@ -12,7 +12,7 @@ use acacia_render::config::{
     AcaciaRendererConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config, merge_pipeline_config_into,
 };
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, ImmediateOverlayFeature, InterleavedCameraJobs, AcaciaRenderPipeline,
+    CameraRenderers, CameraSourceKind, AcaciaImmediateOverlayFeature, InterleavedCameraJobs, AcaciaRenderPipeline,
 };
 use acacia_render2d::{SPRITES_FEATURE_ID, AcaciaSpritesFeature};
 
@@ -56,7 +56,7 @@ fn configure_project_composition(app: &mut App, root: &Path) {
         .resource_mut::<CameraRenderers>()
         .kind_pipeline_mut(CameraSourceKind::Camera2D)
         .unwrap();
-    pipeline.add_feature(Box::new(ImmediateOverlayFeature));
+    pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
     for feature in features {
         pipeline.set_feature_enabled(feature.id, feature.enabled);
     }

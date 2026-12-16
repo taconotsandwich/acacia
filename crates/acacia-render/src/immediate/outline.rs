@@ -438,9 +438,9 @@ pub fn prepare_selection_outline_gpu(world: &mut World) {
 /// Rings the shapes of [`SelectionOutline`] over the frame: a mask pass
 /// depth-tested against the scene, then a full-screen pass onto
 /// [`FRAME_TARGET_GRAPH_OUTPUT`].
-pub struct SelectionOutlineFeature;
+pub struct AcaciaSelectionOutlineFeature;
 
-impl AcaciaRenderFeature for SelectionOutlineFeature {
+impl AcaciaRenderFeature for AcaciaSelectionOutlineFeature {
     fn in_capture(&self) -> bool {
         false
     }
