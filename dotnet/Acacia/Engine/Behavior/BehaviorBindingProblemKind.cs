@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Identifies why a graph's leaf could not be bound.</summary>
-public enum BehaviorBindingProblemKind
+internal enum BehaviorBindingProblemKind
 {
     /// <summary>A condition, task, or action method the graph names is not defined by the owner.</summary>
     MissingLeaf,

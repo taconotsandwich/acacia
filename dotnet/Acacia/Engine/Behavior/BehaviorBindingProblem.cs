@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>One reason a graph cannot bind, reported before the graph runs.</summary>
-public sealed class BehaviorBindingProblem
+internal sealed class BehaviorBindingProblem
 {
     internal BehaviorBindingProblem(
         BehaviorBindingProblemKind kind,

@@ -11,7 +11,7 @@ namespace Acacia.Engine.Behavior;
 /// suspended continuations are owned by the native ECS runtime. Managed callbacks run only after
 /// the native call has returned, so leaves may safely access ECS components on their owner.
 /// </remarks>
-public sealed partial class BehaviorRunner : IDisposable
+internal sealed partial class BehaviorRunner : IDisposable
 {
     private readonly BehaviorOwnerIdentity _owner;
     private readonly Blackboard _blackboard;

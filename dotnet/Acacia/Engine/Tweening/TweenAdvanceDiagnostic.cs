@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Tweening;
 
-public readonly record struct TweenAdvanceDiagnostic(
+internal readonly record struct TweenAdvanceDiagnostic(
     TweenClock Clock,
     TweenUpdatePhase Phase,
     TweenError? LastError,

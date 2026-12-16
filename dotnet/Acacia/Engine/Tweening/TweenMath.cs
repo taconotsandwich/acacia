@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Tweening;
 
-public static class TweenMath
+internal static class TweenMath
 {
     public const float Deg2Rad = MathF.PI / 180f;
     public const float Rad2Deg = 180f / MathF.PI;

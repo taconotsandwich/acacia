@@ -32,10 +32,10 @@ public sealed class BehaviorContractException : InvalidOperationException
     public BehaviorGraphAsset Asset { get; }
 
     /// <summary>Gets every problem found, in the graph's leaf order.</summary>
-    public IReadOnlyList<BehaviorBindingProblem> Problems { get; }
+    internal IReadOnlyList<BehaviorBindingProblem> Problems { get; }
 
     /// <summary>Gets the leaves referenced by the asset but not bound by the brain with the required kind.</summary>
-    public IReadOnlyList<LeafRequirement> MissingLeaves { get; }
+    internal IReadOnlyList<LeafRequirement> MissingLeaves { get; }
 
     private static string BuildMessage(
         Type brainType,

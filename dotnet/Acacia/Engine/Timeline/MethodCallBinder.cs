@@ -22,7 +22,7 @@ namespace Acacia.Engine.Timeline;
 /// method that does it.
 /// </para>
 /// </remarks>
-public sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
+internal sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) =>
         TimelineTrackCheckpoint.Stateless;

@@ -1,7 +1,7 @@
 namespace Acacia.Engine;
 
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
-public sealed class AssetCatalogTypeAttribute : Attribute
+internal sealed class AssetCatalogTypeAttribute : Attribute
 {
     public AssetCatalogTypeAttribute(string key)
     {

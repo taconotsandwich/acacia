@@ -5,7 +5,7 @@ namespace Acacia.Engine.Serialization;
 /// message is <c>path: detail</c>, where the path names the field from the root:
 /// <c>actions[2].damageType</c>, <c>costs["iron"]</c>.
 /// </summary>
-public sealed class TreeValueException : FormatException
+internal sealed class TreeValueException : FormatException
 {
     public TreeValueException(string path, string detail, Exception? innerException = null)
         : base(path.Length == 0 ? detail : $"{path}: {detail}", innerException)

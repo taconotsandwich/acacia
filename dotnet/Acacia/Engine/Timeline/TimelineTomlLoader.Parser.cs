@@ -4,7 +4,7 @@ using static Acacia.Engine.Timeline.TimelineTomlReaders;
 
 namespace Acacia.Engine.Timeline;
 
-public static partial class TimelineTomlLoader
+internal static partial class TimelineTomlLoader
 {
     private static TrackGroup LoadGroup(IReadOnlyDictionary<string, object?> entry)
     {

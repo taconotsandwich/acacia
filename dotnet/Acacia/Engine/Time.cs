@@ -116,7 +116,7 @@ public static class Time
     }
 
     /// <summary>Read the state of a named clock in the clock table.</summary>
-    public static unsafe ClockState GetClock(string name)
+    internal static unsafe ClockState GetClock(string name)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         FfiClockState state = default;

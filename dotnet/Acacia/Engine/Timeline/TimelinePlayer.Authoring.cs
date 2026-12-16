@@ -53,7 +53,7 @@ public partial class TimelinePlayer
     }
 
     /// <summary>Diagnostics from the latest authored load or hot-reload binding and validation pass.</summary>
-    public IReadOnlyList<TimelineValidationDiagnostic> StartDiagnostics { get; private set; } =
+    internal IReadOnlyList<TimelineValidationDiagnostic> StartDiagnostics { get; private set; } =
         Array.Empty<TimelineValidationDiagnostic>();
 
     // Unit tests capture the errors the player logs here instead of calling the native log.

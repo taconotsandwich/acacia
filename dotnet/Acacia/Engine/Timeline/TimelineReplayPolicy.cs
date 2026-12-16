@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>How gameplay notifications behave during explicit timeline resimulation.</summary>
-public enum TimelineReplayPolicy
+internal enum TimelineReplayPolicy
 {
     /// <summary>
     /// Advance event bookkeeping without dispatching markers, zero-duration calls or completion callbacks.

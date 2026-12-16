@@ -15,10 +15,6 @@ pub use crate::Animator3D;
 #[cfg(feature = "runtime")]
 pub use crate::BoneMask;
 #[cfg(feature = "runtime")]
-pub use crate::ClipStreamingBudget;
-#[cfg(feature = "runtime")]
-pub use crate::ClipStreamingStats;
-#[cfg(feature = "runtime")]
 pub use crate::MorphTargetData;
 #[cfg(feature = "runtime")]
 pub use crate::ParameterLayout;

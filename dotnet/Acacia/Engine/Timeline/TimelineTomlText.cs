@@ -19,7 +19,7 @@ namespace Acacia.Engine.Timeline;
 /// string fields, so dates are accepted but never interpreted.
 /// </para>
 /// </remarks>
-public static class TimelineTomlText
+internal static class TimelineTomlText
 {
     /// <summary>Parse <paramref name="toml"/> into a nested dictionary representation.</summary>
     /// <exception cref="FormatException">

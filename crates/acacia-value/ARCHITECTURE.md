@@ -23,7 +23,6 @@ Package: `acacia-core`. Zone: runtime.
 | `value` | `Value`: `shape`, `default_for`, `is_finite`, `is_valid`, the `as_*` accessors and `From` conversions |
 | `shape` | `ValueShape` (`ALL`, `is_continuous`, `is_discrete`, `as_str`), `Length`, `LengthUnit` |
 | `interpolate` | `interpolate` and the per-shape helpers |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -90,4 +89,4 @@ returns the first value below `t` 0.5 and the second from there.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting `ValueShape`.
+None.

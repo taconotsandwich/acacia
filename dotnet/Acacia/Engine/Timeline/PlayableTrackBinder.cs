@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Binder for <see cref="TimelinePlayableClip"/>.</summary>
-public sealed class PlayableTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
+internal sealed class PlayableTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) =>
         TimelineTrackCheckpoint.Stateless;

@@ -74,7 +74,7 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     /// Gets the distinct leaves the descriptor references, including each required kind, in a stable
     /// order. <c>Run</c> targets reference regions rather than leaves and are excluded.
     /// </summary>
-    public IReadOnlyList<LeafRequirement> RequiredLeaves => _requiredLeaves;
+    internal IReadOnlyList<LeafRequirement> RequiredLeaves => _requiredLeaves;
 
     /// <summary>Serializes the descriptor to a compact, versioned binary blob.</summary>
     /// <returns>The encoded bytes.</returns>

@@ -8,4 +8,4 @@ namespace Acacia.Engine.Behavior;
 /// <param name="Config">
 /// The typed configuration a task-type node carries; <see langword="null"/> for a method leaf.
 /// </param>
-public readonly record struct LeafRequirement(string Name, LeafKind Kind, BehaviorTaskConfig? Config = null);
+internal readonly record struct LeafRequirement(string Name, LeafKind Kind, BehaviorTaskConfig? Config = null);

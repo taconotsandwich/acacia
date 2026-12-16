@@ -32,7 +32,7 @@ fn emit_track_type_ids(api: &TimelineApi, namespace: &str) -> String {
          /// each variant matches its 1-based position in <c>timeline.toml</c>; 0 is reserved as\n\
          /// the <see cref=\"TrackTypeId.Unbound\"/> sentinel and is intentionally absent here.\n\
          /// </summary>\n\
-         public enum BuiltinTrackTypeId : uint\n\
+         internal enum BuiltinTrackTypeId : uint\n\
          {\n",
     );
 
@@ -45,7 +45,7 @@ fn emit_track_type_ids(api: &TimelineApi, namespace: &str) -> String {
     out.push_str("}\n\n");
     out.push_str(
         "/// <summary>Convenience conversions between the generated enum and the typed handle.</summary>\n\
-         public static class BuiltinTrackTypeIdExtensions\n\
+         internal static class BuiltinTrackTypeIdExtensions\n\
          {\n\
          \x20   /// <summary>Wrap an enum value in a strongly-typed <see cref=\"TrackTypeId\"/>.</summary>\n\
          \x20   public static TrackTypeId AsHandle(this BuiltinTrackTypeId id) => new((uint)id);\n\

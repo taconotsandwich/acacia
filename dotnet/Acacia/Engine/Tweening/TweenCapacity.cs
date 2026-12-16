@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Tweening;
 
-public readonly record struct TweenCapacity(
+internal readonly record struct TweenCapacity(
     uint Tweens,
     uint Sequences,
     uint TimelineNodes,

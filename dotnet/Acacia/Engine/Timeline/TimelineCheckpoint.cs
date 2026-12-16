@@ -5,7 +5,7 @@ namespace Acacia.Engine.Timeline;
 /// players. Capture after all timeline posts have been flushed; restore between
 /// ticks on the script thread. Not a serialized save or a whole-game rollback.
 /// </summary>
-public sealed partial class TimelineCheckpoint
+internal sealed partial class TimelineCheckpoint
 {
     private readonly TimelinePlayer.CheckpointState[] _players;
     private readonly TimelineBlendCoordinator.CheckpointOwnership _properties;

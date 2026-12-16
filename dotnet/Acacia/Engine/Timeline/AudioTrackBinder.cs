@@ -26,7 +26,10 @@ namespace Acacia.Engine.Timeline;
 /// Hand-written rather than generated because the dispatch has no per-track variability.
 /// </para>
 /// </remarks>
-public sealed partial class AudioTrackBinder : ITimelineContextTrackBinder, ITrackAssetOwner, ITimelineCheckpointBinder
+internal sealed partial class AudioTrackBinder
+    : ITimelineContextTrackBinder,
+        ITrackAssetOwner,
+        ITimelineCheckpointBinder
 {
     private readonly ITimelineAudioOutput _output;
     private readonly Dictionary<AssetId, AssetHandle<AudioClipAsset>> _sounds = new();

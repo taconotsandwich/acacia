@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Binder for <see cref="TimelineNestedTimelineClip"/>.</summary>
-public sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
+internal sealed class NestedTimelineTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) =>
         TimelineTrackCheckpoint.Stateless;

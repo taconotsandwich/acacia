@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Identifies the kind of a typed task configuration value.</summary>
-public enum BehaviorTaskFieldKind : byte
+internal enum BehaviorTaskFieldKind : byte
 {
     /// <summary>A <see cref="bool"/>.</summary>
     Bool = 1,

@@ -17,8 +17,6 @@ pub use crate::FilterMode;
 pub use crate::Frustum;
 pub use crate::NodePose2D;
 pub use crate::NodePose3D;
-pub use crate::PersistenceFieldSchema;
-pub use crate::PersistenceTypeSchema;
 pub use crate::PhysicsEventPhase;
 pub use crate::Plane;
 pub use crate::Ray;

@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Built-in marker type ids. Values are stable API ids.</summary>
-public enum BuiltinMarkerTypeId : uint
+internal enum BuiltinMarkerTypeId : uint
 {
     Signal = 1,
 }

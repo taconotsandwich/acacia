@@ -323,7 +323,7 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
 
     /// <summary>Captures a debugging snapshot of the current runtime.</summary>
     /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
-    public BehaviorSnapshot CaptureSnapshot()
+    internal BehaviorSnapshot CaptureSnapshot()
     {
         EnsureInitialized();
         return RequireRunner().CaptureSnapshot();

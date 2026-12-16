@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
-public sealed partial class AnimationOverrideBinder
+internal sealed partial class AnimationOverrideBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context)
     {

@@ -18,7 +18,7 @@ namespace Acacia.Engine.Timeline;
 /// directly.
 /// </para>
 /// </remarks>
-public static class TimelineTomlReaders
+internal static class TimelineTomlReaders
 {
     /// <summary>Read a required float; accepts long/int/double/float TOML scalars.</summary>
     public static float ReadFloat(IReadOnlyDictionary<string, object?> entry, string key) =>

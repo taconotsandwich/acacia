@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Captures a point-in-time snapshot of a <see cref="BehaviorRunner"/> for debugging.</summary>
-public sealed class BehaviorSnapshot
+internal sealed class BehaviorSnapshot
 {
     /// <summary>Initializes a new instance of the <see cref="BehaviorSnapshot"/> class.</summary>
     public BehaviorSnapshot(

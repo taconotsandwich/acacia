@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationParameterSnapshot(
+internal sealed record AnimationParameterSnapshot(
     IReadOnlyList<float> Floats,
     IReadOnlyList<bool> Bools,
     IReadOnlyList<int> Ints,

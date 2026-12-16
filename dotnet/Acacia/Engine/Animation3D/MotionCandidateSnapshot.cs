@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record MotionCandidateSnapshot(
+internal sealed record MotionCandidateSnapshot(
     ulong Frame,
     ushort ClipIndex,
     float Time,

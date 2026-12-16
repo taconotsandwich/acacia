@@ -145,4 +145,4 @@ Package: `acacia-tweening`. Zone: runtime.
   `TweenSequence` to start playbacks.
 - Hidden for the C ABI and editor: `runtime::control`, `runtime::session`,
   `runtime::preview`, `runtime::direct`, `wire`, `output`.
-- `script`: opt-in script surface re-exporting tween clips, handles, settings, effects and diagnostic types.
+- `script`: opt-in script surface re-exporting tween clips, handles, settings, targets and effects.

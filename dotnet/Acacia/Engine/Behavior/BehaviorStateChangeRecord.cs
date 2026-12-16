@@ -4,7 +4,7 @@ namespace Acacia.Engine.Behavior;
 
 /// <summary>Represents a single recorded behavior-graph state change.</summary>
 /// <remarks>Mirrors the v1 <c>StateChangeRecord</c> with an added <see cref="Region"/>.</remarks>
-public readonly struct BehaviorStateChangeRecord
+internal readonly struct BehaviorStateChangeRecord
 {
     /// <summary>Initializes a new instance of the <see cref="BehaviorStateChangeRecord"/> struct.</summary>
     public BehaviorStateChangeRecord(string region, string? fromState, string toState, int priority, bool wasForced)

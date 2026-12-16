@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
-public static partial class TimelineBlendCoordinator
+internal static partial class TimelineBlendCoordinator
 {
     private static ulong _checkpointGeneration;
 

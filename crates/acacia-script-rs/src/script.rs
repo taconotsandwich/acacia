@@ -14,7 +14,6 @@ pub use crate::OnDestroy;
 pub use crate::OnDisable;
 pub use crate::OnEnable;
 pub use crate::Options;
-pub use crate::PersistenceRegistry;
 pub use crate::Profiler;
 pub use crate::ProfilerScope;
 pub use crate::SaveSystem;

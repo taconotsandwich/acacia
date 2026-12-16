@@ -13,7 +13,7 @@ namespace Acacia.Engine.Timeline;
 /// The verifiable properties (linear sampling correctness, seek correctness, blend weight
 /// normalization) have direct unit-test coverage alongside this class.
 /// </remarks>
-public static class TimelineSampler
+internal static class TimelineSampler
 {
     /// <summary>
     /// Local time inside <paramref name="clip"/> after applying its speed multiplier:

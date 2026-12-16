@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>An explicit, non-overlapping timeline resimulation scope. Dispose before normal playback resumes.</summary>
-public sealed class TimelineReplay : IDisposable
+internal sealed class TimelineReplay : IDisposable
 {
     private TimelinePlayer[]? _players;
     internal TimelineReplayPolicy Policy { get; }

@@ -43,6 +43,7 @@ public = false
 name = "Activation"
 builtin = true
 binder = "ActivationBinder"
+public = false
 
 # -- General control --------------------------------------------------------
 

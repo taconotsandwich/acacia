@@ -36,5 +36,3 @@ pub use crate::rpc::net_serializable::NetReader;
 pub use crate::rpc::net_serializable::NetSerializable;
 #[cfg(all(feature = "rpc", feature = "native-script-replication"))]
 pub use crate::rpc::net_serializable::NetWriter;
-#[cfg(all(feature = "rpc", feature = "native-script-replication"))]
-pub use crate::rpc::wire::EntityRef;

@@ -123,7 +123,7 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     /// <summary>Validate the assigned asset and binding set. Returns an error when none is assigned.</summary>
-    public IReadOnlyList<TimelineValidationDiagnostic> Validate()
+    internal IReadOnlyList<TimelineValidationDiagnostic> Validate()
     {
         // SetTimeline assigns both together and rejects a null binding set.
         if (Timeline is not { } timeline || Bindings is not { } bindings)
