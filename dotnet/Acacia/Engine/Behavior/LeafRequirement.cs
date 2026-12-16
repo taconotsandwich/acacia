@@ -1,5 +1,7 @@
 #nullable enable
 
+using Acacia.Engine.CompilerServices;
+
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Identifies a leaf required by a behavior graph by both name and kind.</summary>

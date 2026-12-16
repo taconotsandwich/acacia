@@ -1,6 +1,8 @@
 #nullable enable
 
-namespace Acacia.Engine.Behavior;
+using System.ComponentModel;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Implemented by classes that expose behavior-graph leaves (conditions, tasks, and actions). The
@@ -13,6 +15,7 @@ namespace Acacia.Engine.Behavior;
 /// <c>((ILeafProvider)instance).BindLeaves(table)</c>. It is managed-only with no ECS dependency, so
 /// leaf providers can be exercised standalone in tests.
 /// </remarks>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface ILeafProvider
 {
     /// <summary>Registers every leaf declared on this instance into <paramref name="table"/>.</summary>

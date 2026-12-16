@@ -1,8 +1,9 @@
 #nullable enable
 
 using System.ComponentModel;
+using Acacia.Engine.Behavior;
 
-namespace Acacia.Engine.Behavior;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>Reads a node's validated configuration, with field defaults applied. Used by generated code.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]

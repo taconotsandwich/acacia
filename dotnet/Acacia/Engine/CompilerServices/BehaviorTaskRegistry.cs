@@ -3,10 +3,12 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Loader;
+using Acacia.Engine.Behavior;
 
-namespace Acacia.Engine.Behavior;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>The task types every graph can use, keyed by their stable identifiers.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class BehaviorTaskRegistry
 {
     private static readonly object Gate = new();

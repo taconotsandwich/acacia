@@ -1,6 +1,7 @@
 #nullable enable
 
 using Acacia.Engine.Behavior;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Gameplay;
 
 namespace Acacia.Engine.Tests;

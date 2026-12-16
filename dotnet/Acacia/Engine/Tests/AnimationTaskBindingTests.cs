@@ -4,6 +4,7 @@ using Acacia.Engine.Animation;
 using Acacia.Engine.Animation2D;
 using Acacia.Engine.Animation3D;
 using Acacia.Engine.Behavior;
+using Acacia.Engine.CompilerServices;
 using Xunit;
 using static Acacia.Engine.Behavior.Bt;
 

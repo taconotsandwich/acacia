@@ -1,8 +1,11 @@
 #nullable enable
 
-namespace Acacia.Engine.Behavior;
+using System.ComponentModel;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>The kind of a behavior-graph leaf, mirroring the three <see cref="LeafTable"/> registries.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public enum LeafKind
 {
     /// <summary>A <c>bool Method()</c> predicate registered via <see cref="LeafTable.Condition"/>.</summary>

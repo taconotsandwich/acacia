@@ -1,6 +1,7 @@
 #nullable enable
 
 using Acacia.Engine.Behavior;
+using Acacia.Engine.CompilerServices;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

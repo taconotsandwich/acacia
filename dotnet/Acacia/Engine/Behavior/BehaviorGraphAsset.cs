@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Collections.ObjectModel;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Behavior;
 

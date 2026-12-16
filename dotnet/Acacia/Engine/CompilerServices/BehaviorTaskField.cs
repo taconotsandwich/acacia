@@ -1,8 +1,9 @@
 #nullable enable
 
 using System.ComponentModel;
+using Acacia.Engine.Behavior;
 
-namespace Acacia.Engine.Behavior;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>One configuration field of a task type. Emitted by the <c>LeafBindingGenerator</c>.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]

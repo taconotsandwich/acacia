@@ -2,6 +2,7 @@
 
 using System.Runtime.ExceptionServices;
 using Acacia.Engine.Behavior;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Tests;
 

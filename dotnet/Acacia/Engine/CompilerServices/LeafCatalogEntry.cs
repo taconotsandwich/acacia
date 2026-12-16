@@ -1,12 +1,16 @@
 #nullable enable
 
-namespace Acacia.Engine.Behavior;
+using System.ComponentModel;
+using Acacia.Engine.Behavior;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// A design-time description of a single behavior-graph leaf. The <c>LeafBindingGenerator</c>
 /// emits one entry per attributed method into a per-class <c>LeafCatalog</c>, feeding the editor
 /// palette and the Phase-3 descriptor validator without any reflection.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public readonly struct LeafCatalogEntry
 {
     /// <summary>Initializes a new instance of the <see cref="LeafCatalogEntry"/> struct.</summary>

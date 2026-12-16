@@ -2,8 +2,9 @@
 
 using System.ComponentModel;
 using System.Runtime.Loader;
+using Acacia.Engine.Behavior;
 
-namespace Acacia.Engine.Behavior;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// A registered task type: what the declaration says, in runtime form. Emitted by the <c>LeafBindingGenerator</c>.

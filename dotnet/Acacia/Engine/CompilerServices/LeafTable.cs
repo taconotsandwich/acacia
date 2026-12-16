@@ -1,6 +1,9 @@
 #nullable enable
 
-namespace Acacia.Engine.Behavior;
+using System.ComponentModel;
+using Acacia.Engine.Behavior;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Resolves leaf names referenced by a behavior-graph descriptor to executable delegates.
@@ -23,6 +26,7 @@ namespace Acacia.Engine.Behavior;
 /// </list>
 /// </para>
 /// </remarks>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class LeafTable
 {
     private readonly Dictionary<string, Func<bool>> _conditions = new(StringComparer.Ordinal);

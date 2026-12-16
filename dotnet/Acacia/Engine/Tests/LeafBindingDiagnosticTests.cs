@@ -125,9 +125,10 @@ partial class Brain
         Assert.Empty(Run(source).GetRunResult().Diagnostics);
         string? generated = GeneratedSource(source);
         Assert.NotNull(generated);
-        Assert.Contains("partial class Brain : global::Acacia.Engine.Behavior.ILeafProvider", generated);
+        Assert.Contains("partial class Brain : global::Acacia.Engine.CompilerServices.ILeafProvider", generated);
         Assert.Contains(
-            "void global::Acacia.Engine.Behavior.ILeafProvider.BindLeaves(global::Acacia.Engine.Behavior.LeafTable "
+            "void global::Acacia.Engine.CompilerServices.ILeafProvider.BindLeaves("
+                + "global::Acacia.Engine.CompilerServices.LeafTable "
                 + "table)",
             generated
         );
@@ -135,7 +136,7 @@ partial class Brain
         Assert.Contains("table.Task(\"Attack\", this.Attack);", generated);
         Assert.Contains("table.Action(\"Roar\", this.Roar);", generated);
         Assert.Contains(
-            "public static readonly global::Acacia.Engine.Behavior.LeafCatalogEntry[] LeafCatalog",
+            "public static readonly global::Acacia.Engine.CompilerServices.LeafCatalogEntry[] LeafCatalog",
             generated
         );
     }

@@ -2,6 +2,7 @@
 
 using Acacia.Engine.Animation;
 using Acacia.Engine.Behavior;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine.Tests;
 

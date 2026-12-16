@@ -125,7 +125,7 @@ internal static partial class GameplayAssemblyLoader
         ServerHttp.ReleaseGameplayAssembly();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
-        Behavior.BehaviorTaskRegistry.ReleaseGameplayAssembly(context);
+        BehaviorTaskRegistry.ReleaseGameplayAssembly(context);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
         UI.UIPresentation.ReleaseGameplayAssembly(context);
