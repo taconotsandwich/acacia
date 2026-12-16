@@ -1,6 +1,6 @@
 use super::evidence::failure;
 use acacia_audio::{
-    AudioClip, AudioState, ChannelMixMatrix, AudioEffect, Fade, AudioPlayOptions,
+    AudioClip, AudioState, ChannelMixMatrix, AudioEffectConfig, Fade, AudioPlayOptions,
     TimeStretchOptions, TimeStretchQuality, VoiceId,
 };
 use acacia_test::native::{Expect, TestContext};
@@ -85,7 +85,7 @@ fn qualify(audio: &mut AudioState, test: &mut TestContext) -> Result<(), TestFai
         let effect = audio
             .add_effect(
                 voice,
-                &AudioEffect::PitchShift {
+                &AudioEffectConfig::PitchShift {
                     semitones: 12.0,
                     mix: 1.0,
                 },
