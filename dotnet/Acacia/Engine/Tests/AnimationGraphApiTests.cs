@@ -39,7 +39,7 @@ public class AnimationGraphApiTests
         var descriptor = graph.Build();
 
         Assert.Equal("HeroLocomotion", descriptor.Name);
-        Assert.Equal(skeleton, descriptor.Skeleton);
+        Assert.Equal(skeleton, descriptor.SkeletonId);
         Assert.Equal(3, descriptor.Parameters.Count);
         Assert.Contains(descriptor.Parameters, parameter =>
             parameter.Id == speed.Id && parameter.Kind == AnimationParameterKind.Float
@@ -153,13 +153,13 @@ public class AnimationGraphApiTests
     {
         var animator = new Animator3D(TestEntity);
 
-        Assert.Throws<ArgumentException>(() => animator.Graph = AssetRef<AnimationGraphAsset>.Empty);
+        Assert.Throws<ArgumentException>(() => animator.GraphInstance = AssetRef<AnimationGraphAsset>.Empty);
     }
 
     [Fact]
-    public void Animator3D_Graph_IsPublicAnimationGraphAssetReferenceProperty()
+    public void Animator3D_GraphInstance_IsPublicAnimationGraphAssetReferenceProperty()
     {
-        var property = typeof(Animator3D).GetProperty("Graph");
+        var property = typeof(Animator3D).GetProperty("GraphInstance");
 
         Assert.NotNull(property);
         Assert.NotNull(property!.GetMethod);

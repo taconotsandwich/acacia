@@ -47,7 +47,7 @@ public class UICanonicalMessageTests
         byte[] args = new byte[UIAbi.UICommandBindingValue.Size];
         UIMessageBuilder.U64(args, 0, 1);
         UIMessageBuilder.U64(args, UIAbi.UICommandBindingValue.document_instance, 987);
-        UIMessageBuilder.U32(args, UIAbi.UICommandBindingValue.binding, UIBindingId.From("chosen").Value);
+        UIMessageBuilder.U32(args, UIAbi.UICommandBindingValue.binding, UIBindingId.FromName("chosen").Value);
         builder.Value(
             args,
             UIAbi.UICommandBindingValue.value,

@@ -65,7 +65,7 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(-1f, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(float.NaN, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(1f, float.PositiveInfinity)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Background = new Vector4(0f, 0f, 0f, 2f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.BackgroundColor = new Vector4(0f, 0f, 0f, 2f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.WorldToScreenPoint(new Vector2(float.NaN, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             camera.ScreenToWorldPoint(new Vector2(0f, float.PositiveInfinity))

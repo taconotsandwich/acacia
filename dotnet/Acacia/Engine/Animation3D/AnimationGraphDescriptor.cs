@@ -15,7 +15,7 @@ public sealed class AnimationGraphDescriptor
     )
     {
         Name = name;
-        Skeleton = skeleton;
+        SkeletonId = skeleton;
         Parameters = new ReadOnlyCollection<AnimationParameterDescriptor>(parameters.ToArray());
         Slots = new ReadOnlyCollection<AnimationSlot>(slots.ToArray());
         Nodes = new ReadOnlyCollection<AnimationNodeDescriptor>(nodes.ToArray());
@@ -23,7 +23,7 @@ public sealed class AnimationGraphDescriptor
     }
 
     public string Name { get; }
-    public AssetRef<SkeletonAsset> Skeleton { get; }
+    public AssetRef<SkeletonAsset> SkeletonId { get; }
     public IReadOnlyList<AnimationParameterDescriptor> Parameters { get; }
     public IReadOnlyList<AnimationSlot> Slots { get; }
     public IReadOnlyList<AnimationNodeDescriptor> Nodes { get; }

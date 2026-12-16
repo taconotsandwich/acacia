@@ -19,7 +19,7 @@ public sealed partial class Animator3D
     /// <param name="restart">What happens when the state already shows.</param>
     /// <param name="sync">Where the state's clips start.</param>
     /// <param name="owner">Who is running this playback, if anyone.</param>
-    public AnimationPlayback Play(
+    public AnimationPlayback PlayState(
         AnimationState state,
         AnimationFade fade = default,
         AnimationRestart restart = AnimationRestart.Restart,
@@ -91,7 +91,7 @@ public sealed partial class Animator3D
     /// it is the state shown when its channel next evaluates. Silent by default, for a
     /// scrub that must not fire gameplay events.
     /// </summary>
-    public void Seek(
+    public void SeekState(
         AnimationState state,
         float normalizedTime,
         AnimationSeekEvents events = AnimationSeekEvents.Silent

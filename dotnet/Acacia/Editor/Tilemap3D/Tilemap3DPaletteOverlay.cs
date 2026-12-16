@@ -117,7 +117,7 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
                 ]
             ))
             .ToArray();
-        _gui.Presentation.ReplaceCollection(UICollectionId.From("tiles"), rows);
+        _gui.Presentation.ReplaceCollection(UICollectionId.FromName("tiles"), rows);
         if (_gui.Presentation.TryFindElement("floor-level", out var floor))
             _gui.Presentation.TrySetValue(floor, brush.FloorLevel);
         foreach (var mode in Enum.GetValues<Tilemap3DPaintMode>())
@@ -128,7 +128,8 @@ public sealed class Tilemap3DPaletteOverlay : EditorOverlay
                 _gui.Presentation.TrySetClass(button, "selected", brush.FloorAxis == axis);
     }
 
-    private static UICollectionField Field(string name, UIValue value) => new(UICollectionFieldId.From(name), value);
+    private static UICollectionField Field(string name, UIValue value) =>
+        new(UICollectionFieldId.FromName(name), value);
 
     protected override void OnWillBeDestroyed()
     {

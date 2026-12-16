@@ -18,11 +18,11 @@ public sealed class AnimationGraph
     private AnimationGraph(string name, AssetRef<SkeletonAsset> skeleton)
     {
         Name = name;
-        Skeleton = skeleton;
+        SkeletonId = skeleton;
     }
 
     public string Name { get; }
-    public AssetRef<SkeletonAsset> Skeleton { get; }
+    public AssetRef<SkeletonAsset> SkeletonId { get; }
 
     public static AnimationGraph Create(string name, AssetRef<SkeletonAsset> skeleton = default)
     {
@@ -399,7 +399,7 @@ public sealed class AnimationGraph
     {
         if (_output.IsEmpty)
             throw new InvalidOperationException("Animation graph has no output pose.");
-        return new AnimationGraphDescriptor(Name, Skeleton, _parameters, _slots, _nodes, _output);
+        return new AnimationGraphDescriptor(Name, SkeletonId, _parameters, _slots, _nodes, _output);
     }
 
     internal AnimationPose AddBlendSpace1D(AnimationFloat parameter, IReadOnlyList<AnimationBlendSpace1DEntry> entries)

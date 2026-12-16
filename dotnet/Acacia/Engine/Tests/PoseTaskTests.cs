@@ -317,7 +317,7 @@ public class PoseTaskTests
 
         var wait = new AnimationTaskBrain(world, entity, ObserveTag("firing", AnimationObservation.Wait));
         Assert.Equal(LayerStatus.Running, wait.Frame());
-        rig.Animator.Play(rig.Shot);
+        rig.Animator.PlayState(rig.Shot);
         world.Step(AnimationTaskBrain.FrameSeconds);
         Assert.Equal(LayerStatus.Success, wait.Frame());
     }
@@ -407,13 +407,13 @@ public class PoseTaskTests
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
-        AnimationPlayback shot = rig.Animator.Play(rig.Shot);
+        AnimationPlayback shot = rig.Animator.PlayState(rig.Shot);
         AnimationPlayback land = shot.Then(rig.Land);
         world.Step(AnimationTaskBrain.FrameSeconds);
         Assert.Equal(PlaybackResult.Active, shot.Result);
         Assert.True(rig.Shows("firing"));
 
-        rig.Animator.Seek(rig.Shot, 1f);
+        rig.Animator.SeekState(rig.Shot, 1f);
         world.Step(AnimationTaskBrain.FrameSeconds);
         Assert.Equal(PlaybackResult.Completed, shot.Result);
         Assert.Equal(PlaybackResult.Active, land.Result);
@@ -443,9 +443,9 @@ public class PoseTaskTests
         Time.SetClockScale("cutscene", 2f);
         Time.TimeScale = 0f;
 
-        AnimationPlayback gamePlay = gameRig.Animator.Play(gameRig.Shot);
-        AnimationPlayback realPlay = realRig.Animator.Play(realRig.Shot);
-        AnimationPlayback customPlay = customRig.Animator.Play(customRig.Shot);
+        AnimationPlayback gamePlay = gameRig.Animator.PlayState(gameRig.Shot);
+        AnimationPlayback realPlay = realRig.Animator.PlayState(realRig.Shot);
+        AnimationPlayback customPlay = customRig.Animator.PlayState(customRig.Shot);
 
         float halfStep = PoseRig.ClipSeconds * 0.6f;
         world.Step(halfStep);

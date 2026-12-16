@@ -5,7 +5,7 @@ public readonly record struct UIActionId(uint Value)
     public static UIActionId None => default;
     public bool IsNone => Value == 0;
 
-    public static UIActionId From(string name)
+    public static UIActionId FromName(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         uint hash = 0x811c9dc5u;

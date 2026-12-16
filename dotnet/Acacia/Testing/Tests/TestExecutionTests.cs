@@ -99,7 +99,7 @@ public sealed class TestExecutionTests
                         async context =>
                         {
                             await context.Wait.Frames(2);
-                            Expect.True(false, "Assertion after two engine frames.");
+                            Expect.IsTrue(false, "Assertion after two engine frames.");
                         },
                         [],
                         []

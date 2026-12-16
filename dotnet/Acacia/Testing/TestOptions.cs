@@ -7,8 +7,8 @@ public sealed record TestOptions
     public TestPresentation Presentation { get; init; } = TestPresentation.Headless;
     public string[] Requires { get; init; } = [];
     public string[] Tags { get; init; } = [];
-    public double FrameDelta { get; init; } = 1.0 / 60.0;
-    public double? FixedDelta { get; init; }
+    public double FrameDeltaSecs { get; init; } = 1.0 / 60.0;
+    public double? FixedDeltaSecs { get; init; }
     public int MaxFrames { get; init; } = 600;
     public int TimeoutMilliseconds { get; init; } = 30_000;
 
@@ -17,14 +17,14 @@ public sealed record TestOptions
         if (!Enum.IsDefined(Host) || !Enum.IsDefined(Presentation))
             throw new ArgumentOutOfRangeException(nameof(Host), "Unknown test host or presentation.");
         if (
-            !double.IsFinite(FrameDelta)
-            || FrameDelta < 0.00001
-            || FrameDelta > 0.1
-            || FixedDelta is { } fixedDelta
+            !double.IsFinite(FrameDeltaSecs)
+            || FrameDeltaSecs < 0.00001
+            || FrameDeltaSecs > 0.1
+            || FixedDeltaSecs is { } fixedDelta
                 && (!double.IsFinite(fixedDelta) || fixedDelta < 0.00001 || fixedDelta > 0.1)
         )
             throw new ArgumentOutOfRangeException(
-                nameof(FrameDelta),
+                nameof(FrameDeltaSecs),
                 "Test clock deltas must be between 0.00001 and 0.1 seconds."
             );
         if (MaxFrames < 1 || TimeoutMilliseconds < 1)

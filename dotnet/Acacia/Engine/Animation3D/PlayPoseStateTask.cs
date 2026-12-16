@@ -28,7 +28,7 @@ public sealed class PlayPoseStateTask : BehaviorTask<PlayPoseStateTaskConfig>
             return LayerStatus.Failure;
         try
         {
-            AnimationPlayback playback = animator.Play(
+            AnimationPlayback playback = animator.PlayState(
                 PoseTasks.State(config.Channel, config.State),
                 new AnimationFade(config.FadeSeconds, config.Curve),
                 config.Restart,

@@ -4,7 +4,7 @@ namespace Acacia.Engine;
 /// <summary>Describes a 2D joint that exceeded its break force or torque threshold.</summary>
 public readonly struct JointBrokenEvent2D
 {
-    public Node? Joint { get; }
+    public Node? JointEntity { get; }
 
     public Node? BodyA { get; }
 
@@ -16,7 +16,7 @@ public readonly struct JointBrokenEvent2D
 
     public JointBrokenEvent2D(Node? joint, Node? bodyA, Node? bodyB, float breakingForce, float breakingTorque)
     {
-        Joint = joint;
+        JointEntity = joint;
         BodyA = bodyA;
         BodyB = bodyB;
         BreakingForce = breakingForce;

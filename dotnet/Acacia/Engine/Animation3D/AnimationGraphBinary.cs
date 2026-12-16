@@ -19,7 +19,7 @@ internal static class AnimationGraphBinary
         writer.Write(Magic);
         writer.Write(BinaryVersion);
         writer.Write((ushort)0);
-        WriteAsset(writer, descriptor.Skeleton.Id);
+        WriteAsset(writer, descriptor.SkeletonId.Id);
 
         writer.Write((uint)descriptor.Parameters.Count);
         foreach (var parameter in descriptor.Parameters)

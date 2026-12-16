@@ -26,7 +26,7 @@ public class AnimationSoftReachTests
         Assert.Equal(0f, node.SoftReach);
         var invalid = new AnimationGraphDescriptor(
             descriptor.Name,
-            descriptor.Skeleton,
+            descriptor.SkeletonId,
             descriptor.Parameters,
             descriptor.Slots,
             [descriptor.Nodes[0], node with { SoftReach = fraction }],
