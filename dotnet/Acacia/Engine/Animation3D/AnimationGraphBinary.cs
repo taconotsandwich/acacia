@@ -418,7 +418,7 @@ internal static class AnimationGraphBinary
             writer.Write(parameter.Value.Value);
     }
 
-    private static void WriteMask(BinaryWriter writer, AnimationBoneMask? mask)
+    private static void WriteMask(BinaryWriter writer, BoneMask? mask)
     {
         writer.Write((byte)(mask == null ? 0 : 1));
         if (mask == null)

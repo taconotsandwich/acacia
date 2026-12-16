@@ -572,7 +572,7 @@
     <Compile Include="Animation3D/AnimationBlendSpace1DNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace2DEntry.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace2DNodeDescriptor.cs" />
-    <Compile Include="Animation3D/AnimationBoneMask.cs" />
+    <Compile Include="Animation3D/BoneMask.cs" />
     <Compile Include="Animation3D/AnimationBool.cs" />
     <Compile Include="Animation3D/AnimationClipNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationFloat.cs" />

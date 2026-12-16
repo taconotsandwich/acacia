@@ -607,7 +607,7 @@ files = [
   "Animation3D/AnimationBlendSpace1DNodeDescriptor.cs",
   "Animation3D/AnimationBlendSpace2DEntry.cs",
   "Animation3D/AnimationBlendSpace2DNodeDescriptor.cs",
-  "Animation3D/AnimationBoneMask.cs",
+  "Animation3D/BoneMask.cs",
   "Animation3D/AnimationBool.cs",
   "Animation3D/AnimationClipNodeDescriptor.cs",
   "Animation3D/AnimationFloat.cs",

@@ -6,5 +6,5 @@ public sealed record AnimationMontageSlotNodeDescriptor(
     AnimationNodeId Id,
     AnimationSlot Slot,
     AnimationNodeId Source,
-    AnimationBoneMask? Mask
+    BoneMask? Mask
 ) : AnimationNodeDescriptor(Id, AnimationNodeKind.MontageSlot);
