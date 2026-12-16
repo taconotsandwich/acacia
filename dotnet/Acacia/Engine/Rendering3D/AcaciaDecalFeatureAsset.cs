@@ -5,6 +5,6 @@ namespace Acacia.Engine.Rendering3D;
 
 public sealed class AcaciaDecalFeatureAsset : AcaciaRendererFeature3DAsset
 {
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decals;
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decal;
     public override string DisplayName => "Decals";
 }

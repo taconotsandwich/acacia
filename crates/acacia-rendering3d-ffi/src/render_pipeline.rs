@@ -138,7 +138,7 @@ pub(crate) fn prepare(config: &PipelineConfig) -> Result<PipelineApply, Pipeline
     let shadow_config = match config
         .features
         .iter()
-        .find(|feature| feature.id == "acacia::shadow_csm")
+        .find(|feature| feature.id == "acacia::shadow")
     {
         Some(feature) => {
             let shadow_config =

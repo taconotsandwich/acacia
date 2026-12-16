@@ -79,7 +79,7 @@ enabled = true
     }
     let cull = position(&after, "acacia::lit_gpu_cull");
     let deferred = position(&after, "acacia::deferred_lighting");
-    let opaque = position(&after, "acacia::opaque_unlit");
+    let opaque = position(&after, "acacia::opaque");
     assert!(deferred < cull && cull < opaque);
 }
 
@@ -87,7 +87,7 @@ enabled = true
 fn additive_replaces_present_feature_in_place_with_authored_config() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&world);
-    let shadow_index = position(&before, "acacia::shadow_csm");
+    let shadow_index = position(&before, "acacia::shadow");
 
     // Re-author the already-present shadow_csm feature with explicit settings and
     // disable it. shadow_csm produces no slot another feature requires, so the
@@ -97,7 +97,7 @@ fn additive_replaces_present_feature_in_place_with_authored_config() {
 rendering_path = 2
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = false
 settings = { atlas_size = 4096, cascade_count = 3, quality = 2 }
 "#,
@@ -111,11 +111,11 @@ settings = { atlas_size = 4096, cascade_count = 3, quality = 2 }
     let after: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
     // Same length (no insert), same position for shadow_csm (replaced in place).
     assert_eq!(after.len(), before.len());
-    assert_eq!(position(&after, "acacia::shadow_csm"), shadow_index);
+    assert_eq!(position(&after, "acacia::shadow"), shadow_index);
     // Authored enabled=false won.
     let shadow = info
         .iter()
-        .find(|feature| feature.id == "acacia::shadow_csm")
+        .find(|feature| feature.id == "acacia::shadow")
         .expect("shadow present");
     assert!(!shadow.enabled);
 }
@@ -181,7 +181,7 @@ enabled = true
     let after = pipeline_ids(&world);
     assert_eq!(after.len(), before.len() + 1);
     let fog = position(&after, "acacia::volumetric");
-    assert!(position(&after, "acacia::opaque_unlit") < fog);
+    assert!(position(&after, "acacia::opaque") < fog);
     assert!(position(&after, "acacia::deferred_lighting") < fog);
     assert!(fog < position(&after, "acacia::sky"));
 }
@@ -203,7 +203,7 @@ id = "acacia::depth_copy"
 enabled = true
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -219,8 +219,8 @@ enabled = true
 
     let ids = pipeline_ids(&world);
     assert!(position(&ids, "acacia::gbuffer") < position(&ids, "acacia::depth_copy"));
-    assert!(position(&ids, "acacia::depth_copy") < position(&ids, "acacia::decals"));
-    assert!(position(&ids, "acacia::decals") < position(&ids, "acacia::ssao"));
+    assert!(position(&ids, "acacia::depth_copy") < position(&ids, "acacia::decal"));
+    assert!(position(&ids, "acacia::decal") < position(&ids, "acacia::ssao"));
     assert!(position(&ids, "acacia::ssao") < position(&ids, "acacia::deferred_lighting"));
     assert!(position(&ids, "acacia::deferred_lighting") < position(&ids, "acacia::bloom"));
     assert!(position(&ids, "acacia::bloom") < position(&ids, "acacia::tonemap"));
@@ -400,7 +400,7 @@ enabled = true
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
-    assert!(ids.contains(&"acacia::opaque_unlit"), "3D opaque pass dropped: {ids:?}");
+    assert!(ids.contains(&"acacia::opaque"), "3D opaque pass dropped: {ids:?}");
     assert!(ids.contains(&"acacia::tonemap"), "3D tonemap pass dropped: {ids:?}");
     assert!(ids.contains(&"acacia::ui_overlay"), "ui_overlay not merged: {ids:?}");
 
@@ -451,7 +451,7 @@ fn additive_2d_config_without_sprites_baseline_is_loud_error() {
     let registry = full_registry();
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
+    for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(&registry, id));
     }
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));

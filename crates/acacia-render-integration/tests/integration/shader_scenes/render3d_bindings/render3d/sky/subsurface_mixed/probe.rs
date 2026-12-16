@@ -156,7 +156,7 @@ impl Probe {
             source: Arc::clone(&source),
         };
         let pipeline = app.world.resource_mut::<FeaturePipeline>();
-        let at = pipeline.feature_index("acacia::opaque_unlit").unwrap();
+        let at = pipeline.feature_index("acacia::opaque").unwrap();
         pipeline.insert_feature(at, Box::new(feature));
         Capture { target, source }
     }

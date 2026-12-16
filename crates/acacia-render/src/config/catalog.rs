@@ -63,7 +63,7 @@ const PKG_UI: &str = "acacia-ui";
 const FEATURES: &[AuthoredFeatureDescriptor] = &[
     descriptor(
         "AcaciaShadowFeatureAsset",
-        "acacia::shadow_csm",
+        "acacia::shadow",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -91,7 +91,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
     ),
     descriptor(
         "AcaciaDecalFeatureAsset",
-        "acacia::decals",
+        "acacia::decal",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -112,7 +112,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
     ),
     descriptor(
         "AcaciaContactShadowFeatureAsset",
-        "acacia::contact_shadows",
+        "acacia::contact_shadow",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -133,7 +133,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
     ),
     descriptor(
         "AcaciaOpaqueFeatureAsset",
-        "acacia::opaque_unlit",
+        "acacia::opaque",
         RENDERER_3D,
         PKG_RENDER3D,
         true,
@@ -162,7 +162,7 @@ const FEATURES: &[AuthoredFeatureDescriptor] = &[
     ),
     descriptor(
         "AcaciaTemporalAntiAliasingFeatureAsset",
-        "acacia::temporal_aa",
+        "acacia::temporal_anti_aliasing",
         RENDERER_3D,
         PKG_RENDER3D,
         true,

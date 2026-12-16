@@ -35,9 +35,9 @@ fn constructs_a_feature_from_empty_settings() {
     register_authored_feature_constructors(&mut registry);
 
     let feature = registry
-        .construct("acacia::opaque_unlit", &Table::new(), RendererContext::Renderer3D)
+        .construct("acacia::opaque", &Table::new(), RendererContext::Renderer3D)
         .expect("opaque_unlit constructs from empty settings");
-    assert_eq!(feature.id(), "acacia::opaque_unlit");
+    assert_eq!(feature.id(), "acacia::opaque");
 }
 
 #[test]
@@ -70,13 +70,13 @@ fn temporal_aa_takes_its_authored_settings_in_range() {
     register_authored_feature_constructors(&mut registry);
     let construct = |key: &str, value: acacia_binary::Value| {
         let settings = Table::from([(key.into(), value)]);
-        registry.construct("acacia::temporal_aa", &settings, RendererContext::Renderer3D)
+        registry.construct("acacia::temporal_anti_aliasing", &settings, RendererContext::Renderer3D)
     };
 
     let feature = registry
-        .construct("acacia::temporal_aa", &Table::new(), RendererContext::Renderer3D)
+        .construct("acacia::temporal_anti_aliasing", &Table::new(), RendererContext::Renderer3D)
         .expect("temporal_aa constructs from empty settings");
-    assert_eq!(feature.id(), "acacia::temporal_aa");
+    assert_eq!(feature.id(), "acacia::temporal_anti_aliasing");
     assert!(construct("quality", acacia_binary::Value::Integer(2)).is_ok());
     assert!(construct("quality", acacia_binary::Value::Integer(3)).is_err());
     assert!(construct("sharpness", acacia_binary::Value::Float(1.5)).is_err());

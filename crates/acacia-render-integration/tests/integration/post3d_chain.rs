@@ -29,7 +29,7 @@ struct SceneGeometryStub;
 
 impl RenderFeature for SceneGeometryStub {
     fn id(&self) -> &'static str {
-        "acacia::opaque_unlit"
+        "acacia::opaque"
     }
 
     fn name(&self) -> &str {
@@ -166,7 +166,7 @@ fn renderer_3d_chain_merges_anti_aliasing_after_every_ui_pass() {
     assert_eq!(
         merged_pipeline_ids(&world),
         vec![
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::tonemap",
             "acacia::ui_world_space",
             "acacia::ui_screen_camera",

@@ -266,7 +266,7 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { opaqueId.ToString(), bloomId.ToString() } };
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
-        Assert.Equal(true, TestDataPayload.Feature(config, "acacia::opaque_unlit")["enabled"]);
+        Assert.Equal(true, TestDataPayload.Feature(config, "acacia::opaque")["enabled"]);
         Assert.Equal(false, TestDataPayload.Feature(config, "acacia::bloom")["enabled"]);
     }
 

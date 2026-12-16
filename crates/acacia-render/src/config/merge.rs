@@ -12,7 +12,7 @@ use super::{PipelineConfig, RenderConfigError, RendererContext};
 /// encodes (shadow/lighting before opaque; opaque before skybox/transparent;
 /// the hdr post-process passes before tonemap; tonemap before the UI passes;
 /// the UI passes before anti_aliasing; anti_aliasing before composite).
-/// `acacia::contact_shadows` and `acacia::ssr` both read the depth and normals
+/// `acacia::contact_shadow` and `acacia::ssr` both read the depth and normals
 /// and neither reads what the other writes, so either order draws the same
 /// frame. `acacia::ssr` sorts second because the advanced plugin registers it
 /// second; a merge then keeps the order the plugin chose.
@@ -22,7 +22,7 @@ use super::{PipelineConfig, RenderConfigError, RendererContext};
 /// its meshes, so it sorts before the post effects; `acacia::exposure` meters
 /// that `hdr` once every scene pass drew it, before bloom spreads light over
 /// it; `acacia::sprites`, a `Camera2D`'s layer, draws on `ldr` after tonemap.
-/// `acacia::temporal_aa` resolves the `hdr` every scene pass drew over frames
+/// `acacia::temporal_anti_aliasing` resolves the `hdr` every scene pass drew over frames
 /// and publishes `temporal_hdr` in its place, so it sorts after the sprites
 /// and the exposure meter, which meters the frame's own light, and before
 /// bloom, so what follows sees the resolved colour.
@@ -51,20 +51,20 @@ use super::{PipelineConfig, RenderConfigError, RendererContext};
 /// such an id a loud error rather than a silent append.
 pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
     let rank = match id {
-        "acacia::shadow_csm" => 10,
+        "acacia::shadow" => 10,
         "acacia::terrain_shadow" => 12,
         "acacia::reflection_probes" => 15,
         "acacia::light_clusters" => 20,
         "acacia::gbuffer" => 30,
         "acacia::terrain_gbuffer" => 35,
         "acacia::depth_copy" => 40,
-        "acacia::decals" => 50,
+        "acacia::decal" => 50,
         "acacia::ssao" => 60,
-        "acacia::contact_shadows" => 65,
+        "acacia::contact_shadow" => 65,
         "acacia::ssr" => 67,
         "acacia::deferred_lighting" => 70,
         "acacia::subsurface" => 75,
-        "acacia::opaque_unlit" => 80,
+        "acacia::opaque" => 80,
         "acacia::terrain_forward" => 85,
         "acacia::object_motion" => 87,
         "acacia::volumetric" => 88,
@@ -75,7 +75,7 @@ pub(crate) fn canonical_feature_rank(id: &str) -> Option<u32> {
         "acacia::world_sprites" => 120,
         "acacia::ssr_scene_history" => 124,
         "acacia::exposure" => 125,
-        "acacia::temporal_aa" => 127,
+        "acacia::temporal_anti_aliasing" => 127,
         "acacia::motion_blur" => 128,
         "acacia::bloom" => 130,
         "acacia::color_grading" => 140,
@@ -191,7 +191,7 @@ fn canonical_replacement_index_in_context(
 }
 
 /// True when the live pipeline is a *pure* 2D player shape: it hosts
-/// `acacia::sprites` and neither of the 3D `acacia::opaque_unlit` /
+/// `acacia::sprites` and neither of the 3D `acacia::opaque` /
 /// `acacia::gbuffer` passes. This is a player-boot property, not a merge
 /// precondition -- the editor's combined 2D+3D viewport hosts a 2D renderer
 /// alongside the 3D chain without being pure 2D. The additive merge derives its
@@ -200,7 +200,7 @@ fn canonical_replacement_index_in_context(
 /// variants).
 fn baseline_is_pure_2d(info: &[FeatureInfo]) -> bool {
     info.iter().any(|f| f.id == "acacia::sprites")
-        && !info.iter().any(|f| f.id == "acacia::opaque_unlit")
+        && !info.iter().any(|f| f.id == "acacia::opaque")
         && !info.iter().any(|f| f.id == "acacia::gbuffer")
 }
 
@@ -443,11 +443,11 @@ where
     let path = authored_rendering_path(config)?;
     let ops = plan_authored_merge(config, pipeline, build_feature)?;
     apply_authored_merge(ops, pipeline);
-    if !is_2d_renderer_config(config) && pipeline.has_feature("acacia::temporal_aa") {
+    if !is_2d_renderer_config(config) && pipeline.has_feature("acacia::temporal_anti_aliasing") {
         let temporal_authored = config
             .features
             .iter()
-            .any(|feature| feature.id == "acacia::temporal_aa");
+            .any(|feature| feature.id == "acacia::temporal_anti_aliasing");
         let screen_authored = config
             .features
             .iter()
@@ -455,7 +455,7 @@ where
         // Applying a renderer again replaces its AA choice, including a
         // return from explicit screen AA to the available temporal default.
         if !temporal_authored {
-            pipeline.set_feature_enabled("acacia::temporal_aa", !screen_authored);
+            pipeline.set_feature_enabled("acacia::temporal_anti_aliasing", !screen_authored);
         }
         if !screen_authored {
             pipeline.set_feature_enabled("acacia::anti_aliasing", false);

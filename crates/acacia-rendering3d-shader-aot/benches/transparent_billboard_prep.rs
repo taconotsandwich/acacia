@@ -49,7 +49,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
     assert!(
         app.world
             .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<MeshFilter>("MeshFilter");

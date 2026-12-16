@@ -355,7 +355,7 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
         .world_mut()
         .resource_mut::<acacia_render::RenderPipeline>();
     assert!(pipeline.remove_feature(acacia_render::RenderFeature::id(&observer)));
-    let temporal = pipeline.feature_index("acacia::temporal_aa").unwrap();
+    let temporal = pipeline.feature_index("acacia::temporal_anti_aliasing").unwrap();
     pipeline.insert_feature(temporal, Box::new(observer));
     enabled(&mut fixture.scene, false);
     let reference = physical_center(&fixture.frame());

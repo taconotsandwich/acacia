@@ -8,11 +8,11 @@ pub struct OpaqueUnlitFeature;
 
 impl RenderFeature for OpaqueUnlitFeature {
     fn id(&self) -> &'static str {
-        "acacia::opaque_unlit"
+        "acacia::opaque"
     }
 
     fn name(&self) -> &str {
-        "Opaque Unlit"
+        "Opaque"
     }
 
     fn description(&self) -> &str {

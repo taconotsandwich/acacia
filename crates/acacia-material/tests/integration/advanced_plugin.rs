@@ -90,7 +90,7 @@ fn plugin_registers_expected_feature_count() {
     let ids: Vec<&'static str> = advanced.feature_info().into_iter().map(|info| info.id).collect();
     assert!(ids.contains(&"acacia::depth_copy"));
     assert!(ids.contains(&"acacia::ssao"));
-    assert!(ids.contains(&"acacia::decals"));
+    assert!(ids.contains(&"acacia::decal"));
     assert!(ids.contains(&"acacia::ssr"));
 }
 

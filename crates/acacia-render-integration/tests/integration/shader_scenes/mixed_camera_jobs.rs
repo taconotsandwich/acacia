@@ -146,7 +146,7 @@ pub(super) fn composed_mixed_app(
     assert!(
         app.world
             .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     if camera2d_jobs {
         app.add_plugin(InterleavedCamera2DPlugin);

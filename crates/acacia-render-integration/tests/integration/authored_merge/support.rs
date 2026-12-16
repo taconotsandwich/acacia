@@ -52,7 +52,7 @@ pub(super) fn config_from_toml(source: &str) -> PipelineConfig {
 fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
     let mut pipeline = RenderPipeline::new();
     for id in [
-        "acacia::shadow_csm",
+        "acacia::shadow",
         "acacia::light_clusters",
         "acacia::gbuffer",
         "acacia::deferred_lighting",
@@ -64,7 +64,7 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
         name: "Lit GPU Cull",
     }));
     for id in [
-        "acacia::opaque_unlit",
+        "acacia::opaque",
         "acacia::sky",
         "acacia::tonemap",
         "acacia::ui_overlay",
@@ -82,7 +82,7 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
 /// player shape.
 pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
     let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
+    for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
     pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));

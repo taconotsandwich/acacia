@@ -64,7 +64,7 @@ impl RenderFeature for ContactShadowFeature {
         false
     }
     fn id(&self) -> &'static str {
-        "acacia::contact_shadows"
+        "acacia::contact_shadow"
     }
     fn name(&self) -> &str {
         "Contact Shadows"

@@ -24,7 +24,7 @@ use crate::{
 
 /// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
-    registry.register("acacia::shadow_csm", |_settings, _context| Ok(Box::new(ShadowFeature)));
+    registry.register("acacia::shadow", |_settings, _context| Ok(Box::new(ShadowFeature)));
     registry.register("acacia::light_clusters", |settings, _context| {
         let config = LightClustersConfig {
             tile_size: setting_u32_at_least(settings, "tile_size", 16, 1)?,
@@ -33,7 +33,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         };
         Ok(Box::new(LightClustersFeature::with_config(config)))
     });
-    registry.register("acacia::opaque_unlit", |_settings, _context| {
+    registry.register("acacia::opaque", |_settings, _context| {
         Ok(Box::new(OpaqueUnlitFeature))
     });
     registry.register("acacia::transparent", |_settings, _context| {
@@ -43,7 +43,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     registry.register("acacia::depth_copy", |_settings, _context| {
         Ok(Box::new(DepthCopyFeature))
     });
-    registry.register("acacia::decals", |_settings, _context| {
+    registry.register("acacia::decal", |_settings, _context| {
         Ok(Box::new(DecalFeature::new()))
     });
     registry.register("acacia::ssao", |settings, _context| {
@@ -56,7 +56,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         };
         Ok(Box::new(SsaoFeature::with_config(config)))
     });
-    registry.register("acacia::contact_shadows", |settings, _context| {
+    registry.register("acacia::contact_shadow", |settings, _context| {
         Ok(Box::new(crate::ContactShadowFeature::with_config(
             crate::ContactShadowConfig::from_settings(settings)?,
         )))
@@ -91,7 +91,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         };
         Ok(Box::new(MotionBlurFeature::with_config(config)))
     });
-    registry.register("acacia::temporal_aa", |settings, _context| {
+    registry.register("acacia::temporal_anti_aliasing", |settings, _context| {
         let defaults = TemporalAaConfig::default();
         let quality = setting_u32(settings, "quality", defaults.quality.index())?;
         let quality = TemporalAntiAliasingQuality::from_index(quality)

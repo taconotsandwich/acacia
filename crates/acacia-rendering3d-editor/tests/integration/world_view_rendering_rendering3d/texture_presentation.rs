@@ -20,7 +20,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
                 .app
                 .world
                 .resource_mut::<acacia_render::RenderPipeline>()
-                .remove_feature("acacia::temporal_aa")
+                .remove_feature("acacia::temporal_anti_aliasing")
         );
         if surface == ViewportSurfaceKind::RuntimeGameView {
             let camera = renderer.app.world.spawn();

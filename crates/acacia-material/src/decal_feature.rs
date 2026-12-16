@@ -89,7 +89,7 @@ struct PreparedDecal {
 
 impl RenderFeature for DecalFeature {
     fn id(&self) -> &'static str {
-        "acacia::decals"
+        "acacia::decal"
     }
 
     // Decals draw into the G-buffer, which only the deferred path writes.

@@ -300,7 +300,7 @@ fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeli
     assert_eq!(
         enabled_ids(&config),
         [
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::sky",
             "acacia::transparent",
             "acacia::world_sprites",
@@ -319,7 +319,7 @@ fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
                 "AcaciaOpaqueFeatureAsset",
                 "AcaciaTonemapFeatureAsset",
             ],
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::world_sprites",
         ),
         (

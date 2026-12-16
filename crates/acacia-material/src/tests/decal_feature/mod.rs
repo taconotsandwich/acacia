@@ -6,7 +6,7 @@ use acacia_render::debug::compiled_pass_names;
 #[test]
 fn decal_feature_id_and_name() {
     let feature = DecalFeature::new();
-    assert_eq!(feature.id(), "acacia::decals");
+    assert_eq!(feature.id(), "acacia::decal");
     assert_eq!(feature.name(), "Deferred Decals");
     assert!(!feature.description().is_empty());
 }

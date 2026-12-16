@@ -56,7 +56,7 @@ fn prep_plugin_does_not_register_feature() {
 fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
     let mut pipeline = RenderPipeline::new();
     for id in [
-        "acacia::opaque_unlit",
+        "acacia::opaque",
         "acacia::transparent",
         "acacia::ssr",
         "acacia::bloom",
@@ -74,7 +74,7 @@ fn a_3d_chain_draws_world_sprites_into_hdr_and_the_camera2d_layer_on_ldr() {
     assert_eq!(
         ids,
         vec![
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::transparent",
             "acacia::ssr",
             "acacia::world_sprites",
@@ -229,7 +229,7 @@ fn the_interleaved_plugin_draws_camera2d_jobs_straight_into_the_frame() {
 
     let mut app = App::new();
     let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::opaque_unlit", "acacia::tonemap", "acacia::composite"] {
+    for id in ["acacia::opaque", "acacia::tonemap", "acacia::composite"] {
         pipeline.add_feature(Box::new(TestFeature { id }));
     }
     app.add_resource(pipeline);

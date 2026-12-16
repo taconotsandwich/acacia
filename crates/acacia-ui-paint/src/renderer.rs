@@ -327,7 +327,7 @@ fn insert_camera2d_ui_features(pipeline: &mut RenderPipeline) {
 }
 
 fn insert_ui_features_into(pipeline: &mut RenderPipeline, overlay_target: &'static str) {
-    let depth = pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
+    let depth = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
     let target = if pipeline.has_feature("acacia::composite") {
         "ldr"
     } else {

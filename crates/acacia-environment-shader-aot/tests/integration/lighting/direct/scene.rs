@@ -258,7 +258,7 @@ impl LitScene {
         self.app
             .world
             .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa");
+            .remove_feature("acacia::temporal_anti_aliasing");
     }
 
     pub(in crate::lighting) fn install_environment(&mut self) {

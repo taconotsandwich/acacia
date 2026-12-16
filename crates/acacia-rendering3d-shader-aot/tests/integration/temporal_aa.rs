@@ -543,7 +543,7 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
         let sizes = Arc::new(Mutex::new(Vec::new()));
         {
             let pipeline = view.app.world.resource_mut::<RenderPipeline>();
-            let index = pipeline.feature_index("acacia::temporal_aa").unwrap() + 1;
+            let index = pipeline.feature_index("acacia::temporal_anti_aliasing").unwrap() + 1;
             pipeline.insert_feature(index, Box::new(ResolveSize(Arc::clone(&sizes))));
         }
         for _ in 0..3 {

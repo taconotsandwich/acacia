@@ -8,7 +8,7 @@ use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 pub const LINE_RENDER_FEATURE_ID: &str = "acacia::line_ribbon";
 const LINE_COLOR_TARGET: &str = "hdr";
 const LINE_DEPTH_TARGET: &str = "depth";
-const TEMPORAL_AA_FEATURE_ID: &str = "acacia::temporal_aa";
+const TEMPORAL_AA_FEATURE_ID: &str = "acacia::temporal_anti_aliasing";
 const TONEMAP_FEATURE_ID: &str = "acacia::tonemap";
 const COMPOSITE_FEATURE_ID: &str = "acacia::composite";
 

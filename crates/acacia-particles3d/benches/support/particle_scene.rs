@@ -123,7 +123,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
     assert!(
         app.world
             .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = target.create(gpu, app.world.resource_mut::<TextureStore>());

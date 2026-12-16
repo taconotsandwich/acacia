@@ -167,7 +167,7 @@ impl Scene {
         pipeline.set_feature_enabled("acacia::bloom", false);
         acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
         let trace = Trace::default();
-        let at = pipeline.feature_index("acacia::opaque_unlit").unwrap();
+        let at = pipeline.feature_index("acacia::opaque").unwrap();
         pipeline.insert_feature(at, Box::new(trace.clone()));
         Self {
             app,

@@ -121,7 +121,7 @@ fn light2d_active(_world: &acacia_ecs::World) -> bool {
 fn insert_sprites_features(pipeline: &mut RenderPipeline, light2d_active: bool) {
     // In a 3D chain the sprites a 3D camera sees draw into `hdr` among its
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
-    let has_3d = pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
+    let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
     if has_3d {
         insert_feature_in_canonical_order(pipeline, Box::new(SpritesFeature::world_sprites()));
     }

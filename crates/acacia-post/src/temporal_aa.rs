@@ -39,7 +39,7 @@ use crate::uniforms::TemporalAaParamsGpu;
 use gpu::{ResolvePipeline, ResolveViews, depth_view, params_buffer, resolve_bind_group, texture_view};
 
 /// The id of [`TemporalAaFeature`].
-pub const TEMPORAL_AA: &str = "acacia::temporal_aa";
+pub const TEMPORAL_ANTI_ALIASING: &str = "acacia::temporal_anti_aliasing";
 /// The resolved scene colour, which the feature publishes and keeps.
 pub const TEMPORAL_HDR: &str = "temporal_hdr";
 /// The view's previous `temporal_hdr`, imported into this frame's graph.
@@ -222,7 +222,7 @@ impl RenderFeature for TemporalAaFeature {
     }
 
     fn id(&self) -> &'static str {
-        TEMPORAL_AA
+        TEMPORAL_ANTI_ALIASING
     }
 
     fn name(&self) -> &str {

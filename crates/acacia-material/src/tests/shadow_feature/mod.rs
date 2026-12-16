@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn shadow_feature_id() {
     let feature = ShadowFeature;
-    assert_eq!(feature.id(), "acacia::shadow_csm");
+    assert_eq!(feature.id(), "acacia::shadow");
 }
 
 #[test]

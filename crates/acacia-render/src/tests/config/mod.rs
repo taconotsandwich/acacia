@@ -54,7 +54,7 @@ fn pipeline_config_from_toml_string() {
 type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -64,5 +64,5 @@ enabled = true
     let config = PipelineConfig::from_toml(toml_str).unwrap();
     assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer3DAsset"));
     assert_eq!(config.features.len(), 2);
-    assert_eq!(config.features[0].id, "acacia::opaque_unlit");
+    assert_eq!(config.features[0].id, "acacia::opaque");
 }

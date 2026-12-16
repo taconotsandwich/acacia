@@ -115,7 +115,7 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
         .with_label(ID),
     );
     let pipeline_owner = app.world.resource_mut::<FeaturePipeline>();
-    let at = pipeline_owner.feature_index("acacia::opaque_unlit").unwrap();
+    let at = pipeline_owner.feature_index("acacia::opaque").unwrap();
     pipeline_owner.insert_feature(
         at,
         Box::new(Diagnostic(Arc::new(Coverage {

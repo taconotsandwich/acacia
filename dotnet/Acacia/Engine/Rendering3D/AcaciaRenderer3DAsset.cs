@@ -28,14 +28,14 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         {
             RenderingPath.Forward => new[]
             {
-                AcaciaRenderFeatureIds.OpaqueUnlit,
+                AcaciaRenderFeatureIds.Opaque,
                 AcaciaRenderFeatureIds.Tonemap,
                 AcaciaRenderFeatureIds.Composite,
             },
             RenderingPath.ForwardPlus => new[]
             {
                 AcaciaRenderFeatureIds.LightClusters,
-                AcaciaRenderFeatureIds.OpaqueUnlit,
+                AcaciaRenderFeatureIds.Opaque,
                 AcaciaRenderFeatureIds.Tonemap,
                 AcaciaRenderFeatureIds.Composite,
             },
@@ -88,7 +88,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
 
         AddDefaultFeature(
             features,
-            AcaciaRenderFeatureIdValues.ShadowCsm,
+            AcaciaRenderFeatureIdValues.Shadow,
             FeatureSettings(
                 ("atlas_size", 2048),
                 ("cascade_count", 4),
@@ -110,11 +110,11 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         {
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.GBuffer);
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.DeferredLighting);
-            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.OpaqueUnlit);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Opaque);
         }
         else
         {
-            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.OpaqueUnlit);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Opaque);
         }
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sky);
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Transparent);

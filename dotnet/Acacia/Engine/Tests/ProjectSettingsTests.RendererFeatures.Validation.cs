@@ -70,7 +70,7 @@ public partial class ProjectSettingsTests
         var diagnostics = s.Validate();
 
         Assert.Contains(diagnostics, d =>
-            d.Code == "ACRP109" && d.Message.Contains("acacia::opaque_unlit", StringComparison.Ordinal)
+            d.Code == "ACRP109" && d.Message.Contains("acacia::opaque", StringComparison.Ordinal)
         );
     }
 
@@ -127,7 +127,7 @@ public partial class ProjectSettingsTests
 
         Assert.Contains(diagnostics, diagnostic =>
             diagnostic.Code == "ACRP109"
-            && diagnostic.Message.Contains("acacia::decals", StringComparison.Ordinal)
+            && diagnostic.Message.Contains("acacia::decal", StringComparison.Ordinal)
             && diagnostic.Message.Contains("acacia::ssao", StringComparison.Ordinal)
         );
         Assert.Contains(diagnostics, diagnostic =>
@@ -238,20 +238,20 @@ public partial class ProjectSettingsTests
         Assert.Equal(
             new[]
             {
-                AcaciaRenderFeatureIds.ShadowCsm,
-                AcaciaRenderFeatureIds.OpaqueUnlit,
+                AcaciaRenderFeatureIds.Shadow,
+                AcaciaRenderFeatureIds.Opaque,
                 AcaciaRenderFeatureIds.Transparent,
                 AcaciaRenderFeatureIds.LightClusters,
                 AcaciaRenderFeatureIds.GBuffer,
                 AcaciaRenderFeatureIds.DepthCopy,
-                AcaciaRenderFeatureIds.Decals,
+                AcaciaRenderFeatureIds.Decal,
                 AcaciaRenderFeatureIds.Ssao,
                 AcaciaRenderFeatureIds.Volumetric,
-                AcaciaRenderFeatureIds.ContactShadows,
+                AcaciaRenderFeatureIds.ContactShadow,
                 AcaciaRenderFeatureIds.DeferredLighting,
                 AcaciaRenderFeatureIds.Subsurface,
                 AcaciaRenderFeatureIds.Sky,
-                AcaciaRenderFeatureIds.HizBuild,
+                AcaciaRenderFeatureIds.HiZBuild,
                 AcaciaRenderFeatureIds.Ssr,
                 AcaciaRenderFeatureIds.DepthOfField,
                 AcaciaRenderFeatureIds.MotionBlur,
@@ -268,7 +268,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Composite,
                 AcaciaRenderFeatureIds.GpuCull,
                 AcaciaRenderFeatureIds.IndirectDraw,
-                AcaciaRenderFeatureIds.SkinnedMeshes,
+                AcaciaRenderFeatureIds.SkinnedMeshDeform,
             },
             ids
         );
@@ -328,15 +328,15 @@ public partial class ProjectSettingsTests
 
         var expected = new[]
         {
-            AcaciaRenderFeatureIdValues.ShadowCsm,
+            AcaciaRenderFeatureIdValues.Shadow,
             AcaciaRenderFeatureIdValues.LightClusters,
-            AcaciaRenderFeatureIdValues.OpaqueUnlit,
+            AcaciaRenderFeatureIdValues.Opaque,
             AcaciaRenderFeatureIdValues.Transparent,
             AcaciaRenderFeatureIdValues.GBuffer,
             AcaciaRenderFeatureIdValues.DepthCopy,
-            AcaciaRenderFeatureIdValues.Decals,
+            AcaciaRenderFeatureIdValues.Decal,
             AcaciaRenderFeatureIdValues.Ssao,
-            AcaciaRenderFeatureIdValues.ContactShadows,
+            AcaciaRenderFeatureIdValues.ContactShadow,
             AcaciaRenderFeatureIdValues.DeferredLighting,
             AcaciaRenderFeatureIdValues.Subsurface,
             AcaciaRenderFeatureIdValues.Sky,
@@ -459,7 +459,7 @@ public partial class ProjectSettingsTests
         };
         Assert.Empty(valid.Validate());
         var config = TestDataPayload.DecodeTable(valid.ToPipelineConfigPayload());
-        var settings = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::temporal_aa"), "settings");
+        var settings = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::temporal_anti_aliasing"), "settings");
         Assert.Equal(2L, Convert.ToInt64(settings["quality"]));
         Assert.Equal(0.25, Assert.IsType<double>(settings["sharpness"]), 5);
         Assert.Equal(0.05, Assert.IsType<double>(settings["current_frame_weight"]), 5);
@@ -481,7 +481,7 @@ public partial class ProjectSettingsTests
         Assert.Contains(resolvedAfterBloom.Validate(), diagnostic =>
             diagnostic.Code == "ACRP109"
             && diagnostic.Message.Contains(
-                "'acacia::temporal_aa' must be ordered before 'acacia::bloom'",
+                "'acacia::temporal_anti_aliasing' must be ordered before 'acacia::bloom'",
                 StringComparison.Ordinal
             )
         );
@@ -501,7 +501,7 @@ public partial class ProjectSettingsTests
         Assert.Contains(resolvedBeforeTransparent.Validate(), diagnostic =>
             diagnostic.Code == "ACRP109"
             && diagnostic.Message.Contains(
-                "'acacia::transparent' must be ordered before 'acacia::temporal_aa'",
+                "'acacia::transparent' must be ordered before 'acacia::temporal_anti_aliasing'",
                 StringComparison.Ordinal
             )
         );

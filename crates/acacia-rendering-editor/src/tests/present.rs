@@ -399,7 +399,7 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         let _ = app
             .world
             .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa");
+            .remove_feature("acacia::temporal_anti_aliasing");
         app
     }
 

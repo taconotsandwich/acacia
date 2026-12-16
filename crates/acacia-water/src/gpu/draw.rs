@@ -31,7 +31,7 @@ pub(crate) const WATER_FEATURE_ID: &str = "acacia::water";
 const COLOR_TARGET: &str = "hdr";
 const DEPTH_TARGET: &str = "depth";
 /// The features of a 3D frame that draw its opaque scene and its depth.
-const OPAQUE_FEATURE_IDS: [&str; 2] = ["acacia::opaque_unlit", "acacia::gbuffer"];
+const OPAQUE_FEATURE_IDS: [&str; 2] = ["acacia::opaque", "acacia::gbuffer"];
 
 /// Cells along a clipmap level's side, as `GRID` in `water/surface.wgsl`.
 const GRID: u32 = 64;

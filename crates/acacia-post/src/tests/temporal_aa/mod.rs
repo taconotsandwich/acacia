@@ -292,7 +292,7 @@ fn the_feature_jitters_and_reads_motion_only_in_views_it_resolves() {
     assert!(feature.jitter());
     assert!(feature.reads_motion());
     assert!(!feature.in_capture());
-    assert_eq!(feature.id(), TEMPORAL_AA);
+    assert_eq!(feature.id(), TEMPORAL_ANTI_ALIASING);
 }
 
 #[test]

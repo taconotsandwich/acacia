@@ -356,7 +356,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     assert!(
         app.world
             .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<RenderLayers>("RenderLayers");

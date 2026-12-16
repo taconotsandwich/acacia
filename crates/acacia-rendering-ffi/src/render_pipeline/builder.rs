@@ -7,21 +7,21 @@ use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
 fn is_native_feature(id: &str) -> bool {
     matches!(
         id,
-        "acacia::shadow_csm"
+        "acacia::shadow"
             | "acacia::light_clusters"
-            | "acacia::opaque_unlit"
+            | "acacia::opaque"
             | "acacia::transparent"
             | "acacia::gbuffer"
             | "acacia::depth_copy"
-            | "acacia::decals"
+            | "acacia::decal"
             | "acacia::ssao"
-            | "acacia::contact_shadows"
+            | "acacia::contact_shadow"
             | "acacia::deferred_lighting"
             | "acacia::subsurface"
             | "acacia::volumetric"
             | "acacia::sky"
             | "acacia::depth_of_field"
-            | "acacia::temporal_aa"
+            | "acacia::temporal_anti_aliasing"
             | "acacia::motion_blur"
             | "acacia::bloom"
             | "acacia::color_grading"
@@ -40,7 +40,7 @@ fn is_native_feature(id: &str) -> bool {
 fn is_unsupported_feature(id: &str) -> bool {
     matches!(
         id,
-        "acacia::hiz_build" | "acacia::ssr" | "acacia::gpu_cull" | "acacia::skinned_meshes"
+        "acacia::hiz_build" | "acacia::ssr" | "acacia::gpu_cull" | "acacia::skinned_mesh_deform"
     )
 }
 

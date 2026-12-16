@@ -17,7 +17,7 @@ id = "acacia::depth_copy"
 enabled = true
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -29,7 +29,7 @@ id = "acacia::deferred_lighting"
 enabled = true
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -106,10 +106,10 @@ fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
                 // Carried over, and drawn for the depth copy.
                 ("acacia::depth_normal_prepass", 1),
                 ("acacia::depth_copy", 1),
-                ("acacia::decals", 0),
+                ("acacia::decal", 0),
                 ("acacia::ssao", 0),
                 ("acacia::deferred_lighting", 0),
-                ("acacia::opaque_unlit", 1),
+                ("acacia::opaque", 1),
                 ("acacia::tonemap", 1),
                 ("acacia::composite", 1),
             ]

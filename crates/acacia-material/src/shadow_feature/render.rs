@@ -23,7 +23,7 @@ pub struct ShadowFeature;
 
 impl RenderFeature for ShadowFeature {
     fn id(&self) -> &'static str {
-        "acacia::shadow_csm"
+        "acacia::shadow"
     }
 
     fn name(&self) -> &str {

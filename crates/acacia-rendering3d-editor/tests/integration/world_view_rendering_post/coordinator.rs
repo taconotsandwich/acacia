@@ -40,7 +40,7 @@ fn the_visible_scene_view_renders_to_convergence_then_idles() {
             view.world_mut()
                 .expect("the rendering World View keeps a world")
                 .resource_mut::<RenderPipeline>()
-                .remove_feature("acacia::temporal_aa")
+                .remove_feature("acacia::temporal_anti_aliasing")
         );
         acacia_render::config::insert_feature_in_canonical_order(
             view.world_mut()

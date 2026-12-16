@@ -109,7 +109,7 @@ fn terrain_shadow_feature_is_ordered_between_mesh_shadows_and_gbuffer() {
     app.add_resource(pipeline);
     app.add_plugin(TerrainRenderPlugin3D);
     let pipeline = app.world.resource::<RenderPipeline>();
-    let mesh = pipeline.feature_index("acacia::shadow_csm").unwrap();
+    let mesh = pipeline.feature_index("acacia::shadow").unwrap();
     let terrain = pipeline.feature_index("acacia::terrain_shadow").unwrap();
     let gbuffer = pipeline.feature_index("acacia::terrain_gbuffer").unwrap();
     assert!(

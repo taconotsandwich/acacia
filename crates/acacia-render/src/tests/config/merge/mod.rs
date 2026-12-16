@@ -131,7 +131,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
 fn canonical_insert_index_skips_unknown_anchors() {
     // bloom (rank 130) inserts before tonemap (150), after an unknown
     // plugin-only id that must not pull the insertion earlier.
-    let existing = ["acacia::opaque_unlit", "acacia::lit_gpu_cull", "acacia::tonemap"];
+    let existing = ["acacia::opaque", "acacia::lit_gpu_cull", "acacia::tonemap"];
     let rank = canonical_feature_rank("acacia::bloom").unwrap();
     assert_eq!(canonical_insert_index(&existing, rank), 2);
 }
@@ -152,20 +152,20 @@ fn canonical_2d_context_prefers_2d_ranks() {
 /// table numbers its ids apart, so [`CANONICAL_2D_IDS`] covers those. Sprites and
 /// `acacia::light2d` are in both: a `Camera2D` layer also draws on a 3D chain.
 const CANONICAL_3D_IDS: [&str; 36] = [
-    "acacia::shadow_csm",
+    "acacia::shadow",
     "acacia::terrain_shadow",
     "acacia::reflection_probes",
     "acacia::light_clusters",
     "acacia::gbuffer",
     "acacia::terrain_gbuffer",
     "acacia::depth_copy",
-    "acacia::decals",
+    "acacia::decal",
     "acacia::ssao",
-    "acacia::contact_shadows",
+    "acacia::contact_shadow",
     "acacia::ssr",
     "acacia::deferred_lighting",
     "acacia::subsurface",
-    "acacia::opaque_unlit",
+    "acacia::opaque",
     "acacia::terrain_forward",
     "acacia::object_motion",
     "acacia::volumetric",
@@ -176,7 +176,7 @@ const CANONICAL_3D_IDS: [&str; 36] = [
     "acacia::world_sprites",
     "acacia::ssr_scene_history",
     "acacia::exposure",
-    "acacia::temporal_aa",
+    "acacia::temporal_anti_aliasing",
     "acacia::motion_blur",
     "acacia::bloom",
     "acacia::color_grading",
@@ -231,7 +231,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     // that snapshot, and every UI pass's "ldr" write was silently dropped.
     let mut pipeline = RenderPipeline::new();
     for id in [
-        "acacia::opaque_unlit",
+        "acacia::opaque",
         "acacia::tonemap",
         "acacia::ui_world_space",
         "acacia::ui_screen_camera",
@@ -258,7 +258,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     assert_eq!(
         ids,
         vec![
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::tonemap",
             "acacia::ui_world_space",
             "acacia::ui_screen_camera",
@@ -395,9 +395,9 @@ fn carried_features_land_at_their_ranks_with_their_enabled_state() {
     let mut previous = RenderPipeline::new();
     for (id, enabled) in [
         ("plugin::first", true),
-        ("acacia::shadow_csm", true),
+        ("acacia::shadow", true),
         ("plugin::cull", false),
-        ("acacia::opaque_unlit", true),
+        ("acacia::opaque", true),
         ("acacia::ssr", true),
         ("acacia::composite", true),
         ("plugin::last", true),
@@ -407,8 +407,8 @@ fn carried_features_land_at_their_ranks_with_their_enabled_state() {
     }
     let mut pipeline = RenderPipeline::new();
     for id in [
-        "acacia::shadow_csm",
-        "acacia::opaque_unlit",
+        "acacia::shadow",
+        "acacia::opaque",
         "acacia::transparent",
         "acacia::tonemap",
         "acacia::composite",
@@ -427,10 +427,10 @@ fn carried_features_land_at_their_ranks_with_their_enabled_state() {
         info.iter().map(|f| (f.id, f.enabled)).collect::<Vec<_>>(),
         [
             ("plugin::first", true),
-            ("acacia::shadow_csm", true),
+            ("acacia::shadow", true),
             ("plugin::cull", false),
             ("acacia::ssr", true),
-            ("acacia::opaque_unlit", true),
+            ("acacia::opaque", true),
             ("acacia::transparent", true),
             ("acacia::tonemap", true),
             ("acacia::composite", true),

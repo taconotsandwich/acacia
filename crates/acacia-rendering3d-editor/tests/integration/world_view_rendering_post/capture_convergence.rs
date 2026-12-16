@@ -19,7 +19,7 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
             .app
             .world
             .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     acacia_render::config::insert_feature_in_canonical_order(
         renderer.app.world.resource_mut::<RenderPipeline>(),

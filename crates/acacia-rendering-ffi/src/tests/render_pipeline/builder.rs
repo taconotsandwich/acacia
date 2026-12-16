@@ -19,7 +19,7 @@ id = "acacia::depth_copy"
 enabled = true
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -31,7 +31,7 @@ id = "acacia::deferred_lighting"
 enabled = true
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -60,7 +60,7 @@ impl RenderFeature for TestFeature {
 
     fn rendering_paths(&self) -> RenderingPaths {
         match self.id {
-            "acacia::gbuffer" | "acacia::decals" | "acacia::deferred_lighting" => {
+            "acacia::gbuffer" | "acacia::decal" | "acacia::deferred_lighting" => {
                 RenderingPaths::only(RenderingPath::Deferred)
             }
             _ => RenderingPaths::ALL,
@@ -110,10 +110,10 @@ fn feature(id: &str) -> Result<Box<dyn RenderFeature>, String> {
         "acacia::light_clusters" => "acacia::light_clusters",
         "acacia::gbuffer" => "acacia::gbuffer",
         "acacia::depth_copy" => "acacia::depth_copy",
-        "acacia::decals" => "acacia::decals",
+        "acacia::decal" => "acacia::decal",
         "acacia::ssao" => "acacia::ssao",
         "acacia::deferred_lighting" => "acacia::deferred_lighting",
-        "acacia::opaque_unlit" => "acacia::opaque_unlit",
+        "acacia::opaque" => "acacia::opaque",
         "acacia::tonemap" => "acacia::tonemap",
         "acacia::composite" => "acacia::composite",
         id => return Err(format!("unexpected feature ID: {id}")),
@@ -130,7 +130,7 @@ fn forward_renderers_report_enabled_deferred_features() {
         .unwrap_or_else(|error| panic!("{error}"));
 
     assert_eq!(built.dropped.len(), 3, "{:?}", built.dropped);
-    for id in ["acacia::gbuffer", "acacia::decals", "acacia::deferred_lighting"] {
+    for id in ["acacia::gbuffer", "acacia::decal", "acacia::deferred_lighting"] {
         assert!(
             built
                 .dropped
@@ -140,4 +140,24 @@ fn forward_renderers_report_enabled_deferred_features() {
             built.dropped
         );
     }
+}
+
+#[test]
+fn skinned_mesh_deform_is_recognized_as_unsupported_authored_feature() {
+    let source = r#"type = "AcaciaRenderer3DAsset"
+rendering_path = 2
+
+[[features]]
+id = "acacia::skinned_mesh_deform"
+enabled = true
+"#;
+    let value: acacia_binary::Value = toml::from_str(source).unwrap();
+    let config = PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap()).unwrap();
+    let error = build_pipeline_from_config(&config, None, |id, _, _| feature(id))
+        .err()
+        .expect("enabled unsupported feature must fail");
+    assert!(
+        error.contains("acacia::skinned_mesh_deform") && error.contains("not supported"),
+        "expected unsupported-feature error for acacia::skinned_mesh_deform, got: {error}"
+    );
 }

@@ -7,13 +7,13 @@ const WORLD_SPRITES: &str = "acacia::world_sprites";
 /// at their canonical rank, before the exposure meter.
 const PLUGIN_BASELINE: [&str; 21] = [
     "acacia::skinned_mesh_deform",
-    "acacia::shadow_csm",
+    "acacia::shadow",
     "acacia::light_clusters",
     "acacia::gbuffer",
     "acacia::depth_normal_prepass",
     "acacia::deferred_lighting",
     "acacia::unlit_gpu_cull",
-    "acacia::opaque_unlit",
+    "acacia::opaque",
     "acacia::forward_opaque_pbr",
     "acacia::object_motion",
     "acacia::sky",
@@ -23,7 +23,7 @@ const PLUGIN_BASELINE: [&str; 21] = [
     WORLD_SPRITES,
     "acacia::exposure",
     "acacia::immediate_depth",
-    "acacia::temporal_aa",
+    "acacia::temporal_anti_aliasing",
     "acacia::tonemap",
     "acacia::composite",
     "acacia::immediate_overlay",
@@ -34,7 +34,7 @@ const BUILTIN_RENDERER: &[u8] = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = true
 
 [[features]]
@@ -50,7 +50,7 @@ id = "acacia::deferred_lighting"
 enabled = true
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -66,7 +66,7 @@ id = "acacia::world_sprites"
 enabled = true
 
 [[features]]
-id = "acacia::temporal_aa"
+id = "acacia::temporal_anti_aliasing"
 enabled = true
 
 [[features]]

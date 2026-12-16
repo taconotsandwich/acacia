@@ -78,7 +78,7 @@ fn color_grading_mode_from_settings(
 }
 
 /// Parse the `mode` setting into an [`AntiAliasingMode`], rejecting unsupported
-/// SMAA. Temporal anti-aliasing is its own feature, `acacia::temporal_aa`.
+/// SMAA. Temporal anti-aliasing is its own feature, `acacia::temporal_anti_aliasing`.
 fn anti_aliasing_mode_from_settings(
     settings: &Table,
 ) -> Result<AntiAliasingMode, Box<dyn std::error::Error + Send + Sync>> {

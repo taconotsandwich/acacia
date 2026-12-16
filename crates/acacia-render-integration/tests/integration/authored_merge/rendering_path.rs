@@ -32,10 +32,10 @@ rendering_path = 0
     assert_eq!(
         enabled_ids(&world),
         [
-            "acacia::shadow_csm",
+            "acacia::shadow",
             "acacia::light_clusters",
             "acacia::lit_gpu_cull",
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::sky",
             "acacia::tonemap",
             "acacia::ui_overlay",
@@ -52,7 +52,7 @@ fn a_forward_renderer_reports_only_the_deferred_features_it_turns_on() {
 rendering_path = 0
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -66,12 +66,12 @@ enabled = true
     // did not ask for them.
     assert_eq!(dropped.len(), 1, "{dropped:?}");
     assert!(
-        dropped[0].contains("\"acacia::decals\"") && dropped[0].contains("Forward"),
+        dropped[0].contains("\"acacia::decal\"") && dropped[0].contains("Forward"),
         "{dropped:?}"
     );
     let enabled = enabled_ids(&world);
     assert!(enabled.contains(&"acacia::bloom"));
-    assert!(!enabled.contains(&"acacia::decals"));
+    assert!(!enabled.contains(&"acacia::decal"));
 }
 
 #[test]
@@ -93,7 +93,7 @@ enabled = false
         let enabled = enabled_ids(&world);
         assert!(enabled.contains(&"acacia::light_clusters"), "path {path}: {enabled:?}");
         assert_eq!(enabled.contains(&"acacia::gbuffer"), path == 2);
-        assert!(enabled.contains(&"acacia::shadow_csm"));
+        assert!(enabled.contains(&"acacia::shadow"));
     }
 }
 

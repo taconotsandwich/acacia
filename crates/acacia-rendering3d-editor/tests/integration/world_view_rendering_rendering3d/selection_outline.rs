@@ -55,7 +55,7 @@ fn the_outline_rings_the_selected_cube_and_the_hovered_one_only() {
         r.app
             .world
             .resource_mut::<acacia_render::RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     r.set_gizmo_visible(false);
     let (left, right) = (Vec3::new(-0.4, 0.0, 0.0), Vec3::new(0.4, 0.0, 0.0));

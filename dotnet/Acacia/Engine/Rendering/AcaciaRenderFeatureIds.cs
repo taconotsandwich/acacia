@@ -5,20 +5,20 @@ namespace Acacia.Engine.Rendering;
 /// <summary>Stable IDs for Acacia's built-in render pipeline features.</summary>
 public static class AcaciaRenderFeatureIds
 {
-    public static AcaciaRenderFeatureId ShadowCsm { get; } = new(AcaciaRenderFeatureIdValues.ShadowCsm);
-    public static AcaciaRenderFeatureId OpaqueUnlit { get; } = new(AcaciaRenderFeatureIdValues.OpaqueUnlit);
+    public static AcaciaRenderFeatureId Shadow { get; } = new(AcaciaRenderFeatureIdValues.Shadow);
+    public static AcaciaRenderFeatureId Opaque { get; } = new(AcaciaRenderFeatureIdValues.Opaque);
     public static AcaciaRenderFeatureId Transparent { get; } = new(AcaciaRenderFeatureIdValues.Transparent);
     public static AcaciaRenderFeatureId LightClusters { get; } = new(AcaciaRenderFeatureIdValues.LightClusters);
     public static AcaciaRenderFeatureId GBuffer { get; } = new(AcaciaRenderFeatureIdValues.GBuffer);
     public static AcaciaRenderFeatureId DepthCopy { get; } = new(AcaciaRenderFeatureIdValues.DepthCopy);
-    public static AcaciaRenderFeatureId Decals { get; } = new(AcaciaRenderFeatureIdValues.Decals);
+    public static AcaciaRenderFeatureId Decal { get; } = new(AcaciaRenderFeatureIdValues.Decal);
     public static AcaciaRenderFeatureId Volumetric { get; } = new(AcaciaRenderFeatureIdValues.Volumetric);
     public static AcaciaRenderFeatureId Ssao { get; } = new(AcaciaRenderFeatureIdValues.Ssao);
-    public static AcaciaRenderFeatureId ContactShadows { get; } = new(AcaciaRenderFeatureIdValues.ContactShadows);
+    public static AcaciaRenderFeatureId ContactShadow { get; } = new(AcaciaRenderFeatureIdValues.ContactShadow);
     public static AcaciaRenderFeatureId DeferredLighting { get; } = new(AcaciaRenderFeatureIdValues.DeferredLighting);
     public static AcaciaRenderFeatureId Subsurface { get; } = new(AcaciaRenderFeatureIdValues.Subsurface);
     public static AcaciaRenderFeatureId Sky { get; } = new(AcaciaRenderFeatureIdValues.Sky);
-    internal static AcaciaRenderFeatureId HizBuild { get; } = new(AcaciaRenderFeatureIdValues.HizBuild);
+    internal static AcaciaRenderFeatureId HiZBuild { get; } = new(AcaciaRenderFeatureIdValues.HiZBuild);
     internal static AcaciaRenderFeatureId Ssr { get; } = new(AcaciaRenderFeatureIdValues.Ssr);
     public static AcaciaRenderFeatureId DepthOfField { get; } = new(AcaciaRenderFeatureIdValues.DepthOfField);
     public static AcaciaRenderFeatureId MotionBlur { get; } = new(AcaciaRenderFeatureIdValues.MotionBlur);
@@ -36,5 +36,6 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId Composite { get; } = new(AcaciaRenderFeatureIdValues.Composite);
     internal static AcaciaRenderFeatureId GpuCull { get; } = new(AcaciaRenderFeatureIdValues.GpuCull);
     public static AcaciaRenderFeatureId IndirectDraw { get; } = new(AcaciaRenderFeatureIdValues.IndirectDraw);
-    internal static AcaciaRenderFeatureId SkinnedMeshes { get; } = new(AcaciaRenderFeatureIdValues.SkinnedMeshes);
+    internal static AcaciaRenderFeatureId SkinnedMeshDeform { get; } =
+        new(AcaciaRenderFeatureIdValues.SkinnedMeshDeform);
 }

@@ -66,7 +66,7 @@ fn all_features_enabled_registers_full_set() {
         vec![
             "acacia::gbuffer",
             "acacia::depth_copy",
-            "acacia::decals",
+            "acacia::decal",
             "acacia::ssao",
             "acacia::ssr",
             "acacia::deferred_lighting",

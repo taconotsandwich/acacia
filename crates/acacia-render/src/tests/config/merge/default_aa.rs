@@ -4,7 +4,7 @@ struct DefaultTemporal;
 
 impl RenderFeature for DefaultTemporal {
     fn id(&self) -> &'static str {
-        "acacia::temporal_aa"
+        "acacia::temporal_anti_aliasing"
     }
     fn name(&self) -> &str {
         "Default temporal resolve"

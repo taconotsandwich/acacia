@@ -46,7 +46,7 @@ public sealed class AcaciaContactShadowFeatureAsset : AcaciaRendererFeature3DAss
         set => half_resolution = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadows;
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadow;
     public override string DisplayName => "Contact Shadows";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>

@@ -28,16 +28,16 @@ fn ids_of(pipeline: &RenderPipeline) -> Vec<&'static str> {
 fn a_plugin_feature_inserts_between_its_ranked_neighbours() {
     for (earlier, id, later) in [
         ("acacia::gbuffer", "acacia::terrain_gbuffer", "acacia::depth_copy"),
-        ("acacia::ssao", "acacia::contact_shadows", "acacia::deferred_lighting"),
-        ("acacia::ssao", "acacia::contact_shadows", "acacia::ssr"),
+        ("acacia::ssao", "acacia::contact_shadow", "acacia::deferred_lighting"),
+        ("acacia::ssao", "acacia::contact_shadow", "acacia::ssr"),
         (
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::terrain_forward",
             "acacia::object_motion",
         ),
         ("acacia::object_motion", "acacia::volumetric", "acacia::sky"),
         ("acacia::world_sprites", "acacia::ssr_scene_history", "acacia::exposure"),
-        ("acacia::temporal_aa", "acacia::motion_blur", "acacia::bloom"),
+        ("acacia::temporal_anti_aliasing", "acacia::motion_blur", "acacia::bloom"),
         ("acacia::sprites", "acacia::light2d", "acacia::ui_world_space"),
     ] {
         let mut pipeline = pipeline_of(&[earlier, later]);
@@ -53,12 +53,12 @@ fn keep_repositions_only_up_to_the_plugin_features_around_it() {
     // the plugin feature between it and that rank.
     for (kept, before, after) in [
         (
-            "acacia::shadow_csm",
+            "acacia::shadow",
             [
                 "acacia::gbuffer",
                 "plugin::early",
-                "acacia::opaque_unlit",
-                "acacia::shadow_csm",
+                "acacia::opaque",
+                "acacia::shadow",
                 "acacia::sky",
                 "plugin::late",
                 "acacia::tonemap",
@@ -66,8 +66,8 @@ fn keep_repositions_only_up_to_the_plugin_features_around_it() {
             [
                 "acacia::gbuffer",
                 "plugin::early",
-                "acacia::shadow_csm",
-                "acacia::opaque_unlit",
+                "acacia::shadow",
+                "acacia::opaque",
                 "acacia::sky",
                 "plugin::late",
                 "acacia::tonemap",
@@ -78,7 +78,7 @@ fn keep_repositions_only_up_to_the_plugin_features_around_it() {
             [
                 "acacia::gbuffer",
                 "plugin::early",
-                "acacia::opaque_unlit",
+                "acacia::opaque",
                 "acacia::transparent",
                 "acacia::sky",
                 "plugin::late",
@@ -87,7 +87,7 @@ fn keep_repositions_only_up_to_the_plugin_features_around_it() {
             [
                 "acacia::gbuffer",
                 "plugin::early",
-                "acacia::opaque_unlit",
+                "acacia::opaque",
                 "acacia::sky",
                 "acacia::transparent",
                 "plugin::late",
@@ -114,7 +114,7 @@ fn the_construction_context_follows_the_live_pipeline_shape() {
         // No sprites, so nothing makes this a 2D player shape.
         (&["acacia::tonemap", "acacia::composite"][..], Renderer3D),
         // The editor's combined viewport hosts sprites beside a 3D chain.
-        (&["acacia::opaque_unlit", "acacia::sprites"][..], Renderer3D),
+        (&["acacia::opaque", "acacia::sprites"][..], Renderer3D),
         (&["acacia::gbuffer", "acacia::sprites"][..], Renderer3D),
     ] {
         let mut pipeline = pipeline_of(baseline);

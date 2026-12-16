@@ -205,7 +205,7 @@ fn a_forward_renderer_draws_the_screen_space_features_from_its_prepass() {
     ] {
         assert!(drawn.contains(&id), "{id} not drawn on forward: {drawn:?}");
     }
-    for id in ["acacia::gbuffer", "acacia::decals", "acacia::deferred_lighting"] {
+    for id in ["acacia::gbuffer", "acacia::decal", "acacia::deferred_lighting"] {
         assert!(!drawn.contains(&id), "{id} drawn on forward: {drawn:?}");
     }
     // The emissive box looks as it does with them on the deferred path.
