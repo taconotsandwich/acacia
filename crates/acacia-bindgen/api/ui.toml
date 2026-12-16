@@ -166,7 +166,7 @@ params = [
     { name = "element_generation", type = "u32" },
     { name = "texture", type = "u64" },
 ]
-doc = "Show an applied RGBA8Srgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it."
+doc = "Show an applied Rgba8UnormSrgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it."
 
 [[functions]]
 name = "acacia_ui_presentation_canvas_alive"

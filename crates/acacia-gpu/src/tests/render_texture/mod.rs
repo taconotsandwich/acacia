@@ -3,25 +3,38 @@ use super::*;
 #[test]
 fn create_and_get() {
     let mut reg = RenderTextureRegistry::new();
-    let h = reg.create(512, 512, RenderTextureFormat::Default).unwrap();
+    let h = reg.create(512, 512, TextureFormat::Rgba8UnormSrgb).unwrap();
     let rt = reg.get(h).unwrap();
     assert_eq!(rt.width, 512);
     assert_eq!(rt.height, 512);
-    assert_eq!(rt.format, RenderTextureFormat::Default);
+    assert_eq!(rt.format, TextureFormat::Rgba8UnormSrgb);
     assert_eq!(rt.sample_count, 1);
 }
 
 #[test]
 fn create_zero_size_fails() {
     let mut reg = RenderTextureRegistry::new();
-    assert!(reg.create(0, 512, RenderTextureFormat::Default).is_none());
-    assert!(reg.create(512, 0, RenderTextureFormat::Default).is_none());
+    assert!(reg.create(0, 512, TextureFormat::Rgba8UnormSrgb).is_none());
+    assert!(reg.create(512, 0, TextureFormat::Rgba8UnormSrgb).is_none());
+}
+
+#[test]
+fn create_rejects_runtime_only_formats() {
+    let mut reg = RenderTextureRegistry::new();
+    for format in [
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Rg8Unorm,
+        TextureFormat::R8Unorm,
+        TextureFormat::Rg16Float,
+    ] {
+        assert!(reg.create(64, 64, format).is_none(), "{format:?} should be rejected");
+    }
 }
 
 #[test]
 fn destroy_invalidates_handle() {
     let mut reg = RenderTextureRegistry::new();
-    let h = reg.create(256, 256, RenderTextureFormat::Default).unwrap();
+    let h = reg.create(256, 256, TextureFormat::Rgba8UnormSrgb).unwrap();
     assert!(reg.destroy(h));
     assert!(reg.get(h).is_none());
 }
@@ -29,9 +42,9 @@ fn destroy_invalidates_handle() {
 #[test]
 fn stale_handle_after_reuse() {
     let mut reg = RenderTextureRegistry::new();
-    let h1 = reg.create(64, 64, RenderTextureFormat::Default).unwrap();
+    let h1 = reg.create(64, 64, TextureFormat::Rgba8UnormSrgb).unwrap();
     reg.destroy(h1);
-    let h2 = reg.create(128, 128, RenderTextureFormat::RGBA16Float).unwrap();
+    let h2 = reg.create(128, 128, TextureFormat::Rgba16Float).unwrap();
     assert!(reg.get(h1).is_none());
     let rt2 = reg.get(h2).unwrap();
     assert_eq!(rt2.width, 128);
@@ -40,7 +53,7 @@ fn stale_handle_after_reuse() {
 #[test]
 fn handle_bits_roundtrip() {
     let mut reg = RenderTextureRegistry::new();
-    let h = reg.create(64, 64, RenderTextureFormat::Default).unwrap();
+    let h = reg.create(64, 64, TextureFormat::Rgba8UnormSrgb).unwrap();
     let bits = h.value();
     let h2: Handle<RenderTexture> = Handle::from_bits(bits).unwrap();
     assert!(reg.get(h2).is_some());
@@ -54,12 +67,12 @@ fn create_with_gpu_allocates_and_destroy_releases_texture() {
     let mut reg = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let h = reg
-        .create_with_gpu(64, 32, RenderTextureFormat::Default, &gpu, &mut textures)
+        .create_with_gpu(64, 32, TextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
         .unwrap();
     let target = reg.ensure_gpu_target(h, &gpu, &mut textures).unwrap();
     assert_eq!(target.width, 64);
     assert_eq!(target.height, 32);
-    assert_eq!(target.format, TextureFormat::Rgba8UnormSrgb);
+    assert_eq!(target.format, RhiTextureFormat::Rgba8UnormSrgb);
     assert_eq!(target.sample_count, 1);
     assert_eq!(textures.sample_count(target.color_texture).unwrap(), 1);
     assert!(textures.view(target.color_texture).is_ok());
@@ -74,7 +87,7 @@ fn multisampled_render_texture_omits_the_copy_usages() {
     };
     let mut reg = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
-    let handle = reg.create(64, 32, RenderTextureFormat::Default).unwrap();
+    let handle = reg.create(64, 32, TextureFormat::Rgba8UnormSrgb).unwrap();
     reg.get_mut(handle).unwrap().sample_count = 4;
 
     let target = reg.ensure_gpu_target(handle, &gpu, &mut textures).unwrap();
@@ -89,19 +102,21 @@ fn multisampled_render_texture_omits_the_copy_usages() {
 #[test]
 fn render_texture_formats_map_to_color_attachment_formats() {
     for (code, format, color) in [
-        (0, RenderTextureFormat::Default, TextureFormat::Rgba8UnormSrgb),
-        (1, RenderTextureFormat::RGBA16Float, TextureFormat::Rgba16Float),
-        (2, RenderTextureFormat::R32Float, TextureFormat::R32Float),
-        (3, RenderTextureFormat::RGBA32Float, TextureFormat::Rgba32Float),
-        (4, RenderTextureFormat::RG11B10Ufloat, TextureFormat::Rg11b10Ufloat),
+        (0, TextureFormat::Rgba8UnormSrgb, RhiTextureFormat::Rgba8UnormSrgb),
+        (1, TextureFormat::Rgba16Float, RhiTextureFormat::Rgba16Float),
+        (2, TextureFormat::R32Float, RhiTextureFormat::R32Float),
+        (3, TextureFormat::Rgba32Float, RhiTextureFormat::Rgba32Float),
+        (4, TextureFormat::Rg11B10Ufloat, RhiTextureFormat::Rg11b10Ufloat),
+        (5, TextureFormat::Rgba8Unorm, RhiTextureFormat::Rgba8Unorm),
+        (6, TextureFormat::Rg8Unorm, RhiTextureFormat::Rg8Unorm),
+        (7, TextureFormat::R8Unorm, RhiTextureFormat::R8Unorm),
+        (8, TextureFormat::Rg16Float, RhiTextureFormat::Rg16Float),
     ] {
-        assert_eq!(RenderTextureFormat::from_u8(code), Some(format));
+        assert_eq!(TextureFormat::from_u8(code), Some(format));
         assert_eq!(format.color_format(), color);
-        assert_eq!(RenderTextureFormat::from_color_format(color), Some(format));
+        assert_eq!(TextureFormat::from_color_format(color), Some(format));
     }
-    assert_eq!(RenderTextureFormat::from_u8(255), None);
-    assert_eq!(
-        RenderTextureFormat::from_color_format(TextureFormat::Depth32Float),
-        None
-    );
+    assert_eq!(TextureFormat::from_u8(9), None);
+    assert_eq!(TextureFormat::from_u8(255), None);
+    assert_eq!(TextureFormat::from_color_format(RhiTextureFormat::Depth32Float), None);
 }

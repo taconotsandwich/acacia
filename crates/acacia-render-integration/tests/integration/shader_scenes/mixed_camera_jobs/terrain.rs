@@ -9,7 +9,7 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::hierarchy::Parent;
-use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -202,7 +202,7 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
         .create_with_gpu(
             SIZE,
             SIZE,
-            RenderTextureFormat::Default,
+            GpuTextureFormat::Rgba8UnormSrgb,
             &gpu,
             app.world.resource_mut::<TextureStore>(),
         )

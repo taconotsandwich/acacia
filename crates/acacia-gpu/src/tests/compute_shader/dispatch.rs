@@ -135,7 +135,7 @@ fn execute_dispatch_binds_runtime_texture() {
         )
         .unwrap();
     let texture = runtime_textures
-        .create(2, 3, crate::RuntimeTextureFormat::RGBA8)
+        .create(2, 3, crate::TextureFormat::Rgba8Unorm)
         .unwrap();
     let output = compute_buffers
         .create(2, 4, crate::ComputeBufferType::Default)

@@ -11,7 +11,7 @@ public sealed class RenderTexture : IDisposable
     private ulong _handle;
     private bool _disposed;
     private readonly bool _ownsHandle;
-    private readonly RenderTextureFormat? _format;
+    private readonly TextureFormat? _format;
 
     public RenderTexture(RenderTextureDescriptor descriptor)
         : this(descriptor.Width, descriptor.Height, descriptor.Format) { }
@@ -19,11 +19,11 @@ public sealed class RenderTexture : IDisposable
     /// <summary>
     /// Create a new render texture with the given dimensions and format.
     /// </summary>
-    public RenderTexture(int width, int height, RenderTextureFormat format = RenderTextureFormat.Default)
+    public RenderTexture(int width, int height, TextureFormat format = TextureFormat.Rgba8UnormSrgb)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("RenderTexture dimensions must be positive.");
-        EnumGuards.ThrowIfUndefined(format, nameof(format));
+        TextureFormatGuards.ThrowIfUnsupportedRenderTextureFormat(format, nameof(format));
 
         ulong handle;
         unsafe
@@ -66,19 +66,19 @@ public sealed class RenderTexture : IDisposable
 
     public static RenderTexture CreateHdr(int width, int height)
     {
-        return new RenderTexture(width, height, RenderTextureFormat.Rgba16Float);
+        return new RenderTexture(width, height, TextureFormat.Rgba16Float);
     }
 
     public static RenderTexture CreateLdr(int width, int height)
     {
-        return new RenderTexture(width, height, RenderTextureFormat.Default);
+        return new RenderTexture(width, height, TextureFormat.Rgba8UnormSrgb);
     }
 
     /// <summary>True when this wrapper was constructed with a known managed descriptor.</summary>
     public bool IsFormatKnown => _format.HasValue;
 
     /// <summary>Color format requested for this render texture.</summary>
-    public RenderTextureFormat TextureFormat
+    public TextureFormat Format
     {
         get
         {
@@ -94,10 +94,7 @@ public sealed class RenderTexture : IDisposable
         get
         {
             ThrowIfDisposed();
-            return _format
-                is RenderTextureFormat.Rgba16Float
-                    or RenderTextureFormat.Rgba32Float
-                    or RenderTextureFormat.Rg11B10Ufloat;
+            return _format is TextureFormat.Rgba16Float or TextureFormat.Rgba32Float or TextureFormat.Rg11B10Ufloat;
         }
     }
 
@@ -106,7 +103,7 @@ public sealed class RenderTexture : IDisposable
         get
         {
             ThrowIfDisposed();
-            return _format != RenderTextureFormat.R32Float;
+            return _format != TextureFormat.R32Float;
         }
     }
 

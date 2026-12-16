@@ -1,7 +1,7 @@
 use acacia_core::Aabb2D;
 use acacia_core::ComponentTypeId;
 use acacia_ecs::{World, WorldTransform2D};
-use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+use acacia_gpu::{RenderTextureRegistry, TextureFormat};
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, active_render_camera_2d};
 use glam::Vec2;
 
@@ -95,7 +95,7 @@ fn a_camera_with_a_target_texture_sees_the_targets_extent() {
     let mut world = world();
     let mut targets = RenderTextureRegistry::new();
     let target = targets
-        .create(40, 20, RenderTextureFormat::Default)
+        .create(40, 20, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture");
     world.insert_resource(targets);
     let camera = RenderCamera2D {

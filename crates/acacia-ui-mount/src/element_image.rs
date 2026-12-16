@@ -18,8 +18,8 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture};
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureFormat,
-    RuntimeTextureRegistry, TextureConsumer, TextureExchangeDescriptor, TextureProducer, TextureStore,
+    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureRegistry,
+    TextureConsumer, TextureExchangeDescriptor, TextureFormat as GpuTextureFormat, TextureProducer, TextureStore,
     texture_exchange,
 };
 use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
@@ -32,7 +32,7 @@ use crate::UIElementId;
 use crate::mounted::{UIDocumentStore, UIHandleRefusal};
 
 /// The format paint samples a copy in: the color format of a render texture
-/// made with the default format, and of an RGBA8Srgb runtime texture. A copy
+/// made with the default format, and of an Rgba8UnormSrgb runtime texture. A copy
 /// keeps the format, and linear and sRGB twins do not copy into each other.
 const IMAGE_FORMAT: TextureFormat = TextureFormat::Rgba8UnormSrgb;
 
@@ -66,7 +66,7 @@ pub enum UIElementImageRefusal {
     UnknownTexture,
     /// The texture's format is one paint cannot show: only 8-bit sRGB with
     /// one sample is, which a render texture in the default format and an
-    /// RGBA8Srgb runtime texture are.
+    /// Rgba8UnormSrgb runtime texture are.
     UnsupportedFormat,
     /// The runtime texture has no GPU texture yet. Applying it once a GPU is
     /// present makes one.
@@ -90,7 +90,7 @@ impl std::fmt::Display for UIElementImageRefusal {
             Self::UnknownTexture => write!(f, "no texture has this handle"),
             Self::UnsupportedFormat => write!(
                 f,
-                "only a render texture in the default format with one sample, or an RGBA8Srgb \
+                "only a render texture in the default format with one sample, or an Rgba8UnormSrgb \
                  texture, can be shown"
             ),
             Self::NotUploaded => write!(f, "the texture has no GPU texture yet; apply it once a GPU is present"),
@@ -291,7 +291,7 @@ fn check(world: &World, image: UIElementImage) -> Result<(), UIElementImageRefus
                     textures.get(Handle::<RuntimeTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
                 })
                 .ok_or(UIElementImageRefusal::UnknownTexture)?;
-            if texture.format != RuntimeTextureFormat::RGBA8Srgb {
+            if texture.format != GpuTextureFormat::Rgba8UnormSrgb {
                 return Err(UIElementImageRefusal::UnsupportedFormat);
             }
             if texture.gpu_texture.is_none() {

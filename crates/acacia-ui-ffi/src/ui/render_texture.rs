@@ -30,7 +30,7 @@ pub extern "C" fn acacia_ui_element_render_texture_set(
 /// `canvas_entity` that `element_slot` and `element_generation` name, or with
 /// a `texture` of 0 stop showing the one it was handed. An element that is
 /// not a live element of the canvas, a texture that is not registered, not
-/// RGBA8Srgb or not yet applied to the GPU, and an element something else
+/// Rgba8UnormSrgb or not yet applied to the GPU, and an element something else
 /// already shows an image in are refused with `InvalidArgument`, leaving the
 /// element as it was.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

@@ -8,8 +8,8 @@
 //! Skips cleanly when no GPU adapter is available (headless CI); runs on Metal.
 
 use acacia_gpu::{
-    GpuError, RuntimeTextureFormat, RuntimeTextureRegistry, TextureStore, read_texture_rgba8, read_texture_rgba8_into,
-    test_helpers::try_init_gpu,
+    GpuError, RuntimeTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore, read_texture_rgba8,
+    read_texture_rgba8_into, test_helpers::try_init_gpu,
 };
 use acacia_rhi::{
     BufferDataLayout, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
@@ -165,7 +165,7 @@ fn read_texture_rgba8_into_places_rows_at_the_destination_stride() {
     ));
 }
 
-/// The `RGBA8Srgb` runtime-texture format (used by UI video surfaces so a
+/// The `Rgba8UnormSrgb` texture format (used by UI video surfaces so a
 /// decoded sRGB frame samples correctly in the UI paint path) must allocate
 /// an sRGB GPU texture, and its bytes must survive the CPU->GPU->CPU round trip
 /// (sRGB-unorm stores bytes verbatim; the encoding only affects sampling).
@@ -180,7 +180,7 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
     let mut registry = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let handle = registry
-        .create(WIDTH, HEIGHT, RuntimeTextureFormat::RGBA8Srgb)
+        .create(WIDTH, HEIGHT, GpuTextureFormat::Rgba8UnormSrgb)
         .expect("non-zero runtime texture");
 
     let mut pixels = Vec::with_capacity(PIXELS * 4);
@@ -199,7 +199,7 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
     assert_eq!(
         texture.format(),
         TextureFormat::Rgba8UnormSrgb,
-        "RGBA8Srgb runtime textures must back an sRGB GPU format"
+        "Rgba8UnormSrgb runtime textures must back an sRGB GPU format"
     );
 
     let result = pollster::block_on(read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT));

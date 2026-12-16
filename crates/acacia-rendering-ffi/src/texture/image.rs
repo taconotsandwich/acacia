@@ -6,8 +6,8 @@
 use super::lifecycle::{apply, destroy};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, slice};
-use acacia_gpu::GpuDevice;
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
+use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_image::{ImageDecodeError, Texture, decode_image};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
@@ -16,8 +16,8 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
 
 /// Decode `len` bytes of an encoded image (PNG, JPEG, BMP, GIF, an RGBA8
-/// ATEX texture, ...) into a new runtime Texture2D of its size, RGBA8Srgb when
-/// `srgb` is non-zero and RGBA8 otherwise, uploaded to the GPU as
+/// ATEX texture, ...) into a new runtime Texture2D of its size, Rgba8UnormSrgb
+/// when `srgb` is non-zero and Rgba8Unorm otherwise, uploaded to the GPU as
 /// [`acacia_runtime_texture_apply`](super::acacia_runtime_texture_apply) would.
 ///
 /// Bytes that decode to no image are an `InvalidArgument`; a build without
@@ -55,9 +55,9 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
             }
         };
         let format = if srgb != 0 {
-            RuntimeTextureFormat::RGBA8Srgb
+            TextureFormat::Rgba8UnormSrgb
         } else {
-            RuntimeTextureFormat::RGBA8
+            TextureFormat::Rgba8Unorm
         };
 
         match with_world_mut(|world| create(world, &image, format)) {
@@ -76,11 +76,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
 
 /// A runtime texture holding `image`'s pixels, uploaded when the world has a
 /// GPU. Nothing is left behind when it fails.
-fn create(
-    world: &mut World,
-    image: &Texture,
-    format: RuntimeTextureFormat,
-) -> Result<Handle<RuntimeTexture>, StatusCode> {
+fn create(world: &mut World, image: &Texture, format: TextureFormat) -> Result<Handle<RuntimeTexture>, StatusCode> {
     // The GPU refuses a texture past its limit, and creating one panics, so an
     // image that large is refused before it becomes a texture.
     if let Some(gpu) = world.get_resource::<GpuDevice>() {

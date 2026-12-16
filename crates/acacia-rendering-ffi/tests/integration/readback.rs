@@ -4,8 +4,10 @@ use std::time::{Duration, Instant};
 use acacia_ecs::World;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_gpu::readback::ReadbackRegistry;
-use acacia_gpu::runtime_texture::{RuntimeTextureFormat, RuntimeTextureRegistry};
-use acacia_gpu::{BufferPool, BufferStore, GpuDevice, ReadbackStatus, TexturePool, TextureStore};
+use acacia_gpu::runtime_texture::RuntimeTextureRegistry;
+use acacia_gpu::{
+    BufferPool, BufferStore, GpuDevice, ReadbackStatus, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+};
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_render::{
     AcaciaRenderPipeline, FrameTargetDescriptor, FrameTargetKind, RenderGraph, ScreenCaptureRequests,
@@ -145,7 +147,7 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
                 let texture = registry
                     .get(Handle::from_bits(handle).unwrap())
                     .expect("the handle names the new texture");
-                assert_eq!(texture.format, RuntimeTextureFormat::RGBA8Srgb);
+                assert_eq!(texture.format, GpuTextureFormat::Rgba8UnormSrgb);
                 assert_eq!(texture.cpu_buffer, rows());
                 assert!(texture.gpu_texture.is_some(), "the texture is drawable at once");
                 assert!(!texture.gpu_dirty);

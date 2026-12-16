@@ -1,7 +1,7 @@
 use acacia_core::{Aabb2D, AssetId, FilterMode};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{RenderLayers, World};
-use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+use acacia_gpu::{RenderTextureRegistry, TextureFormat};
 use acacia_loader::Handle;
 
 use crate::camera_selection::{Render2DView, RenderCamera2D};
@@ -223,7 +223,7 @@ fn collect_culls_against_the_cameras_target_texture() {
     let mut world = world_with_camera((800, 600));
     let mut targets = RenderTextureRegistry::new();
     let target = targets
-        .create(100, 100, RenderTextureFormat::Default)
+        .create(100, 100, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture");
     world.insert_resource(targets);
     // Inside the 800x600 screen's view, outside the 100x100 target's.

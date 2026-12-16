@@ -12,7 +12,9 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     TexelCopyTextureInfo, VertexState,
 };
-use acacia_gpu::{GpuDevice, GpuTextureId, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{
+    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TextureStore,
+};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, CameraViewport,
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
@@ -249,7 +251,7 @@ impl FrameApp {
         let render_texture = app
             .world
             .resource_mut::<RenderTextureRegistry>()
-            .create(SIZE, SIZE, RenderTextureFormat::Default)
+            .create(SIZE, SIZE, GpuTextureFormat::Rgba8UnormSrgb)
             .expect("a render texture");
         app.add_resource(FrameOutputs(outputs(render_texture)));
         app.add_exclusive_system(Phase::Render, render_frame_outputs);

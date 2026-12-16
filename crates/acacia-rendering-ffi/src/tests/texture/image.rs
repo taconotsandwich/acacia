@@ -68,7 +68,7 @@ fn an_image_becomes_a_texture_of_its_size_and_pixels_awaiting_a_gpu() {
     let mut world = texture_world();
     enter_world(&mut world, |scope| {
         let bytes = atex(ImageFormat::Rgba8, 4, 2, &rows());
-        for (srgb, format) in [(1, RuntimeTextureFormat::RGBA8Srgb), (0, RuntimeTextureFormat::RGBA8)] {
+        for (srgb, format) in [(1, TextureFormat::Rgba8UnormSrgb), (0, TextureFormat::Rgba8Unorm)] {
             let (status, handle) = create(&bytes, srgb);
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| {

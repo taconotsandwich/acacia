@@ -23,7 +23,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             .create_with_gpu(
                 64,
                 64,
-                acacia_gpu::RenderTextureFormat::Default,
+                acacia_gpu::TextureFormat::Rgba8UnormSrgb,
                 &gpu,
                 app.world.resource_mut::<acacia_gpu::TextureStore>(),
             )

@@ -6,7 +6,7 @@ fn texture_world() -> (World, u64) {
     let mut world = setup();
     let mut registry = acacia_gpu::RenderTextureRegistry::new();
     let texture = registry
-        .create(4, 2, acacia_gpu::RenderTextureFormat::Default)
+        .create(4, 2, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created")
         .value();
     world.insert_resource(registry);
@@ -86,7 +86,7 @@ fn runtime_texture_world() -> World {
 
 /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture when
 /// `uploaded`: nothing here draws, so none has to exist.
-fn runtime_texture(world: &mut World, format: acacia_gpu::RuntimeTextureFormat, uploaded: bool) -> u64 {
+fn runtime_texture(world: &mut World, format: acacia_gpu::TextureFormat, uploaded: bool) -> u64 {
     let registry = world.resource_mut::<acacia_gpu::RuntimeTextureRegistry>();
     let handle = registry.create(4, 2, format).expect("a texture with area is created");
     if uploaded {
@@ -105,7 +105,7 @@ fn show_texture(canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId
 #[test]
 fn element_texture_set_shows_an_uploaded_texture_until_zero_clears_it() {
     let mut world = runtime_texture_world();
-    let texture = runtime_texture(&mut world, acacia_gpu::RuntimeTextureFormat::RGBA8Srgb, true);
+    let texture = runtime_texture(&mut world, acacia_gpu::TextureFormat::Rgba8UnormSrgb, true);
     enter_world(&mut world, |scope| {
         let (canvas, _, element) = scope.with_mut(mount_test_document);
         assert_eq!(show_texture(canvas, element, texture), StatusCode::Ok);
@@ -124,18 +124,18 @@ fn element_texture_set_shows_an_uploaded_texture_until_zero_clears_it() {
 
 #[test]
 fn element_texture_set_refuses_what_it_cannot_show() {
-    use acacia_gpu::RuntimeTextureFormat::{RGBA8, RGBA8Srgb};
+    use acacia_gpu::TextureFormat::{Rgba8Unorm, Rgba8UnormSrgb};
     use acacia_scripting_core::error_buffer::peek_last_error;
 
     let mut world = runtime_texture_world();
-    let texture = runtime_texture(&mut world, RGBA8Srgb, true);
-    let linear = runtime_texture(&mut world, RGBA8, true);
-    let pending = runtime_texture(&mut world, RGBA8Srgb, false);
+    let texture = runtime_texture(&mut world, Rgba8UnormSrgb, true);
+    let linear = runtime_texture(&mut world, Rgba8Unorm, true);
+    let pending = runtime_texture(&mut world, Rgba8UnormSrgb, false);
     enter_world(&mut world, |scope| {
         let (canvas, _, element) = scope.with_mut(mount_test_document);
         for (bits, why) in [
             (texture ^ (1 << 40), "no texture has this handle"),
-            (linear, "or an RGBA8Srgb texture, can be shown"),
+            (linear, "or an Rgba8UnormSrgb texture, can be shown"),
             (pending, "the texture has no GPU texture yet"),
         ] {
             assert_eq!(show_texture(canvas, element, bits), StatusCode::InvalidArgument);

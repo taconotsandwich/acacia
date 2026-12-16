@@ -1,6 +1,6 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
-use acacia_gpu::{RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{RenderTexture, RenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
 use acacia_render::RenderPipelineFrame;
 use acacia_rhi::Handle as GpuHandle;
@@ -318,7 +318,8 @@ fn ensure_gpu(
     let hdr_format = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .map_or(acacia_rhi::TextureFormat::Rgba16Float, |settings| settings.hdr_format);
-    let format = RenderTextureFormat::from_color_format(hdr_format)
+    let format = TextureFormat::from_color_format(hdr_format)
+        .filter(|format| format.supports_render_texture())
         .ok_or_else(|| acacia_gpu::GpuError::Command("unsupported reflection capture color format".into()))?;
     let target_matches = match (
         world.get_resource::<RenderTextureRegistry>(),

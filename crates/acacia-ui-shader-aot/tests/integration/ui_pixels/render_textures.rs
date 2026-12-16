@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, RuntimeTextureRegistry,
+    GpuDevice, RenderTexture, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat as GpuTextureFormat,
     TextureStore,
 };
 use acacia_render::feature::AcaciaRenderFeature;
@@ -101,7 +101,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     });
     let mut targets = RenderTextureRegistry::new();
     let target = targets
-        .create(SIZE, SIZE / 2, RenderTextureFormat::Default)
+        .create(SIZE, SIZE / 2, GpuTextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created");
     world.insert_resource(targets);
     world.insert_resource(Target(target.value()));
@@ -236,7 +236,7 @@ fn an_element_shows_the_render_texture_it_was_handed() {
     let mut targets = RenderTextureRegistry::new();
     let mut textures = TextureStore::new();
     let target = targets
-        .create_with_gpu(4, 2, RenderTextureFormat::Default, &gpu, &mut textures)
+        .create_with_gpu(4, 2, GpuTextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
         .expect("a render texture with area is created");
     authored.insert_resource(targets);
     authored.insert_resource(textures);
@@ -301,7 +301,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
     let mut registry = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let texture = registry
-        .create(image.width, image.height, RuntimeTextureFormat::RGBA8Srgb)
+        .create(image.width, image.height, GpuTextureFormat::Rgba8UnormSrgb)
         .expect("a texture with area is created");
     assert!(registry.set_pixels(texture, &image.data));
     registry

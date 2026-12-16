@@ -39,7 +39,7 @@ public sealed partial class UICanvas
     /// goes, in place of what its document says it draws.
     /// </summary>
     /// <remarks>
-    /// The texture must be <see cref="RuntimeTextureFormat.RGBA8Srgb"/>, as
+    /// The texture must be <see cref="TextureFormat.Rgba8UnormSrgb"/>, as
     /// <see cref="RuntimeTexture.FromImage"/> makes it by default, and applied while
     /// a GPU is present, so it has a GPU texture. The element is scaled into
     /// its box the way any image is and draws what the texture held at the end
@@ -50,7 +50,7 @@ public sealed partial class UICanvas
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// The element is not a live element of this canvas, the texture is not
-    /// an applied RGBA8Srgb texture, or something else already shows an image
+    /// an applied Rgba8UnormSrgb texture, or something else already shows an image
     /// in the element. The element keeps what it showed.
     /// </exception>
     public void ShowImage(UIElementId element, RuntimeTexture texture)
