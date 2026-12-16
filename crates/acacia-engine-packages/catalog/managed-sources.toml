@@ -1272,7 +1272,7 @@ files = [
   "Rendering/GpuReadbackRequest.cs",
   "Rendering/ComputeBuffer.cs",
   "Rendering/ComputeBufferType.cs",
-  "Rendering/ComputeShaderAsset.cs",
+  "Rendering/ShaderAsset.cs",
 ]
 
 [[projects.groups]]
