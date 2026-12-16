@@ -1,6 +1,6 @@
 ---
 name: acacia-api
-description: Naming rules for Acacia's public API - one name per concept in Rust and C#, C# asset handle names, C# overloads and their Rust twins, 2D and 3D suffixes, C ABI symbol spelling, and renames without aliases. Use before adding, renaming or reviewing a public Rust item, C# member, bindgen descriptor or C ABI export, and when writing the API section of a system's design.
+description: Naming rules for Acacia's public API - one name per concept in Rust and C#, the twin mapping and pairing rules, script modules, C# asset handle names, C# overloads and their Rust twins, acronyms, 2D and 3D suffixes, C# files and namespaces, error variant names, C ABI symbol spelling, renames without aliases, and the naming checker. Use before adding, renaming or reviewing a public Rust item, C# member, bindgen descriptor or C ABI export, and when writing the API section of a system's design.
 ---
 
 # Designing the public API
@@ -16,6 +16,10 @@ keep the two languages, and the C ABI under them, saying the same thing.
    the same order.
 2. A public member that exists in one language exists in the other, under
    the same name. A C#-only member gets a Rust twin, and the other way round.
+   An item that deliberately has no Rust twin carries
+   `[NoRustTwin("reason")]` in C#, and the reason says why. The attribute is
+   internal to each script-facing assembly, so games never see it. Rust has
+   no such marker.
 3. When a name is a keyword in one language, both languages take the new
    name. Rust `move` is reserved, so the member is `move_by` in Rust and
    `MoveBy` in C#.
@@ -36,6 +40,40 @@ keep the two languages, and the C ABI under them, saying the same thing.
    that only unpacks a struct into another overload's arguments (`Plane` into
    point and normal, `Ray` into origin and direction) is also the same member
    and has no twin.
+7. Each language keeps its own idiom for these, and they count as twins:
+   - a C# interface `IThing` and a Rust trait `Thing`;
+   - C# `TryX(out value)` and a Rust `x()` that returns `Option` or `Result`;
+   - a C# data constructor and a Rust struct literal: the Rust struct has no
+     `new`, and its public fields are the constructor's parameters;
+   - C# `XException` and Rust `XError` for the same subject;
+   - a Rust free function or constant and a public static member of the C#
+     static class named after the Rust module or crate;
+   - a C# `XAttribute` and a Rust helper attribute listed in a derive
+     macro's `attributes(...)`, such as `net_serializable` and
+     `INetSerializable`;
+   - a data enum whose variants carry data is an abstract C# record with
+     public sealed record variants nested inside it.
+8. These pairs count as twins too: a C# property `X` and Rust `x`,
+   `get_x` or `is_x`, with `set_x` when the setter is public; Rust `x` and
+   `x_mut` and the one C# member `X`; a Rust builder method `with_<field>`
+   and the C# property `<Field>`; C# `IsX` and Rust `x()`; C# `Count` and
+   Rust `len()`. Rust `Enum::ALL` needs no C# twin, since C# has
+   `Enum.GetValues`. `TryFindPath` and `find_path` are not
+   a pair: an operation's `Try` form is the same member only through rule 7.
+9. The Rust script API is what a crate exports from its `pub mod script`,
+   plus the public members of the types it exports. A crate opts in by
+   declaring the module. The module names each item with an explicit
+   `pub use` of the path that defines it, never a glob. A Rust type that no
+   script module exports is not script API, and its name can change without
+   breaking games.
+
+## Acronyms
+
+In type and member names, in Rust and C# alike, an acronym of three or more
+letters is written as a word, `Gpu`, `Vca`, `Http`, `Rgba`, and a
+two-letter acronym is all upper case, `UI`, `IK`, `IO`: `AsyncGpuReadback`,
+`AudioVca`, `UIEvent`, `IKSolve`. Rust `snake_case` and constant names
+follow Rust casing whatever words they hold.
 
 ## 2D and 3D suffixes
 
@@ -62,6 +100,24 @@ Which crate a package's API and exports live in is a placement rule: see
 "Where package code lives" in the acacia-change skill
 (`.agents/skills/acacia-change/SKILL.md`).
 
+## C# files and namespaces
+
+1. An authored C# file under `dotnet/` declares the namespace of its folder
+   path, with `/` read as `.`.
+2. A file holds one top-level type, named after the file: `Foo<T>` lives in
+   `Foo.cs`. A partial type's other parts live beside it as
+   `Foo.<Part>.cs`, each holding only that type.
+3. A nested type is never public. The one exception is a data enum's public
+   sealed record variants, nested in their abstract record. Any other public
+   type gets its own file.
+
+## Error variants
+
+An error variant says which step or what failed, not that something failed.
+These names are vague and not allowed on a Rust error enum: `Call`,
+`CommandFailed`, `Editor`, `Error`, `Failed`, `Invoke`, `Load`, `Lookup`,
+`Managed`, `Message`, `Other`, `Refused`, `Rust`, `Source`.
+
 ## Renames
 
 A rename that these rules force is made outright. Don't keep the old name,
@@ -84,3 +140,18 @@ checked against these rules item by item.
 - API snapshots such as `dotnet/Acacia/Engine/Tests/ApiSnapshots/*.api.txt`
   change only in the commit that changes the API on purpose, and that
   commit's message names the change.
+- The naming checker enforces these rules.
+  - `just lint dotnet-naming` builds each script-facing assembly with the
+    Acacia analyzers (`ACAAPI001`-`ACAAPI011`). These cover asset handle
+    names, acronyms and dimensions, namespaces, file layout, nested types,
+    `[Obsolete]`, the Rust/C# twins and the `[NoRustTwin]` reason.
+  - `naming-policy -- check`, run as `cargo run --locked -p acacia-dev-policy
+    --bin naming-policy -- check`, covers Rust acronyms, C ABI spelling, 2D
+    and 3D crate and module names, `#[deprecated]`, and vague error variants.
+  - The twin check reads `.config/rust-public-api.tsv`, the checked-in list
+    of the Rust public API. A change to a Rust public item regenerates it with
+    `naming-policy -- rust-public-api --write`; `--check` proves it fresh.
+- A missing twin is a warning and never fails a build. Every other naming
+  finding is an error: two names for one item, acronym or dimension spelling,
+  namespace, file layout, a public nested type, or a `[NoRustTwin]` without
+  a reason.
