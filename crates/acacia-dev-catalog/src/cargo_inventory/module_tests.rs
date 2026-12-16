@@ -12,7 +12,7 @@ use syn::{
     token::Brace,
 };
 
-use super::super::CargoInventoryError;
+use super::super::{CargoInventoryError, SourceModelError};
 use super::{
     FeaturePredicate, attribute_gate, is_inner,
     item_macros::{ItemMacros, MacroLibraries, Refusal},
@@ -218,10 +218,10 @@ impl TestWalk<'_> {
         };
         let scope = format!("function `{name}`");
         reject_conditional_test(attributes, file, &scope)?;
-        if let Some(generator) = attributes.iter().find_map(test_generator) {
+        if let Some(attribute) = attributes.iter().find_map(test_generator) {
             return Err(source_error(
                 file,
-                &format!("{scope} attribute `{generator}` may generate tests, which cannot be modeled"),
+                SourceModelError::TestGeneratorAttribute { scope, attribute },
             ));
         }
         if !attributes.iter().any(is_test_attribute) {
@@ -266,10 +266,10 @@ impl TestWalk<'_> {
             let context = ModuleContext::mod_rs(&included);
             return self.items(&included, &context, &source.items, path, &gates);
         }
-        if let Some(hidden) = hidden_wiring(mac) {
+        if let Some(wiring) = hidden_wiring(mac) {
             return Err(source_error(
                 file,
-                &format!("{scope} wraps {hidden}, which cannot be resolved"),
+                SourceModelError::MacroWrapsHiddenWiring { scope, wiring },
             ));
         }
         match macro_name.as_str() {
@@ -290,13 +290,10 @@ impl TestWalk<'_> {
             }
             _ => match self.macros.check(&mac.path) {
                 Ok(()) => Ok(()),
-                Err(Refusal::Unresolved) => Err(source_error(
+                Err(Refusal::Unresolved) => Err(source_error(file, SourceModelError::UnresolvedItemMacro { scope })),
+                Err(Refusal::Holds(source)) => Err(source_error(
                     file,
-                    &format!("{scope} may expand to tests or modules, which cannot be modeled"),
-                )),
-                Err(Refusal::Holds(found)) => Err(source_error(
-                    file,
-                    &format!("{scope} may expand to tests or modules, which cannot be modeled: {found}"),
+                    SourceModelError::UnmodeledItemMacro { scope, source },
                 )),
             },
         }
@@ -319,9 +316,12 @@ fn reject_conditional_test(attributes: &[Attribute], file: &Path, scope: &str) -
         .iter()
         .find_map(|attribute| conditional_test_attribute(&attribute.meta))
     {
-        Some(name) => Err(source_error(
+        Some(attribute) => Err(source_error(
             file,
-            &format!("{scope} `cfg_attr` that sets `{name}` is not modeled"),
+            SourceModelError::CfgAttrSetsTestAttribute {
+                scope: scope.to_owned(),
+                attribute,
+            },
         )),
         None => Ok(()),
     }
@@ -402,9 +402,9 @@ fn skip_token_tree(input: ParseStream<'_>) -> syn::Result<()> {
     })
 }
 
-fn source_error(file: &Path, message: &str) -> CargoInventoryError {
+fn source_error(file: &Path, source: SourceModelError) -> CargoInventoryError {
     CargoInventoryError::SourceModel {
         path: file.to_path_buf(),
-        message: message.to_owned(),
+        source,
     }
 }

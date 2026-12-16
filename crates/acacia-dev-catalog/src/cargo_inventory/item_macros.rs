@@ -18,6 +18,7 @@ use syn::{
     ext::IdentExt,
 };
 
+use super::super::ItemMacroRuleError;
 use super::{parse_source, path_name};
 
 /// The standard macros that expand to an expression, a statement or, for
@@ -97,7 +98,7 @@ pub(super) enum Refusal {
     /// The macro names no definition the walk can read.
     Unresolved,
     /// A rule it can expand to holds what the walk cannot model.
-    Holds(String),
+    Holds(ItemMacroRuleError),
 }
 
 /// The definitions the item macros of one test target can name, read from
@@ -144,7 +145,7 @@ impl<'a> ItemMacros<'a> {
         let name = segments.join("::");
         let resolved = self
             .resolve(origin, segments)
-            .map_err(|error| Refusal::Holds(error.to_string()))?;
+            .map_err(|error| Refusal::Holds(ItemMacroRuleError::MacroDefinition(Box::new(error))))?;
         if resolved.is_empty() {
             return Err(Refusal::Unresolved);
         }
@@ -153,16 +154,16 @@ impl<'a> ItemMacros<'a> {
             if !visited.insert((from.clone(), rules)) {
                 continue;
             }
-            if let Some(found) = holds(&definition) {
-                return Err(Refusal::Holds(format!("`{name}!` holds {found}")));
+            if let Some(found) = holds(&name, &definition) {
+                return Err(Refusal::Holds(found));
             }
             for invoked in invocations(&definition) {
                 match self.check_rules(&from, &invoked, visited) {
                     Err(Refusal::Unresolved) => {
-                        return Err(Refusal::Holds(format!(
-                            "`{name}!` invokes `{}!`, which cannot be resolved",
-                            invoked.join("::")
-                        )));
+                        return Err(Refusal::Holds(ItemMacroRuleError::UnresolvedInvocation {
+                            macro_name: name,
+                            invoked: invoked.join("::"),
+                        }));
                     }
                     checked => checked?,
                 }
@@ -281,7 +282,7 @@ fn is_standard_macro(segments: &[String]) -> bool {
 
 /// What a definition's rules hold that can add a test or a module: a test
 /// attribute or generator, module wiring, or a module, inline or not.
-fn holds(definition: &Macro) -> Option<String> {
+fn holds(macro_name: &str, definition: &Macro) -> Option<ItemMacroRuleError> {
     let test = macro_attributes(definition).into_iter().find(|meta| {
         meta.path().segments.last().is_some_and(|segment| {
             let name = segment.ident.unraw().to_string();
@@ -289,13 +290,21 @@ fn holds(definition: &Macro) -> Option<String> {
         })
     });
     if let Some(meta) = test {
-        return Some(format!("`#[{}]`", path_name(meta.path())));
+        return Some(ItemMacroRuleError::HoldsAttribute {
+            macro_name: macro_name.to_owned(),
+            attribute: path_name(meta.path()),
+        });
     }
-    if let Some(hidden) = hidden_wiring(definition) {
-        return Some(hidden.to_owned());
+    if let Some(wiring) = hidden_wiring(definition) {
+        return Some(ItemMacroRuleError::HoldsHiddenWiring {
+            macro_name: macro_name.to_owned(),
+            wiring,
+        });
     }
     let buffer = TokenBuffer::new2(definition.tokens.clone());
-    declares_module(buffer.begin()).then(|| "a module".to_owned())
+    declares_module(buffer.begin()).then(|| ItemMacroRuleError::HoldsModule {
+        macro_name: macro_name.to_owned(),
+    })
 }
 
 /// Whether the tokens declare a module: `mod` before a name or a

@@ -24,7 +24,8 @@ Package: none. Zone: tooling.
 - `DownloadRequest` selects the URL, digest and HTTPS redirect limit.
 - `DownloadControl` carries the caller's cancellation flag and deadline.
 - `DownloadedArchive` removes the verified temporary file when dropped.
-- `DownloadError` describes failures without knowing the installed tool.
+- `DownloadError` and `ArchiveError` describe transport, digest and
+  extraction failures without knowing the installed tool.
 
 ## Invariants and decisions
 

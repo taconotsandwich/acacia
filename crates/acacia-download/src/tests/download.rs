@@ -271,4 +271,62 @@ mod loopback {
             server.join().unwrap();
         });
     }
+
+    #[test]
+    fn non_identity_content_encoding_returns_typed_variant() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("http://{}/archive.tar.gz", listener.local_addr().unwrap());
+        let digest = sha512(b"abcdef");
+        std::thread::scope(|scope| {
+            let server = scope.spawn(|| {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                read_request(&mut stream);
+                stream
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Encoding: zstd\r\n\
+                          Content-Length: 6\r\nConnection: close\r\n\r\nabcdef",
+                    )
+                    .unwrap();
+            });
+            let error = fetch(
+                &request(&url, &digest),
+                directory.path(),
+                &DownloadControl::new("test archive", Some(Instant::now() + Duration::from_secs(5)), None),
+            )
+            .expect_err("non-identity content encoding must fail");
+            assert!(
+                matches!(
+                    &error,
+                    DownloadError::UnexpectedContentEncoding { url: err_url, encoding }
+                        if err_url == &url && encoding == "zstd"
+                ),
+                "{error:?}"
+            );
+            assert!(std::error::Error::source(&error).is_none());
+            server.join().unwrap();
+        });
+    }
+
+    #[test]
+    fn connection_failure_preserves_ureq_error_source() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        drop(listener);
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("http://{address}/archive.tar.gz");
+        let error = fetch(
+            &request(&url, ""),
+            directory.path(),
+            &DownloadControl::new("test archive", Some(Instant::now() + Duration::from_secs(5)), None),
+        )
+        .expect_err("closed loopback port must fail");
+        assert!(
+            matches!(&error, DownloadError::Network { url: err_url, .. } if err_url == &url),
+            "{error:?}"
+        );
+        let source = std::error::Error::source(&error).expect("ureq::Error source");
+        assert!(source.downcast_ref::<ureq::Error>().is_some(), "{source:?}");
+    }
 }

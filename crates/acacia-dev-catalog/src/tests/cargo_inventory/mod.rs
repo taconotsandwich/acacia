@@ -82,13 +82,72 @@ harness = false
 
 #[test]
 fn malformed_and_duplicate_manifest_target_settings_fail_closed() {
+    let lib_not_table = ManifestTargetSettings::parse(Path::new("lib/Cargo.toml"), "lib = true\n").unwrap_err();
+    assert!(
+        matches!(
+            &lib_not_table,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::LibNotTable,
+                ..
+            }
+        ),
+        "{lib_not_table:?}"
+    );
+    assert!(std::error::Error::source(&lib_not_table).is_some());
+
+    let section_not_array =
+        ManifestTargetSettings::parse(Path::new("section/Cargo.toml"), "[bin]\nname = \"tool\"\n").unwrap_err();
+    assert!(
+        matches!(
+            &section_not_array,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::SectionNotArray { section: "bin" },
+                ..
+            }
+        ),
+        "{section_not_array:?}"
+    );
+
+    let entry_not_table = ManifestTargetSettings::parse(Path::new("entry/Cargo.toml"), "bin = [1]\n").unwrap_err();
+    assert!(
+        matches!(
+            &entry_not_table,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::SectionEntryNotTable { section: "bin" },
+                ..
+            }
+        ),
+        "{entry_not_table:?}"
+    );
+
+    let missing_name =
+        ManifestTargetSettings::parse(Path::new("missing/Cargo.toml"), "[[bin]]\nbench = false\n").unwrap_err();
+    assert!(
+        matches!(
+            &missing_name,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::MissingTargetName { section: "bin" },
+                ..
+            }
+        ),
+        "{missing_name:?}"
+    );
+
     let invalid =
         ManifestTargetSettings::parse(Path::new("invalid/Cargo.toml"), "[lib]\nbench = \"yes\"\n").unwrap_err();
     assert!(
-        matches!(invalid, CargoInventoryError::InvalidManifest { .. }),
-        "{invalid}"
+        matches!(
+            &invalid,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::NonBooleanSetting {
+                    target: "[lib]",
+                    key: "bench",
+                },
+                ..
+            }
+        ),
+        "{invalid:?}"
     );
-    assert!(invalid.to_string().contains("must be a boolean"), "{invalid}");
 
     let invalid_harness = ManifestTargetSettings::parse(
         Path::new("invalid-harness/Cargo.toml"),
@@ -96,12 +155,17 @@ fn malformed_and_duplicate_manifest_target_settings_fail_closed() {
     )
     .unwrap_err();
     assert!(
-        matches!(invalid_harness, CargoInventoryError::InvalidManifest { .. }),
-        "{invalid_harness}"
-    );
-    assert!(
-        invalid_harness.to_string().contains("must be a boolean"),
-        "{invalid_harness}"
+        matches!(
+            &invalid_harness,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::NonBooleanSetting {
+                    target: "[[bench]]",
+                    key: "harness",
+                },
+                ..
+            }
+        ),
+        "{invalid_harness:?}"
     );
 
     let duplicate = ManifestTargetSettings::parse(
@@ -118,10 +182,15 @@ bench = false
     )
     .unwrap_err();
     assert!(
-        matches!(duplicate, CargoInventoryError::InvalidManifest { .. }),
-        "{duplicate}"
+        matches!(
+            &duplicate,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::DuplicateBenchSetting { section: "bin", name },
+                ..
+            } if name == "duplicate"
+        ),
+        "{duplicate:?}"
     );
-    assert!(duplicate.to_string().contains("duplicate `[[bin]]`"), "{duplicate}");
 
     let duplicate_harness = ManifestTargetSettings::parse(
         Path::new("duplicate-harness/Cargo.toml"),
@@ -137,11 +206,13 @@ harness = false
     )
     .unwrap_err();
     assert!(
-        matches!(duplicate_harness, CargoInventoryError::InvalidManifest { .. }),
-        "{duplicate_harness}"
-    );
-    assert!(
-        duplicate_harness.to_string().contains("duplicate `[[bench]]` harness"),
-        "{duplicate_harness}"
+        matches!(
+            &duplicate_harness,
+            CargoInventoryError::InvalidManifest {
+                source: ManifestTargetSettingError::DuplicateHarnessSetting { section: "bench", name },
+                ..
+            } if name == "duplicate"
+        ),
+        "{duplicate_harness:?}"
     );
 }

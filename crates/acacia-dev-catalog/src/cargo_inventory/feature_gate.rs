@@ -8,7 +8,7 @@ use syn::{
     AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList, MetaNameValue, Token, ext::IdentExt, punctuated::Punctuated,
 };
 
-use super::CargoInventoryError;
+use super::{CargoInventoryError, SourceModelError};
 use item_macros::ItemMacros;
 pub use item_macros::MacroLibraries;
 pub use module_tests::{GatedModule, ModuleTest, first_test, possibly_contains_test};
@@ -271,7 +271,9 @@ pub fn attribute_gate<'a>(
         let Meta::List(list) = &attribute.meta else {
             return Err(CargoInventoryError::SourceModel {
                 path: path.to_path_buf(),
-                message: format!("{scope} `cfg` must contain one predicate"),
+                source: SourceModelError::CfgNotList {
+                    scope: scope.to_owned(),
+                },
             });
         };
         let projection = project_list(list).map_err(|error| error.into_inventory_error(path, scope, "cfg"))?;
@@ -294,13 +296,17 @@ fn reject_cfg_attr_cfg(attribute: &Attribute, path: &Path, scope: &str) -> Resul
     let Meta::List(list) = &attribute.meta else {
         return Err(CargoInventoryError::SourceModel {
             path: path.to_path_buf(),
-            message: format!("{scope} `cfg_attr` must contain arguments"),
+            source: SourceModelError::CfgAttrNotList {
+                scope: scope.to_owned(),
+            },
         });
     };
     if cfg_attr_affects_cfg(list).map_err(|error| error.into_inventory_error(path, scope, "cfg_attr"))? {
         return Err(CargoInventoryError::SourceModel {
             path: path.to_path_buf(),
-            message: format!("{scope} `cfg_attr` that introduces `cfg` is not modeled"),
+            source: SourceModelError::CfgAttrIntroducesCfg {
+                scope: scope.to_owned(),
+            },
         });
     }
     Ok(())
@@ -314,7 +320,9 @@ fn reject_inner_gates(attributes: &[Attribute], path: &Path, name: &str) -> Resu
         if is_ident(attribute.path(), "cfg") {
             return Err(CargoInventoryError::SourceModel {
                 path: path.to_path_buf(),
-                message: format!("{scope} `cfg` is not modeled; gate the `mod` item instead"),
+                source: SourceModelError::InnerModuleCfg {
+                    module: name.to_owned(),
+                },
             });
         }
         if is_ident(attribute.path(), "cfg_attr") {
@@ -383,35 +391,30 @@ enum ProjectionError {
 
 impl ProjectionError {
     fn into_inventory_error(self, path: &Path, scope: &str, attribute: &'static str) -> CargoInventoryError {
-        let message = match self {
+        let scope = scope.to_owned();
+        let source = match self {
             Self::Syn { operator, source } => {
                 return CargoInventoryError::InvalidPredicateSyntax {
                     path: path.to_path_buf(),
-                    scope: scope.to_owned(),
+                    scope,
                     attribute,
                     operator,
                     source,
                 };
             }
-            Self::CfgArity(count) => format!("`cfg` requires exactly one predicate, found {count}"),
-            Self::BareFeature => "`feature` must use `feature = \"name\"`".to_owned(),
-            Self::UnmodeledOperator(operator) => format!("unmodeled cfg operator `{operator}`"),
-            Self::NonLiteralFeature => "feature predicate value must be a string literal".to_owned(),
-            Self::EmptyFeature => "feature predicate name must be nonempty".to_owned(),
-            Self::MixedAnyBranches => {
-                "mixed feature and non-feature branches inside `any(...)` cannot be projected honestly".to_owned()
-            }
-            Self::NotArity(count) => format!("`not(...)` requires exactly one predicate, found {count}"),
-            Self::MixedNotBranch => {
-                "mixed feature and non-feature predicates inside `not(...)` cannot be projected honestly".to_owned()
-            }
-            Self::CfgAttrArity(count) => {
-                format!("`cfg_attr(...)` requires one condition and at least one attribute, found {count} arguments")
-            }
+            Self::CfgArity(count) => SourceModelError::CfgArity { scope, count },
+            Self::BareFeature => SourceModelError::BareFeature { scope },
+            Self::UnmodeledOperator(operator) => SourceModelError::UnmodeledCfgOperator { scope, operator },
+            Self::NonLiteralFeature => SourceModelError::NonLiteralFeature { scope },
+            Self::EmptyFeature => SourceModelError::EmptyFeature { scope },
+            Self::MixedAnyBranches => SourceModelError::MixedAnyBranches { scope },
+            Self::NotArity(count) => SourceModelError::NotArity { scope, count },
+            Self::MixedNotBranch => SourceModelError::MixedNotBranch { scope },
+            Self::CfgAttrArity(count) => SourceModelError::CfgAttrArity { scope, count },
         };
         CargoInventoryError::SourceModel {
             path: path.to_path_buf(),
-            message: format!("{scope} `{attribute}`: {message}"),
+            source,
         }
     }
 }

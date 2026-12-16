@@ -45,6 +45,19 @@ fn missing_host_pin_names_the_override() {
     assert!(error.to_string().contains(NEXTEST_PATH_ENV));
 }
 
+#[test]
+fn missing_cache_directory_reports_unavailable() {
+    let error = resolve_with(
+        ResolutionInputs::default(),
+        HostArchive::for_host("linux", "x86_64"),
+        &InstallControl::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(error, NextestToolError::CacheDirectoryUnavailable));
+    assert!(std::error::Error::source(&error).is_none());
+    assert!(error.to_string().contains(NEXTEST_PATH_ENV));
+}
+
 #[cfg(unix)]
 mod unix {
     use std::io::{BufRead, BufReader, Write};
@@ -122,12 +135,21 @@ mod unix {
             server.join().unwrap();
             error
         });
-        assert!(matches!(error, NextestToolError::InstallFailed(_)));
         assert!(
-            error
-                .to_string()
-                .contains(&format!("SHA-256 mismatch: expected {WRONG_DIGEST}, found {DIGEST}"))
+            matches!(
+                &error,
+                NextestToolError::InstallDownload {
+                    binary: path,
+                    source: acacia_download::DownloadError::ChecksumMismatch {
+                        algorithm: "SHA-256",
+                        expected,
+                        actual,
+                    },
+                } if path == &binary && expected == WRONG_DIGEST && actual == DIGEST
+            ),
+            "{error:?}"
         );
+        assert!(std::error::Error::source(&error).is_some());
         assert!(!binary.exists());
         let files: Vec<_> = std::fs::read_dir(binary.parent().unwrap())
             .unwrap()
@@ -174,11 +196,34 @@ mod unix {
         let temp = tempfile::tempdir().unwrap();
         let paths = AcaciaPaths::from_root(temp.path());
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let error = resolve_fixture(&paths, fixture(&listener, DIGEST), true).unwrap_err();
-        assert!(error.to_string().contains("CARGO_NET_OFFLINE"));
+        let host = fixture(&listener, DIGEST);
+        let binary = host.binary_path(&paths, pinned_version());
+        let error = resolve_fixture(&paths, host, true).unwrap_err();
+        assert!(
+            matches!(&error, NextestToolError::OfflineDownloadsDisabled { binary: path } if path == &binary),
+            "{error:?}"
+        );
+        assert!(std::error::Error::source(&error).is_none());
         assert!(error.to_string().contains(NEXTEST_PATH_ENV));
         listener.set_nonblocking(true).unwrap();
         assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+    }
+
+    #[test]
+    fn install_io_failure_preserves_io_source() {
+        let temp = tempfile::tempdir().unwrap();
+        let blocking_file = temp.path().join("not-a-dir");
+        std::fs::write(&blocking_file, b"file").unwrap();
+        let paths = AcaciaPaths::from_root(&blocking_file);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let host = fixture(&listener, DIGEST);
+        let binary = host.binary_path(&paths, pinned_version());
+        let error = resolve_fixture(&paths, host, false).unwrap_err();
+        assert!(
+            matches!(&error, NextestToolError::InstallIo { binary: path, .. } if path == &binary),
+            "{error:?}"
+        );
+        assert!(std::error::Error::source(&error).is_some());
     }
 
     #[test]
@@ -215,6 +260,49 @@ mod unix {
         assert!(matches!(error, NextestToolError::Misconfigured(ref reason) if reason.contains(&wrong_version)));
         let resolved = run(ResolutionInputs {
             sibling: Some(&wrong),
+            cargo_bin: Some(&good),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(resolved.executable(), good.canonicalize().unwrap());
+    }
+
+    #[test]
+    fn non_executable_override_reports_version_probe_and_candidates_fall_through() {
+        let temp = tempfile::tempdir().unwrap();
+        let version = pinned_version();
+        let good = temp.path().join("good-nextest");
+        let non_executable = temp.path().join("not-executable");
+        acacia_fs::test_support::write_executable(&good, &format!("#!/bin/sh\necho 'cargo-nextest {version}'\n"));
+        std::fs::write(&non_executable, b"#!/bin/sh\necho 'cargo-nextest'\n").unwrap();
+
+        let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());
+        let error = run(ResolutionInputs {
+            explicit_override: Some(&non_executable),
+            cargo_bin: Some(&good),
+            ..Default::default()
+        })
+        .unwrap_err();
+        let canonical = non_executable.canonicalize().unwrap();
+        assert!(
+            matches!(
+                &error,
+                NextestToolError::VersionProbe { binary, source }
+                    if binary == &canonical
+                        && source.kind == acacia_process_supervisor::ProcessRunErrorKind::Spawn
+            ),
+            "{error:?}"
+        );
+        let source = std::error::Error::source(&error).expect("ProcessRunError source");
+        assert!(
+            source
+                .downcast_ref::<acacia_process_supervisor::ProcessRunError>()
+                .is_some(),
+            "{source:?}"
+        );
+
+        let resolved = run(ResolutionInputs {
+            sibling: Some(&non_executable),
             cargo_bin: Some(&good),
             ..Default::default()
         })

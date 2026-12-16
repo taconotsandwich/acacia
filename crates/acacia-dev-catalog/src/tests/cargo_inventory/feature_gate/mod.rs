@@ -1,3 +1,5 @@
+use acacia_module_files::ModuleDeclareError;
+
 use super::*;
 
 fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, CargoInventoryError> {
@@ -9,12 +11,12 @@ fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, Ca
 }
 
 /// The gated modules of the root `source`, written beside `files`, and the
-/// tests outside them; an error names the root's directory `<dir>`.
+/// tests outside them.
 fn load_modules(
     source: &str,
     files: &[(&str, &str)],
     features: &[&str],
-) -> Result<(BTreeMap<String, GatedModule>, Vec<ModuleTest>), String> {
+) -> Result<(BTreeMap<String, GatedModule>, Vec<ModuleTest>), CargoInventoryError> {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("target.rs");
     std::fs::write(&path, source).unwrap();
@@ -28,11 +30,6 @@ fn load_modules(
         &features.iter().map(|feature| (*feature).to_owned()).collect(),
         &MacroLibraries::default(),
     )
-    .map_err(|error| {
-        error
-            .to_string()
-            .replace(&directory.path().display().to_string(), "<dir>")
-    })
 }
 
 /// The gated modules of [`load_modules`].
@@ -40,7 +37,7 @@ fn gated_modules(
     source: &str,
     files: &[(&str, &str)],
     features: &[&str],
-) -> Result<BTreeMap<String, GatedModule>, String> {
+) -> Result<BTreeMap<String, GatedModule>, CargoInventoryError> {
     load_modules(source, files, features).map(|(gated, _)| gated)
 }
 
@@ -51,7 +48,11 @@ fn described(test: ModuleTest) -> (String, Option<String>, bool) {
 }
 
 /// The canonical gates of [`gated_modules`].
-fn module_gates(source: &str, files: &[(&str, &str)], features: &[&str]) -> Result<BTreeMap<String, String>, String> {
+fn module_gates(
+    source: &str,
+    files: &[(&str, &str)],
+    features: &[&str],
+) -> Result<BTreeMap<String, String>, CargoInventoryError> {
     gated_modules(source, files, features).map(|gates| {
         gates
             .into_iter()
@@ -62,7 +63,10 @@ fn module_gates(source: &str, files: &[(&str, &str)], features: &[&str]) -> Resu
 
 /// The tests of the module `gated` of `source`, each as its name, canonical
 /// nested gate and whether it is ignored.
-fn gated_tests(source: &str, files: &[(&str, &str)]) -> Result<Vec<(String, Option<String>, bool)>, String> {
+fn gated_tests(
+    source: &str,
+    files: &[(&str, &str)],
+) -> Result<Vec<(String, Option<String>, bool)>, CargoInventoryError> {
     let mut modules = gated_modules(source, files, &["fbx", "mesh", "obj"])?;
     Ok(modules
         .remove("gated")
@@ -113,10 +117,14 @@ fn mixed_feature_and_platform_disjunctions_fail_closed() {
     assert!(
         matches!(
             &error,
-            CargoInventoryError::SourceModel { message, .. } if message.contains("cannot be projected honestly")
+            CargoInventoryError::SourceModel {
+                source: SourceModelError::MixedAnyBranches { scope },
+                ..
+            } if scope == "crate-level"
         ),
-        "{error}"
+        "{error:?}"
     );
+    assert!(std::error::Error::source(&error).is_some());
 }
 
 #[test]
@@ -182,10 +190,14 @@ fn cfg_attr_that_can_introduce_a_cfg_gate_fails_closed() {
     assert!(
         matches!(
             &error,
-            CargoInventoryError::SourceModel { message, .. } if message.contains("introduces `cfg` is not modeled")
+            CargoInventoryError::SourceModel {
+                source: SourceModelError::CfgAttrIntroducesCfg { scope },
+                ..
+            } if scope == "crate-level"
         ),
-        "{error}"
+        "{error:?}"
     );
+    assert!(std::error::Error::source(&error).is_some());
     assert!(
         parse("#![cfg_attr(feature = \"dynamic\", allow(dead_code))]", &["dynamic"],)
             .unwrap()
@@ -238,75 +250,128 @@ mod raw {}
 
 #[test]
 fn module_gates_reject_what_the_projection_cannot_model() {
-    for (source, features, expected) in [
-        (
-            "#[cfg(any())]\nmod never {}",
-            &[][..],
-            "Cargo target source <dir>/target.rs has a module `never` `cfg` predicate that is always false",
+    let always_false = module_gates("#[cfg(any())]\nmod never {}", &[], &[]).unwrap_err();
+    assert!(
+        matches!(
+            &always_false,
+            CargoInventoryError::AlwaysFalseCfg { path, scope }
+                if path.ends_with("target.rs") && scope == "module `never`"
         ),
-        (
-            "#[cfg(feature = \"missing\")]\nmod gated {}",
-            &[],
-            "Cargo target source <dir>/target.rs module `gated` references undeclared package features [\"missing\"]",
+        "{always_false:?}"
+    );
+
+    let undeclared = module_gates("#[cfg(feature = \"missing\")]\nmod gated {}", &[], &[]).unwrap_err();
+    assert!(
+        matches!(
+            &undeclared,
+            CargoInventoryError::UndeclaredFeatures { path, scope, features }
+                if path.ends_with("target.rs")
+                    && scope.as_deref() == Some("module `gated`")
+                    && features == &["missing"]
         ),
-        (
-            "#[cfg_attr(feature = \"dynamic\", cfg(feature = \"mesh\"))]\nmod gated {}",
-            &["dynamic", "mesh"],
-            "parse Cargo target source <dir>/target.rs: module `gated` `cfg_attr` that introduces `cfg` is not modeled",
+        "{undeclared:?}"
+    );
+
+    let cfg_attr = module_gates(
+        "#[cfg_attr(feature = \"dynamic\", cfg(feature = \"mesh\"))]\nmod gated {}",
+        &[],
+        &["dynamic", "mesh"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &cfg_attr,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::CfgAttrIntroducesCfg { scope },
+            } if path.ends_with("target.rs") && scope == "module `gated`"
         ),
-        (
-            "mod inline {\n    #![cfg(feature = \"mesh\")]\n}",
-            &["mesh"],
-            "parse Cargo target source <dir>/target.rs: module `inline` inner `cfg` is not modeled; gate the `mod` item instead",
+        "{cfg_attr:?}"
+    );
+
+    let inner_cfg = module_gates("mod inline {\n    #![cfg(feature = \"mesh\")]\n}", &[], &["mesh"]).unwrap_err();
+    assert!(
+        matches!(
+            &inner_cfg,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::InnerModuleCfg { module },
+            } if path.ends_with("target.rs") && module == "inline"
         ),
-        (
-            "#[cfg(feature = \"mesh\")]\nmod twice {}\n#[cfg(not(feature = \"mesh\"))]\nmod twice {}",
-            &["mesh"],
-            "Cargo target source <dir>/target.rs declares module `twice` more than once",
+        "{inner_cfg:?}"
+    );
+
+    let duplicate = module_gates(
+        "#[cfg(feature = \"mesh\")]\nmod twice {}\n#[cfg(not(feature = \"mesh\"))]\nmod twice {}",
+        &[],
+        &["mesh"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &duplicate,
+            CargoInventoryError::DuplicateModule { path, module }
+                if path.ends_with("target.rs") && module == "twice"
         ),
-    ] {
-        assert_eq!(module_gates(source, &[], features).unwrap_err(), expected);
-    }
+        "{duplicate:?}"
+    );
+
     assert_eq!(
         module_gates(
             "#[cfg_attr(feature = \"dynamic\", allow(dead_code))]\nmod allowed {}",
             &[],
             &["dynamic"],
-        ),
-        Ok(BTreeMap::new())
+        )
+        .unwrap(),
+        BTreeMap::new()
     );
 }
 
 #[test]
 fn module_gates_reject_an_inner_cfg_in_the_module_file_rustc_reads() {
     let inner = "#![cfg(feature = \"mesh\")]\n";
-    for (source, files, expected) in [
-        (
-            "mod flat;",
-            &[("flat.rs", inner)][..],
-            "parse Cargo target source <dir>/flat.rs: module `flat` inner `cfg` is not modeled; gate the `mod` item instead",
-        ),
-        (
-            "mod nested;",
-            &[("nested/mod.rs", inner)],
-            "parse Cargo target source <dir>/nested/mod.rs: module `nested` inner `cfg` is not modeled; gate the `mod` item instead",
-        ),
+    for (source, files, expected_path, expected_module) in [
+        ("mod flat;", &[("flat.rs", inner)][..], "flat.rs", "flat"),
+        ("mod nested;", &[("nested/mod.rs", inner)], "nested/mod.rs", "nested"),
         (
             "#[path = \"elsewhere/renamed.rs\"]\nmod moved;",
             &[("moved.rs", ""), ("elsewhere/renamed.rs", inner)],
-            "parse Cargo target source <dir>/elsewhere/renamed.rs: module `moved` inner `cfg` is not modeled; gate the `mod` item instead",
-        ),
-        (
-            "mod flat;",
-            &[(
-                "flat.rs",
-                "#![cfg_attr(feature = \"dynamic\", cfg(feature = \"mesh\"))]\n",
-            )],
-            "parse Cargo target source <dir>/flat.rs: module `flat` inner `cfg_attr` that introduces `cfg` is not modeled",
+            "elsewhere/renamed.rs",
+            "moved",
         ),
     ] {
-        assert_eq!(module_gates(source, files, &["dynamic", "mesh"]).unwrap_err(), expected);
+        let error = module_gates(source, files, &["dynamic", "mesh"]).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                CargoInventoryError::SourceModel {
+                    path,
+                    source: SourceModelError::InnerModuleCfg { module },
+                } if path.ends_with(expected_path) && module == expected_module
+            ),
+            "{error:?}"
+        );
     }
+
+    let cfg_attr = module_gates(
+        "mod flat;",
+        &[(
+            "flat.rs",
+            "#![cfg_attr(feature = \"dynamic\", cfg(feature = \"mesh\"))]\n",
+        )],
+        &["dynamic", "mesh"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &cfg_attr,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::CfgAttrIntroducesCfg { scope },
+            } if path.ends_with("flat.rs") && scope == "module `flat` inner"
+        ),
+        "{cfg_attr:?}"
+    );
 }
 
 #[test]
@@ -378,47 +443,132 @@ mod gated {
 
 #[test]
 fn module_tests_reject_what_the_walk_cannot_name() {
-    for (body, expected) in [
-        (
-            "opaque! { static VALUE: u8 = 0; }",
-            "parse Cargo target source <dir>/target.rs: macro `opaque!` in module `gated` may expand to tests or modules, which cannot be modeled",
-        ),
-        (
-            "wrapped! { mod hidden; }",
-            "parse Cargo target source <dir>/target.rs: macro `wrapped!` in module `gated` wraps an out-of-line module, which cannot be resolved",
-        ),
-        (
-            "#[cfg_attr(feature = \"obj\", ignore)]\n#[test]\nfn maybe_ignored() {}",
-            "parse Cargo target source <dir>/target.rs: function `gated::maybe_ignored` `cfg_attr` that sets `ignore` is not modeled",
-        ),
-        (
-            "#[cfg_attr(all(), cfg_attr(feature = \"obj\", tokio::test))]\nasync fn maybe_test() {}",
-            "parse Cargo target source <dir>/target.rs: function `gated::maybe_test` `cfg_attr` that sets `test` is not modeled",
-        ),
-        (
-            "#[cfg_attr(feature = \"obj\", cfg(feature = \"fbx\"))]\n#[test]\nfn maybe_gated() {}",
-            "parse Cargo target source <dir>/target.rs: function `gated::maybe_gated` `cfg_attr` that introduces `cfg` is not modeled",
-        ),
-        (
-            "#[test_case(1)]\nfn generated(value: u8) {}",
-            "parse Cargo target source <dir>/target.rs: function `gated::generated` attribute `test_case` may generate tests, which cannot be modeled",
-        ),
-        (
-            "#[cfg_attr(feature = \"obj\", path = \"other.rs\")]\nmod moved;",
-            "parse Cargo target source <dir>/target.rs: `mod moved` takes its path from cfg_attr, which cannot be resolved",
-        ),
-        (
-            "mod missing;",
-            "parse Cargo target source <dir>/target.rs: `mod missing;` resolves to neither of <dir>/gated/missing.rs and <dir>/gated/missing/mod.rs",
-        ),
-        (
-            "#[cfg(feature = \"missing\")]\n#[test]\nfn undeclared() {}",
-            "Cargo target source <dir>/target.rs test `gated::undeclared` references undeclared package features [\"missing\"]",
-        ),
-    ] {
+    let reject = |body: &str| {
         let source = format!("#[cfg(feature = \"mesh\")]\nmod gated {{\n{body}\n}}\n");
-        assert_eq!(gated_tests(&source, &[]).unwrap_err(), expected, "{body}");
-    }
+        gated_tests(&source, &[]).unwrap_err()
+    };
+
+    let opaque = reject("opaque! { static VALUE: u8 = 0; }");
+    assert!(
+        matches!(
+            &opaque,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::UnresolvedItemMacro { scope },
+            } if path.ends_with("target.rs") && scope == "macro `opaque!` in module `gated`"
+        ),
+        "{opaque:?}"
+    );
+
+    let wrapped = reject("wrapped! { mod hidden; }");
+    assert!(
+        matches!(
+            &wrapped,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::MacroWrapsHiddenWiring {
+                    scope,
+                    wiring: "an out-of-line module",
+                },
+            } if path.ends_with("target.rs") && scope == "macro `wrapped!` in module `gated`"
+        ),
+        "{wrapped:?}"
+    );
+
+    let maybe_ignored = reject("#[cfg_attr(feature = \"obj\", ignore)]\n#[test]\nfn maybe_ignored() {}");
+    assert!(
+        matches!(
+            &maybe_ignored,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::CfgAttrSetsTestAttribute {
+                    scope,
+                    attribute: "ignore",
+                },
+            } if path.ends_with("target.rs") && scope == "function `gated::maybe_ignored`"
+        ),
+        "{maybe_ignored:?}"
+    );
+
+    let maybe_test = reject("#[cfg_attr(all(), cfg_attr(feature = \"obj\", tokio::test))]\nasync fn maybe_test() {}");
+    assert!(
+        matches!(
+            &maybe_test,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::CfgAttrSetsTestAttribute {
+                    scope,
+                    attribute: "test",
+                },
+            } if path.ends_with("target.rs") && scope == "function `gated::maybe_test`"
+        ),
+        "{maybe_test:?}"
+    );
+
+    let maybe_gated = reject("#[cfg_attr(feature = \"obj\", cfg(feature = \"fbx\"))]\n#[test]\nfn maybe_gated() {}");
+    assert!(
+        matches!(
+            &maybe_gated,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::CfgAttrIntroducesCfg { scope },
+            } if path.ends_with("target.rs") && scope == "function `gated::maybe_gated`"
+        ),
+        "{maybe_gated:?}"
+    );
+
+    let generated = reject("#[test_case(1)]\nfn generated(value: u8) {}");
+    assert!(
+        matches!(
+            &generated,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::TestGeneratorAttribute { scope, attribute },
+            } if path.ends_with("target.rs")
+                && scope == "function `gated::generated`"
+                && attribute == "test_case"
+        ),
+        "{generated:?}"
+    );
+
+    let moved = reject("#[cfg_attr(feature = \"obj\", path = \"other.rs\")]\nmod moved;");
+    assert!(
+        matches!(
+            &moved,
+            CargoInventoryError::ModuleDeclare {
+                path,
+                source: ModuleDeclareError::ConditionalPath { name },
+            } if path.ends_with("target.rs") && name == "moved"
+        ),
+        "{moved:?}"
+    );
+
+    let missing = reject("mod missing;");
+    assert!(
+        matches!(
+            &missing,
+            CargoInventoryError::ModuleDeclare {
+                path,
+                source: ModuleDeclareError::MissingFile { name, flat, nested },
+            } if path.ends_with("target.rs")
+                && name == "missing"
+                && flat.ends_with("gated/missing.rs")
+                && nested.ends_with("gated/missing/mod.rs")
+        ),
+        "{missing:?}"
+    );
+
+    let undeclared = reject("#[cfg(feature = \"missing\")]\n#[test]\nfn undeclared() {}");
+    assert!(
+        matches!(
+            &undeclared,
+            CargoInventoryError::UndeclaredFeatures { path, scope, features }
+                if path.ends_with("target.rs")
+                    && scope.as_deref() == Some("test `gated::undeclared`")
+                    && features == &["missing"]
+        ),
+        "{undeclared:?}"
+    );
 }
 
 #[test]
@@ -479,45 +629,121 @@ include!("parts/more.rs");
 
 #[test]
 fn root_items_reject_what_the_walk_cannot_name() {
-    for (source, files, expected) in [
-        (
-            "opaque! { static VALUE: u8 = 0; }",
-            &[][..],
-            "parse Cargo target source <dir>/target.rs: macro `opaque!` in the crate root may expand to tests or modules, which cannot be modeled",
+    let opaque_root = load_modules("opaque! { static VALUE: u8 = 0; }", &[], &["obj"]).unwrap_err();
+    assert!(
+        matches!(
+            &opaque_root,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::UnresolvedItemMacro { scope },
+            } if path.ends_with("target.rs") && scope == "macro `opaque!` in the crate root"
         ),
-        (
-            "include!(\"parts.rs\");",
-            &[("parts.rs", "wrapped! { mod hidden; }")],
-            "parse Cargo target source <dir>/parts.rs: macro `wrapped!` in the crate root wraps an out-of-line module, which cannot be resolved",
+        "{opaque_root:?}"
+    );
+
+    let wrapped_include = load_modules(
+        "include!(\"parts.rs\");",
+        &[("parts.rs", "wrapped! { mod hidden; }")],
+        &["obj"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &wrapped_include,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::MacroWrapsHiddenWiring {
+                    scope,
+                    wiring: "an out-of-line module",
+                },
+            } if path.ends_with("parts.rs") && scope == "macro `wrapped!` in the crate root"
         ),
-        (
-            "mod plain {\n    opaque! { static VALUE: u8 = 0; }\n}",
-            &[],
-            "parse Cargo target source <dir>/target.rs: macro `opaque!` in module `plain` may expand to tests or modules, which cannot be modeled",
+        "{wrapped_include:?}"
+    );
+
+    let opaque_plain =
+        load_modules("mod plain {\n    opaque! { static VALUE: u8 = 0; }\n}", &[], &["obj"]).unwrap_err();
+    assert!(
+        matches!(
+            &opaque_plain,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::UnresolvedItemMacro { scope },
+            } if path.ends_with("target.rs") && scope == "macro `opaque!` in module `plain`"
         ),
-        (
-            "#[cfg_attr(feature = \"obj\", path = \"other.rs\")]\nmod moved;",
-            &[("moved.rs", ""), ("other.rs", "")],
-            "parse Cargo target source <dir>/target.rs: `mod moved` takes its path from cfg_attr, which cannot be resolved",
+        "{opaque_plain:?}"
+    );
+
+    let moved = load_modules(
+        "#[cfg_attr(feature = \"obj\", path = \"other.rs\")]\nmod moved;",
+        &[("moved.rs", ""), ("other.rs", "")],
+        &["obj"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &moved,
+            CargoInventoryError::ModuleDeclare {
+                path,
+                source: ModuleDeclareError::ConditionalPath { name },
+            } if path.ends_with("target.rs") && name == "moved"
         ),
-        (
-            "#[cfg_attr(feature = \"obj\", ignore)]\n#[test]\nfn maybe_ignored() {}",
-            &[],
-            "parse Cargo target source <dir>/target.rs: function `maybe_ignored` `cfg_attr` that sets `ignore` is not modeled",
+        "{moved:?}"
+    );
+
+    let maybe_ignored = load_modules(
+        "#[cfg_attr(feature = \"obj\", ignore)]\n#[test]\nfn maybe_ignored() {}",
+        &[],
+        &["obj"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &maybe_ignored,
+            CargoInventoryError::SourceModel {
+                path,
+                source: SourceModelError::CfgAttrSetsTestAttribute {
+                    scope,
+                    attribute: "ignore",
+                },
+            } if path.ends_with("target.rs") && scope == "function `maybe_ignored`"
         ),
-        (
-            "#[cfg(feature = \"missing\")]\n#[test]\nfn undeclared() {}",
-            &[],
-            "Cargo target source <dir>/target.rs test `undeclared` references undeclared package features [\"missing\"]",
+        "{maybe_ignored:?}"
+    );
+
+    let undeclared_test = load_modules(
+        "#[cfg(feature = \"missing\")]\n#[test]\nfn undeclared() {}",
+        &[],
+        &["obj"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &undeclared_test,
+            CargoInventoryError::UndeclaredFeatures { path, scope, features }
+                if path.ends_with("target.rs")
+                    && scope.as_deref() == Some("test `undeclared`")
+                    && features == &["missing"]
         ),
-        (
-            "#[cfg(feature = \"missing\")]\ninclude!(\"parts.rs\");",
-            &[("parts.rs", "mod spliced {}")],
-            "Cargo target source <dir>/target.rs module `spliced` references undeclared package features [\"missing\"]",
+        "{undeclared_test:?}"
+    );
+
+    let undeclared_splice = load_modules(
+        "#[cfg(feature = \"missing\")]\ninclude!(\"parts.rs\");",
+        &[("parts.rs", "mod spliced {}")],
+        &["obj"],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            &undeclared_splice,
+            CargoInventoryError::UndeclaredFeatures { path, scope, features }
+                if path.ends_with("target.rs")
+                    && scope.as_deref() == Some("module `spliced`")
+                    && features == &["missing"]
         ),
-    ] {
-        assert_eq!(load_modules(source, files, &["obj"]).unwrap_err(), expected, "{source}");
-    }
+        "{undeclared_splice:?}"
+    );
 }
 
 #[test]

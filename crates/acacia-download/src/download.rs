@@ -95,10 +95,10 @@ pub(super) fn fetch_with_idle_timeout(
         .get(request.url)
         .header(ACCEPT_ENCODING, "identity")
         .call()
-        .map_err(|error| {
+        .map_err(|source| {
             control.check().err().unwrap_or_else(|| DownloadError::Network {
                 url: request.url.to_owned(),
-                detail: error.to_string(),
+                source,
             })
         })?;
     body_idle.arm();
@@ -179,9 +179,9 @@ fn validate_response_headers(response: &ureq::http::Response<ureq::Body>, url: &
         .and_then(|value| value.to_str().ok())
         && encoding != "identity"
     {
-        return Err(DownloadError::Network {
+        return Err(DownloadError::UnexpectedContentEncoding {
             url: url.to_owned(),
-            detail: format!("unexpected content encoding {encoding}"),
+            encoding: encoding.to_owned(),
         });
     }
     Ok(())
