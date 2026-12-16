@@ -68,7 +68,7 @@ pub use pipeline_cache::{
 pub use plugin::GpuComputePlugin;
 pub use plugin::GpuPlugin;
 pub use readback::{
-    ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus, read_exchange_nv12, read_texture_rgba8,
+    GpuReadbackRequest, ReadbackHandle, ReadbackRegistry, ReadbackStatus, read_exchange_nv12, read_texture_rgba8,
     read_texture_rgba8_into,
 };
 pub use render_texture::{RenderTexture, RenderTextureRegistry, RenderTextureTarget};

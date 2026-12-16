@@ -4,7 +4,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 use acacia_render::{AcaciaRenderPipeline, CameraClearMode, EnvironmentEffects, RenderingPath};
-use acacia_render3d::{Camera3D, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use super::surface::{SurfaceRenderer, SurfaceScene};
@@ -71,7 +71,7 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     // quantization, including the two-sided stylized cube.
                                     camera.exposure.ev100 = 9.0;
                                 }
-                                camera.projection = Projection::Perspective {
+                                camera.projection = ProjectionType::Perspective {
                                     fov_y: 1.0,
                                     aspect: 1.0,
                                     near: 1.0,

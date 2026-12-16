@@ -3,12 +3,12 @@ use acacia_core::Frustum;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_render::CameraRenderType;
-use acacia_render3d::{Camera3D, Projection, main_camera_3d};
+use acacia_render3d::{Camera3D, ProjectionType, main_camera_3d};
 use glam::Quat;
 
 fn perspective_camera(priority: i32) -> Camera3D {
     Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_3,
             aspect: 16.0 / 9.0,
             near: 0.1,

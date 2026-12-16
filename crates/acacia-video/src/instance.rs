@@ -8,7 +8,7 @@ use acacia_ecs::Resource;
 
 use crate::audio_settings::VideoAudioSettings;
 use crate::decode::budget::DecodeBudget;
-use crate::error::{PlaybackError, VideoErrorCategory};
+use crate::error::{VideoErrorCategory, VideoPlaybackError};
 use crate::filesystem::FilesystemSources;
 use crate::presentation::VideoPresentation;
 use crate::session::PlaybackSession;
@@ -166,7 +166,7 @@ struct SurfaceRecord {
     /// source ever loaded, which is the state a surface whose first `src`
     /// failed is left in.
     generation: u32,
-    last_error: Option<PlaybackError>,
+    last_error: Option<VideoPlaybackError>,
     source: Option<SourceRequest>,
     audio: VideoAudioSettings,
     presentation: VideoPresentation,
@@ -371,7 +371,7 @@ impl VideoState {
     /// torn down by the presenter in the same frame it failed -- so without
     /// this, a game polling the surface finds nothing where a failure was just
     /// reported. The event says a failure happened; this says it is still true.
-    pub fn fail(&mut self, id: &VideoSurfaceId, error: PlaybackError) {
+    pub fn fail(&mut self, id: &VideoSurfaceId, error: VideoPlaybackError) {
         self.surfaces.entry(id.clone()).or_default().last_error = Some(error);
     }
 
@@ -406,7 +406,7 @@ impl VideoState {
             .surfaces
             .get(id)
             .and_then(|record| record.last_error.as_ref())
-            .map(PlaybackError::category)
+            .map(VideoPlaybackError::category)
             == Some(VideoErrorCategory::Presentation);
         match outcome {
             // A surface that is failing has a record already, so this reaches
@@ -417,7 +417,7 @@ impl VideoState {
                 self.raise(id, crate::events::VideoEventKind::Ready);
             }
             Err(error) if !failing => {
-                let error = PlaybackError::presentation(error.to_string());
+                let error = VideoPlaybackError::presentation(error.to_string());
                 self.surfaces.entry(id.clone()).or_default().last_error = Some(error.clone());
                 self.raise(id, crate::events::VideoEventKind::Error(error));
             }

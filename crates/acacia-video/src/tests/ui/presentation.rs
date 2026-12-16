@@ -150,7 +150,7 @@ fn the_poster_shows_until_the_picture_does() {
             .next()
             .expect("session")
             .readiness(),
-        Readiness::Loading,
+        VideoReadiness::Loading,
         "the point of the test is an element with no picture yet"
     );
     assert_eq!(

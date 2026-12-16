@@ -30,7 +30,7 @@ use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
     TextureAtlas, YSort,
 };
-use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
+use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureUsages,
@@ -38,9 +38,7 @@ use acacia_rhi::{
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
-use acacia_tilemap::{
-    Projection as TileProjection, TileCell2D, TileDef2D, Tilemap2D, TilemapRenderPlugin2D, Tileset2D,
-};
+use acacia_tilemap::{TileCell2D, TileDef2D, Tilemap2D, TilemapProjection, TilemapRenderPlugin2D, Tileset2D};
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode};
 use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 
@@ -209,7 +207,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
             clear_color: [1.0, 0.0, 0.0, 1.0],
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
@@ -362,7 +360,7 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         author(&mut app, 1, "acacia::light_clusters");
     }
     let aspect = WIDTH as f32 / HEIGHT as f32;
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection = Projection::Perspective {
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection = ProjectionType::Perspective {
         fov_y: FRAC_PI_3,
         aspect,
         near: 0.1,
@@ -440,7 +438,7 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
         },
     );
     let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-    view.projection = Projection::Orthographic {
+    view.projection = ProjectionType::Orthographic {
         left: -16.0 / 9.0,
         right: 16.0 / 9.0,
         bottom: -1.0,
@@ -591,9 +589,9 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     let (mut app, camera3d) = base_app(gpu, target);
     assert!(app.world.despawn(camera3d));
     let (projection, tile) = if iso {
-        (TileProjection::Isometric, UVec2::new(32, 16))
+        (TilemapProjection::Isometric, UVec2::new(32, 16))
     } else {
-        (TileProjection::Orthogonal, UVec2::splat(16))
+        (TilemapProjection::Orthogonal, UVec2::splat(16))
     };
     let middle = IVec2::splat(side as i32 / 2);
     let camera = app.world.spawn();

@@ -9,7 +9,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 - Exports cell reads and writes, cell bounds, the projection, collision,
   navigation and property queries against the loaded `Tileset2D`, and
-  world-to-cell conversion through the shared `Projection` math.
+  world-to-cell conversion through the shared `TilemapProjection` math.
 - Exports the `TileData2D` codec: decode, edit and encode asset bytes
   through `u64` handles.
 - Holds no tilemap logic of its own.

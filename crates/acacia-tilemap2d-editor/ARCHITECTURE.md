@@ -36,7 +36,7 @@ Package: `acacia-tilemap`. Zone: tooling.
    rotation and scale, and hits only an occupied cell, so an empty cell
    of a higher layer falls through to what draws beneath it.
 2. `world_to_cell` maps a point to a cell through
-   `Projection::cell_from_local`, the inverse the renderer and collider
+   `TilemapProjection::cell_from_local`, the inverse the renderer and collider
    placement use, for both projections. It lives in `geometry`, apart
    from the picker.
 3. Hits order by `encode_tilemap_sort_key` with atlas index 0, since

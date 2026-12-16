@@ -5,7 +5,7 @@ use acacia_loader::Handle;
 use acacia_mesh::{LodLevel, Mesh};
 
 use crate::camera_selection3d::ExclusiveCamera3D;
-use crate::camera3d::{Camera3D, Projection};
+use crate::camera3d::{Camera3D, ProjectionType};
 use crate::components::MeshFilter;
 use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 use acacia_core::{AssetId, Entity};
@@ -264,7 +264,7 @@ pub fn lod_select_system(
     };
 
     let fov_y = match camera.projection {
-        Projection::Perspective { fov_y, .. } => fov_y,
+        ProjectionType::Perspective { fov_y, .. } => fov_y,
         _ => return,
     };
 

@@ -177,12 +177,12 @@ fn a_failure_survives_the_session_that_carried_it() {
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
 
     state.open(id.clone(), session());
-    state.fail(&id, PlaybackError::source("boom"));
+    state.fail(&id, VideoPlaybackError::source("boom"));
     state.sessions.remove(&id);
 
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, Some(PlaybackError::source("boom")));
-    assert_eq!(snapshot.readiness, crate::session::Readiness::Failed);
+    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("boom")));
+    assert_eq!(snapshot.readiness, crate::session::VideoReadiness::Failed);
     assert_eq!(snapshot.generation, 1, "the source that failed still counted");
 }
 
@@ -193,10 +193,10 @@ fn a_source_that_never_loaded_still_answers() {
     let mut state = VideoState::new();
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
 
-    state.fail(&id, PlaybackError::source("no such file"));
+    state.fail(&id, VideoPlaybackError::source("no such file"));
 
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, Some(PlaybackError::source("no such file")));
+    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("no such file")));
     assert_eq!(snapshot.generation, 0, "no source ever opened");
     assert!(state.sessions.is_empty());
 }
@@ -276,12 +276,12 @@ fn a_frame_reaching_the_gpu_leaves_every_other_failure_alone() {
     let mut state = VideoState::new();
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
 
-    state.fail(&id, PlaybackError::source("no such file"));
+    state.fail(&id, VideoPlaybackError::source("no such file"));
     state.record_presentation(&id, Ok(()));
 
     let snapshot = state.snapshot(id.token()).expect("the surface is known");
-    assert_eq!(snapshot.last_error, Some(PlaybackError::source("no such file")));
-    assert_eq!(snapshot.readiness, crate::session::Readiness::Failed);
+    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("no such file")));
+    assert_eq!(snapshot.readiness, crate::session::VideoReadiness::Failed);
 }
 
 /// A new source has not failed, whatever the last one did.
@@ -290,7 +290,7 @@ fn opening_a_new_source_clears_the_last_failure() {
     let mut state = VideoState::new();
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
 
-    state.fail(&id, PlaybackError::source("boom"));
+    state.fail(&id, VideoPlaybackError::source("boom"));
     state.open(id.clone(), session());
 
     let snapshot = state.snapshot(id.token()).expect("the surface is known");

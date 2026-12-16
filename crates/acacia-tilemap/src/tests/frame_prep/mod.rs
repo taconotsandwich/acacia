@@ -403,7 +403,7 @@ fn anchored_world_pos_formula_mirrors_shader() {
 }
 
 fn make_iso_tilemap(size: UVec2, tiles: Vec<TileCell2D>) -> Tilemap2D {
-    make_tilemap(size, tiles, 0, 0).with_projection(crate::tilemap::Projection::Isometric)
+    make_tilemap(size, tiles, 0, 0).with_projection(crate::tilemap::TilemapProjection::Isometric)
 }
 
 #[test]

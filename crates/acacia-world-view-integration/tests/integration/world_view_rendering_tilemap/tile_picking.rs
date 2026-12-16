@@ -27,7 +27,7 @@ fn pick_2d_tilemap_occupied_cell_returns_node() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     occupy_tile(&mut r, entity, 2, 2);
     r.configure_editor_camera_2d();
@@ -52,7 +52,7 @@ fn pick_2d_tilemap_empty_cell_inside_aabb_misses() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     occupy_tile(&mut r, entity, 0, 0);
     r.configure_editor_camera_2d();
@@ -80,7 +80,7 @@ fn pick_2d_tilemap_far_edge_cells_hit() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     occupy_tile(&mut r, entity, 3, 3);
     r.configure_editor_camera_2d();
@@ -110,7 +110,7 @@ fn pick_2d_tilemap_below_left_of_origin_misses() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     for y in 0..4 {
         for x in 0..4 {
@@ -143,7 +143,7 @@ fn pick_2d_tilemap_hits_a_tile_written_below_cell_zero() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     occupy_tile(&mut r, entity, -1, -1);
     r.configure_editor_camera_2d();
@@ -168,7 +168,7 @@ fn pick_2d_tilemap_unhydrated_all_none_never_hits() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     r.configure_editor_camera_2d();
 
@@ -193,7 +193,7 @@ fn pick_2d_higher_layer_empty_cell_falls_through_to_lower() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     occupy_tile(&mut r, lower, 2, 2);
 
@@ -206,7 +206,7 @@ fn pick_2d_higher_layer_empty_cell_falls_through_to_lower() {
         glam::UVec2::splat(4),
         5,
         0,
-        acacia_tilemap::Projection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Orthogonal,
     );
     occupy_tile(&mut r, upper, 0, 0);
     r.configure_editor_camera_2d();
@@ -244,7 +244,7 @@ fn pick_2d_isometric_cell_centers_resolve_to_their_cell() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Isometric,
+        acacia_tilemap::TilemapProjection::Isometric,
     );
     // Occupy a handful of cells spread across the diamond.
     occupy_tile(&mut r, iso, 1, 1);
@@ -291,7 +291,7 @@ fn pick_2d_isometric_diamond_neighbor_does_not_steal_click() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Isometric,
+        acacia_tilemap::TilemapProjection::Isometric,
     );
     occupy_tile(&mut r, iso, 2, 1);
     r.configure_editor_camera_2d();
@@ -332,7 +332,7 @@ fn pick_2d_isometric_empty_diamond_falls_through_to_lower_layer() {
         glam::UVec2::splat(4),
         0,
         0,
-        acacia_tilemap::Projection::Isometric,
+        acacia_tilemap::TilemapProjection::Isometric,
     );
     occupy_tile(&mut r, lower, 2, 2);
     let upper = spawn_tilemap_node(
@@ -342,7 +342,7 @@ fn pick_2d_isometric_empty_diamond_falls_through_to_lower_layer() {
         glam::UVec2::splat(4),
         5,
         0,
-        acacia_tilemap::Projection::Isometric,
+        acacia_tilemap::TilemapProjection::Isometric,
     );
     // Upper is hydrated but its (2, 2) diamond is empty.
     occupy_tile(&mut r, upper, 0, 0);

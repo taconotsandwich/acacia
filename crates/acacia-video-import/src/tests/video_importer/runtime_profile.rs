@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{AudioClock, AudioPlugin, AudioState};
-use acacia_video::{AudioRoute, PlaybackSession, Readiness, VideoClip};
+use acacia_video::{AudioRoute, PlaybackSession, VideoClip, VideoReadiness};
 
 use super::*;
 
@@ -85,7 +85,7 @@ fn assert_streams(clip: VideoClip, has_audio: bool) {
     let mut audible = false;
     loop {
         let update = session.tick(0.0, route);
-        assert_ne!(update.readiness, Readiness::Failed, "{:?}", session.last_error());
+        assert_ne!(update.readiness, VideoReadiness::Failed, "{:?}", session.last_error());
         let pcm = state.render(256).unwrap();
         assert!(pcm.iter().all(|sample| sample.is_finite()));
         audible |= pcm.iter().any(|sample| sample.abs() > 0.0001);

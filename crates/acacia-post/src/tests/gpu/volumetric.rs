@@ -8,7 +8,7 @@ use acacia_render::feature::{AcaciaRenderFeature, RenderingPath};
 use acacia_render::{
     CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError, RenderGraph,
 };
-use acacia_render3d::{Camera3D, Projection, SceneCameraBuffer, VolumetricMedium};
+use acacia_render3d::{Camera3D, ProjectionType, SceneCameraBuffer, VolumetricMedium};
 use acacia_rhi::{
     AttachmentOps, BufferDescriptor, BufferUsages, Extent3d, LoadOp, StoreOp, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor, TextureViewDimension,
@@ -301,7 +301,7 @@ fn scatter_inscatter_r(
     world.add_component(
         cam_entity,
         Camera3D {
-            projection: Projection::Perspective {
+            projection: ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
                 near: 1.0,

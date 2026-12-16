@@ -1,7 +1,7 @@
 //! Where the World View's 2D picking finds a tilemap's cells.
 
 use acacia_core::RectInt;
-use acacia_tilemap::{Projection, Tilemap2D};
+use acacia_tilemap::{Tilemap2D, TilemapProjection};
 use glam::{IVec2, UVec2, Vec2};
 
 /// Map a world-space point to the grid cell inside `bounds` that owns it, for
@@ -13,7 +13,7 @@ pub(super) fn world_to_cell(
     bounds: RectInt,
     tile_size_px: UVec2,
     ppu: f32,
-    projection: Projection,
+    projection: TilemapProjection,
 ) -> Option<IVec2> {
     if bounds.is_empty() || tile_size_px.x == 0 || tile_size_px.y == 0 {
         return None;
@@ -25,7 +25,7 @@ pub(super) fn world_to_cell(
     }
     let local = world_pt - origin;
 
-    // Delegate to the shared projection inverse (`Projection::cell_from_local`)
+    // Delegate to the shared projection inverse (`TilemapProjection::cell_from_local`)
     // so the editor picker uses the exact cell-to-world math the tilemap
     // renderer and collider placement use.
     let cell = projection.cell_from_local(local, Vec2::new(tw, th));

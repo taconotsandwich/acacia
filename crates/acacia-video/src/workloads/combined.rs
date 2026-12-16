@@ -1,4 +1,4 @@
-use crate::{AudioRoute, PlaybackSession, Readiness, SessionUpdate, VideoClip, VideoEventKind};
+use crate::{AudioRoute, PlaybackSession, SessionUpdate, VideoClip, VideoEventKind, VideoReadiness};
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioClock, AudioPlayOptions, AudioPlugin, AudioState, Fade, TimeStretchOptions, Waveform,
@@ -290,7 +290,7 @@ fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
 pub(crate) fn assert_playback_healthy(session: &PlaybackSession, update: &SessionUpdate) {
     assert_ne!(
         update.readiness,
-        Readiness::Failed,
+        VideoReadiness::Failed,
         "playback failed: {:?}",
         session.last_error()
     );

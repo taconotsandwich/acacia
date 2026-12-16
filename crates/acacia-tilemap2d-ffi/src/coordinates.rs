@@ -4,17 +4,17 @@ use acacia_ffi_abi::{ArgError, Out};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
-use acacia_tilemap::{Projection, Tilemap2D};
+use acacia_tilemap::{Tilemap2D, TilemapProjection};
 use glam::{IVec2, Vec2};
 
 use crate::common::{loaded_tileset, with_tilemap};
 
 /// The tilemap's world-space frame: grid origin, per-cell world size, and
-/// projection. Everything the shared `Projection` cell<->local math needs.
+/// projection. Everything the shared `TilemapProjection` cell<->local math needs.
 struct MapFrame {
     origin: Vec2,
     tile_world_size: Vec2,
-    projection: Projection,
+    projection: TilemapProjection,
 }
 
 fn map_frame(world: &World, e: acacia_core::Entity, tilemap: &Tilemap2D) -> Result<MapFrame, StatusCode> {

@@ -3,7 +3,7 @@ use acacia_core::AssetId;
 use acacia_core::RectInt;
 use acacia_import_core::typed::write_output;
 use acacia_tilemap::tile_data::{TileCell2D, TileData2D};
-use acacia_tilemap::tilemap::Projection;
+use acacia_tilemap::tilemap::TilemapProjection;
 use glam::IVec2;
 
 use crate::tiled_map::{Layer, Orientation, TileLayer, TiledMap};
@@ -27,13 +27,13 @@ pub(super) struct TileLayerNodeInfo {
     pub(super) tile_data_id: AssetId,
     pub(super) tileset_id: AssetId,
     pub(super) sort_order: i16,
-    pub(super) projection: Projection,
+    pub(super) projection: TilemapProjection,
 }
 
 pub(super) fn emit_tile_layer_data(
     ctx: &ImportExecuteRequest,
     map: &TiledMap,
-    projection: Projection,
+    projection: TilemapProjection,
     tileset_infos: &[TilesetInfo],
     all_outputs: &mut Vec<ImportOutput>,
 ) -> Result<Vec<TileLayerNodeInfo>, AssetRegistryError> {
@@ -166,10 +166,10 @@ pub(super) fn emit_tile_layer_data(
     Ok(tile_layer_node_infos)
 }
 
-pub(super) fn projection_for_orientation(orientation: Orientation) -> Result<Projection, AssetRegistryError> {
+pub(super) fn projection_for_orientation(orientation: Orientation) -> Result<TilemapProjection, AssetRegistryError> {
     match orientation {
-        Orientation::Orthogonal => Ok(Projection::Orthogonal),
-        Orientation::Isometric => Ok(Projection::Isometric),
+        Orientation::Orthogonal => Ok(TilemapProjection::Orthogonal),
+        Orientation::Isometric => Ok(TilemapProjection::Isometric),
         Orientation::Staggered => Err(AssetRegistryError::Import(
             "staggered Tiled maps are not supported".to_string(),
         )),

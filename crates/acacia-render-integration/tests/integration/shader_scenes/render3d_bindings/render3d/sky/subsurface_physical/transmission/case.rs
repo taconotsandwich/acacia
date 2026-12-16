@@ -5,7 +5,7 @@ use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, Spo
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
-use acacia_render3d::{Camera3D, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, ProjectionType};
 use glam::{DVec3, Quat, Vec2, Vec3};
 
 use acacia_shader_test_support::loaded;
@@ -130,7 +130,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
         .collect();
     assert_eq!(cameras.len(), 1);
     let camera = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
-    camera.projection = Projection::Orthographic {
+    camera.projection = ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,

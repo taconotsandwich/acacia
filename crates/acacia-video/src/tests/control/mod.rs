@@ -3,8 +3,8 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 
-use crate::error::PlaybackError;
-use crate::session::{Readiness, VideoPlaybackState};
+use crate::error::VideoPlaybackError;
+use crate::session::{VideoPlaybackState, VideoReadiness};
 
 fn state_with_surface() -> (VideoState, VideoSurfaceId) {
     let mut state = VideoState::new();
@@ -94,7 +94,7 @@ fn a_seek_is_held_for_the_next_tick_and_the_last_one_wins() {
 fn commands_on_a_surface_with_no_session_are_quiet() {
     let mut state = VideoState::new();
     let id = VideoSurfaceId::authored(Entity::new(1, 0), "intro");
-    state.fail(&id, PlaybackError::source("no such file"));
+    state.fail(&id, VideoPlaybackError::source("no such file"));
 
     let mut surface = state.surface(id.token()).expect("the surface is known");
     surface.play();
@@ -103,7 +103,7 @@ fn commands_on_a_surface_with_no_session_are_quiet() {
 
     let snapshot = surface.snapshot();
     assert_eq!(snapshot.state, VideoPlaybackState::Stopped);
-    assert_eq!(snapshot.last_error, Some(PlaybackError::source("no such file")));
+    assert_eq!(snapshot.last_error, Some(VideoPlaybackError::source("no such file")));
 }
 
 /// The element existing is what makes the surface exist. A `<video>` with no
@@ -122,7 +122,7 @@ fn a_surface_with_no_source_yet_is_still_addressable() {
 
     let snapshot = bound.snapshot();
     assert_eq!(snapshot.generation, 0);
-    assert_eq!(snapshot.readiness, Readiness::Loading);
+    assert_eq!(snapshot.readiness, VideoReadiness::Loading);
     assert!(snapshot.last_error.is_none());
     assert_eq!(state.source_request(&id), Some(&SourceRequest::Set("clip.webm".into())));
 }

@@ -4,7 +4,7 @@ use acacia_ecs::World;
 use acacia_render::camera::{CameraViewport, CameraViewportPixels};
 use acacia_render::graph::RenderGraph;
 use acacia_render::pipeline::AcaciaRenderPipeline;
-use acacia_render3d::Projection;
+use acacia_render3d::ProjectionType;
 use acacia_render3d::visibility::VisibilityBitset3D;
 use fixtures::loaded_mesh_handle;
 use glam::{Quat, Vec2, Vec3};
@@ -14,7 +14,7 @@ mod skinned_bounds;
 
 fn make_camera() -> Camera3D {
     Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,

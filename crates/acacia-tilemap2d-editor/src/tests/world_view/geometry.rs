@@ -9,7 +9,7 @@ use super::*;
 /// helper so the test exercises the same math the renderer uses, then
 /// round-trips cell → centre → cell.
 fn iso_center(origin: Vec2, tw: f32, th: f32, gx: i32, gy: i32) -> Vec2 {
-    origin + acacia_tilemap::Projection::Isometric.cell_centre_local(glam::IVec2::new(gx, gy), Vec2::new(tw, th))
+    origin + acacia_tilemap::TilemapProjection::Isometric.cell_centre_local(glam::IVec2::new(gx, gy), Vec2::new(tw, th))
 }
 
 /// Cell bounds of a `size` grid whose min cell is cell `(0, 0)`.
@@ -36,7 +36,7 @@ fn world_to_cell_orthogonal_round_trips_every_cell_center() {
                     grid(size),
                     tile_px,
                     ppu,
-                    acacia_tilemap::Projection::Orthogonal,
+                    acacia_tilemap::TilemapProjection::Orthogonal,
                 ),
                 Some(glam::UVec2::new(gx, gy).as_ivec2()),
                 "ortho centre of ({gx},{gy}) must map back to ({gx},{gy})"
@@ -51,7 +51,7 @@ fn world_to_cell_orthogonal_rejects_below_left_and_out_of_bounds() {
     let size = glam::UVec2::splat(4);
     let tile_px = glam::UVec2::splat(16);
     let ppu = 100.0;
-    let p = acacia_tilemap::Projection::Orthogonal;
+    let p = acacia_tilemap::TilemapProjection::Orthogonal;
     // Below/left of origin: must be None, never a wrapped u32 cell.
     assert_eq!(
         world_to_cell(Vec2::new(-0.01, 0.05), origin, grid(size), tile_px, ppu, p),
@@ -83,7 +83,7 @@ fn world_to_cell_isometric_round_trips_every_cell_center() {
     let ppu = 64.0;
     let tw = 32.0 / ppu; // 0.5
     let th = 16.0 / ppu; // 0.25
-    let proj = acacia_tilemap::Projection::Isometric;
+    let proj = acacia_tilemap::TilemapProjection::Isometric;
     for gy in 0..size.y {
         for gx in 0..size.x {
             let centre = iso_center(origin, tw, th, gx as i32, gy as i32);
@@ -114,7 +114,7 @@ fn world_to_cell_isometric_resolves_just_inside_each_diamond_edge() {
     let ppu = 16.0;
     let tw = 1.0;
     let th = 0.5;
-    let proj = acacia_tilemap::Projection::Isometric;
+    let proj = acacia_tilemap::TilemapProjection::Isometric;
     let (gx, gy) = (2, 2);
     let centre = iso_center(origin, tw, th, gx, gy);
     let cases = [
@@ -161,7 +161,7 @@ fn world_to_cell_isometric_bbox_neighbor_regression_each_diagonal() {
     let ppu = 10.0; // tw = th = 1.0
     let tw = 1.0;
     let th = 1.0;
-    let proj = acacia_tilemap::Projection::Isometric;
+    let proj = acacia_tilemap::TilemapProjection::Isometric;
     let (gx, gy) = (3, 3);
     let centre = iso_center(origin, tw, th, gx, gy);
 
@@ -207,7 +207,7 @@ fn world_to_cell_isometric_out_of_bounds_returns_none() {
     let size = glam::UVec2::splat(3);
     let tile_px = glam::UVec2::splat(16);
     let ppu = 16.0; // tw = th = 1.0
-    let proj = acacia_tilemap::Projection::Isometric;
+    let proj = acacia_tilemap::TilemapProjection::Isometric;
     // Cell (0,0) centre is at origin. A point far to the left maps to a
     // negative gx and/or gy -> None, never a wrapped cell.
     assert_eq!(
@@ -231,8 +231,8 @@ fn world_to_cell_degenerate_inputs_return_none() {
     let origin = Vec2::ZERO;
     let tile_px = glam::UVec2::splat(16);
     for proj in [
-        acacia_tilemap::Projection::Orthogonal,
-        acacia_tilemap::Projection::Isometric,
+        acacia_tilemap::TilemapProjection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Isometric,
     ] {
         // Empty bounds.
         assert_eq!(
@@ -271,8 +271,8 @@ fn world_to_cell_resolves_signed_cells_of_bounds_below_cell_zero() {
     let ppu = 16.0; // tw = th = 1.0
     let tile = Vec2::ONE;
     for proj in [
-        acacia_tilemap::Projection::Orthogonal,
-        acacia_tilemap::Projection::Isometric,
+        acacia_tilemap::TilemapProjection::Orthogonal,
+        acacia_tilemap::TilemapProjection::Isometric,
     ] {
         for cell in bounds.cells() {
             let centre = origin + proj.cell_centre_local(cell, tile);

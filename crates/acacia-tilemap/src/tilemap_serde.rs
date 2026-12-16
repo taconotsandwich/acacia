@@ -26,7 +26,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render2d::serde_helpers::{int_field, parse_asset_id_field};
 
 use crate::tile_data::TileData2D;
-use crate::tilemap::{Projection, Tilemap2D};
+use crate::tilemap::{Tilemap2D, TilemapProjection};
 use crate::tileset::Tileset2D;
 
 const SCHEMA_NAME: &str = "Tilemap2D";
@@ -132,7 +132,7 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
         t.insert("SortOrder".into(), acacia_binary::Value::Integer(0));
         t.insert(
             "Projection".into(),
-            acacia_binary::Value::String(projection_to_str(Projection::Orthogonal).into()),
+            acacia_binary::Value::String(projection_to_str(TilemapProjection::Orthogonal).into()),
         );
         Ok(acacia_binary::Value::Table(t))
     }));
@@ -176,17 +176,17 @@ pub fn register_tilemap_2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(descriptor);
 }
 
-/// Canonical TOML string name for each [`Projection`] variant.
+/// Canonical TOML string name for each [`TilemapProjection`] variant.
 #[cfg(any(feature = "authoring", test))]
-fn projection_to_str(p: Projection) -> &'static str {
+fn projection_to_str(p: TilemapProjection) -> &'static str {
     match p {
-        Projection::Orthogonal => "Orthogonal",
-        Projection::Isometric => "Isometric",
+        TilemapProjection::Orthogonal => "Orthogonal",
+        TilemapProjection::Isometric => "Isometric",
     }
 }
 
 /// Read the required v1 `Projection` field.
-fn parse_projection_field(t: &acacia_binary::Table) -> Result<Projection, NodeError> {
+fn parse_projection_field(t: &acacia_binary::Table) -> Result<TilemapProjection, NodeError> {
     let v = t.get("Projection").ok_or_else(|| NodeError::ComponentDeserialize {
         component: SCHEMA_NAME.to_string(),
         message: "missing required Projection field".to_string(),
@@ -196,8 +196,8 @@ fn parse_projection_field(t: &acacia_binary::Table) -> Result<Projection, NodeEr
         message: "Projection must be a string".to_string(),
     })?;
     match name {
-        "Orthogonal" => Ok(Projection::Orthogonal),
-        "Isometric" => Ok(Projection::Isometric),
+        "Orthogonal" => Ok(TilemapProjection::Orthogonal),
+        "Isometric" => Ok(TilemapProjection::Isometric),
         other => Err(NodeError::ComponentDeserialize {
             component: SCHEMA_NAME.to_string(),
             message: format!("unknown Projection variant '{other}'; expected 'Orthogonal' or 'Isometric'"),

@@ -2,7 +2,7 @@ use super::*;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CurrentRenderCamera, CurrentRenderZones, CurrentViewHistory, RenderPipelineFrame};
-use acacia_render3d::{CaptureCamera3D, Projection};
+use acacia_render3d::{CaptureCamera3D, ProjectionType};
 use glam::{Mat3, Quat};
 
 fn restore<T: Resource>(world: &mut World, resource: Option<T>) {
@@ -95,7 +95,7 @@ pub(crate) fn plan_probe_face(
         scale: Vec3::ONE,
     };
     let camera = Camera3D {
-        projection: Projection::Perspective {
+        projection: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.05,

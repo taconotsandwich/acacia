@@ -54,7 +54,7 @@ use crate::clip::VideoClip;
 use crate::decode::budget::DecodeBudget;
 use crate::decode::registry::Selection;
 use crate::decode::{VideoError, VideoFrame};
-use crate::error::PlaybackError;
+use crate::error::VideoPlaybackError;
 use crate::events::VideoEventKind;
 use crate::stream::StreamState;
 
@@ -91,7 +91,7 @@ impl VideoPlaybackState {
 
 /// How far along a session is, as a presenter sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Readiness {
+pub enum VideoReadiness {
     /// The clip has not finished loading. There is nothing to present.
     Loading,
     /// The clip is loaded and the session is decoding.
@@ -100,7 +100,7 @@ pub enum Readiness {
     Failed,
 }
 
-impl Readiness {
+impl VideoReadiness {
     /// The value this readiness travels as across the ABI. Written out for the
     /// reason [`VideoPlaybackState::code`] is.
     pub fn code(self) -> u8 {
@@ -130,7 +130,7 @@ pub struct PresentedFrame<'a> {
 /// know.
 pub struct SessionUpdate {
     pub events: Vec<VideoEventKind>,
-    pub readiness: Readiness,
+    pub readiness: VideoReadiness,
     /// The clip behind this session's handle was replaced under it: a hot
     /// reload, rather than a caller naming a different source.
     ///
@@ -143,7 +143,7 @@ pub struct SessionUpdate {
 impl SessionUpdate {
     /// The shape every step inside a tick returns. `reloaded` is written once,
     /// by [`PlaybackSession::tick`], out of what the whole tick noticed.
-    fn of(events: Vec<VideoEventKind>, readiness: Readiness) -> Self {
+    fn of(events: Vec<VideoEventKind>, readiness: VideoReadiness) -> Self {
         Self {
             events,
             readiness,
@@ -151,7 +151,7 @@ impl SessionUpdate {
         }
     }
 
-    fn quiet(readiness: Readiness) -> Self {
+    fn quiet(readiness: VideoReadiness) -> Self {
         Self::of(Vec::new(), readiness)
     }
 }
@@ -271,7 +271,7 @@ pub struct PlaybackSession {
     /// The failure that stopped this session, kept after the event carrying it
     /// has been drained. A game that polls rather than listens has no other way
     /// to ask why a surface went quiet.
-    last_error: Option<PlaybackError>,
+    last_error: Option<VideoPlaybackError>,
     /// A hot reload was noticed and has not been reported yet. Taken by the
     /// tick that reports it, so a presenter that ticks a session and reads the
     /// update sees each reload exactly once.
@@ -361,15 +361,15 @@ impl PlaybackSession {
     ///
     /// This is the view before a tick runs. [`SessionUpdate::readiness`] is the
     /// view after, and differs when the tick itself failed.
-    pub fn readiness(&self) -> Readiness {
+    pub fn readiness(&self) -> VideoReadiness {
         match self.clip.state() {
-            AssetState::Failed | AssetState::Missing => Readiness::Failed,
-            AssetState::NotLoaded | AssetState::Loading => Readiness::Loading,
+            AssetState::Failed | AssetState::Missing => VideoReadiness::Failed,
+            AssetState::NotLoaded | AssetState::Loading => VideoReadiness::Loading,
             AssetState::Loaded => {
                 if self.clip.get().is_some() {
-                    Readiness::Ready
+                    VideoReadiness::Ready
                 } else {
-                    Readiness::Loading
+                    VideoReadiness::Loading
                 }
             }
         }
@@ -379,7 +379,7 @@ impl PlaybackSession {
     ///
     /// Outlives the event that reported it: an event is drained once, and a
     /// game that polls a surface each frame would otherwise never see one.
-    pub fn last_error(&self) -> Option<&PlaybackError> {
+    pub fn last_error(&self) -> Option<&VideoPlaybackError> {
         self.last_error.as_ref()
     }
 

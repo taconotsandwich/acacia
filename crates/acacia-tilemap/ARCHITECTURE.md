@@ -21,7 +21,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `tilemap`, `tile_data` | `Tilemap2D`, `Projection` and the isometric maps (`iso_grid_to_local`); `TileCell2D`, the `TileData2D` asset and `TileData2DLoader`; revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
+| `tilemap`, `tile_data` | `Tilemap2D`, `TilemapProjection` and the isometric maps (`iso_grid_to_local`); `TileCell2D`, the `TileData2D` asset and `TileData2DLoader`; revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
 | `tileset`, `loader` | `Tileset2D`, `TileDef2D`, `TileCollision2D`, `TileNavigation2D`, `TileNavigationShape2D` and their `Stored*` forms; `Tileset2DLoader` |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `hydration_shared`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over the 2D and 3D shared helper; `TilemapPlugin2D` |
@@ -35,7 +35,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 ## Key types
 
 - `Tilemap2D`: one layer (`Tileset2D` and `TileData2D` handles, cell bounds,
-  row-major `TileCell2D`s, sort layer and order, `Projection`, `revision`).
+  row-major `TileCell2D`s, sort layer and order, `TilemapProjection`, `revision`).
   With `render` it marks touched local rows in a per-value `DirtyHistory`.
 - `TileCell2D`: packed `u64` (tile id, occupied and three flip bits).
   `TileCell3D` holds an orientation index instead of flips.

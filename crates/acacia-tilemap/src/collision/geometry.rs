@@ -1,7 +1,7 @@
 use acacia_physics2d::Collider2D;
 use glam::{UVec2, Vec2};
 
-use crate::tilemap::{Projection, TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk};
+use crate::tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk, TilemapProjection};
 use crate::tileset::{TileCollision2D, Tileset2D};
 
 use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
@@ -100,7 +100,7 @@ fn chunk_region(chunk: TilemapCollisionChunk, map_size: UVec2) -> Option<(UVec2,
 }
 
 fn full_collider(
-    projection: Projection,
+    projection: TilemapProjection,
     x: u32,
     y: u32,
     width: u32,
@@ -108,7 +108,7 @@ fn full_collider(
     tile_world_size: Vec2,
 ) -> (Vec2, Collider2D) {
     match projection {
-        Projection::Orthogonal => {
+        TilemapProjection::Orthogonal => {
             let position = Vec2::new(
                 (x as f32 + width as f32 * 0.5) * tile_world_size.x,
                 (y as f32 + height as f32 * 0.5) * tile_world_size.y,
@@ -119,7 +119,7 @@ fn full_collider(
             );
             (position, Collider2D::Box { half_extents })
         }
-        Projection::Isometric => {
+        TilemapProjection::Isometric => {
             let points = rectangle_points(
                 projection,
                 Vec2::new(x as f32, y as f32),

@@ -9,7 +9,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{FfiEntity, report};
-use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceId, VideoSurfaceToken};
+use acacia_video::{VideoFit, VideoPlaybackError, VideoState, VideoSurface, VideoSurfaceId, VideoSurfaceToken};
 
 use super::video_abi::{VIDEO_ABI_VERSION, require_video_abi};
 
@@ -160,10 +160,10 @@ pub extern "C" fn acacia_video_read_snapshot(
                 error_category: FfiVideoErrorCategory(error.map_or(0, |error| error.category().code())),
                 error_backend: FfiVideoBackend(
                     error
-                        .and_then(PlaybackError::backend)
+                        .and_then(VideoPlaybackError::backend)
                         .map_or(0, |backend| backend.code()),
                 ),
-                error_retryable: u8::from(error.is_some_and(PlaybackError::is_retryable)),
+                error_retryable: u8::from(error.is_some_and(VideoPlaybackError::is_retryable)),
                 audio_muted: u8::from(snapshot.audio.muted()),
                 audio_enabled: u8::from(snapshot.audio.enabled()),
                 audio_priority: snapshot.audio.priority(),

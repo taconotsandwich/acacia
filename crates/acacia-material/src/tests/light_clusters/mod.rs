@@ -2,7 +2,7 @@ use super::*;
 use acacia_ecs::WorldTransform3D;
 use acacia_render::CurrentRenderCamera;
 use acacia_render::feature::RenderingPath;
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{Camera3D, ProjectionType};
 
 #[test]
 fn config_is_sanitized() {
@@ -46,7 +46,7 @@ fn clusters_span_the_render_cameras_clip_planes() {
         world.add_component(
             entity,
             Camera3D {
-                projection: Projection::Perspective {
+                projection: ProjectionType::Perspective {
                     fov_y: 1.0,
                     aspect: 1.0,
                     near,

@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{Projection, TileCell2D, Tilemap2D, TilemapBoundsError2D};
+use acacia_tilemap::{TileCell2D, Tilemap2D, TilemapBoundsError2D, TilemapProjection};
 use glam::IVec2;
 
 use crate::common::{
@@ -116,8 +116,8 @@ pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_project
         }
         with_tilemap(entity, |_, _, tilemap| {
             out_projection.write(match tilemap.projection() {
-                Projection::Orthogonal => 0,
-                Projection::Isometric => 1,
+                TilemapProjection::Orthogonal => 0,
+                TilemapProjection::Isometric => 1,
             });
             StatusCode::Ok
         })

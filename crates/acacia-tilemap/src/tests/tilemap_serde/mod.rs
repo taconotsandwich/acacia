@@ -36,16 +36,16 @@ fn descriptor_round_trips() {
     assert_eq!(m2.sort_order, -3);
     assert!(m2.tiles().is_empty());
     // Default projection survives a round-trip.
-    assert_eq!(m2.projection(), Projection::Orthogonal);
+    assert_eq!(m2.projection(), TilemapProjection::Orthogonal);
 }
 
 #[test]
 fn projection_round_trips_orthogonal_and_isometric() {
-    // Round-trip both Projection variants through serialize → deserialize.
+    // Round-trip both TilemapProjection variants through serialize → deserialize.
     // The exercise also covers the canonical TOML string names so a
     // converter writing `Projection = "Isometric"` lands a working iso
     // tilemap.
-    for variant in [Projection::Orthogonal, Projection::Isometric] {
+    for variant in [TilemapProjection::Orthogonal, TilemapProjection::Isometric] {
         let mut world = World::new();
         world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
@@ -72,8 +72,8 @@ fn projection_round_trips_orthogonal_and_isometric() {
             .and_then(|v| v.as_str())
             .expect("Projection field present as string");
         let expected_str = match variant {
-            Projection::Orthogonal => "Orthogonal",
-            Projection::Isometric => "Isometric",
+            TilemapProjection::Orthogonal => "Orthogonal",
+            TilemapProjection::Isometric => "Isometric",
         };
         assert_eq!(projection_str, expected_str);
 
@@ -213,5 +213,5 @@ Projection = "Isometric"
     assert!(m.is_empty());
     assert_eq!(m.sort_layer, 1);
     assert_eq!(m.sort_order, -2);
-    assert_eq!(m.projection(), Projection::Isometric);
+    assert_eq!(m.projection(), TilemapProjection::Isometric);
 }

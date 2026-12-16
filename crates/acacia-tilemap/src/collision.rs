@@ -73,7 +73,7 @@ use acacia_ecs::transform2d::Transform2D;
 use acacia_physics2d::Collider2D;
 
 #[cfg(test)]
-use crate::tilemap::{Projection, Tilemap2D};
+use crate::tilemap::{Tilemap2D, TilemapProjection};
 
 #[cfg(test)]
 #[path = "tests/collision/test_support/mod.rs"]

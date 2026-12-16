@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use acacia_core::Entity;
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase};
 
-use crate::error::PlaybackError;
+use crate::error::VideoPlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
 
 /// Version of the script-visible video event discriminant table.
@@ -53,7 +53,7 @@ pub enum VideoEventKind {
     Stalled,
     /// Playback failed. Carries a category a game can branch on, the text,
     /// and the backend that produced it when one did.
-    Error(PlaybackError),
+    Error(VideoPlaybackError),
 }
 
 impl VideoEventKind {

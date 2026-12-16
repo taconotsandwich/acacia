@@ -15,7 +15,7 @@ use acacia_render::{
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
 };
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureUsages;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_tilemap::TilemapRenderPlugin2D;
@@ -393,7 +393,7 @@ fn unlit_blue() -> UnlitMaterial {
 /// Put `camera3d` at z = 111 with a 60 degree view, which spans world
 /// [-64, 64] at z = 0, two world units to a pixel.
 pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = Projection::Perspective {
+    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = ProjectionType::Perspective {
         fov_y: FRAC_PI_3,
         aspect: 1.0,
         near: 0.1,

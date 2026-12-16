@@ -20,7 +20,7 @@ fn scalar(name: &str, end: f32) -> TweenClip {
 fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     crate::initialize_editor_registry();
     use acacia_material::{MaterialStore, PbrMaterial};
-    use acacia_render3d::{Camera3D, MaterialId, MeshRenderer, Projection};
+    use acacia_render3d::{Camera3D, MaterialId, MeshRenderer, ProjectionType};
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<MeshRenderer>("MeshRenderer");
@@ -100,7 +100,8 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(1.).unwrap();
-        let Projection::Perspective { fov_y, .. } = preview.world().get_component::<Camera3D>(node).unwrap().projection
+        let ProjectionType::Perspective { fov_y, .. } =
+            preview.world().get_component::<Camera3D>(node).unwrap().projection
         else {
             panic!("perspective")
         };

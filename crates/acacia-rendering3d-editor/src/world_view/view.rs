@@ -16,7 +16,7 @@ use acacia_loader::{AssetLoader, LoadContext};
 use acacia_post::CameraEffectAvailability;
 use acacia_render::CameraClearMode;
 use acacia_render3d::components::{MeshFilter, MeshRenderer};
-use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, Projection, Skybox};
+use acacia_render3d::{Camera3D, ExclusiveCamera3D, ExposureSettings, ProjectionType, Skybox};
 use glam::{Mat4, Vec3};
 
 use super::camera_effects::FollowedCameraEffects;
@@ -112,7 +112,7 @@ impl WorldView3d for Editor3dView {
 
     fn fov_y(&self, world: &World) -> Option<f32> {
         match world.get_component::<Camera3D>(self.camera)?.projection {
-            Projection::Perspective { fov_y, .. } => Some(fov_y),
+            ProjectionType::Perspective { fov_y, .. } => Some(fov_y),
             _ => None,
         }
     }

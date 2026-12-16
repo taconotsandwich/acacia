@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_editor_runtime::camera_status::CameraDescriber;
-use acacia_render3d::{Camera3D, Projection};
+use acacia_render3d::{Camera3D, ProjectionType};
 
 fn camera3d() -> &'static CameraDescriber {
     crate::initialize_editor_registry();
@@ -35,7 +35,7 @@ fn the_highest_priority_camera3d_is_described_with_its_projection() {
         orthographic,
         Camera3D {
             priority: 3,
-            projection: Projection::Orthographic {
+            projection: ProjectionType::Orthographic {
                 left: -2.0,
                 right: 2.0,
                 bottom: -1.5,

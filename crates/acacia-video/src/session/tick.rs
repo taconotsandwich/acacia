@@ -8,9 +8,10 @@
 use std::sync::Arc;
 
 use super::{
-    AudioTick, PlaybackSession, Readiness, SessionUpdate, VideoClip, VideoError, VideoEventKind, VideoPlaybackState,
+    AudioTick, PlaybackSession, SessionUpdate, VideoClip, VideoError, VideoEventKind, VideoPlaybackState,
+    VideoReadiness,
 };
-use crate::error::PlaybackError;
+use crate::error::VideoPlaybackError;
 use crate::session::{ClockStep, Motion};
 use crate::stream::StreamState;
 
@@ -108,16 +109,16 @@ impl PlaybackSession {
 
     fn tick_inner(&mut self, dt: f64, audio: AudioTick<'_>) -> SessionUpdate {
         match self.readiness() {
-            Readiness::Failed => {
+            VideoReadiness::Failed => {
                 let detail = self
                     .clip
                     .error()
                     .map(|error| error.to_string())
                     .unwrap_or_else(|| "video asset is missing".to_string());
                 let message = format!("load video asset '{}' failed: {detail}", self.src);
-                self.fail(PlaybackError::source(message), audio)
+                self.fail(VideoPlaybackError::source(message), audio)
             }
-            Readiness::Loading => {
+            VideoReadiness::Loading => {
                 // The decoder holds a clip that is being replaced under it.
                 self.stream = None;
                 self.stop_audio(audio);
@@ -126,9 +127,9 @@ impl PlaybackSession {
                 // having none until then is loading rather than stalling.
                 self.frame_presented = false;
                 self.ever_presented = false;
-                SessionUpdate::quiet(Readiness::Loading)
+                SessionUpdate::quiet(VideoReadiness::Loading)
             }
-            Readiness::Ready => {
+            VideoReadiness::Ready => {
                 let clip = self.clip.get().expect("readiness proved the clip loaded");
                 self.tick_loaded(dt, &clip, audio)
             }
@@ -186,7 +187,7 @@ impl PlaybackSession {
             self.apply_seek(0.0, duration);
             if let Err(error) = self.reset_audio_after_seek(audio) {
                 let backend = self.selection().map(|selection| selection.chosen);
-                return self.fail(PlaybackError::decode(&error, backend), audio);
+                return self.fail(VideoPlaybackError::decode(&error, backend), audio);
             }
         }
         if let Some(target) = self.seek_request.take() {
@@ -194,7 +195,7 @@ impl PlaybackSession {
             self.announce_seek = true;
             if let Err(error) = self.reset_audio_after_seek(audio) {
                 let backend = self.selection().map(|selection| selection.chosen);
-                return self.fail(PlaybackError::decode(&error, backend), audio);
+                return self.fail(VideoPlaybackError::decode(&error, backend), audio);
             }
         }
 
@@ -202,7 +203,7 @@ impl PlaybackSession {
             Ok(master) => master,
             Err(error) => {
                 let backend = self.selection().map(|selection| selection.chosen);
-                return self.fail(PlaybackError::decode(&error, backend), audio);
+                return self.fail(VideoPlaybackError::decode(&error, backend), audio);
             }
         };
         let mut events = self.step_clock(master, dt, duration);
@@ -216,7 +217,7 @@ impl PlaybackSession {
         match self.drive_stream(clip) {
             Err(error) => {
                 let backend = self.selection().map(|selection| selection.chosen);
-                let mut update = self.fail(PlaybackError::decode(&error, backend), audio);
+                let mut update = self.fail(VideoPlaybackError::decode(&error, backend), audio);
                 events.append(&mut update.events);
                 SessionUpdate::of(events, update.readiness)
             }
@@ -224,10 +225,10 @@ impl PlaybackSession {
             // to remember: `frame_presented` is left where it was, which is
             // what keeps a surface coming back from hidden out of raising a
             // second `Ready` for a picture it never stopped holding.
-            Ok(None) => SessionUpdate::of(events, Readiness::Ready),
+            Ok(None) => SessionUpdate::of(events, VideoReadiness::Ready),
             Ok(Some(picture)) => {
                 self.note_picture(picture, &mut events);
-                SessionUpdate::of(events, Readiness::Ready)
+                SessionUpdate::of(events, VideoReadiness::Ready)
             }
         }
     }
@@ -308,13 +309,13 @@ impl PlaybackSession {
     /// Stop on an error: the transport halts and the decoder is released, so a
     /// caller that keeps the session sees a `Failed` readiness rather than a
     /// stalled picture.
-    pub(super) fn fail(&mut self, error: PlaybackError, audio: AudioTick<'_>) -> SessionUpdate {
+    pub(super) fn fail(&mut self, error: VideoPlaybackError, audio: AudioTick<'_>) -> SessionUpdate {
         self.state = VideoPlaybackState::Stopped;
         self.stream = None;
         self.stop_audio(audio);
         self.frame_presented = false;
         self.last_error = Some(error.clone());
-        SessionUpdate::of(vec![VideoEventKind::Error(error)], Readiness::Failed)
+        SessionUpdate::of(vec![VideoEventKind::Error(error)], VideoReadiness::Failed)
     }
 
     /// Move the clock and tell the decoder to fetch that position's frame.

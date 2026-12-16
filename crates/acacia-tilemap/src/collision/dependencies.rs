@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::UVec2;
 
-use crate::tilemap::{Projection, Tilemap2D};
+use crate::tilemap::{Tilemap2D, TilemapProjection};
 use crate::tileset::Tileset2D;
 
 #[derive(Debug, Clone)]
@@ -14,12 +14,18 @@ struct ColliderDependencies {
     tileset: Arc<Tileset2D>,
     tile_size: UVec2,
     bounds: RectInt,
-    projection: Projection,
+    projection: TilemapProjection,
     ppu_bits: u32,
 }
 
 impl ColliderDependencies {
-    fn new(tileset_id: AssetId, tileset: Arc<Tileset2D>, bounds: RectInt, projection: Projection, ppu: f32) -> Self {
+    fn new(
+        tileset_id: AssetId,
+        tileset: Arc<Tileset2D>,
+        bounds: RectInt,
+        projection: TilemapProjection,
+        ppu: f32,
+    ) -> Self {
         Self {
             tileset_id,
             tile_size: tileset.tile_size,
@@ -55,7 +61,7 @@ impl TilemapColliderState {
         tileset_id: AssetId,
         tileset: Arc<Tileset2D>,
         bounds: RectInt,
-        projection: Projection,
+        projection: TilemapProjection,
         ppu: f32,
     ) -> Self {
         Self {

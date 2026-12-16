@@ -8,7 +8,7 @@ use acacia_binary::{Table, Value};
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 
-use crate::camera3d::{Camera3D, Projection};
+use crate::camera3d::{Camera3D, ProjectionType};
 
 /// A projection authors as a type tag plus the keys its variants carry.
 ///
@@ -18,7 +18,7 @@ use crate::camera3d::{Camera3D, Projection};
 /// the wire and radians in the component, and an orthographic frustum authors
 /// as an aspect ratio and a height rather than as its six planes, so an
 /// off-centre orthographic frustum does not survive a round trip.
-impl DescriptorFieldGroup for Projection {
+impl DescriptorFieldGroup for ProjectionType {
     type Value = Self;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {

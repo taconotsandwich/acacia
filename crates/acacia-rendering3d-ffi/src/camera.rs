@@ -285,13 +285,13 @@ fn ffi_camera_from_parts(
 impl From<acacia_render3d::Camera3D> for FfiCamera3D {
     fn from(cam: acacia_render3d::Camera3D) -> Self {
         match cam.projection {
-            acacia_render3d::Projection::Perspective {
+            acacia_render3d::ProjectionType::Perspective {
                 fov_y,
                 aspect,
                 near,
                 far,
             } => ffi_camera_from_parts(&cam, fov_y, aspect, 20.0, near, far, FfiProjectionType::PERSPECTIVE),
-            acacia_render3d::Projection::Orthographic {
+            acacia_render3d::ProjectionType::Orthographic {
                 left,
                 right,
                 bottom,
@@ -371,7 +371,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     let projection = if projection_type == FfiProjectionType::ORTHOGRAPHIC {
         let height = require_positive(ffi.orthographic_size, "camera orthographic size")?;
         let width = height * aspect;
-        acacia_render3d::Projection::Orthographic {
+        acacia_render3d::ProjectionType::Orthographic {
             left: -width * 0.5,
             right: width * 0.5,
             bottom: -height * 0.5,
@@ -384,7 +384,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         if fov_y >= std::f32::consts::PI {
             return invalid_camera("camera field of view must be less than PI radians");
         }
-        acacia_render3d::Projection::Perspective {
+        acacia_render3d::ProjectionType::Perspective {
             fov_y,
             aspect,
             near,

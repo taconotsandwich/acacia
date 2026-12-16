@@ -2,10 +2,10 @@
 
 use crate::audio_settings::VideoAudioSettings;
 use crate::decode::registry::Selection;
-use crate::error::PlaybackError;
+use crate::error::VideoPlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
 use crate::presentation::VideoPresentation;
-use crate::session::{PlaybackSession, Readiness, VideoPlaybackState};
+use crate::session::{PlaybackSession, VideoPlaybackState, VideoReadiness};
 
 /// One surface's transport, source, and failure, as of one moment.
 ///
@@ -27,7 +27,7 @@ pub struct VideoSnapshot {
     /// the identity, so this is what separates a stale reading from a current
     /// one.
     pub generation: u32,
-    pub readiness: Readiness,
+    pub readiness: VideoReadiness,
     pub state: VideoPlaybackState,
     /// Seconds from the start of the clip.
     pub position: f64,
@@ -57,13 +57,13 @@ pub struct VideoSnapshot {
     /// Why the surface has no picture, if it has none. Outlives the event that
     /// reported it.
     ///
-    /// It can be set while [`Self::readiness`] is [`Readiness::Ready`] and the
+    /// It can be set while [`Self::readiness`] is [`VideoReadiness::Ready`] and the
     /// transport is playing, and that pair is not a contradiction: a
     /// [`crate::VideoErrorCategory::Presentation`] failure is a decoded frame
-    /// the GPU refused, so the clip is healthy and the box is blank. Readiness
+    /// the GPU refused, so the clip is healthy and the box is blank. VideoReadiness
     /// is not moved to `Failed` for one, because that would say the source
     /// failed, and it did not.
-    pub last_error: Option<PlaybackError>,
+    pub last_error: Option<VideoPlaybackError>,
 }
 
 impl VideoSnapshot {
@@ -73,7 +73,7 @@ impl VideoSnapshot {
         audio: VideoAudioSettings,
         presentation: VideoPresentation,
         session: &PlaybackSession,
-        last_error: Option<PlaybackError>,
+        last_error: Option<VideoPlaybackError>,
     ) -> Self {
         let clip = session.clip().get();
         Self {
@@ -109,16 +109,16 @@ impl VideoSnapshot {
         generation: u32,
         audio: VideoAudioSettings,
         presentation: VideoPresentation,
-        last_error: Option<PlaybackError>,
+        last_error: Option<VideoPlaybackError>,
     ) -> Self {
         Self {
             surface: id.token(),
             surface_is_stable: id.is_stable(),
             generation,
             readiness: if last_error.is_some() {
-                Readiness::Failed
+                VideoReadiness::Failed
             } else {
-                Readiness::Loading
+                VideoReadiness::Loading
             },
             state: VideoPlaybackState::Stopped,
             position: 0.0,

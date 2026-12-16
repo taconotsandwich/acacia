@@ -56,7 +56,7 @@ fn unchanged_tile_write_marks_nothing() {
 fn projection_and_bulk_data_changes_invalidate_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
     let before_projection = map.revision();
-    map = map.with_projection(Projection::Isometric);
+    map = map.with_projection(TilemapProjection::Isometric);
     assert_eq!(
         map.collision_invalidation_since(before_projection),
         DirtyInvalidation::All
