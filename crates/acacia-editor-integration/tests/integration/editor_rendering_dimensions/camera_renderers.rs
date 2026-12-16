@@ -33,9 +33,9 @@ fn camera_renderer_defaults_are_displayed_without_writing_the_reference() {
         state.set_component_manifest(acacia_editor_manifest::build_builtin_manifest().unwrap());
         state.set_assets(vec![
             AssetEntry::new(&project_id, "Project Renderer", "Data", "assets/project.acaciadata")
-                .with_data_type_name(format!("AcaciaRendererAsset{family}")),
+                .with_data_type_name(format!("AcaciaRenderer{family}Asset")),
             AssetEntry::new(&camera_id, "Camera Renderer", "Data", "assets/camera.acaciadata")
-                .with_data_type_name(format!("AcaciaRendererAsset{family}")),
+                .with_data_type_name(format!("AcaciaRenderer{family}Asset")),
         ]);
         let mut node = Node::new_with_dimension("camera", "Camera", dimension);
         node.components
