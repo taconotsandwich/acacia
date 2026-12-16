@@ -15,7 +15,6 @@ pub use crate::UICommandError;
 pub use crate::UICursorIcon;
 pub use crate::UIDispatchPhase;
 pub use crate::UIDocumentInstanceId;
-pub use crate::UIDrawKind;
 pub use crate::UIElementId;
 pub use crate::UIElementRect;
 pub use crate::UIEventId;

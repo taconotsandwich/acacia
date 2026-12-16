@@ -7,7 +7,7 @@ public sealed partial class UIPresentation
     /// <paramref name="items"/>. Shapes paint in order and text paints over them; the element keeps
     /// the list until the next replacement, and an empty list draws nothing.
     /// </summary>
-    public bool ReplaceDrawList(UIElementId element, IReadOnlyList<UIDrawItem> items)
+    internal bool ReplaceDrawList(UIElementId element, IReadOnlyList<UIDrawItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         return Call(UIAbi.UIPresentationCommand.ReplaceDrawList, UIAbi.UICommandDrawList.Size, (b, a) =>

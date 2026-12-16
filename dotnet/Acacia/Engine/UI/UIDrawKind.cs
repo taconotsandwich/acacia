@@ -1,7 +1,7 @@
 namespace Acacia.Engine.UI;
 
 /// <summary>What one item of a <c>canvas</c> element's draw list paints.</summary>
-public enum UIDrawKind : uint
+internal enum UIDrawKind : uint
 {
     /// <summary>An SVG path, filled and then stroked.</summary>
     Path,

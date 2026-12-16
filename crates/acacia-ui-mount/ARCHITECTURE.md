@@ -147,4 +147,4 @@ Package: `acacia-ui`. Zone: runtime.
 ## Entry points
 
 - Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs` (with `register_canvas_components`); `snapshot::{capture,restore}`.
-- `script`: opt-in script surface re-exporting canvas, screen-stack, draw-item and text-renderer types.
+- `script`: opt-in script surface re-exporting canvas, screen-stack and text-renderer types.
