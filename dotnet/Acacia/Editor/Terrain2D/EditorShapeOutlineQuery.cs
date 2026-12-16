@@ -1,7 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Terrain2D;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Terrain2D;
 
 internal sealed class EditorShapeOutlineQuery : IShapeOutlineQuery
 {

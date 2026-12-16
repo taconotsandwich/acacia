@@ -6,7 +6,7 @@ using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Terrain2D;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Terrain2D;
 
 [EditorTool(
     "acacia.terrain2d.shape",

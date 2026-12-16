@@ -4,7 +4,7 @@ using Acacia.Editor.Undo;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Terrain2D;
 
 public sealed partial class Terrain2DShapeTool
 {

@@ -2,7 +2,7 @@ using System.Numerics;
 using Acacia.Editor.Authoring;
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Tilemap3D;
 
 public sealed partial class Tilemap3DPaintTool
 {

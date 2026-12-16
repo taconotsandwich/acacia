@@ -57,11 +57,11 @@ internal static class EditorApi
             _previous = previous;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
             _previousOutline = Acacia.Engine.Terrain2D.ShapeOutline.Query.Value;
-            Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = new EditorShapeOutlineQuery();
+            Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = new Terrain2D.EditorShapeOutlineQuery();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
             _previousTileData = Acacia.Engine.Tilemap3D.TileData3D.Query.Value;
-            Acacia.Engine.Tilemap3D.TileData3D.Query.Value = source => new EditorTileData3D(source);
+            Acacia.Engine.Tilemap3D.TileData3D.Query.Value = source => new Tilemap3D.EditorTileData3D(source);
 #endif
         }
 

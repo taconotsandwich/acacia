@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Tilemap3D;
 
 internal sealed record Tilemap3DPart(string Mesh, string Material, float[] Transform)
 {

@@ -5,7 +5,7 @@ using Acacia.Engine;
 using Acacia.Engine.Terrain2D;
 using Acacia.Engine.UI;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Terrain2D;
 
 [Overlay("acacia.terrain2d.point", Title = "Terrain point", DefaultDisplay = true)]
 internal sealed class Terrain2DPointOverlay : EditorOverlay

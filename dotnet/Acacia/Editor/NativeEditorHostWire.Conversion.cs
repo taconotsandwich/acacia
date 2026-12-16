@@ -256,10 +256,10 @@ internal static partial class NativeEditorHostWire
         }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-        if (nonNullableExpectedType == typeof(Tilemap3DModelSource))
+        if (nonNullableExpectedType == typeof(Tilemap3D.Tilemap3DModelSource))
         {
             var fields = value.AsObject();
-            return new Tilemap3DModelSource(fields["path"].AsString(), fields["source"].AsString());
+            return new Tilemap3D.Tilemap3DModelSource(fields["path"].AsString(), fields["source"].AsString());
         }
 #endif
 
