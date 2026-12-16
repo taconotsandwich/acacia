@@ -2,7 +2,7 @@
 fn plugin_registers_resources() {
     let app = make_app();
     assert!(app.world.get_resource::<PhysicsWorlds2D>().is_some());
-    assert!(app.world.get_resource::<PhysicsConfig2D>().is_some());
+    assert!(app.world.get_resource::<PhysicsSettings2D>().is_some());
     assert!(app.world.get_resource::<ForceBuffer2D>().is_some());
     assert!(app.world.get_resource::<PhysicsSyncScratch2D>().is_some());
     assert!(app

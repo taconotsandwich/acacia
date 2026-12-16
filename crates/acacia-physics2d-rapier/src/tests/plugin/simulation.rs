@@ -8,7 +8,7 @@ fn simulate_skips_step_when_mode_is_script() {
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
 
     // Switch to Script mode AFTER the body is registered.
-    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode2D::Script;
+    app.world.resource_mut::<PhysicsSettings2D>().simulation_mode = SimulationMode2D::Script;
 
     for _ in 0..10 {
         app.update();
@@ -51,7 +51,7 @@ fn simulate_with_variable_dt_scales_motion() {
     app_small.add_resource(FixedTimestep::with_fixed_delta(0.1));
     app_small
         .world
-        .resource_mut::<PhysicsConfig2D>()
+        .resource_mut::<PhysicsSettings2D>()
         .simulation_mode = SimulationMode2D::Script;
     let e_small = app_small.world.spawn();
     app_small.world.insert(
@@ -75,7 +75,7 @@ fn simulate_with_variable_dt_scales_motion() {
     app_large.add_resource(FixedTimestep::with_fixed_delta(0.1));
     app_large
         .world
-        .resource_mut::<PhysicsConfig2D>()
+        .resource_mut::<PhysicsSettings2D>()
         .simulation_mode = SimulationMode2D::Script;
     let e_large = app_large.world.spawn();
     app_large.world.insert(
@@ -111,7 +111,7 @@ fn engine_drives_simulation_in_fixed_update_mode() {
     // the simulate-helper mode-guard doesn't block the scheduled step.
     let mut app = make_app();
     assert_eq!(
-        app.world.resource::<PhysicsConfig2D>().simulation_mode,
+        app.world.resource::<PhysicsSettings2D>().simulation_mode,
         SimulationMode2D::FixedUpdate
     );
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
@@ -130,7 +130,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
         max_iterations: 1,
         ..FixedTimestep::new()
     });
-    app.world.resource_mut::<PhysicsConfig2D>().fixed_timestep = 1.0 / 120.0;
+    app.world.resource_mut::<PhysicsSettings2D>().fixed_timestep = 1.0 / 120.0;
 
     let entity = app.world.spawn();
     app.world.insert(
@@ -247,7 +247,7 @@ fn runtime_gravity_change_does_not_affect_existing_world() {
         .get(WorldId2D(0))
         .unwrap()
         .gravity;
-    app.world.resource_mut::<PhysicsConfig2D>().gravity = Vec2::new(0.0, -1.0);
+    app.world.resource_mut::<PhysicsSettings2D>().gravity = Vec2::new(0.0, -1.0);
     let after = app
         .world
         .resource::<PhysicsWorlds2D>()
@@ -259,11 +259,11 @@ fn runtime_gravity_change_does_not_affect_existing_world() {
 
 #[test]
 fn default_gravity_propagates_to_new_worlds() {
-    // Insert PhysicsConfig2D with a custom gravity BEFORE PhysicsPlugin2D
+    // Insert PhysicsSettings2D with a custom gravity BEFORE PhysicsPlugin2D
     // builds; register_settings will see it and skip its own default.
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.world.insert_resource(PhysicsConfig2D {
+    app.world.insert_resource(PhysicsSettings2D {
         gravity: Vec2::new(0.0, -20.0),
         ..Default::default()
     });

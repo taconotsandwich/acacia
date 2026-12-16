@@ -12,7 +12,7 @@ use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 
 use crate::components::{Joint2D, Rigidbody2D};
 use crate::events::JointBrokenEvent2D;
-use crate::resources::{PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D};
+use crate::resources::{PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D};
 
 /// Insert a backend joint for every `Joint2D` entity that doesn't yet have one.
 /// Skips when either body has not been synced yet (the next tick retries) and
@@ -71,7 +71,7 @@ pub fn joint_break_check_2d(
     bodies: Query<(Entity, &Rigidbody2D), Active>,
     mut routing: ResMut<PhysicsRoutingCache2D>,
     mut worlds: ResMut<PhysicsWorlds2D>,
-    config: Res<PhysicsConfig2D>,
+    config: Res<PhysicsSettings2D>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
     let dt = config.fixed_update_delta(fixed_timestep.as_deref());

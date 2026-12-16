@@ -17,7 +17,7 @@ fn authored_2d_physics_rate_configures_the_canonical_clock() {
 
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
-    app.register_settings::<acacia_physics2d::PhysicsConfig2D>();
+    app.register_settings::<acacia_physics2d::PhysicsSettings2D>();
     acacia_app::load_all_settings(&mut app.world, dir.path());
     let config = RuntimeConfig {
         engine_packages: vec!["acacia-physics2d".to_string()],
@@ -28,7 +28,9 @@ fn authored_2d_physics_rate_configures_the_canonical_clock() {
 
     assert_eq!(
         app.world.resource::<acacia_ecs::FixedTimestep>().fixed_delta_secs,
-        app.world.resource::<acacia_physics2d::PhysicsConfig2D>().fixed_timestep
+        app.world
+            .resource::<acacia_physics2d::PhysicsSettings2D>()
+            .fixed_timestep
     );
 }
 
@@ -89,7 +91,7 @@ fn invalid_3d_physics_rate_names_the_real_settings_file() {
 fn conflicting_physics_rates_are_rejected() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
-    let physics2d = acacia_physics2d::PhysicsConfig2D {
+    let physics2d = acacia_physics2d::PhysicsSettings2D {
         fixed_timestep: 1.0 / 120.0,
         ..Default::default()
     };

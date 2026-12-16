@@ -15,7 +15,7 @@ use acacia_physics2d::node_descriptors::{
     register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
 };
 use acacia_physics2d::resources::{
-    ForceBuffer2D, PhysicsConfig2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D, PhysicsWorlds2D,
+    ForceBuffer2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D, PhysicsSettings2D, PhysicsWorlds2D,
 };
 use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
 use acacia_physics2d::systems::{
@@ -60,9 +60,9 @@ impl Plugin for PhysicsPlugin2D {
             tracing::warn!("{err}");
         }
 
-        app.register_settings::<PhysicsConfig2D>();
+        app.register_settings::<PhysicsSettings2D>();
 
-        let cfg_gravity = app.world.resource::<PhysicsConfig2D>().gravity;
+        let cfg_gravity = app.world.resource::<PhysicsSettings2D>().gravity;
         let mut worlds = PhysicsWorlds2D::from_backend_factory(
             Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
             cfg_gravity,

@@ -10,7 +10,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
-use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsSettings2D, Rigidbody2D};
 use acacia_physics2d_ffi::ffi_types::{FfiBVec2, FfiRigidbody2D};
 use acacia_physics2d_ffi::rigidbody::{
     acacia_rigidbody2d_add_force, acacia_rigidbody2d_add_force_at_point, acacia_rigidbody2d_add_impulse,
@@ -34,7 +34,7 @@ fn setup_world() -> World {
         std::sync::Arc::new(|_gravity: glam::Vec2| -> Box<dyn PhysicsBackend2D> { unreachable!() }),
         glam::Vec2::new(0.0, -9.81),
     ));
-    world.insert_resource(PhysicsConfig2D::default());
+    world.insert_resource(PhysicsSettings2D::default());
     world
 }
 

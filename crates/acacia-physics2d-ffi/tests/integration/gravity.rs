@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use acacia_ffi_abi::Out;
 use acacia_physics2d::components::WorldId2D;
 use acacia_physics2d::resources::PhysicsWorlds2D;
-use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsSettings2D, Rigidbody2D};
 use acacia_physics2d_ffi::ffi_types::{
     FfiPhysicsQuery2DFfi as FfiPhysicsQuery2D, FfiQueryShape2DFfi as FfiQueryShape2D,
     FfiRaycastHit2DFfi as FfiRaycastHit2D,
@@ -31,7 +31,7 @@ fn setup_world() -> World {
         std::sync::Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
         Vec2::new(0.0, -9.81),
     ));
-    world.insert_resource(PhysicsConfig2D::default());
+    world.insert_resource(PhysicsSettings2D::default());
     world
 }
 

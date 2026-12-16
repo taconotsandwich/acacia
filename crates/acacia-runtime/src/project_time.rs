@@ -27,7 +27,7 @@ pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Re
 
     #[cfg(feature = "acacia-physics2d")]
     if engine_packages.iter().any(|name| name == "acacia-physics2d")
-        && let Some(physics) = app.world.get_resource::<acacia_physics2d::PhysicsConfig2D>()
+        && let Some(physics) = app.world.get_resource::<acacia_physics2d::PhysicsSettings2D>()
     {
         configured.push(("physics2d", physics.fixed_timestep));
     }
@@ -85,7 +85,7 @@ pub fn apply_controlled_clock(
             config.fixed_timestep = fixed_delta_secs;
         }
         #[cfg(feature = "acacia-physics2d")]
-        if let Some(config) = app.world.get_resource_mut::<acacia_physics2d::PhysicsConfig2D>() {
+        if let Some(config) = app.world.get_resource_mut::<acacia_physics2d::PhysicsSettings2D>() {
             config.fixed_timestep = fixed_delta_secs;
         }
         let _ = fixed_delta_secs;

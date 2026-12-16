@@ -231,10 +231,10 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-physics3d"],
         server_packages: &["acacia-physics3d"],
     },
-    // PhysicsPlugin2D registers PhysicsConfig2D with no server gate, and the
+    // PhysicsPlugin2D registers PhysicsSettings2D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/packages/data.rs). The key is a
-    // literal pinned to `acacia_physics2d::PhysicsConfig2D::KEY`.
+    // literal pinned to `acacia_physics2d::PhysicsSettings2D::KEY`.
     ProviderOwnedSettings {
         key: "physics2d",
         client_packages: &["acacia-physics2d"],

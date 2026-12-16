@@ -430,7 +430,7 @@ fn linked_settings_providers_own_their_literal_keys() {
         #[cfg(feature = "acacia-physics3d")]
         <acacia_physics3d::PhysicsConfig3D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-physics2d")]
-        <acacia_physics2d::PhysicsConfig2D as acacia_app::SettingsProvider>::KEY,
+        <acacia_physics2d::PhysicsSettings2D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-navigation3d")]
         <acacia_navigation::config::NavigationConfig as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-navigation3d")]

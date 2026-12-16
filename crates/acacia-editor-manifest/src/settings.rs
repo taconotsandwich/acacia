@@ -47,7 +47,7 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
     #[cfg(feature = "editor-package-acacia-physics3d")]
     categories.push(ProjectSettingsMetadata::provider::<acacia_physics3d::PhysicsConfig3D>());
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    categories.push(ProjectSettingsMetadata::provider::<acacia_physics2d::PhysicsConfig2D>());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_physics2d::PhysicsSettings2D>());
     #[cfg(feature = "editor-package-acacia-audio")]
     categories.push(ProjectSettingsMetadata::provider::<acacia_audio::AudioConfig>());
     #[cfg(all(feature = "editor-package-acacia-input", feature = "input-authoring"))]

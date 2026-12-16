@@ -15,7 +15,7 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
     // drifts x ≈ (j/m) · N · dt along the impulse axis.
     let mass: f32 = 4.0;
     let impulse_x: f32 = 8.0;
-    let dt: f32 = 1.0 / 60.0; // matches PhysicsConfig2D::default().fixed_timestep
+    let dt: f32 = 1.0 / 60.0; // matches PhysicsSettings2D::default().fixed_timestep
     let ticks: u32 = 10;
     // v = j/m = 2.0; expected x = 2.0 * 10 * (1/60) ≈ 0.3333.
     let expected_x = (impulse_x / mass) * (ticks as f32) * dt;
@@ -71,7 +71,7 @@ fn force_buffer_force_produces_analytical_delta_v() {
     // the closed-form continuous integral).
     let mass: f32 = 2.0;
     let force_x: f32 = 12.0;
-    let dt: f32 = 1.0 / 60.0; // matches PhysicsConfig2D::default().fixed_timestep
+    let dt: f32 = 1.0 / 60.0; // matches PhysicsSettings2D::default().fixed_timestep
     let ticks: u32 = 10;
     // a = f/m = 6.0; t = N*dt ≈ 0.1667; expected x ≈ 0.5 · 6 · 0.1667² ≈ 0.0833.
     let accel = force_x / mass;
