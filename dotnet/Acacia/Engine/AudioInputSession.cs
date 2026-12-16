@@ -191,7 +191,7 @@ public sealed unsafe class AudioInputSession : IDisposable
         }
     }
 
-    public AudioInputDiagnostics Diagnostics
+    internal AudioInputDiagnostics Diagnostics
     {
         get
         {
@@ -322,7 +322,7 @@ public sealed unsafe class AudioInputSession : IDisposable
         }
     }
 
-    public AudioInputDriftStatus? MonitorDrift
+    internal AudioInputDriftStatus? MonitorDrift
     {
         get
         {

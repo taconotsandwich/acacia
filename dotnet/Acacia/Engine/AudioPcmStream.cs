@@ -10,7 +10,7 @@ public sealed unsafe class AudioPcmStream : IDisposable
     public AudioVoice Voice { get; }
     public AudioPcmFormat Format { get; }
 
-    public AudioVoiceMonitor GetMonitor() => Voice.GetMonitor();
+    internal AudioVoiceMonitor GetMonitor() => Voice.GetMonitor();
 
     internal AudioPcmStream(ulong handle, uint voice, AudioPcmStreamOptions options)
     {

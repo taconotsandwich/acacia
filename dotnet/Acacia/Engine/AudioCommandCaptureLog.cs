@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Acacia.Engine;
 
-public sealed class AudioCommandCaptureLog
+internal sealed class AudioCommandCaptureLog
 {
     private readonly byte[] _json;
     public uint SampleRate { get; }

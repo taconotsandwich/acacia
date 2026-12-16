@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Acacia.Engine;
 
 /// <summary>An owned control-thread snapshot. Meter and playhead observations are not sample-atomic.</summary>
-public sealed class AudioInspection
+internal sealed class AudioInspection
 {
     public const int MaxBytes = 16 * 1024 * 1024;
     private readonly byte[] _json;

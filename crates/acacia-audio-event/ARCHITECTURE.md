@@ -143,4 +143,4 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 ## Entry points
 
 - `AudioPlugin`, registering the `acacia.audio` inspection provider (`audio_inspection_provider`).
-- `script`: opt-in script surface re-exporting audio plugin, event option, live-edit and inspection types.
+- `script`: opt-in script surface re-exporting event option, spawn option and event state types.

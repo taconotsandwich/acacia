@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum AudioProcessorKind
+internal enum AudioProcessorKind
 {
     Effect,
     Spatializer,

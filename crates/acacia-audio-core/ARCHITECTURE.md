@@ -100,4 +100,4 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting core audio clip, memory, codec and state types.
+- `script`: opt-in script surface re-exporting core audio clip, memory, codec and input permission types.

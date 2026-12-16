@@ -47,7 +47,6 @@ Package: `acacia-audio`. Zone: runtime.
 | `command_capture` | `AudioCommandCapture`, `AudioCommandReplay`, the `Recorded*` aliases |
 | `mixer`, `plugin::mixer_settings` | Per-frame mixer systems; applying mixer settings and concurrency groups from config |
 | `processor`, `source_graph`, `pcm` | `AudioProcessorRegistry`; `SourceGraphLoader`, `AudioPlayable`; PCM tests |
-| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -143,4 +142,3 @@ reaping.
 ## Entry points
 
 - `SourceGraphLoader`, the `.acaciadata` source graph loader rehosted on `DeviceHost`.
-- `script`: opt-in script surface re-exporting command capture, replay and processor types.

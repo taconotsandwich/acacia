@@ -170,7 +170,7 @@ public readonly partial record struct AudioEffect
             "Audio effect cost reset failed"
         );
 
-    public unsafe AudioCpuCost Cost
+    internal unsafe AudioCpuCost Cost
     {
         get
         {

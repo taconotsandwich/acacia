@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed unsafe partial class AudioCommandReplay
+internal sealed unsafe partial class AudioCommandReplay
 {
     public AudioLoudnessSnapshot? Loudness(ulong analyzer)
     {

@@ -1,3 +1,3 @@
 namespace Acacia.Engine;
 
-public sealed record AudioBuiltinParameterInspection(string Name, float Value);
+internal sealed record AudioBuiltinParameterInspection(string Name, float Value);

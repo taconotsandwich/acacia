@@ -14,7 +14,7 @@ public static partial class AudioMixer
             "Audio latency compensation setup failed"
         );
 
-    public static unsafe AudioLatencyCompensationStatus LatencyCompensation
+    internal static unsafe AudioLatencyCompensationStatus LatencyCompensation
     {
         get
         {

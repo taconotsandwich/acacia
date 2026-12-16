@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioCommandCaptureOptions
+internal sealed record AudioCommandCaptureOptions
 {
     public uint MaxCheckpointBytes { get; init; } = 16 * 1024 * 1024;
     public uint MaxInputBytes { get; init; } = 16 * 1024 * 1024;

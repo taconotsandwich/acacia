@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioProcessorsInspection(
+internal sealed record AudioProcessorsInspection(
     IReadOnlyList<AudioProcessorInspection> Factories,
     IReadOnlyList<AudioPluginInspection> Plugins
 );

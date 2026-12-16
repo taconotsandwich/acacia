@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioVoiceStatus(
+internal readonly record struct AudioVoiceStatus(
     AudioRenderState State,
     ulong DspSample,
     double PositionSeconds,

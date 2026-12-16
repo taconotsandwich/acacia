@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum AudioMemoryCategory : byte
+internal enum AudioMemoryCategory : byte
 {
     Samples,
     Streams,

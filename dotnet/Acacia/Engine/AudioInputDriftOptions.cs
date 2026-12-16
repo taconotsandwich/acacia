@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioInputDriftOptions
+internal readonly record struct AudioInputDriftOptions
 {
     public AudioInputDriftOptions() { }
 

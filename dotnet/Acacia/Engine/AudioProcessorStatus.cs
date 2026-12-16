@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioProcessorStatus(
+internal readonly record struct AudioProcessorStatus(
     AudioProcessorKind Kind,
     ulong FaultCount,
     ulong LiveInstances,

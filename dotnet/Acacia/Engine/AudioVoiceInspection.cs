@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioVoiceInspection(
+internal sealed record AudioVoiceInspection(
     AudioVoiceId Id,
     uint Bus,
     float Volume,

@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioBankAssetInspection(
+internal sealed record AudioBankAssetInspection(
     ulong Bank,
     AssetId Id,
     string Name,

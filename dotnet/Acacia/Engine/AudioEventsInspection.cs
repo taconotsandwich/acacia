@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioEventsInspection(
+internal sealed record AudioEventsInspection(
     IReadOnlyList<AudioEventInspection> Instances,
     IReadOnlyList<AudioEventParameterInspection> Globals
 );

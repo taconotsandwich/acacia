@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed unsafe class AudioCommandCapture : IDisposable
+internal sealed unsafe class AudioCommandCapture : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;

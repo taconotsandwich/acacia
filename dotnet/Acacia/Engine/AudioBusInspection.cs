@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioBusInspection(
+internal sealed record AudioBusInspection(
     uint Id,
     string Path,
     uint? Parent,

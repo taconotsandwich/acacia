@@ -29,7 +29,7 @@ public readonly partial struct AudioVoice
         }
     }
 
-    public unsafe MidiSamplerMonitor GetMidiSamplerMonitor()
+    internal unsafe MidiSamplerMonitor GetMidiSamplerMonitor()
     {
         ThrowIfInvalid();
         ulong id;

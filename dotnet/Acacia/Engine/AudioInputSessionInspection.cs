@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioInputSessionInspection(
+internal sealed record AudioInputSessionInspection(
     ulong Id,
     bool Capturing,
     bool Suspended,

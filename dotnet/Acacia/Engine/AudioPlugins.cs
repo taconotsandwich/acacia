@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public static class AudioPlugins
+internal static class AudioPlugins
 {
     /// <summary>Load an explicitly selected native library. Its code must be trusted.
     /// All factories are registered together after ABI and metadata validation.</summary>

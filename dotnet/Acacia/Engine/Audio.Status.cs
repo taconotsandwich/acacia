@@ -10,7 +10,7 @@ public static partial class Audio
     public static void ResetCosts() =>
         AudioInterop.Check(NativeMethods.acacia_audio_reset_costs(), "Audio cost reset failed");
 
-    public static unsafe AudioDiagnostics Diagnostics
+    internal static unsafe AudioDiagnostics Diagnostics
     {
         get
         {

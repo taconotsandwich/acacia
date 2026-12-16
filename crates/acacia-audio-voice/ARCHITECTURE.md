@@ -128,4 +128,4 @@ and sends, and meters the result into the `VoiceMonitor`.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting voice preset, diagnostics and input drift types.
+- `script`: opt-in script surface re-exporting `AudioPreset`.

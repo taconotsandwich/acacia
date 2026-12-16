@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed unsafe partial class AudioCommandReplay : IDisposable
+internal sealed unsafe partial class AudioCommandReplay : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
