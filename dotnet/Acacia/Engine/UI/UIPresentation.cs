@@ -316,7 +316,7 @@ public sealed partial class UIPresentation
         );
     }
 
-    public UIActionBatch ReadActions(UIActionCursor cursor)
+    internal UIActionBatch ReadActions(UIActionCursor cursor)
     {
         EnsurePresented();
         return EngineEventDispatcher.ReadUIActions(_canvas.Inner.Bits, cursor);
