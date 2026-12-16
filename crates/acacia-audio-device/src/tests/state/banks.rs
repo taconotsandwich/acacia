@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_core::{AudioError, clip::AudioClip};
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::voice::granular::GranularOptions;
@@ -151,7 +151,7 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         )
         .output("audio", GraphPin::new(1, "audio"));
     let graph = loaded(definition);
-    let snapshot = loaded(SnapshotData {
+    let snapshot = loaded(AudioSnapshot {
         name: "snapshot".into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), -6.0)],
@@ -177,7 +177,7 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         banks.asset::<AudioSourceGraphDefinition>(bank, "graph").unwrap().id(),
         graph.id()
     );
-    let retained = banks.asset::<SnapshotData>(bank, "snapshot").unwrap();
+    let retained = banks.asset::<AudioSnapshot>(bank, "snapshot").unwrap();
     assert!(Arc::ptr_eq(&retained.get().unwrap(), &snapshot.get().unwrap()));
     let exported_graph = banks.asset::<AudioSourceGraphDefinition>(bank, "graph").unwrap();
     assert!(Arc::ptr_eq(&exported_graph.get().unwrap(), &graph.get().unwrap()));

@@ -4,14 +4,14 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_core::{AudioError, AudioMemory};
 #[cfg(test)]
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::mixer::snapshots::SnapshotActivation;
 use acacia_audio_mixer::mixer::snapshots::Snapshots;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
-fn snapshot(name: &str) -> SnapshotData {
-    SnapshotData {
+fn snapshot(name: &str) -> AudioSnapshot {
+    AudioSnapshot {
         name: name.into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), -12.0), ("Music/Vocals".into(), -6.0)],

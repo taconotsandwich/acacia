@@ -6,8 +6,8 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[test]
@@ -19,8 +19,11 @@ fn event_parameter_admission_rolls_back_before_ids_and_globals_are_published() {
         .unwrap();
     h.events.release(warmup).unwrap();
     let mut data = definition(Instrument::Single { clip: "tone".into() });
-    for (name, flags) in [("local", ParameterFlags::empty()), ("shared", ParameterFlags::GLOBAL)] {
-        data.parameters.push(ParameterDefinition {
+    for (name, flags) in [
+        ("local", AudioEventParameterFlags::empty()),
+        ("shared", AudioEventParameterFlags::GLOBAL),
+    ] {
+        data.parameters.push(AudioEventParameterInfo {
             name: name.into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,

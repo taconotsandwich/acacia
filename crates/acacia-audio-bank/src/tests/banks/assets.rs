@@ -1,7 +1,7 @@
 use acacia_audio_core::clip::AudioClip;
 
 use super::*;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 
@@ -32,7 +32,7 @@ fn original_identity_resolves_after_source_handle_is_cleared_and_one_bank_unload
     assert_eq!(retained.id(), identity);
     assert!(Arc::ptr_eq(&retained.get().unwrap(), &version.upgrade().unwrap()));
     assert_eq!(retained.get().unwrap().frames, 16);
-    assert!(banks.resolve::<SnapshotData>(&identity.to_string()).unwrap().is_err());
+    assert!(banks.resolve::<AudioSnapshot>(&identity.to_string()).unwrap().is_err());
     assert_eq!(banks.memory().samples().pcm_bytes, 64);
     banks.unload(second).unwrap();
     assert!(banks.resolve::<AudioClip>(&identity.to_string()).is_none());

@@ -3,7 +3,7 @@
 //! a game Trigger plays.
 
 use super::*;
-use crate::event::TriggerStatus;
+use crate::event::AudioMusicTriggerStatus;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::schema::SwitchCase;
@@ -11,8 +11,8 @@ use acacia_audio_event_model::{
     music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
     stinger::MusicSync, stinger::Stinger, stinger::StingerTable, tempo::TimelineTempo,
 };
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 /// A bar of the 90 bpm exploration segment.
@@ -67,13 +67,13 @@ fn score(h: &mut Harness) -> Arc<AudioEvent> {
         child: Default::default(),
     };
     let mut data = named("music", Instrument::MusicSwitch(music));
-    data.parameters = vec![ParameterDefinition {
+    data.parameters = vec![AudioEventParameterInfo {
         name: "threat".into(),
         kind: ParameterKind::Labeled {
             labels: vec!["explore".into(), "combat".into()],
             default: 0,
         },
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     }];
     asset(h, "music", data)
 }
@@ -119,7 +119,7 @@ fn a_global_switch_moves_the_music_on_the_bar_of_its_tempo_and_a_trigger_lands_o
         level(&output[landed as usize * 2..], gain(0.25) + gain(0.125));
         assert_eq!(
             h.events.trigger_status(music, "hit").unwrap(),
-            TriggerStatus {
+            AudioMusicTriggerStatus {
                 pending: false,
                 last_start_sample: Some(landed),
                 error: None,

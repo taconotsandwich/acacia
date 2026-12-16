@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use acacia_audio::{AudioEvent, Automation, ParameterDefinition};
+use acacia_audio::{AudioEvent, AudioEventParameterInfo, Automation};
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
@@ -76,7 +76,7 @@ audio_panel! {
 }
 
 /// The global parameters the project's events declare, each with its place.
-fn project_globals() -> Result<Vec<(String, ParameterDefinition)>, String> {
+fn project_globals() -> Result<Vec<(String, AudioEventParameterInfo)>, String> {
     let mut globals = Vec::new();
     for asset in host::assets_under("assets").map_err(|error| error.to_string())? {
         if !asset.path.ends_with(".acaciadata") {

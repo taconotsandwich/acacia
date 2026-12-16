@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioEvent,
-    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioPlugin, AudioState,
-    AudioVoiceInspection, Quantization, SnapshotData,
+    AudioBank, AudioBankAsset, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioEvent,
+    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioPlugin,
+    AudioSnapshot, AudioState, AudioVoiceInspection, Quantization,
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_script_rs::editor::AssetId;
@@ -92,7 +92,7 @@ clip = "{clip}"
 
 pub(in crate::audio_authoring) struct Stage {
     pub(in crate::audio_authoring) app: App,
-    pub(in crate::audio_authoring) bank: AudioBankId,
+    pub(in crate::audio_authoring) bank: AudioBank,
 }
 
 impl Stage {
@@ -119,7 +119,7 @@ impl Stage {
 
     /// Put a snapshot in the bank, and say how a state names it.
     pub(in crate::audio_authoring) fn snapshot(&self, name: &str, text: &str) -> String {
-        let snapshot = parse_valid(text, SnapshotData::validate).unwrap();
+        let snapshot = parse_valid(text, AudioSnapshot::validate).unwrap();
         self.app
             .world
             .resource::<AudioState>()

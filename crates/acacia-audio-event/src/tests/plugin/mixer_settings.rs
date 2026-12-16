@@ -15,9 +15,9 @@ use acacia_audio_mixer::{
 use acacia_audio_mixer::{
     config::AudioMixerSettings, event::automation::Automation, event::automation::AutomationTarget,
     event::bus_bindings::AudioBusBindings, event::concurrency::ConcurrencySettings, event::ducking::ConcurrencyDucking,
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
-    schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, schema::output::AudioObjectConfig,
-    state::options::AudioPlayOptions,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
+    schema::output::AudioObjectConfig, state::options::AudioPlayOptions,
 };
 
 #[path = "mixer_settings/boot_rows.rs"]
@@ -54,15 +54,15 @@ fn mixer(music: Option<HdrConfig>, master: Option<HdrConfig>) -> AudioMixerSetti
     }
 }
 
-fn level_parameter(max: f32) -> ParameterDefinition {
-    ParameterDefinition {
+fn level_parameter(max: f32) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "Level".to_string(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max,
             default: 0.5,
         },
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     }
 }
 
@@ -282,7 +282,7 @@ fn a_mixer_file_round_trips_and_refuses_what_it_cannot_run() {
 
     let world = acacia_ecs::World::new();
     let mut scoped = table(1.0);
-    scoped.parameters[0].flags = ParameterFlags::empty();
+    scoped.parameters[0].flags = AudioEventParameterFlags::empty();
     let refused = AudioMixerSettings {
         bus_bindings: scoped,
         ..mixer(None, None)

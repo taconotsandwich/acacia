@@ -9,7 +9,7 @@ use acacia_audio_effects::{
 };
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -133,8 +133,8 @@ pub fn config() -> AudioMixerSettings {
 
 /// A snapshot that overrides the first parameter of the master bus's first
 /// effect.
-pub fn override_gain(value: f32) -> SnapshotData {
-    SnapshotData {
+pub fn override_gain(value: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: "override".into(),
         priority: 1,
         bus_volumes: Vec::new(),

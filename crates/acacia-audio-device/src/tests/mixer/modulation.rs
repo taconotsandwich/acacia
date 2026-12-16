@@ -8,7 +8,7 @@ use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::config::AudioVcaConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, event::snapshot::SnapshotData,
+    command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, event::snapshot::AudioSnapshot,
     state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
@@ -218,7 +218,7 @@ fn bus_modulation_combines_after_clock_gain_before_snapshot_and_vca() {
         Modulator::volume(constant(0.1)).with_combination(ModulationCombination::Add),
     );
     h.mixer
-        .register_snapshot(&SnapshotData {
+        .register_snapshot(&AudioSnapshot {
             name: "quiet".into(),
             priority: 1,
             bus_volumes: vec![("A".into(), -6.0206)],

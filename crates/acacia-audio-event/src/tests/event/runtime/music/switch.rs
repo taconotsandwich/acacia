@@ -12,8 +12,8 @@ use acacia_audio_event_model::{
     music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule,
     stinger::MusicSync, tempo::SegmentCues,
 };
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[path = "switch_control.rs"]
@@ -63,13 +63,13 @@ fn container(rules: Vec<MusicTransitionRule>) -> MusicSwitchContainer {
 fn switching(switch: MusicSwitchContainer) -> AudioEvent {
     let mut data = definition(Instrument::MusicSwitch(switch));
     data.name = "music".into();
-    data.parameters = vec![ParameterDefinition {
+    data.parameters = vec![AudioEventParameterInfo {
         name: "surface".into(),
         kind: ParameterKind::Labeled {
             labels: ["grass", "stone", "water", "nothing"].map(String::from).into(),
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }];
     data
 }

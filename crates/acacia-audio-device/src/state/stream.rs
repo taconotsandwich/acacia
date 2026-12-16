@@ -77,7 +77,7 @@ impl AudioPcmStreamBackend for PcmStreamBackend {
         self.producer.generation()
     }
 
-    fn cursor(&self) -> Option<acacia_audio_capture_api::StreamingVoiceCursor> {
+    fn cursor(&self) -> Option<acacia_audio_capture_api::AudioStreamCursor> {
         self.producer.cursor()
     }
 

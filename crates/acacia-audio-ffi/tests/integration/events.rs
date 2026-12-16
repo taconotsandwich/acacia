@@ -4,7 +4,8 @@ use acacia_audio_event_model::Timeline;
 use acacia_audio_ffi::ffi_types::FfiAudioPlacement;
 use acacia_audio_ffi::*;
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 use acacia_core::AssetId;
 use acacia_ecs::World;
@@ -60,22 +61,22 @@ fn configured_asset(configure: impl FnOnce(&mut AudioEvent)) -> u64 {
         stealing: StealingMode::None,
         instrument: Instrument::Programmer { name: "speech".into() },
         parameters: vec![
-            ParameterDefinition {
+            AudioEventParameterInfo {
                 name: "mood".into(),
                 kind: ParameterKind::Labeled {
                     labels: vec!["calm".into(), "激動".into()],
                     default: 0,
                 },
-                flags: ParameterFlags::empty(),
+                flags: AudioEventParameterFlags::empty(),
             },
-            ParameterDefinition {
+            AudioEventParameterInfo {
                 name: "intensity".into(),
                 kind: ParameterKind::Continuous {
                     min: 0.0,
                     max: 1.0,
                     default: 0.5,
                 },
-                flags: ParameterFlags::GLOBAL,
+                flags: AudioEventParameterFlags::GLOBAL,
             },
         ],
         automation: vec![],

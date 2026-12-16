@@ -4,8 +4,8 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_event_model::{stinger::Stinger, stinger::StingerTable};
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::{config::AudioBusConfig, config::AudioMixerSettings};
 
@@ -492,14 +492,14 @@ fn child_options_reach_each_segment() {
     h.clip("stone", 8 * SECOND);
     for name in ["grass", "stone"] {
         let mut data = segment(name);
-        data.parameters = vec![ParameterDefinition {
+        data.parameters = vec![AudioEventParameterInfo {
             name: "weight".into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,
                 max: 1.0,
                 default: 0.0,
             },
-            flags: ParameterFlags::empty(),
+            flags: AudioEventParameterFlags::empty(),
         }];
         define(&mut h, name, data);
     }

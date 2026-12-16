@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_audio::{AudioEvent, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{
+    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, BuiltinParameter, Instrument, ParameterKind,
+};
 use acacia_audio_event_model::dialogue::DIALOGUE_WILDCARD;
 
 use super::modulator_form::named;
@@ -28,13 +30,13 @@ pub(super) const SYNC_KINDS: [(&str, SyncKind); 4] = [
 ];
 
 /// The flags that say who shares a parameter. No flag means each instance holds its own.
-const SCOPES: [(&str, ParameterFlags); 3] = [
-    ("instance", ParameterFlags::empty()),
-    ("global", ParameterFlags::GLOBAL),
-    ("owner", ParameterFlags::OWNER),
+const SCOPES: [(&str, AudioEventParameterFlags); 3] = [
+    ("instance", AudioEventParameterFlags::empty()),
+    ("global", AudioEventParameterFlags::GLOBAL),
+    ("owner", AudioEventParameterFlags::OWNER),
 ];
 
-const SCOPE_FLAGS: ParameterFlags = ParameterFlags::GLOBAL.union(ParameterFlags::OWNER);
+const SCOPE_FLAGS: AudioEventParameterFlags = AudioEventParameterFlags::GLOBAL.union(AudioEventParameterFlags::OWNER);
 
 /// A site in a document that holds a name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,7 +131,7 @@ fn label_values(documents: &ProjectDocuments, parameter: &str) -> Vec<String> {
 fn declarations<'a>(
     documents: &'a ProjectDocuments,
     name: &'a str,
-) -> impl Iterator<Item = (&'a str, &'a ParameterDefinition)> {
+) -> impl Iterator<Item = (&'a str, &'a AudioEventParameterInfo)> {
     let events = documents
         .events
         .iter()
@@ -384,7 +386,7 @@ pub(super) fn check_scope(
     documents: &ProjectDocuments,
     target: &SyncTarget,
     scope: &str,
-) -> Result<ParameterFlags, String> {
+) -> Result<AudioEventParameterFlags, String> {
     let SyncTarget::Parameter(name) = target else {
         return Err("Only a switch or an RTPC has a scope.".to_string());
     };
@@ -392,7 +394,7 @@ pub(super) fn check_scope(
     readable(documents)?;
     built_in(name)?;
     let mut bound = documents.mixer.bus_bindings.parameters.iter();
-    if flags != ParameterFlags::GLOBAL && bound.any(|one| one.name == *name) {
+    if flags != AudioEventParameterFlags::GLOBAL && bound.any(|one| one.name == *name) {
         return Err(format!(
             "{MIXER_SETTINGS_PATH} binds buses to '{name}', and bus state is shared by every \
              instance, so it stays global."
@@ -415,7 +417,7 @@ pub(super) fn check_scope(
 }
 
 /// Give every declaration of `name` in `event` the scope `flags`.
-pub(super) fn set_scope(event: &mut AudioEvent, name: &str, flags: ParameterFlags) {
+pub(super) fn set_scope(event: &mut AudioEvent, name: &str, flags: AudioEventParameterFlags) {
     for definition in &mut event.parameters {
         if definition.name == name {
             definition.flags.remove(SCOPE_FLAGS);
@@ -424,7 +426,7 @@ pub(super) fn set_scope(event: &mut AudioEvent, name: &str, flags: ParameterFlag
     }
 }
 
-fn unscoped(definition: &ParameterDefinition) -> ParameterDefinition {
+fn unscoped(definition: &AudioEventParameterInfo) -> AudioEventParameterInfo {
     let mut definition = definition.clone();
     definition.flags.remove(SCOPE_FLAGS);
     definition

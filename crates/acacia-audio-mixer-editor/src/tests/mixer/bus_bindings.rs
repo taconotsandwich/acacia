@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlugin,
-    AudioState, Automation, AutomationTarget, ParameterDefinition, ParameterFlags, ParameterKind,
+    AudioEventParameterFlags, AudioEventParameterInfo, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit,
+    AudioMixer, AudioMixerSettings, AudioPlugin, AudioState, Automation, AutomationTarget, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
@@ -81,7 +81,7 @@ fn set(path: &str, value: &str) -> FieldEdit {
     FieldEdit::set(path, value)
 }
 
-fn level(max: f32) -> ParameterDefinition {
+fn level(max: f32) -> AudioEventParameterInfo {
     continuous_parameter("Level", "global", 0.0, max, 0.0).unwrap()
 }
 
@@ -94,8 +94,8 @@ fn on_voice(parameter: &str) -> Automation {
 
 #[test]
 fn only_a_global_parameter_can_be_bound() {
-    assert_eq!(parse_scope("").unwrap(), ParameterFlags::GLOBAL);
-    assert_eq!(parse_scope("global").unwrap(), ParameterFlags::GLOBAL);
+    assert_eq!(parse_scope("").unwrap(), AudioEventParameterFlags::GLOBAL);
+    assert_eq!(parse_scope("global").unwrap(), AudioEventParameterFlags::GLOBAL);
     for scope in ["instance", "owner"] {
         let refused = parse_scope(scope).unwrap_err();
         assert!(
@@ -493,7 +493,7 @@ fn the_table_reads_back_and_names_what_it_lost() {
 
 #[test]
 fn a_global_declared_differently_elsewhere_is_a_conflict() {
-    let place = |parameter: ParameterDefinition| ("assets/a.acaciadata".to_string(), parameter);
+    let place = |parameter: AudioEventParameterInfo| ("assets/a.acaciadata".to_string(), parameter);
     let conflicts = global_conflicts(&[level(1.0)], &[place(level(2.0))]);
     assert_eq!(conflicts.len(), 1);
     assert!(
@@ -503,8 +503,8 @@ fn a_global_declared_differently_elsewhere_is_a_conflict() {
     assert!(conflicts[0].contains("assets/a.acaciadata"), "{conflicts:?}");
 
     assert!(global_conflicts(&[level(1.0)], &[place(level(1.0))]).is_empty());
-    let instance = ParameterDefinition {
-        flags: ParameterFlags::empty(),
+    let instance = AudioEventParameterInfo {
+        flags: AudioEventParameterFlags::empty(),
         ..level(2.0)
     };
     assert!(global_conflicts(&[level(1.0)], &[place(instance)]).is_empty());

@@ -2,7 +2,7 @@
 //! lacks, what other documents say of its parameters, and the game's own table.
 
 use acacia_audio::{
-    AudioInspection, AudioLiveEdit, AutomationTarget, ParameterDefinition, ParameterFlags, ParameterKind,
+    AudioEventParameterFlags, AudioEventParameterInfo, AudioInspection, AudioLiveEdit, AutomationTarget, ParameterKind,
 };
 
 use super::bus_bindings::{knows_bus, shape_text, target_problem};
@@ -98,10 +98,13 @@ pub fn binding_problems(text: &str) -> Vec<String> {
 
 /// A global `parameter` another document declares differently from `declared`,
 /// which the game would refuse. Each of `others` is its place and its definition.
-pub fn global_conflicts(declared: &[ParameterDefinition], others: &[(String, ParameterDefinition)]) -> Vec<String> {
+pub fn global_conflicts(
+    declared: &[AudioEventParameterInfo],
+    others: &[(String, AudioEventParameterInfo)],
+) -> Vec<String> {
     others
         .iter()
-        .filter(|(_, other)| other.flags.contains(ParameterFlags::GLOBAL))
+        .filter(|(_, other)| other.flags.contains(AudioEventParameterFlags::GLOBAL))
         .filter(|(_, other)| declared.iter().any(|own| own.name == other.name && own != other))
         .map(|(place, other)| {
             format!(

@@ -125,7 +125,7 @@ impl<H: ControlHost> AudioBanks<H> {
 
 fn enqueue<'a, H: ControlHost>(
     registry: &Registry<H>,
-    pending: &mut DspVec<(acacia_core::AssetId, Option<super::AudioBankId>)>,
+    pending: &mut DspVec<(acacia_core::AssetId, Option<super::AudioBank>)>,
     references: impl IntoIterator<Item = &'a str>,
 ) -> Result<(), AudioError> {
     for reference in references {

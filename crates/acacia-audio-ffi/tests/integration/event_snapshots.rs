@@ -24,7 +24,7 @@ snapshot = "duck.acaciadata"
     let asset = alloc_asset_handle(UntypedHandle::from_typed(&handle));
     let snapshot = Handle::new(AssetId::new());
     snapshot.set_loading();
-    snapshot.set_loaded(SnapshotData {
+    snapshot.set_loaded(AudioSnapshot {
         name: "duck".into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), -12.0)],

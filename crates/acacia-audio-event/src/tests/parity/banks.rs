@@ -9,8 +9,8 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::{dialogue::DialogueEntry, dialogue::DialogueEvent};
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 const FRAMES: usize = 4_800;
@@ -56,14 +56,14 @@ fn voice_over(h: &mut Harness) {
     }
 }
 
-fn labeled(name: &str, labels: &[&str]) -> ParameterDefinition {
-    ParameterDefinition {
+fn labeled(name: &str, labels: &[&str]) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Labeled {
             labels: labels.iter().map(|label| (*label).into()).collect(),
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 

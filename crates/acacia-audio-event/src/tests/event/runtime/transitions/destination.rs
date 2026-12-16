@@ -8,8 +8,8 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TransitionCondition;
 use acacia_audio_event_model::TransitionDestination;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 fn start_pcm(h: &mut Harness, data: AudioEvent) -> AudioEventId {
@@ -97,14 +97,14 @@ fn automatic_region_transitions_resolve_the_same_offset() {
             offset_seconds: 0.125,
         },
     );
-    data.parameters.push(ParameterDefinition {
+    data.parameters.push(AudioEventParameterInfo {
         name: "mode".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 0.0,
         },
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     });
     data.timeline.transitions[0].automatic = true;
     data.timeline.transitions[0].conditions.push(TransitionCondition {

@@ -9,7 +9,7 @@ use acacia_audio_core::{SnapshotCover, error::AudioError};
 /// offsets keyed by bus path; effect parameters are absolute values keyed by
 /// bus path, effect slot and parameter index.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SnapshotData {
+pub struct AudioSnapshot {
     pub name: String,
     pub priority: u8,
     #[serde(default)]
@@ -22,13 +22,13 @@ pub struct SnapshotData {
     pub fade_out_seconds: f32,
 }
 
-impl Resource for SnapshotData {}
+impl Resource for AudioSnapshot {}
 
-impl Asset for SnapshotData {
+impl Asset for AudioSnapshot {
     const TYPE_NAME: &'static str = "acacia.audio.audiosnapshot";
 }
 
-impl SnapshotData {
+impl AudioSnapshot {
     /// Decode the binary value form and validate it.
     pub fn from_value(value: Value) -> Result<Self, AudioError> {
         let snapshot: Self =
@@ -120,8 +120,8 @@ pub struct BlendedMix {
 /// partial snapshot leaves the rest to those below it. Bus volumes blend from
 /// the 0 dB identity; an effect parameter carries how much of its base the
 /// snapshots cover, for the mixer to blend against that base.
-pub fn blend(active: &[ActiveSnapshot], snapshots: &[SnapshotData]) -> BlendedMix {
-    let mut ranked: Vec<(&ActiveSnapshot, &SnapshotData)> = active
+pub fn blend(active: &[ActiveSnapshot], snapshots: &[AudioSnapshot]) -> BlendedMix {
+    let mut ranked: Vec<(&ActiveSnapshot, &AudioSnapshot)> = active
         .iter()
         .filter(|active| active.weight > 0.0)
         .filter_map(|active| {
@@ -133,7 +133,7 @@ pub fn blend(active: &[ActiveSnapshot], snapshots: &[SnapshotData]) -> BlendedMi
         .collect();
     ranked.sort_by_key(|(active, snapshot)| (snapshot.priority, active.activated_at));
     // The highest first, each with the weight it lays.
-    let ordered: Vec<(f32, &SnapshotData)> = ranked
+    let ordered: Vec<(f32, &AudioSnapshot)> = ranked
         .iter()
         .rev()
         .map(|(active, snapshot)| (active.weight.min(1.0), *snapshot))
@@ -203,11 +203,11 @@ fn laid(layers: impl Iterator<Item = (f32, f32)>) -> SnapshotCover {
 pub struct AudioSnapshotLoader;
 
 impl AssetLoader for AudioSnapshotLoader {
-    type Asset = SnapshotData;
+    type Asset = AudioSnapshot;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<SnapshotData, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AudioSnapshot, AssetError> {
         let value = binary_value::decode(bytes)?;
-        SnapshotData::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
+        AudioSnapshot::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

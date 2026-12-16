@@ -8,8 +8,8 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[path = "nested/children.rs"]
@@ -170,14 +170,14 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let mut leaf = definition(Instrument::Single { clip: "tone".into() });
-    leaf.parameters.push(ParameterDefinition {
+    leaf.parameters.push(AudioEventParameterInfo {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 1.0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     });
     leaf.effects.push(AudioEffectConfig::Gain { gain_db: -6.0 }.into());
     asset(&mut h, "leaf", leaf);

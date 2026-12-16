@@ -5,7 +5,7 @@ use acacia_audio_event_model::schema::AudioStateEntry;
 use acacia_audio_event_model::schema::AudioStateGroup;
 use acacia_audio_event_model::schema::AudioStateTransition;
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::snapshot_blend::{largest_step, sampled_db};
@@ -16,8 +16,8 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 const QUICK_FRAMES: u64 = 24_000;
 const SLOW_FRAMES: u64 = 96_000;
 
-fn snapshot(name: &str, priority: u8, db: f32) -> SnapshotData {
-    SnapshotData {
+fn snapshot(name: &str, priority: u8, db: f32) -> AudioSnapshot {
+    AudioSnapshot {
         name: name.into(),
         priority,
         bus_volumes: vec![("Master".into(), db)],
@@ -49,7 +49,7 @@ fn group() -> AudioStateGroup {
     }
 }
 
-fn loaded(data: SnapshotData) -> Handle<SnapshotData> {
+fn loaded(data: AudioSnapshot) -> Handle<AudioSnapshot> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);

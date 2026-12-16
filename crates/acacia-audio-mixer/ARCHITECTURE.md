@@ -39,7 +39,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `mixer::voice_table`, `mixer::reclaim`, `mixer::runtime_update`, `mixer::control`, `mixer::profile` | `VoiceTable`, `ScheduledTable`; `Reclaim`, `ReclaimSender`, `ReclaimReceiver`; `RuntimeUpdate`, `RuntimeMailbox`; `RenderResources`; `BusCpuCost` |
 | `mixer::capture` | `CaptureTap`, `AudioCaptureOptions`, `AudioCaptureStatus`: a bus captured to WAV by a writer thread (`wav`) |
 | `command`, `state` | `AudioCommand`, `VoiceStart`, `VoiceGroup`, `DuckingRamp`, `VoiceTransition`; `AudioCommandSender`, `RuntimeAudioCommand`, `CommandSink`, `AudioPlayOptions`, `AudioPlacement`, `PreparedLayout` |
-| `event` | Mix data events use: `ParameterDefinition`, `SnapshotData`, `blend`, `Automation`, `ConcurrencySettings`, `ConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `TransitionPhase` |
+| `event` | Mix data events use: `AudioEventParameterInfo`, `AudioSnapshot`, `blend`, `Automation`, `ConcurrencySettings`, `ConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `TransitionPhase` |
 | `effects::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |
 | `config`, `schema`, `hdr_inspection` | `AudioMixerSettings`, `AudioBusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |

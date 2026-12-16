@@ -126,7 +126,7 @@ pub(crate) struct AuditionEngine {
     app: App,
     manual: bool,
     rendered_at: Instant,
-    bank: acacia_audio::AudioBankId,
+    bank: acacia_audio::AudioBank,
     clips: HashMap<String, Arc<AudioClip>>,
     voice: Option<VoiceId>,
     replacing: bool,

@@ -1,5 +1,5 @@
 use super::bus_meters::{AudioBusMeter, validate_meters};
-use super::{Automation, ParameterDefinition, ParameterFlags};
+use super::{AudioEventParameterFlags, AudioEventParameterInfo, Automation};
 use acacia_audio_core::{AudioError, validation::nested_field};
 use serde::{Deserialize, Serialize};
 /// Project table binding global parameters to bus state.
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioBusBindings {
-    pub parameters: Vec<ParameterDefinition>,
+    pub parameters: Vec<AudioEventParameterInfo>,
     pub bindings: Vec<Automation>,
     pub meters: Vec<AudioBusMeter>,
 }
@@ -21,7 +21,7 @@ impl AudioBusBindings {
     pub fn validate(&self) -> Result<(), AudioError> {
         for (index, parameter) in self.parameters.iter().enumerate() {
             nested_field(&format!("parameters[{index}]"), parameter.validate())?;
-            if !parameter.flags.contains(ParameterFlags::GLOBAL) {
+            if !parameter.flags.contains(AudioEventParameterFlags::GLOBAL) {
                 return Err(AudioError::InvalidEvent(format!(
                     "parameters[{index}].flags: bus state is shared by every instance, so a bus \
                      binding must read a global parameter"

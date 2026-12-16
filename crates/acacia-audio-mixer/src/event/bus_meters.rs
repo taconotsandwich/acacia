@@ -1,4 +1,4 @@
-use super::{ParameterDefinition, ParameterKind};
+use super::{AudioEventParameterInfo, ParameterKind};
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{AudioError, validation::nested_field};
 use serde::{Deserialize, Serialize};
@@ -31,7 +31,7 @@ pub struct AudioBusMeterInspection {
     pub error: Option<String>,
 }
 
-pub fn validate_meters(meters: &[AudioBusMeter], parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
+pub fn validate_meters(meters: &[AudioBusMeter], parameters: &[AudioEventParameterInfo]) -> Result<(), AudioError> {
     for (index, meter) in meters.iter().enumerate() {
         let rejected =
             |field: &str, reason: String| Err(AudioError::InvalidEvent(format!("meters[{index}].{field}: {reason}")));

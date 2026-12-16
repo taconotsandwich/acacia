@@ -4,7 +4,7 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 #[cfg(feature = "convolution")]
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer_control::control::EffectLoadState;
 
@@ -329,7 +329,7 @@ fn bus_preset_uses_snapshot_values_at_installation_and_restores_its_own_base() {
     preset.effects[0] = AudioEffectConfig::Gain { gain_db: 0.0 }.into();
     h.mixer.apply_preset(h.dry, &preset).unwrap();
     h.mixer
-        .register_snapshot(&SnapshotData {
+        .register_snapshot(&AudioSnapshot {
             name: "quiet".into(),
             priority: 1,
             bus_volumes: Vec::new(),

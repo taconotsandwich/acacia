@@ -1,5 +1,5 @@
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 use acacia_app::App;
 use acacia_binary::{binary_value, to_value};
@@ -33,7 +33,7 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         fade_in: acacia_audio_clock::Fade::default(),
         fade_out: acacia_audio_clock::Fade::default(),
     };
-    let snapshot = SnapshotData {
+    let snapshot = AudioSnapshot {
         name: "Pause".to_string(),
         priority: 10,
         bus_volumes: vec![("Music".to_string(), -12.0)],
@@ -50,7 +50,7 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
 
     let server = app.world.resource::<AssetServer>();
     let event_handle = server.load_from_bytes::<AudioEvent>(AssetId::new(), &event_bytes);
-    let snapshot_handle = server.load_from_bytes::<SnapshotData>(AssetId::new(), &snapshot_bytes);
+    let snapshot_handle = server.load_from_bytes::<AudioSnapshot>(AssetId::new(), &snapshot_bytes);
 
     assert_eq!(event_handle.state(), AssetState::Loaded);
     assert_eq!(snapshot_handle.state(), AssetState::Loaded);

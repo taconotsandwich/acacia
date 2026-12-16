@@ -5,8 +5,8 @@ use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -14,7 +14,7 @@ use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
 fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEvent {
     let mut data = definition(instrument);
-    data.parameters.push(ParameterDefinition {
+    data.parameters.push(AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: -1.0,
@@ -22,9 +22,9 @@ fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEvent {
             default: 0.0,
         },
         flags: if global {
-            ParameterFlags::GLOBAL
+            AudioEventParameterFlags::GLOBAL
         } else {
-            ParameterFlags::empty()
+            AudioEventParameterFlags::empty()
         },
     });
     data.automation.push(

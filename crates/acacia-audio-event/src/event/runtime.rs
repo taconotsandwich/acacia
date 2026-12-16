@@ -12,7 +12,7 @@ use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_event_model::selection::{Random, Selections};
 use acacia_audio_event_model::{AudioEvent, Instrument};
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use std::sync::Arc;
 
@@ -102,7 +102,7 @@ impl AudioEvents {
         for parameter in &definition.parameters {
             if parameter
                 .flags
-                .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+                .intersects(AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER)
                 && let Some(global) = self.globals.get(&parameter.name)
                 && global.definition != *parameter
             {

@@ -1,7 +1,7 @@
 //! The Game Sync manager's project view: what is listed, searched and resolved, what
 //! is wrong across documents, and which renames and scopes it refuses.
 
-use acacia_audio::{EventCommand, ParameterFlags};
+use acacia_audio::{AudioEventParameterFlags, EventCommand};
 use acacia_audio_event_model::dialogue::DIALOGUE_WILDCARD;
 
 use super::catalog::{SyncKind, check_rename, check_scope, index, project_problems, resolve, set_scope};
@@ -16,7 +16,7 @@ use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
 
 fn listed_project() -> ProjectDocuments {
     let mut scored = event_with(vec![
-        continuous("speed", 1.0, ParameterFlags::GLOBAL),
+        continuous("speed", 1.0, AudioEventParameterFlags::GLOBAL),
         labeled("surface", &["grass", "wood"]),
     ]);
     scored.instrument = switch("surface", &["grass", "wood"]);
@@ -30,7 +30,7 @@ fn listed_project() -> ProjectDocuments {
         ("assets/scored.acaciadata", scored),
         (
             "assets/runner.acaciadata",
-            event_with(vec![continuous("speed", 1.0, ParameterFlags::GLOBAL)]),
+            event_with(vec![continuous("speed", 1.0, AudioEventParameterFlags::GLOBAL)]),
         ),
         ("assets/undeclared.acaciadata", undeclared),
     ]);
@@ -276,17 +276,21 @@ fn a_rename_that_would_merge_or_miss_is_refused() {
 #[test]
 fn scope_is_set_on_every_declaration_and_keeps_other_flags() {
     let mut event = event_with(vec![
-        continuous("speed", 1.0, ParameterFlags::GLOBAL | ParameterFlags::READ_ONLY),
-        continuous("other", 1.0, ParameterFlags::GLOBAL),
+        continuous(
+            "speed",
+            1.0,
+            AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::READ_ONLY,
+        ),
+        continuous("other", 1.0, AudioEventParameterFlags::GLOBAL),
     ]);
-    set_scope(&mut event, "speed", ParameterFlags::OWNER);
+    set_scope(&mut event, "speed", AudioEventParameterFlags::OWNER);
     assert_eq!(
         event.parameters[0].flags,
-        ParameterFlags::OWNER | ParameterFlags::READ_ONLY
+        AudioEventParameterFlags::OWNER | AudioEventParameterFlags::READ_ONLY
     );
-    assert_eq!(event.parameters[1].flags, ParameterFlags::GLOBAL);
-    set_scope(&mut event, "speed", ParameterFlags::empty());
-    assert_eq!(event.parameters[0].flags, ParameterFlags::READ_ONLY);
+    assert_eq!(event.parameters[1].flags, AudioEventParameterFlags::GLOBAL);
+    set_scope(&mut event, "speed", AudioEventParameterFlags::empty());
+    assert_eq!(event.parameters[0].flags, AudioEventParameterFlags::READ_ONLY);
     event.validate().unwrap();
 }
 
@@ -296,25 +300,25 @@ fn a_scope_the_engine_would_refuse_is_refused() {
         (
             "a.acaciadata",
             event_with(vec![
-                continuous("same", 1.0, ParameterFlags::empty()),
-                continuous("apart", 1.0, ParameterFlags::empty()),
+                continuous("same", 1.0, AudioEventParameterFlags::empty()),
+                continuous("apart", 1.0, AudioEventParameterFlags::empty()),
             ]),
         ),
         (
             "b.acaciadata",
             event_with(vec![
-                continuous("same", 1.0, ParameterFlags::GLOBAL),
-                continuous("apart", 2.0, ParameterFlags::empty()),
+                continuous("same", 1.0, AudioEventParameterFlags::GLOBAL),
+                continuous("apart", 2.0, AudioEventParameterFlags::empty()),
             ]),
         ),
     ]);
     assert_eq!(
         check_scope(&documents, &parameter("same"), "owner"),
-        Ok(ParameterFlags::OWNER)
+        Ok(AudioEventParameterFlags::OWNER)
     );
     assert_eq!(
         check_scope(&documents, &parameter("same"), "global"),
-        Ok(ParameterFlags::GLOBAL)
+        Ok(AudioEventParameterFlags::GLOBAL)
     );
     for scope in ["global", "owner"] {
         let refused = check_scope(&documents, &parameter("apart"), scope).unwrap_err();
@@ -325,7 +329,7 @@ fn a_scope_the_engine_would_refuse_is_refused() {
     }
     assert_eq!(
         check_scope(&documents, &parameter("apart"), "instance"),
-        Ok(ParameterFlags::empty())
+        Ok(AudioEventParameterFlags::empty())
     );
 
     for (target, scope, reason) in [
@@ -351,17 +355,17 @@ fn what_is_wrong_across_the_project_is_reported() {
         (
             "a.acaciadata",
             event_with(vec![
-                continuous("shared", 1.0, ParameterFlags::GLOBAL),
-                continuous("mixed", 1.0, ParameterFlags::empty()),
-                continuous("apart", 1.0, ParameterFlags::empty()),
+                continuous("shared", 1.0, AudioEventParameterFlags::GLOBAL),
+                continuous("mixed", 1.0, AudioEventParameterFlags::empty()),
+                continuous("apart", 1.0, AudioEventParameterFlags::empty()),
             ]),
         ),
         (
             "b.acaciadata",
             event_with(vec![
-                continuous("shared", 2.0, ParameterFlags::GLOBAL),
-                continuous("mixed", 1.0, ParameterFlags::GLOBAL),
-                continuous("apart", 2.0, ParameterFlags::empty()),
+                continuous("shared", 2.0, AudioEventParameterFlags::GLOBAL),
+                continuous("mixed", 1.0, AudioEventParameterFlags::GLOBAL),
+                continuous("apart", 2.0, AudioEventParameterFlags::empty()),
             ]),
         ),
     ]);
@@ -394,9 +398,9 @@ fn what_is_wrong_across_the_project_is_reported() {
 fn what_the_mixer_binds_is_a_global_parameter_of_the_project() {
     let mut documents = project(vec![(
         "assets/runner.acaciadata",
-        event_with(vec![continuous("speed", 1.0, ParameterFlags::GLOBAL)]),
+        event_with(vec![continuous("speed", 1.0, AudioEventParameterFlags::GLOBAL)]),
     )]);
-    let bound = continuous("speed", 1.0, ParameterFlags::GLOBAL);
+    let bound = continuous("speed", 1.0, AudioEventParameterFlags::GLOBAL);
     documents.mixer.bus_bindings.parameters.push(bound);
     let entries = index(&documents);
     let speed = entries.iter().find(|entry| entry.name == "speed").unwrap();
@@ -415,7 +419,7 @@ fn what_the_mixer_binds_is_a_global_parameter_of_the_project() {
     assert!(check_scope(&documents, &parameter("speed"), "global").is_ok());
 
     // The engine shares the row only when both say the same.
-    documents.mixer.bus_bindings.parameters[0] = continuous("speed", 2.0, ParameterFlags::GLOBAL);
+    documents.mixer.bus_bindings.parameters[0] = continuous("speed", 2.0, AudioEventParameterFlags::GLOBAL);
     let problems = project_problems(&documents);
     assert!(
         problems

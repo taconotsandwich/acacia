@@ -2,11 +2,11 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 fn global(h: &mut Harness) {
     let mut data = definition(Instrument::Programmer { name: "globals".into() });
-    data.parameters.push(parameter(ParameterFlags::GLOBAL));
+    data.parameters.push(parameter(AudioEventParameterFlags::GLOBAL));
     h.events.create(Arc::new(data)).unwrap();
 }
 

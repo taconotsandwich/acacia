@@ -60,7 +60,7 @@ impl StreamingVoiceSource {
             channels: self.ring.channels,
             capacity_frames: self.buffer.capacity_frames,
             decoded_capacity_frames: self.decoded.len() / usize::from(self.ring.channels),
-            claimed_cursor: Some(StreamingVoiceCursor {
+            claimed_cursor: Some(AudioStreamCursor {
                 generation: self.generation,
                 consumed_frames: self.ring.consumed_frames.load(Ordering::Acquire),
             }),
@@ -226,16 +226,16 @@ impl StreamingVoiceSource {
         result
     }
 
-    pub fn processing_cursor(&self) -> StreamingVoiceCursor {
+    pub fn processing_cursor(&self) -> AudioStreamCursor {
         if let Some(trace) = self.trace.as_ref().filter(|trace| trace.replaying()) {
             return match trace.next() {
-                Some(Event::Cursor { generation, consumed }) => StreamingVoiceCursor {
+                Some(Event::Cursor { generation, consumed }) => AudioStreamCursor {
                     generation: *generation,
                     consumed_frames: *consumed,
                 },
                 _ => {
                     trace.fail();
-                    StreamingVoiceCursor {
+                    AudioStreamCursor {
                         generation: self.generation,
                         consumed_frames: 0,
                     }

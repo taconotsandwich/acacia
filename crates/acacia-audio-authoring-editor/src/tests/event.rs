@@ -19,9 +19,9 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioError, AudioEvent,
-    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioState, BeatClock,
-    Quantization, SnapshotData,
+    AudioBank, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioCommand, AudioError, AudioEvent,
+    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioPlugin, AudioSnapshot, AudioState,
+    BeatClock, Quantization,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::{AssetLoaderPlugin, Handle};
@@ -124,7 +124,7 @@ impl Runtime {
                     .cloned()
                     .ok_or_else(|| AudioError::InvalidEvent(path.into()))
             },
-            |path| Err::<Handle<SnapshotData>, _>(AudioError::InvalidEvent(path.into())),
+            |path| Err::<Handle<AudioSnapshot>, _>(AudioError::InvalidEvent(path.into())),
         );
     }
 
@@ -174,7 +174,7 @@ fn wav(frames: u32) -> Vec<u8> {
 /// The real engine and its plugin, on no device, at the pace the test pumps.
 pub(super) struct Stage {
     pub(super) app: App,
-    bank: AudioBankId,
+    bank: AudioBank,
     files: tempfile::TempDir,
 }
 

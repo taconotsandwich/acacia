@@ -106,7 +106,7 @@ fn invalid(reason: &'static str) -> AudioError {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StreamingVoiceCursor {
+pub struct AudioStreamCursor {
     pub generation: u64,
     pub consumed_frames: u64,
 }
@@ -298,7 +298,7 @@ pub struct RecordedStream {
     pub channels: u16,
     pub capacity_frames: usize,
     pub decoded_capacity_frames: usize,
-    pub claimed_cursor: Option<StreamingVoiceCursor>,
+    pub claimed_cursor: Option<AudioStreamCursor>,
 }
 
 impl RecordedStream {

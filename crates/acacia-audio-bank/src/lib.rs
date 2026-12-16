@@ -69,11 +69,11 @@ pub const MAX_AUDIO_BANK_ASSETS: usize = 4096;
 static NEXT_BANK_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
-pub struct AudioBankId(pub u64);
+pub struct AudioBank(pub u64);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioBankInfo {
-    pub id: AudioBankId,
+    pub id: AudioBank,
     pub name: String,
     pub pinned: bool,
     pub asset_count: usize,
@@ -92,7 +92,7 @@ struct Bank {
 }
 #[derive(Default)]
 struct Registry<H: ControlHost> {
-    banks: Table<AudioBankId, Bank>,
+    banks: Table<AudioBank, Bank>,
     assets: Table<[u8; 16], entries::ResidentAsset<H>>,
     memory: acacia_audio_core::AudioMemory,
     usage: u64,
@@ -110,7 +110,7 @@ impl<H: ControlHost> AudioBanks<H> {
         self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    pub fn create(&self, name: &str) -> Result<AudioBankId, AudioError> {
+    pub fn create(&self, name: &str) -> Result<AudioBank, AudioError> {
         validate_name(name)?;
         let mut registry = self.lock();
         if registry.banks.len() >= MAX_AUDIO_BANKS {
@@ -121,7 +121,7 @@ impl<H: ControlHost> AudioBanks<H> {
         }
         let id = NEXT_BANK_ID
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
-            .map(AudioBankId)
+            .map(AudioBank)
             .map_err(|_| invalid("bank identities exhausted"))?;
         let memory = registry.memory.clone();
         let name_storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, name.len() as u64)?;
@@ -142,7 +142,7 @@ impl<H: ControlHost> AudioBanks<H> {
         Ok(id)
     }
 
-    pub fn info(&self, id: AudioBankId) -> Result<AudioBankInfo, AudioError> {
+    pub fn info(&self, id: AudioBank) -> Result<AudioBankInfo, AudioError> {
         let registry = self.lock();
         let bank = registry.bank(id)?;
         Ok(bank.info(id))
@@ -154,7 +154,7 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Pinned banks are protected from trim; explicit unload still succeeds,
     /// waiting for existing residency leases when necessary.
-    pub fn set_pinned(&self, id: AudioBankId, pinned: bool) -> Result<(), AudioError> {
+    pub fn set_pinned(&self, id: AudioBank, pinned: bool) -> Result<(), AudioError> {
         self.lock()
             .banks
             .get_mut(&id)
@@ -165,7 +165,7 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Request unload. Existing leases retain the bank and its lookup entries
     /// until their last owner releases them. New leases and inserts are refused.
-    pub fn unload(&self, id: AudioBankId) -> Result<(), AudioError> {
+    pub fn unload(&self, id: AudioBank) -> Result<(), AudioError> {
         let mut registry = self.lock();
         let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.residency_leases != 0 {
@@ -213,7 +213,7 @@ pub trait AudioBanksInternal<H: ControlHost>: Sized {
 
     fn admit<'a>(&self, clips: impl IntoIterator<Item = &'a AudioClip>) -> Result<(), AudioError>;
 
-    fn entry(&self, id: AudioBankId, name: &str) -> Result<AudioBankAsset<H>, AudioError>;
+    fn entry(&self, id: AudioBank, name: &str) -> Result<AudioBankAsset<H>, AudioError>;
 
     /// Select `language` if every resident document's asset in it is resident,
     /// and retain the banks holding them. On failure the selection stands. The
@@ -246,7 +246,7 @@ impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
         self.lock().memory.admit(clips)
     }
 
-    fn entry(&self, id: AudioBankId, name: &str) -> Result<AudioBankAsset<H>, AudioError> {
+    fn entry(&self, id: AudioBank, name: &str) -> Result<AudioBankAsset<H>, AudioError> {
         self.lookup(id, name)
     }
 
@@ -277,13 +277,13 @@ impl<H: ControlHost> AudioBanksInternal<H> for AudioBanks<H> {
 }
 
 impl<H: ControlHost> Registry<H> {
-    fn bank(&self, id: AudioBankId) -> Result<&Bank, AudioError> {
+    fn bank(&self, id: AudioBank) -> Result<&Bank, AudioError> {
         self.banks.get(&id).ok_or_else(|| invalid("unknown bank"))
     }
 
     fn touch(&mut self) -> u64 {
         if self.usage == u64::MAX {
-            let mut order = [(0, AudioBankId(0)); MAX_AUDIO_BANKS];
+            let mut order = [(0, AudioBank(0)); MAX_AUDIO_BANKS];
             let order = &mut order[..self.banks.len()];
             for (target, (&id, bank)) in order.iter_mut().zip(self.banks.iter()) {
                 *target = (bank.last_used, id);
@@ -300,7 +300,7 @@ impl<H: ControlHost> Registry<H> {
 }
 
 impl Bank {
-    fn info(&self, id: AudioBankId) -> AudioBankInfo {
+    fn info(&self, id: AudioBank) -> AudioBankInfo {
         AudioBankInfo {
             id,
             name: self.name.clone(),

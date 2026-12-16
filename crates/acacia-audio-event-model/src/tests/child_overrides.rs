@@ -10,10 +10,11 @@ use crate::{
 };
 use acacia_audio_clock::Fade;
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 
-fn definition(instrument: Instrument, parameters: Vec<ParameterDefinition>) -> AudioEvent {
+fn definition(instrument: Instrument, parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
@@ -36,8 +37,8 @@ fn definition(instrument: Instrument, parameters: Vec<ParameterDefinition>) -> A
     }
 }
 
-fn weight(flags: ParameterFlags) -> ParameterDefinition {
-    ParameterDefinition {
+fn weight(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "weight".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
@@ -49,7 +50,7 @@ fn weight(flags: ParameterFlags) -> ParameterDefinition {
 }
 
 /// An event of its own, with `parameters` for an override to set.
-fn segment(parameters: Vec<ParameterDefinition>) -> AudioEvent {
+fn segment(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     definition(
         Instrument::Single {
             clip: "clip.wav".into(),
@@ -190,7 +191,7 @@ fn starters() -> [(Instrument, &'static str, &'static [&'static str]); 5] {
 
 #[test]
 fn every_event_an_instrument_starts_must_take_what_it_sets() {
-    let taking = || segment(vec![weight(ParameterFlags::empty())]);
+    let taking = || segment(vec![weight(AudioEventParameterFlags::empty())]);
     for (instrument, field, started) in starters() {
         let event = definition(instrument, Vec::new());
         event.validate_child_overrides(|_| Some(taking())).unwrap();
@@ -219,9 +220,9 @@ fn every_event_an_instrument_starts_must_take_what_it_sets() {
 #[test]
 fn an_override_answers_to_every_refusal_of_the_runtime() {
     for (flags, reason) in [
-        (ParameterFlags::GLOBAL, "must be local"),
-        (ParameterFlags::OWNER, "must be local"),
-        (ParameterFlags::READ_ONLY, "read-only"),
+        (AudioEventParameterFlags::GLOBAL, "must be local"),
+        (AudioEventParameterFlags::OWNER, "must be local"),
+        (AudioEventParameterFlags::READ_ONLY, "read-only"),
     ] {
         for (instrument, _, _) in starters() {
             let refusal = definition(instrument, Vec::new())
@@ -240,7 +241,7 @@ fn a_stinger_starts_with_no_overrides_and_is_not_held_to_them() {
                 Some(if reference == "stinger.event" {
                     segment(Vec::new())
                 } else {
-                    segment(vec![weight(ParameterFlags::empty())])
+                    segment(vec![weight(AudioEventParameterFlags::empty())])
                 })
             })
             .unwrap();
@@ -261,7 +262,7 @@ fn each_event_is_looked_up_once_and_only_when_something_is_set() {
     let looked_up = RefCell::new(Vec::new());
     let load = |reference: &str| {
         looked_up.borrow_mut().push(reference.to_owned());
-        Some(segment(vec![weight(ParameterFlags::empty())]))
+        Some(segment(vec![weight(AudioEventParameterFlags::empty())]))
     };
     definition(playlist(), Vec::new())
         .validate_child_overrides(load)

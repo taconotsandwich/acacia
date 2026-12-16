@@ -6,7 +6,7 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 use super::*;
 use crate::live_update::AudioLiveEdit;
@@ -23,7 +23,7 @@ fn two_owners(h: &mut Harness) -> (AudioOwnerId, AudioOwnerId) {
 #[test]
 fn two_owners_of_one_event_render_different_pcm() {
     let mut h = Harness::new();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     let (quiet, loud) = two_owners(&mut h);
     let quiet_id = h.start(&definition, quiet);
     let loud_id = h.start(&definition, loud);
@@ -50,7 +50,7 @@ fn two_owners_of_one_event_render_different_pcm() {
 #[test]
 fn a_released_owner_falls_back_to_the_global_value() {
     let mut h = Harness::new();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     let owner = h.events.register_audio_owner().unwrap();
     let id = h.start(&definition, owner);
     h.events.set_global_parameter("gain", 0.5).unwrap();
@@ -71,7 +71,7 @@ fn a_released_owner_falls_back_to_the_global_value() {
 #[test]
 fn clearing_an_owner_value_follows_the_global_again() {
     let mut h = Harness::new();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     let owner = h.events.register_audio_owner().unwrap();
     let id = h.start(&definition, owner);
     h.events.set_owner_parameter(owner, "gain", 0.25).unwrap();
@@ -103,7 +103,7 @@ fn budget_exhaustion_errors_until_an_owner_is_released() {
 #[test]
 fn stale_ids_never_resolve_again() {
     let mut h = Harness::new();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     let stale = h.events.register_audio_owner().unwrap();
     assert_ne!(stale.0, 0);
     h.events.release_audio_owner(stale).unwrap();
@@ -120,7 +120,7 @@ fn stale_ids_never_resolve_again() {
 #[test]
 fn only_an_unowned_instance_writes_the_shared_fallback() {
     let mut h = Harness::new();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     let owner = h.events.register_audio_owner().unwrap();
     let owned = h.events.create(Arc::clone(&definition)).unwrap();
     h.events.set_audio_owner(owned, owner).unwrap();
@@ -141,15 +141,15 @@ fn only_an_unowned_instance_writes_the_shared_fallback() {
 #[test]
 fn owner_and_global_scopes_of_one_name_conflict() {
     let mut h = Harness::new();
-    h.events.create(gain_event(ParameterFlags::OWNER)).unwrap();
-    assert!(h.events.create(gain_event(ParameterFlags::GLOBAL)).is_err());
+    h.events.create(gain_event(AudioEventParameterFlags::OWNER)).unwrap();
+    assert!(h.events.create(gain_event(AudioEventParameterFlags::GLOBAL)).is_err());
 }
 
 #[test]
 fn owner_ramps_follow_the_clock_and_not_the_block_size() {
     let finish = |blocks: &[usize]| {
         let mut h = Harness::new();
-        let definition = gain_event(ParameterFlags::OWNER | ParameterFlags::VELOCITY);
+        let definition = gain_event(AudioEventParameterFlags::OWNER | AudioEventParameterFlags::VELOCITY);
         let owner = h.events.register_audio_owner().unwrap();
         h.start(&definition, owner);
         h.events.set_owner_parameter_velocity(owner, "gain", 2.0).unwrap();
@@ -171,7 +171,7 @@ fn owner_ramps_follow_the_clock_and_not_the_block_size() {
 fn replay_matches_the_owner_scoped_render() {
     let mut h = Harness::new();
     let capture = h.audio.capture_commands(Default::default()).unwrap();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     let (quiet, loud) = two_owners(&mut h);
     h.start(&definition, quiet);
     h.start(&definition, loud);
@@ -201,7 +201,7 @@ fn replay_matches_the_owner_scoped_render() {
 #[test]
 fn inspection_lists_owner_values_and_live_edits_reach_them() {
     let mut h = Harness::new();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     let id = h.events.create(definition).unwrap();
     assert!(
         AudioInspection::capture(&h.audio, &h.mixer, Some(&h.events), None)
@@ -249,7 +249,7 @@ fn inspection_lists_owner_values_and_live_edits_reach_them() {
 fn nested_inheritance_leaves_a_child_owner_parameter_alone() {
     let mut h = Harness::new();
     let owner = h.events.register_audio_owner().unwrap();
-    let mut child = (*gain_event(ParameterFlags::OWNER)).clone();
+    let mut child = (*gain_event(AudioEventParameterFlags::OWNER)).clone();
     child.name = "leaf".into();
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
@@ -262,7 +262,7 @@ fn nested_inheritance_leaves_a_child_owner_parameter_alone() {
         event: "leaf".into(),
         parameters: Default::default(),
     });
-    parent.parameters = vec![continuous("gain", ParameterFlags::empty(), 0.25)];
+    parent.parameters = vec![continuous("gain", AudioEventParameterFlags::empty(), 0.25)];
     let root = h.start(&Arc::new(parent), owner);
     h.tick();
     // The child takes the parent's owner, and loading it declares the owner row.
@@ -291,7 +291,7 @@ fn a_frame_applies_the_owner_value_its_own_sync_tick_advanced() {
     let mut definition = event(Instrument::Programmer { name: "tone".into() });
     definition.parameters = vec![continuous(
         "gain",
-        ParameterFlags::OWNER | ParameterFlags::VELOCITY,
+        AudioEventParameterFlags::OWNER | AudioEventParameterFlags::VELOCITY,
         1.0,
     )];
     definition.automation =

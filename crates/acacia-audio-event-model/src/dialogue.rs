@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::ChildOptions;
 use super::selection::Random;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::labeled_parameter;
 
 /// A path component matching every label of its argument.
@@ -90,7 +90,7 @@ impl DialogueEvent {
         acacia_audio_core::validation::nested_field("child", self.child.validate())
     }
 
-    pub(super) fn validate_parameters(&self, parameters: &[ParameterDefinition]) -> Result<(), AudioError> {
+    pub(super) fn validate_parameters(&self, parameters: &[AudioEventParameterInfo]) -> Result<(), AudioError> {
         for (position, argument) in self.arguments.iter().enumerate() {
             let labels = labeled_parameter(parameters, argument)?;
             for (index, entry) in self.entries.iter().enumerate() {

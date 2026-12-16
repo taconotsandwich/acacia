@@ -9,7 +9,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::parameter_value::invalid;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 /// Refuse to nest an event under itself.
 pub(super) fn refuse_cycle(source: &EventInstance, definition: &Arc<AudioEvent>) -> Result<(), AudioError> {
@@ -66,7 +66,7 @@ impl AudioEvents {
                 let parameter = &definition.parameters[index];
                 Ok(parameter
                     .flags
-                    .intersects(ParameterFlags::GLOBAL | ParameterFlags::OWNER)
+                    .intersects(AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER)
                     && !self.globals.contains_key(&parameter.name))
             },
         )?;

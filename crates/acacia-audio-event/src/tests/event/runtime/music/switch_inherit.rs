@@ -5,19 +5,19 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
-fn continuous(name: &str, default: f32) -> ParameterDefinition {
-    ParameterDefinition {
+fn continuous(name: &str, default: f32) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
@@ -81,13 +81,13 @@ fn a_segment_that_cannot_take_the_parameters_keeps_the_playing_one_and_reports()
     let mut h = harness();
     let data = inheriting(&mut h);
     let mut refused = segment("stone");
-    refused.parameters.push(ParameterDefinition {
+    refused.parameters.push(AudioEventParameterInfo {
         name: "weight".into(),
         kind: ParameterKind::Labeled {
             labels: vec!["light".into()],
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     });
     define(&mut h, "stone", refused);
     let root = begin(&mut h, data);

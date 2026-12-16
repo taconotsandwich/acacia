@@ -17,7 +17,7 @@ fn releasing_a_snapshot_event_reports_when_its_fade_out_ends() {
     let (sender, _receiver) = crossbeam_channel::bounded(4);
     let fixture = MixerFixture::new(sender, &config);
     let mut mixer: AudioMixer<MixerHost> = AudioMixer::new(fixture.parts(), &config).unwrap();
-    let duck = std::sync::Arc::new(SnapshotData {
+    let duck = std::sync::Arc::new(AudioSnapshot {
         name: "duck".into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), 0.5)],

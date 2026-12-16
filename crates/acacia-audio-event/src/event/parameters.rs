@@ -3,7 +3,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::{invalid, label_index};
 use acacia_audio_mixer::{
-    event::parameter::BuiltinParameter, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::BuiltinParameter, event::parameter::ParameterKind,
 };
 
 pub(super) mod bus_bindings;
@@ -31,10 +31,10 @@ impl AudioEvents {
         let (index, definition) = instance
             .parameter_definition(name)
             .ok_or_else(|| invalid("unknown or read-only parameter"))?;
-        if definition.flags.contains(ParameterFlags::GLOBAL) {
+        if definition.flags.contains(AudioEventParameterFlags::GLOBAL) {
             return self.set_global_parameter(name, value);
         }
-        if definition.flags.contains(ParameterFlags::OWNER) {
+        if definition.flags.contains(AudioEventParameterFlags::OWNER) {
             let owner = instance.concurrency_owner;
             return self.set_instance_owner_parameter(owner, name, value);
         }
@@ -49,10 +49,10 @@ impl AudioEvents {
 
     pub(super) fn parameter_for(&self, instance: &super::EventInstance, name: &str) -> Option<f32> {
         if let Some((index, definition)) = instance.parameter_definition(name) {
-            if definition.flags.contains(ParameterFlags::GLOBAL) {
+            if definition.flags.contains(AudioEventParameterFlags::GLOBAL) {
                 return self.global_parameter(name);
             }
-            if definition.flags.contains(ParameterFlags::OWNER) {
+            if definition.flags.contains(AudioEventParameterFlags::OWNER) {
                 return self.owner_parameter(AudioOwnerId(instance.concurrency_owner), name);
             }
             return Some(instance.local_parameter(index));
@@ -92,14 +92,15 @@ impl AudioEvents {
         let (index, definition) = instance
             .parameter_definition(name)
             .ok_or_else(|| invalid("unknown parameter"))?;
-        if !definition.flags.contains(ParameterFlags::VELOCITY) || definition.flags.contains(ParameterFlags::READ_ONLY)
+        if !definition.flags.contains(AudioEventParameterFlags::VELOCITY)
+            || definition.flags.contains(AudioEventParameterFlags::READ_ONLY)
         {
             return Err(invalid("parameter velocity is not writable"));
         }
-        if definition.flags.contains(ParameterFlags::GLOBAL) {
+        if definition.flags.contains(AudioEventParameterFlags::GLOBAL) {
             return self.set_global_parameter_velocity(name, units_per_second);
         }
-        if definition.flags.contains(ParameterFlags::OWNER) {
+        if definition.flags.contains(AudioEventParameterFlags::OWNER) {
             let owner = instance.concurrency_owner;
             return self.set_instance_owner_velocity(owner, name, units_per_second);
         }
@@ -124,8 +125,8 @@ impl AudioEvents {
             .globals
             .get_mut(name)
             .ok_or_else(|| invalid("unknown global parameter"))?;
-        if !global.definition.flags.contains(ParameterFlags::VELOCITY)
-            || global.definition.flags.contains(ParameterFlags::READ_ONLY)
+        if !global.definition.flags.contains(AudioEventParameterFlags::VELOCITY)
+            || global.definition.flags.contains(AudioEventParameterFlags::READ_ONLY)
         {
             return Err(invalid("parameter velocity is not writable"));
         }
@@ -152,7 +153,7 @@ impl AudioEvents {
         mut resolve_snapshot: impl FnMut(
             &str,
         ) -> Result<
-            acacia_loader::Handle<acacia_audio_mixer::event::snapshot::SnapshotData>,
+            acacia_loader::Handle<acacia_audio_mixer::event::snapshot::AudioSnapshot>,
             AudioError,
         >,
     ) {

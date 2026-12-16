@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioBankId, AudioBankInfo, AudioEffectConfig, AudioEventId, AudioEventInspection, AudioEventsInspection,
+    AudioBank, AudioBankInfo, AudioEffectConfig, AudioEventId, AudioEventInspection, AudioEventsInspection,
     AudioInspection, BusId, CpuCost, EventState, VoiceId,
 };
 
@@ -145,7 +145,7 @@ fn figures_set_by_hand_read_as_set() {
         measurements: 10,
     };
     snapshot.banks = vec![AudioBankInfo {
-        id: AudioBankId(1),
+        id: AudioBank(1),
         name: "Forest".to_owned(),
         pinned: true,
         asset_count: 12,

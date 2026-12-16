@@ -17,8 +17,8 @@ use acacia_audio_event_model::schema::SequenceSettings;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 const A: f32 = 0.5;
@@ -54,14 +54,14 @@ fn faded(clip: &str, crossfade: LayerCrossfade) -> EventLayer {
 fn blend(default: f32, layers: Vec<EventLayer>) -> AudioEvent {
     let mut event = definition(Instrument::Layered { layers });
     event.name = "blend".into();
-    event.parameters = vec![ParameterDefinition {
+    event.parameters = vec![AudioEventParameterInfo {
         name: "mix".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }];
     event
 }

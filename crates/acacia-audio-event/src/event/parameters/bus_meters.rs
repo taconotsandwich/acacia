@@ -3,7 +3,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_effects::effects::gain_to_db;
 use acacia_audio_event_model::parameter_value::{invalid, normalize};
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 use acacia_audio_mixer::{event::bus_meters::AudioBusMeter, event::bus_meters::AudioBusMeterInspection};
 
 #[derive(Clone, Default)]
@@ -87,7 +87,7 @@ fn read_meter(
         .ok_or_else(|| invalid("bus meter parameter is not registered"))?;
     // Direct, because a read-only parameter refuses the game and not its meter.
     global.value.target = normalize(&global.definition.kind, level_db)?;
-    if !global.definition.flags.contains(ParameterFlags::VELOCITY) {
+    if !global.definition.flags.contains(AudioEventParameterFlags::VELOCITY) {
         global.value.value = global.value.target;
     }
     Ok(())

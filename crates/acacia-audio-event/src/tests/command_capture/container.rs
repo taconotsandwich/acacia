@@ -27,7 +27,8 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 use acacia_core::AssetId;
 use acacia_loader::Handle;
@@ -225,13 +226,13 @@ fn replay_of_a_switch_reselect_matches_the_live_render() {
         crossfade: Fade::linear(0.05),
         child: Default::default(),
     }));
-    definition.parameters = vec![ParameterDefinition {
+    definition.parameters = vec![AudioEventParameterInfo {
         name: "surface".into(),
         kind: ParameterKind::Labeled {
             labels: vec!["grass".into(), "stone".into()],
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }];
     let capture = session.run.audio.capture_commands(Default::default()).unwrap();
     let root = session.events.create(Arc::new(definition)).unwrap();
@@ -372,14 +373,14 @@ fn replay_of_a_parameter_sweep_over_a_blend_matches_the_live_render() {
             },
         ],
     });
-    blend.parameters = vec![ParameterDefinition {
+    blend.parameters = vec![AudioEventParameterInfo {
         name: "mix".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 0.0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }];
     let capture = session.run.audio.capture_commands(Default::default()).unwrap();
     let root = session.events.create(Arc::new(blend)).unwrap();

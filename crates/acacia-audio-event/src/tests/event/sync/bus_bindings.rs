@@ -8,8 +8,8 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
@@ -18,7 +18,7 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn level(flags: ParameterFlags) -> ParameterDefinition {
+fn level(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
     continuous("level", flags, 1.0)
 }
 
@@ -32,7 +32,7 @@ pub(super) fn volume_of(bus: &str) -> AutomationTarget {
 
 fn table(bindings: Vec<Automation>) -> AudioBusBindings {
     AudioBusBindings {
-        parameters: vec![level(ParameterFlags::GLOBAL)],
+        parameters: vec![level(AudioEventParameterFlags::GLOBAL)],
         bindings,
         ..Default::default()
     }
@@ -67,7 +67,7 @@ pub(super) fn sent_by_tick(h: &mut Harness) -> usize {
 #[test]
 fn owner_and_local_parameters_are_rejected() {
     let mut h = Harness::new();
-    for flags in [ParameterFlags::OWNER, ParameterFlags::empty()] {
+    for flags in [AudioEventParameterFlags::OWNER, AudioEventParameterFlags::empty()] {
         let rejected = AudioBusBindings {
             parameters: vec![level(flags)],
             bindings: vec![unit_curve(volume_of("SFX"))],
@@ -88,12 +88,12 @@ fn owner_and_local_parameters_are_rejected() {
 #[test]
 fn a_name_held_with_owner_scope_by_an_event_conflicts() {
     let mut h = Harness::new();
-    let definition = gain_event(ParameterFlags::OWNER);
+    let definition = gain_event(AudioEventParameterFlags::OWNER);
     h.events.create(Arc::clone(&definition)).unwrap();
     let error = h
         .events
         .set_audio_bus_bindings(AudioBusBindings {
-            parameters: vec![continuous("gain", ParameterFlags::GLOBAL, 1.0)],
+            parameters: vec![continuous("gain", AudioEventParameterFlags::GLOBAL, 1.0)],
             bindings: Vec::new(),
             ..Default::default()
         })
@@ -106,15 +106,15 @@ fn an_event_shares_a_matching_table_parameter_and_conflicts_otherwise() {
     let mut h = Harness::new();
     h.events
         .set_audio_bus_bindings(AudioBusBindings {
-            parameters: vec![continuous("gain", ParameterFlags::GLOBAL, 1.0)],
+            parameters: vec![continuous("gain", AudioEventParameterFlags::GLOBAL, 1.0)],
             bindings: Vec::new(),
             ..Default::default()
         })
         .unwrap();
     h.events.set_global_parameter("gain", 0.25).unwrap();
-    let id = h.events.create(gain_event(ParameterFlags::GLOBAL)).unwrap();
+    let id = h.events.create(gain_event(AudioEventParameterFlags::GLOBAL)).unwrap();
     assert_eq!(h.events.parameter(id, "gain"), Some(0.25));
-    assert!(h.events.create(gain_event(ParameterFlags::OWNER)).is_err());
+    assert!(h.events.create(gain_event(AudioEventParameterFlags::OWNER)).is_err());
 }
 
 #[test]
@@ -148,14 +148,19 @@ fn bad_rows_are_rejected_by_name() {
         assert!(error.contains(expected), "{error}");
     }
     let doubled = AudioBusBindings {
-        parameters: vec![level(ParameterFlags::GLOBAL), level(ParameterFlags::GLOBAL)],
+        parameters: vec![
+            level(AudioEventParameterFlags::GLOBAL),
+            level(AudioEventParameterFlags::GLOBAL),
+        ],
         bindings: Vec::new(),
         ..Default::default()
     };
     let error = doubled.validate().unwrap_err().to_string();
     assert!(error.contains("declared twice"), "{error}");
     let both = AudioBusBindings {
-        parameters: vec![level(ParameterFlags::GLOBAL | ParameterFlags::OWNER)],
+        parameters: vec![level(
+            AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::OWNER,
+        )],
         bindings: Vec::new(),
         ..Default::default()
     };

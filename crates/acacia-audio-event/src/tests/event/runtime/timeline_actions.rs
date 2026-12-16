@@ -11,8 +11,8 @@ use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TimelineAction;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 fn action(position_seconds: f32, value: f32) -> TimelineAction {
@@ -28,14 +28,14 @@ fn action(position_seconds: f32, value: f32) -> TimelineAction {
 fn source(actions: Vec<TimelineAction>) -> AudioEvent {
     let mut data = definition(Instrument::Single { clip: "tone".into() });
     data.max_instances = 16;
-    data.parameters.push(ParameterDefinition {
+    data.parameters.push(AudioEventParameterInfo {
         name: "cue".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 10.0,
             default: 0.0,
         },
-        flags: ParameterFlags::GLOBAL,
+        flags: AudioEventParameterFlags::GLOBAL,
     });
     data.timeline.actions = actions;
     data

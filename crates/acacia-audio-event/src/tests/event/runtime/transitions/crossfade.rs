@@ -8,8 +8,8 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::TransitionDestination;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -292,14 +292,14 @@ fn retiring_sources_do_not_fire_departed_markers_or_advance_parameters_twice() {
             name: "departed".into(),
             position_seconds: 0.5005,
         });
-        data.parameters.push(ParameterDefinition {
+        data.parameters.push(AudioEventParameterInfo {
             name: "elapsed".into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,
                 max: 10.0,
                 default: 0.0,
             },
-            flags: ParameterFlags::VELOCITY,
+            flags: AudioEventParameterFlags::VELOCITY,
         });
         let id = begin(&mut h, data);
         h.events.set_parameter(id, "elapsed", 10.0).unwrap();

@@ -1,7 +1,7 @@
 //! The routing page: the bus tree, sends, sidechains and VCAs of the mixer's
 //! settings, what is wrong with them, and the commands that change them.
 
-use acacia_audio::{AudioEvent, SnapshotData};
+use acacia_audio::{AudioEvent, AudioSnapshot};
 use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 
@@ -277,7 +277,7 @@ fn bus_uses(bus: &str) -> Result<Vec<BusUse>, String> {
                 .is_ok_and(|event| event.bus == bus)
                 .then_some("plays on it"),
             SNAPSHOT_DATA_TYPE => document
-                .read::<SnapshotData>()
+                .read::<AudioSnapshot>()
                 .is_ok_and(|snapshot| snapshot.bus_volumes.iter().any(|(name, _)| name == bus))
                 .then_some("sets its volume"),
             _ => None,

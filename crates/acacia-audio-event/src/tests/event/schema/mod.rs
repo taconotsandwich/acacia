@@ -8,7 +8,7 @@ use acacia_audio_event_model::{
 };
 
 use acacia_audio_mixer::{
-    event::TransitionLatePolicy, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    event::TransitionLatePolicy, event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
     event::parameter::ParameterKind,
 };
 use std::collections::BTreeMap;
@@ -82,19 +82,19 @@ fn single() -> AudioEvent {
     })
 }
 
-fn labeled(name: &str, labels: &[&str]) -> ParameterDefinition {
-    ParameterDefinition {
+fn labeled(name: &str, labels: &[&str]) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Labeled {
             labels: labels.iter().map(|label| label.to_string()).collect(),
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
-fn continuous(name: &str, flags: ParameterFlags) -> ParameterDefinition {
-    ParameterDefinition {
+fn continuous(name: &str, flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: 0.0,

@@ -7,7 +7,7 @@ use std::f32::consts::TAU;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, AudioState, Fade, SnapshotData,
+    AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSnapshot, AudioSpeakerLayout, AudioState, Fade,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -19,8 +19,8 @@ use acacia_audio_session_editor::catalog::load_mixer;
 
 /// `text` with `edit` made to its snapshot. Only what `edit` changes reaches
 /// the text, so comments and keys the model does not hold stay.
-fn edited(text: &str, edit: impl FnOnce(&mut SnapshotData)) -> Result<String, MixerDocumentError> {
-    let mut snapshot: SnapshotData = toml::from_str(text)?;
+fn edited(text: &str, edit: impl FnOnce(&mut AudioSnapshot)) -> Result<String, MixerDocumentError> {
+    let mut snapshot: AudioSnapshot = toml::from_str(text)?;
     let before = document_table(&snapshot)?;
     edit(&mut snapshot);
     snapshot.validate()?;
@@ -43,7 +43,7 @@ pub fn plan_set_bus_volume(text: &str, mixer: &str, bus: &str, volume_db: f32) -
 }
 
 pub fn plan_remove_bus_volume(text: &str, index: usize) -> Result<String, MixerDocumentError> {
-    let snapshot: SnapshotData = toml::from_str(text)?;
+    let snapshot: AudioSnapshot = toml::from_str(text)?;
     if index >= snapshot.bus_volumes.len() {
         return Err(MixerDocumentError::MissingBusVolume { index });
     }
@@ -103,7 +103,7 @@ pub fn plan_set_effect_value(
 }
 
 pub fn plan_remove_effect_value(text: &str, index: usize) -> Result<String, MixerDocumentError> {
-    let snapshot: SnapshotData = toml::from_str(text)?;
+    let snapshot: AudioSnapshot = toml::from_str(text)?;
     if index >= snapshot.effect_params.len() {
         return Err(MixerDocumentError::MissingEffectValue { index });
     }
@@ -134,7 +134,7 @@ fn effect_entry_name(mixer: &str, bus: &str, slot: u8, index: u8) -> String {
 
 /// The snapshot's entries, each with the position its removal takes.
 pub fn entries_text(text: &str, mixer: &str) -> Result<String, MixerDocumentError> {
-    let snapshot: SnapshotData = toml::from_str(text)?;
+    let snapshot: AudioSnapshot = toml::from_str(text)?;
     let mut lines = vec![format!(
         "Fades in over {} s, out over {} s.",
         snapshot.fade_in_seconds, snapshot.fade_out_seconds
@@ -165,7 +165,7 @@ pub fn entries_text(text: &str, mixer: &str) -> Result<String, MixerDocumentErro
 /// activation, which the snapshot's file has no key for.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
-    pub snapshot: SnapshotData,
+    pub snapshot: AudioSnapshot,
     pub weight: f32,
 }
 

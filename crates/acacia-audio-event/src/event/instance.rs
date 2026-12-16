@@ -9,7 +9,7 @@ use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::parameter_value::ParameterValue;
 use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_audio_mixer::{event::parameter::ParameterDefinition, event::parameter::ParameterFlags};
+use acacia_audio_mixer::{event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -259,14 +259,14 @@ impl EventInstance {
         for (definition, value) in self.definition.parameters.iter().zip(&mut self.parameters) {
             if !definition
                 .flags
-                .intersects(ParameterFlags::GLOBAL | ParameterFlags::HOLD_ON_STOP)
+                .intersects(AudioEventParameterFlags::GLOBAL | AudioEventParameterFlags::HOLD_ON_STOP)
             {
                 *value = ParameterValue::new(definition);
             }
         }
     }
 
-    pub(super) fn parameter_definition(&self, name: &str) -> Option<(usize, &ParameterDefinition)> {
+    pub(super) fn parameter_definition(&self, name: &str) -> Option<(usize, &AudioEventParameterInfo)> {
         self.definition
             .parameters
             .iter()

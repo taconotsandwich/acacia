@@ -23,7 +23,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `AudioBanks`, `AudioBankId`, `AudioBankInfo`, `MAX_AUDIO_BANKS`, `MAX_AUDIO_BANK_ASSETS`; create, pin, unload, trim; `AudioBanksInternal` |
+| `src/lib.rs` | `AudioBanks`, `AudioBank`, `AudioBankInfo`, `MAX_AUDIO_BANKS`, `MAX_AUDIO_BANK_ASSETS`; create, pin, unload, trim; `AudioBanksInternal` |
 | `asset` | `AudioBankAsset` (one variant per kind, under its original `AssetId`) and `AudioBankAssetKind` |
 | `entries` | Insert, look up, remove and `resolve` entries; resident assets shared across banks |
 | `dependencies` | `retain_locked`: walks an asset's references and leases the banks holding them |

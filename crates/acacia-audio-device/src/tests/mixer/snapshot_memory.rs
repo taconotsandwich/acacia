@@ -69,7 +69,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     mixer
-        .register_snapshot(&acacia_audio_mixer::event::snapshot::SnapshotData {
+        .register_snapshot(&acacia_audio_mixer::event::snapshot::AudioSnapshot {
             name: "Room".into(),
             priority: 1,
             bus_volumes: vec![("Master".into(), -12.0)],
@@ -140,7 +140,7 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
         .unwrap();
     for (name, priority, values) in [("Low", 1, &[-6.0, -9.0][..]), ("High", 2, &[-12.0][..])] {
         mixer
-            .register_snapshot(&acacia_audio_mixer::event::snapshot::SnapshotData {
+            .register_snapshot(&acacia_audio_mixer::event::snapshot::AudioSnapshot {
                 name: name.into(),
                 priority,
                 bus_volumes: vec![],
@@ -192,7 +192,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
         )
         .unwrap();
     mixer
-        .register_snapshot(&acacia_audio_mixer::event::snapshot::SnapshotData {
+        .register_snapshot(&acacia_audio_mixer::event::snapshot::AudioSnapshot {
             name: "Room".into(),
             priority: 1,
             bus_volumes: vec![],

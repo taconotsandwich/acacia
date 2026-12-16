@@ -3,7 +3,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 
-use super::{AudioBankAsset, AudioBankAssetKind, AudioBankId, AudioBanks, Registry, invalid, validate_name};
+use super::{AudioBank, AudioBankAsset, AudioBankAssetKind, AudioBanks, Registry, invalid, validate_name};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_event_model::schema::AudioLanguageVariants;
@@ -17,14 +17,14 @@ pub(super) struct Entry {
 
 pub(super) struct ResidentAsset<H: ControlHost> {
     pub(super) value: AudioBankAsset<H>,
-    pub(super) owners: Table<AudioBankId, ()>,
+    pub(super) owners: Table<AudioBank, ()>,
 }
 
 impl<H: ControlHost> AudioBanks<H> {
     /// Retain an immutable loaded asset version under its original identity.
     /// Banks may share that version, but cannot publish conflicting versions
     /// of one identity or use multiple entry names for the same identity.
-    pub fn insert(&self, id: AudioBankId, name: &str, asset: AudioBankAsset<H>) -> Result<(), AudioError> {
+    pub fn insert(&self, id: AudioBank, name: &str, asset: AudioBankAsset<H>) -> Result<(), AudioError> {
         validate_name(name)?;
         asset.validate()?;
         self.lock().insert_asset(id, name, asset)
@@ -32,15 +32,15 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Return a loaded snapshot handle. Reloading or clearing it cannot change
     /// the version retained by any bank.
-    pub fn asset<T: Asset>(&self, id: AudioBankId, name: &str) -> Result<Handle<T>, AudioError> {
+    pub fn asset<T: Asset>(&self, id: AudioBank, name: &str) -> Result<Handle<T>, AudioError> {
         self.lookup(id, name)?.typed()
     }
 
-    pub fn asset_kind(&self, id: AudioBankId, name: &str) -> Result<AudioBankAssetKind, AudioError> {
+    pub fn asset_kind(&self, id: AudioBank, name: &str) -> Result<AudioBankAssetKind, AudioError> {
         Ok(self.lookup(id, name)?.kind())
     }
 
-    pub fn asset_names(&self, id: AudioBankId) -> Result<Vec<String>, AudioError> {
+    pub fn asset_names(&self, id: AudioBank) -> Result<Vec<String>, AudioError> {
         Ok(self
             .lock()
             .bank(id)?
@@ -52,7 +52,7 @@ impl<H: ControlHost> AudioBanks<H> {
 
     /// Explicit bank reference for runtime-authored definitions. Imported
     /// definitions may continue using their original asset UUIDs.
-    pub fn asset_reference(&self, id: AudioBankId, name: &str) -> Result<String, AudioError> {
+    pub fn asset_reference(&self, id: AudioBank, name: &str) -> Result<String, AudioError> {
         self.lookup(id, name)?;
         Ok(format!("bank:{}/{}", id.0, name))
     }
@@ -83,7 +83,7 @@ impl<H: ControlHost> AudioBanks<H> {
         Some(value.typed())
     }
 
-    pub fn remove_asset(&self, id: AudioBankId, name: &str) -> Result<(), AudioError> {
+    pub fn remove_asset(&self, id: AudioBank, name: &str) -> Result<(), AudioError> {
         let mut registry = self.lock();
         let bank = registry.banks.get_mut(&id).ok_or_else(|| invalid("unknown bank"))?;
         if bank.residency_leases != 0 {
@@ -95,7 +95,7 @@ impl<H: ControlHost> AudioBanks<H> {
         Ok(())
     }
 
-    pub(super) fn lookup(&self, id: AudioBankId, name: &str) -> Result<AudioBankAsset<H>, AudioError> {
+    pub(super) fn lookup(&self, id: AudioBank, name: &str) -> Result<AudioBankAsset<H>, AudioError> {
         let mut registry = self.lock();
         let asset = registry
             .bank(id)?
@@ -113,7 +113,7 @@ impl<H: ControlHost> AudioBanks<H> {
 impl<H: ControlHost> Registry<H> {
     pub(super) fn insert_asset(
         &mut self,
-        id: AudioBankId,
+        id: AudioBank,
         name: &str,
         asset: AudioBankAsset<H>,
     ) -> Result<(), AudioError> {
@@ -157,7 +157,7 @@ impl<H: ControlHost> Registry<H> {
         Ok(())
     }
 
-    fn mark_used(&mut self, asset: AssetId, bank: Option<AudioBankId>) {
+    fn mark_used(&mut self, asset: AssetId, bank: Option<AudioBank>) {
         let used = self.touch();
         if let Some(id) = bank {
             self.banks.get_mut(&id).expect("resolved bank").last_used = used;
@@ -169,14 +169,14 @@ impl<H: ControlHost> Registry<H> {
         }
     }
 
-    pub(super) fn remove_bank(&mut self, id: AudioBankId) {
+    pub(super) fn remove_bank(&mut self, id: AudioBank) {
         let bank = self.banks.remove(&id).expect("validated bank");
         for asset in bank.entries.values() {
             self.release_asset(id, asset.id);
         }
     }
 
-    fn release_asset(&mut self, id: AudioBankId, asset: AssetId) {
+    fn release_asset(&mut self, id: AudioBank, asset: AssetId) {
         let resident = self
             .assets
             .get_mut(asset.value().as_bytes())
@@ -187,13 +187,13 @@ impl<H: ControlHost> Registry<H> {
         }
     }
 
-    pub(super) fn reference(&self, reference: &str) -> Option<Result<(AssetId, Option<AudioBankId>), AudioError>> {
+    pub(super) fn reference(&self, reference: &str) -> Option<Result<(AssetId, Option<AudioBank>), AudioError>> {
         if let Some(reference) = reference.strip_prefix("bank:") {
             return Some((|| {
                 let (id, name) = reference
                     .split_once('/')
                     .ok_or_else(|| invalid("invalid bank asset reference"))?;
-                let id = AudioBankId(id.parse().map_err(|_| invalid("invalid bank asset identity"))?);
+                let id = AudioBank(id.parse().map_err(|_| invalid("invalid bank asset identity"))?);
                 let asset = self
                     .bank(id)?
                     .entries

@@ -4,7 +4,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[path = "snapshots/musical.rs"]
@@ -12,8 +12,8 @@ mod musical;
 #[path = "snapshots/owners.rs"]
 mod owners;
 
-fn asset(h: &mut Harness, path: &str, fade_in: f32, fade_out: f32) -> SnapshotData {
-    let data = SnapshotData {
+fn asset(h: &mut Harness, path: &str, fade_in: f32, fade_out: f32) -> AudioSnapshot {
+    let data = AudioSnapshot {
         name: "duck".into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), -12.0)],

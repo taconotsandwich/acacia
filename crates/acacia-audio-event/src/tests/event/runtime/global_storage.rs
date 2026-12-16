@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[test]
@@ -15,22 +15,22 @@ fn global_storage_refusal_is_atomic_and_reuses_retained_definitions() {
     h.events.release(warmup).unwrap();
     let mut data = definition(Instrument::Programmer { name: "input".into() });
     data.parameters = vec![
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "gain".into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,
                 max: 1.0,
                 default: 0.5,
             },
-            flags: ParameterFlags::GLOBAL,
+            flags: AudioEventParameterFlags::GLOBAL,
         },
-        ParameterDefinition {
+        AudioEventParameterInfo {
             name: "mode".into(),
             kind: ParameterKind::Labeled {
                 labels: vec!["a".repeat(4096), "b".repeat(4096)],
                 default: 0,
             },
-            flags: ParameterFlags::GLOBAL,
+            flags: AudioEventParameterFlags::GLOBAL,
         },
     ];
     let data = Arc::new(data);

@@ -59,7 +59,7 @@ impl AudioPcmStreamBackend for Backend {
         1
     }
 
-    fn cursor(&self) -> Option<StreamingVoiceCursor> {
+    fn cursor(&self) -> Option<AudioStreamCursor> {
         None
     }
 

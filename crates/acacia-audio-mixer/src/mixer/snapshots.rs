@@ -1,5 +1,5 @@
 use super::snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp};
-use crate::event::SnapshotData;
+use crate::event::AudioSnapshot;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::SnapshotCover;
 use acacia_audio_core::memory::vector::DspVec;

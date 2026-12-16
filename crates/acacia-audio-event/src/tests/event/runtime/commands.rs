@@ -6,10 +6,10 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 #[path = "commands/musical.rs"]
 mod musical;
@@ -52,8 +52,8 @@ fn launched(h: &Harness, path: &str) -> AudioEventId {
         .0
 }
 
-fn parameter(flags: ParameterFlags) -> ParameterDefinition {
-    ParameterDefinition {
+fn parameter(flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "gain".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
@@ -96,7 +96,7 @@ fn command_launch_survives_source_release_and_retires_at_playback_end() {
 fn command_target_selection_uses_asset_identity_and_updates_every_matching_instance() {
     let mut h = Harness::new(8);
     let mut data = definition(Instrument::Programmer { name: "pending".into() });
-    data.parameters.push(parameter(ParameterFlags::empty()));
+    data.parameters.push(parameter(AudioEventParameterFlags::empty()));
     let same_name = h.events.create(Arc::new(data.clone())).unwrap();
     let data = asset(&mut h, "target", data);
     let first = h.events.create(data.clone()).unwrap();
@@ -135,7 +135,7 @@ fn command_target_selection_uses_asset_identity_and_updates_every_matching_insta
 fn global_commands_validate_before_mutation_and_local_launch_overrides_are_applied() {
     let mut h = Harness::new(8);
     let mut data = definition(Instrument::Programmer { name: "pending".into() });
-    data.parameters.push(parameter(ParameterFlags::GLOBAL));
+    data.parameters.push(parameter(AudioEventParameterFlags::GLOBAL));
     let global = h.events.create(Arc::new(data)).unwrap();
     begin(
         &mut h,
@@ -159,7 +159,7 @@ fn global_commands_validate_before_mutation_and_local_launch_overrides_are_appli
     assert!(h.events.instance(bad).unwrap().error().is_some());
     assert_eq!(h.events.parameter(global, "gain"), Some(0.75));
     let mut data = definition(Instrument::Programmer { name: "local".into() });
-    data.parameters.push(parameter(ParameterFlags::empty()));
+    data.parameters.push(parameter(AudioEventParameterFlags::empty()));
     asset(&mut h, "local", data);
     let id = begin(
         &mut h,
@@ -191,7 +191,7 @@ fn command_pause_cancellation_and_quantization_preserve_the_execution_boundary()
     assert!(output[23_900 * 2..].iter().any(|value| *value > 0.0));
     h.tick();
     let mut globals = definition(Instrument::Programmer { name: "globals".into() });
-    globals.parameters.push(parameter(ParameterFlags::GLOBAL));
+    globals.parameters.push(parameter(AudioEventParameterFlags::GLOBAL));
     h.events.create(Arc::new(globals)).unwrap();
     let action = command(EventCommand::SetGlobalParameter {
         parameter: "gain".into(),
@@ -285,7 +285,7 @@ fn command_start_failure_keeps_existing_voices_and_rolls_back_new_globals() {
     data.stealing = StealingMode::None;
     let existing = h.events.create(Arc::new(data.clone())).unwrap();
     h.events.start(existing, Quantization::Immediate).unwrap();
-    data.parameters.push(parameter(ParameterFlags::GLOBAL));
+    data.parameters.push(parameter(AudioEventParameterFlags::GLOBAL));
     asset(&mut h, "target", data);
     let id = begin(&mut h, launch("target"));
     h.tick();
@@ -370,7 +370,7 @@ fn command_capacity_failure_and_snapshot_stop_release_runtime_resources() {
     h.events = AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap();
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(SnapshotData {
+    handle.set_loaded(AudioSnapshot {
         name: "duck".into(),
         priority: 1,
         bus_volumes: vec![("Master".into(), -12.0)],

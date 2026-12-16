@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioEvent, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{
+    AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, EventLayer, Instrument, ParameterKind,
+};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
 use acacia_editor_rs::ui::presentation::UIActionEvent as PanelAction;
@@ -38,11 +40,11 @@ fn crossfade(start: f32, end: f32, fade_in: f32, fade_out: f32, shape: CurveShap
     }
 }
 
-fn parameter(name: &str, kind: ParameterKind) -> ParameterDefinition {
-    ParameterDefinition {
+fn parameter(name: &str, kind: ParameterKind) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.to_owned(),
         kind,
-        flags: ParameterFlags::default(),
+        flags: AudioEventParameterFlags::default(),
     }
 }
 

@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    AudioBusBindings, AudioEvent, AudioStateGroup, Automation, AutomationTarget, CurveShape, EventCommand, EventLayer,
-    EventTransition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, TimelineAction,
+    AudioBusBindings, AudioEvent, AudioEventParameterFlags, AudioEventParameterInfo, AudioStateGroup, Automation,
+    AutomationTarget, CurveShape, EventCommand, EventLayer, EventTransition, Instrument, ParameterKind, TimelineAction,
 };
 use acacia_audio_event_model::{
     child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent,
@@ -23,8 +23,8 @@ const CLIP: &str = "project://assets/step.wav";
 pub(super) const GROUP: &str = "type = \"acacia.audio.audiostategroup\"\nname = \"combat\"\ndefault_state = \"calm\"\n\n[[states]]\nname = \"calm\"\n\n[[states]]\nname = \"alert\"\n\n[[transitions]]\nfrom = \"calm\"\nto = \"alert\"\n\n[[transitions]]\nfrom = \"alert\"\nto = \"calm\"\n";
 const TRANSITION: &str = "name = \"jump\"\n\n[destination]\ntype = \"marker\"\nname = \"start\"\n\n[[conditions]]\nparameter = \"throttle\"\nmin = 0.0\nmax = 1.0\n\n[instrument]\nclip = \"project://assets/step.wav\"\n\n[instrument.crossfade]\nparameter = \"throttle\"\nstart = 0.0\nend = 1.0\n";
 
-pub(super) fn continuous(name: &str, max: f32, flags: ParameterFlags) -> ParameterDefinition {
-    ParameterDefinition {
+pub(super) fn continuous(name: &str, max: f32, flags: AudioEventParameterFlags) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.to_string(),
         kind: ParameterKind::Continuous {
             min: 0.0,
@@ -35,14 +35,14 @@ pub(super) fn continuous(name: &str, max: f32, flags: ParameterFlags) -> Paramet
     }
 }
 
-pub(super) fn labeled(name: &str, labels: &[&str]) -> ParameterDefinition {
-    ParameterDefinition {
+pub(super) fn labeled(name: &str, labels: &[&str]) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.to_string(),
         kind: ParameterKind::Labeled {
             labels: labels.iter().map(ToString::to_string).collect(),
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
@@ -157,7 +157,7 @@ fn with_every_site(instrument: Instrument) -> AudioEvent {
     let mut event = event();
     event
         .parameters
-        .push(continuous("throttle", 1.0, ParameterFlags::empty()));
+        .push(continuous("throttle", 1.0, AudioEventParameterFlags::empty()));
     event
         .automation
         .push(Automation::new("throttle", AutomationTarget::Volume, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap());
@@ -216,7 +216,7 @@ pub(super) fn parameter(name: &str) -> SyncTarget {
     SyncTarget::Parameter(name.to_string())
 }
 
-pub(super) fn event_with(parameters: Vec<ParameterDefinition>) -> AudioEvent {
+pub(super) fn event_with(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     let mut event = event();
     event.parameters = parameters;
     event

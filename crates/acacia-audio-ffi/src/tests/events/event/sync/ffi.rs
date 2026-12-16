@@ -10,7 +10,8 @@ use acacia_audio_mixer::{
     event::bus_bindings::AudioBusBindings, event::bus_meters::AudioBusMeter,
 };
 use acacia_audio_mixer::{
-    event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
+    event::parameter::AudioEventParameterFlags, event::parameter::AudioEventParameterInfo,
+    event::parameter::ParameterKind,
 };
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -37,14 +38,14 @@ fn owner_scope_crosses_the_c_abi() {
         max_instances: 8,
         stealing: StealingMode::Oldest,
         instrument: Instrument::Single { clip: "tone".into() },
-        parameters: vec![ParameterDefinition {
+        parameters: vec![AudioEventParameterInfo {
             name: "gain".into(),
             kind: ParameterKind::Continuous {
                 min: 0.0,
                 max: 1.0,
                 default: 1.0,
             },
-            flags: ParameterFlags::OWNER,
+            flags: AudioEventParameterFlags::OWNER,
         }],
         automation: Vec::new(),
         timeline: Timeline::default(),
@@ -167,7 +168,7 @@ fn bus_bindings_cross_the_c_abi() {
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     app.add_resource(events);
 
-    let level = |flags| ParameterDefinition {
+    let level = |flags| AudioEventParameterInfo {
         name: "level".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
@@ -177,7 +178,7 @@ fn bus_bindings_cross_the_c_abi() {
         flags,
     };
     let document = serde_json::to_vec(&AudioBusBindings {
-        parameters: vec![level(ParameterFlags::GLOBAL)],
+        parameters: vec![level(AudioEventParameterFlags::GLOBAL)],
         bindings: vec![
             Automation::new(
                 "level",
@@ -190,7 +191,7 @@ fn bus_bindings_cross_the_c_abi() {
     })
     .unwrap();
     let owner_scoped = serde_json::to_vec(&AudioBusBindings {
-        parameters: vec![level(ParameterFlags::OWNER)],
+        parameters: vec![level(AudioEventParameterFlags::OWNER)],
         ..Default::default()
     })
     .unwrap();
@@ -234,14 +235,14 @@ fn bus_meter_errors_cross_the_c_abi() {
     app.add_resource(events);
 
     let document = serde_json::to_vec(&AudioBusBindings {
-        parameters: vec![ParameterDefinition {
+        parameters: vec![AudioEventParameterInfo {
             name: "loudness".into(),
             kind: ParameterKind::Continuous {
                 min: -100.0,
                 max: 0.0,
                 default: -100.0,
             },
-            flags: ParameterFlags::GLOBAL,
+            flags: AudioEventParameterFlags::GLOBAL,
         }],
         meters: vec![AudioBusMeter {
             bus: "Nowhere".into(),

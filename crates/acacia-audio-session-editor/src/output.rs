@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioError,
+    AudioBackend, AudioBank, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioError,
     AudioMixerSettings, AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
 };
 use acacia_audio_codec::stream::source::StreamSource;
@@ -148,7 +148,7 @@ pub fn codec_of(file: &Path) -> Result<AudioCodec, PreviewOutputError> {
 /// Loads a single clip into an existing `bank` on `state` from `file`.
 pub fn load_clip_into_bank(
     state: &AudioState,
-    bank: AudioBankId,
+    bank: AudioBank,
     asset: &str,
     file: &Path,
     load_type: AudioClipLoadType,

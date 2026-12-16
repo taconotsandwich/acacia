@@ -19,7 +19,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::schema::{
     AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument,
 };
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_spatial::schema::{AudioReflectSettings, AudioSurfaceMaterial};
 use acacia_core::{Asset, AssetId};
 use serde::Serialize;
@@ -136,7 +136,7 @@ fn refused_projects() -> Vec<(String, Vec<(String, String)>)> {
 fn runtime_load(type_name: &str, text: &str) -> Option<Result<(), AudioError>> {
     Some(match type_name {
         AudioEvent::TYPE_NAME => load(text, AudioEvent::from_value),
-        SnapshotData::TYPE_NAME => load(text, SnapshotData::from_value),
+        AudioSnapshot::TYPE_NAME => load(text, AudioSnapshot::from_value),
         AudioStateGroup::TYPE_NAME => load(text, AudioStateGroup::from_value),
         AudioSurfaceMaterial::TYPE_NAME => load(text, AudioSurfaceMaterial::from_value),
         AudioConversionProfile::TYPE_NAME => load(text, AudioConversionProfile::from_value),

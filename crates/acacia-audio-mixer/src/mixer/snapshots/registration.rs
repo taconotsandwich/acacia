@@ -1,7 +1,7 @@
 use super::*;
 
 impl Snapshots {
-    pub fn register(&mut self, data: &SnapshotData) -> Result<(), AudioError> {
+    pub fn register(&mut self, data: &AudioSnapshot) -> Result<(), AudioError> {
         let memory = &self.memory;
         match self
             .definitions
@@ -15,7 +15,7 @@ impl Snapshots {
         Ok(())
     }
 
-    pub fn definition(&self, name: &str) -> Option<&SnapshotData> {
+    pub fn definition(&self, name: &str) -> Option<&AudioSnapshot> {
         self.definitions
             .iter()
             .find(|data| data.name == name)
@@ -41,7 +41,7 @@ impl Snapshots {
 
     pub fn acquire(
         &mut self,
-        data: Arc<SnapshotData>,
+        data: Arc<AudioSnapshot>,
         owner: acacia_audio_core::AudioEventId,
         start_at: acacia_audio_clock::ScheduledTime,
         rate: u32,

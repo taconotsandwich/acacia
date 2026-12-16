@@ -32,11 +32,11 @@ pub use state::options::{AudioPlacement, AudioPlayOptions};
 mod output_mode;
 pub use backend::{AudioBackend, AudioBackendError, AudioBackendInfo};
 pub use event::{
-    ActiveSnapshot, AudioBusBindings, AudioSnapshotLoader, Automation, AutomationTarget, BlendedMix, BuiltinParameter,
-    BusVolumeMix, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix,
-    MAX_CONCURRENCY_GROUPS, ParameterDefinition, ParameterFlags, ParameterKind, SnapshotData, TransitionLatePolicy,
-    VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings, bus_meters,
-    concurrency, ducking, labeled_parameter, parameter, transition_status, validate_group, validate_name,
+    ActiveSnapshot, AudioBusBindings, AudioEventParameterFlags, AudioEventParameterInfo, AudioSnapshot,
+    AudioSnapshotLoader, Automation, AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking,
+    ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix, MAX_CONCURRENCY_GROUPS, ParameterKind,
+    TransitionLatePolicy, VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation, blend, bus_bindings,
+    bus_meters, concurrency, ducking, labeled_parameter, parameter, transition_status, validate_group, validate_name,
     virtual_behavior,
 };
 pub use mixer::BusCpuCost;

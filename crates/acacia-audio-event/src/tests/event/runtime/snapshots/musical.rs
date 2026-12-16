@@ -4,7 +4,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 
 fn quantized(h: &mut Harness) -> AudioEventId {
     let id = h
@@ -82,7 +82,7 @@ fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
     asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);
     let id = quantized(&mut h);
-    let covering = SnapshotData {
+    let covering = AudioSnapshot {
         name: "cover".into(),
         priority: 2,
         bus_volumes: vec![("Master".into(), -3.0)],
@@ -151,7 +151,7 @@ fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applie
         .unwrap();
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(SnapshotData {
+    handle.set_loaded(AudioSnapshot {
         name: "duck".into(),
         priority: 1,
         bus_volumes: vec![],

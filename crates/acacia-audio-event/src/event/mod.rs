@@ -39,7 +39,7 @@ pub use instance::{EventInstance, EventState};
 
 pub use runtime::{AudioEventPlayOptions, AudioEvents};
 
-pub use music::TriggerStatus;
+pub use music::AudioMusicTriggerStatus;
 
 pub use parameters::AudioBusBindingInspection;
 pub use parameters::AudioStateGroupInspection;

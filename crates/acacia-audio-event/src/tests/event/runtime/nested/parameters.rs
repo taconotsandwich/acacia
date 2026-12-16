@@ -5,34 +5,34 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
-fn continuous(name: &str, default: f32) -> ParameterDefinition {
-    ParameterDefinition {
+fn continuous(name: &str, default: f32) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: name.into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
-fn labeled(labels: &[&str]) -> ParameterDefinition {
-    ParameterDefinition {
+fn labeled(labels: &[&str]) -> AudioEventParameterInfo {
+    AudioEventParameterInfo {
         name: "mode".into(),
         kind: ParameterKind::Labeled {
             labels: labels.iter().map(|label| (*label).into()).collect(),
             default: 0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     }
 }
 
-fn parent(parameters: Vec<ParameterDefinition>) -> AudioEvent {
+fn parent(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { inherit_parameters, .. } = &mut definition.instrument else {
         unreachable!()
@@ -42,7 +42,7 @@ fn parent(parameters: Vec<ParameterDefinition>) -> AudioEvent {
     definition
 }
 
-fn leaf(parameters: Vec<ParameterDefinition>) -> AudioEvent {
+fn leaf(parameters: Vec<AudioEventParameterInfo>) -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.parameters = parameters;
     definition
@@ -104,9 +104,9 @@ fn nested_parameter_inheritance_maps_labels_clamps_ranges_and_skips_shared_or_re
     let mut h = Harness::new(32);
     h.clip("tone", 48_000);
     let mut shared = continuous("shared", 0.2);
-    shared.flags = ParameterFlags::GLOBAL;
+    shared.flags = AudioEventParameterFlags::GLOBAL;
     let mut read_only = continuous("fixed", 0.3);
-    read_only.flags = ParameterFlags::READ_ONLY;
+    read_only.flags = AudioEventParameterFlags::READ_ONLY;
     let mut range = continuous("range", 0.2);
     range.kind = ParameterKind::Continuous {
         min: 0.1,
@@ -139,9 +139,9 @@ fn nested_parameter_inheritance_maps_labels_clamps_ranges_and_skips_shared_or_re
         default: 8,
     };
     let mut parent_global = continuous("parent_global", 0.8);
-    parent_global.flags = ParameterFlags::GLOBAL;
+    parent_global.flags = AudioEventParameterFlags::GLOBAL;
     let mut readonly_parent = continuous("readonly_parent", 0.6);
-    readonly_parent.flags = ParameterFlags::READ_ONLY;
+    readonly_parent.flags = AudioEventParameterFlags::READ_ONLY;
     let root = begin(
         &mut h,
         parent(vec![
@@ -262,7 +262,7 @@ fn nested_parameter_inheritance_crosses_three_levels_without_double_smoothing() 
     let mut h = Harness::new(32);
     h.clip("tone", 96_000);
     let mut parameter = continuous("gain", 0.0);
-    parameter.flags = ParameterFlags::VELOCITY;
+    parameter.flags = AudioEventParameterFlags::VELOCITY;
     asset(&mut h, "leaf", leaf(vec![parameter.clone()]));
     let mut middle = parent(vec![parameter.clone()]);
     middle.name = "middle".into();

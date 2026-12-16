@@ -24,9 +24,9 @@ pub use acacia_audio_analysis::SpectrumOptions;
 pub use acacia_audio_analysis::SpectrumSnapshot;
 #[cfg(feature = "analysis")]
 pub use acacia_audio_analysis::SpectrumWindow;
+pub use acacia_audio_bank::AudioBank;
 pub use acacia_audio_bank::AudioBankAssetInspection;
 pub use acacia_audio_bank::AudioBankAssetKind;
-pub use acacia_audio_bank::AudioBankId;
 pub use acacia_audio_bank::AudioBankInfo;
 pub use acacia_audio_bank::AudioBankLoadOptions;
 pub use acacia_audio_bank::MAX_AUDIO_BANK_ASSETS;
@@ -63,11 +63,11 @@ pub use acacia_audio_capture::RecordedTransitionCheckpoint;
 pub use acacia_audio_capture::RecordedVca;
 pub use acacia_audio_capture::RecordedVoiceStart;
 pub use acacia_audio_capture::RecordedVoiceTransport;
+pub use acacia_audio_capture_api::AudioStreamCursor;
 pub use acacia_audio_capture_api::RecordedDecision;
 pub use acacia_audio_capture_api::RecordedFade;
 pub use acacia_audio_capture_api::RecordedGroupGate;
 pub use acacia_audio_capture_api::RecordedSidechainHistory;
-pub use acacia_audio_capture_api::StreamingVoiceCursor;
 pub use acacia_audio_capture_api::{
     AudioCheckpointStatus, AudioCommandApplication, AudioCommandCaptureOptions, AudioCommandCaptureStatus,
     AudioCommandDisposition, AudioRecordedRenderBlock,
@@ -384,15 +384,15 @@ pub use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 pub use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 pub use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 pub use acacia_audio_mixer::event::ducking::DuckingMode;
+pub use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+pub use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 pub use acacia_audio_mixer::event::parameter::BuiltinParameter;
-pub use acacia_audio_mixer::event::parameter::ParameterDefinition;
-pub use acacia_audio_mixer::event::parameter::ParameterFlags;
 pub use acacia_audio_mixer::event::parameter::ParameterKind;
 pub use acacia_audio_mixer::event::snapshot::ActiveSnapshot;
+pub use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 pub use acacia_audio_mixer::event::snapshot::BlendedMix;
 pub use acacia_audio_mixer::event::snapshot::BusVolumeMix;
 pub use acacia_audio_mixer::event::snapshot::EffectParamMix;
-pub use acacia_audio_mixer::event::snapshot::SnapshotData;
 pub use acacia_audio_mixer::event::snapshot::blend;
 pub use acacia_audio_mixer::event::transition_status::RecordedTransitionProgress;
 pub use acacia_audio_mixer::event::transition_status::TransitionPhase;

@@ -11,8 +11,8 @@ use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
-use acacia_audio_mixer::event::parameter::ParameterDefinition;
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterInfo;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
@@ -185,14 +185,14 @@ fn nested_bus_inheritance_keeps_layer_pause_and_seek_on_the_selected_route() {
 fn nested_bus_inheritance_applies_effect_and_send_automation_to_the_effective_bus() {
     let mut h = harness();
     let mut child = leaf();
-    child.parameters.push(ParameterDefinition {
+    child.parameters.push(AudioEventParameterInfo {
         name: "level".into(),
         kind: ParameterKind::Continuous {
             min: 0.0,
             max: 1.0,
             default: 1.0,
         },
-        flags: ParameterFlags::empty(),
+        flags: AudioEventParameterFlags::empty(),
     });
     child.automation = vec![
         Automation::new(

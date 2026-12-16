@@ -3,7 +3,7 @@ use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::preset::AudioPreset};
 
 fn add(h: &mut Harness, config: AudioEffectConfig) -> AudioEffect {
@@ -207,7 +207,7 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
     let gain = h.effect;
     add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
     h.mixer
-        .register_snapshot(&SnapshotData {
+        .register_snapshot(&AudioSnapshot {
             name: "quiet".into(),
             priority: 1,
             bus_volumes: vec![],

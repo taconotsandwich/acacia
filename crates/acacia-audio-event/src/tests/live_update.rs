@@ -5,7 +5,7 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioMixerSettings;
-use acacia_audio_mixer::event::parameter::{ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio_mixer::event::parameter::{AudioEventParameterFlags, AudioEventParameterInfo, ParameterKind};
 use acacia_ecs::World;
 use acacia_inspection::{
     InspectionProviderFactory, InspectionRegistry, InspectionRequest, PlaySessionId, register_provider,
@@ -259,13 +259,13 @@ fn an_event_label_edit_selects_that_label_and_refuses_an_unknown_one() {
             max_instances: 1,
             stealing: StealingMode::Oldest,
             instrument: Instrument::Programmer { name: "line".into() },
-            parameters: vec![ParameterDefinition {
+            parameters: vec![AudioEventParameterInfo {
                 name: "surface".into(),
                 kind: ParameterKind::Labeled {
                     labels: vec!["wood".into(), "stone".into()],
                     default: 0,
                 },
-                flags: ParameterFlags::empty(),
+                flags: AudioEventParameterFlags::empty(),
             }],
             automation: Vec::new(),
             timeline: Timeline::default(),

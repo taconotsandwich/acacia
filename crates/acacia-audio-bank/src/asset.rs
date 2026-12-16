@@ -6,7 +6,7 @@ use acacia_loader::{Handle, UntypedHandle};
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
 use acacia_audio_event_model::{AudioEvent, schema::AudioLanguageVariants};
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_audio_source_graph::definition::AudioSourceGraphDefinition;
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
@@ -28,7 +28,7 @@ pub enum AudioBankAsset<H: ControlHost> {
     Clip(AssetId, Arc<AudioClip>),
     Event(AssetId, Arc<AudioEvent>),
     SourceGraph(AssetId, Arc<AudioSourceGraphDefinition<H>>),
-    Snapshot(AssetId, Arc<SnapshotData>),
+    Snapshot(AssetId, Arc<AudioSnapshot>),
     LanguageVariants(AssetId, Arc<AudioLanguageVariants>),
     SurfaceMaterial(AssetId, Arc<AudioSurfaceMaterial>),
 }
@@ -174,7 +174,7 @@ macro_rules! loaded_asset {
 loaded_asset!(AudioClip, Clip);
 loaded_asset!(AudioEvent, Event);
 loaded_asset!(AudioSourceGraphDefinition<H>, SourceGraph);
-loaded_asset!(SnapshotData, Snapshot);
+loaded_asset!(AudioSnapshot, Snapshot);
 loaded_asset!(AudioLanguageVariants, LanguageVariants);
 loaded_asset!(AudioSurfaceMaterial, SurfaceMaterial);
 
@@ -191,7 +191,7 @@ impl<H: ControlHost> TryFrom<&UntypedHandle> for AudioBankAsset<H> {
         if let Some(handle) = handle.typed::<AudioSourceGraphDefinition<H>>() {
             return Self::try_from(&handle);
         }
-        if let Some(handle) = handle.typed::<SnapshotData>() {
+        if let Some(handle) = handle.typed::<AudioSnapshot>() {
             return Self::try_from(&handle);
         }
         if let Some(handle) = handle.typed::<AudioLanguageVariants>() {

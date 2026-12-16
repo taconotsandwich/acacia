@@ -7,7 +7,7 @@ use std::fmt;
 use std::path::Path;
 
 use acacia_audio::{
-    AudioBankAsset, AudioBankId, AudioBankInfo, AudioBankLease, AudioBankLoadOptions, AudioBanks, AudioClip,
+    AudioBank, AudioBankAsset, AudioBankInfo, AudioBankLease, AudioBankLoadOptions, AudioBanks, AudioClip,
     AudioClipLoadType, AudioCodec, AudioError, AudioMemoryCategory, AudioSampleMemory,
 };
 
@@ -57,13 +57,13 @@ impl std::error::Error for BankResidencyError {
 #[derive(Default)]
 pub struct Residency {
     banks: AudioBanks,
-    loaded: BTreeMap<String, AudioBankId>,
+    loaded: BTreeMap<String, AudioBank>,
     references: BTreeMap<String, Vec<AudioBankLease>>,
     failures: BTreeMap<String, Vec<String>>,
 }
 
 impl Residency {
-    fn bank(&self, group: &str) -> Result<AudioBankId, BankResidencyError> {
+    fn bank(&self, group: &str) -> Result<AudioBank, BankResidencyError> {
         self.loaded
             .get(group)
             .copied()
@@ -103,7 +103,7 @@ impl Residency {
 
     fn load_clip(
         &self,
-        bank: AudioBankId,
+        bank: AudioBank,
         asset: &CatalogAsset,
         codec: AudioCodec,
         read: &mut impl FnMut(&CatalogAsset) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>,

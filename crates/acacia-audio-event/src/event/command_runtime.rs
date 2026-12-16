@@ -11,7 +11,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
 use acacia_audio_event_model::{AudioEvent, EventCommand};
-use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::AudioEventParameterFlags;
 
 impl AudioEvents {
     pub(super) fn update_command_instrument(
@@ -101,9 +101,9 @@ impl AudioEvents {
                         .find(|(_, item)| &item.name == parameter)
                         .ok_or_else(|| invalid("unknown command target parameter"))?;
                     ParameterValue::new(parameter).set(parameter, *value)?;
-                    if parameter.flags.contains(ParameterFlags::GLOBAL) {
+                    if parameter.flags.contains(AudioEventParameterFlags::GLOBAL) {
                         self.set_global_parameter(&parameter.name, *value)?;
-                    } else if parameter.flags.contains(ParameterFlags::OWNER) {
+                    } else if parameter.flags.contains(AudioEventParameterFlags::OWNER) {
                         self.set_instance_owner_parameter(instance.concurrency_owner, &parameter.name, *value)?;
                     } else {
                         for target in self.instances.values_mut().chain(std::iter::once(&mut *instance)) {

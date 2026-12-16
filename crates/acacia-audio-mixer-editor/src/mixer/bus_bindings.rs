@@ -10,8 +10,8 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::ops::RangeInclusive;
 
 use acacia_audio::{
-    AudioBusBindings, AudioBusMeter, AudioMixerSettings, Automation, AutomationTarget, EnvelopeMode, EnvelopeOptions,
-    ParameterDefinition, ParameterFlags, ParameterKind,
+    AudioBusBindings, AudioBusMeter, AudioEventParameterFlags, AudioEventParameterInfo, AudioMixerSettings, Automation,
+    AutomationTarget, EnvelopeMode, EnvelopeOptions, ParameterKind,
 };
 use acacia_audio_effects::CurveShape;
 
@@ -26,9 +26,9 @@ use acacia_audio_session_editor::catalog::load_mixer;
 const SECTION: &str = "bus_bindings";
 
 /// The flags a scope gives a parameter, or why a binding cannot read it.
-pub fn parse_scope(text: &str) -> Result<ParameterFlags, MixerPlanError> {
+pub fn parse_scope(text: &str) -> Result<AudioEventParameterFlags, MixerPlanError> {
     match text {
-        "" | "global" => Ok(ParameterFlags::GLOBAL),
+        "" | "global" => Ok(AudioEventParameterFlags::GLOBAL),
         "instance" | "owner" => Err(MixerPlanError::NonGlobalBindingScope { scope: text.to_owned() }),
         _ => Err(MixerPlanError::InvalidParameterScope { value: text.to_owned() }),
     }
@@ -41,11 +41,11 @@ pub fn continuous_parameter(
     min: f32,
     max: f32,
     default: f32,
-) -> Result<ParameterDefinition, MixerPlanError> {
+) -> Result<AudioEventParameterInfo, MixerPlanError> {
     if name.is_empty() {
         return Err(MixerPlanError::EmptyParameterName);
     }
-    Ok(ParameterDefinition {
+    Ok(AudioEventParameterInfo {
         name: name.to_string(),
         kind: ParameterKind::Continuous { min, max, default },
         flags: parse_scope(scope)?,
@@ -70,7 +70,7 @@ fn appended(text: &str, count: usize, list: &str) -> Result<(String, Vec<FieldEd
 /// Declare `parameter`, or give the one of that name its range.
 pub fn plan_set_binding_parameter(
     text: &str,
-    parameter: &ParameterDefinition,
+    parameter: &AudioEventParameterInfo,
 ) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let ParameterKind::Continuous { min, max, default } = parameter.kind else {
         return Err(MixerPlanError::NonContinuousParameter { name: None });

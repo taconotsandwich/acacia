@@ -1,13 +1,13 @@
 use crate::device::mixer;
 use crate::value;
-use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::AudioSnapshot;
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::loaded_asset;
 use std::sync::Arc;
 
-fn snapshot(asset: u64) -> Result<Arc<SnapshotData>, StatusCode> {
-    loaded_asset::<SnapshotData>(asset).ok_or_else(|| value::invalid("asset is not a loaded AudioSnapshotAsset"))
+fn snapshot(asset: u64) -> Result<Arc<AudioSnapshot>, StatusCode> {
+    loaded_asset::<AudioSnapshot>(asset).ok_or_else(|| value::invalid("asset is not a loaded AudioSnapshotAsset"))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
