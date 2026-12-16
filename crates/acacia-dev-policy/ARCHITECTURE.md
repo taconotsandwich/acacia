@@ -22,7 +22,7 @@ Package: none. Zone: dev.
   temporary checkouts with stub tools, so a script change is tested
   without a real toolchain run.
 - Checks C ABI symbol spelling from `crates/*/api/*.toml`, 2D/3D spelling in
-  crate and module names, absence of `#[deprecated]`, vague error enum
+  crate and module names, public type and variant acronyms, absence of `#[deprecated]`, vague error enum
   variants, and generates and checks freshness of `.config/rust-public-api.tsv`
   via `cargo-public-api`.
 
@@ -30,7 +30,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `src/naming_policy` | C ABI spelling (`c_abi`), 2D/3D crate/module names (`dimension_names`), `#[deprecated]` ban (`deprecated`), vague error variants (`vague_error_variant`), derive attributes and struct field order (`derive_attributes`), crate-to-assembly map (`script_crates`), `pub mod script` discovery and no-glob validation (`script_module`), `pub type` alias expansion (`type_alias`), script-module seed report (`script_seed`), and `.config/rust-public-api.tsv` generation and freshness (`rust_public_api`) |
+| `src/naming_policy` | public acronym spelling (`acronym`), C ABI spelling (`c_abi`), 2D/3D crate/module names (`dimension_names`), `#[deprecated]` ban (`deprecated`), vague error variants (`vague_error_variant`), derive attributes and struct field order (`derive_attributes`), crate-to-assembly map (`script_crates`), `pub mod script` discovery and no-glob validation (`script_module`), `pub type` alias expansion (`type_alias`), script-module seed report (`script_seed`), and `.config/rust-public-api.tsv` generation and freshness (`rust_public_api`) |
 | `src/bin/naming_policy.rs` | Reporting, check, `rust-public-api` freshness, and `script-seed` CLI (`naming-policy`) |
 | `src/tests/dependency_contract` | The editor app never reaches `acacia-script-rs` through `acacia-editor-runtime` (in-process play), `acacia-editor-cli` never reaches it at all (`acacia-play-child` is the positive control), `acacia-import-worker` builds never reach any `*-shader-aot` crate (`acacia-import/shader-compiler` is the positive control), `acacia-play-child` normal dependencies never reach `acacia-shader-aot`, `acacia-rendering-shader-aot` or any `*-shader-aot` crate (`acacia-build` is the positive control), and `acacia-play-child` with `project-tests` and every `editor-package-*` feature leaves `acacia-node/node-references` and `acacia-runtime/input-maps` off until those switches are enabled |
 | `src/tests/backend_features` | `acacia-video-vulkan` leaves `acacia-gpu` on its native backend: its feature tree never turns on the `wgpu` feature |

@@ -5,6 +5,7 @@
 //! generating and checking freshness of `.config/rust-public-api.tsv` via
 //! `cargo-public-api`.
 
+mod acronym;
 pub mod c_abi;
 pub mod deprecated;
 pub mod derive_attributes;
@@ -80,6 +81,7 @@ pub fn run_all_rules(root: &Path) -> Result<Vec<RuleReport>, String> {
     let dep_violations = deprecated::check_workspace(root)?;
     let vague_err_violations = vague_error_variant::check_workspace(root)?;
     Ok(vec![
+        RuleReport::new(acronym::RULE_ID, acronym::check_workspace(root)?),
         RuleReport::new(c_abi::RULE_ID, c_abi_violations),
         RuleReport::new(dimension_names::RULE_ID, dim_violations),
         RuleReport::new(deprecated::RULE_ID, dep_violations),
