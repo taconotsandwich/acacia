@@ -47,7 +47,7 @@ public partial class SerializationGoldenTests
             TreeSerializer.Write(new GoldenOptions { masterVolume = 0.5f, quality = "ultra" })
         );
 
-        Assert.Equal(Table(("masterVolume", 0.5), ("quality", "ultra")), BinaryValueReader.DecodeTable(fixture));
+        Assert.Equal(Table(("master_volume", 0.5), ("quality", "ultra")), BinaryValueReader.DecodeTable(fixture));
         AssertRewritesTo(fixture, TreeSerializer.Read<GoldenOptions>(fixture, TreeLoadMode.Strict));
     }
 

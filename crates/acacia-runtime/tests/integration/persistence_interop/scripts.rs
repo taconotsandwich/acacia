@@ -173,7 +173,7 @@ fn a_stored_key_the_type_does_not_have_fails_the_save_read_with_its_path() {
         let Err(error @ PersistenceError::Serialization { .. }) = &result else {
             panic!("a serialization error: {result:?}");
         };
-        assert_eq!(error.to_string(), "masterVolume: unknown key.");
+        assert_eq!(error.to_string(), "master_volume: unknown key.");
     });
 }
 
@@ -259,7 +259,7 @@ fn reset_field_sets_one_stored_field_back_and_saves() {
 fn reset_field_takes_the_stored_key_of_a_field_the_type_stores() {
     let store = Store::new(4);
     in_script(&store.world, script_persistence_seam(), |ctx| {
-        for field in ["master_volume", "volume", "  "] {
+        for field in ["masterVolume", "volume", "  "] {
             let result = ctx.options().reset_field::<GoldenOptions>(field);
             assert!(
                 matches!(result, Err(PersistenceError::InvalidArgument(_))),

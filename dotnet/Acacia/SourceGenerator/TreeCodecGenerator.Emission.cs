@@ -97,7 +97,7 @@ namespace Acacia.SourceGenerator
                 if (checkKeys)
                 {
                     List<string> known = fields
-                        .Select(field => field.Name)
+                        .Select(field => field.Key)
                         .Concat(former.SelectMany(keys => keys))
                         .ToList();
                     _sb.AppendLine();
@@ -139,7 +139,7 @@ namespace Acacia.SourceGenerator
                     _sb.AppendLine("            {");
                     for (int j = 0; j < fields.Count; j++)
                     {
-                        string key = GeneratorStrings.Quote(fields[j].Name);
+                        string key = GeneratorStrings.Quote(fields[j].Key);
                         _sb.Append("                at = ").Append(key).AppendLine(";");
                         _sb.Append("                t.Add(")
                             .Append(key)
@@ -176,7 +176,7 @@ namespace Acacia.SourceGenerator
                     _sb.AppendLine("            object v;");
                 for (int j = 0; j < fields.Count; j++)
                 {
-                    string key = GeneratorStrings.Quote(fields[j].Name);
+                    string key = GeneratorStrings.Quote(fields[j].Key);
                     _sb.Append("            if (table.TryGetValue(").Append(key).Append(", out v)");
                     foreach (string old in former[j])
                         _sb.Append(" || table.TryGetValue(").Append(GeneratorStrings.Quote(old)).Append(", out v)");
@@ -210,17 +210,17 @@ namespace Acacia.SourceGenerator
 
             /// <summary>
             /// The old keys each field reads when its own is not stored, from
-            /// <c>[FormerlyNamed]</c>: an old key that is another field's name, or that an
+            /// <c>[FormerlyNamed]</c>: an old key that is another field's key, or that an
             /// earlier field claims, is left out.
             /// </summary>
             private static List<string>[] FormerKeys(List<FieldModel> fields)
             {
-                var taken = new HashSet<string>(fields.Select(field => field.Name), StringComparer.Ordinal);
+                var taken = new HashSet<string>(fields.Select(field => field.Key), StringComparer.Ordinal);
                 var keys = new List<string>[fields.Count];
                 for (int j = 0; j < fields.Count; j++)
                 {
                     keys[j] = new List<string>();
-                    foreach (string name in fields[j].FormerNames)
+                    foreach (string name in fields[j].FormerKeys)
                     {
                         if (taken.Add(name))
                             keys[j].Add(name);

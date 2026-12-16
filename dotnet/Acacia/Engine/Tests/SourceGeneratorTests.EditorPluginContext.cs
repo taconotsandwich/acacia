@@ -133,7 +133,7 @@ public partial class SourceGeneratorTests
                 .Single(schema => schema.Name == "EditorContextOptions");
             saveSchema = PersistenceRegistry.GetSaveSchemas().Single(schema => schema.Name == "EditorContextOptions");
             var field = Assert.Single(optionsSchema.Fields);
-            Assert.Equal(new PersistenceFieldSchema("Value", "int"), field);
+            Assert.Equal(new PersistenceFieldSchema("value", "int"), field);
         }
 
         void AssertGameplayBindings()
@@ -149,7 +149,7 @@ public partial class SourceGeneratorTests
             var assetId = AssetId.New();
             Assert.Equal(
                 0,
-                DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode("type = \"EditorContextData\"\nValue = 37"))
+                DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode("type = \"EditorContextData\"\nvalue = 37"))
             );
             var data = Assert.IsAssignableFrom<AcaciaDataAsset>(DataBridge.GetCached(assetId));
             Assert.Same(gameplayAssembly, data.GetType().Assembly);

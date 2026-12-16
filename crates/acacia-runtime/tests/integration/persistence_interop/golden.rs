@@ -13,7 +13,7 @@ impl Resource for GoldenTexture {}
 
 /// The managed `[Options] GoldenOptions`.
 #[options]
-#[serializable(name = "Acacia.Engine.Tests.GoldenOptions", rename_all = "camelCase")]
+#[serializable(name = "Acacia.Engine.Tests.GoldenOptions")]
 #[derive(Debug, PartialEq)]
 pub struct GoldenOptions {
     pub master_volume: f32,

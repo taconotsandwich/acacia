@@ -238,8 +238,8 @@ public partial class SourceGeneratorTests
             .EnumerateArray()
             .Select(field => field.GetProperty("name").GetString()!)
             .ToArray();
-        Assert.Contains("Inherited", fieldNames);
-        Assert.Contains("Visible", fieldNames);
+        Assert.Contains("inherited", fieldNames);
+        Assert.Contains("visible", fieldNames);
         Assert.DoesNotContain("Hidden", fieldNames);
 
         string spoofedRegistration = Assert
@@ -277,7 +277,7 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
         using JsonDocument exactDocument = JsonDocument.Parse(ExtractGeneratedConstString(exactManifestSource, "Json"));
         Assert.Equal(
-            new[] { "Internal", "Public" },
+            new[] { "internal", "public" },
             Assert
                 .Single(exactDocument.RootElement.GetProperty("types").EnumerateArray())
                 .GetProperty("fields")

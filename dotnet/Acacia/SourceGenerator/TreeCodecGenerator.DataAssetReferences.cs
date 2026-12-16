@@ -105,7 +105,7 @@ namespace Acacia.SourceGenerator
             List<Diagnostic> diagnostics
         )
         {
-            FieldModel? reserved = implementer.Fields.FirstOrDefault(candidate => candidate.Name == "type");
+            FieldModel? reserved = implementer.Fields.FirstOrDefault(candidate => candidate.Key == "type");
             if (reserved == null || !reported.Add("type\u001f" + implementer.Canonical))
                 return;
             Location location = SourceLocation(reserved.Symbol);

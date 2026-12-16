@@ -91,6 +91,17 @@ namespace Acacia.SourceGenerator
                     {
                         if (model.Problem != null)
                             continue;
+                        FieldModel? shared = SharedKey(model);
+                        if (shared != null)
+                        {
+                            model.Problem = new Problem(
+                                model.Symbol.ToDisplayString(),
+                                "two fields are stored under the key '" + shared.Key + "'",
+                                shared.Symbol
+                            );
+                            changed = true;
+                            continue;
+                        }
                         foreach (FieldModel field in model.Fields)
                         {
                             Problem? problem = ProblemOf(field.Shape);
@@ -146,6 +157,13 @@ namespace Acacia.SourceGenerator
                 return model;
             }
 
+            /// <summary>The later of two fields of <paramref name="model"/> whose names share a key, or null.</summary>
+            private static FieldModel? SharedKey(ObjectModel model)
+            {
+                var keys = new HashSet<string>(StringComparer.Ordinal);
+                return model.Fields.FirstOrDefault(field => !keys.Add(field.Key));
+            }
+
             private Problem? ObjectProblem(INamedTypeSymbol type, bool dataAsset)
             {
                 string name = type.ToDisplayString();
@@ -185,7 +203,7 @@ namespace Acacia.SourceGenerator
                     ? current => GeneratorTypes.IsExactEngineType(current, "AcaciaDataAsset")
                     : WindowStop(type);
                 List<IFieldSymbol> fields = GeneratorFields.Collect(type, _compilation.Assembly, stopAt);
-                fields.Sort((left, right) => CompareUtf8(left.Name, right.Name));
+                fields.Sort((left, right) => CompareUtf8(FieldModel.KeyOf(left.Name), FieldModel.KeyOf(right.Name)));
                 foreach (IFieldSymbol field in fields)
                 {
                     bool needsAccessor = !_compilation.IsSymbolAccessibleWithin(field, _compilation.Assembly);

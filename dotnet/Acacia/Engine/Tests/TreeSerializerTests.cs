@@ -100,7 +100,7 @@ public partial class TreeSerializerTests
         Dictionary<string, object> table = TreeSerializer.WriteTable(source);
 
         Assert.Equal(-1L, table["huge"]);
-        Assert.Equal(4_000_000_000L, table["unsignedCount"]);
+        Assert.Equal(4_000_000_000L, table["unsigned_count"]);
         Assert.Equal(1.5, table["speed"]);
         Assert.Equal("q", table["letter"]);
         Assert.Equal("Fire", table["damage"]);
@@ -108,7 +108,7 @@ public partial class TreeSerializerTests
         Assert.Equal(string.Empty, table["texture"]);
         Assert.Equal(0L, table["entity"]);
         Assert.Equal(new List<object> { 1L, 2L, 3L, 4L }, table["color32"]);
-        Assert.Equal(new List<object> { 1L, 2L, 3L, 4L }, table["rectInt"]);
+        Assert.Equal(new List<object> { 1L, 2L, 3L, 4L }, table["rect_int"]);
         Assert.Equal(new List<object> { 0.0, 0.0, 0.0, 1.0 }, table["rotation"]);
         AssertNull(table["title"]);
         AssertNull(table["maybe"]);
@@ -230,8 +230,8 @@ public partial class TreeSerializerTests
             Read<TreeCollections>(ActionsWithBadEnum(), TreeLoadMode.Strict)
         );
 
-        Assert.Equal("actions[2].damageType", error.Path);
-        Assert.StartsWith("actions[2].damageType: ", error.Message, StringComparison.Ordinal);
+        Assert.Equal("actions[2].damage_type", error.Path);
+        Assert.StartsWith("actions[2].damage_type: ", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -347,7 +347,7 @@ public partial class TreeSerializerTests
         Assert.True(TreeSerializer.CanSerialize<TestDataAsset>());
 
         TestDataAsset asset = Read<TestDataAsset>(
-            new Dictionary<string, object> { ["Level"] = 3L },
+            new Dictionary<string, object> { ["level"] = 3L },
             TreeLoadMode.Strict
         );
 
@@ -374,8 +374,8 @@ public partial class TreeSerializerTests
             ["actions"] = new List<object>
             {
                 new Dictionary<string, object> { ["name"] = "jab" },
-                new Dictionary<string, object> { ["damageType"] = "Fire" },
-                new Dictionary<string, object> { ["damageType"] = "Lightning", ["power"] = 9L },
+                new Dictionary<string, object> { ["damage_type"] = "Fire" },
+                new Dictionary<string, object> { ["damage_type"] = "Lightning", ["power"] = 9L },
             },
         };
 }

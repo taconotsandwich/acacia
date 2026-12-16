@@ -199,12 +199,18 @@ namespace Acacia.SourceGenerator
             sb.AppendLine($"{indent}    new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema[]");
             sb.AppendLine($"{indent}    {{");
             List<IFieldSymbol> fields = GeneratorFields.Collect(type, compilation.Assembly);
-            fields.Sort((left, right) => TreeCodecGenerator.CompareUtf8(left.Name, right.Name));
+            fields.Sort(
+                (left, right) =>
+                    TreeCodecGenerator.CompareUtf8(
+                        GeneratorNaming.StoredKey(left.Name),
+                        GeneratorNaming.StoredKey(right.Name)
+                    )
+            );
             foreach (IFieldSymbol field in fields)
             {
                 sb.AppendLine(
                     $"{indent}        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("
-                        + $"\"{GeneratorStrings.LiteralBody(field.Name)}\", "
+                        + $"\"{GeneratorStrings.LiteralBody(GeneratorNaming.StoredKey(field.Name))}\", "
                         + $"\"{GeneratorStrings.LiteralBody(field.Type.ToDisplayString())}\"),"
                 );
             }

@@ -260,10 +260,16 @@ namespace Acacia.SourceGenerator
 
             public string Name => Symbol.Name;
 
+            /// <summary>The key the field is stored under: its name in snake_case.</summary>
+            public string Key => KeyOf(Symbol.Name);
+
             /// <summary>
-            /// The old names <c>[FormerlyNamed]</c> lists, whose stored keys fill the field when its own is not stored.
+            /// The keys of the old names <c>[FormerlyNamed]</c> lists, which fill the field when its own is not stored.
             /// </summary>
-            public string[] FormerNames => GeneratorTypes.FormerNames(Symbol);
+            public string[] FormerKeys => GeneratorTypes.FormerNames(Symbol).Select(KeyOf).ToArray();
+
+            /// <summary>The key a field called <paramref name="name"/> is stored under.</summary>
+            public static string KeyOf(string name) => GeneratorNaming.StoredKey(name);
 
             public Shape Shape { get; }
 

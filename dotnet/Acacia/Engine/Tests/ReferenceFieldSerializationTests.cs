@@ -178,7 +178,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
     {
         Dictionary<string, object> table = TreeSerializer.WriteTable(new ReloadReferenceHolder());
 
-        Assert.Equal(new[] { "Icon" }, table.Keys);
+        Assert.Equal(new[] { "icon" }, table.Keys);
     }
 
     [Fact]
@@ -189,7 +189,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
 
         Dictionary<string, object> table = TreeSerializer.WriteTable(holder);
 
-        Assert.Equal(id.ToString(), table["Icon"]);
+        Assert.Equal(id.ToString(), table["icon"]);
     }
 
     [Fact]
@@ -201,7 +201,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
 
         TreeSerializer.ReadInto(ref holder, table, TreeLoadMode.Lenient);
 
-        Assert.Equal(string.Empty, table["Icon"]);
+        Assert.Equal(string.Empty, table["icon"]);
         Assert.Null(holder.Icon);
     }
 

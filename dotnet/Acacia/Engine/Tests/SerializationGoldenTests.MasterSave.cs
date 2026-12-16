@@ -93,9 +93,9 @@ public partial class SerializationGoldenTests
         bool old = version == LegacyMasterSaveVersion;
         Dictionary<string, object> tree = Table(
             ("$version", (long)version),
-            ("builtHouses", Items("forge", "mill")),
+            ("built_houses", Items("forge", "mill")),
             ("equipped", Table(("Head", HelmId), (old ? "Hand" : "Weapon", SwordId))),
-            ("playerPosition", Items(1.5, 0.0, -3.0)),
+            ("player_position", Items(1.5, 0.0, -3.0)),
             (
                 "quests",
                 Items(
@@ -118,18 +118,18 @@ public partial class SerializationGoldenTests
                     TreeRef(2)
                 )
             ),
-            ("spawnWindows", Table(("forest", Table(("max", 18L), ("min", 6L)))))
+            ("spawn_windows", Table(("forest", Table(("max", 18L), ("min", 6L)))))
         );
         if (old)
         {
             tree.Add("gold", 120L);
             tree.Add("legacyFlags", Items("met_king", "saw_ending"));
-            tree.Add("storyFlags", Table(("found_map", true)));
+            tree.Add("story_flags", Table(("found_map", true)));
         }
         else
         {
             tree.Add("coins", 120L);
-            tree.Add("storyFlags", Table(("found_map", true), ("met_king", true), ("saw_ending", true)));
+            tree.Add("story_flags", Table(("found_map", true), ("met_king", true), ("saw_ending", true)));
         }
         return tree;
     }

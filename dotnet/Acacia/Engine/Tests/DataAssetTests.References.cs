@@ -16,18 +16,18 @@ public partial class DataAssetTests
     /// </summary>
     private const string AbilityExample = """
         type = "AbilityData"
-        abilityName = "Toxic Detonation"
+        ability_name = "Toxic Detonation"
         cooldown = { min = 1.0, max = 2.5 }
         [[actions]]
         type = "ApplyDamageAction"
-        damageType = "Poison"
-        rawDamage = { inputType = "EffectStacks", multiplier = 3.0 }
+        damage_type = "Poison"
+        raw_damage = { input_type = "EffectStacks", multiplier = 3.0 }
         [[actions]]
         type = "CompareStatusAction"
         op = "GreaterThan"
-        [actions.actionToExecute]
+        [actions.action_to_execute]
         type = "ApplyHealAction"
-        [[onHit]]
+        [[on_hit]]
         type = "Burn"
         dps = 4.0
         """;
@@ -88,7 +88,7 @@ public partial class DataAssetTests
     {
         AbilityData ability = LoadAbility(
             "type = \"AbilityData\"\n[[actions]]\ntype = \"CompareStatusAction\"\n"
-                + $"[actions.actionToExecute]\ntype = \"{type}\"\namount = 3.0\n"
+                + $"[actions.action_to_execute]\ntype = \"{type}\"\namount = 3.0\n"
         );
 
         var compare = Assert.IsType<CompareStatusAction>(Assert.Single(ability.actions));
@@ -99,7 +99,7 @@ public partial class DataAssetTests
     public void Load_AGenericImplementationTakesItsTypeArgumentsFromTheField()
     {
         AbilityData ability = LoadAbility(
-            "type = \"AbilityData\"\n[[onHit]]\ntype = \"Acacia.Engine.Tests.Abilities.Burn<Acacia.Engine.Tests."
+            "type = \"AbilityData\"\n[[on_hit]]\ntype = \"Acacia.Engine.Tests.Abilities.Burn<Acacia.Engine.Tests."
                 + "Abilities.Fire>\"\ndps = 2.0\n"
         );
 
@@ -115,7 +115,7 @@ public partial class DataAssetTests
         Dictionary<string, object> table = TreeSerializer.WriteTable(ability);
 
         var burn = Assert.IsType<Dictionary<string, object>>(
-            Assert.Single(Assert.IsType<List<object>>(table["onHit"]))
+            Assert.Single(Assert.IsType<List<object>>(table["on_hit"]))
         );
         Assert.Equal("Acacia.Engine.Tests.Abilities.Burn<Acacia.Engine.Tests.Abilities.Fire>", burn["$type"]);
     }
@@ -123,8 +123,8 @@ public partial class DataAssetTests
     [Theory]
     [InlineData(
         "[[actions]]\ntype = \"ApplyHealAction\"\n[[actions]]\ntype = \"CompareStatusAction\"\n[actions."
-            + "actionToExecute]\ntype = \"Teleport\"\n",
-        "actions[1].actionToExecute.type",
+            + "action_to_execute]\ntype = \"Teleport\"\n",
+        "actions[1].action_to_execute.type",
         "'Teleport' is not a known [Reference] implementation of 'Acacia.Engine.Tests.Abilities.AbilityAction'."
     )]
     [InlineData("[[actions]]\namount = 2.0\n", "actions[0]", "A [Reference] object needs a 'type' key.")]

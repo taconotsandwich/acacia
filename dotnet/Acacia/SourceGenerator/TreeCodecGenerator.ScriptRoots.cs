@@ -35,7 +35,9 @@ namespace Acacia.SourceGenerator
                     );
                     _objects.Add(type, model);
                     var fields = BehaviourRegistrationGenerator.TreeScripts.ReloadFields(type, _compilation);
-                    fields.Sort((left, right) => CompareUtf8(left.Name, right.Name));
+                    fields.Sort(
+                        (left, right) => CompareUtf8(FieldModel.KeyOf(left.Name), FieldModel.KeyOf(right.Name))
+                    );
                     foreach (IFieldSymbol field in fields)
                     {
                         bool needsAccessor = !_compilation.IsSymbolAccessibleWithin(field, _compilation.Assembly);

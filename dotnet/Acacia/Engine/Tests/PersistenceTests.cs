@@ -87,7 +87,7 @@ public class PersistenceTests
     {
         var options = new TestOptions { masterVolume = 0.25f, quality = "low" };
 
-        Options.ResetField(options, nameof(TestOptions.masterVolume));
+        Options.ResetField(options, "master_volume");
 
         Assert.Equal((1f, "low"), (options.masterVolume, options.quality));
         Assert.Throws<MissingMemberException>(() => Options.ResetField(options, "MasterVolume"));
@@ -115,7 +115,7 @@ public class PersistenceTests
         Assert.Equal(
             new[]
             {
-                new PersistenceFieldSchema("masterVolume", "float"),
+                new PersistenceFieldSchema("master_volume", "float"),
                 new PersistenceFieldSchema("quality", "string"),
             },
             schema.Fields

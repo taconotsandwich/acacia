@@ -197,12 +197,12 @@ namespace Acacia.SourceGenerator
                         sb.Append(',');
                     DataFieldInfo f = d.Fields[i];
                     sb.Append("{\"name\":");
-                    sb.Append(GeneratorStrings.JsonString(f.Name));
-                    // The tree codec keys each field by its C# name with no casing
-                    // transform. Emit it explicitly so the editor write path keys off
-                    // the manifest, not an inferred convention.
+                    sb.Append(GeneratorStrings.JsonString(f.Key));
+                    // The tree codec keys each field by its name in snake_case, and the
+                    // manifest names the field by that key. Emit the key explicitly so the
+                    // editor write path keys off the manifest, not an inferred convention.
                     sb.Append(",\"tomlKey\":");
-                    sb.Append(GeneratorStrings.JsonString(f.Name));
+                    sb.Append(GeneratorStrings.JsonString(f.Key));
                     sb.Append(",\"type\":");
                     sb.Append(f.TypeTagJson);
                     sb.Append('}');

@@ -60,21 +60,21 @@ fn typed_data_nested_past_the_depth_limit_is_an_import_error() {
 #[test]
 fn ability_example_bakes_the_shared_fixture() {
     const ABILITY: &str = r#"type = "AbilityData"
-abilityName = "Toxic Detonation"
+ability_name = "Toxic Detonation"
 cooldown = { min = 1.0, max = 2.5 }
 
 [[actions]]
 type = "ApplyDamageAction"
-damageType = "Poison"
-rawDamage = { inputType = "EffectStacks", multiplier = 3.0 }
+damage_type = "Poison"
+raw_damage = { input_type = "EffectStacks", multiplier = 3.0 }
 
 [[actions]]
 type = "CompareStatusAction"
 op = "GreaterThan"
-[actions.actionToExecute]
+[actions.action_to_execute]
 type = "ApplyHealAction"
 
-[[onHit]]
+[[on_hit]]
 type = "Burn"
 dps = 4.0
 "#;

@@ -35,7 +35,7 @@ public sealed class TreeHero : IUpgradable, ISerializationCallbacks
         names = stored.Names.Order(StringComparer.Ordinal).ToList();
         if (fromVersion < 2 && stored.TryGet("rank", out int rank))
             level = rank * 10;
-        if (stored.TryGet("legacyTitles", out List<string>? legacy))
+        if (stored.TryGet("legacy_titles", out List<string>? legacy))
             titles.AddRange(legacy!);
         stored.TryGet("mood", out rawMood);
         moodAsEnum = stored.TryGet("mood", out TreeWeather _);
