@@ -13,8 +13,8 @@ namespace Acacia.SourceGenerator
         /// </summary>
         internal static class TreeLeaves
         {
-            private const string Small = "TreeWriter.Of((long){0})";
-            private const string Plain = "TreeWriter.Of({0})";
+            private const string Small = TreeWriterType + ".Of((long){0})";
+            private const string Plain = TreeWriterType + ".Of({0})";
 
             public static Shape? Of(ITypeSymbol type, string code)
             {
@@ -45,7 +45,7 @@ namespace Acacia.SourceGenerator
                     case SpecialType.System_Double:
                         return Reader(code, "ToDouble", Plain);
                     case SpecialType.System_String:
-                        return Shape.Leaf(code, "TreeReader.StringOf({0})", Plain);
+                        return Shape.Leaf(code, TreeReaderType + ".StringOf({0})", Plain);
                 }
                 if (type is INamedTypeSymbol audio && AudioLeaf(audio, code) is { } audioLeaf)
                     return audioLeaf;
@@ -53,7 +53,11 @@ namespace Acacia.SourceGenerator
                 {
                     string[] former = FormerMembers(type);
                     return former.Length == 0
-                        ? Shape.Leaf(code, "DataValueReader.ToEnum<" + code + ">({0})", "TreeWriter.OfEnum({0})")
+                        ? Shape.Leaf(
+                            code,
+                            DataValueReaderType + ".ToEnum<" + code + ">({0})",
+                            TreeWriterType + ".OfEnum({0})"
+                        )
                         : Shape.EnumLeaf(code, former);
                 }
                 if (type is not INamedTypeSymbol named)
@@ -72,7 +76,7 @@ namespace Acacia.SourceGenerator
                 )
                 {
                     string asset = named.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                    return Shape.Leaf(code, "DataValueReader.ToAssetRef<" + asset + ">({0})", Plain);
+                    return Shape.Leaf(code, DataValueReaderType + ".ToAssetRef<" + asset + ">({0})", Plain);
                 }
                 return null;
             }
@@ -125,7 +129,7 @@ namespace Acacia.SourceGenerator
             }
 
             private static Shape Reader(string code, string method, string write) =>
-                Shape.Leaf(code, "DataValueReader." + method + "({0})", write);
+                Shape.Leaf(code, DataValueReaderType + "." + method + "({0})", write);
 
             /// <summary>
             /// The audio settings values that keep the native mixer's spelling, read and written by
@@ -143,7 +147,7 @@ namespace Acacia.SourceGenerator
                 };
                 if (value == null || !GeneratorTypes.IsExactEngineType(type, type.Name))
                     return null;
-                const string values = "global::Acacia.Engine.AudioSettingsDataValues.";
+                const string values = "global::Acacia.Engine.CompilerServices.AudioSettingsDataValues.";
                 return Shape.Leaf(code, values + "Read" + value + "({0})", values + "Write" + value + "({0})");
             }
 

@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Engine;
 

@@ -1,6 +1,9 @@
-namespace Acacia.Engine.Serialization;
+using System.ComponentModel;
+
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>How a value-tree read treats data that does not fit the C# type.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public enum TreeLoadMode
 {
     /// <summary>

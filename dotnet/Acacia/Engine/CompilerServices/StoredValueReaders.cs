@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// The value readers <see cref="StoredFields.TryGet{T}"/> uses in one assembly: the generated

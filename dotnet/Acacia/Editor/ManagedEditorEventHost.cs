@@ -4,7 +4,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.World;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Editor;
 

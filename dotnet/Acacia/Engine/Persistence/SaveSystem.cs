@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Persistence;

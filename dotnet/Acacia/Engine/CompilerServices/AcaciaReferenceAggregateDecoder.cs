@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 public delegate T AcaciaReferenceAggregateDecoder<T>(byte[] payload, AcaciaReferenceValueResolver resolver);

@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// The tree encoding of the audio settings values that keep the native mixer's spelling: a

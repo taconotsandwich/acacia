@@ -1,7 +1,8 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
+using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class AcaciaReferencePayloadWriter

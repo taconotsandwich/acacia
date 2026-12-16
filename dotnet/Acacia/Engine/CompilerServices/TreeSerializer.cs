@@ -1,13 +1,15 @@
 using System.ComponentModel;
 using System.Runtime.Loader;
+using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Writes and reads <c>[Serializable]</c> types and data assets as <c>AVAL</c> value trees,
 /// through the codec the source generator emits for each type. A missing key keeps the
 /// value the field already holds, in every <see cref="TreeLoadMode"/>.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class TreeSerializer
 {
     private static readonly Lock Gate = new();

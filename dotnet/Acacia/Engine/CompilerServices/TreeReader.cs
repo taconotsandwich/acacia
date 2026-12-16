@@ -1,8 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// The state of one value-tree read: its <see cref="TreeLoadMode"/> and the <c>[Reference]</c>

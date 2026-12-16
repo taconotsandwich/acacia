@@ -1,7 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Script state across a gameplay reload. The snapshot is one <c>AVAL</c> table from each

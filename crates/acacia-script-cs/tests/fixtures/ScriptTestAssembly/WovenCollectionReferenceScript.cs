@@ -1,5 +1,5 @@
 using Acacia.Engine;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 
 namespace ScriptTestAssembly;
 
@@ -95,8 +95,15 @@ internal static class WovenCollectionsSample
             Levels = new List<int> { 1, 2, 3 },
             Tags = new HashSet<string> { "fire", "ice" },
             Scores = new Dictionary<string, int> { ["gold"] = 5, ["silver"] = 9 },
-            Loadout = new WovenSlots { Slots = new List<int> { 4, 8 } },
-            History = new List<WovenStat> { new() { Health = 30 }, new() { Health = 12 } },
+            Loadout = new WovenSlots
+            {
+                Slots = new List<int> { 4, 8 },
+            },
+            History = new List<WovenStat>
+            {
+                new() { Health = 30 },
+                new() { Health = 12 },
+            },
             ByName = new Dictionary<string, WovenStat> { ["boss"] = new() { Health = 99 } },
             Steps = new[] { 4, 6 },
             Names = new[] { "north" },
@@ -139,33 +146,65 @@ internal static class WovenCollectionsSample
         // A woven collection field reads as a view, which the Weaver lets no code test for
         // null; it is handed on as an interface the view implements, as the tree codec does.
         WovenSlots loadout = root.Loadout;
-        if (loadout.Slots is null || root.Links!.Count != 1 || root.Peers!.Count != 1 || root.Named!.Count != 1 ||
-            root.Chain!.Length != 1)
+        if (
+            loadout.Slots is null
+            || root.Links!.Count != 1
+            || root.Peers!.Count != 1
+            || root.Named!.Count != 1
+            || root.Chain!.Length != 1
+        )
             return false;
         WovenCollections child = root.Links[0];
         // An element whose fields hold references is read whole, not through its address.
         WovenLink link = root.Chain[0];
-        return root.Levels.Count == 3 && root.Levels[0] == 1 && root.Levels[1] == 2 && root.Levels[2] == 3 &&
-               root.Tags!.Count == 2 && root.Tags.Contains("fire") && root.Tags.Contains("ice") &&
-               root.Scores.Count == 2 && root.Scores["gold"] == 5 && root.Scores["silver"] == 9 &&
-               loadout.Slots.Count == 2 && loadout.Slots[0] == 4 && loadout.Slots[1] == 8 &&
-               root.History.Count == 2 && root.History[0].Health == 30 && root.History[1].Health == 12 &&
-               root.ByName.Count == 1 && root.ByName["boss"].Health == 99 &&
-               root.Steps!.Length == 2 && root.Steps[0] == 4 && root.Steps[1] == 6 &&
-               root.Names!.Length == 1 && root.Names[0] == "north" &&
-               root.Stats!.Length == 1 && root.Stats[0].Health == 40 &&
-               ReferenceEquals(link.Target, child) &&
-               root.Others!.Length == 1 && ReferenceEquals(root.Others[0], child) &&
-               ReferenceEquals(child, root.Named["child"]) && root.Peers.Contains(child) &&
-               IsChild(child);
+        return root.Levels.Count == 3
+            && root.Levels[0] == 1
+            && root.Levels[1] == 2
+            && root.Levels[2] == 3
+            && root.Tags!.Count == 2
+            && root.Tags.Contains("fire")
+            && root.Tags.Contains("ice")
+            && root.Scores.Count == 2
+            && root.Scores["gold"] == 5
+            && root.Scores["silver"] == 9
+            && loadout.Slots.Count == 2
+            && loadout.Slots[0] == 4
+            && loadout.Slots[1] == 8
+            && root.History.Count == 2
+            && root.History[0].Health == 30
+            && root.History[1].Health == 12
+            && root.ByName.Count == 1
+            && root.ByName["boss"].Health == 99
+            && root.Steps!.Length == 2
+            && root.Steps[0] == 4
+            && root.Steps[1] == 6
+            && root.Names!.Length == 1
+            && root.Names[0] == "north"
+            && root.Stats!.Length == 1
+            && root.Stats[0].Health == 40
+            && ReferenceEquals(link.Target, child)
+            && root.Others!.Length == 1
+            && ReferenceEquals(root.Others[0], child)
+            && ReferenceEquals(child, root.Named["child"])
+            && root.Peers.Contains(child)
+            && IsChild(child);
     }
 
     private static bool IsChild(WovenCollections child) =>
-        child.Levels.Count == 1 && child.Levels[0] == 7 && child.Scores.Count == 0 &&
-        child.History.Count == 0 && child.ByName.Count == 0 &&
-        Absent(child.Tags) && Absent(child.Links) && Absent(child.Peers) && Absent(child.Named) &&
-        Absent(child.Steps) && Absent(child.Names) && Absent(child.Stats) && Absent(child.Chain) &&
-        Absent(child.Others);
+        child.Levels.Count == 1
+        && child.Levels[0] == 7
+        && child.Scores.Count == 0
+        && child.History.Count == 0
+        && child.ByName.Count == 0
+        && Absent(child.Tags)
+        && Absent(child.Links)
+        && Absent(child.Peers)
+        && Absent(child.Named)
+        && Absent(child.Steps)
+        && Absent(child.Names)
+        && Absent(child.Stats)
+        && Absent(child.Chain)
+        && Absent(child.Others);
 
     private static bool Absent(IReadOnlySet<string>? values) => TreeWriter.IsNull(values);
 

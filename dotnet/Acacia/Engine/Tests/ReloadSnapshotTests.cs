@@ -1,4 +1,5 @@
 using System.Reflection;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 using Xunit;
 

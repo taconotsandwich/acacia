@@ -2,8 +2,9 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// The state of one value-tree write, and the leaf encodings generated tree codecs call.

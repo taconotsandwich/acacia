@@ -76,7 +76,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System.Collections.Generic;");
             sb.AppendLine("using System.Runtime.CompilerServices;");
             sb.AppendLine("using Acacia.Engine;");
-            sb.AppendLine("using Acacia.Engine.Serialization;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");
@@ -122,7 +121,10 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");
                 sb.AppendLine($"                    var value = ({d.CodeQualifiedName})instance;");
-                sb.AppendLine("                    TreeSerializer.ReadDataAsset(ref value, fields);");
+                sb.AppendLine(
+                    "                    global::Acacia.Engine.CompilerServices.TreeSerializer"
+                        + ".ReadDataAsset(ref value, fields);"
+                );
                 sb.AppendLine("                });");
                 if (d.ProjectSettingsName != null)
                 {

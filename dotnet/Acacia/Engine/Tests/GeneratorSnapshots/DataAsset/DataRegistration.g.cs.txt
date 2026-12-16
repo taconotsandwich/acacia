@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Acacia.Engine;
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine
 {
@@ -34,7 +33,7 @@ namespace Acacia.Engine
                 static (instance, fields) =>
                 {
                     var value = (global::SnapshotData.WeaponData)instance;
-                    TreeSerializer.ReadDataAsset(ref value, fields);
+                    global::Acacia.Engine.CompilerServices.TreeSerializer.ReadDataAsset(ref value, fields);
                 });
         }
     }

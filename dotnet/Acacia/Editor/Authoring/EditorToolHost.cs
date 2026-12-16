@@ -1,6 +1,6 @@
 using System.Numerics;
 using Acacia.Engine;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Editor.Authoring;
 

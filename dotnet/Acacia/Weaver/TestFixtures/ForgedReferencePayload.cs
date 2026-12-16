@@ -1,5 +1,5 @@
 using Acacia.Engine;
-using Acacia.Engine.Serialization;
+using Acacia.Engine.CompilerServices;
 
 namespace Acacia.Weaver.TestFixtures;
 

@@ -1,4 +1,5 @@
 using System.Runtime.Loader;
+using Acacia.Engine.CompilerServices;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -144,7 +145,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
     public void ProviderLayoutsWaitForThePlayWorldWhenAnEntryAssemblyLoads(bool alreadyPlaying)
     {
         InputSession.End();
-        Serialization.ScriptSerializer.ClearGeneratedBindings();
+        ScriptSerializer.ClearGeneratedBindings();
         var output = GenerateProviderLayoutAssembly(out _, entry: true);
         using var image = new MemoryStream();
         var emitted = output.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
@@ -183,7 +184,7 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
         {
             InputSession.End();
             world?.Dispose();
-            Serialization.ScriptSerializer.ClearGeneratedBindings();
+            ScriptSerializer.ClearGeneratedBindings();
             load.Unload();
         }
     }

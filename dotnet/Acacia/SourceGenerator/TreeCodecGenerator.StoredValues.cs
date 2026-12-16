@@ -172,7 +172,13 @@ namespace Acacia.SourceGenerator
             private void EmitStoredValueReaders(List<StoredValue> values)
             {
                 _sb.AppendLine();
-                _sb.Append("        private static readonly StoredValueReaders S = new StoredValueReaders()");
+                _sb.Append(
+                    "        private static readonly "
+                        + StoredValueReadersType
+                        + " S = new "
+                        + StoredValueReadersType
+                        + "()"
+                );
                 foreach (StoredValue stored in values)
                 {
                     string? value = stored.Value == null ? null : Read(stored.Value, "v", Fresh(stored.Value));
@@ -185,7 +191,7 @@ namespace Acacia.SourceGenerator
                     _sb.AppendLine();
                     _sb.Append("            .Add<")
                         .Append(stored.Code)
-                        .Append(">(static (object v, TreeReader r) => ")
+                        .Append(">(static (object v, " + TreeReaderType + " r) => ")
                         .Append(read)
                         .Append(')');
                 }

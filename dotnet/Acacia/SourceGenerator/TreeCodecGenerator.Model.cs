@@ -132,8 +132,8 @@ namespace Acacia.SourceGenerator
             public static Shape EnumLeaf(string code, string[] formerMembers) =>
                 new Shape(ShapeKind.Leaf, code, code)
                 {
-                    ReadTemplate = "TreeReader.EnumOf<" + code + ">({0}, {1})",
-                    WriteTemplate = "TreeWriter.OfEnum({0})",
+                    ReadTemplate = TreeReaderType + ".EnumOf<" + code + ">({0}, {1})",
+                    WriteTemplate = TreeWriterType + ".OfEnum({0})",
                     FormerMembers = formerMembers,
                 };
 

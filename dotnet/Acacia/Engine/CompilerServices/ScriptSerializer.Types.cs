@@ -1,4 +1,4 @@
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class ScriptSerializer
 {

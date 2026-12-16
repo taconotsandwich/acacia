@@ -1,7 +1,10 @@
+using System.ComponentModel;
 using System.Runtime.Loader;
+using Acacia.Engine.Persistence;
 
-namespace Acacia.Engine.Persistence;
+namespace Acacia.Engine.CompilerServices;
 
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class PersistenceRegistry
 {
     private static readonly object MetadataGate = new();

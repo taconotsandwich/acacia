@@ -20,7 +20,6 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System;");
             sb.AppendLine("using System.Collections.Generic;");
             sb.AppendLine("using Acacia.Engine;");
-            sb.AppendLine("using Acacia.Engine.Serialization;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");
@@ -31,7 +30,9 @@ namespace Acacia.SourceGenerator
 
             sb.AppendLine("        internal static void Register()");
             sb.AppendLine("        {");
-            sb.AppendLine("            ScriptSerializer.RegisterGeneratedModule(");
+            sb.AppendLine(
+                "            global::Acacia.Engine.CompilerServices.ScriptSerializer.RegisterGeneratedModule("
+            );
             sb.AppendLine($"                {GeneratorStrings.Quote(moduleName)},");
             if (serBehaviours.Count == 0)
             {
@@ -70,7 +71,10 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in serBehaviours)
             {
                 sb.AppendLine($"            if (runtimeType == typeof({b.CodeQualifiedName}))");
-                sb.AppendLine($"                return TreeSerializer.WriteTable(({b.CodeQualifiedName})instance);");
+                sb.AppendLine(
+                    $"                return global::Acacia.Engine.CompilerServices.TreeSerializer"
+                        + $".WriteTable(({b.CodeQualifiedName})instance);"
+                );
             }
             sb.AppendLine(
                 "            throw new InvalidOperationException(\"Script type is missing from the generated "
@@ -81,7 +85,7 @@ namespace Acacia.SourceGenerator
 
             sb.AppendLine(
                 "        internal static void Read(AcaciaScript instance, Dictionary<string, object> table, "
-                    + "TreeLoadMode mode)"
+                    + "global::Acacia.Engine.CompilerServices.TreeLoadMode mode)"
             );
             sb.AppendLine("        {");
             sb.AppendLine("            Type runtimeType = instance.GetType();");
@@ -90,7 +94,10 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"            if (runtimeType == typeof({b.CodeQualifiedName}))");
                 sb.AppendLine("            {");
                 sb.AppendLine($"                var script = ({b.CodeQualifiedName})instance;");
-                sb.AppendLine("                TreeSerializer.ReadInto(ref script, table, mode);");
+                sb.AppendLine(
+                    "                global::Acacia.Engine.CompilerServices.TreeSerializer"
+                        + ".ReadInto(ref script, table, mode);"
+                );
                 sb.AppendLine("                return;");
                 sb.AppendLine("            }");
             }

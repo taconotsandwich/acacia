@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using Acacia.Engine;
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine
 {
@@ -13,7 +12,7 @@ namespace Acacia.Engine
 
         internal static void Register()
         {
-            ScriptSerializer.RegisterGeneratedModule(
+            global::Acacia.Engine.CompilerServices.ScriptSerializer.RegisterGeneratedModule(
                 "BehaviourRegistrationAggregateTest",
                 new string[]
                 {
@@ -39,25 +38,25 @@ namespace Acacia.Engine
         {
             Type runtimeType = instance.GetType();
             if (runtimeType == typeof(global::SnapshotGame.Hero))
-                return TreeSerializer.WriteTable((global::SnapshotGame.Hero)instance);
+                return global::Acacia.Engine.CompilerServices.TreeSerializer.WriteTable((global::SnapshotGame.Hero)instance);
             if (runtimeType == typeof(global::SnapshotGame.Sidekick))
-                return TreeSerializer.WriteTable((global::SnapshotGame.Sidekick)instance);
+                return global::Acacia.Engine.CompilerServices.TreeSerializer.WriteTable((global::SnapshotGame.Sidekick)instance);
             throw new InvalidOperationException("Script type is missing from the generated serializer module.");
         }
 
-        internal static void Read(AcaciaScript instance, Dictionary<string, object> table, TreeLoadMode mode)
+        internal static void Read(AcaciaScript instance, Dictionary<string, object> table, global::Acacia.Engine.CompilerServices.TreeLoadMode mode)
         {
             Type runtimeType = instance.GetType();
             if (runtimeType == typeof(global::SnapshotGame.Hero))
             {
                 var script = (global::SnapshotGame.Hero)instance;
-                TreeSerializer.ReadInto(ref script, table, mode);
+                global::Acacia.Engine.CompilerServices.TreeSerializer.ReadInto(ref script, table, mode);
                 return;
             }
             if (runtimeType == typeof(global::SnapshotGame.Sidekick))
             {
                 var script = (global::SnapshotGame.Sidekick)instance;
-                TreeSerializer.ReadInto(ref script, table, mode);
+                global::Acacia.Engine.CompilerServices.TreeSerializer.ReadInto(ref script, table, mode);
                 return;
             }
             throw new InvalidOperationException("Script type is missing from the generated serializer module.");

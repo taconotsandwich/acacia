@@ -540,11 +540,15 @@ public partial class SourceGeneratorTests
 
         Assert.Contains("PersistenceRegistry.RegisterOptions<global::MyGame.GameOptions>", source);
         Assert.Contains("PersistenceRegistry.RegisterSave<global::MyGame.PlayerSave>", source);
-        Assert.Contains("new PersistenceTypeSchema(", source);
-        Assert.Contains("new PersistenceFieldSchema(\"MasterVolume\", \"float\")", source);
-        Assert.Contains("new PersistenceFieldSchema(\"UnlockedAchievements\", \"int[]\")", source);
-        Assert.Contains("new PersistenceFieldSchema(\"Scores\", \"System.Collections.Generic.List<int>\")", source);
-        Assert.Contains("new PersistenceFieldSchema(\"Stats\", \"MyGame.PlayerStats\")", source);
+        const string create = "new global::Acacia.Engine.CompilerServices.";
+        Assert.Contains(create + "PersistenceTypeSchema(", source);
+        Assert.Contains(create + "PersistenceFieldSchema(\"MasterVolume\", \"float\")", source);
+        Assert.Contains(create + "PersistenceFieldSchema(\"UnlockedAchievements\", \"int[]\")", source);
+        Assert.Contains(
+            create + "PersistenceFieldSchema(\"Scores\", \"System.Collections.Generic.List<int>\")",
+            source
+        );
+        Assert.Contains(create + "PersistenceFieldSchema(\"Stats\", \"MyGame.PlayerStats\")", source);
         Assert.DoesNotContain("System.Reflection", source);
         Assert.DoesNotContain("GetProperties", source);
         Assert.DoesNotContain("GetFields", source);

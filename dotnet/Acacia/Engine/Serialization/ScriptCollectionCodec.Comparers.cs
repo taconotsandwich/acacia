@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Acacia.Engine.CompilerServices;
 using Acacia.Shared;
 
 namespace Acacia.Engine.Serialization;

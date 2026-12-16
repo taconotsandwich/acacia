@@ -1,9 +1,10 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
+using Acacia.Engine.Serialization;
 using Acacia.Shared;
 
-namespace Acacia.Engine.Serialization;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>Strict conversions from decoded binary data values to generated asset fields.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]

@@ -76,7 +76,7 @@ public partial class SourceGeneratorTests
             using System;
             using Acacia.Editor.Windows;
             using Acacia.Engine;
-            using Acacia.Engine.Serialization;
+            using Acacia.Engine.CompilerServices;
 
             namespace Studio
             {

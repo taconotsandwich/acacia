@@ -157,7 +157,9 @@ public partial class SourceGeneratorTests
             Regex
                 .Matches(
                     persistenceSource,
-                    "new PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*0x([0-9A-F]{16})UL,"
+                    "new "
+                        + CompilerServicesPattern
+                        + "PersistenceTypeSchema\\(\\s*\"([^\"]+)\",\\s*\"([^\"]+)\",\\s*0x([0-9A-F]{16})UL,"
                 )
                 .Select(match => (CheckedName(match.Groups[1].Value, match.Groups[3].Value), match.Groups[2].Value))
                 .Order()

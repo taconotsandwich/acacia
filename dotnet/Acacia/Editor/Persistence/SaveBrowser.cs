@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Persistence;
 
 namespace Acacia.Editor.Persistence;
