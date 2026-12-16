@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsLimitsInfo
+internal sealed record GraphicsLimitsInfo
 {
     public uint MaxTextureDimension1D { get; init; }
     public uint MaxTextureDimension2D { get; init; }

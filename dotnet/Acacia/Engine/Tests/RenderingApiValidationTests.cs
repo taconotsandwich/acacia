@@ -31,14 +31,31 @@ public class RenderingApiValidationTests
     [Fact]
     public void RenderTexture_RejectsInvalidFormatBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTextureDescriptor(16, 16, (RenderTextureFormat)255));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTexture(16, 16, (RenderTextureFormat)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTextureDescriptor(16, 16, (TextureFormat)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTexture(16, 16, (TextureFormat)255));
+        foreach (
+            var format in new[]
+            {
+                TextureFormat.Rgba8Unorm,
+                TextureFormat.Rg8Unorm,
+                TextureFormat.R8Unorm,
+                TextureFormat.Rg16Float,
+            }
+        )
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTextureDescriptor(16, 16, format));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTexture(16, 16, format));
+        }
     }
 
     [Fact]
     public void Texture_RejectsInvalidEnumsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeTexture(16, 16, (RuntimeTextureFormat)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeTexture(16, 16, (TextureFormat)255));
+        foreach (var format in new[] { TextureFormat.Rgba32Float, TextureFormat.Rg11B10Ufloat })
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeTexture(16, 16, format));
+        }
 
         var texture = RuntimeTexture.WrapBorrowed(1);
         Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetFilterMode((TextureFilterMode)255));

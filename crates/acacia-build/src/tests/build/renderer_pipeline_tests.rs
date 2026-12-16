@@ -109,32 +109,32 @@ enabled = [{packages}]
     write_settings_file(
         project_dir,
         "assets/rendering/feature_sprites.acaciadata",
-        "type = \"AcaciaSpritesFeatureAsset\"\norder = 10\n",
+        "type = \"AcaciaSpritesFeatureAsset\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_composite.acaciadata",
-        "type = \"AcaciaCompositeFeatureAsset\"\norder = 20\n",
+        "type = \"AcaciaCompositeFeatureAsset\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_ui_overlay.acaciadata",
-        "type = \"AcaciaUIOverlayFeatureAsset\"\norder = 30\n",
+        "type = \"AcaciaUIOverlayFeatureAsset\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_tonemap.acaciadata",
-        "type = \"AcaciaTonemapFeatureAsset\"\norder = 5\n",
+        "type = \"AcaciaTonemapFeatureAsset\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_bloom.acaciadata",
-        "type = \"AcaciaBloomFeatureAsset\"\norder = 6\n",
+        "type = \"AcaciaBloomFeatureAsset\"\n",
     );
     write_settings_file(
         project_dir,
         "assets/rendering/feature_anti_aliasing.acaciadata",
-        "type = \"AcaciaAntiAliasingFeatureAsset\"\norder = 7\n",
+        "type = \"AcaciaAntiAliasingFeatureAsset\"\n",
     );
 
     let refs = feature_ids
@@ -189,8 +189,8 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
         "\"acacia-rendering2d\", \"acacia-ui\", \"acacia-script-cs\"",
         &[
             SPRITES_FEATURE_ID,
-            UI_OVERLAY_FEATURE_ID,
             COMPOSITE_FEATURE_ID,
+            UI_OVERLAY_FEATURE_ID,
         ],
         &test_target(),
     );

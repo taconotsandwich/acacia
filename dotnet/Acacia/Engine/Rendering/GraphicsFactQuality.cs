@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum GraphicsFactQuality
+internal enum GraphicsFactQuality
 {
     Exact,
     Estimated,

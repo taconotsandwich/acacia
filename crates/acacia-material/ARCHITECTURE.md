@@ -82,7 +82,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `build.rs` mirrors out of `shaders/`, through one `compose` path.
 5. Without a complete GPU context `UnlitPlugin` inserts only `DrawLists`
    and the GPU systems return early, so the plugins run headless.
-6. Opaque (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`,
+6. Opaque (`GBuffer`, `DepthNormalPrepass`, `Unlit`,
    `ForwardOpaquePbr`, `ForwardTransmissive`, `AuthoredOpaque`) and shadow
    passes batch by `(pipeline, material, mesh)` over `MeshPool`:
    `opaque_compact.wgsl` compacts `VisibilityBitset3D` on the main view

@@ -4,8 +4,8 @@ use acacia_core::Entity;
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
-    BufferPool, BufferStore, GpuDevice, GpuTextureId, RenderTextureFormat, RenderTextureRegistry, TexturePool,
-    TextureStore,
+    BufferPool, BufferStore, GpuDevice, GpuTextureId, RenderTextureRegistry, TextureFormat as GpuTextureFormat,
+    TexturePool, TextureStore,
 };
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings};
 use acacia_render2d::{Camera2D, render_2d_pipeline_system};
@@ -254,7 +254,7 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
         .create_with_gpu(
             32,
             32,
-            RenderTextureFormat::Default,
+            GpuTextureFormat::Rgba8UnormSrgb,
             &gpu,
             app.world.resource_mut::<TextureStore>(),
         )

@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum GraphicsDeviceClass
+internal enum GraphicsDeviceClass
 {
     Integrated,
     Discrete,

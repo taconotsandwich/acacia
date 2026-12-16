@@ -59,7 +59,7 @@ public sealed class ScreenCaptureRequest : IDisposable
             throw new InvalidOperationException("Screen capture is not done yet.");
         var (width, height) = Size();
         byte[] pixels = ReadPixels(width, height);
-        var texture = new RuntimeTexture((int)width, (int)height, RuntimeTextureFormat.RGBA8Srgb);
+        var texture = new RuntimeTexture((int)width, (int)height, TextureFormat.Rgba8UnormSrgb);
         try
         {
             texture.SetPixels(pixels);

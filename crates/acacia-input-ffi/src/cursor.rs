@@ -120,7 +120,8 @@ fn cursor_picture(
     texture_handle: u64,
     hotspot: [f32; 2],
 ) -> Result<acacia_input::cursor::WindowCursorImage, StatusCode> {
-    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
+    use acacia_gpu::TextureFormat;
+    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
     use acacia_input::cursor::WindowCursorImage;
     use acacia_rhi::Handle;
 
@@ -137,7 +138,7 @@ fn cursor_picture(
         .ok_or_else(|| invalid("cursor texture is not a live Texture2D"))?;
     if !matches!(
         texture.format,
-        RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGBA8Srgb
+        TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb
     ) {
         return Err(invalid("cursor texture must be RGBA8"));
     }

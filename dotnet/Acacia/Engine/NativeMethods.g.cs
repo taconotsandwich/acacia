@@ -39664,7 +39664,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new RuntimeTexture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU.</summary>
+    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new RuntimeTexture of their size, Rgba8UnormSrgb when srgb is non-zero and Rgba8Unorm otherwise, uploaded to the GPU.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_create_from_image")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_runtime_texture_create_from_image_native(IntPtr data, int len, byte srgb, IntPtr out_handle);
@@ -44067,7 +44067,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Show an applied RGBA8Srgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
+    /// <summary>Show an applied Rgba8UnormSrgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_texture_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);

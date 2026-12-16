@@ -61,7 +61,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                 .create_with_gpu(
                     SIZE,
                     SIZE,
-                    acacia_gpu::RenderTextureFormat::Default,
+                    acacia_gpu::TextureFormat::Rgba8UnormSrgb,
                     &gpu,
                     app.world.resource_mut::<TextureStore>(),
                 )

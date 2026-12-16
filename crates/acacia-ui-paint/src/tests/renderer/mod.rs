@@ -139,15 +139,15 @@ fn drawn_into(world: &World, targets: &mut HashMap<Entity, u64>) {
 
 #[test]
 fn a_camera_drawing_into_a_render_texture_reports_the_texture_size() {
-    use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
 
     let mut world = World::new();
     let mut registry = RenderTextureRegistry::new();
     let live = registry
-        .create(64, 32, RenderTextureFormat::Default)
+        .create(64, 32, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created");
     let gone = registry
-        .create(8, 8, RenderTextureFormat::Default)
+        .create(8, 8, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created");
     assert!(registry.destroy(gone));
     world.insert_resource(registry);

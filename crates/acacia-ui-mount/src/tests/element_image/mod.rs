@@ -9,10 +9,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_gpu::{
-    GpuTextureId, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, RuntimeTextureRegistry,
-    TextureStore,
-};
+use acacia_gpu::{GpuTextureId, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat, TextureStore};
 use acacia_rhi::Handle;
 use acacia_ui_core::{CompiledUIDocument, DomTree};
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceId, UIImageSource};
@@ -55,7 +52,7 @@ impl Harness {
         Self { world, canvas, element }
     }
 
-    fn target(&mut self, format: RenderTextureFormat) -> u64 {
+    fn target(&mut self, format: TextureFormat) -> u64 {
         self.world
             .resource_mut::<RenderTextureRegistry>()
             .create(4, 2, format)
@@ -73,7 +70,7 @@ impl Harness {
 
     /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture
     /// when `uploaded`: nothing here draws, so none has to exist.
-    fn texture(&mut self, format: RuntimeTextureFormat, uploaded: bool) -> u64 {
+    fn texture(&mut self, format: TextureFormat, uploaded: bool) -> u64 {
         let registry = self.world.resource_mut::<RuntimeTextureRegistry>();
         let handle = registry.create(4, 2, format).expect("a texture with area is created");
         if uploaded {
@@ -131,7 +128,7 @@ impl Harness {
 #[test]
 fn an_element_shows_a_render_texture_until_it_is_cleared() {
     let mut harness = Harness::new();
-    let target = harness.target(RenderTextureFormat::Default);
+    let target = harness.target(TextureFormat::Rgba8UnormSrgb);
 
     assert_eq!(harness.show(target), Ok(()));
     let source = harness.source();
@@ -152,8 +149,8 @@ fn an_element_shows_a_render_texture_until_it_is_cleared() {
 #[test]
 fn another_render_texture_replaces_the_one_shown_through_the_same_source() {
     let mut harness = Harness::new();
-    let first = harness.target(RenderTextureFormat::Default);
-    let second = harness.target(RenderTextureFormat::Default);
+    let first = harness.target(TextureFormat::Rgba8UnormSrgb);
+    let second = harness.target(TextureFormat::Rgba8UnormSrgb);
 
     assert_eq!(harness.show(first), Ok(()));
     let drawn = harness.drawn();
@@ -167,17 +164,17 @@ fn another_render_texture_replaces_the_one_shown_through_the_same_source() {
 #[test]
 fn refusals_leave_the_element_as_it_was() {
     let mut harness = Harness::new();
-    let destroyed = harness.target(RenderTextureFormat::Default);
+    let destroyed = harness.target(TextureFormat::Rgba8UnormSrgb);
     harness.destroy(destroyed);
     assert_eq!(
         harness.show(destroyed),
         Err(UIElementImageRefusal::UnknownRenderTexture)
     );
-    let hdr = harness.target(RenderTextureFormat::RGBA16Float);
+    let hdr = harness.target(TextureFormat::Rgba16Float);
     assert_eq!(harness.show(hdr), Err(UIElementImageRefusal::UnsupportedFormat));
     assert_eq!(harness.drawn(), None);
 
-    let target = harness.target(RenderTextureFormat::Default);
+    let target = harness.target(TextureFormat::Rgba8UnormSrgb);
     let stale = UIElementId::new(harness.element.slot, harness.element.generation + 1);
     assert_eq!(
         set_element_image(
@@ -220,7 +217,7 @@ fn refusals_leave_the_element_as_it_was() {
 #[test]
 fn a_destroyed_render_texture_gives_the_element_back_its_content() {
     let mut harness = Harness::new();
-    let target = harness.target(RenderTextureFormat::Default);
+    let target = harness.target(TextureFormat::Rgba8UnormSrgb);
     assert_eq!(harness.show(target), Ok(()));
 
     ui_element_image_system(&mut harness.world);
@@ -236,7 +233,7 @@ fn a_destroyed_render_texture_gives_the_element_back_its_content() {
 #[test]
 fn a_source_does_not_outlive_its_canvas_or_its_element() {
     let mut harness = Harness::new();
-    let target = harness.target(RenderTextureFormat::Default);
+    let target = harness.target(TextureFormat::Rgba8UnormSrgb);
 
     // A reload makes the element a new one, which shows nothing until a
     // script hands it an image again.
@@ -286,8 +283,8 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
 #[test]
 fn an_element_shows_an_uploaded_texture_until_the_texture_is_destroyed() {
     let mut harness = Harness::new();
-    let target = harness.target(RenderTextureFormat::Default);
-    let texture = harness.texture(RuntimeTextureFormat::RGBA8Srgb, true);
+    let target = harness.target(TextureFormat::Rgba8UnormSrgb);
+    let texture = harness.texture(TextureFormat::Rgba8UnormSrgb, true);
 
     // A texture replaces a render texture through the same source.
     assert_eq!(harness.show(target), Ok(()));
@@ -311,11 +308,11 @@ fn an_element_shows_an_uploaded_texture_until_the_texture_is_destroyed() {
 #[test]
 fn a_texture_paint_cannot_show_is_refused() {
     let mut harness = Harness::new();
-    let destroyed = harness.texture(RuntimeTextureFormat::RGBA8Srgb, true);
+    let destroyed = harness.texture(TextureFormat::Rgba8UnormSrgb, true);
     harness.destroy_texture(destroyed);
-    let linear = harness.texture(RuntimeTextureFormat::RGBA8, true);
-    let half = harness.texture(RuntimeTextureFormat::RGBA16F, true);
-    let pending = harness.texture(RuntimeTextureFormat::RGBA8Srgb, false);
+    let linear = harness.texture(TextureFormat::Rgba8Unorm, true);
+    let half = harness.texture(TextureFormat::Rgba16Float, true);
+    let pending = harness.texture(TextureFormat::Rgba8UnormSrgb, false);
     for (bits, refusal) in [
         (destroyed, UIElementImageRefusal::UnknownTexture),
         (linear, UIElementImageRefusal::UnsupportedFormat),

@@ -1,7 +1,8 @@
 use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
+use acacia_gpu::TextureFormat;
+use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -21,7 +22,7 @@ pub extern "C" fn acacia_runtime_texture_create(
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
-        let fmt = match RuntimeTextureFormat::from_u8(format) {
+        let fmt = match TextureFormat::from_u8(format).filter(|f| f.supports_runtime_texture()) {
             Some(f) => f,
             None => {
                 set_last_error("invalid texture format");

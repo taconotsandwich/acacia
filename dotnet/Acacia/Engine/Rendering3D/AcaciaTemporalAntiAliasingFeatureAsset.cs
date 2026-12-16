@@ -69,7 +69,7 @@ public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature
         set => anti_flicker = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.TemporalAntiAliasing;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.TemporalAntiAliasing;
     public override string DisplayName => "Temporal Anti-Aliasing";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -81,7 +81,7 @@ public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature
             Setting(nameof(anti_flicker), AntiFlicker),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!EnumGuards.IsDefined(Quality))
             AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be Low, Medium, or High.");

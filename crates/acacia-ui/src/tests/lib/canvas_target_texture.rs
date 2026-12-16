@@ -39,7 +39,7 @@ fn texture_camera_target(
 
 #[test]
 fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
-    use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
 
     let document = acacia_ui_mount::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
@@ -82,7 +82,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     });
     let mut registry = RenderTextureRegistry::new();
     let texture = registry
-        .create(256, 128, RenderTextureFormat::Default)
+        .create(256, 128, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture with area is created");
     world.insert_resource(registry);
     world.insert_resource(TextureCamera {

@@ -57,7 +57,7 @@ public partial class ProjectSettingsTests
         for (int i = 0; i < featureTypes.Length; i++)
         {
             featureIds[i] = AssetId.New().ToString();
-            LoadDataAsset(featureIds[i], $"type = \"{featureTypes[i]}\"\norder = {i}");
+            LoadDataAsset(featureIds[i], $"type = \"{featureTypes[i]}\"");
         }
         var renderer = new AcaciaRenderer2DAsset { feature_assets = featureIds };
 

@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsRuntimeInfo(
+internal sealed record GraphicsRuntimeInfo(
     GraphicsBackendInfo ActiveBackend,
     GraphicsAdapterInfo Adapter,
     IReadOnlyList<GraphicsSelectionAttempt> SelectionAttempts

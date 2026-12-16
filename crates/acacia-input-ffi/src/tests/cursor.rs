@@ -45,14 +45,15 @@ fn a_software_cursor_is_unsupported() {
 #[cfg(feature = "window")]
 mod window {
     use super::*;
-    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
+    use acacia_gpu::TextureFormat;
+    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
     use acacia_rhi::Handle;
     use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorImage};
 
     /// A world whose window draws pictures, holding one texture of the
     /// given size and format with every byte numbered.
-    fn world_with_texture(width: u32, height: u32, format: RuntimeTextureFormat) -> (World, Handle<RuntimeTexture>) {
+    fn world_with_texture(width: u32, height: u32, format: TextureFormat) -> (World, Handle<RuntimeTexture>) {
         let mut world = World::new();
         world.insert_resource(PointerCapabilities {
             custom_images: true,
@@ -79,7 +80,7 @@ mod window {
 
     #[test]
     fn a_texture_becomes_the_primary_windows_pointer() {
-        let (mut world, handle) = world_with_texture(4, 2, RuntimeTextureFormat::RGBA8);
+        let (mut world, handle) = world_with_texture(4, 2, TextureFormat::Rgba8Unorm);
         enter_world(&mut world, |_| {
             assert_eq!(acacia_cursor_set_custom(handle.value(), 1.0, 9.0, 0), StatusCode::Ok);
         })
@@ -99,7 +100,7 @@ mod window {
 
     #[test]
     fn no_texture_puts_the_platform_cursor_back() {
-        let (mut world, _) = world_with_texture(1, 1, RuntimeTextureFormat::RGBA8);
+        let (mut world, _) = world_with_texture(1, 1, TextureFormat::Rgba8Unorm);
         enter_world(&mut world, |_| {
             assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
         })
@@ -140,10 +141,10 @@ mod window {
     #[test]
     fn a_texture_no_window_could_show_is_refused() {
         for (width, height, format, why) in [
-            (2, 2, RuntimeTextureFormat::R8, "RGBA8"),
-            (2, 2, RuntimeTextureFormat::RGBA16F, "RGBA8"),
-            (257, 1, RuntimeTextureFormat::RGBA8, "256x256"),
-            (1, 257, RuntimeTextureFormat::RGBA8Srgb, "256x256"),
+            (2, 2, TextureFormat::R8Unorm, "RGBA8"),
+            (2, 2, TextureFormat::Rgba16Float, "RGBA8"),
+            (257, 1, TextureFormat::Rgba8Unorm, "256x256"),
+            (1, 257, TextureFormat::Rgba8UnormSrgb, "256x256"),
         ] {
             let (mut world, handle) = world_with_texture(width, height, format);
             enter_world(&mut world, |scope| {
@@ -168,7 +169,7 @@ mod window {
 
     #[test]
     fn a_handle_that_names_no_texture_is_refused() {
-        let (mut world, handle) = world_with_texture(1, 1, RuntimeTextureFormat::RGBA8);
+        let (mut world, handle) = world_with_texture(1, 1, TextureFormat::Rgba8Unorm);
         world.resource_mut::<RuntimeTextureRegistry>().destroy(handle);
         enter_world(&mut world, |_| {
             assert_eq!(
@@ -183,7 +184,7 @@ mod window {
     /// The largest picture a script may set is still a picture.
     #[test]
     fn a_srgb_texture_at_the_size_limit_is_shown() {
-        let (mut world, handle) = world_with_texture(256, 256, RuntimeTextureFormat::RGBA8Srgb);
+        let (mut world, handle) = world_with_texture(256, 256, TextureFormat::Rgba8UnormSrgb);
         enter_world(&mut world, |_| {
             assert_eq!(acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0), StatusCode::Ok);
         })

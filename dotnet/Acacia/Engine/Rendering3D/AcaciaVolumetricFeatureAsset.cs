@@ -30,7 +30,7 @@ public sealed class AcaciaVolumetricFeatureAsset : AcaciaRenderFeature3DAsset
         get => depth_slices;
         set => depth_slices = value;
     }
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Volumetric;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Volumetric;
     public override string DisplayName => "Volumetric Fog";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -41,7 +41,7 @@ public sealed class AcaciaVolumetricFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(depth_slices), DepthSlices),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (GridWidth < 1 || GridWidth > 256)
             AddInvalidSetting(assetId, diagnostics, nameof(grid_width), "must be between 1 and 256.");

@@ -11,13 +11,8 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     [Group("Feature")]
     [InspectorName("Enabled")]
     [InspectorOrder(0)]
-    internal bool enabled = true;
-
-    [SerializeField]
-    [InspectorName("Order")]
-    [InspectorOrder(1)]
     [EndGroup]
-    internal int order = 0;
+    internal bool enabled = true;
 
     public bool Enabled
     {
@@ -25,22 +20,16 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
         set => enabled = value;
     }
 
-    public int Order
-    {
-        get => order;
-        set => order = value;
-    }
-
-    public abstract AcaciaRenderFeatureId FeatureId { get; }
+    internal abstract AcaciaRenderFeatureId FeatureId { get; }
     public virtual string DisplayName => FeatureId.ToString();
 
     /// <summary>True when this feature can be serialized into the native render pipeline today.</summary>
-    public bool IsNativeBacked => AcaciaRendererAsset.IsNativeBackedFeatureId(FeatureId);
+    internal bool IsNativeBacked => AcaciaRendererAsset.IsNativeBackedFeatureId(FeatureId);
 
     internal virtual IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         Array.Empty<AcaciaRenderFeatureSetting>();
 
-    public virtual void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics) { }
+    internal virtual void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics) { }
 
     internal static AcaciaRenderFeatureSetting Setting(string key, bool value) => new(key, value);
 
@@ -50,7 +39,7 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
 
     internal static AcaciaRenderFeatureSetting Setting(string key, string value) => new(key, value);
 
-    protected static void AddInvalidSetting(
+    internal static void AddInvalidSetting(
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics,
         string setting,
@@ -66,7 +55,7 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
         );
     }
 
-    protected static void AddUnsupportedSetting(
+    internal static void AddUnsupportedSetting(
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics,
         string setting,

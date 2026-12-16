@@ -29,7 +29,7 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
         .create_with_gpu(
             SIZE,
             SIZE,
-            RenderTextureFormat::Default,
+            acacia_gpu::TextureFormat::Rgba8UnormSrgb,
             gpu,
             app.world.resource_mut::<TextureStore>(),
         )

@@ -172,7 +172,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
 
 #[test]
 fn a_camera_with_a_target_texture_lights_the_targets_extent() {
-    use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
     use glam::Vec2;
 
     let mut world = World::new();
@@ -187,7 +187,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     world.insert_resource(PixelsPerUnit(100.0));
     let mut targets = RenderTextureRegistry::new();
     let target = targets
-        .create(200, 100, RenderTextureFormat::Default)
+        .create(200, 100, TextureFormat::Rgba8UnormSrgb)
         .expect("a render texture");
     world.insert_resource(targets);
 

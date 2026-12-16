@@ -28,13 +28,13 @@ public sealed class AcaciaIndirectDrawFeatureAsset : AcaciaRenderFeature3DAsset
         set => compact_draws = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.IndirectDraw;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.IndirectDraw;
     public override string DisplayName => "Indirect Draw";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(max_draws), MaxDraws), Setting(nameof(compact_draws), CompactDraws) };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxDraws < 1)
             AddInvalidSetting(assetId, diagnostics, nameof(max_draws), "must be at least 1.");

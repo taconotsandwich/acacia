@@ -69,11 +69,11 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
     };
     write(
         "assets/rendering/tonemap.acaciadata",
-        "type = \"AcaciaTonemapFeatureAsset\"\norder = 10\n".to_string(),
+        "type = \"AcaciaTonemapFeatureAsset\"\n".to_string(),
     );
     write(
         "assets/rendering/grading.acaciadata",
-        format!("type = \"AcaciaColorGradingFeatureAsset\"\norder = 5\npost_exposure = {post_exposure:?}\n"),
+        format!("type = \"AcaciaColorGradingFeatureAsset\"\npost_exposure = {post_exposure:?}\n"),
     );
     write(
         "assets/rendering/renderer.acaciadata",

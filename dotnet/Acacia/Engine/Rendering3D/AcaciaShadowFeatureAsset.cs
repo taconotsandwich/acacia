@@ -110,7 +110,7 @@ public sealed class AcaciaShadowFeatureAsset : AcaciaRenderFeature3DAsset
         }
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Shadow;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Shadow;
     public override string DisplayName => "Shadow Maps";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -127,7 +127,7 @@ public sealed class AcaciaShadowFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(quality), (int)Quality),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (AtlasSize < 1)
             AddInvalidSetting(assetId, diagnostics, nameof(atlas_size), "must be at least 1.");

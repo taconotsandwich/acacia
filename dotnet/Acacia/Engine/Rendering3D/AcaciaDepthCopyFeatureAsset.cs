@@ -5,6 +5,6 @@ namespace Acacia.Engine.Rendering3D;
 
 public sealed class AcaciaDepthCopyFeatureAsset : AcaciaRenderFeature3DAsset
 {
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthCopy;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthCopy;
     public override string DisplayName => "Depth Copy";
 }

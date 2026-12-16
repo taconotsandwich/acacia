@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum GraphicsTextureFormat : ushort
+internal enum GraphicsTextureFormat : ushort
 {
     R8Unorm = 0,
     R8Snorm = 1,

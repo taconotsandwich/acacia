@@ -1,17 +1,20 @@
 use acacia_ecs::Resource;
 
-use acacia_rhi::{Extent3d, Handle, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
+use acacia_rhi::{
+    Extent3d, Handle, TextureDescriptor, TextureDimension, TextureFormat as RhiTextureFormat, TextureUsages,
+};
 
 use crate::device::GpuDevice;
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
+use crate::texture_format::TextureFormat;
 use crate::texture_store::TextureStore;
 
 /// A render target texture for offscreen rendering.
 pub struct RenderTexture {
     pub width: u32,
     pub height: u32,
-    pub format: RenderTextureFormat,
+    pub format: TextureFormat,
     pub sample_count: u32,
     pub color_texture: Option<GpuTextureId>,
     pub depth_texture: Option<GpuTextureId>,
@@ -23,58 +26,8 @@ pub struct RenderTextureTarget {
     pub color_texture: GpuTextureId,
     pub width: u32,
     pub height: u32,
-    pub format: TextureFormat,
+    pub format: RhiTextureFormat,
     pub sample_count: u32,
-}
-
-/// Format for render texture color attachments.
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RenderTextureFormat {
-    /// Bgra8Unorm -- matches the swapchain format.
-    Default = 0,
-    /// HDR rendering.
-    RGBA16Float = 1,
-    /// Depth-only / shadow maps.
-    R32Float = 2,
-    /// Full-precision HDR rendering.
-    RGBA32Float = 3,
-    /// Packed HDR rendering.
-    RG11B10Ufloat = 4,
-}
-
-impl RenderTextureFormat {
-    pub fn from_u8(v: u8) -> Option<Self> {
-        match v {
-            0 => Some(Self::Default),
-            1 => Some(Self::RGBA16Float),
-            2 => Some(Self::R32Float),
-            3 => Some(Self::RGBA32Float),
-            4 => Some(Self::RG11B10Ufloat),
-            _ => None,
-        }
-    }
-
-    pub fn color_format(self) -> TextureFormat {
-        match self {
-            Self::Default => TextureFormat::Rgba8UnormSrgb,
-            Self::RGBA16Float => TextureFormat::Rgba16Float,
-            Self::R32Float => TextureFormat::R32Float,
-            Self::RGBA32Float => TextureFormat::Rgba32Float,
-            Self::RG11B10Ufloat => TextureFormat::Rg11b10Ufloat,
-        }
-    }
-
-    pub fn from_color_format(format: TextureFormat) -> Option<Self> {
-        match format {
-            TextureFormat::Rgba8UnormSrgb => Some(Self::Default),
-            TextureFormat::Rgba16Float => Some(Self::RGBA16Float),
-            TextureFormat::R32Float => Some(Self::R32Float),
-            TextureFormat::Rgba32Float => Some(Self::RGBA32Float),
-            TextureFormat::Rg11b10Ufloat => Some(Self::RG11B10Ufloat),
-            _ => None,
-        }
-    }
 }
 
 /// Registry for render textures, backed by a generational slot map.
@@ -91,9 +44,10 @@ impl RenderTextureRegistry {
         }
     }
 
-    /// Create a new render texture. Returns `None` if width or height is zero.
-    pub fn create(&mut self, width: u32, height: u32, format: RenderTextureFormat) -> Option<Handle<RenderTexture>> {
-        if width == 0 || height == 0 {
+    /// Create a new render texture. Returns `None` if width or height is zero
+    /// or the format is not supported for render textures.
+    pub fn create(&mut self, width: u32, height: u32, format: TextureFormat) -> Option<Handle<RenderTexture>> {
+        if width == 0 || height == 0 || !format.supports_render_texture() {
             return None;
         }
         let rt = RenderTexture {
@@ -112,7 +66,7 @@ impl RenderTextureRegistry {
         &mut self,
         width: u32,
         height: u32,
-        format: RenderTextureFormat,
+        format: TextureFormat,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
     ) -> Option<Handle<RenderTexture>> {

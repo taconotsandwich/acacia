@@ -353,13 +353,15 @@ fn renderer_feature_asset_uses_builtin_engine_schema_without_script_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/features/bloom.acaciadata",
-        "type = \"AcaciaBloomFeatureAsset\"\norder = 7\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
+        "type = \"AcaciaBloomFeatureAsset\"\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
 
     assert!(rows.iter().any(|field| field.group == "AcaciaBloomFeatureAsset"
         && field.name == "enabled"
         && field.editable));
+    assert!(!rows.iter().any(|field| field.group == "AcaciaBloomFeatureAsset"
+        && field.name == "order"));
     assert!(rows.iter().any(|field| field.group == "AcaciaBloomFeatureAsset"
         && field.name == "threshold"
         && field.editable));
@@ -376,7 +378,7 @@ fn renderer_feature_builtin_schema_field_is_editable() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_data_asset(
         None,
         "assets/rendering/features/bloom.acaciadata",
-        "type = \"AcaciaBloomFeatureAsset\"\norder = 7\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
+        "type = \"AcaciaBloomFeatureAsset\"\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6\n",
     );
 
     set_project_asset_field_journaled(&service, &mut state, &asset_id, "threshold", "1.5").unwrap();

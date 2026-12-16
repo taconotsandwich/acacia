@@ -102,7 +102,7 @@ public sealed class AnimationGraph
         AnimationPose basePose,
         AnimationPose overlay,
         AnimationFloat alpha,
-        AnimationBoneMask? mask = null
+        BoneMask? mask = null
     )
     {
         RequirePose(basePose, nameof(basePose));
@@ -386,7 +386,7 @@ public sealed class AnimationGraph
         );
     }
 
-    public AnimationPose MontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask = null) =>
+    public AnimationPose MontageSlot(AnimationSlot slot, AnimationPose source, BoneMask? mask = null) =>
         AddMontageSlot(slot, source, mask);
 
     public void Output(AnimationPose pose)
@@ -430,7 +430,7 @@ public sealed class AnimationGraph
         return AddNode(new AnimationPlaybackChannelNodeDescriptor(id ?? NextNode(), states.ToArray()));
     }
 
-    private AnimationPose AddMontageSlot(AnimationSlot slot, AnimationPose source, AnimationBoneMask? mask)
+    private AnimationPose AddMontageSlot(AnimationSlot slot, AnimationPose source, BoneMask? mask)
     {
         RequireSlot(slot, nameof(slot));
         RequirePose(source, nameof(source));
@@ -530,7 +530,7 @@ public sealed class AnimationGraph
             throw new ArgumentOutOfRangeException(name, value, "Weight must be between zero and one.");
     }
 
-    internal static void RequireBoneMask(AnimationBoneMask? mask, string name)
+    internal static void RequireBoneMask(BoneMask? mask, string name)
     {
         if (mask == null)
             return;

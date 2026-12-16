@@ -8,7 +8,7 @@ namespace Acacia.Engine.Rendering;
 /// Read-only view of the active render output's frozen zone query and
 /// optional selected anchor during custom render execution.
 /// </summary>
-public sealed class CurrentRenderZones : IDisposable
+internal sealed class CurrentRenderZones : IDisposable
 {
     private CurrentRenderZones(ZoneQuery query, EntityRef? anchor)
     {

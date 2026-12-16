@@ -58,7 +58,7 @@ public sealed class AcaciaSkyFeatureAsset : AcaciaRenderFeature3DAsset
         }
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sky;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sky;
     public override string DisplayName => "Sky";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -69,7 +69,7 @@ public sealed class AcaciaSkyFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(clouds_quality), (int)CloudsQuality),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (AerialSlices < 1 || AerialSlices > 128)
             AddInvalidSetting(assetId, diagnostics, nameof(aerial_slices), "must be between 1 and 128.");

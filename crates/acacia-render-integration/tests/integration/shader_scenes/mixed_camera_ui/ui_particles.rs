@@ -4,7 +4,9 @@ use acacia_app::{App, FrameExecution, MinimalPlugins};
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Name, Phase, RenderLayers};
-use acacia_gpu::{BufferPool, BufferStore, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
+use acacia_gpu::{
+    BufferPool, BufferStore, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+};
 use acacia_loader::AssetServer;
 use acacia_particles2d::{CpuParticleSystem2D, ParticlePlugin2D, ParticleRenderPlugin2D};
 use acacia_render::{
@@ -133,19 +135,19 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
     let rt_a = app
         .world
         .resource_mut::<RenderTextureRegistry>()
-        .create(32, 32, RenderTextureFormat::Default)
+        .create(32, 32, GpuTextureFormat::Rgba8UnormSrgb)
         .unwrap()
         .value();
     let rt_b = app
         .world
         .resource_mut::<RenderTextureRegistry>()
-        .create(32, 32, RenderTextureFormat::Default)
+        .create(32, 32, GpuTextureFormat::Rgba8UnormSrgb)
         .unwrap()
         .value();
     let rt_hdr = app
         .world
         .resource_mut::<RenderTextureRegistry>()
-        .create(32, 32, RenderTextureFormat::RGBA16Float)
+        .create(32, 32, GpuTextureFormat::Rgba16Float)
         .unwrap()
         .value();
 
@@ -323,7 +325,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
         .create_with_gpu(
             32,
             32,
-            RenderTextureFormat::Default,
+            GpuTextureFormat::Rgba8UnormSrgb,
             &gpu,
             app.world.resource_mut::<TextureStore>(),
         )

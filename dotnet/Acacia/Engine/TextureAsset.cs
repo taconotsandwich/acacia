@@ -30,7 +30,7 @@ public sealed class TextureAsset : Asset
         );
 
     /// <summary>Texture pixel format.</summary>
-    public TextureFormat Format
+    internal Rendering.GraphicsTextureFormat Format
     {
         get
         {
@@ -38,7 +38,7 @@ public sealed class TextureAsset : Asset
                 NativeMethods.acacia_texture_asset_format(Handle),
                 "TextureAsset is not loaded."
             );
-            return AssetServerAssetInterop.RequireDefined<TextureFormat>(
+            return AssetServerAssetInterop.RequireDefined<Rendering.GraphicsTextureFormat>(
                 value,
                 "TextureAsset returned an unknown texture format."
             );

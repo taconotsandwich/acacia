@@ -3,7 +3,7 @@ mod support;
 use acacia_app::FrameExecution;
 use acacia_core::Color;
 use acacia_ecs::WorldTransform3D;
-use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry};
+use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat};
 use acacia_material::DrawLists;
 use acacia_mesh::primitives::{cube_mesh, sphere_mesh};
 use acacia_render::camera::CameraClearMode;
@@ -424,7 +424,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         .app
         .world
         .resource_mut::<RenderTextureRegistry>()
-        .create(SIZE, SIZE, RenderTextureFormat::Default)
+        .create(SIZE, SIZE, TextureFormat::Rgba8UnormSrgb)
         .expect("extra camera render texture");
     let extra_cam = scene.app.world.spawn();
     scene.app.world.add_component(

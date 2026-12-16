@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Stable IDs for Acacia's built-in render pipeline features.</summary>
-public static class AcaciaRenderFeatureIds
+internal static class AcaciaRenderFeatureIds
 {
     public static AcaciaRenderFeatureId Shadow { get; } = new(AcaciaRenderFeatureIdValues.Shadow);
     public static AcaciaRenderFeatureId Opaque { get; } = new(AcaciaRenderFeatureIdValues.Opaque);

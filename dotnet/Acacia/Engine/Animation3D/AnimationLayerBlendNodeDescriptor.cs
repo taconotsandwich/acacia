@@ -7,5 +7,5 @@ public sealed record AnimationLayerBlendNodeDescriptor(
     AnimationNodeId Base,
     AnimationNodeId Overlay,
     AnimationParameterId AlphaParameter,
-    AnimationBoneMask? Mask
+    BoneMask? Mask
 ) : AnimationNodeDescriptor(Id, AnimationNodeKind.LayerBlend);

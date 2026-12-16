@@ -1,5 +1,6 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::Out;
+use acacia_gpu::TextureFormat;
 use acacia_gpu::runtime_texture::RuntimeTextureRegistry;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -15,7 +16,7 @@ fn set_and_get_pixel_rejects_either_negative_coordinate() {
     enter_world(&mut world, |_| {
         let mut handle = 0_u64;
         assert_eq!(
-            acacia_runtime_texture_create(2, 2, 0, Out::from(&mut handle)),
+            acacia_runtime_texture_create(2, 2, TextureFormat::Rgba8Unorm as u8, Out::from(&mut handle)),
             StatusCode::Ok
         );
         assert_eq!(

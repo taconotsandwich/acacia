@@ -1,6 +1,7 @@
 use acacia_ecs::World;
+use acacia_gpu::TextureFormat as GpuTextureFormat;
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_rhi::{BufferDataLayout, Extent3d, TextureFormat};
 use acacia_scripting_core::StatusCode;
@@ -100,7 +101,7 @@ fn build_blit_pixels(
     src_pixels: &[u8],
     src_width: u32,
     src_height: u32,
-    src_format: RuntimeTextureFormat,
+    src_format: GpuTextureFormat,
     dst_width: u32,
     dst_height: u32,
     dst_format: TextureFormat,
@@ -151,7 +152,7 @@ fn read_runtime_texture_pixel(
     pixels: &[u8],
     width: u32,
     height: u32,
-    format: RuntimeTextureFormat,
+    format: GpuTextureFormat,
     x: u32,
     y: u32,
 ) -> Option<[f32; 4]> {
@@ -161,40 +162,35 @@ fn read_runtime_texture_pixel(
     let bpp = format.bytes_per_pixel();
     let offset = ((y as usize * width as usize) + x as usize) * bpp;
     let pixel = pixels.get(offset..offset + bpp)?;
-    Some(match format {
-        RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGBA8Srgb => [
+    match format {
+        GpuTextureFormat::Rgba8Unorm | GpuTextureFormat::Rgba8UnormSrgb => Some([
             pixel[0] as f32 / 255.0,
             pixel[1] as f32 / 255.0,
             pixel[2] as f32 / 255.0,
             pixel[3] as f32 / 255.0,
-        ],
-        RuntimeTextureFormat::RGB8 => [
-            pixel[0] as f32 / 255.0,
-            pixel[1] as f32 / 255.0,
-            pixel[2] as f32 / 255.0,
-            1.0,
-        ],
-        RuntimeTextureFormat::RG8 => [pixel[0] as f32 / 255.0, pixel[1] as f32 / 255.0, 0.0, 1.0],
-        RuntimeTextureFormat::R8 => [pixel[0] as f32 / 255.0, 0.0, 0.0, 1.0],
-        RuntimeTextureFormat::RGBA16F => [
+        ]),
+        GpuTextureFormat::Rg8Unorm => Some([pixel[0] as f32 / 255.0, pixel[1] as f32 / 255.0, 0.0, 1.0]),
+        GpuTextureFormat::R8Unorm => Some([pixel[0] as f32 / 255.0, 0.0, 0.0, 1.0]),
+        GpuTextureFormat::Rgba16Float => Some([
             f16_from_le_bytes(pixel[0], pixel[1]),
             f16_from_le_bytes(pixel[2], pixel[3]),
             f16_from_le_bytes(pixel[4], pixel[5]),
             f16_from_le_bytes(pixel[6], pixel[7]),
-        ],
-        RuntimeTextureFormat::RG16F => [
+        ]),
+        GpuTextureFormat::Rg16Float => Some([
             f16_from_le_bytes(pixel[0], pixel[1]),
             f16_from_le_bytes(pixel[2], pixel[3]),
             0.0,
             1.0,
-        ],
-        RuntimeTextureFormat::R32F => [
+        ]),
+        GpuTextureFormat::R32Float => Some([
             f32::from_le_bytes([pixel[0], pixel[1], pixel[2], pixel[3]]),
             0.0,
             0.0,
             1.0,
-        ],
-    })
+        ]),
+        GpuTextureFormat::Rgba32Float | GpuTextureFormat::Rg11B10Ufloat => None,
+    }
 }
 
 fn write_blit_target_pixel(pixel: &mut [u8], format: TextureFormat, rgba: [f32; 4]) -> Option<()> {

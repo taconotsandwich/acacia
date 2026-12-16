@@ -2,7 +2,7 @@ using Acacia.Engine.Zones;
 
 namespace Acacia.Engine.Rendering3D;
 
-[ZoneOverride(TypeName = "acacia.material.ContactShadows", ResolveMode = ZoneResolveMode.Ordered)]
+[ZoneOverride(TypeName = "acacia.material.ContactShadow", ResolveMode = ZoneResolveMode.Ordered)]
 public partial struct ContactShadowOverride
 {
     public ContactShadowOverride() { }

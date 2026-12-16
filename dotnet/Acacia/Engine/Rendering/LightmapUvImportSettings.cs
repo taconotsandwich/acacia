@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record LightmapUvImportSettings
+internal sealed record LightmapUvImportSettings
 {
     [JsonPropertyName("generate_lightmap_uvs")]
     public bool GenerateLightmapUvs { get; init; }

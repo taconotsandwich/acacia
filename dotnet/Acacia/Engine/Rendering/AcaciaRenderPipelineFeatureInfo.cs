@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Read-only metadata for a feature currently registered in the native render pipeline.</summary>
-public readonly record struct AcaciaRenderPipelineFeatureInfo(
+internal readonly record struct AcaciaRenderPipelineFeatureInfo(
     int Index,
     AcaciaRenderFeatureId Id,
     string Name,

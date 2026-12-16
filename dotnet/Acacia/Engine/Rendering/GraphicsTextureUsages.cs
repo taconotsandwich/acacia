@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Rendering;
 
 [Flags]
-public enum GraphicsTextureUsages : uint
+internal enum GraphicsTextureUsages : uint
 {
     None = 0,
     CopySource = 1U << 0,

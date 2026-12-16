@@ -23,7 +23,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
     }
 
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer3DAsset);
-    protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
+    internal override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         rendering_path switch
         {
             RenderingPath.Forward => new[]
@@ -58,7 +58,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
     internal static byte[] CreateDeferredDefaultConfigPayload(bool includeUI = true) =>
         CreateDefaultConfigPayload(RenderingPath.Deferred, includeUI);
 
-    protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!EnumGuards.IsDefined(rendering_path))
         {

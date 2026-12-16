@@ -20,7 +20,7 @@ params = [
     { name = "srgb", type = "u8" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new RuntimeTexture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU."
+doc = "Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new RuntimeTexture of their size, Rgba8UnormSrgb when srgb is non-zero and Rgba8Unorm otherwise, uploaded to the GPU."
 
 [[functions]]
 name = "acacia_runtime_texture_destroy"

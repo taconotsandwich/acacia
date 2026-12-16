@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public enum AcaciaRenderPipelineDiagnosticSeverity
+internal enum AcaciaRenderPipelineDiagnosticSeverity
 {
     Error,
     Warning,

@@ -34,7 +34,7 @@ public sealed class AcaciaMotionBlurFeatureAsset : AcaciaRenderFeature3DAsset
         set => sample_count = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.MotionBlur;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.MotionBlur;
     public override string DisplayName => "Motion Blur";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -45,7 +45,7 @@ public sealed class AcaciaMotionBlurFeatureAsset : AcaciaRenderFeature3DAsset
             Setting(nameof(sample_count), SampleCount),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(Amount) || Amount < 0.0f || Amount > 1.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(amount), "must be finite and between 0 and 1.");

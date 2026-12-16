@@ -26,7 +26,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     internal string[] feature_assets = Array.Empty<string>();
 
     protected abstract string RendererAssetTypeName { get; }
-    protected abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
+    internal abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
     protected virtual bool IsRenderer2D => false;
 
     public IReadOnlyList<AssetRef<AcaciaRenderFeatureAsset>> FeatureAssets
@@ -56,7 +56,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 
     internal IReadOnlyList<AcaciaRenderFeatureDescriptor> GetFeatureDescriptors() => LoadFeatureAssetDescriptors();
 
-    public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
+    internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
@@ -86,7 +86,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     /// resulting pipeline (slots, ordering) and the rendering_path against the real
     /// baseline, so those invariants are still enforced -- on the merged whole.
     /// </remarks>
-    public IReadOnlyList<AcaciaRenderPipelineDiagnostic> ValidateForAdditiveMerge()
+    internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> ValidateForAdditiveMerge()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
@@ -100,7 +100,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     private IReadOnlyList<AcaciaRenderFeatureDescriptor> LoadFeatureAssetDescriptors()
     {
         var featureAssetIds = feature_assets ?? Array.Empty<string>();
-        var featuresByOrder = new List<(int Index, AcaciaRenderFeatureAsset Feature)>();
+        var result = new List<AcaciaRenderFeatureDescriptor>(featureAssetIds.Length);
         for (int i = 0; i < featureAssetIds.Length; i++)
         {
             var assetId = featureAssetIds[i];
@@ -119,15 +119,10 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
                 throw new InvalidOperationException($"Renderer feature asset '{assetId}' failed to load: {error}");
             }
 
-            featuresByOrder.Add((i, handle.Asset));
-        }
-
-        var result = new List<AcaciaRenderFeatureDescriptor>(featuresByOrder.Count);
-        foreach (var item in featuresByOrder.OrderBy(item => item.Feature.order).ThenBy(item => item.Index))
-        {
-            var feature = item.Feature;
+            var feature = handle.Asset;
             result.Add(new AcaciaRenderFeatureDescriptor(feature.FeatureId, feature.enabled, feature.GetSettings()));
         }
+
         return result;
     }
 
@@ -190,24 +185,13 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
                 continue;
             }
 
-            if (handle.Asset.order < 0)
-            {
-                diagnostics.Add(
-                    new AcaciaRenderPipelineDiagnostic(
-                        AcaciaRenderPipelineDiagnosticSeverity.Error,
-                        "ACRP104",
-                        $"Renderer feature asset '{assetId}' has a negative order value."
-                    )
-                );
-            }
-
             loaded.Add((i, assetId, handle.Asset));
         }
 
-        return loaded.OrderBy(item => item.Feature.order).ThenBy(item => item.Index).ToList();
+        return loaded;
     }
 
-    protected virtual void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics) { }
+    internal virtual void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics) { }
 
     private void ValidateFeatureDomain(
         IReadOnlyList<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)> features,

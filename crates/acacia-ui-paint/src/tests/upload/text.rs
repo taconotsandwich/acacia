@@ -223,7 +223,7 @@ fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
     }
     let mut targets = acacia_gpu::RenderTextureRegistry::new();
     let target = targets
-        .create(128, 128, acacia_gpu::RenderTextureFormat::Default)
+        .create(128, 128, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
         .unwrap();
     world.insert_resource(targets);
     world.resource_mut::<CurrentRenderView>().target_texture = Some(target.value());

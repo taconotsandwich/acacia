@@ -199,10 +199,7 @@ fn schema(full_name: &str, name: &str, fields: Vec<DataFieldDescriptor>) -> Data
 }
 
 fn feature_schema(full_name: &str, name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
-    let mut base = vec![
-        defaulted("enabled", FieldType::Bool, toml::Value::Boolean(true)),
-        defaulted("order", FieldType::I32, toml::Value::Integer(0)),
-    ];
+    let mut base = vec![defaulted("enabled", FieldType::Bool, toml::Value::Boolean(true))];
     base.append(&mut fields);
     schema(full_name, name, base)
 }

@@ -40,7 +40,7 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
         set => sharpness = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.AntiAliasing;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.AntiAliasing;
     public override string DisplayName => "Anti-Aliasing";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
@@ -51,7 +51,7 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
             Setting(nameof(sharpness), Sharpness),
         };
 
-    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         switch (Mode)
         {

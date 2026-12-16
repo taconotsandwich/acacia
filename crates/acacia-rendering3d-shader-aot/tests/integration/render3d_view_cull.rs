@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::{Aabb3D, AssetId, Color, ShaderBackend};
 use acacia_ecs::{RenderLayers, WorldTransform3D};
-use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{GpuDevice, RenderTextureRegistry, TextureFormat, TextureStore};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeUpdate};
 use acacia_material::{AlphaMode, LitPlugin, MaterialStore, PbrMaterial, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::Mesh;
@@ -161,7 +161,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     let extra_rt = app
         .world
         .resource_mut::<RenderTextureRegistry>()
-        .create(SIZE, SIZE, RenderTextureFormat::Default)
+        .create(SIZE, SIZE, TextureFormat::Rgba8UnormSrgb)
         .expect("extra camera render texture");
     let extra_camera_cfg = Camera3D {
         priority: 0,

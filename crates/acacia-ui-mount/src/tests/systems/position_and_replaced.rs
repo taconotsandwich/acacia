@@ -219,7 +219,7 @@ fn sticky_clamps_to_scrollport_and_containing_block_bounds() {
 #[test]
 fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() {
     use acacia_core::{Asset, AssetId};
-    use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+    use acacia_gpu::{RenderTextureRegistry, TextureFormat};
     use acacia_loader::{AssetServer, DevelopmentCatalog};
     use acacia_ui_core::{UIVectorImage, UIVectorImageLoader};
     use acacia_ui_paint::{ResolvedUIImage, UIImageMetrics, UIImageSource};
@@ -275,7 +275,7 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
 
     let mut targets = RenderTextureRegistry::new();
     let rt_bits = targets
-        .create(64, 32, RenderTextureFormat::Default)
+        .create(64, 32, TextureFormat::Rgba8UnormSrgb)
         .expect("render texture created")
         .value();
     world.insert_resource(targets);

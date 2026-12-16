@@ -16,11 +16,11 @@ public sealed class RuntimeTexture : IDisposable
     /// <summary>
     /// Create a new runtime texture with the given dimensions and format.
     /// </summary>
-    public RuntimeTexture(int width, int height, RuntimeTextureFormat format = RuntimeTextureFormat.RGBA8)
+    public RuntimeTexture(int width, int height, TextureFormat format = TextureFormat.Rgba8Unorm)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("Texture dimensions must be positive.");
-        EnumGuards.ThrowIfUndefined(format, nameof(format));
+        TextureFormatGuards.ThrowIfUnsupportedRuntimeTextureFormat(format, nameof(format));
 
         ulong handle;
         unsafe
@@ -50,8 +50,8 @@ public sealed class RuntimeTexture : IDisposable
     /// <param name="data">The encoded image.</param>
     /// <param name="srgb">
     /// Whether the pixels are sRGB colors, as images almost always are: the
-    /// texture is <see cref="RuntimeTextureFormat.RGBA8Srgb"/>, which a UI element
-    /// can show. Otherwise it is <see cref="RuntimeTextureFormat.RGBA8"/>, sampled as
+    /// texture is <see cref="TextureFormat.Rgba8UnormSrgb"/>, which a UI element
+    /// can show. Otherwise it is <see cref="TextureFormat.Rgba8Unorm"/>, sampled as
     /// linear values.
     /// </param>
     /// <exception cref="ArgumentException">

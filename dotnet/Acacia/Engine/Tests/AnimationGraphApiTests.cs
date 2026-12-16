@@ -17,7 +17,7 @@ public class AnimationGraphApiTests
         var walkClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:walk"));
         var runClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:run"));
         var jumpClip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:jump"));
-        var upperBodyMask = AnimationBoneMask.From(0f, 1f, 1f);
+        var upperBodyMask = BoneMask.From(0f, 1f, 1f);
 
         var graph = AnimationGraph.Create("HeroLocomotion", skeleton);
         var speed = graph.Float("speed");
@@ -194,9 +194,9 @@ public class AnimationGraphApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             AnimationGraph.Create("BadVector").Vector3("bad", new Vector3(0f, float.PositiveInfinity, 0f))
         );
-        Assert.Throws<ArgumentNullException>(() => AnimationBoneMask.From(null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(1.1f));
+        Assert.Throws<ArgumentNullException>(() => BoneMask.From(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => BoneMask.From(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => BoneMask.From(1.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.Inertialize(pose, -0.01f));
         Assert.Throws<ArgumentNullException>(() => graph.IKChain(pose, null!, target, weight));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -260,7 +260,7 @@ public class AnimationGraphApiTests
             pose.Id,
             pose.Id,
             speed.Id,
-            new AnimationBoneMask(new[] { float.NaN })
+            new BoneMask(new[] { float.NaN })
         );
         var malformedGraph = new AnimationGraphDescriptor(
             "Malformed",

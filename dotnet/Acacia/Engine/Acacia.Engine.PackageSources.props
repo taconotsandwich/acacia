@@ -65,7 +65,6 @@
     <Compile Include="BytesAsset.cs" />
     <Compile Include="TextAsset.cs" />
     <Compile Include="TextureAsset.cs" />
-    <Compile Include="TextureFormat.cs" />
     <Compile Include="VideoClipAsset.cs" />
     <Compile Include="Assets.Catalog.cs" />
     <Compile Include="AssetServerAssetRegistration.cs" />
@@ -573,7 +572,7 @@
     <Compile Include="Animation3D/AnimationBlendSpace1DNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace2DEntry.cs" />
     <Compile Include="Animation3D/AnimationBlendSpace2DNodeDescriptor.cs" />
-    <Compile Include="Animation3D/AnimationBoneMask.cs" />
+    <Compile Include="Animation3D/BoneMask.cs" />
     <Compile Include="Animation3D/AnimationBool.cs" />
     <Compile Include="Animation3D/AnimationClipNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationFloat.cs" />
@@ -1771,7 +1770,6 @@
     <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/RenderTexture.cs" />
     <Compile Include="Rendering/RenderTextureDescriptor.cs" />
-    <Compile Include="Rendering/RenderTextureFormat.cs" />
     <Compile Include="Rendering/Renderer.cs" />
     <Compile Include="Rendering/Renderer2D.cs" />
     <Compile Include="Rendering/Renderer3D.cs" />
@@ -1780,8 +1778,8 @@
     <Compile Include="Rendering/ScreenCaptureRequest.cs" />
     <Compile Include="Rendering/SortLayerSettingsAsset.cs" />
     <Compile Include="Rendering/RuntimeTexture.cs" />
-    <Compile Include="Rendering/RuntimeTextureFormat.cs" />
     <Compile Include="Rendering/TextureFilterMode.cs" />
+    <Compile Include="Rendering/TextureFormat.cs" />
     <Compile Include="Rendering/TextureWrapMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">

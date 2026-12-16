@@ -28,6 +28,7 @@ pub mod surface;
 #[doc(hidden)]
 pub mod test_helpers;
 pub mod texture_exchange;
+pub mod texture_format;
 pub mod texture_pool;
 pub mod texture_store;
 pub mod timestamp_query;
@@ -70,9 +71,9 @@ pub use readback::{
     ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus, read_exchange_nv12, read_texture_rgba8,
     read_texture_rgba8_into,
 };
-pub use render_texture::{RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget};
+pub use render_texture::{RenderTexture, RenderTextureRegistry, RenderTextureTarget};
 pub use runtime_info::GraphicsRuntimeInfo;
-pub use runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry, TextureFilterMode};
+pub use runtime_texture::{RuntimeTexture, RuntimeTextureRegistry, TextureFilterMode};
 pub use sampler_cache::SamplerCache;
 pub use selection::{
     BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt, SelectionDiagnostics, SelectionFailure,
@@ -85,6 +86,7 @@ pub use texture_exchange::{
     ExchangeFrame, ExchangeSlot, ExchangeView, MAX_TEXTURE_EXCHANGE_SLOTS, TextureConsumer, TextureExchangeDescriptor,
     TextureProducer, texture_exchange, texture_exchange_over,
 };
+pub use texture_format::TextureFormat;
 pub use texture_pool::{TextureAliasScope, TexturePool};
 pub use texture_store::TextureStore;
 pub use timestamp_query::TimestampQueryPool;

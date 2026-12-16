@@ -5,6 +5,6 @@ namespace Acacia.Engine.Rendering3D;
 
 public sealed class AcaciaWorldSpritesFeatureAsset : AcaciaRenderFeature3DAsset
 {
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.WorldSprites;
+    internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.WorldSprites;
     public override string DisplayName => "World Sprites";
 }

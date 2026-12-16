@@ -9,7 +9,8 @@ use acacia_gpu::api::{
     RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore,
+    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool,
+    TextureStore,
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderPipeline, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
@@ -160,7 +161,7 @@ fn app(
     let capture = app
         .world
         .resource_mut::<RenderTextureRegistry>()
-        .create(CAPTURE_WIDTH, CAPTURE_HEIGHT, RenderTextureFormat::RGBA16Float)
+        .create(CAPTURE_WIDTH, CAPTURE_HEIGHT, GpuTextureFormat::Rgba16Float)
         .unwrap();
     let texture = capture::initialize_capture(&mut app.world, gpu, capture);
     app.add_resource(CaptureTarget {

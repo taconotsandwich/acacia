@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsTextureFormatCapabilities(
+internal sealed record GraphicsTextureFormatCapabilities(
     GraphicsTextureFormat Format,
     GraphicsTextureUsages AllowedUsages,
     GraphicsTextureFormatFeatures Features

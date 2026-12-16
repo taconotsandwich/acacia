@@ -14,7 +14,9 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     VertexState,
 };
-use acacia_gpu::{GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
+use acacia_gpu::{
+    GpuDevice, RenderTexture, RenderTextureRegistry, TextureFormat as GpuTextureFormat, TexturePool, TextureStore,
+};
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, CurrentViewHistory,
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
@@ -274,7 +276,7 @@ impl TemporalApp {
         let render_texture = app
             .world
             .resource_mut::<RenderTextureRegistry>()
-            .create(TEXTURE_SIZE, TEXTURE_SIZE, RenderTextureFormat::Default)
+            .create(TEXTURE_SIZE, TEXTURE_SIZE, GpuTextureFormat::Rgba8UnormSrgb)
             .expect("a render texture");
         let mut temporal = Self {
             app,

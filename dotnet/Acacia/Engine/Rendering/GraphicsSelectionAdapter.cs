@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsSelectionAdapter(
+internal sealed record GraphicsSelectionAdapter(
     ulong BackendId,
     uint BackendAdapterIndex,
     string Name,
