@@ -563,7 +563,7 @@
     <Compile Include="Animation3D/ParameterLayoutAsset.cs" />
     <Compile Include="Animation3D/SkeletonAsset.cs" />
     <Compile Include="Animation3D/SkinAsset.cs" />
-    <Compile Include="Animation3D/AnimationGraph.Runtime.cs" />
+    <Compile Include="Animation3D/AnimationGraph.cs" />
     <Compile Include="Animation3D/AnimationAdditiveBlendNodeDescriptor.cs" />
     <Compile Include="Animation3D/AnimationAxisLimit.cs" />
     <Compile Include="Animation3D/AnimationAxisLimitKind.cs" />
@@ -1780,6 +1780,7 @@
     <Compile Include="Rendering/RuntimeTexture.cs" />
     <Compile Include="Rendering/TextureFilterMode.cs" />
     <Compile Include="Rendering/TextureFormat.cs" />
+    <Compile Include="Rendering/TextureFormatGuards.cs" />
     <Compile Include="Rendering/TextureWrapMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
@@ -1793,7 +1794,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering/AcaciaRendererAsset.NativeConfig.cs" />
-    <Compile Include="Rendering/AcaciaRenderPipeline.PipelineFeatures.cs" />
+    <Compile Include="Rendering/AcaciaRenderPipeline.cs" />
     <Compile Include="Rendering/AcaciaUIOverlayFeatureAsset.cs" />
     <Compile Include="Rendering/AcaciaUIScreenCameraFeatureAsset.cs" />
     <Compile Include="Rendering/AcaciaUIWorldSpaceFeatureAsset.cs" />
@@ -2052,7 +2053,6 @@
     <Compile Include="Tweening/Tween.cs" />
     <Compile Include="Tweening/TweenBinding.cs" />
     <Compile Include="Tweening/TweenBindingCache.cs" />
-    <Compile Include="Tweening/TweenBinding.Typed.cs" />
     <Compile Include="Tweening/TweenCallbackRegistry.cs" />
     <Compile Include="Tweening/TweenClip.cs" />
     <Compile Include="Tweening/TweenPlacements.cs" />
