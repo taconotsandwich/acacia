@@ -21,7 +21,7 @@ Package: `acacia-core`. Zone: runtime.
 - Owns the settings pipeline: `SettingsProvider`, `SettingsRegistry`,
   `SettingsScope`, the scan and load functions and, with `authoring`, the
   schema types the editor's settings UI reads.
-- Owns the engine's own settings: `PlayerConfig`, `TagSettings`,
+- Owns the engine's own settings: `PlayerSettings`, `TagSettings`,
   `RenderLayerSettings`, `CollisionSettings` and `ZoneLayerSettings`.
 - Owns `AppExit`, the shutdown hooks, `ApplicationFocus` and the
   `ApplicationSignalCursor` that turns focus and exit into edges.
@@ -38,7 +38,7 @@ Package: `acacia-core`. Zone: runtime.
 | `controlled_clock` | `ControlledClock`, `ControlledClockError` |
 | `frame_demand` | `FrameDemand`, `FrameWork` |
 | `settings` | Provider trait, registry, schema; file scan and `SettingsDecodeError` in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order and `SettingsTableOrderError` in `src/settings/order.rs` |
-| `player_config` | `PlayerConfig`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
+| `player_settings` | `PlayerSettings`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
 | `layer_settings`, `tag_settings` | Layer, collision and tag settings |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
 | `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |
@@ -122,7 +122,7 @@ calls `shutdown`.
 
 - `src/tests/`: `app` (frames, exit, shutdown, signals, native plugins),
   `time`, `controlled_clock.rs`, `frame_demand`, `settings`,
-  `player_config`, `layer_settings`, `tag_settings.rs`,
+  `player_settings`, `layer_settings`, `tag_settings.rs`,
   `plugin_group_tests`, `console_plugin` and `profiler_plugin`.
 - `breadth.acacia-app` runs the default features.
 

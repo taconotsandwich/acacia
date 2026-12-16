@@ -18,7 +18,7 @@ pub mod frame_demand;
 pub mod layer_settings;
 pub mod tag_settings;
 pub use tag_settings::TagSettings;
-pub mod player_config;
+pub mod player_settings;
 pub mod plugin;
 #[cfg(feature = "profiler")]
 #[allow(clippy::std_instead_of_core)]
@@ -40,8 +40,8 @@ pub use app::{
 pub use console_plugin::ConsolePlugin;
 pub use frame_demand::{FrameDemand, FrameWork};
 pub use layer_settings::{CollisionSettings, RenderLayerSettings, ZoneLayerSettings};
-pub use player_config::{
-    ColorSpace, FrameRenderMode, FrameUpdateMode, PlayerConfig, WebCanvasResizePolicy, WebRenderScaleMode, WindowMode,
+pub use player_settings::{
+    ColorSpace, FrameRenderMode, FrameUpdateMode, PlayerSettings, WebCanvasResizePolicy, WebRenderScaleMode, WindowMode,
 };
 pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]
@@ -91,7 +91,7 @@ impl PluginGroup for MinimalPlugins {
         app.register_settings::<CollisionSettings>();
         app.register_settings::<ZoneLayerSettings>();
         app.register_settings::<TagSettings>();
-        app.register_settings::<PlayerConfig>();
+        app.register_settings::<PlayerSettings>();
         app.add_system(Phase::EarlyUpdate, update_time_system);
     }
 }

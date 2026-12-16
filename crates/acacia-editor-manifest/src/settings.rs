@@ -28,7 +28,7 @@ impl ProjectSettingsMetadata {
 pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
     #[allow(unused_mut)]
     let mut categories = vec![
-        ProjectSettingsMetadata::provider::<acacia_app::PlayerConfig>(),
+        ProjectSettingsMetadata::provider::<acacia_app::PlayerSettings>(),
         #[cfg(feature = "editor-package-acacia-rendering")]
         ProjectSettingsMetadata {
             type_name: Some(acacia_render::RenderPipelineSettings::ASSET_TYPE),

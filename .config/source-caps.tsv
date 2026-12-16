@@ -33,7 +33,7 @@ crates/acacia-animation3d/src/systems/simulation.rs	-	1
 crates/acacia-animation3d/src/tests/clip_source_residency.rs	-	1
 crates/acacia-animation3d/src/tests/systems/graph_rebinding.rs	-	1
 crates/acacia-api-desc/src/tests/lib/mod.rs	-	1
-crates/acacia-app/src/player_config.rs	-	1
+crates/acacia-app/src/player_settings.rs	-	1
 crates/acacia-app/src/tests/plugin_group_tests/mod.rs	-	1
 crates/acacia-asset/src/tests/importer_settings/mod.rs	-	1
 crates/acacia-audio-analysis/src/envelope.rs	-	1

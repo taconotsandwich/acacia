@@ -6,7 +6,7 @@
 mod probe {
     use std::io::Write;
 
-    use acacia_app::{App, PlayerConfig, SettingsProvider};
+    use acacia_app::{App, PlayerSettings, SettingsProvider};
     use acacia_ecs::{Phase, Resource, World};
     use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
     use acacia_gpu::{GpuDevice, GpuPlugin, TextureStore};
@@ -144,7 +144,7 @@ mod probe {
             return 0;
         }
         let mut app = App::new();
-        PlayerConfig {
+        PlayerSettings {
             target_frame_rate: 15,
             ..Default::default()
         }

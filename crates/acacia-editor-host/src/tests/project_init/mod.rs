@@ -24,7 +24,7 @@ fn missing_project_returns_an_actionable_open_error() {
 #[test]
 fn project_settings_categories_expose_provider_defaults_for_unset_keys() {
     let (_, session) = empty_editor().unwrap();
-    let defaults = acacia_app::PlayerConfig::default();
+    let defaults = acacia_app::PlayerSettings::default();
     assert_eq!(
         session.project_setting("player/default_width").as_deref(),
         Some(defaults.default_width.to_string().as_str())

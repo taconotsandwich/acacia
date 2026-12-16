@@ -1,5 +1,5 @@
 #[cfg(target_arch = "wasm32")]
-use acacia_app::PlayerConfig;
+use acacia_app::PlayerSettings;
 #[cfg(any(target_arch = "wasm32", test))]
 use acacia_app::WebRenderScaleMode;
 #[cfg(any(not(target_arch = "wasm32"), test))]
@@ -13,7 +13,7 @@ pub(super) fn positive_f64(value: f64) -> Option<f64> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(super) fn web_render_scale(window: &web_sys::Window, config: &PlayerConfig) -> f64 {
+pub(super) fn web_render_scale(window: &web_sys::Window, config: &PlayerSettings) -> f64 {
     let scale = web_render_scale_from_values(
         config.web_render_scale_mode,
         config.web_fixed_render_scale,
@@ -22,7 +22,7 @@ pub(super) fn web_render_scale(window: &web_sys::Window, config: &PlayerConfig) 
     );
     assert!(
         scale.is_finite() && scale > 0.0,
-        "PlayerConfig web render scale must be a positive finite number"
+        "PlayerSettings web render scale must be a positive finite number"
     );
     scale
 }

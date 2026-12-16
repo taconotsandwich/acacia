@@ -1,6 +1,6 @@
 use std::path::{Component, Path};
 
-use acacia_app::{PlayerConfig, SettingsProvider, WebCanvasResizePolicy};
+use acacia_app::{PlayerSettings, SettingsProvider, WebCanvasResizePolicy};
 use acacia_fs::{WalkOptions, walk_files};
 use serde::Serialize;
 
@@ -130,7 +130,7 @@ pub(super) fn copy_web_public_assets(ctx: &BuildContext, output_dir: &Path) -> R
 pub(super) fn write_web_bundle_files(
     output_dir: &Path,
     app_name: &str,
-    player_config: &PlayerConfig,
+    player_config: &PlayerSettings,
     audio_web_worklet: bool,
     project_tests: bool,
 ) -> Result<(), BuildError> {
@@ -369,10 +369,10 @@ async function installManagedScriptsIfPresent(rust) {{
 #[path = "../tests/build/web_testing.rs"]
 mod testing;
 
-fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, BuildError> {
+fn load_player_config(ctx: &BuildContext) -> Result<PlayerSettings, BuildError> {
     let path = ctx.project_dir.join("settings/player/player.acaciadata");
     if !path.exists() {
-        return Ok(PlayerConfig::default());
+        return Ok(PlayerSettings::default());
     }
 
     let text = std::fs::read_to_string(&path)?;
@@ -382,11 +382,11 @@ fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, BuildError> {
             source,
         }
     })?;
-    PlayerConfig::from_settings_table(&table)
+    PlayerSettings::from_settings_table(&table)
         .map_err(|source| crate::error::WebBuildError::LoadPlayerSettings { path, source }.into())
 }
 
-fn web_canvas_attributes(config: &PlayerConfig) -> String {
+fn web_canvas_attributes(config: &PlayerSettings) -> String {
     match config.web_canvas_resize_policy {
         WebCanvasResizePolicy::Browser => String::new(),
         WebCanvasResizePolicy::Project | WebCanvasResizePolicy::Manual => format!(
@@ -397,7 +397,7 @@ fn web_canvas_attributes(config: &PlayerConfig) -> String {
     }
 }
 
-fn web_canvas_css(config: &PlayerConfig) -> String {
+fn web_canvas_css(config: &PlayerSettings) -> String {
     match config.web_canvas_resize_policy {
         WebCanvasResizePolicy::Browser => {
             "      display: block;\n      width: 100%;\n      height: 100%;\n      outline: none;".to_string()

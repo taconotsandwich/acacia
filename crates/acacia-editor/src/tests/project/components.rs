@@ -416,7 +416,7 @@ fn set_project_setting_preserves_unrelated_keys() {
 #[test]
 fn player_window_size_reads_the_players_settings_as_the_player_does() {
     let temp = tempfile::tempdir().unwrap();
-    let player = acacia_app::PlayerConfig::default();
+    let player = acacia_app::PlayerSettings::default();
     let default = (player.default_width, player.default_height);
     assert_eq!(player_settings_file(Path::new("")), None);
     assert_eq!(player_window_size(None), default);

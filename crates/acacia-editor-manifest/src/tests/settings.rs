@@ -1,4 +1,4 @@
-use acacia_app::{AuthoringSettingsProvider, PlayerConfig, RenderLayerSettings};
+use acacia_app::{AuthoringSettingsProvider, PlayerSettings, RenderLayerSettings};
 
 use super::project_settings_metadata;
 
@@ -25,7 +25,7 @@ fn project_settings_metadata_carries_provider_defaults() {
         .iter()
         .find(|category| category.key == "player")
         .expect("player settings metadata");
-    assert_eq!(player.defaults, PlayerConfig::default().to_value_table().unwrap());
+    assert_eq!(player.defaults, PlayerSettings::default().to_value_table().unwrap());
     assert!(!player.defaults.is_empty());
 
     let render_layers = categories

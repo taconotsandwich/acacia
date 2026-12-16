@@ -1,4 +1,4 @@
-use acacia_app::{App, PlayerConfig};
+use acacia_app::{App, PlayerSettings};
 use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuPlugin;
 use acacia_window::{WindowCommands, WindowDescriptor, Windows};
@@ -13,11 +13,11 @@ impl Resource for MultiWindowDemoState {}
 
 fn main() -> Result<(), acacia_winit::WinitError> {
     let mut app = App::new();
-    app.add_resource(PlayerConfig {
+    app.add_resource(PlayerSettings {
         default_width: 900,
         default_height: 520,
         target_frame_rate: 30,
-        ..PlayerConfig::default()
+        ..PlayerSettings::default()
     });
     app.add_plugin(WinitPlugin);
     app.add_plugin(GpuPlugin);

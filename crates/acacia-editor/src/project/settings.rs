@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use acacia_app::{PlayerConfig, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsScope};
+use acacia_app::{PlayerSettings, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsScope};
 
 use crate::settings_fields::{
     default_settings_value, indexed_csv_len, normalize_scalar_value, parse_qualified_field_key, settings_field_at,
@@ -18,7 +18,7 @@ pub(crate) fn player_settings_file(project_dir: &Path) -> Option<PathBuf> {
     if project_dir.as_os_str().is_empty() {
         return None;
     }
-    SettingsScope::Player.file(project_dir, None, PlayerConfig::KEY)
+    SettingsScope::Player.file(project_dir, None, PlayerSettings::KEY)
 }
 
 /// The window size the player settings `file` gives the built player, read
@@ -28,7 +28,7 @@ pub(crate) fn player_window_size(file: Option<&Path>) -> (u32, u32) {
     let config = file
         .and_then(|path| std::fs::read(path).ok())
         .and_then(|bytes| acacia_app::decode_authored_settings_table(&bytes).ok())
-        .and_then(|table| PlayerConfig::from_settings_table(&table).ok())
+        .and_then(|table| PlayerSettings::from_settings_table(&table).ok())
         .unwrap_or_default();
     (config.default_width, config.default_height)
 }

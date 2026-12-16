@@ -66,7 +66,7 @@ impl ApplicationHost {
             {
                 let (width, height) = app
                     .world
-                    .get_resource::<acacia_app::PlayerConfig>()
+                    .get_resource::<acacia_app::PlayerSettings>()
                     .map(|config| (config.default_width, config.default_height))
                     .unwrap_or((1280, 720));
                 crate::rendering::install(&mut app.world, width, height)?;

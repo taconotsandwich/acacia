@@ -31,7 +31,7 @@ fn web_bundle_escapes_html_special_characters_in_title() {
     write_web_bundle_files(
         dir.path(),
         "A & B <C> \"D\" 'E'",
-        &PlayerConfig::default(),
+        &PlayerSettings::default(),
         false,
         false,
     )
@@ -57,7 +57,7 @@ fn run_boot_case(tests: bool, has_dispatch: bool, audio_worklet: bool) {
     write_web_bundle_files(
         directory.path(),
         "authored browser",
-        &PlayerConfig::default(),
+        &PlayerSettings::default(),
         audio_worklet,
         tests,
     )

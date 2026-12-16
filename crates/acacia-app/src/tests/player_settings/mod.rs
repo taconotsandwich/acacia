@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn default_values() {
-    let config = PlayerConfig::default();
+    let config = PlayerSettings::default();
     assert_eq!(config.default_width, 1920);
     assert_eq!(config.default_height, 1080);
     assert_eq!(config.fullscreen_mode, WindowMode::Windowed);
@@ -28,21 +28,21 @@ fn default_values() {
 
 #[test]
 fn toml_round_trip() {
-    let config = PlayerConfig::default();
+    let config = PlayerSettings::default();
     let serialized = toml::to_string(&config).unwrap();
-    let deserialized: PlayerConfig = toml::from_str(&serialized).unwrap();
+    let deserialized: PlayerSettings = toml::from_str(&serialized).unwrap();
     assert_eq!(config, deserialized);
 }
 
 #[test]
 fn settings_provider_key_and_name() {
-    assert_eq!(PlayerConfig::KEY, "player");
-    assert_eq!(PlayerConfig::DISPLAY_NAME, "Player");
+    assert_eq!(PlayerSettings::KEY, "player");
+    assert_eq!(PlayerSettings::DISPLAY_NAME, "Player");
 }
 
 #[test]
 fn settings_provider_to_value_table() {
-    let config = PlayerConfig::default();
+    let config = PlayerSettings::default();
     let table = config.to_value_table().unwrap();
     assert_eq!(table.get("default_width").unwrap().as_integer(), Some(1920));
     assert_eq!(table.get("default_height").unwrap().as_integer(), Some(1080));
@@ -57,7 +57,7 @@ fn settings_provider_to_value_table() {
 
 #[test]
 fn settings_provider_from_value_table_full() {
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         default_width: 2560,
         default_height: 1440,
         fullscreen_mode: WindowMode::Exclusive,
@@ -81,7 +81,7 @@ fn settings_provider_from_value_table_full() {
         web_max_render_scale: 1.75,
     };
     let table = config.to_value_table().unwrap();
-    let restored = PlayerConfig::from_value_table(&table).unwrap();
+    let restored = PlayerSettings::from_value_table(&table).unwrap();
     assert_eq!(config, restored);
 }
 
@@ -91,7 +91,7 @@ fn settings_provider_from_value_table_partial() {
     table.insert("default_width".to_string(), Value::Integer(800));
     table.insert("vsync".to_string(), Value::Boolean(false));
 
-    let config = PlayerConfig::from_value_table(&table).unwrap();
+    let config = PlayerSettings::from_value_table(&table).unwrap();
     // Overridden values
     assert_eq!(config.default_width, 800);
     assert!(!config.vsync);
@@ -108,13 +108,13 @@ fn settings_provider_from_value_table_partial() {
 #[test]
 fn settings_provider_from_value_table_empty() {
     let table = Table::new();
-    let config = PlayerConfig::from_value_table(&table).unwrap();
-    assert_eq!(config, PlayerConfig::default());
+    let config = PlayerSettings::from_value_table(&table).unwrap();
+    assert_eq!(config, PlayerSettings::default());
 }
 
 #[test]
 fn settings_provider_round_trip() {
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         default_width: 3840,
         default_height: 2160,
         fullscreen_mode: WindowMode::Borderless,
@@ -138,18 +138,18 @@ fn settings_provider_round_trip() {
         web_max_render_scale: 3.0,
     };
     let table = config.to_value_table().unwrap();
-    let restored = PlayerConfig::from_value_table(&table).unwrap();
+    let restored = PlayerSettings::from_value_table(&table).unwrap();
     assert_eq!(config, restored);
 }
 
 #[test]
 fn settings_provider_has_no_companion() {
-    assert!(!PlayerConfig::has_companion());
+    assert!(!PlayerSettings::has_companion());
 }
 
 #[test]
 fn enum_serde_lowercase() {
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         fullscreen_mode: WindowMode::Borderless,
         color_space: ColorSpace::Gamma,
         default_cursor_lock_mode: CursorLockMode::Locked,
@@ -183,10 +183,10 @@ fn applying_player_settings_updates_the_existing_frame_demand() {
     let mut world = acacia_ecs::World::new();
     let demand = FrameDemand::default();
     world.insert_resource(demand.clone());
-    let config = PlayerConfig {
+    let config = PlayerSettings {
         frame_update_mode: FrameUpdateMode::OnDemand,
         frame_render_mode: FrameRenderMode::OnDemand,
-        ..PlayerConfig::default()
+        ..PlayerSettings::default()
     };
 
     let apply = config.prepare_apply(&world).unwrap();
@@ -195,7 +195,7 @@ fn applying_player_settings_updates_the_existing_frame_demand() {
     assert_eq!(demand.update_mode(), FrameUpdateMode::OnDemand);
     assert_eq!(demand.render_mode(), FrameRenderMode::OnDemand);
     assert_eq!(
-        world.resource::<PlayerConfig>().frame_update_mode,
+        world.resource::<PlayerSettings>().frame_update_mode,
         FrameUpdateMode::OnDemand
     );
 }

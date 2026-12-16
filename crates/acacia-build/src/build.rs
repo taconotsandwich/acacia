@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 #[cfg(test)]
-use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
+use acacia_app::{PlayerSettings, WebCanvasResizePolicy};
 use acacia_project::manifest::NativePluginSource;
 
 use crate::error::BuildError;
