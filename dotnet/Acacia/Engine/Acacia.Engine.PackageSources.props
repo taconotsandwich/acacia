@@ -171,6 +171,8 @@
     <Compile Include="Mathematics/Aabb3D.cs" />
     <Compile Include="Mathematics/AcaciaMath.cs" />
     <Compile Include="Mathematics/BoundsInt.cs" />
+    <Compile Include="Mathematics/BVec2.cs" />
+    <Compile Include="Mathematics/BVec3.cs" />
     <Compile Include="Mathematics/Color.cs" />
     <Compile Include="Mathematics/Color32.cs" />
     <Compile Include="Mathematics/Frustum.cs" />

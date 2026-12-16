@@ -18,6 +18,7 @@
     <Compile Include="AsyncDestroySchedulingScript.cs" />
     <Compile Include="AsyncTests.cs" />
     <Compile Include="BoundsIntTests.cs" />
+    <Compile Include="BVecTests.cs" />
     <Compile Include="CollectionsFfiAvailability.cs" />
     <Compile Include="CollisionFilterTests.cs" />
     <Compile Include="ColorTests.cs" />

@@ -3,7 +3,7 @@ name = "BVec2"
 kind = "struct"
 generate_ffi = true
 rust_module = "physics2d"
-public = true
+namespace = "Acacia.Engine.Mathematics"
 fields = [
     { name = "x", type = "u8" },
     { name = "y", type = "u8" },
