@@ -59,16 +59,16 @@ fn clip_output(position: Vec3) -> crate::clip_preview::ClipBoneOutput {
 #[cfg(feature = "graph")]
 #[test]
 fn a_solved_pose_marks_the_bones_the_node_names_and_the_targets_a_drag_can_move() {
-    use crate::ik_authoring::{IkHandle, IkPosePreview};
+    use crate::ik_authoring::{IKHandle, IKPosePreview};
     use crate::retarget_authoring::RetargetPoseFrame;
     let at_matrix = |position: Vec3| Mat4::from_translation(position).to_cols_array();
-    let pose = IkPosePreview {
+    let pose = IKPosePreview {
         frame: RetargetPoseFrame {
             parents: vec![None, Some(0), Some(1)],
             model_matrices: vec![at_matrix(Vec3::ZERO), at_matrix(Vec3::Y), at_matrix(Vec3::Y * 2.0)],
         },
         bones: vec![1, 2, 9],
-        handles: vec![IkHandle {
+        handles: vec![IKHandle {
             variable: acacia_graph::VariableId::new(),
             label: "Target".into(),
             position: [1.0, 2.0, 3.0],

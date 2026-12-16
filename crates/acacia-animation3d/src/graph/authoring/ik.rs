@@ -16,9 +16,9 @@ mod solve;
 
 use super::schema::node_kind;
 
-pub use check::{IkIssue, ik_issues};
-pub use form::{IkEdit, IkEditError, IkPropertyEdit, IkRow, IkRowKind, ik_edit, ik_rows};
-pub use solve::{IkHandle, IkSolve, IkSolveError, ik_solve};
+pub use check::{IKIssue, ik_issues};
+pub use form::{IKEdit, IKEditError, IKPropertyEdit, IKRow, IKRowKind, ik_edit, ik_rows};
+pub use solve::{IKHandle, IKSolve, IKSolveError, ik_solve};
 
 /// Whether `node` is one of the inverse kinematics kinds.
 pub fn is_ik_node(node: &GraphNode) -> bool {

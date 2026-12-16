@@ -7,25 +7,25 @@ use acacia_graph::{GraphDocument, GraphNode, GraphValue, VariableId};
 
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::super::values::property;
-use super::form::{IkRow, IkRowKind, ik_rows};
+use super::form::{IKRow, IKRowKind, ik_rows};
 use super::ik_skeleton;
 use crate::skeleton::Skeleton;
 
 /// One thing wrong with a node, at the row it belongs to.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IkIssue {
+pub struct IKIssue {
     /// The row's path; the skeleton setting's key for a missing skeleton.
     pub path: String,
     pub message: String,
 }
 
 struct Issues {
-    list: Vec<IkIssue>,
+    list: Vec<IKIssue>,
 }
 
 impl Issues {
     fn push(&mut self, path: &str, message: impl Into<String>) {
-        self.list.push(IkIssue {
+        self.list.push(IKIssue {
             path: path.to_owned(),
             message: message.into(),
         });
@@ -34,7 +34,7 @@ impl Issues {
 
 /// Everything wrong with `node` in `document`. `skeleton` is the graph's loaded
 /// skeleton, without which only the rules that need no bones are checked.
-pub fn ik_issues(document: &GraphDocument, node: &GraphNode, skeleton: Option<&Skeleton>) -> Vec<IkIssue> {
+pub fn ik_issues(document: &GraphDocument, node: &GraphNode, skeleton: Option<&Skeleton>) -> Vec<IKIssue> {
     let mut issues = Issues { list: Vec::new() };
     if ik_skeleton(document).is_none() {
         issues.push(Keys::PROPERTY_SKELETON, "Choose the skeleton in this graph's settings.");
@@ -56,9 +56,9 @@ pub fn ik_issues(document: &GraphDocument, node: &GraphNode, skeleton: Option<&S
     issues.list
 }
 
-fn check_row(issues: &mut Issues, document: &GraphDocument, skeleton: Option<&Skeleton>, row: &IkRow) {
+fn check_row(issues: &mut Issues, document: &GraphDocument, skeleton: Option<&Skeleton>, row: &IKRow) {
     match row.kind {
-        IkRowKind::Bone => match row.value.parse::<usize>() {
+        IKRowKind::Bone => match row.value.parse::<usize>() {
             Err(_) => issues.push(&row.path, format!("{} needs a bone.", row.title)),
             Ok(bone) => {
                 if let Some(skeleton) = skeleton.filter(|skeleton| bone >= skeleton.bone_names.len()) {
@@ -73,7 +73,7 @@ fn check_row(issues: &mut Issues, document: &GraphDocument, skeleton: Option<&Sk
                 }
             }
         },
-        IkRowKind::Variable { data_type, required } => {
+        IKRowKind::Variable { data_type, required } => {
             if row.value.is_empty() {
                 if required {
                     issues.push(&row.path, format!("{} needs a variable.", row.title));
@@ -106,7 +106,7 @@ fn check_row(issues: &mut Issues, document: &GraphDocument, skeleton: Option<&Sk
                 Some(_) => {}
             }
         }
-        IkRowKind::Choice(choices) if !choices.contains(&row.value.as_str()) => issues.push(
+        IKRowKind::Choice(choices) if !choices.contains(&row.value.as_str()) => issues.push(
             &row.path,
             format!(
                 "{} is '{}'; expected one of {}.",
@@ -141,12 +141,12 @@ fn weight(issues: &mut Issues, document: &GraphDocument, node: &GraphNode) {
 
 /// A node's rows, read back by path.
 struct Form<'a> {
-    rows: &'a [IkRow],
+    rows: &'a [IKRow],
     node: &'a GraphNode,
 }
 
 impl Form<'_> {
-    fn row(&self, path: &str) -> Option<&IkRow> {
+    fn row(&self, path: &str) -> Option<&IKRow> {
         self.rows.iter().find(|row| row.path == path)
     }
 
@@ -159,7 +159,7 @@ impl Form<'_> {
     }
 
     /// The rows directly under the list at `path`, with their index.
-    fn items(&self, path: &str) -> Vec<&IkRow> {
+    fn items(&self, path: &str) -> Vec<&IKRow> {
         let prefix = format!("{path}/");
         self.rows
             .iter()

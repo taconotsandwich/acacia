@@ -38,7 +38,7 @@ use sprite_preview::hold_animation_preview_at;
 
 pub use clip_preview::ClipPreviewing;
 #[cfg(feature = "graph")]
-pub use ik::IkEditing;
+pub use ik::IKEditing;
 #[cfg(any(feature = "graph", feature = "animation2d"))]
 pub use inspection::{
     AnimationInspecting, AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,

@@ -257,8 +257,8 @@ fn lower_ik_chain(
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
     let solver = match string_or(node, Keys::PROPERTY_SOLVER, "FABRIK")?.as_str() {
-        "CCD" => ChainIKSolver::CCD,
-        "FABRIK" => ChainIKSolver::FABRIK,
+        "CCD" => ChainIKSolver::Ccd,
+        "FABRIK" => ChainIKSolver::Fabrik,
         _ => {
             return Err(property_error(node, Keys::PROPERTY_SOLVER, "expected CCD or FABRIK"));
         }

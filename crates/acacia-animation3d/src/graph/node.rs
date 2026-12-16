@@ -291,8 +291,10 @@ pub struct ChainIKConfig {
 /// Algorithm used by [`ChainIKConfig`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChainIKSolver {
-    CCD,
-    FABRIK,
+    #[serde(rename = "CCD")]
+    Ccd,
+    #[serde(rename = "FABRIK")]
+    Fabrik,
 }
 
 /// Configuration for a look-at constraint distributed across a bone chain.

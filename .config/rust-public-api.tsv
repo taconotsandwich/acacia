@@ -271,8 +271,8 @@ acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	RestPose	data	s
 acacia-animation3d	Acacia.Engine	variant	AnimationNodeDescriptor	Select	data	script
 acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Fixed	unit	script
 acacia-animation3d	Acacia.Engine	variant	AnimationUpdateMode	Frame	unit	script
-acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	CCD	unit	script
-acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	FABRIK	unit	script
+acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Ccd	unit	script
+acacia-animation3d	Acacia.Engine	variant	ChainIKSolver	Fabrik	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Animated	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Entering	unit	script
 acacia-animation3d	Acacia.Engine	variant	RagdollPhase	Recovering	unit	script

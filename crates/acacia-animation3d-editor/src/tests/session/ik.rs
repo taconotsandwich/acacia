@@ -8,7 +8,7 @@ use acacia_graph::{GraphElementId, GraphId, GraphSchemaProvider, GraphSourceDocu
 use acacia_graph_editor::session::GraphEditing;
 
 use super::*;
-use crate::ik_authoring::IkPanelView;
+use crate::ik_authoring::IKPanelView;
 use acacia_editor::session::EditorCommandStatus;
 
 struct Fixture {
@@ -91,11 +91,11 @@ impl Fixture {
         self
     }
 
-    fn view(&self) -> IkPanelView {
+    fn view(&self) -> IKPanelView {
         self.session
             .snapshot()
             .extensions
-            .get::<IkPanelView>()
+            .get::<IKPanelView>()
             .cloned()
             .unwrap()
     }
@@ -116,7 +116,7 @@ impl Fixture {
     }
 
     fn set(&mut self, path: &str, value: &str) -> EditorCommandResult {
-        let edit = IkEdit::Set { path, value };
+        let edit = IKEdit::Set { path, value };
         self.session.edit_ik_field(self.chain, edit)
     }
 
@@ -134,7 +134,7 @@ fn the_panel_opens_on_a_selected_inverse_kinematics_node_and_follows_the_selecti
     fixture.select(blend);
     assert!(!fixture.session.open_ik_editor().is_success());
     assert!(fixture.session.preview_owners().is_empty());
-    assert!(fixture.session.snapshot().extensions.get::<IkPanelView>().is_none());
+    assert!(fixture.session.snapshot().extensions.get::<IKPanelView>().is_none());
 
     let chain = fixture.chain;
     fixture.select(chain);
@@ -151,7 +151,7 @@ fn the_panel_opens_on_a_selected_inverse_kinematics_node_and_follows_the_selecti
     assert_eq!(view.node, None);
     assert!(view.rows.is_empty() && view.issues.is_empty());
     assert!(fixture.session.close_ik_editor().is_success());
-    assert!(fixture.session.snapshot().extensions.get::<IkPanelView>().is_none());
+    assert!(fixture.session.snapshot().extensions.get::<IKPanelView>().is_none());
     assert!(fixture.session.preview_owners().is_empty());
 }
 
@@ -272,7 +272,7 @@ fn a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away() {
     let view = fixture.view();
     assert_eq!(view.skeleton, Some(named));
     assert!(view.bones.is_none() && view.pose.is_none());
-    let skeleton_issues = |view: &IkPanelView| -> Vec<String> {
+    let skeleton_issues = |view: &IKPanelView| -> Vec<String> {
         let about = view.issues.iter();
         about
             .filter(|issue| issue.path == Keys::PROPERTY_SKELETON)
@@ -315,7 +315,7 @@ fn closing_the_graph_ends_the_panel_and_play_does_not() {
     let before = fixture.bytes();
     assert!(fixture.session.clear_selection().is_success());
     assert!(fixture.session.preview_owners().is_empty());
-    assert!(fixture.session.snapshot().extensions.get::<IkPanelView>().is_none());
+    assert!(fixture.session.snapshot().extensions.get::<IKPanelView>().is_none());
     assert_eq!(fixture.bytes(), before);
     assert!(!fixture.session.keep_ik_targets().is_success());
 }

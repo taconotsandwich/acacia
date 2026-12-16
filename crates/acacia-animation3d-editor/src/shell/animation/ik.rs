@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use crate::ik_authoring::{IkEdit, IkPanelView, IkRow, IkRowKind, selected_ik_node};
-use crate::session::IkEditing;
+use crate::ik_authoring::{IKEdit, IKPanelView, IKRow, IKRowKind, selected_ik_node};
+use crate::session::IKEditing;
 use acacia_editor::{
     session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession},
     state::EditorPanelSnapshot,
@@ -29,11 +29,11 @@ pub(super) struct IkPanel {
 
 /// Whether the panel, or the offer to open it, is in the Animation panel.
 pub(super) fn in_view(snapshot: &EditorPanelSnapshot) -> bool {
-    snapshot.extensions.get::<IkPanelView>().is_some() || can_open(snapshot)
+    snapshot.extensions.get::<IKPanelView>().is_some() || can_open(snapshot)
 }
 
 fn can_open(snapshot: &EditorPanelSnapshot) -> bool {
-    snapshot.extensions.get::<IkPanelView>().is_none()
+    snapshot.extensions.get::<IKPanelView>().is_none()
         && snapshot
             .graph_panel()
             .graph_editor
@@ -42,7 +42,7 @@ fn can_open(snapshot: &EditorPanelSnapshot) -> bool {
 }
 
 /// Two reads of the panel with this stamp edit the same node of the same document.
-fn stamp(view: &IkPanelView) -> String {
+fn stamp(view: &IKPanelView) -> String {
     let node = view.node.map(|node| node.to_string()).unwrap_or_default();
     format!("{}/{node}/{}", view.asset_id, view.revision)
 }
@@ -53,7 +53,7 @@ pub(super) fn publish(
     snapshot: &EditorPanelSnapshot,
     collections: &mut UICollectionRows,
 ) {
-    let view = snapshot.extensions.get::<IkPanelView>();
+    let view = snapshot.extensions.get::<IKPanelView>();
     flag(commands, document, "ik-can-open", can_open(snapshot));
     flag(commands, document, "ik-open", view.is_some());
     flag(
@@ -82,33 +82,33 @@ pub(super) fn publish(
     collections.publish(commands, document, "ik-issues", issues);
 }
 
-fn item(view: &IkPanelView, row: &IkRow) -> UICollectionRow {
+fn item(view: &IKPanelView, row: &IKRow) -> UICollectionRow {
     let value = match row.kind {
-        IkRowKind::Bone => bone_label(view, &row.value),
-        IkRowKind::Variable { .. } => variable_label(view, &row.value),
-        IkRowKind::Toggle if row.value == "true" => "On".to_owned(),
-        IkRowKind::Toggle => "Off".to_owned(),
+        IKRowKind::Bone => bone_label(view, &row.value),
+        IKRowKind::Variable { .. } => variable_label(view, &row.value),
+        IKRowKind::Toggle if row.value == "true" => "On".to_owned(),
+        IKRowKind::Toggle => "Off".to_owned(),
         _ => row.value.clone(),
     };
-    let heading = matches!(row.kind, IkRowKind::List | IkRowKind::Item);
+    let heading = matches!(row.kind, IKRowKind::List | IKRowKind::Item);
     let is_pick = matches!(
         row.kind,
-        IkRowKind::Bone | IkRowKind::Variable { .. } | IkRowKind::Choice(_)
+        IKRowKind::Bone | IKRowKind::Variable { .. } | IKRowKind::Choice(_)
     );
-    let is_text = matches!(row.kind, IkRowKind::Number | IkRowKind::Integer | IkRowKind::Vector);
+    let is_text = matches!(row.kind, IKRowKind::Number | IKRowKind::Integer | IKRowKind::Vector);
     UICollectionRow::new(row.path.clone())
         .text("label", row.label.clone())
         .text("value", value)
         .text("class", if row.depth > 0 && !heading { "ik-nested" } else { "" })
         .flag("is-text", is_text)
         .flag("is-pick", is_pick)
-        .flag("is-toggle", row.kind == IkRowKind::Toggle)
-        .flag("is-list", row.kind == IkRowKind::List)
-        .flag("can-bind", matches!(row.kind, IkRowKind::Variable { .. }))
+        .flag("is-toggle", row.kind == IKRowKind::Toggle)
+        .flag("is-list", row.kind == IKRowKind::List)
+        .flag("can-bind", matches!(row.kind, IKRowKind::Variable { .. }))
         .flag("removable", row.removable)
 }
 
-fn bone_label(view: &IkPanelView, value: &str) -> String {
+fn bone_label(view: &IKPanelView, value: &str) -> String {
     if value.is_empty() {
         return "Choose bone".into();
     }
@@ -119,7 +119,7 @@ fn bone_label(view: &IkPanelView, value: &str) -> String {
     bone.unwrap_or_else(|| format!("Bone {value}"))
 }
 
-fn variable_label(view: &IkPanelView, value: &str) -> String {
+fn variable_label(view: &IKPanelView, value: &str) -> String {
     if value.is_empty() {
         return "None".into();
     }
@@ -158,7 +158,7 @@ impl IkPanel {
             _ => {}
         }
         let snapshot = session.read().snapshot;
-        let view = snapshot.extensions.get::<IkPanelView>();
+        let view = snapshot.extensions.get::<IKPanelView>();
         let node = view.and_then(|view| view.node);
         let (Some(view), Some(node), Some(path)) = (view, node, event.item_text_key()) else {
             return Some(Ok(()));
@@ -171,15 +171,15 @@ impl IkPanel {
                 let value = row.is_some_and(|row| row.value == "true");
                 run(session, move |session| {
                     let value = if value { "false" } else { "true" };
-                    let edit = IkEdit::Set { path: &path, value };
+                    let edit = IKEdit::Set { path: &path, value };
                     Ok(session.edit_ik_field(node, edit))
                 })
             }
             "ik-add" if command => run(session, move |session| {
-                Ok(session.edit_ik_field(node, IkEdit::Add { path: &path }))
+                Ok(session.edit_ik_field(node, IKEdit::Add { path: &path }))
             }),
             "ik-remove" if command => run(session, move |session| {
-                Ok(session.edit_ik_field(node, IkEdit::Remove { path: &path }))
+                Ok(session.edit_ik_field(node, IKEdit::Remove { path: &path }))
             }),
             "ik-new-variable" if command => run(session, move |session| Ok(session.bind_new_ik_variable(node, &path))),
             _ => Some(Ok(())),
@@ -192,7 +192,7 @@ impl IkPanel {
         &mut self,
         event: &UIActionEvent,
         session: &SessionHandle,
-        view: &IkPanelView,
+        view: &IKPanelView,
         path: String,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let current = stamp(view);
@@ -216,7 +216,7 @@ impl IkPanel {
                 }
                 let node = view.node?;
                 run(session, move |session| {
-                    let edit = IkEdit::Set {
+                    let edit = IKEdit::Set {
                         path: &path,
                         value: &value,
                     };

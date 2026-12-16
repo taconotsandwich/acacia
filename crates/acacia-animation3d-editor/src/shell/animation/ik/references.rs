@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use crate::{
-    ik_authoring::{IkEdit, IkPanelView, IkRow, IkRowKind},
+    ik_authoring::{IKEdit, IKPanelView, IKRow, IKRowKind},
     presentation::retarget::path_label,
-    session::IkEditing,
+    session::IKEditing,
 };
 use acacia_editor::{presentation::options::ReferenceOptionRow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
@@ -24,7 +24,7 @@ impl ReferenceTarget for IkReference {
     fn current(&self, snapshot: &EditorPanelSnapshot) -> bool {
         snapshot
             .extensions
-            .get::<IkPanelView>()
+            .get::<IKPanelView>()
             .is_some_and(|view| stamp(view) == self.stamp)
     }
 
@@ -33,7 +33,7 @@ impl ReferenceTarget for IkReference {
         let snapshot = session.read().snapshot;
         let view = snapshot
             .extensions
-            .get::<IkPanelView>()
+            .get::<IKPanelView>()
             .filter(|view| stamp(view) == self.stamp)
             .ok_or_else(|| ShellActionError::refused("The graph changed while this list was open."))?;
         let node = view
@@ -42,7 +42,7 @@ impl ReferenceTarget for IkReference {
         let path = self.path.clone();
         let value = value.to_owned();
         let outcome = run(session, move |session| {
-            let edit = IkEdit::Set {
+            let edit = IKEdit::Set {
                 path: &path,
                 value: &value,
             };
@@ -52,20 +52,20 @@ impl ReferenceTarget for IkReference {
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {
-        let view = snapshot.extensions.get::<IkPanelView>();
+        let view = snapshot.extensions.get::<IKPanelView>();
         let row = view.and_then(|view| view.rows.iter().find(|row| row.path == self.path));
         Some(view.zip(row).map_or_else(Vec::new, |(view, row)| rows(view, row)))
     }
 }
 
-fn rows(view: &IkPanelView, row: &IkRow) -> Vec<ReferenceOptionRow> {
+fn rows(view: &IKPanelView, row: &IKRow) -> Vec<ReferenceOptionRow> {
     let leaf = |label: &str, value: String| ReferenceOptionRow {
         label: label.to_owned(),
         value,
         ..ReferenceOptionRow::default()
     };
     match row.kind {
-        IkRowKind::Bone => view.bones.as_ref().map_or_else(Vec::new, |pose| {
+        IKRowKind::Bone => view.bones.as_ref().map_or_else(Vec::new, |pose| {
             pose.bones
                 .iter()
                 .map(|bone| ReferenceOptionRow {
@@ -77,7 +77,7 @@ fn rows(view: &IkPanelView, row: &IkRow) -> Vec<ReferenceOptionRow> {
                 })
                 .collect()
         }),
-        IkRowKind::Variable { data_type, required } => {
+        IKRowKind::Variable { data_type, required } => {
             let none = (!required).then(|| leaf("None", String::new()));
             let variables = view
                 .variables
@@ -86,7 +86,7 @@ fn rows(view: &IkPanelView, row: &IkRow) -> Vec<ReferenceOptionRow> {
                 .map(|variable| leaf(&variable.name, variable.id.to_string()));
             none.into_iter().chain(variables).collect()
         }
-        IkRowKind::Choice(choices) => choices
+        IKRowKind::Choice(choices) => choices
             .iter()
             .map(|choice| leaf(choice, (*choice).to_owned()))
             .collect(),
@@ -104,7 +104,7 @@ pub(in crate::shell::animation) fn reference_field(
     }
     let path = event.item_text_key()?.to_owned();
     let snapshot = session.read().snapshot;
-    let view = snapshot.extensions.get::<IkPanelView>()?;
+    let view = snapshot.extensions.get::<IKPanelView>()?;
     let row = view.rows.iter().find(|row| row.path == path)?;
     let field = ReferenceField {
         kind: "list".into(),

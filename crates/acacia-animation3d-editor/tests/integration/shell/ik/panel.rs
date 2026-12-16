@@ -6,7 +6,7 @@ use super::super::*;
 use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
-use acacia_animation3d_editor::ik_authoring::IkPanelView;
+use acacia_animation3d_editor::ik_authoring::IKPanelView;
 use acacia_core::VariableScope;
 use acacia_editor::session::EditorSession;
 use acacia_graph::{
@@ -164,13 +164,13 @@ impl Panel {
         run_until_idle(&mut self.app);
     }
 
-    pub fn view(&self) -> IkPanelView {
+    pub fn view(&self) -> IKPanelView {
         self.thread
             .handle()
             .read()
             .snapshot
             .extensions
-            .get::<IkPanelView>()
+            .get::<IKPanelView>()
             .cloned()
             .expect("the panel is open")
     }

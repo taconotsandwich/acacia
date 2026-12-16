@@ -1,7 +1,7 @@
 //! The inverse kinematics panel beside the Graph panel, whose settings name the
 //! skeleton the panel solves on.
 
-use acacia_animation3d_editor::ik_authoring::IkPanelView;
+use acacia_animation3d_editor::ik_authoring::IKPanelView;
 use acacia_editor_ui::dock::EditorDock;
 use acacia_ui_api::UIElementId;
 
@@ -37,13 +37,13 @@ fn skeleton(thread: &SessionThread) -> String {
     asset.unwrap().id.clone()
 }
 
-fn view(thread: &SessionThread) -> IkPanelView {
+fn view(thread: &SessionThread) -> IKPanelView {
     thread
         .handle()
         .read()
         .snapshot
         .extensions
-        .get::<IkPanelView>()
+        .get::<IKPanelView>()
         .cloned()
         .expect("the panel is open")
 }

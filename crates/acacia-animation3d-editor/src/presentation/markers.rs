@@ -9,7 +9,7 @@ use glam::{Mat4, Quat, Vec3};
 
 use crate::clip_preview::{ClipPosePreview, ClipPreviewSnapshot};
 #[cfg(feature = "graph")]
-use crate::ik_authoring::IkPosePreview;
+use crate::ik_authoring::IKPosePreview;
 use crate::pose_preview::PosePreviewFrame;
 use crate::retarget_authoring::RetargetPosePreview;
 
@@ -37,7 +37,7 @@ pub(crate) fn retarget(pose: &RetargetPosePreview) -> PreviewMarkers {
 /// The solved pose, with the bones the node names and the targets a drag can
 /// move standing out from it.
 #[cfg(feature = "graph")]
-pub(crate) fn ik(pose: &IkPosePreview) -> PreviewMarkers {
+pub(crate) fn ik(pose: &IKPosePreview) -> PreviewMarkers {
     framed(ik_pose_markers(pose), pose.bounds_min, pose.bounds_max)
 }
 
@@ -171,7 +171,7 @@ fn clip_pose_markers(
 }
 
 #[cfg(feature = "graph")]
-fn ik_pose_markers(pose: &IkPosePreview) -> Vec<PreviewMarker> {
+fn ik_pose_markers(pose: &IKPosePreview) -> Vec<PreviewMarker> {
     let thickness = thickness(pose.bounds_min, pose.bounds_max);
     let bones: Vec<_> = pose
         .frame

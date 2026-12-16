@@ -128,7 +128,7 @@ fn ik_chain_round_trips() {
                 max_iterations: 12,
                 convergence_threshold: 0.002,
                 soft_reach: 0.25,
-                solver: ChainIKSolver::CCD,
+                solver: ChainIKSolver::Ccd,
             },
         }
     );

@@ -11,7 +11,7 @@ use acacia_graph::{
     GraphCommand, GraphDocument, GraphNode, GraphValue, GraphVariable, NodeId, OpaqueTable, VariableId, descriptor,
 };
 
-use crate::ik_authoring::{IkEdit, IkPanelInput, IkRow, IkRowKind, IkSkeleton, panel_view, selected_ik_node};
+use crate::ik_authoring::{IKEdit, IKRow, IKRowKind, IkPanelInput, IkSkeleton, panel_view, selected_ik_node};
 use crate::project;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
@@ -111,14 +111,14 @@ impl PreviewHooks for IkEditor {
 }
 
 /// The inverse kinematics panel of the open animation graph.
-pub trait IkEditing {
+pub trait IKEditing {
     /// Open the panel on the graph whose inverse kinematics node is selected.
     fn open_ik_editor(&mut self) -> EditorCommandResult;
 
     fn close_ik_editor(&mut self) -> EditorCommandResult;
 
     /// Commit one edit of a node's row as one history entry.
-    fn edit_ik_field(&mut self, node: NodeId, edit: IkEdit<'_>) -> EditorCommandResult;
+    fn edit_ik_field(&mut self, node: NodeId, edit: IKEdit<'_>) -> EditorCommandResult;
 
     /// Create a variable for an unbound row and bind the row to it, as one
     /// history entry. A new target starts on the last bone the node names, so
@@ -135,7 +135,7 @@ pub trait IkEditing {
     fn reset_ik_targets(&mut self) -> EditorCommandResult;
 }
 
-impl IkEditing for EditorSession {
+impl IKEditing for EditorSession {
     fn open_ik_editor(&mut self) -> EditorCommandResult {
         let Some(graph) = self.graphs().graph_snapshot() else {
             return report_ik_error(self, "Open an animation graph first.");
@@ -171,7 +171,7 @@ impl IkEditing for EditorSession {
         EditorCommandResult::succeeded("Closed inverse kinematics.", "ik", REFRESH.to_vec())
     }
 
-    fn edit_ik_field(&mut self, node: NodeId, edit: IkEdit<'_>) -> EditorCommandResult {
+    fn edit_ik_field(&mut self, node: NodeId, edit: IKEdit<'_>) -> EditorCommandResult {
         let found = match ik_node(self, node) {
             Ok(found) => found,
             Err(failure) => return failure,
@@ -198,7 +198,7 @@ impl IkEditing for EditorSession {
         let Some(row) = rows.iter().find(|row| row.path == path) else {
             return report_ik_error(self, "That field no longer exists.");
         };
-        let IkRowKind::Variable { data_type, .. } = row.kind else {
+        let IKRowKind::Variable { data_type, .. } = row.kind else {
             return report_ik_error(self, "That field does not take a variable.");
         };
         let kind = match descriptor(data_type) {
@@ -224,7 +224,7 @@ impl IkEditing for EditorSession {
             extensions: OpaqueTable::new(),
         };
         let id = variable.id.to_string();
-        let edit = IkEdit::Set { path, value: &id };
+        let edit = IKEdit::Set { path, value: &id };
         let change = match ik_edit(&found, edit) {
             Ok(change) => change,
             Err(error) => return report_ik_error(self, error.to_string()),
@@ -291,7 +291,7 @@ fn ik_node(session: &mut EditorSession, node: NodeId) -> Result<GraphNode, Edito
 }
 
 /// Where the last bone these rows name rests, or the origin before there is one.
-fn new_target(session: &EditorSession, rows: &[IkRow]) -> [f64; 3] {
+fn new_target(session: &EditorSession, rows: &[IKRow]) -> [f64; 3] {
     let pose = session
         .preview::<IkEditor>()
         .and_then(|(_, editor)| editor.skeleton.as_ref())
@@ -299,7 +299,7 @@ fn new_target(session: &EditorSession, rows: &[IkRow]) -> [f64; 3] {
     let bone = rows
         .iter()
         .rev()
-        .filter(|row| row.kind == IkRowKind::Bone)
+        .filter(|row| row.kind == IKRowKind::Bone)
         .find_map(|row| row.value.parse::<usize>().ok());
     let rest = pose
         .zip(bone)
@@ -316,11 +316,11 @@ fn report_ik_error(session: &mut EditorSession, message: impl Into<String>) -> E
     EditorCommandResult::failed(message, "ik", EditorCommandErrorKind::Validation, REFRESH.to_vec())
 }
 
-fn edit_label(node: &GraphNode, edit: IkEdit<'_>) -> String {
+fn edit_label(node: &GraphNode, edit: IKEdit<'_>) -> String {
     let (verb, path) = match edit {
-        IkEdit::Set { path, .. } => ("Set", path),
-        IkEdit::Add { path } => ("Add to", path),
-        IkEdit::Remove { path } => ("Remove", path),
+        IKEdit::Set { path, .. } => ("Set", path),
+        IKEdit::Add { path } => ("Add to", path),
+        IKEdit::Remove { path } => ("Remove", path),
     };
     let rows = ik_rows(node);
     let title = rows.iter().find(|row| row.path == path);

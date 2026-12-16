@@ -16,7 +16,7 @@ const LIMITS: &[&str] = &["free", "locked", "limited"];
 
 /// How a row's value is edited.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum IkRowKind {
+pub enum IKRowKind {
     /// A bone of the graph's skeleton, by index.
     Bone,
     /// A graph variable of one data type.
@@ -30,7 +30,7 @@ pub enum IkRowKind {
     Choice(&'static [&'static str]),
     /// Three numbers.
     Vector,
-    /// A list's heading; [`IkEdit::Add`] appends to it.
+    /// A list's heading; [`IKEdit::Add`] appends to it.
     List,
     /// The heading of one list element that has fields of its own.
     Item,
@@ -38,26 +38,26 @@ pub enum IkRowKind {
 
 /// One editable line of an inverse kinematics node.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IkRow {
+pub struct IKRow {
     pub path: String,
     /// The label beside the value.
     pub label: String,
     /// The label with the list element it belongs to, for a message.
     pub title: String,
-    pub kind: IkRowKind,
+    pub kind: IKRowKind,
     /// How far the row sits below a list.
     pub depth: u8,
     /// The value as an edit takes it back: a bone index, a variable id, a number.
     /// Empty for a reference that is unset.
     pub value: String,
-    /// Whether [`IkEdit::Remove`] takes this row out of its list.
+    /// Whether [`IKEdit::Remove`] takes this row out of its list.
     pub removable: bool,
 }
 
 /// A change to one row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IkEdit<'a> {
-    /// Set the row to `value`, in the form [`IkRow::value`] has. Empty clears it.
+pub enum IKEdit<'a> {
+    /// Set the row to `value`, in the form [`IKRow::value`] has. Empty clears it.
     Set {
         path: &'a str,
         value: &'a str,
@@ -72,13 +72,13 @@ pub enum IkEdit<'a> {
 
 /// The whole property an edit rewrites; `None` removes it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IkPropertyEdit {
+pub struct IKPropertyEdit {
     pub property: DescriptorKey,
     pub value: Option<GraphValue>,
 }
 
 /// The rows of an inverse kinematics node, empty for any other node.
-pub fn ik_rows(node: &GraphNode) -> Vec<IkRow> {
+pub fn ik_rows(node: &GraphNode) -> Vec<IKRow> {
     let mut rows = Vec::new();
     for field in fields(node.kind.key.as_str()) {
         push_field(&mut rows, *field, property(node, field.key), field.key, "", 0);
@@ -86,9 +86,9 @@ pub fn ik_rows(node: &GraphNode) -> Vec<IkRow> {
     rows
 }
 
-fn push_field(rows: &mut Vec<IkRow>, field: Field, value: Option<&GraphValue>, path: &str, prefix: &str, depth: u8) {
+fn push_field(rows: &mut Vec<IKRow>, field: Field, value: Option<&GraphValue>, path: &str, prefix: &str, depth: u8) {
     let title = format!("{prefix}{}", field.label);
-    let row = |kind, text: String| IkRow {
+    let row = |kind, text: String| IKRow {
         path: path.to_owned(),
         label: field.label.to_owned(),
         title: title.clone(),
@@ -107,7 +107,7 @@ fn push_field(rows: &mut Vec<IkRow>, field: Field, value: Option<&GraphValue>, p
             let is_bone = !matches!(field.spec, Spec::Numbers);
             let chain = matches!(field.spec, Spec::Chain);
             let count = if chain { 3 } else { values.len() };
-            let heading = if chain { IkRowKind::Item } else { IkRowKind::List };
+            let heading = if chain { IKRowKind::Item } else { IKRowKind::List };
             rows.push(row(heading, String::new()));
             for index in 0..count {
                 let item = values.get(index);
@@ -119,11 +119,11 @@ fn push_field(rows: &mut Vec<IkRow>, field: Field, value: Option<&GraphValue>, p
                         format!("{} {}", if is_bone { "Bone" } else { "Weight" }, index + 1)
                     }
                 };
-                rows.push(IkRow {
+                rows.push(IKRow {
                     path: format!("{path}/{index}"),
                     title: format!("{title} {label}"),
                     label,
-                    kind: if is_bone { IkRowKind::Bone } else { IkRowKind::Number },
+                    kind: if is_bone { IKRowKind::Bone } else { IKRowKind::Number },
                     depth: depth + 1,
                     value: scalar_text(item),
                     removable: !chain,
@@ -132,15 +132,15 @@ fn push_field(rows: &mut Vec<IkRow>, field: Field, value: Option<&GraphValue>, p
         }
         Spec::Records(record) => {
             let values = list(value);
-            rows.push(row(IkRowKind::List, String::new()));
+            rows.push(row(IKRowKind::List, String::new()));
             for (index, item) in values.iter().enumerate() {
                 let item_path = format!("{path}/{index}");
                 let label = format!("{} {}", record.item, index + 1);
-                rows.push(IkRow {
+                rows.push(IKRow {
                     path: item_path.clone(),
                     title: label.clone(),
                     label: label.clone(),
-                    kind: IkRowKind::Item,
+                    kind: IKRowKind::Item,
                     depth: depth + 1,
                     value: String::new(),
                     removable: true,
@@ -170,32 +170,32 @@ fn push_field(rows: &mut Vec<IkRow>, field: Field, value: Option<&GraphValue>, p
                 _ => "free".to_owned(),
             };
             let limited = kind == "limited";
-            rows.push(row(IkRowKind::Choice(LIMITS), kind));
+            rows.push(row(IKRowKind::Choice(LIMITS), kind));
             if !limited {
                 return;
             }
             for (part, label) in [("min", "Minimum"), ("max", "Maximum")] {
-                rows.push(IkRow {
+                rows.push(IKRow {
                     path: format!("{path}/{part}"),
                     label: label.to_owned(),
                     title: format!("{title} {label}"),
-                    kind: IkRowKind::Number,
+                    kind: IKRowKind::Number,
                     depth: depth + 1,
                     value: scalar_text(map.and_then(|map| map.values.get(part))),
                     removable: false,
                 });
             }
         }
-        Spec::Bone => rows.push(row(IkRowKind::Bone, scalar_text(value))),
+        Spec::Bone => rows.push(row(IKRowKind::Bone, scalar_text(value))),
         Spec::Variable(data_type) => rows.push(row(
-            IkRowKind::Variable {
+            IKRowKind::Variable {
                 data_type,
                 required: true,
             },
             scalar_text(value),
         )),
         Spec::OptionalVariable(data_type) => rows.push(row(
-            IkRowKind::Variable {
+            IKRowKind::Variable {
                 data_type,
                 required: false,
             },
@@ -203,26 +203,26 @@ fn push_field(rows: &mut Vec<IkRow>, field: Field, value: Option<&GraphValue>, p
         )),
         Spec::Number(default) => {
             let text = value.map_or_else(|| default.to_string(), |value| scalar_text(Some(value)));
-            rows.push(row(IkRowKind::Number, text));
+            rows.push(row(IKRowKind::Number, text));
         }
         Spec::Integer(default, _) => {
             let text = value.map_or_else(|| default.to_string(), |value| scalar_text(Some(value)));
-            rows.push(row(IkRowKind::Integer, text));
+            rows.push(row(IKRowKind::Integer, text));
         }
         Spec::Toggle(default) => {
             let text = value.map_or_else(|| default.to_string(), |value| scalar_text(Some(value)));
-            rows.push(row(IkRowKind::Toggle, text));
+            rows.push(row(IKRowKind::Toggle, text));
         }
         Spec::Choice(choices) => {
             let text = value.map_or_else(|| choices[0].to_owned(), |value| scalar_text(Some(value)));
-            rows.push(row(IkRowKind::Choice(choices), text));
+            rows.push(row(IKRowKind::Choice(choices), text));
         }
         Spec::Vector => {
             let text = match value {
                 Some(GraphValue::Vec3([x, y, z])) => format!("{x}, {y}, {z}"),
                 _ => "0, 0, 0".to_owned(),
             };
-            rows.push(row(IkRowKind::Vector, text));
+            rows.push(row(IKRowKind::Vector, text));
         }
     }
 }
@@ -239,9 +239,9 @@ fn scalar_text(value: Option<&GraphValue>) -> String {
     }
 }
 
-/// Error returned when applying an [`IkEdit`] to an inverse kinematics graph node.
+/// Error returned when applying an [`IKEdit`] to an inverse kinematics graph node.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum IkEditError {
+pub enum IKEditError {
     #[error("{STALE}")]
     StaleField,
     #[error("Enter a value.")]
@@ -262,25 +262,25 @@ pub enum IkEditError {
 
 /// The write `edit` comes down to on `node`, refusing a value its field cannot
 /// hold and a path that no longer names a field.
-pub fn ik_edit(node: &GraphNode, edit: IkEdit<'_>) -> Result<IkPropertyEdit, IkEditError> {
+pub fn ik_edit(node: &GraphNode, edit: IKEdit<'_>) -> Result<IKPropertyEdit, IKEditError> {
     let path = match edit {
-        IkEdit::Set { path, .. } | IkEdit::Add { path } | IkEdit::Remove { path } => path,
+        IKEdit::Set { path, .. } | IKEdit::Add { path } | IKEdit::Remove { path } => path,
     };
     let mut segments = path.split('/');
-    let key = segments.next().ok_or(IkEditError::StaleField)?;
+    let key = segments.next().ok_or(IKEditError::StaleField)?;
     let rest: Vec<&str> = segments.collect();
     let field = fields(node.kind.key.as_str())
         .iter()
         .find(|field| field.key == key)
-        .ok_or(IkEditError::StaleField)?;
+        .ok_or(IKEditError::StaleField)?;
     let mut value = property(node, key).cloned();
     match edit {
-        IkEdit::Set { value: text, .. } => set(&mut value, field.spec, &rest, text)?,
-        IkEdit::Add { .. } => add(&mut value, field.spec, &rest)?,
-        IkEdit::Remove { .. } => remove(&mut value, field.spec, &rest)?,
+        IKEdit::Set { value: text, .. } => set(&mut value, field.spec, &rest, text)?,
+        IKEdit::Add { .. } => add(&mut value, field.spec, &rest)?,
+        IKEdit::Remove { .. } => remove(&mut value, field.spec, &rest)?,
     }
-    Ok(IkPropertyEdit {
-        property: DescriptorKey::new(key).map_err(|_| IkEditError::StaleField)?,
+    Ok(IKPropertyEdit {
+        property: DescriptorKey::new(key).map_err(|_| IKEditError::StaleField)?,
         value,
     })
 }
@@ -295,8 +295,8 @@ fn element_type(spec: Spec) -> Option<&'static str> {
     }
 }
 
-fn list_of(value: &mut Option<GraphValue>, spec: Spec) -> Result<&mut Vec<GraphValue>, IkEditError> {
-    let element = element_type(spec).ok_or(IkEditError::StaleField)?;
+fn list_of(value: &mut Option<GraphValue>, spec: Spec) -> Result<&mut Vec<GraphValue>, IKEditError> {
+    let element = element_type(spec).ok_or(IKEditError::StaleField)?;
     let value = value.get_or_insert_with(|| {
         GraphValue::List(GraphListValue {
             element_type: descriptor(element).expect("static animation type"),
@@ -305,12 +305,12 @@ fn list_of(value: &mut Option<GraphValue>, spec: Spec) -> Result<&mut Vec<GraphV
     });
     match value {
         GraphValue::List(list) => Ok(&mut list.values),
-        _ => Err(IkEditError::StaleField),
+        _ => Err(IKEditError::StaleField),
     }
 }
 
-fn index_of(segment: &str) -> Result<usize, IkEditError> {
-    segment.parse().map_err(|_| IkEditError::StaleField)
+fn index_of(segment: &str) -> Result<usize, IKEditError> {
+    segment.parse().map_err(|_| IKEditError::StaleField)
 }
 
 /// The value a record field starts from, `None` for a field that may be absent.
@@ -326,7 +326,7 @@ fn field_default(spec: Spec) -> Option<GraphValue> {
     }
 }
 
-fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) -> Result<(), IkEditError> {
+fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) -> Result<(), IKEditError> {
     match (spec, rest) {
         (Spec::Bones | Spec::Chain | Spec::Numbers, [index]) => {
             let chain = matches!(spec, Spec::Chain);
@@ -338,26 +338,26 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
                     values.push(GraphValue::U64(0));
                 }
             }
-            let slot = values.get_mut(index).ok_or(IkEditError::StaleField)?;
+            let slot = values.get_mut(index).ok_or(IKEditError::StaleField)?;
             let leaf = if matches!(spec, Spec::Numbers) {
                 Spec::Number(1.0)
             } else {
                 Spec::Bone
             };
-            *slot = parse(leaf, text)?.ok_or(IkEditError::EmptyValue)?;
+            *slot = parse(leaf, text)?.ok_or(IKEditError::EmptyValue)?;
             Ok(())
         }
         (Spec::Records(record), [index, field, rest @ ..]) => {
             let index = index_of(index)?;
             let values = list_of(value, spec)?;
-            let GraphValue::Map(map) = values.get_mut(index).ok_or(IkEditError::StaleField)? else {
-                return Err(IkEditError::StaleField);
+            let GraphValue::Map(map) = values.get_mut(index).ok_or(IKEditError::StaleField)? else {
+                return Err(IKEditError::StaleField);
             };
             let field = record
                 .fields
                 .iter()
                 .find(|item| item.key == *field)
-                .ok_or(IkEditError::StaleField)?;
+                .ok_or(IKEditError::StaleField)?;
             let mut slot = map.values.get(field.key).cloned();
             set(&mut slot, field.spec, rest, text)?;
             // Lowering needs every value field present; a cleared one starts over.
@@ -369,7 +369,7 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
         }
         (Spec::Limit, []) => {
             if !LIMITS.contains(&text) {
-                return Err(IkEditError::UnknownLimit(text.to_owned()));
+                return Err(IKEditError::UnknownLimit(text.to_owned()));
             }
             if text == "free" {
                 *value = None;
@@ -384,7 +384,7 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
             Ok(())
         }
         (Spec::Limit, [part @ ("min" | "max")]) => {
-            let parsed = parse(Spec::Number(0.0), text)?.ok_or(IkEditError::EmptyValue)?;
+            let parsed = parse(Spec::Number(0.0), text)?.ok_or(IKEditError::EmptyValue)?;
             limit_map(value)?.insert((*part).to_owned(), parsed);
             Ok(())
         }
@@ -392,13 +392,13 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
             *value = parse(spec, text)?;
             Ok(())
         }
-        _ => Err(IkEditError::StaleField),
+        _ => Err(IKEditError::StaleField),
     }
 }
 
 fn limit_map(
     value: &mut Option<GraphValue>,
-) -> Result<&mut std::collections::BTreeMap<String, GraphValue>, IkEditError> {
+) -> Result<&mut std::collections::BTreeMap<String, GraphValue>, IKEditError> {
     let value = value.get_or_insert_with(|| {
         GraphValue::Map(GraphMapValue {
             value_type: descriptor(Keys::TYPE_FLOAT).expect("static animation type"),
@@ -407,12 +407,12 @@ fn limit_map(
     });
     match value {
         GraphValue::Map(map) => Ok(&mut map.values),
-        _ => Err(IkEditError::StaleField),
+        _ => Err(IKEditError::StaleField),
     }
 }
 
 /// `text` as a value of a leaf field; `None` for an empty text.
-fn parse(spec: Spec, text: &str) -> Result<Option<GraphValue>, IkEditError> {
+fn parse(spec: Spec, text: &str) -> Result<Option<GraphValue>, IKEditError> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);
@@ -422,41 +422,41 @@ fn parse(spec: Spec, text: &str) -> Result<Option<GraphValue>, IkEditError> {
             .parse::<f64>()
             .ok()
             .filter(|value| (*value as f32).is_finite())
-            .ok_or_else(|| IkEditError::InvalidNumber(text.trim().to_owned()))
+            .ok_or_else(|| IKEditError::InvalidNumber(text.trim().to_owned()))
     };
     let integer = |max: u64| {
         text.parse::<u64>()
             .ok()
             .filter(|value| *value <= max)
-            .ok_or(IkEditError::InvalidInteger { max })
+            .ok_or(IKEditError::InvalidInteger { max })
     };
     let value = match spec {
         Spec::Bone => GraphValue::U64(integer(U16_MAX)?),
         Spec::Variable(_) | Spec::OptionalVariable(_) => {
-            GraphValue::Variable(text.parse::<VariableId>().map_err(|_| IkEditError::InvalidVariable)?)
+            GraphValue::Variable(text.parse::<VariableId>().map_err(|_| IKEditError::InvalidVariable)?)
         }
         Spec::Number(_) => GraphValue::F64(number(text)?),
         Spec::Integer(_, max) => GraphValue::U64(integer(max)?),
         Spec::Toggle(_) => GraphValue::Bool(text == "true"),
         Spec::Choice(choices) if choices.contains(&text) => GraphValue::String(text.to_owned()),
         Spec::Choice(choices) => {
-            return Err(IkEditError::InvalidChoice(choices));
+            return Err(IKEditError::InvalidChoice(choices));
         }
         Spec::Vector => {
             let parts: Vec<&str> = text.split([',', ' ']).filter(|part| !part.is_empty()).collect();
             let [x, y, z] = parts.as_slice() else {
-                return Err(IkEditError::InvalidVector);
+                return Err(IKEditError::InvalidVector);
             };
             GraphValue::Vec3([number(x)?, number(y)?, number(z)?])
         }
-        _ => return Err(IkEditError::StaleField),
+        _ => return Err(IKEditError::StaleField),
     };
     Ok(Some(value))
 }
 
-fn add(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), IkEditError> {
+fn add(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), IKEditError> {
     if !rest.is_empty() {
-        return Err(IkEditError::StaleField);
+        return Err(IKEditError::StaleField);
     }
     let values = list_of(value, spec)?;
     let item = match spec {
@@ -474,23 +474,23 @@ fn add(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), 
                 .filter_map(|field| Some((field.key.to_owned(), field_default(field.spec)?)))
                 .collect(),
         }),
-        _ => return Err(IkEditError::StaleField),
+        _ => return Err(IKEditError::StaleField),
     };
     values.push(item);
     Ok(())
 }
 
-fn remove(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), IkEditError> {
+fn remove(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), IKEditError> {
     let [index] = rest else {
-        return Err(IkEditError::StaleField);
+        return Err(IKEditError::StaleField);
     };
     if !matches!(spec, Spec::Bones | Spec::Numbers | Spec::Records(_)) {
-        return Err(IkEditError::StaleField);
+        return Err(IKEditError::StaleField);
     }
     let index = index_of(index)?;
     let values = list_of(value, spec)?;
     if index >= values.len() {
-        return Err(IkEditError::StaleField);
+        return Err(IKEditError::StaleField);
     }
     values.remove(index);
     Ok(())
