@@ -64,15 +64,28 @@ public partial class SourceGeneratorTests
         Assert.Equal("1", descriptorFields["_tickInterval"].GetProperty("defaultValue").GetRawText());
     }
 
+    private const string ProtectedWovenBaseLibrary = """
+        using Acacia.Engine;
+
+        [assembly: AcaciaInheritableField(typeof(Library.TickingBase), "_tickInterval", 0, true, "1", null)]
+
+        namespace Library
+        {
+            // The shape the weaver leaves: a protected property in place of a protected field.
+            public abstract class TickingBase : AcaciaScript
+            {
+                protected uint _tickInterval { get; set; }
+            }
+        }
+        """;
+
     [Fact]
     public void A_constructor_cannot_write_a_woven_field_inherited_from_another_assembly()
     {
         const string userCode = """
-            using Acacia.Engine.Gameplay;
-
             namespace Game;
 
-            public sealed partial class EagerBrain : AgentBrain
+            public sealed partial class EagerBrain : Library.TickingBase
             {
                 public EagerBrain()
                 {
@@ -81,10 +94,37 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
+        RunBehaviourGeneratorWithImages(
+            userCode,
+            new[] { CompileLibraryImage("ProtectedBaseLibrary", ProtectedWovenBaseLibrary) },
+            out _,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Diagnostic write = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "ACACIA007");
         Assert.Contains("_tickInterval", write.GetMessage());
+    }
+
+    [Fact]
+    public void A_brain_cannot_name_the_serialized_fields_of_its_base()
+    {
+        const string userCode = """
+            using Acacia.Engine.Gameplay;
+
+            namespace Game;
+
+            public sealed partial class SpeedyBrain : AgentBrain
+            {
+                public void Hurry() => _tickInterval = 5;
+            }
+            """;
+
+        RunBehaviourGenerator(userCode, out Compilation outputCompilation, out _);
+
+        Assert.Contains(
+            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
+            diagnostic => diagnostic.Id == "CS0103"
+        );
     }
 
     [Fact]
