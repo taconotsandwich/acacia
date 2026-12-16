@@ -218,10 +218,17 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
     let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
     let relative_project = project.path().strip_prefix(&current_dir).unwrap();
 
+    // Keep git status read-only so it never rewrites the worktree index that
+    // acacia-engine-identity's build script watches.
     let status = Command::new("git")
         .current_dir(&current_dir)
         .args(["status", "--porcelain=v1", "--untracked-files=no", "--"])
         .arg(relative_project)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_COMMON_DIR")
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .output()
         .unwrap();
     assert!(status.status.success(), "{}", String::from_utf8_lossy(&status.stderr));
