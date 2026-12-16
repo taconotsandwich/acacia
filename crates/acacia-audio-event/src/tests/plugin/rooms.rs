@@ -20,7 +20,7 @@ use acacia_audio_device::AudioBankAsset;
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{Instrument, StealingMode};
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, state::options::AudioPlayOptions,
 };
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{spatial::ListenerState, spatial::listeners::AudioListener};
@@ -39,10 +39,10 @@ const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
 const OUTSIDE: Vec3 = Vec3::new(0.0, 50.0, 0.0);
 const CLIP_FRAMES: usize = 480_000;
 
-fn app_with_config(config: AudioConfig) -> App {
+fn app_with_config(config: AudioMixerSettings) -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 256,
         ..config
@@ -53,7 +53,7 @@ fn app_with_config(config: AudioConfig) -> App {
 }
 
 fn offline_app() -> App {
-    app_with_config(AudioConfig::default())
+    app_with_config(AudioMixerSettings::default())
 }
 
 fn register_zone_components(world: &mut acacia_ecs::World) {
@@ -362,10 +362,10 @@ fn a_voice_sharing_a_room_with_its_listener_renders_byte_identically() {
 
 #[test]
 fn route_commands_are_sent_only_when_a_route_changes() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 256,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let (tx, rx) = crossbeam_channel::bounded::<AudioCommand>(16);
     let mut audio = AudioState::new(tx, &config);
@@ -426,7 +426,7 @@ fn route_commands_are_sent_only_when_a_route_changes() {
 }
 
 fn reverb_app() -> App {
-    app_with_config(AudioConfig {
+    app_with_config(AudioMixerSettings {
         buses: vec![
             BusConfig {
                 name: "Dry".into(),
@@ -445,7 +445,7 @@ fn reverb_app() -> App {
                 ..Default::default()
             },
         ],
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     })
 }
 

@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
@@ -114,7 +114,7 @@ fn settled(scene: &Scene) -> (f32, f32) {
 
 #[test]
 fn a_voice_that_loses_its_slot_and_comes_back_still_has_its_taps() {
-    let voices = AudioConfig {
+    let voices = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 2,
         ..config()
@@ -245,7 +245,7 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
 fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
     let layout = SpeakerLayout::surround_7_1_4();
     let channels = layout.channels();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(layout),
         buffer_size: 64,
         physical_voices: 1,

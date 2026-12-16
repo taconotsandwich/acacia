@@ -1,9 +1,9 @@
 use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 fn complete_log() -> Vec<u8> {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 32,
         physical_voices: 1,
         virtual_voices: 1,
@@ -78,7 +78,7 @@ fn imported_log_admission_precedes_copy_and_survives_handle_release() {
 #[test]
 fn capture_handle_refusal_submits_nothing_and_snapshot_refusal_keeps_capture_alive() {
     let (sender, receiver) = crossbeam_channel::bounded(8);
-    let audio = AudioState::new(sender, &AudioConfig::default());
+    let audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let mut world = acacia_ecs::World::new();
     world.insert_resource(audio);

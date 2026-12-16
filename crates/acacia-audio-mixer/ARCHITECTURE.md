@@ -18,7 +18,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns the mix: buses with `EffectChain`s, sends, VCAs, sidechain
   ducking, additive solo, HDR windows, snapshots, automation, voice
   virtualization and latency compensation.
-- Owns `AudioConfig` and `BusConfig`, their table form and edit schema,
+- Owns `AudioMixerSettings` and `BusConfig`, their table form and edit schema,
   and the output schema (`HdrConfig`, `SecondaryOutputConfig`,
   `AudioObjectConfig`, `AmbisonicOrder`).
 - Owns output backend selection (`AudioBackend`) over `cpal`,
@@ -42,7 +42,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `event` | Mix data events use: `ParameterDefinition`, `SnapshotData`, `blend`, `Automation`, `ConcurrencySettings`, `ConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `TransitionPhase` |
 | `effects::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |
-| `config`, `schema`, `hdr_inspection` | `AudioConfig`, `BusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
+| `config`, `schema`, `hdr_inspection` | `AudioMixerSettings`, `BusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
 | `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
 | `components`, `node_descriptors` | `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |

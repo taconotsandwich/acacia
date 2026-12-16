@@ -19,7 +19,7 @@ use acacia_audio_event_model::schema::{
 };
 use acacia_audio_event_model::{AudioEvent, Instrument};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::MasterConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
@@ -294,7 +294,7 @@ fn converted_event_fixture_plays_its_clip() {
     let definition = load(AudioEventLoader, &baked);
     assert_eq!(definition.name, "managed-bank-event");
 
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(config.command_queue_capacity);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -343,7 +343,7 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
     assert_eq!(snapshot.name, "managed-processor-snapshot");
     assert_eq!(snapshot.effect_params, vec![("Master".to_string(), 0, 0, 0.25)]);
 
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         master: MasterConfig {
             effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
             ..Default::default()

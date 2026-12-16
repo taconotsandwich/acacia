@@ -1,6 +1,6 @@
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio::{
-    AmbisonicOrder, AudioBackend, AudioConfig, AudioMixer, AudioObjectConfig, AudioState, EnvelopeMode,
+    AmbisonicOrder, AudioBackend, AudioMixer, AudioMixerSettings, AudioObjectConfig, AudioState, EnvelopeMode,
     EnvelopeOptions, Spatializer,
 };
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
@@ -51,12 +51,12 @@ fn haptic(bus: &str, device: u32) -> HapticBusRow {
     }
 }
 
-fn mixer() -> AudioConfig {
+fn mixer() -> AudioMixerSettings {
     load_mixer(MIXER).unwrap()
 }
 
-fn with_rows() -> AudioConfig {
-    AudioConfig {
+fn with_rows() -> AudioMixerSettings {
+    AudioMixerSettings {
         secondary_outputs: vec![
             secondary("Monitor", "Music"),
             SecondaryOutputRow {
@@ -86,17 +86,17 @@ fn every_row_round_trips_through_the_settings_table() {
     for key in ROW_KEYS {
         assert!(table.contains_key(key), "{key} is not in the table");
     }
-    assert_eq!(AudioConfig::from_settings_table(&table).unwrap(), config);
+    assert_eq!(AudioMixerSettings::from_settings_table(&table).unwrap(), config);
 }
 
 #[test]
 fn a_file_without_rows_reads_as_the_defaults_and_writes_none() {
-    let table = AudioConfig::default().to_value_table().unwrap();
+    let table = AudioMixerSettings::default().to_value_table().unwrap();
     for key in ROW_KEYS {
         assert!(!table.contains_key(key), "{key} is in the default table");
     }
-    let empty = AudioConfig::from_settings_table(&Default::default()).unwrap();
-    assert_eq!(empty, AudioConfig::default());
+    let empty = AudioMixerSettings::from_settings_table(&Default::default()).unwrap();
+    assert_eq!(empty, AudioMixerSettings::default());
     assert_eq!(empty.ambisonic_order, AmbisonicOrder::default());
     assert_eq!(
         check_rows(&mixer()),
@@ -161,21 +161,21 @@ fn the_engine_reads_back_what_the_rows_say() {
 fn the_engine_refuses_rows_it_cannot_open() {
     for (config, why) in [
         (
-            AudioConfig {
+            AudioMixerSettings {
                 secondary_outputs: vec![secondary("Monitor", "Nowhere")],
                 ..mixer()
             },
             "Secondary output 'Monitor'",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 secondary_outputs: vec![secondary("Monitor", "Music"), secondary("Monitor", "Stems")],
                 ..mixer()
             },
             "already open",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 secondary_outputs: vec![SecondaryOutputRow {
                     backend: "nothing".to_owned(),
                     ..secondary("Monitor", "Music")
@@ -185,7 +185,7 @@ fn the_engine_refuses_rows_it_cannot_open() {
             "'nothing' is not an audio backend",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 secondary_outputs: vec![SecondaryOutputRow {
                     backend: "wasapi".to_owned(),
                     ..secondary("Monitor", "Music")
@@ -195,35 +195,35 @@ fn the_engine_refuses_rows_it_cannot_open() {
             "device identity must belong",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 audio_objects: vec![objects("Nowhere")],
                 ..mixer()
             },
             "Audio objects on 'Nowhere'",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 audio_objects: vec![objects("Music"), objects("Stems")],
                 ..mixer()
             },
             "takes one audio objects row",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 haptic_buses: vec![haptic("Nowhere", 1)],
                 ..mixer()
             },
             "Haptic bus 'Nowhere'",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 haptic_buses: vec![haptic("Music", 1), haptic("Stems", 1)],
                 ..mixer()
             },
             "device",
         ),
         (
-            AudioConfig {
+            AudioMixerSettings {
                 ambisonic_order: AmbisonicOrder(6),
                 ..mixer()
             },
@@ -349,7 +349,7 @@ fn a_row_the_engine_now_refuses_can_still_be_taken_out() {
 
 #[test]
 fn a_file_of_two_objects_rows_clears_from_the_last() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         audio_objects: vec![objects("Music"), objects("Stems")],
         ..mixer()
     };

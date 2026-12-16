@@ -1,8 +1,8 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState, MidiArticulation, MidiBankOptions,
-    MidiEnvelope, MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop, MidiSampleOptions,
-    MidiSamplerOptions,
+    AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState, MidiArticulation,
+    MidiBankOptions, MidiEnvelope, MidiInstrument, MidiMessage, MidiRegion, MidiSampleBank, MidiSampleLoop,
+    MidiSampleOptions, MidiSamplerOptions,
 };
 use acacia_loader::AssetLoaderPlugin;
 use std::time::{Duration, Instant};
@@ -81,7 +81,7 @@ fn pump_until(app: &mut App, signal: &str, mut ready: impl FnMut() -> bool) {
 }
 
 pub fn run(timed: bool) -> Measurement {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let rate = config.sample_rate;
     let mut app = App::new();
     app.add_resource(config);

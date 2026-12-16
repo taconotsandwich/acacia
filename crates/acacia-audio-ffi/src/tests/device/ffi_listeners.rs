@@ -21,7 +21,10 @@ fn snapshot(
 fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut world = World::new();
-    world.insert_resource(AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default()));
+    world.insert_resource(AudioState::new(
+        tx,
+        &acacia_audio_mixer::config::AudioMixerSettings::default(),
+    ));
     let input = IntoFfi::into_ffi(AudioListener {
         state: acacia_audio_spatial::spatial::ListenerState {
             position: glam::Vec3::X * 7.0,
@@ -113,7 +116,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         )
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
-    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
+    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let mut options = FfiAudioPlayOptions {
         listener_mask: 0x80,
         listener_blend: 1,

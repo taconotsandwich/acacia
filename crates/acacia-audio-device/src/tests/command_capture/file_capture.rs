@@ -9,7 +9,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -85,7 +85,7 @@ fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
             SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
         ] {
             let scratch = Scratch::new();
-            let config = AudioConfig {
+            let config = AudioMixerSettings {
                 buffer_size: 64,
                 physical_voices: 4,
                 virtual_voices: 4,
@@ -357,7 +357,7 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
 fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_pcm() {
     for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
         let scratch = Scratch::new();
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 64,
             physical_voices: 4,
             virtual_voices: 4,

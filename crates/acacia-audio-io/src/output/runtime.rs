@@ -23,7 +23,7 @@ pub(super) struct PreparedRuntime {
 
 pub(super) fn prepare(
     platform: OutputPlatform,
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     max_frames: usize,
     device_channels: usize,
     diagnostics: AudioDiagnostics,

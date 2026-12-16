@@ -4,7 +4,7 @@ use acacia_audio_io::session::Session;
 
 use crate::AudioPlugin;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 fn resume(session: &Session) {
     let revision = session.begin_resume().unwrap().unwrap();
@@ -53,7 +53,7 @@ fn background_notices_are_bounded_and_overflow_is_reported() {
 fn app() -> acacia_app::App {
     let mut app = acacia_app::App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

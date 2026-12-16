@@ -14,7 +14,8 @@ fn ffi_reports_optional_drift_status_and_rejects_invalid_configuration() {
     let mut input = AudioInput::new();
     let id = input.retain_managed(session).0;
     let (sender, _commands) = crossbeam_channel::bounded(8);
-    let audio = acacia_audio_device::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
+    let audio =
+        acacia_audio_device::AudioState::new(sender, &acacia_audio_mixer::config::AudioMixerSettings::default());
     let mut world = acacia_ecs::world::World::new();
     world.insert_resource(input);
     world.insert_resource(audio);

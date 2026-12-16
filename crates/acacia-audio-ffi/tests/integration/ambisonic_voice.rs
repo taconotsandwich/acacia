@@ -51,7 +51,7 @@ fn options(voice: u32, copied: &mut FfiAudioAmbisonicOptions, present: &mut u8) 
 
 #[test]
 fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
-    use acacia_audio::{AmbisonicFormat, AudioConfig, AudioSource2D, AudioSource3D, AudioState};
+    use acacia_audio::{AmbisonicFormat, AudioMixerSettings, AudioSource2D, AudioSource3D, AudioState};
     use acacia_audio_mixer::mixer::state::MixerEngine;
     use acacia_ecs::{WorldTransform2D, WorldTransform3D};
     use glam::{Quat, Vec3};
@@ -97,7 +97,7 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
             )
         );
         let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
-        let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+        let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
         let mut render = |expected: [f32; 2]| {
             for command in rx.try_iter() {
                 mixer.apply_command(command).unwrap();

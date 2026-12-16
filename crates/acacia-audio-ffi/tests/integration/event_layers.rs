@@ -80,7 +80,8 @@ volume = 0.25
         let command = receiver.recv().unwrap();
         assert!(matches!(&command, AudioCommand::PlayGroup(_)));
         {
-            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
+            let mut engine =
+                acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioMixerSettings::default());
             engine.apply_command(command).unwrap();
             let mut output = [0.0; 16];
             engine.render(&mut output, 8, 2, 48_000);
@@ -109,7 +110,8 @@ volume = 0.25
         let transition = receiver.recv().unwrap();
         assert!(matches!(transition, AudioCommand::TransitionGroup(_)));
         {
-            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
+            let mut engine =
+                acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioMixerSettings::default());
             engine.apply_command(transition).unwrap();
             let mut output = [0.0; 256];
             engine.render(&mut output, 128, 2, 48_000);

@@ -5,7 +5,7 @@ use acacia_audio_clock::DspClock;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceSource};
@@ -39,7 +39,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
         (SpeakerLayout::discrete(64).unwrap(), discrete, [0.1, 0.2]),
     ] {
         for device_rate in [48_000, 44_100] {
-            let config = AudioConfig {
+            let config = AudioMixerSettings {
                 mix_layout: Some(layout.clone()),
                 buffer_size: 128,
                 physical_voices: 1,
@@ -137,7 +137,7 @@ fn bridge(
     VoiceMonitor,
     AudioRuntimeControl,
 ) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: rate,
         buffer_size: 128,
         physical_voices: 2,

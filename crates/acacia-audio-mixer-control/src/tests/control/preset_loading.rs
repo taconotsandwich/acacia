@@ -12,7 +12,7 @@ use acacia_core::AssetId;
 const RATE: u32 = 48_000;
 
 fn controls(effects: Vec<AudioEffectConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: RATE,
         buses: vec![BusConfig {
             name: "dry".into(),

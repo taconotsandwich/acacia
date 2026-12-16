@@ -5,7 +5,7 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
@@ -49,7 +49,7 @@ fn engine(
     playback_rate: f32,
     modulator: Option<Modulator>,
 ) -> (MixerEngine, VoiceMonitor, Option<StreamingVoiceProducer>) {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let data: Arc<[f32]> = (0..8192).map(|frame| (frame as f32 * 0.03).sin()).collect();
     let monitor = VoiceMonitor::new(
         &[72.0 / 48_000.0],
@@ -244,7 +244,7 @@ fn variable_playback_rate_wraps_source_loops_without_resetting_modulator_phase()
 #[test]
 fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
     let render = |modulated: bool| {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             ..Default::default()
         };
@@ -292,7 +292,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
 #[test]
 fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_counts() {
     for voices in [1, 16, 64] {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             physical_voices: voices,
             buffer_size: 512,
             ..Default::default()
@@ -341,7 +341,7 @@ fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_co
 
 #[test]
 fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     mixer
         .prepare_render(acacia_audio_core::RenderLimits::new(512, 8), 48_000)
         .unwrap();

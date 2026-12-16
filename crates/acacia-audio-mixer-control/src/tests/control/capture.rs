@@ -5,14 +5,14 @@
 use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_analysis::AudioAnalyzer;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_source_graph::MixerHost;
 use std::path::PathBuf;
 
 const RATE: u32 = 48_000;
 
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: RATE,
         ..Default::default()
     };

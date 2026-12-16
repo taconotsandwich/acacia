@@ -307,7 +307,7 @@ impl DeviceStream {
 
 #[cfg(target_arch = "wasm32")]
 impl AudioOutputStream {
-    pub(super) fn reopen_web(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
+    pub(super) fn reopen_web(&mut self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputError> {
         if self.renderer.as_ref().is_some_and(RenderWorker::has_failed) {
             return Err(OutputError::BrowserRendererStopped);
         }
@@ -337,12 +337,16 @@ impl AudioOutputStream {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl AudioOutputStream {
-    pub(super) fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
+    pub(super) fn switch_device(&mut self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputError> {
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
         self.replace_device(config, spec)
     }
 
-    fn replace_device(&mut self, config: &AudioConfig, spec: DeviceSpec) -> Result<AudioOutputFormat, OutputError> {
+    fn replace_device(
+        &mut self,
+        config: &AudioMixerSettings,
+        spec: DeviceSpec,
+    ) -> Result<AudioOutputFormat, OutputError> {
         let (stream, selected) = selection::build_selected(
             spec.selected,
             config.buffer_size,

@@ -1,7 +1,7 @@
 use crate::*;
 
 use acacia_audio_core::{AudioError, AudioMemoryCategory, clip::AudioClip};
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::{
     Arc,
@@ -10,7 +10,7 @@ use std::sync::{
 
 fn state() -> AudioState {
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    AudioState::new(sender, &AudioConfig::default())
+    AudioState::new(sender, &AudioMixerSettings::default())
 }
 
 #[test]

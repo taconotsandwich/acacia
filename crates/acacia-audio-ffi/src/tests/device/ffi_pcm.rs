@@ -1,12 +1,12 @@
 use super::*;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_pcm::AudioPcmRead;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut world = World::new();

@@ -36,7 +36,7 @@ fn format(device_sample_rate: u32, device_channels: u16, sample_rate: u32, chann
 
 #[test]
 fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(32);
     let audio = acacia_audio_device::AudioState::new(tx, &config);
     let mixer = acacia_audio_device::AudioMixer::new(audio.mixer_parts(), &config).unwrap();

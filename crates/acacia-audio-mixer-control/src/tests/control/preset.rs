@@ -20,7 +20,7 @@ fn bus(name: &str, effects: Vec<AudioEffectConfig>) -> BusConfig {
 }
 
 fn controls(buses: Vec<BusConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses,
         ..Default::default()
     };

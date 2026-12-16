@@ -4,7 +4,7 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, state::AudioSourceVelocityCache};
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_spatial::AudioListener3D;
 use acacia_audio_voice::voice::pool::VoicePoolInternal;
 use acacia_core::{AssetId, Entity};
@@ -35,7 +35,7 @@ fn source3d_key(entity: Entity) -> AudioSourceKey {
 }
 
 fn test_audio_state() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     (AudioState::new(command_tx, &config), command_rx)
 }
@@ -81,9 +81,9 @@ fn plugin_without_output_keeps_command_sink_open() {
 fn plugin_without_output_drains_its_bounded_command_queue() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         command_queue_capacity: 1,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     });
     app.add_plugin(AudioPlugin::without_output());
 
@@ -129,10 +129,10 @@ fn plugin_without_output_drains_its_bounded_command_queue() {
 fn plugin_without_output_shares_mixer_diagnostics_with_audio_state() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     });
     app.add_plugin(AudioPlugin::without_output());
 

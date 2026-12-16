@@ -7,7 +7,7 @@ use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_source_graph::MixerHost;
 
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>, BusId) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses: vec![BusConfig {
             name: "Music".into(),
             ..Default::default()

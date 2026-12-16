@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use acacia_audio::AudioCodec;
 use acacia_audio::{
-    AudioClip, AudioClock, AudioCommand, AudioConfig, AudioMixer, AudioSource2D, AudioSource3D, AudioState,
+    AudioClip, AudioClock, AudioCommand, AudioMixer, AudioMixerSettings, AudioSource2D, AudioSource3D, AudioState,
 };
 use acacia_audio_ffi::ffi_types::FfiAudioSource;
 use acacia_audio_ffi::{
@@ -55,7 +55,7 @@ impl Drop for MemoryHandle {
     }
 }
 
-fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand>) {
+fn world_with_audio_state(config: &AudioMixerSettings) -> (World, Receiver<AudioCommand>) {
     let mut world = World::new();
     let (tx, rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     world.insert_resource(AudioState::new(tx, config));
@@ -65,12 +65,12 @@ fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand
 /// A world carrying `AudioState` alone, which is all the voice entry points
 /// read.
 pub fn voice_world() -> (World, Receiver<AudioCommand>) {
-    world_with_audio_state(&AudioConfig::default())
+    world_with_audio_state(&AudioMixerSettings::default())
 }
 
 /// A world that also carries the bus table the mixer entry points edit.
 pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (mut world, rx) = world_with_audio_state(&config);
     let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
@@ -80,17 +80,17 @@ pub fn mixer_world() -> (World, Receiver<AudioCommand>) {
 /// A world carrying every resource the global, playback and listener entry
 /// points reach for.
 pub fn audio_world() -> (World, Receiver<AudioCommand>) {
-    audio_world_with_queue_capacity(AudioConfig::default().command_queue_capacity)
+    audio_world_with_queue_capacity(AudioMixerSettings::default().command_queue_capacity)
 }
 
 pub fn audio_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    audio_world_with_config(AudioConfig {
+    audio_world_with_config(AudioMixerSettings {
         command_queue_capacity: capacity,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     })
 }
 
-pub fn audio_world_with_config(config: AudioConfig) -> (World, Receiver<AudioCommand>) {
+pub fn audio_world_with_config(config: AudioMixerSettings) -> (World, Receiver<AudioCommand>) {
     let (mut world, rx) = world_with_audio_state(&config);
     let mixer = AudioMixer::new(world.resource::<AudioState>().mixer_parts(), &config).unwrap();
     world.insert_resource(mixer);
@@ -103,13 +103,13 @@ pub fn audio_world_with_config(config: AudioConfig) -> (World, Receiver<AudioCom
 /// A world with the source and transform components registered, so the source
 /// entry points can attach and position them.
 pub fn source_world() -> (World, Receiver<AudioCommand>) {
-    source_world_with_queue_capacity(AudioConfig::default().command_queue_capacity)
+    source_world_with_queue_capacity(AudioMixerSettings::default().command_queue_capacity)
 }
 
 pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         command_queue_capacity: capacity,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let (mut world, rx) = world_with_audio_state(&config);
     world.register_component::<AudioSource3D>("AudioSource3D");

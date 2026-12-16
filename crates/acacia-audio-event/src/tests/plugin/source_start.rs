@@ -8,7 +8,7 @@ use acacia_audio_mixer::components::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::components::AudioSourceSettings;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 
@@ -17,7 +17,7 @@ fn setup(capacity: usize) -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     app.world.register_component::<AudioSource2D>("AudioSource2D");
     app.world.register_component::<AudioSource3D>("AudioSource3D");
     let (tx, rx) = crossbeam_channel::bounded(capacity);
-    app.add_resource(AudioState::new(tx, &AudioConfig::default()));
+    app.add_resource(AudioState::new(tx, &AudioMixerSettings::default()));
     install(&mut app);
     (app, rx)
 }

@@ -5,7 +5,7 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as 
 
 use acacia_audio_clock::AudioClock;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::value;
@@ -109,7 +109,7 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
             if let Err(error) = world.resource_mut::<AudioState>().set_speed_of_sound(speed) {
                 return status_from_audio_error(error);
             }
-            world.resource_mut::<AudioConfig>().speed_of_sound = speed;
+            world.resource_mut::<AudioMixerSettings>().speed_of_sound = speed;
             StatusCode::Ok
         }) {
             Some(status) => status,

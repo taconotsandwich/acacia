@@ -9,7 +9,7 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
@@ -22,7 +22,7 @@ use acacia_audio_mixer::effects::chain::preparation::PreparedEffectInternal;
 
 #[test]
 fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,
@@ -301,7 +301,7 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
 
 #[test]
 fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

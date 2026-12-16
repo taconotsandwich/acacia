@@ -2,7 +2,7 @@ use crate::*;
 use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_core::{Asset, AssetId};
@@ -28,7 +28,7 @@ fn loaded<T: Asset>(value: T) -> Handle<T> {
 
 #[test]
 fn banks_unload_preserves_queued_and_playing_samples_and_render_is_allocation_free() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 2,
         ..Default::default()
@@ -76,7 +76,7 @@ fn banks_unload_preserves_queued_and_playing_samples_and_render_is_allocation_fr
 
 #[test]
 fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         ..Default::default()
@@ -132,7 +132,7 @@ fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission
 
 #[test]
 fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let banks = audio.banks().clone();

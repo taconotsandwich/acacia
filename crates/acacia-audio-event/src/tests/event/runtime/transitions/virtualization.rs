@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_event_model::EventLayer;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -12,7 +12,7 @@ use acacia_audio_voice::voice::source::VoiceState;
 #[test]
 fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_source() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 1,
             virtual_voices: 1,
             ..Default::default()
@@ -65,7 +65,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
     for layered in [false, true] {
         for bridge in [false, true] {
             let mut h = Harness::with_config(
-                AudioConfig {
+                AudioMixerSettings {
                     physical_voices: 1,
                     virtual_voices: 8,
                     ..Default::default()

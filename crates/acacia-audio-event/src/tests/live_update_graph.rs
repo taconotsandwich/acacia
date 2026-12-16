@@ -7,7 +7,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
@@ -99,7 +99,7 @@ fn set_gain(
 
 #[test]
 fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_controls() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::mono()),
         ..Default::default()
     };
@@ -162,7 +162,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
 
 #[test]
 fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::mono()),
         ..Default::default()
     };

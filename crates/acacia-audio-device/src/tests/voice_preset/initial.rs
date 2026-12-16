@@ -6,14 +6,14 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, event::TransitionLatePolicy, state::options::AudioPlayOptions,
 };
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::preset::AudioPreset};
 use acacia_loader::Handle;
 
 fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 1_000,
         buffer_size: 64,
         mix_layout: Some(SpeakerLayout::mono()),
@@ -310,7 +310,7 @@ fn completing_an_initial_preset_preserves_an_explicit_pause() {
 
 #[test]
 fn invalid_initial_impulse_references_restore_the_previous_voice_allocation() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 1_000,
         buffer_size: 64,
         virtual_voices: 1,

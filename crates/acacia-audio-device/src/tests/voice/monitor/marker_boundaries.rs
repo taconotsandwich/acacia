@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn render_markers(
@@ -11,7 +11,7 @@ fn render_markers(
     streamed: bool,
     imported: bool,
 ) -> Vec<acacia_audio_voice::voice::monitor::VoiceMarker> {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };

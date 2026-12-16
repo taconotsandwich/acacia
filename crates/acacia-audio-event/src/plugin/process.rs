@@ -13,7 +13,7 @@ struct ProcessRuntime {
 }
 
 pub(super) fn process_lifetime_audio_runtime(
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     memory: Option<acacia_audio_core::AudioMemory>,
 ) -> AudioRuntimeHandles {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
@@ -21,7 +21,7 @@ pub(super) fn process_lifetime_audio_runtime(
 }
 
 fn prepare_process_runtime(
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     memory: Option<acacia_audio_core::AudioMemory>,
     process: &mut Option<ProcessRuntime>,
 ) -> AudioRuntimeHandles {
@@ -131,7 +131,7 @@ fn prepare_process_runtime(
 }
 
 fn failed_output_handles(
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     runtime_control: AudioRuntimeControl,
     generation: u64,
     diagnostics: AudioDiagnostics,
@@ -154,7 +154,7 @@ fn failed_output_handles(
 /// Open the output `config` names and, on native hosts, the stream driver
 /// that feeds it.
 fn open_process_output(
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     diagnostics: &AudioDiagnostics,
     runtime_control: &AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
@@ -179,7 +179,7 @@ fn open_process_output(
 pub(super) fn reopen_output(
     control: &AudioRuntimeControl,
     generation: u64,
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     clock: Arc<DspClock>,
 ) -> Result<AudioRuntimeHandles, String> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
@@ -284,7 +284,7 @@ pub(super) fn poll_web_selection(
 pub(super) fn poll_output_recovery(
     control: &AudioRuntimeControl,
     generation: u64,
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
 ) -> Option<super::recovery::RecoveryEvent> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     let runtime = process.as_mut().filter(|runtime| owns(runtime, control, generation))?;
@@ -357,7 +357,7 @@ pub(super) fn set_output_mode(
     control: &AudioRuntimeControl,
     generation: u64,
     mode: acacia_audio_mixer::AudioOutputMode,
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
 ) -> Result<Option<acacia_audio_io::output::OutputModeChange>, String> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     let runtime = process

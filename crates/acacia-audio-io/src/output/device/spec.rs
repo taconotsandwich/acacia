@@ -32,7 +32,7 @@ impl DeviceSpec {
     }
 
     pub(in crate::output) fn select(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         required: Option<acacia_audio_pcm::AudioPcmFormat>,
     ) -> Result<Self, OutputError> {
         #[cfg(any(target_os = "macos", target_os = "ios"))]

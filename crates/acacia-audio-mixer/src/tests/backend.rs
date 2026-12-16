@@ -44,27 +44,30 @@ fn browser_ids_are_stripped_only_at_the_platform_boundary() {
 #[test]
 fn backend_configuration_round_trips_and_fallback_keeps_the_selected_host() {
     for backend in AudioBackend::ALL {
-        let config = crate::AudioConfig {
+        let config = crate::AudioMixerSettings {
             output_backend: Some(backend),
             output_device: Some(format!("{}:device", backend.id())),
             ..Default::default()
         };
         let json = serde_json::to_string(&config).unwrap();
-        assert_eq!(serde_json::from_str::<crate::AudioConfig>(&json).unwrap(), config);
         assert_eq!(
-            crate::AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap(),
+            serde_json::from_str::<crate::AudioMixerSettings>(&json).unwrap(),
+            config
+        );
+        assert_eq!(
+            crate::AudioMixerSettings::from_value_table(&config.to_value_table().unwrap()).unwrap(),
             config
         );
         let fallback = config.default_output_config();
         assert_eq!(fallback.output_backend, Some(backend));
         assert!(fallback.output_device.is_none());
-        let inferred = crate::AudioConfig {
+        let inferred = crate::AudioMixerSettings {
             output_backend: None,
             ..config
         };
         assert_eq!(inferred.default_output_config().output_backend, Some(backend));
     }
-    let config = crate::AudioConfig {
+    let config = crate::AudioMixerSettings {
         output_backend: Some(AudioBackend::Wasapi),
         output_device: Some("alsa:default".into()),
         ..Default::default()

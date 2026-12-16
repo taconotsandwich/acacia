@@ -221,7 +221,7 @@ impl AudioBackend {
     }
 }
 
-impl crate::AudioConfig {
+impl crate::AudioMixerSettings {
     pub(crate) fn default_output_config(&self) -> Self {
         Self {
             output_backend: self

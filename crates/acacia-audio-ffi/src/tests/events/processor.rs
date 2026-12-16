@@ -20,7 +20,7 @@ use acacia_audio_core::AudioClip;
 use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_plugin_api as sdk;
 use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -95,7 +95,7 @@ fn set_default_spatializer(name: &[u8]) -> StatusCode {
 
 #[test]
 fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut world = World::new();
     world.insert_resource(AudioState::new(sender, &config));
@@ -206,7 +206,7 @@ fn add(on_voice: bool, voice: u32, id: u64, out: Out<'_, FfiAudioEffectHandle>) 
 #[test]
 fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_off_render() {
     for on_voice in [false, true] {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             sample_rate: 1_000,
             buffer_size: 4,
             ..Default::default()
@@ -310,7 +310,7 @@ fn spatial_registration_ffi_requires_resources_and_exports_the_registered_kind()
     .expect("no world is bound");
     assert_eq!(id, 999);
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     world.insert_resource(AudioState::new(sender, &config));
     enter_world(&mut world, |_| {
@@ -342,7 +342,7 @@ fn unregister_releases_foreign_context_after_resource_guards_are_gone() {
         // Reentering a registry read would panic if the write guard were live.
         count.store(acacia_audio_processor_get_count(), Ordering::Relaxed);
     }
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut world = World::new();
     world.insert_resource(AudioState::new(sender, &config));

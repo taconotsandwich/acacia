@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioInspection,
-    AudioLiveCaptureHost, AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin,
-    AudioState, Fade, VoiceId,
+    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioInspection, AudioLiveCaptureHost,
+    AudioLiveCaptureResource, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState,
+    Fade, VoiceId,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 use acacia_loader::AssetLoaderPlugin;
@@ -183,9 +183,9 @@ impl Game {
         self.frame_count += 1;
         let state = std::mem::replace(&mut self.state, {
             let (tx, _) = crossbeam_channel::bounded(1);
-            AudioState::new(tx, &AudioConfig::default())
+            AudioState::new(tx, &AudioMixerSettings::default())
         });
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         let placeholder_mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
         let mixer = std::mem::replace(&mut self.mixer, placeholder_mixer);
         self.app.world.insert_resource(state);
@@ -242,7 +242,7 @@ pub fn write_wav(path: &Path, samples: &[f32]) {
 
 /// What a silent game inspects as, to change for a test.
 pub fn inspection() -> AudioInspection {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let state = AudioState::new(sender, &config);
     let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();

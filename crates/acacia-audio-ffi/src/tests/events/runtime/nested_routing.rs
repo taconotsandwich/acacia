@@ -7,14 +7,14 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::sync::Arc;
 
 fn harness() -> Harness {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses: vec![
             BusConfig {
                 name: "Parent".into(),

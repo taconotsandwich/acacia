@@ -4,7 +4,7 @@ use crossbeam_channel::Receiver;
 
 use super::*;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -21,7 +21,7 @@ struct Harness {
 impl Harness {
     fn new(layout: SpeakerLayout) -> Self {
         let channels = layout.channels();
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 128,
             mix_layout: Some(layout),
             physical_voices: 2,

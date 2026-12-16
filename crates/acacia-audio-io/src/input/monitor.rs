@@ -12,7 +12,7 @@
 use crate::AudioOutputFormat;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, AudioMemory, BusId, ConcurrencyOptions, VoiceId};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::drift::AudioInputDriftOptionsInternal;
 use acacia_audio_voice::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
@@ -39,7 +39,7 @@ pub struct StreamPlay {
 
 /// The audio state a monitor plays its voice on.
 pub trait MonitorHost {
-    fn runtime_config(&self) -> &AudioConfig;
+    fn runtime_config(&self) -> &AudioMixerSettings;
     fn output_format(&self) -> Option<&AudioOutputFormat>;
     fn memory(&self) -> AudioMemory;
     /// Play a live stream as a tracked voice.

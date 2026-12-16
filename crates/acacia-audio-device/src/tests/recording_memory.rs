@@ -165,7 +165,7 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             Some(AudioMemoryCategory::Samples),
             Some(AudioMemoryCategory::Dsp),
         ] {
-            let config = acacia_audio_mixer::config::AudioConfig {
+            let config = acacia_audio_mixer::config::AudioMixerSettings {
                 buffer_size: 8,
                 ..Default::default()
             };

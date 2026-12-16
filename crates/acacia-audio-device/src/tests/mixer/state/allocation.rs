@@ -1,4 +1,4 @@
-use acacia_benchmark_support::counting_alloc::{measure_memory_operations, MemoryOperations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 const MATRIX_PHYSICAL_VOICES: u32 = 8;
 const MATRIX_MAX_FRAMES: usize = 512;
@@ -42,23 +42,23 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
     for channels in source_channels {
         for source_rate in source_rates {
             for playback_rate in pitches {
-                let source_frames = (MATRIX_MAX_FRAMES as f64 * source_rate as f64
-                    / MATRIX_OUTPUT_RATE as f64
+                let source_frames = (MATRIX_MAX_FRAMES as f64 * source_rate as f64 / MATRIX_OUTPUT_RATE as f64
                     * f64::from(playback_rate))
                 .ceil() as usize;
-                let clip_data: Arc<[f32]> =
-                    vec![0.25; source_frames.max(1) * usize::from(channels)].into();
+                let clip_data: Arc<[f32]> = vec![0.25; source_frames.max(1) * usize::from(channels)].into();
 
                 for callback_frames in callback_sizes {
-                    let config = AudioConfig {
+                    let config = AudioMixerSettings {
                         physical_voices: MATRIX_PHYSICAL_VOICES,
-                        ..AudioConfig::default()
+                        ..AudioMixerSettings::default()
                     };
                     let mut mixer = MixerEngine::new_from_config(&config);
-                    mixer.prepare_render(
-                        RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
-                        MATRIX_OUTPUT_RATE,
-                    ).unwrap();
+                    mixer
+                        .prepare_render(
+                            RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
+                            MATRIX_OUTPUT_RATE,
+                        )
+                        .unwrap();
                     let mut output = vec![0.0; callback_frames * MATRIX_OUTPUT_CHANNELS];
 
                     for voice_index in 0..MATRIX_PHYSICAL_VOICES {
@@ -72,23 +72,12 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
                         let apply_operations = measure_memory_operations(|| {
                             mixer.apply_command(command).unwrap();
                         });
-                        assert_no_memory_operations(
-                            apply_operations,
-                            "prepared apply_command matrix case",
-                        );
+                        assert_no_memory_operations(apply_operations, "prepared apply_command matrix case");
 
                         let render_operations = measure_memory_operations(|| {
-                            mixer.render(
-                                &mut output,
-                                callback_frames,
-                                MATRIX_OUTPUT_CHANNELS,
-                                MATRIX_OUTPUT_RATE,
-                            );
+                            mixer.render(&mut output, callback_frames, MATRIX_OUTPUT_CHANNELS, MATRIX_OUTPUT_RATE);
                         });
-                        assert_no_memory_operations(
-                            render_operations,
-                            "prepared render matrix case",
-                        );
+                        assert_no_memory_operations(render_operations, "prepared render matrix case");
                         assert_eq!(mixer.active_voices.len(), voice_index as usize + 1);
                     }
                 }
@@ -99,19 +88,20 @@ fn prepared_apply_and_render_have_no_allocations_or_deallocations_across_matrix(
 
 #[test]
 fn configured_maximum_physical_voices_render_without_memory_operations() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 256,
         virtual_voices: 256,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let physical_voices = config.physical_voices;
     let mut mixer = MixerEngine::new_from_config(&config);
-    mixer.prepare_render(
-        RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
-        MATRIX_OUTPUT_RATE,
-    ).unwrap();
-    let clip_data: Arc<[f32]> =
-        vec![0.25; MATRIX_MAX_FRAMES * MATRIX_OUTPUT_CHANNELS].into();
+    mixer
+        .prepare_render(
+            RenderLimits::new(MATRIX_MAX_FRAMES, MATRIX_OUTPUT_CHANNELS),
+            MATRIX_OUTPUT_RATE,
+        )
+        .unwrap();
+    let clip_data: Arc<[f32]> = vec![0.25; MATRIX_MAX_FRAMES * MATRIX_OUTPUT_CHANNELS].into();
 
     for voice_index in 0..physical_voices {
         let command = matrix_voice_command(
@@ -128,12 +118,7 @@ fn configured_maximum_physical_voices_render_without_memory_operations() {
 
     let mut output = vec![0.0; 4_096 * MATRIX_OUTPUT_CHANNELS];
     let operations = measure_memory_operations(|| {
-        mixer.render(
-            &mut output,
-            4_096,
-            MATRIX_OUTPUT_CHANNELS,
-            MATRIX_OUTPUT_RATE,
-        );
+        mixer.render(&mut output, 4_096, MATRIX_OUTPUT_CHANNELS, MATRIX_OUTPUT_RATE);
     });
     assert_no_memory_operations(operations, "configured-limit chunked render");
 }

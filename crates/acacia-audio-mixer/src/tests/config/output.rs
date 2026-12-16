@@ -6,7 +6,7 @@ use crate::AudioBackend;
 #[test]
 fn fallback_policy_round_trips_through_runtime_and_project_settings() {
     for backend in AudioBackend::ALL {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             output_backend: Some(AudioBackend::Phase),
             output_fallback_backend: Some(backend),
             ..Default::default()
@@ -17,14 +17,14 @@ fn fallback_policy_round_trips_through_runtime_and_project_settings() {
         );
         assert_eq!(
             config,
-            AudioConfig::from_value_table(&config.to_value_table().unwrap()).unwrap()
+            AudioMixerSettings::from_value_table(&config.to_value_table().unwrap()).unwrap()
         );
     }
 }
 
 #[test]
 fn startup_and_recovery_only_change_backend_when_explicitly_configured() {
-    let mut config = AudioConfig {
+    let mut config = AudioMixerSettings {
         output_backend: Some(AudioBackend::Phase),
         output_device: Some("phase:default".into()),
         buffer_size: 128,
@@ -74,7 +74,7 @@ fn startup_and_recovery_only_change_backend_when_explicitly_configured() {
 
 #[test]
 fn successful_outputs_and_invalid_selections_never_fall_back() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_backend: Some(AudioBackend::Phase),
         output_fallback_backend: Some(AudioBackend::CoreAudio),
         ..Default::default()
@@ -90,7 +90,7 @@ fn successful_outputs_and_invalid_selections_never_fall_back() {
     assert_eq!(output, 42);
     assert_eq!(selected, config);
     assert!(error.is_none());
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_device: Some("alsa:wrong-host".into()),
         ..config
     };
@@ -110,7 +110,7 @@ fn successful_outputs_and_invalid_selections_never_fall_back() {
 
 #[test]
 fn failed_fallback_reports_all_attempts_and_never_retries_the_same_backend() {
-    let mut config = AudioConfig {
+    let mut config = AudioMixerSettings {
         output_backend: Some(AudioBackend::Phase),
         output_fallback_backend: Some(AudioBackend::Phase),
         ..Default::default()
@@ -151,7 +151,7 @@ fn implicit_platform_default_is_not_reopened_as_a_backend_fallback() {
     let backend = AudioBackend::from_host(cpal::default_host().id()).unwrap();
     for device in [None, Some(format!("{}:missing", backend.id()))] {
         let expected_attempts = if device.is_some() { 2 } else { 1 };
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             output_device: device,
             output_fallback_backend: Some(backend),
             ..Default::default()

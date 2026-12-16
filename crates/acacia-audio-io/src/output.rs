@@ -112,7 +112,7 @@ use crate::runtime_control::AudioRuntimeControl;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 use acacia_audio_effects::cost::Stopwatch;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -156,7 +156,7 @@ pub fn audio_has_error() -> bool {
 /// lifetime. With `clock`, the stream counts on it instead of a new clock.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open_output(
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     diagnostics: AudioDiagnostics,
     control: AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
@@ -166,7 +166,7 @@ pub fn open_output(
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 pub fn open_output(
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     diagnostics: AudioDiagnostics,
     control: AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
@@ -259,7 +259,7 @@ fn build_output_attempt(
     device: &device::OutputDevice,
     stream_config: cpal::StreamConfig,
     sample_format: cpal::SampleFormat,
-    config: &AudioConfig,
+    config: &AudioMixerSettings,
     max_callback_frames: usize,
     diagnostics: AudioDiagnostics,
     runtime_control: AudioRuntimeControl,
@@ -376,7 +376,7 @@ impl AudioOutputStream {
     /// The renderer prepares PCM on a worker (a main-thread timer on web).
     /// The device callback copies prepared blocks and advances the public clock.
     pub(crate) fn open(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         diagnostics: AudioDiagnostics,
         runtime_control: AudioRuntimeControl,
         clock: Option<Arc<DspClock>>,
@@ -471,9 +471,9 @@ impl AudioOutputStream {
 /// Open and start the default audio output stream, then verify that its DSP clock advances.
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn probe_default_audio_output_device() -> Result<(), OutputProbeError> {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: AUDIO_OUTPUT_PROBE_SAMPLE_RATE,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let diagnostics = AudioDiagnostics::default();
     let runtime_control = AudioRuntimeControl::new(Default::default());

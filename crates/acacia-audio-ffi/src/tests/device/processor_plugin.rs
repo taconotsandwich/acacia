@@ -6,7 +6,7 @@ use crate::device::processors::plugins::{
 };
 use crate::device::processors::{acacia_audio_bus_add_processor, acacia_audio_processor_get_count};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_benchmark_support::AudioPluginFixture;
 
@@ -34,7 +34,7 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
     }
     let fixture = AudioPluginFixture::new(0);
     let path = fixture.path.to_str().unwrap().as_bytes();
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(32);
     let audio = AudioState::new(sender, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

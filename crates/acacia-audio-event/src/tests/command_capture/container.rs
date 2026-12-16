@@ -23,7 +23,7 @@ use acacia_audio_event_model::schema::SequenceSettings;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::schema::SwitchContainer;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 
 use acacia_audio_mixer::{
@@ -42,7 +42,7 @@ struct Run {
 }
 
 impl Run {
-    fn configured(config: AudioConfig) -> Self {
+    fn configured(config: AudioMixerSettings) -> Self {
         let (tx, rx) = crossbeam_channel::bounded(128);
         let audio = AudioState::new(tx, &config);
         let mut mixer = MixerEngine::new_from_config(&config);
@@ -106,7 +106,7 @@ struct Session {
 
 impl Session {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 64,
             physical_voices: 16,
             virtual_voices: 16,

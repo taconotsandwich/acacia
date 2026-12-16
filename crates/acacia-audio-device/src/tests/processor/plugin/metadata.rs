@@ -1,13 +1,13 @@
 use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[test]
 fn plugin_metadata_and_library_account_for_all_retained_host_allocations() {
     let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let mut registry = AudioProcessorRegistry::default();
@@ -38,7 +38,7 @@ fn plugin_metadata_and_library_account_for_all_retained_host_allocations() {
 fn plugin_budget_refusal_precedes_path_copies_and_library_initialization() {
     let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let mut registry = AudioProcessorRegistry::default();
@@ -65,7 +65,7 @@ fn plugin_budget_refusal_precedes_path_copies_and_library_initialization() {
 fn partial_plugin_metadata_admission_releases_every_prepared_owner() {
     let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let mut registry = AudioProcessorRegistry::default();
@@ -104,7 +104,7 @@ fn partial_plugin_metadata_admission_releases_every_prepared_owner() {
 fn plugin_library_charge_survives_registry_drop_until_the_last_instance_is_destroyed() {
     let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let instance_memory = AudioMemory::default();
     let baseline = memory.usage(None).reserved_bytes;

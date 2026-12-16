@@ -135,14 +135,14 @@ fn retired_busy_and_malformed_planar_callbacks_do_not_advance_the_clock() {
 
 #[test]
 fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_backend: Some(acacia_audio_mixer::backend::AudioBackend::Phase),
         output_device: Some("phase:not-a-hal-device".into()),
         mix_layout: Some(acacia_audio_core::SpeakerLayout::surround_5_1()),
         ..Default::default()
     };
     assert!(DeviceSpec::select(&config, None).is_err());
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_device: None,
         ..config
     };
@@ -175,7 +175,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         .default_output_config()
         .unwrap()
         .sample_rate();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_backend: Some(acacia_audio_mixer::backend::AudioBackend::Phase),
         sample_rate,
         buffer_size: 256,
@@ -227,7 +227,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         assert_eq!(resources.clock.current_samples(), before + 512);
         let played = monitor.played_seconds();
         let selected = stream
-            .switch_device(&AudioConfig {
+            .switch_device(&AudioMixerSettings {
                 output_backend: Some(backend),
                 ..config.clone()
             })

@@ -9,7 +9,7 @@ use acacia_audio_device::{AudioMixer, AudioState};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 
@@ -36,7 +36,7 @@ struct Game {
 
 impl Game {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 1024,
             ..Default::default()
         };

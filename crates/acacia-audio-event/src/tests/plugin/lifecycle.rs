@@ -7,7 +7,7 @@ use acacia_audio_device::state::AudioSourceVelocityCache;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::components::AudioSource3D;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {
@@ -26,7 +26,7 @@ fn old_runtime_guard_cannot_retire_a_new_generation() {
 
 #[test]
 fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, mut command_rx) = runtime_channel(1);
@@ -62,7 +62,7 @@ fn registering_the_same_runtime_lifecycle_keeps_the_generation_live() {
 
 #[test]
 fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, _command_rx) = runtime_channel(1);
@@ -99,7 +99,7 @@ fn audio_shutdown_retires_its_guard_without_state_and_only_once() {
 
 #[test]
 fn mixer_refresh_prefers_the_installed_runtime_config() {
-    let runtime_config = AudioConfig {
+    let runtime_config = AudioMixerSettings {
         sample_rate: 22_050,
         physical_voices: 3,
         speed_of_sound: 111.0,
@@ -107,9 +107,9 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
             volume_db: -6.0,
             ..Default::default()
         },
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
-    let mutable_config = AudioConfig {
+    let mutable_config = AudioMixerSettings {
         sample_rate: 48_000,
         physical_voices: 9,
         speed_of_sound: 222.0,
@@ -117,7 +117,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
             volume_db: -12.0,
             ..Default::default()
         },
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
@@ -154,18 +154,18 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
 
 #[test]
 fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
-    let initial_config = AudioConfig {
+    let initial_config = AudioMixerSettings {
         physical_voices: 3,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
-    let mutable_config = AudioConfig {
+    let mutable_config = AudioMixerSettings {
         physical_voices: 9,
         speed_of_sound: 222.0,
         master: acacia_audio_mixer::config::MasterConfig {
             volume_db: -12.0,
             ..Default::default()
         },
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let (command_tx, _command_rx) = crossbeam_channel::bounded(1);
     let mut app = App::new();
@@ -185,7 +185,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
 fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
     let mut app = App::new();
     app.world.register_component::<AudioSource3D>("AudioSource3D");
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config));
     let entity = app.world.spawn();
@@ -234,7 +234,7 @@ fn stop_active_audio_voices_retains_queue_full_voices_for_retry() {
 fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     let mut app = App::new();
     app.world.register_component::<AudioSource3D>("AudioSource3D");
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (command_tx, command_rx) = crossbeam_channel::bounded(1);
     app.add_resource(AudioState::new(command_tx, &config));
     app.add_resource(AudioSourceVelocityCache::default());

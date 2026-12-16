@@ -3,7 +3,7 @@ use std::hint::black_box;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use criterion::{Criterion, criterion_main};
@@ -58,7 +58,7 @@ fn fixture(case: &Case) -> Fixture {
         })
         .collect();
     let clip = AudioClip::buffered(samples.into(), RATE, CHANNELS as u16, RATE as u64, 1.0);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: case.frames as u32,
         ..Default::default()
     };

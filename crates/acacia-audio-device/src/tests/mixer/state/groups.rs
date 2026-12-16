@@ -4,7 +4,7 @@ use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 #[cfg(test)]
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::ActiveVoice;
 use acacia_audio_voice::voice::group::GroupStart;
@@ -90,7 +90,7 @@ fn render(engine: &mut MixerEngine, frames: usize) -> Vec<f32> {
 
 #[test]
 fn mixed_group_waits_for_stream_priming_without_advancing_buffered_layers_or_markers() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let (command, mut producer, gate, monitors) = group(Some(100));
     let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.apply_command(command).unwrap();
@@ -122,7 +122,7 @@ fn mixed_group_waits_for_stream_priming_without_advancing_buffered_layers_or_mar
 
 #[test]
 fn a_waiting_group_keeps_commands_responsive_and_cancels_on_fade_stop() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let (command, _producer, gate, monitors) = group(None);
     engine.apply_command(command).unwrap();
     assert!(render(&mut engine, 100).iter().all(|value| *value == 0.0));
@@ -149,7 +149,7 @@ fn a_waiting_group_keeps_commands_responsive_and_cancels_on_fade_stop() {
 
 #[test]
 fn cancelling_a_scheduled_member_cancels_every_member_before_the_future_start() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let (command, _producer, gate, _) = group(Some(10_000));
     engine.apply_command(command).unwrap();
     engine
@@ -166,7 +166,7 @@ fn cancelling_a_scheduled_member_cancels_every_member_before_the_future_start() 
 
 #[test]
 fn a_rejected_member_cancels_the_group_without_partial_audio() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig {
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         ..Default::default()
@@ -181,7 +181,7 @@ fn a_rejected_member_cancels_the_group_without_partial_audio() {
 
 #[test]
 fn stopping_one_member_after_the_group_starts_keeps_other_members_playing() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let (command, mut producer, gate, _) = group(None);
     producer.write_interleaved(&[0.5; 1_400]);
     engine.apply_command(command).unwrap();
@@ -205,7 +205,7 @@ fn stopping_one_member_after_the_group_starts_keeps_other_members_playing() {
 
 #[test]
 fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: VoiceId(3),

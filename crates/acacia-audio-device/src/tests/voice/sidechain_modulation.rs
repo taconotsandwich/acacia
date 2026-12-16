@@ -5,7 +5,7 @@ use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind}
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
     voice::modulation::ModulationCombination, voice::modulation::ModulationTarget, voice::modulation::Modulator,
@@ -36,7 +36,7 @@ struct Harness {
 
 impl Harness {
     fn new(mut options: AudioPlayOptions, signal: &[f32]) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,

@@ -3,7 +3,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn retained_graph_config_refuses_before_cloning_and_releases_its_metadata() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_device: Some("device:".repeat(1024)),
         mix_layout: Some(acacia_audio_core::SpeakerLayout::stereo()),
         ..Default::default()
@@ -41,7 +41,7 @@ fn retained_graph_config_refuses_before_cloning_and_releases_its_metadata() {
 #[cfg(feature = "convolution")]
 #[test]
 fn graph_configuration_admits_impulse_identifiers_before_copying_effects() {
-    let mut config = AudioConfig {
+    let mut config = AudioMixerSettings {
         buses: vec![],
         ..Default::default()
     };

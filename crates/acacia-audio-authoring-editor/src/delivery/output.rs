@@ -3,7 +3,7 @@
 //! settings, so they undo like the mixer's edits and the engine is what checks
 //! them.
 
-use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer};
+use acacia_audio::{AmbisonicOrder, AudioMixerSettings, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 
@@ -196,7 +196,7 @@ fn or_default(text: &str) -> &str {
 }
 
 /// One line for each row, in the order the file holds them.
-fn rows_text(config: &AudioConfig) -> String {
+fn rows_text(config: &AudioMixerSettings) -> String {
     let mut lines = vec![format!("Ambisonic order {}", config.ambisonic_order.0)];
     lines.extend(config.secondary_outputs.iter().map(|row| {
         format!(

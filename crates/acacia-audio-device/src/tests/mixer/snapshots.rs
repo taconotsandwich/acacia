@@ -7,7 +7,7 @@ use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind}
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::snapshot::SnapshotData, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, event::snapshot::SnapshotData, state::options::AudioPlayOptions,
 };
 use std::sync::Arc;
 
@@ -22,7 +22,7 @@ struct Harness {
 }
 impl Harness {
     fn new(capacity: usize) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1_000,
             ..Default::default()

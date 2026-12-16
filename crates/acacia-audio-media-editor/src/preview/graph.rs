@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioPlayOptions, AudioState, Fade, GraphError,
+    AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioState, Fade, GraphError,
     GraphReplacementState, SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState,
     switch_audio_output_mode,
 };
@@ -139,7 +139,7 @@ pub(crate) struct AuditionEngine {
 
 impl AuditionEngine {
     pub(crate) fn start(output: PreviewOutput) -> Result<Self, String> {
-        let mut app = output.engine(AudioConfig::default());
+        let mut app = output.engine(AudioMixerSettings::default());
         let bank = app
             .world
             .resource::<AudioState>()

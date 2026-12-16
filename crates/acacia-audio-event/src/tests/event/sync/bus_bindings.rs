@@ -4,7 +4,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_effects::CurveShape;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
@@ -519,7 +519,7 @@ fn inspection_lists_bindings_and_live_edits_reach_them() {
 fn the_plugin_writes_bound_volumes_each_frame() {
     let mut app = acacia_app::App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     app.add_resource(events);

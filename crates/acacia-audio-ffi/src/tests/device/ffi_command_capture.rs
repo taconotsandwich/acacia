@@ -2,7 +2,7 @@ use super::*;
 use crate::ffi_types::FfiAudioCommandReplayProgress;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::ptr::null_mut;
 
@@ -62,7 +62,7 @@ fn progress(replay: u64) -> FfiAudioCommandReplayProgress {
 
 #[test]
 fn command_capture_ffi_replays_saved_logs_after_world_and_handles_are_released() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         buffer_size: 64,
@@ -266,7 +266,7 @@ fn command_capture_ffi_rejects_bad_pointers_offsets_and_wrong_handle_kinds() {
 #[test]
 fn command_capture_release_stops_recording_while_a_snapshot_reader_retains_ownership() {
     let (tx, _rx) = crossbeam_channel::bounded(8);
-    let audio = AudioState::new(tx, &AudioConfig::default());
+    let audio = AudioState::new(tx, &AudioMixerSettings::default());
     let capture = audio.capture_commands(Default::default()).unwrap();
     let storage = entry_storage::<AudioCommandCapture>(&audio.memory()).unwrap();
     let handle = insert(&CAPTURES, capture, storage).unwrap();

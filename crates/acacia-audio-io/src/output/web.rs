@@ -1,5 +1,5 @@
 use super::{
-    AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputError, OutputModeChange,
+    AudioDiagnostics, AudioMixerSettings, AudioOutputStream, AudioRuntimeControl, OutputError, OutputModeChange,
     OutputResources,
 };
 use acacia_audio_mixer::AudioOutputMode;
@@ -42,7 +42,7 @@ struct WebOutput {
     interval: Option<i32>,
     selection: Option<Rc<selection::Selection>>,
     completed: Arc<std::sync::Mutex<Option<WebOutputChange>>>,
-    config: AudioConfig,
+    config: AudioMixerSettings,
     control: AudioRuntimeControl,
     closed: Arc<AtomicBool>,
     previous: Option<cpal::StreamInstant>,
@@ -51,7 +51,7 @@ struct WebOutput {
 
 impl OutputLifetime {
     pub(crate) fn open(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         diagnostics: AudioDiagnostics,
         control: AudioRuntimeControl,
         clock: Option<Arc<acacia_audio_clock::DspClock>>,
@@ -119,7 +119,7 @@ impl OutputLifetime {
     pub fn set_mode(
         &self,
         mode: AudioOutputMode,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<Option<OutputModeChange>, OutputError> {
         OUTPUTS.with_borrow_mut(|outputs| {
             let output = outputs
@@ -192,7 +192,7 @@ impl WebOutput {
     fn set_mode(
         &mut self,
         mode: AudioOutputMode,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<Option<OutputModeChange>, OutputError> {
         match mode {
             AudioOutputMode::Manual => {

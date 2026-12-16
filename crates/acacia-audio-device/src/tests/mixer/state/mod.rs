@@ -2,7 +2,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::scratch::RenderScratch;
 use acacia_audio_spatial::PreparedSpatialParams as SpatialParams;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;

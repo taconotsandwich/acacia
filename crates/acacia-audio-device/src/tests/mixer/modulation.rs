@@ -8,7 +8,7 @@ use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,
+    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, event::snapshot::SnapshotData,
     state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
@@ -29,8 +29,8 @@ struct Harness {
     rx: crossbeam_channel::Receiver<AudioCommand>,
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         sample_rate: 1000,
         buffer_size: 4,
@@ -62,7 +62,7 @@ fn config() -> AudioConfig {
 }
 
 impl Harness {
-    fn new(config: AudioConfig, capacity: usize) -> Self {
+    fn new(config: AudioMixerSettings, capacity: usize) -> Self {
         let (tx, rx) = crossbeam_channel::bounded(capacity);
         let audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);

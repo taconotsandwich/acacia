@@ -80,7 +80,7 @@ pub use mixer::{
 use table::AudioConfigTable;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AudioConfig {
+pub struct AudioMixerSettings {
     pub sample_rate: u32,
     #[serde(default)]
     pub mix_layout: Option<acacia_audio_core::SpeakerLayout>,
@@ -146,7 +146,7 @@ pub struct AudioConfig {
     pub haptic_buses: Vec<HapticBusRow>,
 }
 
-impl Default for AudioConfig {
+impl Default for AudioMixerSettings {
     fn default() -> Self {
         Self {
             sample_rate: 48000,
@@ -250,7 +250,7 @@ fn insert_output_row<T: Serialize + Default + PartialEq>(
     Ok(())
 }
 
-impl AudioConfig {}
+impl AudioMixerSettings {}
 
 fn validate_concurrency(groups: &[ConcurrencyGroupConfig]) -> Result<(), SettingsError> {
     if groups.len() > crate::event::MAX_CONCURRENCY_GROUPS {
@@ -286,9 +286,9 @@ fn validate_hdr(window: &Option<crate::HdrConfig>, field: impl FnOnce() -> Strin
         })
 }
 
-impl Resource for AudioConfig {}
+impl Resource for AudioMixerSettings {}
 
-impl SettingsProvider for AudioConfig {
+impl SettingsProvider for AudioMixerSettings {
     const KEY: &'static str = "audio_mixer";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -316,7 +316,7 @@ impl SettingsProvider for AudioConfig {
 }
 
 #[cfg(any(feature = "authoring", test, feature = "test-support"))]
-impl AuthoringSettingsProvider for AudioConfig {
+impl AuthoringSettingsProvider for AudioMixerSettings {
     const DISPLAY_NAME: &'static str = "Audio Mixer";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {

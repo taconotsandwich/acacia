@@ -1,5 +1,5 @@
 use acacia_audio::{
-    AudioClip, AudioCommand, AudioConfig, AudioEffectConfig, AudioMixer, AudioPlayOptions, AudioState, BusId,
+    AudioClip, AudioCommand, AudioEffectConfig, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState, BusId,
     SpeakerLayout,
 };
 use acacia_audio_ffi::conversions::IntoFfi;
@@ -21,7 +21,7 @@ fn wide_impulses_cross_the_abi_and_outlive_the_clip_handle() {
         );
         let channels = layout.channels();
         for bus in [false, true] {
-            let config = AudioConfig {
+            let config = AudioMixerSettings {
                 mix_layout: Some(layout.clone()),
                 buffer_size: 8,
                 ..Default::default()

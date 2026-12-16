@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::TransitionDestination;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
 fn retargetable(layered: bool) -> AudioEvent {
@@ -126,7 +126,7 @@ fn retargeting_a_rendered_future_jump_waits_for_the_output_clock() {
 fn repeated_requests_coalesce_while_the_renderer_is_stalled() {
     for layered in [false, true] {
         let mut h = Harness::with_config(
-            AudioConfig {
+            AudioMixerSettings {
                 virtual_voices: 2,
                 ..Default::default()
             },

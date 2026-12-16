@@ -189,9 +189,9 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-input"],
         server_packages: &[],
     },
-    // AudioPlugin registers AudioConfig and is `not(server)` gated
+    // AudioPlugin registers AudioMixerSettings and is `not(server)` gated
     // (crates/acacia-runtime/src/plugins/base/media.rs). The key is a literal
-    // pinned to `acacia_audio::AudioConfig::KEY`, as acacia-build links the
+    // pinned to `acacia_audio::AudioMixerSettings::KEY`, as acacia-build links the
     // audio crate only with its package.
     ProviderOwnedSettings {
         key: "audio_mixer",

@@ -45,14 +45,14 @@ fn failed_open_preserves_live_sessions_and_dropping_an_owner_closes_only_its_cap
 use crate::input::session::SessionState;
 
 struct StubMonitorHost {
-    config: acacia_audio_mixer::config::AudioConfig,
+    config: acacia_audio_mixer::config::AudioMixerSettings,
     output_format: Option<crate::AudioOutputFormat>,
     memory: acacia_audio_core::AudioMemory,
     consumers: Vec<acacia_audio_voice::voice::stream::StreamingVoiceConsumer>,
 }
 
 impl crate::input::MonitorHost for StubMonitorHost {
-    fn runtime_config(&self) -> &acacia_audio_mixer::config::AudioConfig {
+    fn runtime_config(&self) -> &acacia_audio_mixer::config::AudioMixerSettings {
         &self.config
     }
 
@@ -109,7 +109,7 @@ fn drift_monitor_raises_latency_floor_to_cover_output_block_across_sample_rates(
     let (_writer, reader) = ring(256, 1, &clock);
     let mut session = AudioInputSession::with_capture(reader, format(96_000, 1, 96_000, 1)).unwrap();
     let mut host = StubMonitorHost {
-        config: acacia_audio_mixer::config::AudioConfig {
+        config: acacia_audio_mixer::config::AudioMixerSettings {
             sample_rate: 48_000,
             buffer_size: 4096,
             ..Default::default()

@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use acacia_audio::{AudioConfig, AudioEvent, EventCommand, Fade, FadeShape, Instrument, TimelineAction};
+use acacia_audio::{AudioEvent, AudioMixerSettings, EventCommand, Fade, FadeShape, Instrument, TimelineAction};
 
 use super::super::instrument_edit::{
     KIND_COMMAND, KIND_MULTI, KIND_NESTED, KIND_PROGRAMMER, KIND_SINGLE, KIND_SNAPSHOT, SENDS, apply_click, apply_text,
@@ -255,7 +255,7 @@ fn pump_until(audition: &mut Audition, done: impl Fn(&AuditionState) -> bool) ->
 }
 
 fn audition(clip: Option<&Path>) -> Audition {
-    Audition::start(programmer(), AudioConfig::default(), clip, PreviewOutput::Manual).unwrap()
+    Audition::start(programmer(), AudioMixerSettings::default(), clip, PreviewOutput::Manual).unwrap()
 }
 
 fn sound_file(folder: &tempfile::TempDir, frames: u32) -> std::path::PathBuf {
@@ -325,7 +325,7 @@ fn an_answered_audition_ends_with_its_clip() {
 fn a_clip_that_is_no_sound_fails_before_anything_plays() {
     let reason = Audition::start(
         programmer(),
-        AudioConfig::default(),
+        AudioMixerSettings::default(),
         Some(Path::new("line.txt")),
         PreviewOutput::Manual,
     )
@@ -337,7 +337,7 @@ fn a_clip_that_is_no_sound_fails_before_anything_plays() {
 fn plan(clip: Option<std::path::PathBuf>) -> AuditionPlan {
     AuditionPlan {
         definition: programmer(),
-        config: AudioConfig::default(),
+        config: AudioMixerSettings::default(),
         clip,
         output: PreviewOutput::Manual,
     }

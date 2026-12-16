@@ -16,7 +16,7 @@ fn wait(mut predicate: impl FnMut() -> bool) {
     });
 }
 
-fn recover_output(owner: &OutputLifetime, config: &AudioConfig) -> Result<RecoveredOutput, OutputError> {
+fn recover_output(owner: &OutputLifetime, config: &AudioMixerSettings) -> Result<RecoveredOutput, OutputError> {
     owner
         .begin_recovery(config)?
         .recv_timeout(Duration::from_secs(3))
@@ -42,7 +42,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
         .default_output_config()
         .unwrap()
         .sample_rate();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_backend: Some(AudioBackend::Phase),
         sample_rate,
         buffer_size: 256,
@@ -130,7 +130,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
     // real owner and CoreAudio stream, without a production fault-injection API.
     owner.consumer.fail_active_device();
     let paused = stopped_clock(&owner, &resources.clock);
-    let mut unavailable = AudioConfig {
+    let mut unavailable = AudioMixerSettings {
         output_backend: Some(AudioBackend::Wasapi),
         ..config.clone()
     };

@@ -5,7 +5,7 @@ use acacia_audio_bank::{AudioBanks, AudioBanksInternal};
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::processor::shared::AudioProcessors;
 use acacia_audio_mixer::state::AudioCommandSender;
 use acacia_audio_mixer::state::command_sink::CommandSink;
@@ -36,7 +36,7 @@ pub struct MixerFixture {
 }
 
 impl MixerFixture {
-    pub fn new(sender: crossbeam_channel::Sender<AudioCommand>, config: &AudioConfig) -> Self {
+    pub fn new(sender: crossbeam_channel::Sender<AudioCommand>, config: &AudioMixerSettings) -> Self {
         let memory = AudioMemory::default();
         let clock = Arc::new(DspClock::new(config.sample_rate));
         Self {

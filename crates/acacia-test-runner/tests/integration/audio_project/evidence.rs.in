@@ -1,4 +1,4 @@
-use acacia_audio::{AudioConfig, AudioMixer, AudioOutputMode, AudioState, BusId, Fade, VoiceId};
+use acacia_audio::{AudioMixerSettings, AudioMixer, AudioOutputMode, AudioState, BusId, Fade, VoiceId};
 use acacia_script_rs::ScriptCtx;
 use acacia_test::native::{Expect, TestContext};
 use acacia_test::TestFailure;
@@ -10,8 +10,8 @@ pub fn failure(error: impl std::fmt::Display) -> TestFailure {
 
 pub fn describe(cx: &ScriptCtx<'_>, test: &mut TestContext) -> Result<(), TestFailure> {
     let config = cx
-        .resource::<AudioConfig>()
-        .ok_or_else(|| failure("missing AudioConfig"))?;
+        .resource::<AudioMixerSettings>()
+        .ok_or_else(|| failure("missing AudioMixerSettings"))?;
     let audio = cx
         .resource::<AudioState>()
         .ok_or_else(|| failure("missing AudioState"))?;

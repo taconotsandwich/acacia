@@ -5,7 +5,7 @@ use acacia_audio_clock::DspClock;
 use acacia_audio_spatial::ListenerSet;
 use acacia_audio_spatial::PreparedSpatialParams;
 
-use crate::config::AudioConfig;
+use crate::config::AudioMixerSettings;
 
 use crate::mixer::bus::Bus;
 
@@ -198,13 +198,13 @@ impl MixerEngine {
     /// Build standalone mixer state. Reclaimed payloads remain queued until
     /// `drain_reclaims` is called or the mixer is dropped off the audio thread.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn new_from_config(config: &AudioConfig) -> Self {
+    pub fn new_from_config(config: &AudioMixerSettings) -> Self {
         let diagnostics = AudioDiagnostics::default();
         Self::new_with_diagnostics(config, diagnostics, &acacia_audio_core::AudioMemory::default())
             .expect("standalone mixer storage")
     }
     pub fn new_with_diagnostics(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         diagnostics: AudioDiagnostics,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
@@ -213,7 +213,7 @@ impl MixerEngine {
     }
 
     fn build(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         diagnostics: AudioDiagnostics,
         reclaim_tx: ReclaimSender,
         local_reclaim_rx: Option<ReclaimReceiver>,
@@ -369,7 +369,7 @@ pub trait MixerEngineInternal: Sized {
     fn defer_publications(&mut self, queue: acacia_audio_voice::voice::monitor::delivery::DeliveryQueue);
 
     fn new_realtime(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         diagnostics: AudioDiagnostics,
         reclaim_tx: ReclaimSender,
         memory: &acacia_audio_core::AudioMemory,

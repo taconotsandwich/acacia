@@ -5,7 +5,7 @@ use acacia_audio_capture::RecordedGroupCheckpoint;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::RecordedGroupGate;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_voice::voice::group::GroupStart;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
@@ -91,7 +91,7 @@ fn command_capture_checkpoint_starts_waiting_groups_by_render_frame_when_clock_i
 fn command_capture_checkpoint_preserves_group_cancellation_rejection_and_capacity() {
     for rejected in [false, true] {
         for before_capture in [false, true] {
-            let mut run = Run::configured(AudioConfig {
+            let mut run = Run::configured(AudioMixerSettings {
                 buffer_size: 64,
                 physical_voices: 1,
                 virtual_voices: 2,

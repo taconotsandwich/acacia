@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -27,7 +27,7 @@ struct Session {
 
 impl Session {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 1024,
             ..Default::default()
         };

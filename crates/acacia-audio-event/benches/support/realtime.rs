@@ -3,7 +3,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::config::{AudioConfig, BusConfig, MasterConfig};
+use acacia_audio_mixer::config::{AudioMixerSettings, BusConfig, MasterConfig};
 use acacia_audio_mixer::mixer::{
     reclaim::reclaim_channel,
     state::{MixerEngine, MixerEngineInternal},
@@ -22,8 +22,8 @@ const PLAYS: usize = 200;
 const CALLBACKS: usize = 128;
 pub const CALLBACK_DEADLINE_NS: f64 = FRAMES as f64 * 1_000_000_000.0 / RATE as f64;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         physical_voices: PHYSICAL as u32,
         virtual_voices: PLAYS as u32,
         buffer_size: FRAMES as u32,
@@ -75,7 +75,7 @@ fn config() -> AudioConfig {
             ],
             ..BusConfig::default()
         }],
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     }
 }
 

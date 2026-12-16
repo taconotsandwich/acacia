@@ -13,7 +13,7 @@ use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
@@ -103,7 +103,7 @@ fn graph(definition: &SourceGraphDefinition, clip: AudioClip) -> SourceGraph {
 }
 
 fn run() -> Run {
-    Run::configured(AudioConfig {
+    Run::configured(AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

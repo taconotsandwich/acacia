@@ -1,5 +1,5 @@
 use super::{
-    AudioConfig, BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, VcaConfig,
+    AudioMixerSettings, BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, VcaConfig,
     deserialize_device_id, deserialize_finite_float,
 };
 use serde::Deserialize;
@@ -48,7 +48,7 @@ fn no_bindings(table: &crate::AudioBusBindings) -> bool {
 
 impl Default for AudioConfigTable {
     fn default() -> Self {
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         Self {
             sample_rate: config.sample_rate,
             mix_layout: config.mix_layout.clone(),
@@ -79,7 +79,7 @@ impl Default for AudioConfigTable {
     }
 }
 
-impl From<AudioConfigTable> for AudioConfig {
+impl From<AudioConfigTable> for AudioMixerSettings {
     fn from(table: AudioConfigTable) -> Self {
         Self {
             sample_rate: table.sample_rate,
@@ -112,8 +112,8 @@ impl From<AudioConfigTable> for AudioConfig {
     }
 }
 
-impl From<&AudioConfig> for AudioConfigTable {
-    fn from(config: &AudioConfig) -> Self {
+impl From<&AudioMixerSettings> for AudioConfigTable {
+    fn from(config: &AudioMixerSettings) -> Self {
         Self {
             sample_rate: config.sample_rate,
             mix_layout: config.mix_layout.clone(),

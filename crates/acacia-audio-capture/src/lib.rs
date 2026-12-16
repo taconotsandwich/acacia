@@ -157,7 +157,7 @@ impl<H: acacia_audio_clock::ports::ControlHost> CaptureDocument for MixerCapture
     type AnalyzerObservation = RecordedAnalyzerObservation;
     type Checkpoint = MixerCheckpoint<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
     type Command = RecordedAudioCommand<acacia_audio_source_graph::definition::SourceGraphDefinition<H>>;
-    type Config = acacia_audio_mixer::AudioConfig;
+    type Config = acacia_audio_mixer::AudioMixerSettings;
     type GraphInput = RecordedGraphInput;
     type StreamObservation = RecordedStreamObservation;
 }
@@ -286,7 +286,7 @@ impl CaptureSlot {
     pub fn start(
         self: &Arc<Self>,
         options: AudioCommandCaptureOptions,
-        config: &acacia_audio_mixer::AudioConfig,
+        config: &acacia_audio_mixer::AudioMixerSettings,
         memory: &acacia_audio_core::AudioMemory,
         start_sample: u64,
         generation: u64,

@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioPlayOptions,
+    AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
     AudioState, TimeStretchOptions, VoiceId, VoiceState,
 };
 
@@ -230,7 +230,7 @@ pub(super) struct Engine {
 impl Engine {
     /// An engine with the clip loaded, playing nothing yet.
     fn load(file: &Path, output: PreviewOutput) -> Result<(App, Arc<AudioClip>), String> {
-        let app = output.engine(AudioConfig::default());
+        let app = output.engine(AudioMixerSettings::default());
         let clip = {
             let state = app.world.resource::<AudioState>();
             load_single_clip(&state, BANK, CLIP, file, AudioClipLoadType::Streaming, SCAN_FRAMES)
@@ -305,7 +305,7 @@ impl Engine {
         if self.manual {
             let state = self.app.world.resource::<AudioState>();
             let rate = f64::from(state.clock_handle().sample_rate());
-            let buffer_size = self.app.world.resource::<AudioConfig>().buffer_size as usize;
+            let buffer_size = self.app.world.resource::<AudioMixerSettings>().buffer_size as usize;
             // Manual output discards PCM. Keep catch-up work to one buffer so
             // a slow renderer still returns to the preview's control queue.
             let frames = ((self.rendered_at.elapsed().as_secs_f64() * rate) as usize).min(buffer_size);

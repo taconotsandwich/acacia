@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, MidiDevices};
+use acacia_audio::{AudioClock, AudioMixerSettings, AudioPlugin, MidiDevices};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use midir::os::unix::{VirtualInput, VirtualOutput};
@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

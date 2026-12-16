@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions,
-    AudioInputSession, AudioPlugin, AudioState, AudioPlayOptions, VoiceId,
+    AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioMixerSettings,
+    AudioPlayOptions, AudioPlugin, AudioState, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -54,11 +54,7 @@ pub unsafe extern "C" fn audio_probe_voice_processing(
     };
     let probe = unsafe { &mut *probe };
     let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
-    let memory = probe
-        .app
-        .world
-        .resource::<acacia_audio::AudioState>()
-        .memory();
+    let memory = probe.app.world.resource::<acacia_audio::AudioState>().memory();
     match probe.app.world.resource_mut::<AudioInput>().open(
         &AudioInputOptions {
             processing: AudioInputProcessingOptions {
@@ -95,11 +91,7 @@ pub unsafe extern "C" fn audio_probe_processing(probe: *mut Probe, mode: i32) ->
             | probe.input.processing_status().unwrap().echo_cancellation as i32;
     }
     let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
-    let memory = probe
-        .app
-        .world
-        .resource::<acacia_audio::AudioState>()
-        .memory();
+    let memory = probe.app.world.resource::<acacia_audio::AudioState>().memory();
     let mode = match mode {
         1 => Mode::Preferred,
         2 => Mode::Required,
@@ -141,7 +133,7 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
     };
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         output_backend: Some(backend),
         ..Default::default()
     });
@@ -169,11 +161,11 @@ pub extern "C" fn audio_probe_create() -> *mut Probe {
         .unwrap();
     let clock = AudioClock(app.world.resource::<AudioClock>().0.clone());
     let memory = app.world.resource::<acacia_audio::AudioState>().memory();
-    let input = match app.world.resource_mut::<AudioInput>().open(
-        &AudioInputOptions::default(),
-        &clock,
-        &memory,
-    ) {
+    let input = match app
+        .world
+        .resource_mut::<AudioInput>()
+        .open(&AudioInputOptions::default(), &clock, &memory)
+    {
         Ok(input) => input,
         Err(error) => {
             eprintln!("FAIL iOS capture: {error}");
@@ -200,11 +192,7 @@ pub unsafe extern "C" fn audio_probe_secondary(probe: *mut Probe, rate: i32) -> 
     }
     if rate > 0 {
         let clock = AudioClock(probe.app.world.resource::<AudioClock>().0.clone());
-        let memory = probe
-            .app
-            .world
-            .resource::<acacia_audio::AudioState>()
-            .memory();
+        let memory = probe.app.world.resource::<acacia_audio::AudioState>().memory();
         match probe.app.world.resource_mut::<AudioInput>().open(
             &AudioInputOptions {
                 sample_rate: Some(rate as u32),
@@ -267,11 +255,7 @@ pub unsafe extern "C" fn audio_probe_switch(probe: *mut Probe) -> i32 {
 /// Every function below receives the live, exclusively held handle returned by create.
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_state(probe: *mut Probe) -> u32 {
-    unsafe { &*probe }
-        .app
-        .world
-        .resource::<AudioState>()
-        .session_state() as u32
+    unsafe { &*probe }.app.world.resource::<AudioState>().session_state() as u32
 }
 
 #[no_mangle]
@@ -286,10 +270,7 @@ pub unsafe extern "C" fn audio_probe_samples(probe: *mut Probe) -> u64 {
 
 #[no_mangle]
 pub unsafe extern "C" fn audio_probe_paused(probe: *mut Probe, value: i32) -> i32 {
-    let state = unsafe { &mut *probe }
-        .app
-        .world
-        .resource_mut::<AudioState>();
+    let state = unsafe { &mut *probe }.app.world.resource_mut::<AudioState>();
     if value >= 0 {
         state.set_paused(value != 0).unwrap();
     }

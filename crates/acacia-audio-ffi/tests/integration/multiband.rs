@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioConfig, AudioEffectKind, AudioMixer, AudioState};
+use acacia_audio::{AudioCommand, AudioEffectKind, AudioMixer, AudioMixerSettings, AudioState};
 use acacia_audio_effects::effects::MultibandDynamics;
 use acacia_audio_ffi::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_ffi::*;
@@ -10,7 +10,7 @@ use super::support::kept;
 
 #[test]
 fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 48_000,
         ..Default::default()
     };

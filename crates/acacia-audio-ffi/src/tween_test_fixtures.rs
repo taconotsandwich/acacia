@@ -1,5 +1,5 @@
 //! Headless fixtures for the managed bridge integration suite.
-use acacia_audio::{AudioClip, AudioCommand, AudioConfig, AudioPlayOptions, AudioState};
+use acacia_audio::{AudioClip, AudioCommand, AudioMixerSettings, AudioPlayOptions, AudioState};
 use acacia_scripting_core::ffi::access::write_world;
 
 struct AudioTransport {
@@ -14,7 +14,7 @@ pub extern "C" fn acacia_test_tween_audio_voice() -> u64 {
     acacia_ffi_abi::guard(|| {
         write_world(|world| {
             let (sender, receiver) = crossbeam_channel::bounded(4096);
-            let mut state = AudioState::new(sender, &AudioConfig::default());
+            let mut state = AudioState::new(sender, &AudioMixerSettings::default());
             let clip = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
             let voice = state.play(&clip, &AudioPlayOptions::default()).expect("fixture voice");
             world.insert_resource(state);

@@ -13,8 +13,8 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
-    event::snapshot::SnapshotData,
+    command::AudioCommand, config::AudioMixerSettings, event::automation::Automation,
+    event::automation::AutomationTarget, event::snapshot::SnapshotData,
 };
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
@@ -93,9 +93,9 @@ struct Harness {
 
 impl Harness {
     fn new(queue_capacity: usize) -> Self {
-        Self::with_config(AudioConfig::default(), queue_capacity)
+        Self::with_config(AudioMixerSettings::default(), queue_capacity)
     }
-    fn with_config(config: AudioConfig, queue_capacity: usize) -> Self {
+    fn with_config(config: AudioMixerSettings, queue_capacity: usize) -> Self {
         let (sender, receiver) = crossbeam_channel::bounded(queue_capacity);
         let audio = AudioState::new(sender, &config);
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

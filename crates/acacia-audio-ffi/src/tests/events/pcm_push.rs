@@ -1,11 +1,11 @@
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn setup(capacity: usize, channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
         sample_rate: 48_000,
         buffer_size: 32,

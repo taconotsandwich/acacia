@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use acacia_audio::{
-    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat, AudioStreamBuffering,
+    AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioMixerSettings, AudioOutputFormat, AudioStreamBuffering,
 };
 
 use crate::mixer::OutputHostError;
@@ -19,7 +19,7 @@ const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"M
 #[derive(Default)]
 struct Scripted {
     opens: Mutex<VecDeque<Result<AudioOutputFormat, String>>>,
-    asked: Mutex<Vec<AudioConfig>>,
+    asked: Mutex<Vec<AudioMixerSettings>>,
 }
 
 impl Scripted {
@@ -40,7 +40,7 @@ impl OutputHost for Scripted {
         Ok(devices())
     }
 
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError> {
+    fn open(&self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputHostError> {
         self.asked.lock().unwrap().push(config.clone());
         self.opens
             .lock()
@@ -83,7 +83,7 @@ fn format(id: &str, name: &str) -> AudioOutputFormat {
     }
 }
 
-fn config() -> AudioConfig {
+fn config() -> AudioMixerSettings {
     load_mixer(MIXER).unwrap()
 }
 

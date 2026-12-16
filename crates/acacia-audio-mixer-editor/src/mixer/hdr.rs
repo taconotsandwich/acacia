@@ -5,8 +5,8 @@
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState,
-    Fade, HdrConfig, HdrReleaseMode, SpeakerLayout,
+    AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin,
+    AudioState, Fade, HdrConfig, HdrReleaseMode, SpeakerLayout,
 };
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -32,7 +32,7 @@ const VIEW_BUS: &str = "Window";
 const OFFSETS_DB: [f32; 5] = [-12.0, -6.0, 0.0, 6.0, 12.0];
 
 /// The window the mixer declares on `bus`, which may be Master.
-pub fn window_of(config: &AudioConfig, bus: &str) -> Result<Option<HdrConfig>, MixerPlanError> {
+pub fn window_of(config: &AudioMixerSettings, bus: &str) -> Result<Option<HdrConfig>, MixerPlanError> {
     if bus == MASTER_BUS {
         return Ok(config.master.hdr);
     }
@@ -149,7 +149,7 @@ impl ViewMix {
     fn new() -> Result<Self, MixerPlanError> {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
-        app.add_resource(AudioConfig {
+        app.add_resource(AudioMixerSettings {
             mix_layout: Some(SpeakerLayout::mono()),
             sample_rate: RATE,
             buffer_size: BLOCK as u32,

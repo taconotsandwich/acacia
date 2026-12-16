@@ -7,7 +7,7 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
 fn authored(layered: bool) -> AudioEvent {
@@ -131,7 +131,7 @@ fn transition_instrument_tail_follows_controls_and_never_inherits_event_loops() 
 fn cancellation_and_supersession_release_every_prepared_instrument_slot() {
     for supersede in [false, true] {
         let mut h = Harness::with_config(
-            AudioConfig {
+            AudioMixerSettings {
                 virtual_voices: 3,
                 ..Default::default()
             },

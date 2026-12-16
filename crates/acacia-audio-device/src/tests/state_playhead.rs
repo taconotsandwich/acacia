@@ -3,10 +3,10 @@ use std::sync::Arc;
 use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 
 fn playing_voice() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, VoiceId) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let data: Arc<[f32]> = vec![0.0f32; 48_000].into();
@@ -153,7 +153,7 @@ mod streamed {
 
     /// The play command comes back as well: dropping it releases its stream
     /// handle, which hands the stream slot back to the worker.
-    fn streaming_voice(config: AudioConfig) -> (AudioState, Receiver<AudioCommand>, VoiceId, AudioCommand) {
+    fn streaming_voice(config: AudioMixerSettings) -> (AudioState, Receiver<AudioCommand>, VoiceId, AudioCommand) {
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
         let voice = audio.play(&streamed_clip(), &AudioPlayOptions::default()).unwrap();
@@ -201,7 +201,7 @@ mod streamed {
 
     #[test]
     fn seek_on_a_streamed_voice_reopens_the_decoder_and_reports_the_clip_offset() {
-        let (mut audio, receiver, voice, _play) = streaming_voice(AudioConfig::default());
+        let (mut audio, receiver, voice, _play) = streaming_voice(AudioMixerSettings::default());
 
         audio.seek(voice, 0.25).unwrap();
 
@@ -222,7 +222,7 @@ mod streamed {
 
     #[test]
     fn loop_changes_on_a_streamed_voice_reopen_only_when_the_decoder_must_move() {
-        let (mut audio, receiver, voice, _play) = streaming_voice(AudioConfig::default());
+        let (mut audio, receiver, voice, _play) = streaming_voice(AudioMixerSettings::default());
 
         // A region needs a decoder that loops it and prefetches the outro.
         audio.set_loop_region(voice, Some(100..200)).unwrap();
@@ -263,7 +263,7 @@ mod streamed {
 
     #[test]
     fn seeking_past_a_looped_region_wraps_by_the_region_length() {
-        let (mut audio, receiver, voice, _play) = streaming_voice(AudioConfig::default());
+        let (mut audio, receiver, voice, _play) = streaming_voice(AudioMixerSettings::default());
         audio.set_loop_region(voice, Some(1_000..3_000)).unwrap();
         replacement(&receiver.recv().unwrap());
 
@@ -278,9 +278,9 @@ mod streamed {
 
     #[test]
     fn a_second_seek_before_the_swap_runs_out_of_stream_slots() {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             max_stream_voices: 1,
-            ..AudioConfig::default()
+            ..AudioMixerSettings::default()
         };
         let (mut audio, receiver, voice, _play) = streaming_voice(config);
 

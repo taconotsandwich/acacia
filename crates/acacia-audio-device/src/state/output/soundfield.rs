@@ -6,7 +6,7 @@ use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPl
 use glam::Quat;
 impl AudioState {
     /// Play an ACN/SN3D soundfield clip of `order`, decoded to the mix layout at
-    /// `order` or at `AudioConfig::ambisonic_order`, whichever is lower. The voice
+    /// `order` or at `AudioMixerSettings::ambisonic_order`, whichever is lower. The voice
     /// owns its mix matrix, so `options` must leave `mix_matrix`,
     /// `ambisonic`, and `spatializer` unset. The field stays fixed to the
     /// listener until [`Self::rotate_soundfield`] turns it.
@@ -79,7 +79,7 @@ impl AudioState {
 pub(crate) mod tests;
 
 impl AudioState {
-    /// The order `AudioConfig::ambisonic_order` holds soundfields to. A process
+    /// The order `AudioMixerSettings::ambisonic_order` holds soundfields to. A process
     /// runtime keeps the config it first opened with, and the cap only shapes the
     /// decoders built from now on, so it can follow the settings that replace it.
     pub(crate) fn set_soundfield_order_cap(&mut self, cap: AmbisonicOrder) {

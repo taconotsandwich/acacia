@@ -4,8 +4,8 @@
 
 use acacia_app::AuthoringSettingsProvider;
 use acacia_audio::{
-    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioOutputFormat, AudioOutputMode,
-    AudioPlugin, AudioState, switch_audio_output_mode,
+    AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioDevices, AudioMixerSettings, AudioOutputFormat,
+    AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -20,7 +20,7 @@ pub trait OutputHost: Send + Sync + 'static {
     fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError>;
 
     /// Open the output `config` asks for, say what opened, and close it again.
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError>;
+    fn open(&self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputHostError>;
 }
 
 /// The host a project runs on.
@@ -35,7 +35,7 @@ impl OutputHost for SystemOutputHost {
             .collect())
     }
 
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError> {
+    fn open(&self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputHostError> {
         let mut app = acacia_app::App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(config.clone());
@@ -65,7 +65,7 @@ pub struct OutputChoice {
 }
 
 impl OutputChoice {
-    pub fn of(config: &AudioConfig) -> Self {
+    pub fn of(config: &AudioMixerSettings) -> Self {
         Self {
             device: config.output_device.clone(),
             backend: config.output_backend,
@@ -76,7 +76,7 @@ impl OutputChoice {
     }
 
     /// `config` with this choice in it, or why the settings would refuse it.
-    pub fn applied_to(&self, config: &AudioConfig) -> Result<AudioConfig, OutputHostError> {
+    pub fn applied_to(&self, config: &AudioMixerSettings) -> Result<AudioMixerSettings, OutputHostError> {
         if let (Some(device), Some(backend)) = (&self.device, self.backend)
             && AudioBackend::from_device_id(device) != Some(backend)
         {
@@ -85,7 +85,7 @@ impl OutputChoice {
                 backend: backend.id(),
             });
         }
-        let applied = AudioConfig {
+        let applied = AudioMixerSettings {
             output_device: self.device.clone(),
             output_backend: self.backend,
             output_fallback_backend: self.fallback,
@@ -111,7 +111,7 @@ pub struct OutputEntry {
 
 impl OutputEntry {
     /// The choice this entry makes over `config`, or what is wrong with it.
-    pub fn choice(&self, config: &AudioConfig) -> Result<OutputChoice, OutputHostError> {
+    pub fn choice(&self, config: &AudioMixerSettings) -> Result<OutputChoice, OutputHostError> {
         let mut choice = OutputChoice::of(config);
         if let Some(device) = &self.device {
             let device = device.trim();
@@ -187,7 +187,7 @@ impl Trial {
 }
 
 /// Open what `choice` asks for over `config`. The settings stay as they are.
-pub fn try_output(host: &dyn OutputHost, config: &AudioConfig, choice: &OutputChoice) -> Trial {
+pub fn try_output(host: &dyn OutputHost, config: &AudioMixerSettings, choice: &OutputChoice) -> Trial {
     let applied = match choice.applied_to(config) {
         Ok(applied) => applied,
         Err(reason) => return Trial::Failed(reason.to_string()),

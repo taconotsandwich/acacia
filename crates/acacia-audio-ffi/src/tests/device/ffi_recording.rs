@@ -2,7 +2,7 @@ use super::*;
 use crate::conversions::FromFfi;
 use acacia_audio_core::{AudioClip, AudioClipData};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_scripting_core::assets::{loaded_asset, release_asset_handle};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -17,7 +17,7 @@ const UNWRITTEN: FfiAudioRecordingStatus = FfiAudioRecordingStatus {
     limit_reached: 7,
 };
 
-fn setup(config: AudioConfig) -> (acacia_ecs::World, crossbeam_channel::Receiver<AudioCommand>) {
+fn setup(config: AudioMixerSettings) -> (acacia_ecs::World, crossbeam_channel::Receiver<AudioCommand>) {
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut world = acacia_ecs::World::new();
@@ -33,7 +33,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
         acacia_audio_core::Speaker::SideLeft,
     ])
     .unwrap();
-    let (mut world, receiver) = setup(AudioConfig {
+    let (mut world, receiver) = setup(AudioMixerSettings {
         mix_layout: Some(layout.clone()),
         ..Default::default()
     });
@@ -101,7 +101,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
 
 #[test]
 fn recording_invalid_arguments_do_not_install_taps_or_consume_handles() {
-    let (mut world, receiver) = setup(AudioConfig::default());
+    let (mut world, receiver) = setup(AudioMixerSettings::default());
     enter_world(&mut world, |_| {
         let mut id = 42;
         assert_eq!(
@@ -146,7 +146,7 @@ fn recording_invalid_arguments_do_not_install_taps_or_consume_handles() {
 
 #[test]
 fn recording_requires_its_registry_before_installing_a_tap() {
-    let (mut world, receiver) = setup(AudioConfig::default());
+    let (mut world, receiver) = setup(AudioMixerSettings::default());
     world.remove_resource::<ManagedSubscriptions>();
     let mut id = 42;
     enter_world(&mut world, |_| {

@@ -2,7 +2,7 @@
 //! taps, its sidechain, and its VCA. Each is checked whole against the rules
 //! of the mixer before the first edit reaches the file.
 
-use acacia_audio::{AudioConfig, SendTap};
+use acacia_audio::{AudioMixerSettings, SendTap};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer::{
     config::BusConfig, config::RetiredBusConfig, config::SendConfig, config::SidechainConfig, config::VcaConfig,
@@ -108,7 +108,7 @@ pub fn plan_remove_send(text: &str, index: usize) -> Result<Vec<FieldEdit>, Mixe
     }])
 }
 
-fn send_at(config: &AudioConfig, index: usize) -> Result<&SendConfig, MixerPlanError> {
+fn send_at(config: &AudioMixerSettings, index: usize) -> Result<&SendConfig, MixerPlanError> {
     config.sends.get(index).ok_or(MixerPlanError::MissingSend { index })
 }
 
@@ -261,7 +261,7 @@ pub struct Routing {
 }
 
 fn default_buses() -> Vec<BusConfig> {
-    AudioConfig::default().buses
+    AudioMixerSettings::default().buses
 }
 
 impl Routing {

@@ -7,7 +7,7 @@ use std::{
 };
 
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, VoiceState};
+use acacia_audio::{AudioClock, AudioCommand, AudioMixerSettings, AudioState, VoiceState};
 use acacia_core::Asset;
 use acacia_core::PackCompression;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, LocalProvider};
@@ -290,7 +290,7 @@ impl PlayerHarness {
             server.add_provider(LocalProvider::new(data_dir));
         }
 
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         let mixer = MixerEngine::new_from_config(&config);
         let clock = AudioClock(mixer.clock_handle());
         let (command_tx, commands) = crossbeam_channel::bounded(config.command_queue_capacity);

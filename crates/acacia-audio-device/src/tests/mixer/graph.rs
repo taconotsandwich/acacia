@@ -8,7 +8,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_mixer::{
-    config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig, config::SidechainConfig,
+    config::AudioMixerSettings, config::BusConfig, config::MasterConfig, config::SendConfig, config::SidechainConfig,
     config::VcaConfig,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
@@ -24,8 +24,8 @@ mod ducking;
 #[path = "profile.rs"]
 mod profile;
 
-fn config(buses: Vec<BusConfig>) -> AudioConfig {
-    AudioConfig {
+fn config(buses: Vec<BusConfig>) -> AudioMixerSettings {
+    AudioMixerSettings {
         sample_rate: 1000,
         buffer_size: 4,
         buses,
@@ -38,7 +38,7 @@ fn bus(name: &str) -> BusConfig {
         ..Default::default()
     }
 }
-fn graph(config: &AudioConfig) -> Box<BusGraph> {
+fn graph(config: &AudioMixerSettings) -> Box<BusGraph> {
     BusGraph::from_config(
         config,
         &RenderLimits::new(4, 1),

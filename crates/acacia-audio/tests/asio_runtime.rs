@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioPlayOptions, AudioPlugin,
-    AudioRenderState, AudioState, switch_audio_output_device,
+    AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioMixerSettings, AudioPlayOptions,
+    AudioPlugin, AudioRenderState, AudioState, switch_audio_output_device,
 };
 
 #[path = "support/asio_fixture.rs"]
@@ -21,7 +21,7 @@ static DRIVER_TEST: Mutex<()> = Mutex::new(());
 fn app(device: String) -> App {
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         output_backend: Some(AudioBackend::Asio),
         output_device: Some(device),
         buffer_size: 256,

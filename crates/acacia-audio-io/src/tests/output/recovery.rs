@@ -16,7 +16,7 @@ fn format() -> AudioOutputFormat {
 #[test]
 fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
     for selected in [None, Some(acacia_audio_mixer::backend::AudioBackend::Wasapi)] {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             output_backend: selected,
             output_device: Some("wasapi:missing".into()),
             ..Default::default()
@@ -46,7 +46,7 @@ fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
 
 #[test]
 fn recovery_tries_the_selected_device_then_the_default_and_keeps_configuration() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_device: Some("test:missing".into()),
         buffer_size: 128,
         ..Default::default()
@@ -78,7 +78,7 @@ fn recovery_tries_the_selected_device_then_the_default_and_keeps_configuration()
 
 #[test]
 fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_device: Some("test:missing".into()),
         ..Default::default()
     };
@@ -104,7 +104,7 @@ fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
     assert!(message.contains("gone") && message.contains("no default"), "{message}");
     let mut attempts = 0;
     assert!(
-        recover(&AudioConfig::default(), |_| {
+        recover(&AudioMixerSettings::default(), |_| {
             attempts += 1;
             Err(OutputError::Platform("unavailable".into()))
         })
@@ -116,7 +116,7 @@ fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
 #[test]
 #[ignore = "requires a real default audio output device; injects device failure"]
 fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voice() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_backend: Some(acacia_audio_mixer::backend::AudioBackend::from_host(cpal::default_host().id()).unwrap()),
         buffer_size: 256,
         physical_voices: 2,
@@ -153,7 +153,7 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
     let played = monitor.played_seconds();
     owner.consumer.fail_active_device();
     assert!(owner.has_error());
-    let missing = AudioConfig {
+    let missing = AudioMixerSettings {
         output_device: Some("acacia-test:disconnected".into()),
         ..config
     };

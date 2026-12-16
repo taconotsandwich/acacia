@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions, AudioInputSession,
+    AudioBackend, AudioClip, AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioMixerSettings,
     AudioPlayOptions, AudioPlugin, AudioState, ChannelMixMatrix, VoiceMonitor,
 };
 use serde_json::json;
@@ -14,7 +14,7 @@ pub(crate) fn duplex(
 ) -> (App, AudioInputSession, VoiceMonitor) {
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         output_backend: Some(backend),
         output_device: Some(output_device.into()),
         buffer_size: 256,

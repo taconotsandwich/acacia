@@ -2,7 +2,7 @@ use std::{hint::black_box, sync::Arc};
 
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
     voice::source::VoiceSource,
@@ -15,7 +15,7 @@ const FRAMES: usize = 512;
 const CALLBACKS: usize = 128;
 
 fn fixture(voices: u32) -> (MixerEngine, [f32; FRAMES]) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: voices,
         buffer_size: FRAMES as u32,
         ..Default::default()

@@ -4,7 +4,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioMixerSettings};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceSource};
@@ -34,7 +34,7 @@ fn bridge_with_callback(
     RuntimeSender<RuntimeAudioCommand>,
     AudioRuntimeControl,
 ) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: frames as u32,
         physical_voices: 2,
         ..Default::default()

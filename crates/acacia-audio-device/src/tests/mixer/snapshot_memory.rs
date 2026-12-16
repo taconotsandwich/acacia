@@ -62,7 +62,7 @@ fn snapshot_layers_admit_exact_storage_and_clones_keep_one_owner() {
 
 #[test]
 fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = crate::AudioState::new(sender, &config);
     let mut mixer = crate::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -128,7 +128,7 @@ fn shared_snapshot_serialization_preserves_layers_and_disabled_state_without_all
 
 #[test]
 fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = crate::AudioState::new(sender, &config);
     let mut mixer = crate::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -180,7 +180,7 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
 
 #[test]
 fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = crate::AudioState::new(sender, &config);
     let mut mixer = crate::AudioMixer::new(audio.mixer_parts(), &config).unwrap();

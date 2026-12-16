@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::{AudioOutputMode, config::AudioConfig};
+use acacia_audio_mixer::{AudioOutputMode, config::AudioMixerSettings};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 #[path = "worker_web.rs"]
@@ -8,7 +8,7 @@ mod web;
 #[test]
 fn worker_refusal_keeps_manual_output_usable_and_retry_releases_its_context() {
     let control = crate::runtime_control::AudioRuntimeControl::new(Default::default());
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         output_mode: AudioOutputMode::Manual,
         physical_voices: 2,
         virtual_voices: 4,

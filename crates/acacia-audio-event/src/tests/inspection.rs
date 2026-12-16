@@ -13,7 +13,7 @@ use acacia_audio_effects::{
 };
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
-    config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    config::AudioMixerSettings, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind, state::options::AudioPlayOptions,
 };
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
@@ -23,7 +23,7 @@ use crate::*;
 
 #[test]
 fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -119,7 +119,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
 
 #[test]
 fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_consuming() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(64);
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -197,7 +197,7 @@ fn export_fixture(name: &str, snapshot: &AudioInspection) {
 
 #[test]
 fn inspection_encoding_rejects_oversized_snapshots_and_nonfinite_meter_data() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -211,7 +211,7 @@ fn inspection_encoding_rejects_oversized_snapshots_and_nonfinite_meter_data() {
 
 #[test]
 fn inspection_json_holds_snapshots_up_to_sixteen_mebibytes() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(8);
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -227,7 +227,7 @@ fn inspection_json_holds_snapshots_up_to_sixteen_mebibytes() {
 
 #[test]
 fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

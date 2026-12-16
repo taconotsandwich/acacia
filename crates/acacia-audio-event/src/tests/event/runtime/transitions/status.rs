@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::TransitionPhase::*;
 use acacia_audio_mixer::event::transition_status::TransitionStatus;
@@ -126,7 +126,7 @@ fn a_rejected_replacement_never_reports_started_and_survives_event_cleanup() {
     let id = begin(&mut h, data);
     h.events.trigger_transition(id, "to-chorus", None).unwrap();
     h.tick();
-    let mut engine = MixerEngine::new_from_config(&AudioConfig {
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         ..Default::default()

@@ -2,13 +2,13 @@
 //! so what the panel lets through is what the engine takes.
 
 use acacia_app::App;
-use acacia_audio::{AudioConfig, AudioMixer, AudioPlugin, AudioState};
+use acacia_audio::{AudioMixer, AudioMixerSettings, AudioPlugin, AudioState};
 use acacia_audio_mixer::config::BusConfig;
 use acacia_loader::AssetLoaderPlugin;
 
 /// An engine with the file's buses. What a bus does to the sound stays out, as
 /// no row reads it and it can name what the stage has not loaded.
-pub(super) fn stage(config: &AudioConfig) -> App {
+pub(super) fn stage(config: &AudioMixerSettings) -> App {
     let buses = config.buses.iter().cloned().map(|bus| BusConfig {
         vca: None,
         effects: Vec::new(),
@@ -17,18 +17,18 @@ pub(super) fn stage(config: &AudioConfig) -> App {
     });
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         sample_rate: config.sample_rate,
         buffer_size: config.buffer_size,
         buses: buses.collect(),
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     });
     app.add_plugin(AudioPlugin::without_output());
     app
 }
 
 /// Open every row, and say which one the engine refused and why.
-pub(super) fn open_rows(app: &App, config: &AudioConfig) -> Result<(), String> {
+pub(super) fn open_rows(app: &App, config: &AudioMixerSettings) -> Result<(), String> {
     check_order(config)?;
     if config.audio_objects.len() > 1 {
         return Err(format!(
@@ -71,7 +71,7 @@ pub(super) fn open_rows(app: &App, config: &AudioConfig) -> Result<(), String> {
     Ok(())
 }
 
-fn check_order(config: &AudioConfig) -> Result<(), String> {
+fn check_order(config: &AudioMixerSettings) -> Result<(), String> {
     config
         .ambisonic_order
         .validate()
@@ -80,7 +80,7 @@ fn check_order(config: &AudioConfig) -> Result<(), String> {
 
 /// Whether the engine takes every row of the file. A file with none needs no
 /// engine.
-pub(super) fn check_rows(config: &AudioConfig) -> Result<(), String> {
+pub(super) fn check_rows(config: &AudioMixerSettings) -> Result<(), String> {
     if config.secondary_outputs.is_empty() && config.audio_objects.is_empty() && config.haptic_buses.is_empty() {
         return check_order(config);
     }

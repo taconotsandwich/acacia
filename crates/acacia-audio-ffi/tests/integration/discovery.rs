@@ -1,5 +1,5 @@
 use super::support::{kept, written};
-use acacia_audio::{AudioConfig, AudioMixer, AudioState, BusConfig, Fade};
+use acacia_audio::{AudioMixer, AudioMixerSettings, AudioState, BusConfig, Fade};
 use acacia_audio_ffi::ffi_types::{FfiAudioBusInfo, FfiAudioBusMeter};
 use acacia_audio_ffi::*;
 use acacia_audio_mixer::config::VcaConfig;
@@ -24,7 +24,7 @@ fn bus_info(bus: u32) -> FfiAudioBusInfo {
 
 #[test]
 fn discovers_sparse_bus_ids_hierarchy_unicode_names_and_vcas() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses: vec![
             BusConfig {
                 name: "音楽".into(),

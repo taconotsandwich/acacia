@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
-    AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioNotice, AudioPlugin, AudioState,
+    AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioEvent,
+    AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioPlugin, AudioState,
     AudioVoiceInspection, Quantization, SnapshotData,
 };
 use acacia_audio_session_editor::document::parse_valid;
@@ -97,14 +97,14 @@ pub(in crate::audio_authoring) struct Stage {
 
 impl Stage {
     pub(in crate::audio_authoring) fn new() -> Self {
-        Self::with(AudioConfig::default())
+        Self::with(AudioMixerSettings::default())
     }
 
     /// An engine with the mixer of `config`, as a game would build one.
-    pub(in crate::audio_authoring) fn with(config: AudioConfig) -> Self {
+    pub(in crate::audio_authoring) fn with(config: AudioMixerSettings) -> Self {
         let mut app = App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        app.add_resource(AudioConfig {
+        app.add_resource(AudioMixerSettings {
             sample_rate: RATE,
             ..config
         });

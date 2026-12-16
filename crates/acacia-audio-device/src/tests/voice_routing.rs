@@ -5,12 +5,12 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, state::options::AudioPlayOptions,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         sample_rate: 1_000,
         buses: vec![

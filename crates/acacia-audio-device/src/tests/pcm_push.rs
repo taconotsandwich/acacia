@@ -3,13 +3,13 @@ use crate::AudioState;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn setup(capacity: usize, channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
         sample_rate: 48_000,
         buffer_size: 32,
@@ -204,7 +204,7 @@ fn pcm_memory_rejection_does_not_queue_a_voice_and_reclamation_keeps_live_owners
 
 #[test]
 fn pcm_stream_goes_by_bus_id_not_by_how_many_buses_stand() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 32,
         buses: vec![acacia_audio_mixer::config::BusConfig {

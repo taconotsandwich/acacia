@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AutomationCurve, AutomationPoint, ClockAutomationTarget};
 #[cfg(test)]
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 
@@ -158,9 +158,9 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
 }
 
 fn constant_voice(start_at: Option<u64>) -> MixerEngine {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer

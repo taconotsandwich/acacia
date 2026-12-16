@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
-    AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat, AudioStreamBuffering,
+    AudioBackend, AudioDeviceInfo, AudioDeviceKind, AudioMixerSettings, AudioOutputFormat, AudioStreamBuffering,
 };
 use acacia_audio_mixer_editor::mixer::{OutputHost, OutputHostError, set_output_host};
 
@@ -40,7 +40,7 @@ impl OutputHost for Backend {
         }])
     }
 
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError> {
+    fn open(&self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputHostError> {
         if !*self.plugged_in.lock().unwrap() {
             return Err(OutputHostError::Scripted("the headset is unplugged".to_string()));
         }

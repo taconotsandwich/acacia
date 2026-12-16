@@ -6,7 +6,7 @@ use acacia_ecs::World;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioClock, AudioConfig, AudioPlugin, audio_has_error};
+use acacia_audio::{AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioClock, AudioMixerSettings, AudioPlugin, audio_has_error};
 
 const REQUESTED_OUTPUT_RATE: u32 = AUDIO_OUTPUT_PROBE_SAMPLE_RATE;
 const VIDEO_AUDIO_RATE: u32 = 48_000;
@@ -47,9 +47,9 @@ impl DevicePlayback {
             path.to_string_lossy()
         );
         let (mut app, entity) = audio_world(&markup);
-        app.world.resource_mut::<AudioConfig>().master.volume_db = -80.0;
+        app.world.resource_mut::<AudioMixerSettings>().master.volume_db = -80.0;
         if mismatch {
-            app.world.resource_mut::<AudioConfig>().sample_rate = REQUESTED_OUTPUT_RATE;
+            app.world.resource_mut::<AudioMixerSettings>().sample_rate = REQUESTED_OUTPUT_RATE;
         }
         app.add_plugin(AudioPlugin);
         wait_for_voice(&mut app);
@@ -302,8 +302,9 @@ fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
 
 fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     let mut playback = DevicePlayback::new("device-pause-resume", false);
-    let run_out_seconds = f64::from(PAUSE_RUN_OUT_BLOCKS * playback.app.world.resource::<AudioConfig>().buffer_size)
-        / f64::from(playback.app.world.resource::<AudioClock>().0.sample_rate());
+    let run_out_seconds =
+        f64::from(PAUSE_RUN_OUT_BLOCKS * playback.app.world.resource::<AudioMixerSettings>().buffer_size)
+            / f64::from(playback.app.world.resource::<AudioClock>().0.sample_rate());
     let maximum_held_drift = MAX_DRIFT_SECONDS + run_out_seconds;
     settings(&mut playback.app, playback.entity).pause();
     acacia_ui_mount::ui_extension_system(&mut playback.app.world);

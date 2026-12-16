@@ -6,7 +6,7 @@ use acacia_audio_clock::{AudioClock, Fade};
 use acacia_audio_core::{AudioClip, AudioRenderState, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -17,10 +17,10 @@ mod streams;
 fn offline_app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 256,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     });
     app.add_plugin(AudioPlugin::without_output());
     app

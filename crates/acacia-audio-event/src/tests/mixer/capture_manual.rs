@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioClip, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
-use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
+use acacia_audio_mixer::{config::AudioMixerSettings, config::BusConfig};
 use acacia_audio_pcm::AudioCaptureFormat;
 use acacia_loader::AssetLoaderPlugin;
 use std::path::{Path, PathBuf};
@@ -53,8 +53,8 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
     assert_eq!(read_back(&file.0).1, expected);
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         sample_rate: RATE,
         buffer_size: BLOCK as u32,
         buses: vec![BusConfig {

@@ -1,5 +1,7 @@
 use acacia_app::App;
-use acacia_audio::{AudioClip, AudioConfig, AudioPlayOptions, AudioPlugin, AudioRenderState, AudioState, Waveform};
+use acacia_audio::{
+    AudioClip, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioRenderState, AudioState, Waveform,
+};
 use acacia_audio_ffi::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -27,7 +29,7 @@ fn read(handle: u64) -> FfiAudioVoiceStatus {
 fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 3,
         ..Default::default()
@@ -79,7 +81,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
 fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let clip = AudioClip::generated(Waveform::Sine, 440.0, 0.002, 48_000);
     let voice = app

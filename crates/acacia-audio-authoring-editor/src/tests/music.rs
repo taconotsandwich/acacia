@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig, AudioEvent, AudioEventId,
-    AudioEvents, AudioInspection, AudioMixer, AudioNotice, AudioState, BeatClock, Quantization,
+    AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioEvent, AudioEventId, AudioEvents,
+    AudioInspection, AudioMixer, AudioMixerSettings, AudioNotice, AudioState, BeatClock, Quantization,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 
@@ -92,7 +92,7 @@ pub(super) struct Stage {
 
 impl Stage {
     pub(super) fn new() -> Self {
-        let app = PreviewOutput::Manual.engine(AudioConfig {
+        let app = PreviewOutput::Manual.engine(AudioMixerSettings {
             sample_rate: 48_000,
             ..Default::default()
         });

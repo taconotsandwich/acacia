@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
-use crate::{AudioCommand, AudioConfig, VoiceStart};
+use crate::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -174,8 +174,8 @@ fn small_and_large_refills_match_buffered_duration_and_pcm() {
             )
             .unwrap();
             let consumer = configured_stream(&mut set, &count, decode_frames, rate);
-            let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
-            let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
+            let mut stream = MixerEngine::new_from_config(&AudioMixerSettings::default());
+            let mut buffer = MixerEngine::new_from_config(&AudioMixerSettings::default());
             for engine in [&mut stream, &mut buffer] {
                 engine.prepare_render(RenderLimits::new(333, 1), 48_000).unwrap();
             }

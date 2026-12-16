@@ -7,7 +7,7 @@ use acacia_audio_clock::{AudioEffect, AutomationHandle, AutomationPoint, ClockAu
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::modulation::ModulatorSource};
 use std::sync::Arc;
 
@@ -43,7 +43,7 @@ fn db(value: f32) -> f32 {
 
 impl Harness {
     fn new(bus: bool, effect: AudioEffectConfig, samples: &[f32], looping: bool) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             sample_rate: 1000,
             buffer_size: 4,
             ..Default::default()

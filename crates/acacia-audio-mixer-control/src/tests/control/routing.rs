@@ -16,7 +16,7 @@ struct Controls {
 }
 
 fn controls() -> Controls {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses: ["Music", "Reverb"]
             .into_iter()
             .map(|name| BusConfig {

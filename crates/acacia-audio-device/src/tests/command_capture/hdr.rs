@@ -1,7 +1,7 @@
 use super::checkpoint::finish;
 use super::*;
 use crate::command_capture::AudioCommandReplay;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::hdr::HdrConfig;
 use acacia_audio_mixer::schema::hdr::HdrReleaseMode;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -65,7 +65,7 @@ const COMMON_FRAMES: usize = 6_400;
 
 /// Render the same mix cut into `block` frames and check its replay.
 fn captured_at(block: usize, window: Option<HdrConfig>) -> Vec<f32> {
-    let mut run = Run::configured(AudioConfig {
+    let mut run = Run::configured(AudioMixerSettings {
         buffer_size: 1_024,
         physical_voices: 4,
         virtual_voices: 4,

@@ -6,7 +6,7 @@ use acacia_audio_event::{AudioEvents, AudioPlugin};
 use acacia_audio_event_model::Timeline;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
 use acacia_audio_mixer::{
-    config::AudioConfig, event::automation::Automation, event::automation::AutomationTarget,
+    config::AudioMixerSettings, event::automation::Automation, event::automation::AutomationTarget,
     event::bus_bindings::AudioBusBindings, event::bus_meters::AudioBusMeter,
 };
 use acacia_audio_mixer::{
@@ -20,7 +20,7 @@ use std::sync::Arc;
 fn owner_scope_crosses_the_c_abi() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let mut events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     let definition = AudioEvent {
@@ -100,7 +100,7 @@ fn owner_scope_crosses_the_c_abi() {
 fn state_groups_cross_the_c_abi() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     app.add_resource(events);
@@ -162,7 +162,7 @@ fn state_groups_cross_the_c_abi() {
 fn bus_bindings_cross_the_c_abi() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     app.add_resource(events);
@@ -228,7 +228,7 @@ fn bus_bindings_cross_the_c_abi() {
 fn bus_meter_errors_cross_the_c_abi() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     let events = AudioEvents::new(&app.world.resource::<AudioState>(), 8, 7).unwrap();
     app.add_resource(events);

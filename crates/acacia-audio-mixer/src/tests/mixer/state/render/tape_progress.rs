@@ -1,4 +1,4 @@
-use crate::config::AudioConfig;
+use crate::config::AudioMixerSettings;
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
 use acacia_audio_clock::Fade;
@@ -11,7 +11,7 @@ use std::sync::Arc;
 /// 32 source frames, and each frame reports its own half frame of progress.
 #[test]
 fn a_slowed_tape_late_in_its_clip_reports_progress_frame_by_frame() {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig {
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
         sample_rate: 1_000,
         buffer_size: 64,
         ..Default::default()

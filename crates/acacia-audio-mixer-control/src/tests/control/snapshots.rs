@@ -10,7 +10,7 @@ use acacia_audio_source_graph::MixerHost;
 
 #[test]
 fn releasing_a_snapshot_event_reports_when_its_fade_out_ends() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 48_000,
         ..Default::default()
     };

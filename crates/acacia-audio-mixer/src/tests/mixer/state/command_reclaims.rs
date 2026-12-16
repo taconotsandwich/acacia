@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioMemory, VoiceId};
 use std::sync::Arc;
 
 fn engine() -> MixerEngine {
-    MixerEngine::new_from_config(&crate::AudioConfig::default())
+    MixerEngine::new_from_config(&crate::AudioMixerSettings::default())
 }
 
 #[test]

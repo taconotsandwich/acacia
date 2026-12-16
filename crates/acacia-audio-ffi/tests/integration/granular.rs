@@ -77,8 +77,9 @@ fn granular_ffi_roundtrips_preserves_failed_updates_and_owns_source_pcm() {
         assert_eq!(acacia_audio_voice_seek_granular(voice, 0.5, 0.0), StatusCode::Ok);
         let seek = rx.recv().unwrap();
         {
-            let mut mixer =
-                acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&acacia_audio::AudioConfig::default());
+            let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
+                &acacia_audio::AudioMixerSettings::default(),
+            );
             for command in [start, update, seek] {
                 mixer.apply_command(command).unwrap();
             }

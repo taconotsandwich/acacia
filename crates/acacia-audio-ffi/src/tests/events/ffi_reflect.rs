@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 fn the_settings_cross_the_abi_and_bad_ones_stay_out() {
     let (sender, _receiver) = crossbeam_channel::bounded(8);
     let mut world = acacia_ecs::world::World::new();
-    world.insert_resource(AudioState::new(sender, &AudioConfig::default()));
+    world.insert_resource(AudioState::new(sender, &AudioMixerSettings::default()));
     let (status, settings, refused) = enter_world(&mut world, |scope| {
         let status = acacia_audio_reflect_set_settings(1, 3, 40, 80.0, -6.0);
         let settings = scope.with_mut(|world| *world.resource::<AudioState>().reflection_settings());

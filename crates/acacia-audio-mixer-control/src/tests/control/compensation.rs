@@ -9,7 +9,7 @@ use acacia_audio_source_graph::MixerHost;
 
 #[test]
 fn status_follows_the_installed_budget_until_compensation_is_disabled() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(4);
     let fixture = MixerFixture::new(sender, &config);
     let mut mixer: AudioMixer<MixerHost> = AudioMixer::new(fixture.parts(), &config).unwrap();

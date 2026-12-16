@@ -3,7 +3,7 @@ use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::BeatClock;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
@@ -206,7 +206,7 @@ fn command_capture_checkpoint_retains_pending_assets_and_charges_the_budget() {
 #[test]
 fn command_capture_checkpoint_preserves_superseding_transitions_and_capacity_rejection() {
     for overlap in [false, true] {
-        let mut run = Run::configured(AudioConfig {
+        let mut run = Run::configured(AudioMixerSettings {
             buffer_size: 64,
             physical_voices: 2,
             virtual_voices: 2,

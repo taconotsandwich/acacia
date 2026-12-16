@@ -1,7 +1,7 @@
-//! The mix-wide decode cap: `AudioConfig::ambisonic_order` holds a soundfield of
+//! The mix-wide decode cap: `AudioMixerSettings::ambisonic_order` holds a soundfield of
 //! a higher order to the decoder of that order.
 
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 use super::*;
 use acacia_audio_core::{channels::Speaker, channels::SpeakerLayout};
@@ -132,7 +132,7 @@ fn rotating_a_field_keeps_it_under_the_cap() {
 #[test]
 fn a_file_cannot_ask_for_an_order_that_does_not_exist() {
     for bad in [0, 6, 9] {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             ambisonic_order: AmbisonicOrder(bad),
             ..Default::default()
         };

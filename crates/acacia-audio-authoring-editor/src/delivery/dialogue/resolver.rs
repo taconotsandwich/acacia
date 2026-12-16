@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankAsset, AudioClip, AudioConfig, AudioError, AudioEvent, AudioEventId, AudioEvents, AudioPlugin, AudioState,
-    EventInstance, EventState, Fade, Instrument, ParameterFlags, Quantization,
+    AudioBankAsset, AudioClip, AudioError, AudioEvent, AudioEventId, AudioEvents, AudioMixerSettings, AudioPlugin,
+    AudioState, EventInstance, EventState, Fade, Instrument, ParameterFlags, Quantization,
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
@@ -41,7 +41,7 @@ pub(super) fn rehearse(
 ) -> Result<Vec<Pick>, String> {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
 
     let (definition, lines) = stage(&app, event, dialogue)?;

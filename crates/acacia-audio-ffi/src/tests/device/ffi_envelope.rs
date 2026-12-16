@@ -1,13 +1,13 @@
 use super::*;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 #[test]
 fn envelope_controls_and_readings_cross_the_abi() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let audio = AudioState::new(sender, &config);
     let mut world = World::new();

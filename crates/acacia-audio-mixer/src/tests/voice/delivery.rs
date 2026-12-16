@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 #[test]
 fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consumption() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         ..Default::default()
     };
@@ -78,7 +78,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
 #[test]
 fn a_transition_voice_built_before_its_route_delivers_each_marker_once() {
     let memory = acacia_audio_core::AudioMemory::default();
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let delivery = DeliveryQueue::default();
     mixer.defer_publications(delivery.clone());
     let monitor = VoiceMonitor::new(&[0.0, 4.0 / 48_000.0], 48_000, 0.0, 0.0, &memory).unwrap();

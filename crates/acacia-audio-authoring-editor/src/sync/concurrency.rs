@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioConfig, AudioEvent, Instrument, StealingMode};
+use acacia_audio::{AudioEvent, AudioMixerSettings, Instrument, StealingMode};
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
@@ -105,7 +105,7 @@ fn look_alike(a: &str, b: &str) -> bool {
 pub(super) fn concurrency_problems(
     event: &AudioEvent,
     others: &[(String, AudioEvent)],
-    mixer: &AudioConfig,
+    mixer: &AudioMixerSettings,
 ) -> Vec<Diagnostic> {
     let voices = mixer.virtual_voices;
     let mut problems = Vec::new();

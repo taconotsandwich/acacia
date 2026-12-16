@@ -6,7 +6,7 @@ use serde::Deserialize;
 pub const PROJECT_AUDIO_BUS_ID_MAX: u32 = 9_999;
 const MASTER_AUDIO_BUS_NAME: &str = "Master";
 const MASTER_AUDIO_BUS_ID: u32 = 0;
-/// The buses of a settings file with no `buses` key, as `AudioConfig::default`
+/// The buses of a settings file with no `buses` key, as `AudioMixerSettings::default`
 /// declares them.
 const DEFAULT_AUDIO_BUS_NAMES: [&str; 4] = ["Music", "SFX", "Voice", "UI"];
 

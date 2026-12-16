@@ -10,7 +10,7 @@ use acacia_audio_voice::voice::source::VoiceSource;
 use std::sync::Arc;
 
 fn engine() -> MixerEngine {
-    MixerEngine::new_from_config(&crate::AudioConfig::default())
+    MixerEngine::new_from_config(&crate::AudioMixerSettings::default())
 }
 
 fn play(clip_data: Arc<[f32]>, clip_channels: u16, start: VoiceStart) -> AudioCommand {

@@ -11,7 +11,7 @@ use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
     voice::preset::AudioPreset, voice::routing::VoiceSend,
@@ -30,7 +30,7 @@ struct Harness {
 
 impl Harness {
     fn new(capacity: usize) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 64,
             sample_rate: 48_000,
             mix_layout: Some(SpeakerLayout::mono()),

@@ -45,23 +45,16 @@ fn set_loop(mixer: &mut MixerEngine, looping: bool, loop_region: Option<std::ops
 }
 
 fn playback_frame(mixer: &MixerEngine) -> u64 {
-    mixer
-        .active_voices
-        .get(&VoiceId(1))
-        .unwrap()
-        .playback_position
+    mixer.active_voices.get(&VoiceId(1)).unwrap().playback_position
 }
 
 fn assert_close(actual: f32, expected: f32) {
-    assert!(
-        (actual - expected).abs() < 1e-5,
-        "expected {expected}, got {actual}"
-    );
+    assert!((actual - expected).abs() < 1e-5, "expected {expected}, got {actual}");
 }
 
 #[test]
 fn seek_ramps_out_jumps_and_ramps_back_in() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 256);
@@ -79,19 +72,12 @@ fn seek_ramps_out_jumps_and_ramps_back_in() {
         .fold(0.0, f32::max);
     assert!(max_step < 0.01, "step of {max_step} would click");
     assert_eq!(playback_frame(&mixer), 2_000 + 416);
-    assert!(
-        mixer
-            .active_voices
-            .get(&VoiceId(1))
-            .unwrap()
-            .pending_seek
-            .is_none()
-    );
+    assert!(mixer.active_voices.get(&VoiceId(1)).unwrap().pending_seek.is_none());
 }
 
 #[test]
 fn seek_wraps_into_the_loop_region() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(480);
     play_ramp(
         &mut mixer,
@@ -115,10 +101,16 @@ fn seek_wraps_into_the_loop_region() {
 
 #[test]
 fn seek_to_the_end_finishes_a_one_shot_voice() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(480);
-    let monitor =
-        acacia_audio_voice::voice::monitor::VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+        &[],
+        48_000,
+        0.0,
+        0.0,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     play_ramp(
         &mut mixer,
         &clip,
@@ -139,10 +131,16 @@ fn seek_to_the_end_finishes_a_one_shot_voice() {
 
 #[test]
 fn seek_on_a_scheduled_voice_moves_the_start_without_a_ramp() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
-    let monitor =
-        acacia_audio_voice::voice::monitor::VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+        &[],
+        48_000,
+        0.0,
+        0.0,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     play_ramp(
         &mut mixer,
         &clip,
@@ -164,7 +162,7 @@ fn seek_on_a_scheduled_voice_moves_the_start_without_a_ramp() {
 
 #[test]
 fn seek_onto_a_marker_fires_it_at_the_jump() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     let markers = [0.0, 2_000.0 / 48_000.0, 3_000.0 / 48_000.0];
     let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
@@ -218,10 +216,16 @@ fn seek_onto_a_marker_fires_it_at_the_jump() {
 
 #[test]
 fn seek_moves_the_reported_position_even_while_the_bus_is_paused() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
-    let monitor =
-        acacia_audio_voice::voice::monitor::VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+        &[],
+        48_000,
+        0.0,
+        0.0,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     play_ramp(
         &mut mixer,
         &clip,
@@ -256,7 +260,7 @@ fn seek_moves_the_reported_position_even_while_the_bus_is_paused() {
 
 #[test]
 fn set_loop_region_redirects_a_playing_voice() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(480);
     play_ramp(
         &mut mixer,
@@ -288,7 +292,7 @@ fn set_loop_region_redirects_a_playing_voice() {
 
 #[test]
 fn an_invalid_loop_region_leaves_the_voice_unchanged() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(480);
     play_ramp(
         &mut mixer,
@@ -300,10 +304,7 @@ fn an_invalid_loop_region_leaves_the_voice_unchanged() {
         },
     );
 
-    let reversed = std::ops::Range {
-        start: 200,
-        end: 100,
-    };
+    let reversed = std::ops::Range { start: 200, end: 100 };
     set_loop(&mut mixer, false, Some(reversed));
     set_loop(&mut mixer, false, Some(0..481));
 
@@ -314,7 +315,7 @@ fn an_invalid_loop_region_leaves_the_voice_unchanged() {
 
 #[test]
 fn a_second_seek_while_pending_replaces_the_frame_and_keeps_the_jump_time() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 10);
@@ -340,7 +341,7 @@ fn a_second_seek_while_pending_replaces_the_frame_and_keeps_the_jump_time() {
 
 #[test]
 fn seeking_and_relooping_never_allocate_on_the_render_thread() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 64);

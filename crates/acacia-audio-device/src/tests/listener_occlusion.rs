@@ -11,7 +11,7 @@ use acacia_audio_spatial::{
 
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_voice::{voice::stream::streaming_voice_with_latency, voice::time_stretch::TimeStretchOptions};
@@ -19,7 +19,7 @@ use crossbeam_channel::Receiver;
 use glam::Vec3;
 
 fn engine(capacity: usize) -> (AudioState, MixerEngine, Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 32,
         physical_voices: 2,
         virtual_voices: 4,
@@ -289,7 +289,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
         SpeakerLayout::surround_7_1_4(),
     ] {
         for stream in [false, true] {
-            let config = AudioConfig {
+            let config = AudioMixerSettings {
                 buffer_size: 32,
                 mix_layout: Some(layout.clone()),
                 ..Default::default()

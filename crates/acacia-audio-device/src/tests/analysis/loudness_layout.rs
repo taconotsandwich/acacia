@@ -4,7 +4,7 @@ use acacia_audio_analysis::{
     AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, LoudnessAnalyzer, LoudnessSnapshot,
 };
 use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 
 fn measure(layout: &SpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
     let mut analyzer = LoudnessAnalyzer::new(RATE, layout, None).unwrap();
@@ -93,7 +93,7 @@ fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
         let channels = layout.channels();
         let samples = tone(HZ, -23.0, 0.5, channels, &[channels - 1], RATE);
         let reference = measure(&layout, &samples);
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(layout.clone()),
             ..Default::default()
         };

@@ -3,7 +3,7 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::AudioOutputMode;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_loader::AssetLoaderPlugin;
@@ -11,7 +11,7 @@ use acacia_loader::AssetLoaderPlugin;
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         buffer_size: 8,
         output_backend: Some(if cfg!(target_os = "windows") {
             acacia_audio_mixer::backend::AudioBackend::CoreAudio
@@ -119,7 +119,7 @@ fn the_latest_mode_request_supersedes_an_unapplied_mode_or_device_request() {
 fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         buffer_size: 256,
         ..Default::default()
     });

@@ -6,7 +6,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
@@ -19,8 +19,8 @@ use acacia_audio_voice::voice::source::VoiceSource;
 use glam::Vec3;
 use std::sync::Arc;
 
-fn default_config() -> AudioConfig {
-    AudioConfig::default()
+fn default_config() -> AudioMixerSettings {
+    AudioMixerSettings::default()
 }
 
 fn start_spatial_voice(mixer: &mut MixerEngine, id: u32, position: Vec3, priority: u8, volume: f32) -> VoiceMonitor {
@@ -110,7 +110,7 @@ fn command_pipeline_pause_resume_dsp_clock() {
 
 #[test]
 fn voice_scoring_and_stealing_8_voices_4_slots() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig {
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings {
         physical_voices: 4,
         virtual_voices: 8,
         ..default_config()
@@ -225,7 +225,7 @@ fn dsp_clock_seconds_accuracy() {
 
 #[test]
 fn voice_stealing_promotes_new_high_priority() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig {
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings {
         physical_voices: 2,
         virtual_voices: 3,
         ..default_config()
@@ -325,7 +325,7 @@ fn spatial_commands_emitted_on_transform_change() {
 
 #[test]
 fn two_hundred_play_voice_one_shots() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig {
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings {
         physical_voices: 64,
         virtual_voices: 200,
         ..default_config()

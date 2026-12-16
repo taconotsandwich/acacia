@@ -1,6 +1,6 @@
 //! Concurrency settings, their conflicts, and their round trip.
 
-use acacia_audio::{AudioConfig, AudioEvent, ConcurrencySettings, EventCommand, Instrument, StealingMode};
+use acacia_audio::{AudioEvent, AudioMixerSettings, ConcurrencySettings, EventCommand, Instrument, StealingMode};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
 use super::concurrency::{ConcurrencyForm, concurrency_problems, known_groups};
@@ -38,7 +38,7 @@ fn group(name: &str, max_count: u32) -> ConcurrencyGroupConfig {
 fn messages(event: &AudioEvent, others: &[(String, AudioEvent)], voices: u32) -> Vec<String> {
     // Every group the event joins is declared, and holds whatever it could ask.
     let concurrency = event.concurrency.iter().map(|name| group(name, 4096)).collect();
-    let mixer = AudioConfig {
+    let mixer = AudioMixerSettings {
         virtual_voices: voices,
         concurrency,
         ..Default::default()
@@ -221,7 +221,7 @@ fn a_group_the_mixer_leaves_out_or_keeps_too_small_is_a_conflict() {
     let mut joined = event();
     joined.concurrency = vec!["Steps".to_string(), "Voices".to_string()];
     joined.max_instances = 4;
-    let mixer = AudioConfig {
+    let mixer = AudioMixerSettings {
         concurrency: vec![group("Steps", 2)],
         ..Default::default()
     };

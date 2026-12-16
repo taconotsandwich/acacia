@@ -1,4 +1,4 @@
-use crate::config::{AudioConfig, MasterConfig};
+use crate::config::{AudioMixerSettings, MasterConfig};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, HdrConfig, HdrReleaseMode, VoiceStart};
 use acacia_audio_core::VoiceId;
@@ -16,7 +16,7 @@ const WINDOW: HdrConfig = HdrConfig {
 
 /// Two 64-frame stereo blocks of one voice on a master bus with `hdr`.
 fn render(hdr: Option<HdrConfig>, volume: f32) -> Vec<f32> {
-    let mut engine = MixerEngine::new_from_config(&AudioConfig {
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
         buffer_size: 64,
         master: MasterConfig {
             hdr,

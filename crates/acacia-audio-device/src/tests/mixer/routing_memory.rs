@@ -8,11 +8,11 @@ use acacia_audio_mixer::mixer::topology::BusRoute;
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
+use acacia_audio_mixer::{config::AudioMixerSettings, config::BusConfig};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 2,

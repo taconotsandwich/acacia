@@ -13,7 +13,9 @@ use glam::Vec3;
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, MixerEngine};
 use acacia_audio_core::{AudioClip, SpeakerLayout};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlacement, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{
+    config::AudioMixerSettings, state::options::AudioPlacement, state::options::AudioPlayOptions,
+};
 use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -45,7 +47,7 @@ struct Engine {
 impl Engine {
     /// `default` renders every voice that names no spatializer.
     fn new(default: Option<&str>) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 128,
             mix_layout: Some(SpeakerLayout::stereo()),
             physical_voices: 8,
@@ -460,7 +462,7 @@ fn a_fold_for_a_missing_voice_retires_its_payload_without_allocating() {
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

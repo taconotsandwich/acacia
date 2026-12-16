@@ -12,7 +12,9 @@ use glam::Vec3;
 use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_device::{AudioBankAsset, AudioState};
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlacement, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{
+    config::AudioMixerSettings, state::options::AudioPlacement, state::options::AudioPlayOptions,
+};
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_spatial::{
@@ -31,10 +33,10 @@ const BRICK: OcclusionParams = OcclusionParams {
 fn house() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 256,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     });
     app.add_plugin(AudioPlugin::without_output());
     app

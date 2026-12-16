@@ -1,5 +1,5 @@
 use acacia_app::{App, MinimalPlugins};
-use acacia_audio::{AudioClip, AudioConfig, AudioOutputMode, AudioState};
+use acacia_audio::{AudioClip, AudioMixerSettings, AudioOutputMode, AudioState};
 use acacia_core::{Asset, AssetId};
 use acacia_input::InputResource;
 use acacia_loader::AssetServer;
@@ -90,7 +90,7 @@ fn ui_hover_and_click_cues_play_through_acacia_audio_and_render_pcm_samples() {
         app.add_resource(InputResource::new());
     }
     add_platform_plugins_before_gpu(&mut app, &config);
-    app.world.resource_mut::<AudioConfig>().output_mode = AudioOutputMode::Manual;
+    app.world.resource_mut::<AudioMixerSettings>().output_mode = AudioOutputMode::Manual;
     start_audio_output(&mut app, &config);
     add_platform_tail_plugins(&mut app, &config);
 

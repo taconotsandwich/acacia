@@ -6,11 +6,11 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::VoiceId;
 #[cfg(test)]
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::{config::AudioConfig, mixer::state::MixerEngine};
+use acacia_audio_mixer::{config::AudioMixerSettings, mixer::state::MixerEngine};
 use acacia_audio_source_graph::MixerHost;
 
 fn setup(capacity: usize) -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, MixerEngine) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         ..Default::default()

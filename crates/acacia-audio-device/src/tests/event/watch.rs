@@ -104,11 +104,11 @@ fn independent_sessions_keep_reads_positions_and_lost_notices_separate() {
 #[test]
 fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     use crate::{AudioState, MixerEngine};
-    use acacia_audio_mixer::config::AudioConfig;
+    use acacia_audio_mixer::config::AudioMixerSettings;
     let mut input = AudioInput::new();
     let (mut writer, mut session) = attach(&mut input);
     let (sender, receiver) = crossbeam_channel::bounded(4);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };

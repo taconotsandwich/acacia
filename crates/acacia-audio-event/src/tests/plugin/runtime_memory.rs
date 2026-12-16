@@ -3,10 +3,10 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::AudioOutputMode;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         output_mode: AudioOutputMode::Manual,
         physical_voices: 1,
         virtual_voices: 2,
@@ -245,7 +245,7 @@ fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_b
 /// still holds soundfields to the order its own settings ask for.
 #[test]
 fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
-    let first = AudioConfig {
+    let first = AudioMixerSettings {
         ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder(1),
         ..config()
     };
@@ -266,7 +266,7 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
 
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder(3),
         ..config()
     });

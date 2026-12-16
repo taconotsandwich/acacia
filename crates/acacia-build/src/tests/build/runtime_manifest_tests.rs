@@ -374,7 +374,7 @@ fn linked_settings_providers_own_their_literal_keys() {
         #[cfg(feature = "acacia-input")]
         <acacia_input::InputSettings as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-audio")]
-        <acacia_audio::AudioConfig as acacia_app::SettingsProvider>::KEY,
+        <acacia_audio::AudioMixerSettings as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-physics3d")]
         <acacia_physics3d::PhysicsSettings3D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-physics2d")]

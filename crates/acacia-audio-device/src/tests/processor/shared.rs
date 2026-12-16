@@ -43,7 +43,7 @@ fn shared_registry_rejects_before_allocation_and_follows_its_last_owner() {
 
 #[test]
 fn runtime_registry_is_shared_with_buses_and_unregister_preserves_an_instance() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(8);
     let mut audio = crate::AudioState::new(sender, &config);
     let mixer = crate::AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -73,7 +73,7 @@ fn runtime_registry_is_shared_with_buses_and_unregister_preserves_an_instance() 
 
 #[test]
 fn preconfigured_registry_is_preserved_and_a_different_registry_is_rejected() {
-    let config = acacia_audio_mixer::config::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(8);
     let audio = crate::AudioState::new(sender, &config);
     let memory = audio.memory();

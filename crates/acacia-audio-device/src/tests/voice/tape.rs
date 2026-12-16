@@ -4,7 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::stream::StreamingVoiceProducer,
     voice::stream::streaming_voice_with_latency,
@@ -22,7 +22,7 @@ struct Harness {
 
 impl Harness {
     fn new(streamed: bool, start_at: Option<u64>) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             buffer_size: 64,
             ..Default::default()

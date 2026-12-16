@@ -18,7 +18,7 @@ use glam::Vec3;
 use std::sync::Arc;
 
 fn engine(physical: u32) -> MixerEngine {
-    MixerEngine::new_from_config(&AudioConfig {
+    MixerEngine::new_from_config(&AudioMixerSettings {
         buffer_size: 16,
         physical_voices: physical,
         virtual_voices: 4,
@@ -377,7 +377,7 @@ fn weighted_fades_advance_once_per_source_frame() {
 #[test]
 #[cfg(feature = "hrtf")]
 fn weighted_hrtf_matches_independently_rendered_listener_impulses() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 1,
@@ -487,7 +487,7 @@ impl HrtfSpatializer for Through {
 #[test]
 fn a_mono_source_through_a_custom_spatializer_scales_with_its_samples_on_surround_speakers() {
     let surround = |level: f32| {
-        let mut engine = MixerEngine::new_from_config(&AudioConfig {
+        let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
             buffer_size: 16,
             physical_voices: 1,
             virtual_voices: 4,

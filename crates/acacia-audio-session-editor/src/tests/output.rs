@@ -30,9 +30,9 @@ fn an_unavailable_output_names_a_backend_this_platform_cannot_open() {
     };
     let backend = |output: PreviewOutput| {
         output
-            .engine(AudioConfig::default())
+            .engine(AudioMixerSettings::default())
             .world
-            .resource::<AudioConfig>()
+            .resource::<AudioMixerSettings>()
             .output_backend
     };
     assert_eq!(backend(PreviewOutput::Unavailable), Some(unopenable));

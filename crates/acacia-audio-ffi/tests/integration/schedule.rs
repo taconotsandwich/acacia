@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioConfig, AudioEvent, AudioPlugin, AudioRenderState, AudioState, VoiceId};
+use acacia_audio::{AudioEvent, AudioMixerSettings, AudioPlugin, AudioRenderState, AudioState, VoiceId};
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_ffi_abi::Out;
@@ -15,7 +15,7 @@ use super::support::{kept, make_audio_handle, play, written};
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

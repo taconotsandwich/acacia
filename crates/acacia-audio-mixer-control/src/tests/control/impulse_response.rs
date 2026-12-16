@@ -3,7 +3,7 @@ use crate::fixture::MixerFixture;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::MasterConfig;
 use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
 use acacia_audio_source_graph::MixerHost;
@@ -17,7 +17,7 @@ fn convolution() -> AudioEffectConfig {
     }
 }
 fn controls(capacity: usize) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         master: MasterConfig {
             effects: vec![convolution()],
             ..Default::default()
@@ -88,7 +88,7 @@ fn pending_impulse_storage_is_admitted_before_copying_and_released_on_cancellati
 
 #[test]
 fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         master: MasterConfig {
             effects: vec![
                 convolution(),
@@ -140,7 +140,7 @@ fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
 
 #[test]
 fn bank_impulse_is_retained_before_its_deferred_preparation() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let fixture = MixerFixture::new(sender, &config);
     let banks = fixture.banks().clone();
@@ -279,7 +279,7 @@ fn completing_an_impulse_load_preserves_live_bypass() {
         .unwrap();
     let handle = loaded(&[0.25], 48_000);
     mixer.update_impulse_responses(|_| Ok(handle.clone()));
-    let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioMixerSettings::default());
     while let Ok(command) = receiver.try_recv() {
         engine.apply_command(command).unwrap();
     }

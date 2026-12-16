@@ -1,27 +1,27 @@
 use super::*;
 
-use crate::config::{AudioConfig, SidechainConfig};
+use crate::config::{AudioMixerSettings, SidechainConfig};
 
 use acacia_audio_effects::MAX_EFFECTS;
 
 impl GraphLayout {}
 
 pub trait GraphLayoutInternal: Sized {
-    fn from_config(config: &AudioConfig, memory: &acacia_audio_core::AudioMemory) -> Result<Self, AudioError>;
+    fn from_config(config: &AudioMixerSettings, memory: &acacia_audio_core::AudioMemory) -> Result<Self, AudioError>;
 
     fn with_config<T>(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         inspect: impl FnOnce(GraphLayout<&mut [BusRoute], &mut [Option<BusSend>]>) -> Result<T, AudioError>,
     ) -> Result<T, AudioError>;
 }
 
 impl GraphLayoutInternal for GraphLayout {
-    fn from_config(config: &AudioConfig, memory: &acacia_audio_core::AudioMemory) -> Result<Self, AudioError> {
+    fn from_config(config: &AudioMixerSettings, memory: &acacia_audio_core::AudioMemory) -> Result<Self, AudioError> {
         Self::with_config(config, |layout| layout.copy(memory))
     }
 
     fn with_config<T>(
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
         inspect: impl FnOnce(GraphLayout<&mut [BusRoute], &mut [Option<BusSend>]>) -> Result<T, AudioError>,
     ) -> Result<T, AudioError> {
         if config.buses.len() >= MAX_BUSES || config.vcas.len() > MAX_BUSES || config.sends.len() > MAX_CONFIG_SENDS {

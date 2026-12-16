@@ -8,8 +8,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
-    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioLiveCaptureHost,
-    AudioLiveCaptureResource, AudioPlayOptions, AudioPlugin, AudioState, BusId, Fade, HdrConfig, VoiceId,
+    AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioError, AudioLiveCaptureHost,
+    AudioLiveCaptureResource, AudioMixerSettings, AudioPlayOptions, AudioPlugin, AudioState, BusId, Fade, HdrConfig,
+    VoiceId,
 };
 use acacia_inspection::{InspectToken, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
@@ -109,14 +110,14 @@ impl AudioLiveCaptureHost for Captures {
 impl Game {
     /// A game of the project, its inspection endpoint registered for the test backend.
     pub(in crate::audio_authoring) fn start(project: &Path) -> RefCell<Self> {
-        Self::start_on(project, AudioConfig::default())
+        Self::start_on(project, AudioMixerSettings::default())
     }
 
     /// The game of [`Self::start`], on the mix of `config`.
-    pub(in crate::audio_authoring) fn start_on(project: &Path, config: AudioConfig) -> RefCell<Self> {
+    pub(in crate::audio_authoring) fn start_on(project: &Path, config: AudioMixerSettings) -> RefCell<Self> {
         let mut app = App::new();
         app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        app.add_resource(AudioConfig {
+        app.add_resource(AudioMixerSettings {
             sample_rate: RATE as u32,
             ..config
         });

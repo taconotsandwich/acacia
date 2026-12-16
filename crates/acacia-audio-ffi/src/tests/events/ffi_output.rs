@@ -28,7 +28,7 @@ use acacia_audio_event::plugin::output::audio_output_switch;
 use acacia_audio_io::AudioOutputFormat;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 fn offline_app() -> App {
@@ -47,7 +47,7 @@ fn app_with_dead_runtime() -> (
     u64,
     RuntimeReceiver<acacia_audio_mixer::state::RuntimeAudioCommand>,
 ) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, command_rx) = runtime_channel(4);
@@ -269,7 +269,7 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
 fn configured_mixer_layout_renders_offline_and_crosses_the_abi() {
     for layout in [SpeakerLayout::surround_7_1_4(), SpeakerLayout::discrete(64).unwrap()] {
         let mut app = App::new();
-        app.add_resource(AudioConfig {
+        app.add_resource(AudioMixerSettings {
             mix_layout: Some(layout.clone()),
             ..Default::default()
         });
@@ -410,7 +410,7 @@ fn mixer_format_is_available_offline_and_independent_of_the_hardware_format() {
 fn a_state_without_a_runtime_refuses_the_switch() {
     let (sender, _receiver) = crossbeam_channel::bounded(1);
     let mut world = World::new();
-    world.insert_resource(AudioState::new(sender, &AudioConfig::default()));
+    world.insert_resource(AudioState::new(sender, &AudioMixerSettings::default()));
     bound(&mut world, || {
         let mut mix = FfiAudioPcmFormat {
             sample_rate: 123,

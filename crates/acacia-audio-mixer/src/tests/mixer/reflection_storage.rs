@@ -145,7 +145,7 @@ fn a_tap_that_stays_keeps_its_place_and_one_that_left_fades() {
 
 #[test]
 fn the_mixer_takes_storage_that_holds_its_blocks_and_retires_storage_that_does_not() {
-    let mut engine = crate::mixer::MixerEngine::new_from_config(&crate::AudioConfig {
+    let mut engine = crate::mixer::MixerEngine::new_from_config(&crate::AudioMixerSettings {
         buffer_size: 16,
         ..Default::default()
     });

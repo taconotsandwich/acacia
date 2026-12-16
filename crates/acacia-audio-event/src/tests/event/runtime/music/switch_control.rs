@@ -7,7 +7,7 @@ use acacia_audio_event_model::{stinger::Stinger, stinger::StingerTable};
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
-use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
+use acacia_audio_mixer::{config::AudioMixerSettings, config::BusConfig};
 
 /// A clip that has not loaded yet, for the event `path` to wait on.
 fn loading(h: &mut Harness, path: &str) -> Handle<AudioClip> {
@@ -478,7 +478,7 @@ fn the_controls_of_the_switch_reach_what_waits_and_what_landed() {
 #[test]
 fn child_options_reach_each_segment() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             buses: vec![BusConfig {
                 name: "Music".into(),
                 id: Some(1),

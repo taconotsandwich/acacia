@@ -18,11 +18,13 @@ fn scalar(name: &str, end: f32) -> TweenClip {
 fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     crate::initialize_editor_registry();
     use acacia_audio::state::track_source;
-    use acacia_audio::{AudioClip, AudioConfig, AudioPlayOptions, AudioSourceDomain, AudioSourceKey, AudioState};
+    use acacia_audio::{
+        AudioClip, AudioMixerSettings, AudioPlayOptions, AudioSourceDomain, AudioSourceKey, AudioState,
+    };
     let mut world = World::new();
     let node = world.spawn();
     let (tx, _rx) = crossbeam_channel::bounded(4096);
-    let mut audio = AudioState::new(tx, &AudioConfig::default());
+    let mut audio = AudioState::new(tx, &AudioMixerSettings::default());
     let source = AudioClip::buffered(vec![0.; 64].into(), 48_000, 1, 64, 64. / 48_000.);
     let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
     let key = AudioSourceKey {

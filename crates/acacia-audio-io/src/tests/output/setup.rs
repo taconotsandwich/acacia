@@ -11,7 +11,7 @@ fn playing_output(
     sample_rate: u32,
     callback_frames: usize,
 ) -> crate::output::runtime::PreparedRuntime {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         // An inherited mixer clock determines the transport rate on replacement.
         sample_rate: 22_050,
         buffer_size: requested_frames,

@@ -6,7 +6,7 @@ use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::BusConfig;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
@@ -123,7 +123,7 @@ fn command_capture_checkpoint_preserves_idle_rendering_and_no_render_captures() 
 
 #[test]
 fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_table() {
-    let mut run = Run::configured(AudioConfig {
+    let mut run = Run::configured(AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 2,
         virtual_voices: 4,
@@ -162,7 +162,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
     }
     for kind in kinds {
         for named in [false, true] {
-            let mut config = AudioConfig {
+            let mut config = AudioMixerSettings {
                 buffer_size: 64,
                 physical_voices: 4,
                 virtual_voices: 4,

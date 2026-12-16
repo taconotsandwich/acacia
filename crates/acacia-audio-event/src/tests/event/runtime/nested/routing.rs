@@ -7,7 +7,7 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -17,7 +17,7 @@ use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 
 fn harness() -> Harness {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buses: vec![
             BusConfig {
                 name: "Parent".into(),

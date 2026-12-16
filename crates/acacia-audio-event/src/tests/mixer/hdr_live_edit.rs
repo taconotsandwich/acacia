@@ -1,6 +1,6 @@
 use acacia_audio_core::BusId;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, schema::hdr::HdrConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, schema::hdr::HdrConfig};
 
 const MUSIC: BusId = BusId(1);
 
@@ -16,7 +16,7 @@ fn hdr_live_edit_carries_the_window_on_the_wire() {
     }))
     .unwrap();
     let mut mix = Mix::new();
-    let mut mixer = AudioMixer::new(mix.audio.mixer_parts(), &AudioConfig::default()).unwrap();
+    let mut mixer = AudioMixer::new(mix.audio.mixer_parts(), &AudioMixerSettings::default()).unwrap();
     while mix.receiver.try_recv().is_ok() {}
     let result = edit.apply(&mut crate::live_update::AudioLiveContext {
         audio: &mut mix.audio,
@@ -51,7 +51,7 @@ struct Mix {
 
 impl Mix {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 1024,
             ..Default::default()
         };

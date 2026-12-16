@@ -1,7 +1,7 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::ops::Deref;
 
-use crate::AudioConfig;
+use crate::AudioMixerSettings;
 use acacia_audio_effects::AudioEffectConfig;
 
 use acacia_audio_core::memory::MemoryReservation;
@@ -9,12 +9,12 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
 #[derive(Debug)]
 pub struct PreparedConfig {
-    config: AudioConfig,
+    config: AudioMixerSettings,
     _storage: MemoryReservation,
 }
 
 impl PreparedConfig {
-    pub fn new(config: &AudioConfig, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn new(config: &AudioMixerSettings, memory: &AudioMemory) -> Result<Self, AudioError> {
         let mut bytes = MetadataBytes(0);
         bytes.count::<crate::BusConfig>(config.buses.len())?;
         bytes.count::<crate::config::VcaConfig>(config.vcas.len())?;
@@ -42,7 +42,7 @@ impl PreparedConfig {
         Ok(Self {
             // The events hold the bus bindings and the concurrency groups. No
             // graph reads them.
-            config: AudioConfig {
+            config: AudioMixerSettings {
                 bus_bindings: Default::default(),
                 concurrency: Vec::new(),
                 ..config.clone()
@@ -57,8 +57,8 @@ impl PreparedConfig {
 }
 
 impl Deref for PreparedConfig {
-    type Target = AudioConfig;
-    fn deref(&self) -> &AudioConfig {
+    type Target = AudioMixerSettings;
+    fn deref(&self) -> &AudioMixerSettings {
         &self.config
     }
 }

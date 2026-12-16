@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioConfig, AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
+    AudioDeviceInfo, AudioError, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
     AudioInputDiagnostics, AudioInputFormat, AudioInputMonitorOptions, AudioInputOptions, AudioInputPermission,
     AudioInputPosition, AudioInputProcessingCapabilities, AudioInputProcessingStatus, AudioInputSession, AudioMixer,
-    AudioState, BusId, Fade, VoiceId, VoiceState,
+    AudioMixerSettings, AudioState, BusId, Fade, VoiceId, VoiceState,
 };
 
 use super::backend::InputBackend;
@@ -88,7 +88,7 @@ pub(super) struct InputRig {
     backend: Box<dyn InputBackend>,
     playing: Arc<AtomicBool>,
     output: PreviewOutput,
-    mixer: AudioConfig,
+    mixer: AudioMixerSettings,
     app: App,
     capture: Option<AudioInputSession>,
     monitor: Option<MonitorStatus>,
@@ -103,7 +103,7 @@ pub(super) struct InputRig {
 impl InputRig {
     pub(super) fn new(backend: Box<dyn InputBackend>, playing: Arc<AtomicBool>) -> Self {
         let output = PreviewOutput::Manual;
-        let mixer = AudioConfig::default();
+        let mixer = AudioMixerSettings::default();
         let app = output.engine(mixer.clone());
         Self {
             backend,

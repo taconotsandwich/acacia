@@ -4,7 +4,7 @@ use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::{PreparedResampleHistory, VoiceId};
 use acacia_audio_mixer::command::VoiceStart;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -24,7 +24,7 @@ struct Harness {
 
 impl Harness {
     fn new(channels: u16) -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 128,
             mix_layout: Some(SpeakerLayout::for_channels(channels).unwrap()),
             physical_voices: 1,

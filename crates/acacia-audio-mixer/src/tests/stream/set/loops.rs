@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::state::MixerEngine;
-use crate::{AudioCommand, AudioConfig, VoiceStart};
+use crate::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -64,7 +64,7 @@ fn prefetched_loops_key_off_into_the_outro_without_allocating_or_using_an_extra_
     )
     .unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     engine.prepare_render(RenderLimits::new(64, 1), 1_000).unwrap();
     engine
         .apply_command(paired_voice(&mut set, &count, 1_000, 8..16, 0))
@@ -113,8 +113,8 @@ fn loop_and_release_resampling_match_buffered_playback_at_fractional_pitch_and_r
                 )
                 .unwrap();
                 let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
-                let mut stream = MixerEngine::new_from_config(&AudioConfig::default());
-                let mut buffer = MixerEngine::new_from_config(&AudioConfig::default());
+                let mut stream = MixerEngine::new_from_config(&AudioMixerSettings::default());
+                let mut buffer = MixerEngine::new_from_config(&AudioMixerSettings::default());
                 stream.prepare_render(RenderLimits::new(7, 1), output_rate).unwrap();
                 buffer.prepare_render(RenderLimits::new(7, 1), output_rate).unwrap();
                 let mut command = paired_voice(&mut set, &count, source_rate, region.clone(), start);
@@ -184,7 +184,7 @@ fn rejected_outro_command_reclaims_both_consumers_off_the_callback() {
     )
     .unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let mut command = paired_voice(&mut set, &count, 48_000, 8..16, 0);
     let AudioCommand::PlayStream {
         release: Some(_),
@@ -217,7 +217,7 @@ fn a_loop_end_more_than_two_to_the_thirty_second_frames_ahead_decodes_to_the_cli
     )
     .unwrap();
     let count = StreamCounter::new(&acacia_audio_core::AudioMemory::default()).unwrap();
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     engine.prepare_render(RenderLimits::new(64, 1), 1_000).unwrap();
     // The loop end lies 2^32 + 8 frames past the decoder, so a span cut to
     // 32 bits would stop the 32-frame clip after 8 frames.

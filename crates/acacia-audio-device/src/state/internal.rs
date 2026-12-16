@@ -11,7 +11,7 @@ use acacia_audio_core::{AudioClip, AudioError, BusId, VoiceId};
 use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::backend::AudioBackend;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_audio_mixer_control::inspection::AudioVoiceInspection;
@@ -40,7 +40,7 @@ pub trait AudioStateInternal: Sized {
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<Self, AudioError>;
 
     #[allow(clippy::too_many_arguments)]
@@ -53,10 +53,10 @@ pub trait AudioStateInternal: Sized {
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     );
 
-    fn runtime_config(&self) -> &AudioConfig;
+    fn runtime_config(&self) -> &AudioMixerSettings;
 
     fn runtime_config_is_frozen(&self) -> bool;
 
@@ -212,7 +212,7 @@ pub trait AudioStateInternal: Sized {
         issues: &mut Vec<String>,
     );
 
-    /// The order `AudioConfig::ambisonic_order` holds soundfields to. A process
+    /// The order `AudioMixerSettings::ambisonic_order` holds soundfields to. A process
     /// runtime keeps the config it first opened with, and the cap only shapes the
     /// decoders built from now on, so it can follow the settings that replace it.
     fn set_soundfield_order_cap(&mut self, cap: AmbisonicOrder);
@@ -267,7 +267,7 @@ impl AudioStateInternal for AudioState {
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<Self, AudioError> {
         AudioState::from_runtime(
             command_tx,
@@ -290,7 +290,7 @@ impl AudioStateInternal for AudioState {
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) {
         AudioState::replace_runtime(
             self,
@@ -305,7 +305,7 @@ impl AudioStateInternal for AudioState {
         )
     }
 
-    fn runtime_config(&self) -> &AudioConfig {
+    fn runtime_config(&self) -> &AudioMixerSettings {
         AudioState::runtime_config(self)
     }
 

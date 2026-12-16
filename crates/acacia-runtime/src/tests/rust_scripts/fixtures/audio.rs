@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_audio::{
-    AudioClip, AudioClock, AudioConfig, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput, AudioMixer,
+    AudioClip, AudioClock, AudioDevices, AudioEffectConfig, AudioEvents, AudioInput, AudioMixer, AudioMixerSettings,
     AudioNotice, AudioPlayOptions, AudioState, BeatClock, BusId,
 };
 use acacia_script_rs::{ScriptCtx, Update, script};
@@ -12,7 +12,7 @@ static STARTS: AtomicUsize = AtomicUsize::new(0);
 
 #[script(access(
     resource_write(AudioState, AudioMixer, AudioInput),
-    resource_read(AudioEvents, BeatClock, AudioClock, AudioConfig, AudioDevices),
+    resource_read(AudioEvents, BeatClock, AudioClock, AudioMixerSettings, AudioDevices),
     event_read(AudioNotice)
 ))]
 #[derive(Default, Clone)]
@@ -36,7 +36,7 @@ impl Update for AudioProbe {
         assert!(cx.resource::<AudioEvents>().is_some());
         assert!(cx.resource::<BeatClock>().is_some());
         assert!(cx.resource::<AudioClock>().is_some());
-        assert!(cx.resource::<AudioConfig>().is_some());
+        assert!(cx.resource::<AudioMixerSettings>().is_some());
         assert!(cx.resource::<AudioDevices>().is_some());
         {
             let mut input = cx.resource_mut::<AudioInput>().expect("host audio input");

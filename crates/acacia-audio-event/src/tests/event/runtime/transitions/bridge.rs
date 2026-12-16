@@ -4,7 +4,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
 fn authored() -> AudioEvent {
@@ -30,7 +30,7 @@ fn near(value: f32, mono: f32) {
 #[test]
 fn bridge_plays_between_departure_and_destination_on_exact_samples() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             virtual_voices: 3,
             ..Default::default()
@@ -180,7 +180,7 @@ fn seeking_during_a_bridge_preserves_live_control_of_the_departing_instrument() 
 #[test]
 fn both_bridge_edges_overlap_for_the_authored_fade_duration() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             virtual_voices: 3,
             ..Default::default()
@@ -304,7 +304,7 @@ fn tempo_edits_retime_departure_then_leave_the_bridge_duration_fixed() {
 #[test]
 fn cancelling_before_departure_preserves_source_and_releases_bridge_resources() {
     let mut h = Harness::with_config(
-        AudioConfig {
+        AudioMixerSettings {
             physical_voices: 2,
             virtual_voices: 3,
             ..Default::default()

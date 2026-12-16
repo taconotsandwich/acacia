@@ -31,7 +31,7 @@ mod syncs;
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioConfig, AudioMixer, AudioPlayOptions, AudioState};
+use acacia_audio::{AudioClip, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioState};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
@@ -103,7 +103,7 @@ impl Flow {
             .unwrap_or_else(|| panic!("no asset at {path}"))
     }
 
-    fn mixer(&self) -> AudioConfig {
+    fn mixer(&self) -> AudioMixerSettings {
         load_mixer(&self.editor.disk(MIXER_PATH)).unwrap()
     }
 

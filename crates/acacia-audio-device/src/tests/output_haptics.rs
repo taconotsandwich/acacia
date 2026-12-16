@@ -1,7 +1,7 @@
 use super::HapticMotors;
 use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::EnvelopeOptions;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 #[derive(Default)]
 struct Motors {
@@ -20,7 +20,7 @@ impl HapticMotors for Motors {
 
 #[test]
 fn a_haptic_row_reports_its_device_and_gains_until_its_bus_stops_driving() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();

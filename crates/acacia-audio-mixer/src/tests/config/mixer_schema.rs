@@ -11,7 +11,7 @@ use crate::HdrReleaseMode;
 use crate::ParameterDefinition;
 use crate::ParameterFlags;
 use crate::ParameterKind;
-use crate::config::{AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
+use crate::config::{AudioMixerSettings, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
 use acacia_audio_effects::AudioEffectConfig;
 
 fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
@@ -147,7 +147,7 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         ..Default::default()
     };
     buses[0].hdr = Some(window);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         master: crate::config::MasterConfig {
             hdr: Some(window),
             ..Default::default()

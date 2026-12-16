@@ -22,7 +22,7 @@ use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
+    command::AudioCommand, config::AudioMixerSettings, config::BusConfig, state::options::AudioPlayOptions,
 };
 use glam::Vec3;
 
@@ -35,8 +35,8 @@ struct Harness {
 }
 
 impl Harness {
-    fn base_config() -> AudioConfig {
-        AudioConfig {
+    fn base_config() -> AudioMixerSettings {
+        AudioMixerSettings {
             mix_layout: Some(SpeakerLayout::mono()),
             sample_rate: 1_000,
             buffer_size: 8,

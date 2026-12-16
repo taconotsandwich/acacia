@@ -12,7 +12,7 @@ use acacia_audio_spatial::{
 use acacia_audio_clock::ScheduledTime;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::ConcurrencyOptions;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::{
     event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, state::options::AudioPlacement,
@@ -35,7 +35,7 @@ fn clip() -> AudioClip {
 #[test]
 fn listener_changes_validate_and_commit_only_after_queue_acceptance() {
     let (tx, rx) = crossbeam_channel::bounded(1);
-    let state = AudioState::new(tx, &AudioConfig::default());
+    let state = AudioState::new(tx, &AudioMixerSettings::default());
     assert_eq!(state.listener(0).unwrap(), Some(AudioListener::default()));
     assert_eq!(state.listener(7).unwrap(), None);
     assert!(state.listener(8).is_err());
@@ -54,8 +54,8 @@ fn listener_changes_validate_and_commit_only_after_queue_acceptance() {
 #[test]
 fn raw_invalid_listener_commands_do_not_change_controller_or_renderer() {
     let (tx, rx) = crossbeam_channel::bounded(8);
-    let state = AudioState::new(tx, &AudioConfig::default());
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let state = AudioState::new(tx, &AudioMixerSettings::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     for (index, listener) in [(8, None), (0, Some(listener(f32::NAN)))] {
         state.try_send(AudioCommand::SetListener { index, listener }).unwrap();
         engine.apply_command(rx.recv().unwrap()).unwrap();
@@ -67,7 +67,7 @@ fn raw_invalid_listener_commands_do_not_change_controller_or_renderer() {
 #[test]
 fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
     let (tx, rx) = crossbeam_channel::bounded(1);
-    let mut state = AudioState::new(tx, &AudioConfig::default());
+    let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     let selection = ListenerSelection {
         mask: 0x80,
         blend: ListenerBlend::Weighted,
@@ -92,7 +92,7 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(state.voice_listeners(voice).unwrap(), selection);
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
     engine.apply_command(rx.recv().unwrap()).unwrap();
     state.set_voice_listeners(voice, silent).unwrap();
     engine.apply_command(rx.recv().unwrap()).unwrap();
@@ -117,8 +117,8 @@ fn scheduled_voice_selection_is_transactional_and_stale_handles_are_rejected() {
 #[test]
 fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_commits() {
     let (tx, rx) = crossbeam_channel::bounded(1);
-    let state = AudioState::new(tx, &AudioConfig::default());
-    let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
+    let state = AudioState::new(tx, &AudioMixerSettings::default());
+    let mut engine = MixerEngine::new_from_config(&AudioMixerSettings::default());
 
     let default = ListenerZoneFilter::default();
     assert_eq!(state.listener_zone_filter(0).unwrap(), default);
@@ -148,7 +148,7 @@ fn listener_zone_filter_validates_index_preserves_state_on_queue_failure_and_com
 #[test]
 fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
     let (tx, rx) = crossbeam_channel::bounded(16);
-    let mut state = AudioState::new(tx, &AudioConfig::default());
+    let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     state
         .configure_concurrency(
             "space",
@@ -187,7 +187,7 @@ fn farthest_admission_uses_each_voice_selection_and_tracks_live_changes() {
 #[test]
 fn source_component_updates_refresh_group_distance_and_nonspatial_priority() {
     let (tx, _rx) = crossbeam_channel::bounded(16);
-    let mut state = AudioState::new(tx, &AudioConfig::default());
+    let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     state.set_listener(7, Some(listener(4.0))).unwrap();
     state
         .configure_concurrency(

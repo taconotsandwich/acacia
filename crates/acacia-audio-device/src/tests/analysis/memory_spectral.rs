@@ -4,7 +4,7 @@ use acacia_audio_analysis::{
     SpectrumOptions, SpectrumShared, SpectrumSnapshot,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId};
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use std::sync::Arc;
 
 fn spectrum_options() -> SpectrumOptions {
@@ -136,7 +136,7 @@ fn running(mixer: &AudioMixer, constant_q: bool) -> bool {
 #[test]
 fn spectral_replacement_needs_overlap_headroom_and_queue_failure_preserves_the_live_tap() {
     for constant_q in [false, true] {
-        let config = AudioConfig::default();
+        let config = AudioMixerSettings::default();
         let (sender, receiver) = crossbeam_channel::bounded(1);
         let state = AudioState::new(sender.clone(), &config);
         let memory = state.memory();

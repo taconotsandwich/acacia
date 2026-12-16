@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, AudioState};
+use acacia_audio::{AudioClock, AudioMixerSettings, AudioPlugin, AudioState};
 use acacia_audio_ffi::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus, FfiMidiDispatchInfo, FfiMidiQueueStatus};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -43,7 +43,7 @@ const NO_QUEUE_STATUS: FfiMidiQueueStatus = FfiMidiQueueStatus {
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig::default());
+    app.add_resource(AudioMixerSettings::default());
     app.add_plugin(AudioPlugin::without_output());
     app
 }

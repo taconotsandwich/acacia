@@ -95,7 +95,7 @@ fn a_late_scrub_tick_stays_inside_the_silent_prefix() {
     let mut sound = OpenSound::open(&file, PreviewOutput::Manual).unwrap();
     sound.play(1.0).unwrap();
 
-    let buffer_size = sound.app.world.resource::<AudioConfig>().buffer_size as usize;
+    let buffer_size = sound.app.world.resource::<AudioMixerSettings>().buffer_size as usize;
     sound.rendered_at -= Duration::from_secs(4);
     let mut rendered = Rendered::default();
     let running = sound.pump(&mut rendered);
@@ -112,7 +112,7 @@ fn an_immediate_scrub_tick_renders_only_elapsed_frames() {
     let mut sound = OpenSound::open(&file, PreviewOutput::Manual).unwrap();
     sound.play(1.0).unwrap();
 
-    let buffer_size = sound.app.world.resource::<AudioConfig>().buffer_size as usize;
+    let buffer_size = sound.app.world.resource::<AudioMixerSettings>().buffer_size as usize;
     sound.rendered_at = Instant::now() + Duration::from_secs(60);
     let mut rendered = Rendered::default();
     let running = sound.pump(&mut rendered);

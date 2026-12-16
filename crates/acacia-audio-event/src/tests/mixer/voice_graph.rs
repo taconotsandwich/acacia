@@ -13,7 +13,7 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::{
-    config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
+    config::AudioMixerSettings, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode, state::options::AudioPlayOptions,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::{
@@ -44,7 +44,7 @@ struct Mix {
 
 impl Mix {
     fn new() -> Self {
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 1024,
             ..Default::default()
         };

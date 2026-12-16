@@ -9,10 +9,13 @@ fn stop_at(mixer: &mut MixerEngine, dsp_sample: u64, fade: Fade) {
 }
 
 fn pending_stop(mixer: &MixerEngine) -> Option<u64> {
-    mixer
-        .active_voices
-        .get(&VoiceId(1))
-        .and_then(|voice| voice.pending_stop.as_ref().filter(|pending| !pending.started).map(|pending| pending.at.dsp_sample()))
+    mixer.active_voices.get(&VoiceId(1)).and_then(|voice| {
+        voice
+            .pending_stop
+            .as_ref()
+            .filter(|pending| !pending.started)
+            .map(|pending| pending.at.dsp_sample())
+    })
 }
 
 fn monitored_ramp(
@@ -20,8 +23,14 @@ fn monitored_ramp(
     clip: &Arc<[f32]>,
     start_at: Option<u64>,
 ) -> acacia_audio_voice::voice::monitor::VoiceMonitor {
-    let monitor =
-        acacia_audio_voice::voice::monitor::VoiceMonitor::new(&[], 48_000, 0.0, 0.0, &acacia_audio_core::AudioMemory::default()).unwrap();
+    let monitor = acacia_audio_voice::voice::monitor::VoiceMonitor::new(
+        &[],
+        48_000,
+        0.0,
+        0.0,
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
     play_ramp(
         mixer,
         clip,
@@ -36,7 +45,7 @@ fn monitored_ramp(
 
 #[test]
 fn a_scheduled_stop_cuts_the_voice_on_its_sample_inside_a_block() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, None);
     render_mono(&mut mixer, 256);
@@ -56,7 +65,7 @@ fn a_scheduled_stop_cuts_the_voice_on_its_sample_inside_a_block() {
 
 #[test]
 fn a_scheduled_fade_out_starts_on_its_sample() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, None);
     render_mono(&mut mixer, 256);
@@ -78,7 +87,7 @@ fn a_scheduled_fade_out_starts_on_its_sample() {
 
 #[test]
 fn a_stop_already_due_applies_at_once() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, None);
     render_mono(&mut mixer, 256);
@@ -99,7 +108,7 @@ fn a_stop_already_due_applies_at_once() {
 
 #[test]
 fn a_stop_at_or_before_a_scheduled_start_cancels_the_voice() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, Some(1_000));
     assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Scheduled);
@@ -117,7 +126,7 @@ fn a_stop_at_or_before_a_scheduled_start_cancels_the_voice() {
 
 #[test]
 fn a_stop_after_a_scheduled_start_lands_inside_the_starting_block() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     let monitor = monitored_ramp(&mut mixer, &clip, Some(1_000));
 
@@ -139,7 +148,7 @@ fn a_stop_after_a_scheduled_start_lands_inside_the_starting_block() {
 
 #[test]
 fn a_later_stop_replaces_the_pending_one_and_an_immediate_stop_wins() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 256);
@@ -165,14 +174,12 @@ fn a_later_stop_replaces_the_pending_one_and_an_immediate_stop_wins() {
 
 #[test]
 fn a_pending_stop_fades_a_paused_voice_out_from_where_it_paused() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 256);
     mixer
-        .apply_command(AudioCommand::PauseVoice {
-            voice_id: VoiceId(1),
-        })
+        .apply_command(AudioCommand::PauseVoice { voice_id: VoiceId(1) })
         .unwrap();
 
     stop_at(&mut mixer, 300, Fade::linear(0.002));
@@ -186,7 +193,7 @@ fn a_pending_stop_fades_a_paused_voice_out_from_where_it_paused() {
 
 #[test]
 fn a_pending_stop_never_allocates_on_the_render_thread() {
-    let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
+    let mut mixer = MixerEngine::new_from_config(&AudioMixerSettings::default());
     let clip = ramp_clip(4_800);
     play_ramp(&mut mixer, &clip, VoiceStart::default());
     render_mono(&mut mixer, 64);

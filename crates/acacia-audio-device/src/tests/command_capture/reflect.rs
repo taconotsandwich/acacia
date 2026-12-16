@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::ReflectCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::render::reflections::ReflectionStorageInternal;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -41,8 +41,8 @@ struct Scene {
     rooms: Vec<ReflectiveRoom3D>,
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 64,
         physical_voices: 4,
@@ -53,7 +53,7 @@ fn config() -> AudioConfig {
 }
 
 impl Scene {
-    fn with_config(config: AudioConfig, settings: AudioReflectSettings, absorption: f32) -> Self {
+    fn with_config(config: AudioMixerSettings, settings: AudioReflectSettings, absorption: f32) -> Self {
         let geometry = ZoneGeometry3D::prepare(
             &ZoneShape3D::Box { size: HALF * 2.0 },
             Vec3::ZERO,

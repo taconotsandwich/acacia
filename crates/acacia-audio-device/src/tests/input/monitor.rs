@@ -9,7 +9,7 @@ use crate::AudioState;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_voice::voice::source::VoiceState;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -84,7 +84,7 @@ pub(super) struct Rig {
 }
 
 pub(super) fn rig(device_sample_rate: u32, device_channels: u16) -> Rig {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(device_channels).unwrap()),
         buffer_size: BLOCK as u32,
         ..Default::default()
@@ -241,7 +241,7 @@ fn the_watch_system_lets_go_of_a_voice_the_mixer_ended() {
 
 #[test]
 fn a_monitor_needs_a_capture_that_the_mixer_can_play() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, commands) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let options = AudioInputMonitorOptions::default();

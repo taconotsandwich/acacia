@@ -3,12 +3,12 @@ use crate::fixture::MixerFixture;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::{BusConfig, SendConfig, VcaConfig};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buses: vec![
             BusConfig {
                 name: "Singing".into(),

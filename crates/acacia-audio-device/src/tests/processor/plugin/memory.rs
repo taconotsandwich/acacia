@@ -1,11 +1,11 @@
 use super::*;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 
 #[test]
 fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_existing_entries() {
     let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let memory = audio.memory();
     let counts = Arc::new(Counters::default());
     let parameters = parameters();

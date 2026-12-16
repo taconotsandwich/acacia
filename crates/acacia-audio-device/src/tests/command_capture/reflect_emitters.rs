@@ -1,6 +1,6 @@
 //! One voice heard from several places, checked by what reaches the output.
 
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
@@ -358,7 +358,7 @@ fn slots_in_use(scene: &Scene) -> usize {
 
 #[test]
 fn every_position_costs_one_voice() {
-    let one_slot = AudioConfig {
+    let one_slot = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 4,
         ..config()

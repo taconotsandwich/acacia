@@ -1,7 +1,7 @@
 use crate::processor::AudioProcessorRegistry;
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{processor::plugin::AudioPluginId, processor::registry::AudioProcessor};
 use acacia_benchmark_support::AudioPluginFixture;
@@ -24,7 +24,7 @@ fn load(
 fn missing_shared_dependency_reports_the_loader_error_without_registering_factories() {
     let fixture = AudioPluginFixture::new(6);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let mut registry = AudioProcessorRegistry::default();
     let error = load(&mut registry, &mut audio, &fixture.path).unwrap_err();
     assert!(
@@ -44,7 +44,7 @@ fn missing_shared_dependency_reports_the_loader_error_without_registering_factor
 #[test]
 fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks() {
     let fixture = AudioPluginFixture::new(0);
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
     let mut registry = AudioProcessorRegistry::default();
@@ -92,7 +92,7 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
 #[test]
 fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamation() {
     let fixture = AudioPluginFixture::new(0);
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
@@ -128,7 +128,7 @@ fn incompatible_plugins_and_failed_factories_leave_no_partial_registrations() {
     for mode in 1..=5 {
         let fixture = AudioPluginFixture::new(mode);
         let (sender, _receiver) = crossbeam_channel::bounded(16);
-        let mut audio = AudioState::new(sender, &AudioConfig::default());
+        let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
         let mut registry = AudioProcessorRegistry::default();
         assert!(load(&mut registry, &mut audio, &fixture.path).is_err());
         assert_eq!(registry.iter().len(), 0);
@@ -145,7 +145,7 @@ fn incompatible_plugins_and_failed_factories_leave_no_partial_registrations() {
 fn plugin_name_conflicts_preserve_existing_registrations_without_calling_factories() {
     let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
-    let mut audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioMixerSettings::default());
     let mut registry = AudioProcessorRegistry::default();
     let counts = Arc::new(Counters::default());
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.

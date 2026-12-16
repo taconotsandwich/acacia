@@ -13,7 +13,7 @@ use acacia_audio_device::{AudioNotice, AudioState};
 use acacia_audio_io::AudioOutputFormat;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 
 use super::audio_output_switch;
@@ -45,7 +45,7 @@ fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default()
         .unwrap();
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         output_backend: Some(backend),
         ..Default::default()
     });
@@ -65,7 +65,7 @@ pub(crate) fn app_with_dead_runtime() -> (
     u64,
     RuntimeReceiver<acacia_audio_mixer::state::RuntimeAudioCommand>,
 ) {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (command_tx, command_rx) = runtime_channel(4);
@@ -110,7 +110,7 @@ fn switching_needs_an_installed_output() {
     drop(state);
 
     let (sender, _receiver) = crossbeam_channel::bounded(1);
-    let mut state = AudioState::new(sender, &AudioConfig::default());
+    let mut state = AudioState::new(sender, &AudioMixerSettings::default());
     assert!(matches!(
         state.switch_output_device(None, None),
         Err(AudioError::Device(message)) if message == "audio has no output runtime"

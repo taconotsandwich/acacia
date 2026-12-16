@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioEvent, AudioEventId, AudioEvents, AudioNotice, AudioState,
+    AudioClip, AudioClipLoadType, AudioEvent, AudioEventId, AudioEvents, AudioMixerSettings, AudioNotice, AudioState,
     EventState, Fade, Quantization,
 };
 use acacia_editor_protocol::routes::api;
@@ -95,7 +95,7 @@ pub(super) struct Audition {
 impl Audition {
     pub(super) fn start(
         definition: AudioEvent,
-        config: AudioConfig,
+        config: AudioMixerSettings,
         clip: Option<&Path>,
         output: PreviewOutput,
     ) -> Result<Self, String> {
@@ -207,7 +207,7 @@ impl Audition {
 /// What a thread needs to run one audition.
 pub(super) struct AuditionPlan {
     pub(super) definition: AudioEvent,
-    pub(super) config: AudioConfig,
+    pub(super) config: AudioMixerSettings,
     pub(super) clip: Option<PathBuf>,
     pub(super) output: PreviewOutput,
 }
@@ -321,10 +321,10 @@ impl ProgrammerPreview {
         let config = match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
             Ok(bytes) => {
                 let table = acacia_app::decode_authored_settings_table(&bytes).map_err(|error| error.to_string())?;
-                <AudioConfig as acacia_app::SettingsProvider>::from_settings_table(&table)
+                <AudioMixerSettings as acacia_app::SettingsProvider>::from_settings_table(&table)
                     .map_err(|error| error.to_string())?
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioConfig::default(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioMixerSettings::default(),
             Err(error) => return Err(error.to_string()),
         };
 

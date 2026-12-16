@@ -17,7 +17,7 @@ use acacia_audio_clock::transport::RuntimeSender;
 use acacia_audio_core::VoiceId;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::PreparedSpatialParams;
@@ -120,7 +120,7 @@ pub struct AudioState {
     speed_of_sound: f32,
     runtime_control: Option<AudioRuntimeControl>,
     runtime_generation: u64,
-    runtime_config: AudioConfig,
+    runtime_config: AudioMixerSettings,
     runtime_config_frozen: bool,
     streams: Option<Arc<acacia_audio_voice::stream::worker::StreamDriver>>,
     output: Option<acacia_audio_io::output::AudioOutputFormat>,
@@ -147,7 +147,7 @@ pub struct AudioLaneStates {
 }
 
 impl AudioState {
-    pub fn new(command_tx: Sender<AudioCommand>, config: &AudioConfig) -> Self {
+    pub fn new(command_tx: Sender<AudioCommand>, config: &AudioMixerSettings) -> Self {
         let diagnostics = AudioDiagnostics::default();
         let reclaim_rx = ReclaimReceiver::empty();
         let clock = Arc::new(DspClock::new(config.sample_rate));
@@ -173,7 +173,7 @@ impl AudioState {
         runtime_control: Option<AudioRuntimeControl>,
         runtime_generation: u64,
         runtime_config_frozen: bool,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         acacia_audio_mixer::config::register_runtime_apply(crate::plugin::apply_mixer_settings);
         let memory = runtime_control
@@ -498,7 +498,7 @@ impl AudioState {
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         Self::build(
             acacia_audio_mixer::state::AudioCommandSender::Runtime(command_tx),
@@ -522,7 +522,7 @@ impl AudioState {
         runtime_control: AudioRuntimeControl,
         runtime_generation: u64,
         runtime_config_frozen: bool,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) {
         debug_assert!(self.memory().is_same(&runtime_control.memory));
         self.command_capture.retire();
@@ -563,7 +563,7 @@ impl AudioState {
         self.deadline_sink = Arc::new(self.command_sink());
     }
 
-    pub(crate) fn runtime_config(&self) -> &AudioConfig {
+    pub(crate) fn runtime_config(&self) -> &AudioMixerSettings {
         &self.runtime_config
     }
 

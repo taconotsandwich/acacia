@@ -6,7 +6,7 @@ use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
-use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
+use acacia_audio_mixer::{config::AudioMixerSettings, config::BusConfig};
 use acacia_audio_mixer::{mixer::capture::AudioCaptureOptions, mixer::capture::AudioCaptureStatus};
 use acacia_audio_pcm::AudioCaptureFormat;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -34,7 +34,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
     for layout in layouts {
         for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
             let channels = layout.channels();
-            let config = AudioConfig {
+            let config = AudioMixerSettings {
                 mix_layout: Some(layout.clone()),
                 ..config()
             };
@@ -87,8 +87,8 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
     }
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         sample_rate: RATE,
         buffer_size: BLOCK as u32,
         buses: vec![BusConfig {

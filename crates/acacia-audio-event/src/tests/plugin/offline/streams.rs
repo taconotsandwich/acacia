@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_core::{AudioClip, AudioCodec};
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use std::sync::Arc;
 
@@ -47,7 +47,7 @@ fn app() -> App {
 fn app_with_ring(ring_ms: u32) -> App {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
-    app.add_resource(AudioConfig {
+    app.add_resource(AudioMixerSettings {
         sample_rate: 48_000,
         buffer_size: 256,
         stream_ring_ms: ring_ms,

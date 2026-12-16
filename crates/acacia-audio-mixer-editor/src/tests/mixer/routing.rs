@@ -319,7 +319,7 @@ fn the_page_lists_the_tree_sends_and_vcas_it_reads() {
     assert_eq!(routing.retired_text(), "None");
     assert_eq!(
         Routing::of("").unwrap().buses,
-        acacia_audio::AudioConfig::default().buses,
+        acacia_audio::AudioMixerSettings::default().buses,
         "no list means the default buses"
     );
 }

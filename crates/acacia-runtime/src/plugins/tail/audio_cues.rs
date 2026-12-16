@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioConfig, AudioEvent, AudioEvents, AudioPlayOptions, AudioState, Quantization,
+    AudioClip, AudioEvent, AudioEvents, AudioMixerSettings, AudioPlayOptions, AudioState, Quantization,
     source_graph::{SourceGraphDefinition, SourceGraphOptions},
 };
 use acacia_core::{Asset, AssetId};
@@ -73,7 +73,7 @@ fn load_cue_asset(world: &World, source: &AudioCueSource) -> Option<ResolvedCueA
     if hinted_type.as_deref() == Some(<SourceGraphDefinition as Asset>::TYPE_NAME) {
         let definition = server.load::<SourceGraphDefinition>(id).get()?;
         let sample_rate = resources
-            .borrow::<AudioConfig>()
+            .borrow::<AudioMixerSettings>()
             .map_or(48_000, |config| config.sample_rate);
         let clips = preload_graph_clips(&server);
         return Some(ResolvedCueAsset::Graph(definition, sample_rate, clips));
@@ -90,7 +90,7 @@ fn load_cue_asset(world: &World, source: &AudioCueSource) -> Option<ResolvedCueA
         .and_then(|handle| handle.get())
     {
         let sample_rate = resources
-            .borrow::<AudioConfig>()
+            .borrow::<AudioMixerSettings>()
             .map_or(48_000, |config| config.sample_rate);
         let clips = preload_graph_clips(&server);
         return Some(ResolvedCueAsset::Graph(definition, sample_rate, clips));

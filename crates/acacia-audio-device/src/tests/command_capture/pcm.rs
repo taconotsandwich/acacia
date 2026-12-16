@@ -6,7 +6,7 @@ use acacia_audio_capture::RecordedAnalyzerDefinition;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmRead, AudioPcmStatus, AudioPcmSubscription};
 
@@ -83,7 +83,7 @@ fn voice(run: &mut Run, capacity: u32) -> (VoiceId, AudioPcmSubscription) {
 #[test]
 fn command_capture_replays_voice_and_bus_pcm_pressure_timestamps_and_retirement() {
     let mut run = Run::new();
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,
@@ -340,7 +340,7 @@ fn command_capture_replays_pcm_readers_closed_before_writing_or_by_format_change
 fn command_capture_checkpoint_preserves_pcm_gaps_counters_and_closed_readers() {
     for closed in [false, true] {
         let mut run = Run::new();
-        let config = AudioConfig {
+        let config = AudioMixerSettings {
             buffer_size: 64,
             physical_voices: 4,
             virtual_voices: 4,

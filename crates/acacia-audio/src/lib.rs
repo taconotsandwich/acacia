@@ -372,7 +372,7 @@ pub use acacia_audio_mixer::components::AudioSource2D;
 pub use acacia_audio_mixer::components::AudioSource3D;
 pub use acacia_audio_mixer::components::AudioSourceComponent;
 pub use acacia_audio_mixer::components::AudioSourceSettings;
-pub use acacia_audio_mixer::config::AudioConfig;
+pub use acacia_audio_mixer::config::AudioMixerSettings;
 pub use acacia_audio_mixer::config::BusConfig;
 pub use acacia_audio_mixer::event::TransitionLatePolicy;
 pub use acacia_audio_mixer::event::automation::Automation;

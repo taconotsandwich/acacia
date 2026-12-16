@@ -2,7 +2,7 @@ use super::*;
 use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{BusId, RenderLimits, VoiceId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{AudioCommand, AudioConfig, VoiceStart};
+use acacia_audio_mixer::{AudioCommand, AudioMixerSettings, VoiceStart};
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
 
@@ -10,7 +10,7 @@ const BLOCK: usize = 100;
 
 #[test]
 fn a_stereo_device_keeps_the_frames_it_got_and_counts_the_rest_as_underrun() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         sample_rate: 1000,
         buffer_size: BLOCK as u32,
         ..Default::default()

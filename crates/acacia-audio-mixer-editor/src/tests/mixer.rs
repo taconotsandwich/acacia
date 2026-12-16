@@ -260,7 +260,7 @@ mod window_tests {
             }])
         }
 
-        fn open(&self, _config: &acacia_audio::AudioConfig) -> Result<AudioOutputFormat, OutputHostError> {
+        fn open(&self, _config: &acacia_audio::AudioMixerSettings) -> Result<AudioOutputFormat, OutputHostError> {
             Err(OutputHostError::Scripted("unused".into()))
         }
     }

@@ -20,7 +20,7 @@ pub mod state;
 
 pub use command::AudioCommand;
 pub use command::VoiceStart;
-pub use config::{AudioConfig, BusConfig};
+pub use config::{AudioMixerSettings, BusConfig};
 #[cfg(feature = "wav")]
 pub use mixer::capture::{AudioCaptureOptions, AudioCaptureStatus};
 pub use mixer::compensation::{CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus};

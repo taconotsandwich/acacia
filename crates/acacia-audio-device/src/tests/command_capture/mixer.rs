@@ -12,7 +12,7 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
@@ -26,8 +26,8 @@ use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedA
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{PlacedZone3D, ZoneLayerMask};
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

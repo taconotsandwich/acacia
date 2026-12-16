@@ -5,8 +5,8 @@ use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_voice::voice::source::VoiceSource;
 
-fn config(frames: u32, channels: u16) -> AudioConfig {
-    AudioConfig {
+fn config(frames: u32, channels: u16) -> AudioMixerSettings {
+    AudioMixerSettings {
         output_mode: AudioOutputMode::Manual,
         buffer_size: frames,
         physical_voices: 2,

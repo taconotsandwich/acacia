@@ -3,7 +3,7 @@
 
 use super::*;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use glam::Vec3;
@@ -11,8 +11,8 @@ use glam::Vec3;
 const FIELD: AmbisonicOrder = AmbisonicOrder(3);
 const FRAMES: usize = 16 * BLOCK;
 
-fn stereo(order: u8) -> AudioConfig {
-    AudioConfig {
+fn stereo(order: u8) -> AudioMixerSettings {
+    AudioMixerSettings {
         mix_layout: Some(SpeakerLayout::stereo()),
         sample_rate: 48_000,
         buffer_size: BLOCK as u32,

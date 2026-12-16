@@ -5,7 +5,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 #[test]
 fn audio_state_construction() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     let state = AudioState::new(tx, &config);
     assert_eq!(state.voice_pool.virtual_count(), 0);
@@ -14,7 +14,7 @@ fn audio_state_construction() {
 
 #[test]
 fn try_send_returns_original_command_when_queue_is_full() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(1);
     let state = AudioState::new(tx, &config);
     state.try_send(AudioCommand::SetMasterVolume { volume: 0.25 }).unwrap();
@@ -32,7 +32,7 @@ fn try_send_returns_original_command_when_queue_is_full() {
 
 #[test]
 fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let runtime_control = AudioRuntimeControl::new(Default::default());
     let generation = runtime_control.begin_generation();
     let (command_tx, command_rx) = acacia_audio_clock::transport::runtime_channel(1);
@@ -65,7 +65,7 @@ fn retired_runtime_generation_rejects_commands_without_filling_the_queue() {
 
 #[test]
 fn request_stop_all_reports_whether_the_runtime_was_fenced() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (direct_tx, _direct_rx) = crossbeam_channel::bounded(1);
     assert!(!AudioState::new(direct_tx, &config).request_stop_all());
 
@@ -96,7 +96,7 @@ fn request_stop_all_reports_whether_the_runtime_was_fenced() {
 #[test]
 fn the_internal_view_reports_whether_the_runtime_froze_its_config() {
     use crate::state::internal::AudioStateInternal;
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (direct_tx, _direct_rx) = crossbeam_channel::bounded(1);
     let direct = AudioState::new(direct_tx, &config);
     assert!(!AudioStateInternal::runtime_config_is_frozen(&direct));
@@ -123,7 +123,7 @@ fn the_internal_view_reports_whether_the_runtime_froze_its_config() {
 #[test]
 fn the_output_format_reads_back_what_the_open_output_reported() {
     use crate::state::internal::AudioStateInternal;
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, _rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     assert_eq!(state.output_format(), None);
@@ -143,7 +143,7 @@ fn the_output_format_reads_back_what_the_open_output_reported() {
 
 #[test]
 fn autoplay_status_is_shared_with_the_audio_resource() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(1);
     let control = AudioRuntimeControl::new(Default::default());
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(1, &control.memory).unwrap();
@@ -168,7 +168,7 @@ fn autoplay_status_is_shared_with_the_audio_resource() {
 
 #[test]
 fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (old_tx, _old_rx) = crossbeam_channel::bounded(config.command_queue_capacity);
     let mut state = AudioState::new(old_tx, &config);
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.25]), 48_000, 1, 1, 0.0);
@@ -191,11 +191,11 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
         )
         .unwrap();
 
-    let replacement_config = AudioConfig {
+    let replacement_config = AudioMixerSettings {
         physical_voices: 4,
         virtual_voices: 7,
         speed_of_sound: 330.0,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let (new_tx, _new_rx) = acacia_audio_clock::transport::runtime_channel(1);
     let (_reclaim_tx, reclaim_rx) = reclaim_channel(
@@ -229,7 +229,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
 
 #[test]
 fn play_rejects_a_buffer_with_a_partial_interleaved_frame() {
-    let config = AudioConfig::default();
+    let config = AudioMixerSettings::default();
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     let clip = acacia_audio_core::AudioClip::buffered(std::sync::Arc::from([0.0, 0.0, 0.0]), 48_000, 2, 1, 0.0);
@@ -243,11 +243,11 @@ fn play_rejects_a_buffer_with_a_partial_interleaved_frame() {
 
 #[test]
 fn queue_full_play_restores_the_voice_selected_for_eviction() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         physical_voices: 1,
         virtual_voices: 1,
         command_queue_capacity: 1,
-        ..AudioConfig::default()
+        ..AudioMixerSettings::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);

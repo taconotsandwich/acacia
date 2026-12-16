@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_core::AudioClip;
 use acacia_audio_mixer::mixer::state::MixerEngine;
-use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::voice::modulation::ModulatorState;
 use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::modulation::Modulator};
 use std::sync::Arc;
@@ -17,7 +17,7 @@ mod sidechain;
 
 #[test]
 fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };
@@ -176,7 +176,7 @@ fn random_hold_periods_land_on_integer_output_samples() {
 }
 
 fn rendered(chunk: usize) -> Vec<f32> {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };
@@ -249,7 +249,7 @@ fn scheduled_modulation_is_identical_across_callback_sizes_without_allocating() 
 #[test]
 fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_ignored() {
     let (sender, receiver) = crossbeam_channel::bounded(1);
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
     };

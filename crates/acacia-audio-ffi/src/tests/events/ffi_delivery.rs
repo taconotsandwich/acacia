@@ -19,7 +19,7 @@ fn set_language_selects_a_language_and_reports_each_refusal() {
     let mut world = acacia_ecs::World::new();
     world.insert_resource(AudioState::new(
         sender,
-        &acacia_audio_mixer::config::AudioConfig::default(),
+        &acacia_audio_mixer::config::AudioMixerSettings::default(),
     ));
 
     enter_world(&mut world, |scope| {

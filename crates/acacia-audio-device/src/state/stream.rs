@@ -13,7 +13,7 @@ use acacia_audio_core::{AudioError, AudioRenderState, VoiceId, validate_render_f
 use acacia_audio_io::input::{MonitorHost, StreamPlay};
 use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::push::{AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState};
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
@@ -313,7 +313,7 @@ impl AudioState {
 }
 
 impl MonitorHost for AudioState {
-    fn runtime_config(&self) -> &AudioConfig {
+    fn runtime_config(&self) -> &AudioMixerSettings {
         AudioState::runtime_config(self)
     }
 

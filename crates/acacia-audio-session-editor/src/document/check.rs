@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fmt;
 
 use acacia_app::SettingsProvider;
-use acacia_audio::{AudioConfig, AudioError};
+use acacia_audio::{AudioError, AudioMixerSettings};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, load_audio_bus_config};
 use acacia_editor_rs::EditorContext;
 use serde::de::DeserializeOwned;
@@ -199,9 +199,9 @@ pub fn project_bus_names() -> Result<Vec<String>, super::DocumentError> {
     let config = match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {
             let table = acacia_app::decode_authored_settings_table(&bytes)?;
-            AudioConfig::from_settings_table(&table)?
+            AudioMixerSettings::from_settings_table(&table)?
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioConfig::default(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioMixerSettings::default(),
         Err(source) => {
             return Err(super::DocumentError::Io {
                 path: MIXER_SETTINGS_PATH.into(),

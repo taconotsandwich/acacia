@@ -11,7 +11,7 @@ use acacia_audio_clock::EffectTarget;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
-use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::effects::chain::EffectChain;
 use acacia_audio_mixer::event::TransitionLatePolicy;
@@ -166,8 +166,8 @@ fn command_capture_replays_embedded_effect_curves_and_the_base_revealed_by_cance
     }
 }
 
-fn config() -> AudioConfig {
-    AudioConfig {
+fn config() -> AudioMixerSettings {
+    AudioMixerSettings {
         buffer_size: 64,
         physical_voices: 4,
         virtual_voices: 4,

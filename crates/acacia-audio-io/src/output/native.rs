@@ -6,15 +6,15 @@ enum SwitchRequest {
     Route(std::sync::mpsc::SyncSender<Option<acacia_audio_mixer::backend::DeviceRoute>>),
     Mode {
         mode: AudioOutputMode,
-        config: AudioConfig,
+        config: AudioMixerSettings,
         reply: std::sync::mpsc::SyncSender<Result<Option<OutputModeChange>, OutputError>>,
     },
     Switch {
-        config: AudioConfig,
+        config: AudioMixerSettings,
         reply: std::sync::mpsc::SyncSender<Result<AudioOutputFormat, OutputError>>,
     },
     Recover {
-        config: AudioConfig,
+        config: AudioMixerSettings,
         reply: std::sync::mpsc::SyncSender<Result<RecoveredOutput, OutputError>>,
     },
 }
@@ -35,7 +35,7 @@ struct NativeOutput {
     session: Arc<crate::session::Session>,
     device_epoch: u64,
     suspended: bool,
-    current_config: AudioConfig,
+    current_config: AudioMixerSettings,
 }
 
 impl NativeOutput {
@@ -56,7 +56,7 @@ impl NativeOutput {
         }
     }
 
-    fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
+    fn switch_device(&mut self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputError> {
         let mut restore = false;
         if self.current_config.output_backend == Some(acacia_audio_mixer::backend::AudioBackend::Asio)
             && let Some(stream) = &mut self.stream._stream
@@ -83,8 +83,8 @@ impl NativeOutput {
     }
 }
 
-fn selected_config(config: &AudioConfig, format: &AudioOutputFormat) -> AudioConfig {
-    AudioConfig {
+fn selected_config(config: &AudioMixerSettings, format: &AudioOutputFormat) -> AudioMixerSettings {
+    AudioMixerSettings {
         output_backend: Some(format.backend),
         output_device: Some(format.device_id.clone()),
         sample_rate: format.sample_rate,
@@ -94,7 +94,7 @@ fn selected_config(config: &AudioConfig, format: &AudioOutputFormat) -> AudioCon
 
 impl OutputLifetime {
     pub(super) fn open(
-        config: AudioConfig,
+        config: AudioMixerSettings,
         diagnostics: AudioDiagnostics,
         control: AudioRuntimeControl,
         clock: Option<Arc<DspClock>>,
@@ -207,7 +207,7 @@ impl OutputLifetime {
         ))
     }
 
-    pub fn switch_device(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
+    pub fn switch_device(&self, config: &AudioMixerSettings) -> Result<AudioOutputFormat, OutputError> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
             .send(SwitchRequest::Switch {
@@ -231,7 +231,7 @@ impl OutputLifetime {
     pub fn set_mode(
         &self,
         mode: AudioOutputMode,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<Option<OutputModeChange>, OutputError> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
@@ -254,7 +254,7 @@ impl OutputLifetime {
 
     pub fn begin_recovery(
         &self,
-        config: &AudioConfig,
+        config: &AudioMixerSettings,
     ) -> Result<std::sync::mpsc::Receiver<Result<RecoveredOutput, OutputError>>, OutputError> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
@@ -271,8 +271,8 @@ impl OutputLifetime {
 }
 
 fn recover(
-    config: &AudioConfig,
-    mut open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, OutputError>,
+    config: &AudioMixerSettings,
+    mut open: impl FnMut(&AudioMixerSettings) -> Result<AudioOutputFormat, OutputError>,
 ) -> Result<RecoveredOutput, OutputError> {
     config
         .select_output(|requested| open(requested).map_err(Into::into))

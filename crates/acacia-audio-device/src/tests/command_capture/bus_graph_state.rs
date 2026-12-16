@@ -9,7 +9,7 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
-use acacia_audio_mixer::config::{AudioConfig, BusConfig, BusSend, SidechainDuck};
+use acacia_audio_mixer::config::{AudioMixerSettings, BusConfig, BusSend, SidechainDuck};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{
     graph::BusGraph,
@@ -24,7 +24,7 @@ use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::modulation::ModulatorState;
 
 fn graph() -> Box<BusGraph> {
-    let config = AudioConfig {
+    let config = AudioMixerSettings {
         buffer_size: 64,
         vcas: vec![acacia_audio_mixer::config::VcaConfig {
             name: "Music".into(),
