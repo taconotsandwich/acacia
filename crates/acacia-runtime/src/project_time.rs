@@ -34,7 +34,7 @@ pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Re
 
     #[cfg(feature = "acacia-physics3d")]
     if engine_packages.iter().any(|name| name == "acacia-physics3d")
-        && let Some(physics) = app.world.get_resource::<acacia_physics3d::PhysicsConfig3D>()
+        && let Some(physics) = app.world.get_resource::<acacia_physics3d::PhysicsSettings3D>()
     {
         configured.push(("physics", physics.fixed_timestep));
     }
@@ -81,7 +81,7 @@ pub fn apply_controlled_clock(
     clock.validate()?;
     if let Some(fixed_delta_secs) = clock.fixed_delta_secs {
         #[cfg(feature = "acacia-physics3d")]
-        if let Some(config) = app.world.get_resource_mut::<acacia_physics3d::PhysicsConfig3D>() {
+        if let Some(config) = app.world.get_resource_mut::<acacia_physics3d::PhysicsSettings3D>() {
             config.fixed_timestep = fixed_delta_secs;
         }
         #[cfg(feature = "acacia-physics2d")]

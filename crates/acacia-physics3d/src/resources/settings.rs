@@ -21,7 +21,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default, deny_unknown_fields)]
-pub struct PhysicsConfig3D {
+pub struct PhysicsSettings3D {
     pub gravity: Vec3,
     pub fixed_timestep: f32,
     pub velocity_iterations: u32,
@@ -40,7 +40,7 @@ pub struct PhysicsConfig3D {
     pub queries_hit_triggers: bool,
 }
 
-impl Default for PhysicsConfig3D {
+impl Default for PhysicsSettings3D {
     fn default() -> Self {
         Self {
             gravity: Vec3::new(0.0, -9.81, 0.0),
@@ -57,7 +57,7 @@ impl Default for PhysicsConfig3D {
     }
 }
 
-impl PhysicsConfig3D {
+impl PhysicsSettings3D {
     pub fn validate(&self) -> Result<(), SettingsError> {
         validate_base_config(
             self.gravity.is_finite(),
@@ -77,13 +77,13 @@ impl PhysicsConfig3D {
     }
 
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
-        fixed_update_delta("PhysicsConfig3D", self.validate(), self.fixed_timestep, clock)
+        fixed_update_delta("PhysicsSettings3D", self.validate(), self.fixed_timestep, clock)
     }
 }
 
-impl Resource for PhysicsConfig3D {}
+impl Resource for PhysicsSettings3D {}
 
-impl SettingsProvider for PhysicsConfig3D {
+impl SettingsProvider for PhysicsSettings3D {
     const KEY: &'static str = "physics";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -96,7 +96,7 @@ impl SettingsProvider for PhysicsConfig3D {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for PhysicsConfig3D {
+impl AuthoringSettingsProvider for PhysicsSettings3D {
     const DISPLAY_NAME: &'static str = "Physics";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
@@ -227,5 +227,5 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
 }
 
 #[cfg(test)]
-#[path = "../tests/resources/config/mod.rs"]
+#[path = "../tests/resources/settings/mod.rs"]
 mod tests;

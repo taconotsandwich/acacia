@@ -45,7 +45,7 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         ProjectSettingsMetadata::provider::<acacia_app::ZoneLayerSettings>(),
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
-    categories.push(ProjectSettingsMetadata::provider::<acacia_physics3d::PhysicsConfig3D>());
+    categories.push(ProjectSettingsMetadata::provider::<acacia_physics3d::PhysicsSettings3D>());
     #[cfg(feature = "editor-package-acacia-physics2d")]
     categories.push(ProjectSettingsMetadata::provider::<acacia_physics2d::PhysicsSettings2D>());
     #[cfg(feature = "editor-package-acacia-audio")]

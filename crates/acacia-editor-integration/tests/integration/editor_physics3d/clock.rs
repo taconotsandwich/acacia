@@ -84,7 +84,7 @@ fn controlled_clock_preserves_authored_physics_rate_without_override() {
     let world = backend.play_session().unwrap().world();
     assert_eq!(world.resource::<FixedTimestep>().fixed_delta_secs, 0.03125);
     assert_eq!(
-        world.resource::<acacia_physics3d::PhysicsConfig3D>().fixed_timestep,
+        world.resource::<acacia_physics3d::PhysicsSettings3D>().fixed_timestep,
         0.03125
     );
     backend.exit().unwrap();
@@ -114,7 +114,7 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
     let world = backend.play_session().unwrap().world();
     assert_eq!(world.resource::<Time>().delta_secs(), 0.0625);
     assert_eq!(
-        world.resource::<acacia_physics3d::PhysicsConfig3D>().fixed_timestep,
+        world.resource::<acacia_physics3d::PhysicsSettings3D>().fixed_timestep,
         0.015625
     );
     assert!(matches!(

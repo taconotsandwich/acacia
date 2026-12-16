@@ -4,8 +4,8 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{
-    Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D, PhysicsConfig3D,
-    PhysicsHit3D, PhysicsOverlap3D, QueryShape3D, Rigidbody3D, TriggerEvent3D,
+    Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D, PhysicsHit3D,
+    PhysicsOverlap3D, PhysicsSettings3D, QueryShape3D, Rigidbody3D, TriggerEvent3D,
 };
 use glam::{Quat, Vec3};
 
@@ -52,7 +52,7 @@ impl PhysicsBackend3D for StepGround {
         _: &WorldTransform3D,
         _: Option<&Collider3D>,
         _: Option<&ColliderProps3D>,
-        _: &PhysicsConfig3D,
+        _: &PhysicsSettings3D,
     ) {
         unreachable!()
     }
@@ -164,7 +164,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn step(&mut self, _: &PhysicsConfig3D) {
+    fn step(&mut self, _: &PhysicsSettings3D) {
         unreachable!()
     }
 

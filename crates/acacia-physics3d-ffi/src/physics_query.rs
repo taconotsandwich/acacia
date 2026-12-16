@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D, PhysicsLayerMask};
+use acacia_physics3d::{PhysicsHit3D, PhysicsLayerMask, PhysicsSettings3D};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -25,7 +25,7 @@ fn validate_query(query: FfiPhysicsQueryFfi) -> Result<(), StatusCode> {
 
 fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<PhysicsQueryFilter3D, StatusCode> {
     let queries_hit_triggers = world
-        .get_resource::<PhysicsConfig3D>()
+        .get_resource::<PhysicsSettings3D>()
         .map(|config| config.queries_hit_triggers)
         .unwrap_or(true);
 
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) ->
             return report("out_gravity", ArgError::Null { len: None });
         }
 
-        match with_world(|world| world.get_resource::<PhysicsConfig3D>().map(|config| config.gravity)) {
+        match with_world(|world| world.get_resource::<PhysicsSettings3D>().map(|config| config.gravity)) {
             Some(Some(gravity)) => {
                 out_gravity.write(gravity.into());
                 StatusCode::Ok
@@ -96,7 +96,7 @@ pub extern "C" fn acacia_physics3d_set_gravity(gravity: In<'_, FfiVec3>) -> Stat
             Err(status) => return status,
         };
         match with_world_mut(|world| {
-            if let Some(config) = world.get_resource_mut::<PhysicsConfig3D>() {
+            if let Some(config) = world.get_resource_mut::<PhysicsSettings3D>() {
                 config.gravity = gravity;
                 StatusCode::Ok
             } else {

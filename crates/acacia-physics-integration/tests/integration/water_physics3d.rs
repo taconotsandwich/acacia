@@ -3,7 +3,7 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
-use acacia_physics3d::{Collider3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_water::{Buoyancy, WaterPlugin, WaterSurface};
 use glam::{Quat, Vec3};
@@ -25,7 +25,7 @@ fn floating_app() -> App {
     app.add_plugin(PhysicsPlugin3D);
     app.add_plugin(WaterPlugin);
     app.add_resource(clock());
-    app.world.resource_mut::<PhysicsConfig3D>().fixed_timestep = STEP;
+    app.world.resource_mut::<PhysicsSettings3D>().fixed_timestep = STEP;
     still_water(&mut app);
     app
 }

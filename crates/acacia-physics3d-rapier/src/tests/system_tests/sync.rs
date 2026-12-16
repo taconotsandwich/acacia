@@ -7,7 +7,7 @@ use crate::backend::builders::{build_rapier_body, build_rapier_collider};
 use acacia_ecs::{CollisionFilter, WorldTransform3D};
 use acacia_physics_rapier::dim3::body_type_to_rapier;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
-use acacia_physics3d::{Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsSettings3D, Rigidbody3D};
 
 fn make_transform(pos: Vec3) -> WorldTransform3D {
     WorldTransform3D {
@@ -24,8 +24,8 @@ fn make_dynamic_rb() -> Rigidbody3D {
     }
 }
 
-fn default_config() -> PhysicsConfig3D {
-    PhysicsConfig3D::default()
+fn default_config() -> PhysicsSettings3D {
+    PhysicsSettings3D::default()
 }
 
 #[test]
@@ -210,10 +210,10 @@ fn ccd_enabled_propagates_to_rapier_body() {
 
 #[test]
 fn sleep_thresholds_applied_to_body() {
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         linear_sleep_threshold: 0.2,
         angular_sleep_threshold: 0.3,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     let rb = make_dynamic_rb();
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &config);
@@ -333,7 +333,7 @@ fn sync_updates_freeze_position_z_and_resets_kinematic_next_position() {
 fn sync_entity_updates_changed_collider_collision_groups() {
     let mut backend = RapierBackend3D::new();
     let entity = Entity::new(3, 1);
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::ZERO,
         ..default_config()
     };
@@ -512,7 +512,7 @@ fn sync_child_collider_reparents_and_updates_in_place() {
     let parent_a = Entity::new(7, 1);
     let parent_b = Entity::new(8, 1);
     let child = Entity::new(9, 1);
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::ZERO,
         ..default_config()
     };

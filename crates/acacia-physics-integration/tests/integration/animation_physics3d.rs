@@ -11,7 +11,7 @@ use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
 use acacia_ecs::{FixedTimestep, FrameExecution, Transform3D, WorldTransform3D};
 use acacia_loader::Handle;
-use acacia_physics3d::{PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::{Mat4, Quat, Vec3};
 
@@ -33,7 +33,7 @@ fn app(physics_first: bool) -> App {
         app.add_plugin(PhysicsPlugin3D);
     }
     app.world.resource_mut::<FixedTimestep>().fixed_delta_secs = 0.1;
-    let config = app.world.resource_mut::<PhysicsConfig3D>();
+    let config = app.world.resource_mut::<PhysicsSettings3D>();
     config.fixed_timestep = 0.1;
     config.gravity = Vec3::ZERO;
     app

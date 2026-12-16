@@ -5,8 +5,7 @@ fn write_settings_file(project_dir: &std::path::Path, relative: &str, content: &
 }
 
 fn decode_runtime_manifest(ctx: &BuildContext) -> RuntimeManifest {
-    let bytes = std::fs::read(ctx.build_dir.join("data/runtime.bin"))
-        .expect("runtime manifest should exist");
+    let bytes = std::fs::read(ctx.build_dir.join("data/runtime.bin")).expect("runtime manifest should exist");
     acacia_loader::binary_manifest::from_bytes(&bytes).expect("runtime manifest should decode")
 }
 
@@ -18,27 +17,19 @@ fn game_outputs_preserve_engine_identity() {
         "[project]\nname = \"identity\"\n[engine]\nversion = \"99.0.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
-    let ctx =
-        BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
     write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
     let manifest = decode_runtime_manifest(&ctx);
-    let receipt: RuntimeBuildReceipt = toml::from_str(
-        &std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap(),
-    )
-    .unwrap();
+    let receipt: RuntimeBuildReceipt =
+        toml::from_str(&std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap()).unwrap();
     assert_eq!(manifest.engine_identity, ctx.engine_identity);
     assert_eq!(receipt.engine_identity, manifest.engine_identity);
     assert_ne!(manifest.engine_identity.version(), "99.0.0");
-    let image = acacia_loader::ContentImageBuilder::new(
-        acacia_loader::binary_manifest::encode(&manifest).unwrap(),
-    );
+    let image = acacia_loader::ContentImageBuilder::new(acacia_loader::binary_manifest::encode(&manifest).unwrap());
     let encoded = image.encode().unwrap();
     let decoded = acacia_loader::ContentImage::from_bytes(&encoded).unwrap();
-    assert_eq!(
-        decoded.runtime_manifest().unwrap().engine_identity,
-        ctx.engine_identity
-    );
+    assert_eq!(decoded.runtime_manifest().unwrap().engine_identity, ctx.engine_identity);
 }
 
 #[test]
@@ -64,11 +55,13 @@ startup_world = "assets/worlds/levels/start.acacia"
     .unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/levels/start.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "start"
 format_version = {NODE_FORMAT}
-"#),
+"#
+        ),
     )
     .unwrap();
 
@@ -78,23 +71,14 @@ format_version = {NODE_FORMAT}
 
     assert!(ctx.build_dir.join("data/worlds/levels/start.bin").exists());
     let manifest = decode_runtime_manifest(&ctx);
-    assert_eq!(
-        manifest.startup_node_bin.as_deref(),
-        Some("worlds/levels/start.bin")
-    );
+    assert_eq!(manifest.startup_node_bin.as_deref(), Some("worlds/levels/start.bin"));
     assert_eq!(manifest.max_save_slots, 10);
     assert_eq!(manifest.persistence_encryption, "none");
     assert_eq!(manifest.persistence_integrity, "none");
     assert_eq!(manifest.persistence_secret_key_env, None);
     assert_eq!(manifest.engine_packages, vec!["acacia-core".to_string()]);
-    assert_eq!(
-        manifest.graphics.device_preference,
-        DevicePreference::Auto
-    );
-    assert_eq!(
-        manifest.graphics.software_adapter,
-        SoftwareAdapterPolicy::Forbid
-    );
+    assert_eq!(manifest.graphics.device_preference, DevicePreference::Auto);
+    assert_eq!(manifest.graphics.software_adapter, SoftwareAdapterPolicy::Forbid);
 }
 
 #[test]
@@ -120,14 +104,8 @@ software_adapter = "require"
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
-    assert_eq!(
-        manifest.graphics.device_preference,
-        DevicePreference::Performance
-    );
-    assert_eq!(
-        manifest.graphics.software_adapter,
-        SoftwareAdapterPolicy::Require
-    );
+    assert_eq!(manifest.graphics.device_preference, DevicePreference::Performance);
+    assert_eq!(manifest.graphics.software_adapter, SoftwareAdapterPolicy::Require);
 }
 
 #[test]
@@ -153,11 +131,13 @@ startup_world = "assets/scenes/main.runtime.acacia"
     .unwrap();
     std::fs::write(
         project_dir.join("assets/scenes/main.runtime.acacia"),
-        format!(r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "00000000-0000-0000-0000-000000000011"
 name = "main-runtime"
 format_version = {NODE_FORMAT}
-"#),
+"#
+        ),
     )
     .unwrap();
 
@@ -167,18 +147,9 @@ format_version = {NODE_FORMAT}
 
     assert!(ctx.build_dir.join("data/scenes/main.runtime.bin").exists());
     let manifest = decode_runtime_manifest(&ctx);
-    assert_eq!(
-        manifest.startup_node_bin.as_deref(),
-        Some("scenes/main.runtime.bin")
-    );
-    assert_eq!(
-        manifest.graphics.device_preference,
-        DevicePreference::Auto
-    );
-    assert_eq!(
-        manifest.graphics.software_adapter,
-        SoftwareAdapterPolicy::Forbid
-    );
+    assert_eq!(manifest.startup_node_bin.as_deref(), Some("scenes/main.runtime.bin"));
+    assert_eq!(manifest.graphics.device_preference, DevicePreference::Auto);
+    assert_eq!(manifest.graphics.software_adapter, SoftwareAdapterPolicy::Forbid);
 }
 
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-import-gltf"))]
@@ -206,30 +177,10 @@ enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
 
     let manifest = decode_runtime_manifest(&ctx);
     assert!(manifest.engine_packages.iter().any(|i| i == "acacia-core"));
-    assert!(
-        manifest
-            .engine_packages
-            .iter()
-            .any(|i| i == "acacia-rendering2d")
-    );
-    assert!(
-        !manifest
-            .engine_packages
-            .iter()
-            .any(|i| i == "acacia-platform-build")
-    );
-    assert!(
-        !manifest
-            .engine_packages
-            .iter()
-            .any(|i| i == "acacia-platform-macos")
-    );
-    assert!(
-        !manifest
-            .engine_packages
-            .iter()
-            .any(|i| i == "acacia-import-gltf")
-    );
+    assert!(manifest.engine_packages.iter().any(|i| i == "acacia-rendering2d"));
+    assert!(!manifest.engine_packages.iter().any(|i| i == "acacia-platform-build"));
+    assert!(!manifest.engine_packages.iter().any(|i| i == "acacia-platform-macos"));
+    assert!(!manifest.engine_packages.iter().any(|i| i == "acacia-import-gltf"));
 }
 
 #[cfg(feature = "acacia-persistence")]
@@ -264,10 +215,7 @@ enabled = []
     assert_eq!(manifest.max_save_slots, 5);
     assert_eq!(manifest.persistence_encryption, "aes-256-gcm");
     assert_eq!(manifest.persistence_integrity, "hmac-sha256");
-    assert_eq!(
-        manifest.persistence_secret_key_env.as_deref(),
-        Some("ACACIA_SAVE_KEY")
-    );
+    assert_eq!(manifest.persistence_secret_key_env.as_deref(), Some("ACACIA_SAVE_KEY"));
 }
 
 #[cfg(feature = "acacia-persistence")]
@@ -428,7 +376,7 @@ fn linked_settings_providers_own_their_literal_keys() {
         #[cfg(feature = "acacia-audio")]
         <acacia_audio::AudioConfig as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-physics3d")]
-        <acacia_physics3d::PhysicsConfig3D as acacia_app::SettingsProvider>::KEY,
+        <acacia_physics3d::PhysicsSettings3D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-physics2d")]
         <acacia_physics2d::PhysicsSettings2D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-navigation3d")]
@@ -473,7 +421,10 @@ fn runtime_manifest_navigation_settings_follow_dimension_packages_for_both_roles
             let expected = package != "acacia-navigation";
             assert_eq!(ctx.build_dir.join("data").join(settings_path).is_file(), expected);
             assert_eq!(
-                decode_runtime_manifest(&ctx).project_settings.iter().any(|path| path == settings_path),
+                decode_runtime_manifest(&ctx)
+                    .project_settings
+                    .iter()
+                    .any(|path| path == settings_path),
                 expected
             );
         }

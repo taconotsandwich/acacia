@@ -3,7 +3,7 @@ use glam::Vec3;
 use rapier3d::prelude::*;
 
 use crate::backend::RapierBackend3D;
-use acacia_physics3d::PhysicsConfig3D;
+use acacia_physics3d::PhysicsSettings3D;
 
 fn make_world_with_dynamic_body(entity: Entity, pos_y: f32) -> RapierBackend3D {
     let mut world = RapierBackend3D::new();
@@ -16,7 +16,7 @@ fn make_world_with_dynamic_body(entity: Entity, pos_y: f32) -> RapierBackend3D {
     world
 }
 
-fn step_world(world: &mut RapierBackend3D, config: &PhysicsConfig3D, steps: u32) {
+fn step_world(world: &mut RapierBackend3D, config: &PhysicsSettings3D, steps: u32) {
     let gravity = acacia_physics_rapier::dim3::vec3_to_rapier(config.gravity);
     world.core.integration_parameters.dt = config.fixed_timestep;
     for _ in 0..steps {
@@ -28,7 +28,7 @@ fn step_world(world: &mut RapierBackend3D, config: &PhysicsConfig3D, steps: u32)
 fn gravity_moves_dynamic_body_down() {
     let entity = Entity::new(1, 1);
     let mut world = make_world_with_dynamic_body(entity, 10.0);
-    let config = PhysicsConfig3D::default();
+    let config = PhysicsSettings3D::default();
 
     step_world(&mut world, &config, 30);
 
@@ -49,7 +49,7 @@ fn static_body_does_not_move() {
     let handle = world.lookup_body(entity).unwrap();
     world.insert_collider(entity, collider, handle);
 
-    let config = PhysicsConfig3D::default();
+    let config = PhysicsSettings3D::default();
     step_world(&mut world, &config, 30);
 
     let body = world.body(entity).unwrap();
@@ -66,7 +66,7 @@ fn kinematic_body_not_affected_by_gravity() {
         .build();
     world.insert_body(entity, body);
 
-    let config = PhysicsConfig3D::default();
+    let config = PhysicsSettings3D::default();
     step_world(&mut world, &config, 30);
 
     let body = world.body(entity).unwrap();
@@ -90,9 +90,9 @@ fn force_application_moves_body() {
     let handle = world.lookup_body(entity).unwrap();
     world.insert_collider(entity, collider, handle);
 
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::ZERO,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
 
     {
@@ -120,9 +120,9 @@ fn impulse_application_moves_body() {
     let handle = world.lookup_body(entity).unwrap();
     world.insert_collider(entity, collider, handle);
 
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         gravity: Vec3::ZERO,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
 
     {
@@ -140,9 +140,9 @@ fn impulse_application_moves_body() {
 #[test]
 fn timestep_set_on_integration_parameters() {
     let mut world = RapierBackend3D::new();
-    let config = PhysicsConfig3D {
+    let config = PhysicsSettings3D {
         fixed_timestep: 1.0 / 120.0,
-        ..PhysicsConfig3D::default()
+        ..PhysicsSettings3D::default()
     };
     world.core.integration_parameters.dt = config.fixed_timestep;
     assert!((world.core.integration_parameters.dt - 1.0 / 120.0).abs() < 1e-8);

@@ -8,7 +8,7 @@ use acacia_physics_rapier::dim3::{
 use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
 use acacia_physics3d::{
     Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D,
-    PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
+    PhysicsSettings3D, Rigidbody3D, TriggerEvent3D,
 };
 use glam::{Quat, Vec3};
 use smallvec::SmallVec;
@@ -28,7 +28,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         global: &WorldTransform3D,
         collider: Option<&EcsCollider>,
         props: Option<&ColliderProps3D>,
-        config: &PhysicsConfig3D,
+        config: &PhysicsSettings3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
             let groups = collider_interaction_groups(props);
@@ -310,7 +310,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
 
-    fn step(&mut self, config: &PhysicsConfig3D) {
+    fn step(&mut self, config: &PhysicsSettings3D) {
         let gravity = vec3_to_rapier(config.gravity);
         self.core.integration_parameters.dt = config.fixed_timestep;
         self.core.integration_parameters.num_solver_iterations = config.velocity_iterations as usize;
