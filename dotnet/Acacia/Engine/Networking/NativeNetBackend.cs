@@ -69,7 +69,7 @@ internal sealed partial class NativeNetBackend : INetBackend
         }
     }
 
-    public ClientId Connect(NetworkClientOptions options)
+    public ConnectionId Connect(NetworkClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (options.Endpoint.Transport != NetworkTransportKind.Quic)
@@ -130,7 +130,7 @@ internal sealed partial class NativeNetBackend : INetBackend
                     NetStatus.ThrowIfError(status, $"acacia_net_quic_connect_{trust.Kind}");
                 }
                 _active = true;
-                return new ClientId(outConn);
+                return new ConnectionId(outConn);
             }
         }
         finally
@@ -211,13 +211,13 @@ internal sealed partial class NativeNetBackend : INetBackend
         }
     }
 
-    public void Disconnect(ClientId conn)
+    public void Disconnect(ConnectionId conn)
     {
         uint status = NativeMethods.acacia_net_disconnect(conn.Raw);
         NetStatus.ThrowIfError(status, "acacia_net_disconnect");
     }
 
-    public IReadOnlyCollection<ClientId> ConnectionsSnapshot()
+    public IReadOnlyCollection<ConnectionId> ConnectionsSnapshot()
     {
         int count = 0;
         unsafe
@@ -226,11 +226,11 @@ internal sealed partial class NativeNetBackend : INetBackend
             if (probe != 0)
             {
                 NetStatus.ConsumeAndIgnoreLastError();
-                return Array.Empty<ClientId>();
+                return Array.Empty<ConnectionId>();
             }
         }
         if (count <= 0)
-            return Array.Empty<ClientId>();
+            return Array.Empty<ConnectionId>();
 
         for (int attempt = 0; attempt < 4; attempt++)
         {
@@ -244,25 +244,25 @@ internal sealed partial class NativeNetBackend : INetBackend
                     if (status != 0)
                     {
                         NetStatus.ConsumeAndIgnoreLastError();
-                        return Array.Empty<ClientId>();
+                        return Array.Empty<ConnectionId>();
                     }
                 }
             }
 
             if (wrote < 0)
-                return Array.Empty<ClientId>();
+                return Array.Empty<ConnectionId>();
             if (wrote > raw.Length)
             {
                 count = wrote;
                 continue;
             }
 
-            var result = new ClientId[wrote];
+            var result = new ConnectionId[wrote];
             for (int i = 0; i < wrote; i++)
-                result[i] = new ClientId(raw[i]);
+                result[i] = new ConnectionId(raw[i]);
             return result;
         }
-        return Array.Empty<ClientId>();
+        return Array.Empty<ConnectionId>();
     }
 
     public void Stop()
@@ -320,7 +320,7 @@ internal sealed partial class NativeNetBackend : INetBackend
         NetStatus.ThrowIfError(status, "acacia_net_register_recv");
     }
 
-    public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
+    public void SendBytes(ConnectionId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         unsafe
         {
@@ -433,7 +433,7 @@ internal sealed partial class NativeNetBackend : INetBackend
         }
     }
 
-    public ClientId LocalClientId
+    public ConnectionId LocalClientId
     {
         get
         {
@@ -442,12 +442,12 @@ internal sealed partial class NativeNetBackend : INetBackend
                 ulong raw = 0;
                 uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
                 NetStatus.ThrowIfError(status, "acacia_net_local_client_id");
-                return new ClientId(raw);
+                return new ConnectionId(raw);
             }
         }
     }
 
-    public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
+    public bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity)
     {
         identity = null;
         if (!client.IsValid)

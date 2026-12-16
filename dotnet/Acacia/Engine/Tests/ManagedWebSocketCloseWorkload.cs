@@ -13,7 +13,7 @@ internal static class ManagedWebSocketCloseWorkload
     {
         using var backend = new ManagedWebSocketNetBackend();
         using var socket = new HangingCloseWebSocket();
-        var peer = new ClientId(59);
+        var peer = new ConnectionId(59);
         backend.AttachPeerForTesting(peer, socket);
         backend.Disconnect(peer);
         await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
@@ -41,7 +41,7 @@ internal static class ManagedWebSocketCloseWorkload
     {
         using var backend = new ManagedWebSocketNetBackend();
         using var socket = new HangingCloseWebSocket();
-        var peer = new ClientId(71);
+        var peer = new ConnectionId(71);
         backend.AttachPeerForTesting(peer, socket);
 
         async Task Disconnect()

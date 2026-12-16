@@ -27,7 +27,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         _ = TryTerminatePeer(peer, reason, errorDetail: null, requireNonLocalOwner: false, abortSocket: false);
     }
 
-    internal bool TryQueueEvent(byte kind, ClientId conn, bool hasConn, DisconnectReason reason, string detail = "")
+    internal bool TryQueueEvent(byte kind, ConnectionId conn, bool hasConn, DisconnectReason reason, string detail = "")
     {
         lock (_lock)
             return TryQueueEventLocked(CreateEvent(kind, conn, hasConn, reason, detail));
@@ -35,7 +35,7 @@ internal sealed partial class ManagedWebSocketNetBackend
 
     private bool TryQueueEventForGeneration(
         byte kind,
-        ClientId conn,
+        ConnectionId conn,
         bool hasConn,
         DisconnectReason reason,
         string detail,
@@ -113,7 +113,7 @@ internal sealed partial class ManagedWebSocketNetBackend
 
     private static NetLifecycleEvent CreateEvent(
         byte kind,
-        ClientId conn,
+        ConnectionId conn,
         bool hasConn,
         DisconnectReason reason,
         string detail = ""
@@ -153,7 +153,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         }
     }
 
-    internal bool TryEnqueueIncoming(ulong typeId, ClientId from, ChannelKind channel, ReadOnlySpan<byte> payload)
+    internal bool TryEnqueueIncoming(ulong typeId, ConnectionId from, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         lock (_lock)
         {
@@ -209,7 +209,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         _inboxUsageByPeer[incoming.From] = new PeerInboxUsage(messageCount, payloadBytes);
     }
 
-    private void RemovePeerIncomingLocked(ClientId peer)
+    private void RemovePeerIncomingLocked(ConnectionId peer)
     {
         if (!_inboxUsageByPeer.Remove(peer, out PeerInboxUsage usage))
             return;
@@ -260,7 +260,7 @@ internal sealed partial class ManagedWebSocketNetBackend
 
     internal int InProgressFragmentedReceiveBytes => _budget.FragmentedReceiveBytes;
 
-    internal void AttachPeerForTesting(ClientId id, WebSocket socket)
+    internal void AttachPeerForTesting(ConnectionId id, WebSocket socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
         lock (_lock)

@@ -118,7 +118,7 @@ internal static class ConformanceRuntimeClientRole
         }
     }
 
-    private static void OnPong(ClientId client, ConformancePong pong)
+    private static void OnPong(ConnectionId client, ConformancePong pong)
     {
         _ = client;
         if (pong.ClientNonce == s_nonce
@@ -129,12 +129,12 @@ internal static class ConformanceRuntimeClientRole
         }
     }
 
-    private static void OnDisconnected(ClientId client, DisconnectReason reason)
+    private static void OnDisconnected(ConnectionId client, DisconnectReason reason)
     {
         s_error = $"Runtime-owned Network client {client} disconnected before proof: {reason}.";
     }
 
-    private static void OnConnectionError(ClientId client, NetError error)
+    private static void OnConnectionError(ConnectionId client, NetError error)
     {
         s_error = $"Runtime-owned Network client {client} failed: {error}; {Network.LastErrorDetail}";
     }

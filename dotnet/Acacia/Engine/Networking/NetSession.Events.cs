@@ -33,20 +33,20 @@ public sealed partial class NetSession
         {
             EngineEventId.NetConnected => new NetLifecycleEvent(
                 NetLifecycleEventKind.Connected,
-                new ClientId(evt.SourceId),
+                new ConnectionId(evt.SourceId),
                 evt.Flags != 0,
                 0
             ),
             EngineEventId.NetDisconnected => new NetLifecycleEvent(
                 NetLifecycleEventKind.Disconnected,
-                new ClientId(evt.SourceId),
+                new ConnectionId(evt.SourceId),
                 evt.Flags != 0,
                 checked((byte)evt.U320),
                 payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()
             ),
             EngineEventId.NetError => new NetLifecycleEvent(
                 NetLifecycleEventKind.Error,
-                new ClientId(evt.SourceId),
+                new ConnectionId(evt.SourceId),
                 evt.Flags != 0,
                 0,
                 payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()
@@ -75,7 +75,7 @@ public sealed partial class NetSession
                                 "Authenticated server connection did not match the pending dial."
                             );
                         }
-                        _pendingServerConnection = ClientId.None;
+                        _pendingServerConnection = ConnectionId.None;
                         _serverConnection = client;
                     }
                 }
@@ -99,7 +99,7 @@ public sealed partial class NetSession
                     upstreamDisconnected = clearLocal && _serverConnection == client;
                     if (clearLocal && _pendingServerConnection == client)
                     {
-                        _pendingServerConnection = ClientId.None;
+                        _pendingServerConnection = ConnectionId.None;
                         upstreamDisconnected = true;
                     }
                     if (upstreamDisconnected)
@@ -107,7 +107,7 @@ public sealed partial class NetSession
                     _connections.Remove(client);
                     _connectionsView = null;
                     if (_serverConnection == client)
-                        _serverConnection = ClientId.None;
+                        _serverConnection = ConnectionId.None;
                     if (upstreamDisconnected)
                     {
                         _isClient = false;
@@ -122,7 +122,7 @@ public sealed partial class NetSession
             }
             case NetLifecycleEventKind.Error:
             {
-                var client = ev.HasConnection ? ev.Connection : ClientId.None;
+                var client = ev.HasConnection ? ev.Connection : ConnectionId.None;
                 SetLastErrorDetail(ev.Detail, ev.DetailTruncated);
                 ResetClientRoleAfterError(client);
                 RaiseConnectionError(client, NetError.Transport);
@@ -173,8 +173,8 @@ public sealed partial class NetSession
                 _isServer = false;
                 _isClient = false;
                 _isHost = false;
-                _serverConnection = ClientId.None;
-                _pendingServerConnection = ClientId.None;
+                _serverConnection = ConnectionId.None;
+                _pendingServerConnection = ConnectionId.None;
                 refreshConnections = _connections.Count != 0;
             }
         }
@@ -188,7 +188,7 @@ public sealed partial class NetSession
 
         string detail = $"Engine network event queue dropped {newlyDropped} oldest lifecycle event(s).";
         SetLastErrorDetail(detail, truncated: false);
-        RaiseConnectionError(ClientId.None, NetError.Backpressure);
+        RaiseConnectionError(ConnectionId.None, NetError.Backpressure);
     }
 
     private void ObserveManagedBackendStatus()
@@ -209,25 +209,25 @@ public sealed partial class NetSession
             $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was "
             + "reconciled.";
         SetLastErrorDetail(detail, truncated: false);
-        RaiseConnectionError(ClientId.None, NetError.Backpressure);
+        RaiseConnectionError(ConnectionId.None, NetError.Backpressure);
     }
 
-    private void ReconcileConnections(IReadOnlyCollection<ClientId> connections)
+    private void ReconcileConnections(IReadOnlyCollection<ConnectionId> connections)
     {
-        ClientId[] removed;
-        ClientId[] added;
+        ConnectionId[] removed;
+        ConnectionId[] added;
         bool publishLocalClientId = false;
         bool stopClientBackend = false;
-        ClientId publishedServerConnection = ClientId.None;
+        ConnectionId publishedServerConnection = ConnectionId.None;
         lock (_stateLock)
         {
-            var next = new HashSet<ClientId>(connections);
+            var next = new HashSet<ConnectionId>(connections);
             removed = _connections.Where(connection => !next.Contains(connection)).ToArray();
             added = next.Where(connection => !_connections.Contains(connection)).ToArray();
 
             if (_isClient && !_isServer)
             {
-                ClientId upstream = _serverConnection.IsValid ? _serverConnection : _pendingServerConnection;
+                ConnectionId upstream = _serverConnection.IsValid ? _serverConnection : _pendingServerConnection;
                 if (!upstream.IsValid)
                 {
                     if (next.Count != 0)
@@ -239,7 +239,7 @@ public sealed partial class NetSession
                 {
                     if (!_serverConnection.IsValid)
                     {
-                        _pendingServerConnection = ClientId.None;
+                        _pendingServerConnection = ConnectionId.None;
                         _serverConnection = upstream;
                         publishLocalClientId = true;
                         publishedServerConnection = upstream;
@@ -254,8 +254,8 @@ public sealed partial class NetSession
                 else
                 {
                     SetCachedLocalClientId(0);
-                    _serverConnection = ClientId.None;
-                    _pendingServerConnection = ClientId.None;
+                    _serverConnection = ConnectionId.None;
+                    _pendingServerConnection = ConnectionId.None;
                     _isClient = false;
                     _isHost = false;
                     stopClientBackend = true;
@@ -263,7 +263,7 @@ public sealed partial class NetSession
             }
 
             _connections.Clear();
-            foreach (ClientId connection in next)
+            foreach (ConnectionId connection in next)
                 _connections.Add(connection);
             _connectionsView = null;
         }
@@ -272,9 +272,9 @@ public sealed partial class NetSession
             FailClientIdentityPublication(publishedServerConnection);
             return;
         }
-        foreach (ClientId connection in removed)
+        foreach (ConnectionId connection in removed)
             NotifyEcsIrPeerDisconnected(connection);
-        foreach (ClientId connection in added)
+        foreach (ConnectionId connection in added)
             NotifyEcsIrPeerConnected(connection);
         if (stopClientBackend)
             StopBackendAfterClientTerminalEvent();
@@ -282,14 +282,14 @@ public sealed partial class NetSession
 
     private bool TryPublishLocalClientId()
     {
-        ClientId local = _backend.LocalClientId;
+        ConnectionId local = _backend.LocalClientId;
         if (!local.IsValid)
             return false;
         SetCachedLocalClientId(local.Raw);
         return true;
     }
 
-    private void FailClientIdentityPublication(ClientId client)
+    private void FailClientIdentityPublication(ConnectionId client)
     {
         SetLastErrorDetail(
             "Authenticated client connection lost its authoritative identity before publication.",
@@ -308,7 +308,7 @@ public sealed partial class NetSession
         }
     }
 
-    private void ResetClientRoleAfterError(ClientId client)
+    private void ResetClientRoleAfterError(ConnectionId client)
     {
         bool resetLocalId = false;
         lock (_stateLock)
@@ -320,8 +320,8 @@ public sealed partial class NetSession
                 SetCachedLocalClientId(0);
             _connections.Remove(client);
             _connectionsView = null;
-            _serverConnection = ClientId.None;
-            _pendingServerConnection = ClientId.None;
+            _serverConnection = ConnectionId.None;
+            _pendingServerConnection = ConnectionId.None;
             _isClient = false;
             _isHost = false;
         }

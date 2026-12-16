@@ -12,31 +12,31 @@ namespace Acacia.Engine.Networking;
 
 /// <summary>
 /// Opaque identifier for a network connection. The underlying value is an
-/// engine-side <c>ConnectionId</c>; treat it as a token, not a pointer.
+/// engine-side connection value; treat it as a token, not a pointer.
 /// </summary>
-public readonly struct ClientId : IEquatable<ClientId>
+public readonly struct ConnectionId : IEquatable<ConnectionId>
 {
     public readonly ulong Raw;
 
-    public ClientId(ulong raw)
+    public ConnectionId(ulong raw)
     {
         Raw = raw;
     }
 
-    /// <summary>Sentinel "no connection". Equal to <c>default(ClientId)</c>.</summary>
-    public static ClientId None => new(0);
+    /// <summary>Sentinel "no connection". Equal to <c>default(ConnectionId)</c>.</summary>
+    public static ConnectionId None => new(0);
 
     public bool IsValid => Raw != 0;
 
-    public bool Equals(ClientId other) => Raw == other.Raw;
+    public bool Equals(ConnectionId other) => Raw == other.Raw;
 
-    public override bool Equals(object? obj) => obj is ClientId other && Equals(other);
+    public override bool Equals(object? obj) => obj is ConnectionId other && Equals(other);
 
     public override int GetHashCode() => Raw.GetHashCode();
 
-    public override string ToString() => $"ClientId({Raw})";
+    public override string ToString() => $"ConnectionId({Raw})";
 
-    public static bool operator ==(ClientId left, ClientId right) => left.Equals(right);
+    public static bool operator ==(ConnectionId left, ConnectionId right) => left.Equals(right);
 
-    public static bool operator !=(ClientId left, ClientId right) => !left.Equals(right);
+    public static bool operator !=(ConnectionId left, ConnectionId right) => !left.Equals(right);
 }

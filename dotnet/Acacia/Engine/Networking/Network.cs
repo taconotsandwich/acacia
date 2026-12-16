@@ -47,15 +47,17 @@ public static partial class Network
     public static bool IsHost => SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsHost;
 
     /// <summary>Snapshot of currently-known connection ids in the default session.</summary>
-    public static IReadOnlyCollection<ClientId> Connections =>
-        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.Connections : Array.Empty<ClientId>();
+    public static IReadOnlyCollection<ConnectionId> Connections =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.Connections
+            : Array.Empty<ConnectionId>();
 
     /// <summary>Retrieves the validated join-ticket principal for an accepted client.</summary>
-    public static bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity) =>
+    public static bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity) =>
         TryGetAuthenticatedIdentityFromExistingSession(client, out identity);
 
     private static bool TryGetAuthenticatedIdentityFromExistingSession(
-        ClientId client,
+        ConnectionId client,
         out JoinTicketIdentity? identity
     )
     {
@@ -86,7 +88,7 @@ public static partial class Network
         SessionManager.TryGetExistingDefault(out NetSession? session) ? session.Stats : default;
 
     /// <summary>Raised once per accepted remote peer.</summary>
-    public static event Action<ClientId> ClientConnected
+    public static event Action<ConnectionId> ClientConnected
     {
         add
         {
@@ -101,7 +103,7 @@ public static partial class Network
     }
 
     /// <summary>Raised once per peer-loss (graceful or otherwise).</summary>
-    public static event Action<ClientId, DisconnectReason> ClientDisconnected
+    public static event Action<ConnectionId, DisconnectReason> ClientDisconnected
     {
         add
         {
@@ -116,7 +118,7 @@ public static partial class Network
     }
 
     /// <summary>Raised whenever the transport surface reports an error.</summary>
-    public static event Action<ClientId, NetError> ConnectionError
+    public static event Action<ConnectionId, NetError> ConnectionError
     {
         add
         {
@@ -139,11 +141,11 @@ public static partial class Network
         where T : struct, INetMessage => SessionManager.Default.Send(in message, target);
 
     /// <summary>Send a typed message to a single connection.</summary>
-    public static void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
+    public static void Send<T>(in T message, ConnectionId targetClient, ChannelKind channel)
         where T : struct, INetMessage => SessionManager.Default.Send(in message, targetClient, channel);
 
     /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
-    public static void Send<T>(in T message, ClientId targetClient)
+    public static void Send<T>(in T message, ConnectionId targetClient)
         where T : struct, INetMessage => SessionManager.Default.Send(in message, targetClient);
 
     /// <summary>Broadcast a typed message to every connected peer.</summary>
@@ -158,12 +160,12 @@ public static partial class Network
     /// Subscribe a handler for messages of type <typeparamref name="T"/>.
     /// Returns an <see cref="IDisposable"/> that unregisters the handler.
     /// </summary>
-    public static IDisposable OnMessage<T>(Action<ClientId, T> handler)
+    public static IDisposable OnMessage<T>(Action<ConnectionId, T> handler)
         where T : struct, INetMessage => SessionManager.Default.OnMessage(handler);
 
     /// <summary>
     /// W8.5 fix A8: the connection id the local app's "own client" appears
-    /// under to the runtime. Returns <see cref="ClientId.None"/> on the
+    /// under to the runtime. Returns <see cref="ConnectionId.None"/> on the
     /// server (the server does not have a peer link to itself) or before
     /// the first connection completes.
     /// </summary>
@@ -178,11 +180,15 @@ public static partial class Network
     /// <see cref="NetworkIdentity.IsOwner"/> check no longer crosses the
     /// FFI on every replicated entity per tick.</para>
     /// </remarks>
-    public static ClientId LocalClientId =>
-        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.LocalClientId : ClientId.None;
+    public static ConnectionId LocalClientId =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.LocalClientId : ConnectionId.None;
 
     /// <summary>Send generated raw payload bytes to a single connection.</summary>
-    public static uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>
+    public static uint SendRaw(
+        ConnectionId targetClient,
+        ulong typeId,
+        ChannelKind channel,
+        ReadOnlySpan<byte> payload) =>
         SessionManager.Default.SendRaw(targetClient, typeId, channel, payload);
 
     /// <summary>Broadcast generated raw payload bytes to every connected peer.</summary>

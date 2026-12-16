@@ -261,7 +261,7 @@ namespace Acacia.SourceGenerator
                 );
                 sb.AppendLine(
                     "            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine."
-                        + $"Networking.ClientId(connection), global::Acacia.Engine.Generated.{helperName}."
+                        + $"Networking.ConnectionId(connection), global::Acacia.Engine.Generated.{helperName}."
                         + "MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);"
                 );
                 sb.AppendLine("        }");

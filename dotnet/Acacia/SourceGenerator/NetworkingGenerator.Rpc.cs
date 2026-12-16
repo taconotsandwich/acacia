@@ -153,7 +153,7 @@ namespace Acacia.SourceGenerator
                     bool server = method.Direction == RpcDirection.ServerRpc;
                     var parameters = method.Parameters.Select(p => p.CodeType + " @" + p.Name).ToList();
                     if (!server)
-                        parameters.Add("global::Acacia.Engine.Networking.ClientId __recipient = default");
+                        parameters.Add("global::Acacia.Engine.Networking.ConnectionId __recipient = default");
                     sb.AppendLine($"    public void Send{method.MethodName}({string.Join(", ", parameters)})");
                     sb.AppendLine("    {");
                     sb.AppendLine("        var __writer = new global::Acacia.Engine.Networking.PostcardWriter(64);");

@@ -68,18 +68,18 @@ public sealed partial class NetworkingIntegrationTests
     /// W8.5 fix A8: <see cref="NetworkIdentity.IsOwner"/> consults
     /// <see cref="Network.LocalClientId"/> on clients instead of always
     /// returning false. A missing native network runtime now fails fast
-    /// instead of being treated as <see cref="ClientId.None"/>.
+    /// instead of being treated as <see cref="ConnectionId.None"/>.
     /// </summary>
     [Fact]
     public void W85_A8_NetworkIdentity_IsOwner_UsesLocalClientId()
     {
         SessionManager.ResetDefault(null);
-        Assert.Equal(ClientId.None, Network.LocalClientId);
+        Assert.Equal(ConnectionId.None, Network.LocalClientId);
 
-        var nid = new NetworkIdentity(0, ClientId.None);
+        var nid = new NetworkIdentity(0, ConnectionId.None);
         Assert.False(nid.IsOwner);
 
-        var nid2 = new NetworkIdentity(1, new ClientId(99));
+        var nid2 = new NetworkIdentity(1, new ConnectionId(99));
         Assert.False(nid2.IsOwner);
         Assert.False(SessionManager.TryGetExistingDefault(out _));
     }
@@ -106,7 +106,7 @@ public sealed partial class NetworkingIntegrationTests
     {
         SessionManager.ResetDefault(null);
 
-        Assert.Equal(ClientId.None, Network.LocalClientId);
+        Assert.Equal(ConnectionId.None, Network.LocalClientId);
         Assert.False(SessionManager.TryGetExistingDefault(out _));
     }
 

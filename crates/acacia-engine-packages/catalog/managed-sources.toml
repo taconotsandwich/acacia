@@ -1595,7 +1595,7 @@ files = [
   "Networking/NetworkInterest.cs",
   "Networking/NetworkVisibility.cs",
   "Networking/ChannelKind.cs",
-  "Networking/ClientId.cs",
+  "Networking/ConnectionId.cs",
   "Networking/DisconnectReason.cs",
   "Networking/INetMessage.cs",
   "Networking/NetError.cs",

@@ -21,8 +21,8 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
     private Task<TicketResponse>? _ticket;
     private NetworkCredentials? _credentials;
     private ConformanceActor? _actor;
-    private ClientId _firstClient;
-    private ClientId _observer;
+    private ConnectionId _firstClient;
+    private ConnectionId _observer;
     private bool _advertised;
     private ConformanceActor? _observerActor;
     private uint _reported;
@@ -97,7 +97,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
                 return;
             }
             if (!Network.IsClient || Network.Connections.Count == 0) return;
-            ClientId server = Network.Connections.First();
+            ConnectionId server = Network.Connections.First();
             if (!Network.IsPeerReady(server) || !Network.TryGetTime(server, out _)) return;
             foreach (ConformanceActor actor in ConformanceActor.Clients)
                 VerifyHydration(actor);
@@ -278,7 +278,7 @@ public sealed partial class ConformanceGameplayClient : AcaciaScript, IStart, IU
         _reported = stage;
     }
 
-    private void OnError(ClientId client, NetError error) =>
+    private void OnError(ConnectionId client, NetError error) =>
         _error = $"Connection {client} failed: {error}; {Network.LastErrorDetail}";
 
     private void Complete(string? error)

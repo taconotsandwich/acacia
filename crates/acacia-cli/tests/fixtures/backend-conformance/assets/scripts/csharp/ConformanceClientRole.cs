@@ -518,7 +518,7 @@ internal static partial class ConformanceClientRole
         }
     }
 
-    private static void OnPong(ClientId client, ConformancePong pong)
+    private static void OnPong(ConnectionId client, ConformancePong pong)
     {
         _ = client;
         if (pong.ClientNonce != s_nonce || pong.Authenticated != 1)
@@ -529,28 +529,28 @@ internal static partial class ConformanceClientRole
             s_pongs.Add(pong.Sequence);
     }
 
-    private static void OnBroadcast(ClientId client, ConformanceBroadcast message)
+    private static void OnBroadcast(ConnectionId client, ConformanceBroadcast message)
     {
         _ = client;
         if (message.Generation > 0)
             s_broadcast = true;
     }
 
-    private static void OnConnected(ClientId client)
+    private static void OnConnected(ConnectionId client)
     {
         _ = client;
         if (s_phase == ClientPhase.ReplayRejecting)
             s_replayedTicketConnected = true;
     }
 
-    private static void OnDisconnected(ClientId client, DisconnectReason reason)
+    private static void OnDisconnected(ConnectionId client, DisconnectReason reason)
     {
         _ = client;
         if (!s_intentionalStop)
             s_disconnectReason = reason;
     }
 
-    private static void OnConnectionError(ClientId client, NetError error)
+    private static void OnConnectionError(ConnectionId client, NetError error)
     {
         _ = client;
         if (!s_intentionalStop)

@@ -2,8 +2,8 @@ namespace Acacia.Engine.Networking;
 
 public static partial class Network
 {
-    /// <summary>Read a ready server peer's fresh clock sample. Authorities may use ClientId.None.</summary>
-    public static bool TryGetTime(ClientId peer, out NetworkTime time)
+    /// <summary>Read a ready server peer's fresh clock sample. Authorities may use ConnectionId.None.</summary>
+    public static bool TryGetTime(ConnectionId peer, out NetworkTime time)
     {
         unsafe
         {

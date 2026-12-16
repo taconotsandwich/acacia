@@ -39,20 +39,20 @@ public sealed partial class NetworkingIntegrationTests
         internal int StopCalls { get; private set; }
 
         public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
-        public ClientId LocalClientId => ClientId.None;
+        public ConnectionId LocalClientId => ConnectionId.None;
         public ulong DroppedEventCount => 0;
 
         public void Tick() { }
 
         public void Listen(NetworkServerOptions options) { }
 
-        public ClientId Connect(NetworkClientOptions options) => new(1);
+        public ConnectionId Connect(NetworkClientOptions options) => new(1);
 
-        public void Disconnect(ClientId conn) { }
+        public void Disconnect(ConnectionId conn) { }
 
-        public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => Array.Empty<ClientId>();
+        public IReadOnlyCollection<ConnectionId> ConnectionsSnapshot() => Array.Empty<ConnectionId>();
 
-        public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
+        public bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity)
         {
             identity = null;
             return false;
@@ -69,7 +69,7 @@ public sealed partial class NetworkingIntegrationTests
 
         public void RegisterRecv(ulong typeId, ChannelKind channel) { }
 
-        public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
+        public void SendBytes(ConnectionId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
         public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
@@ -81,7 +81,7 @@ public sealed partial class NetworkingIntegrationTests
                 return 0;
             destination[0] = new NetLifecycleEvent(
                 (NetLifecycleEventKind)_eventKind,
-                new ClientId(1),
+                new ConnectionId(1),
                 HasConnection: true,
                 DisconnectReason: 1
             );
@@ -308,7 +308,7 @@ public sealed partial class NetworkingIntegrationTests
     {
         private readonly Queue<NetLifecycleEvent> _events = new();
         private readonly Dictionary<ulong, Queue<(ulong Peer, byte[] Payload)>> _inboxes = new();
-        private readonly HashSet<ClientId> _connections = new();
+        private readonly HashSet<ConnectionId> _connections = new();
 
         internal List<(ulong TypeId, ChannelKind Channel)> RegisteredSendTypes { get; } = new();
         internal List<(ulong TypeId, ChannelKind Channel)> RegisteredReceiveTypes { get; } = new();
@@ -318,19 +318,19 @@ public sealed partial class NetworkingIntegrationTests
         internal bool FailNextDisconnect { get; set; }
         internal bool ReturnNotConnectedForUnknownPeer { get; set; } = true;
         internal int StopCalls { get; private set; }
-        internal ClientId LocalIdentity { get; set; } = new(99);
+        internal ConnectionId LocalIdentity { get; set; } = new(99);
 
         public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
-        public ClientId LocalClientId => LocalIdentity;
+        public ConnectionId LocalClientId => LocalIdentity;
         public ulong DroppedEventCount { get; private set; }
 
         internal void QueueConnected(ulong peer)
         {
-            _connections.Add(new ClientId(peer));
+            _connections.Add(new ConnectionId(peer));
             _events.Enqueue(
                 new NetLifecycleEvent(
                     NetLifecycleEventKind.Connected,
-                    new ClientId(peer),
+                    new ConnectionId(peer),
                     HasConnection: true,
                     DisconnectReason: 0
                 )
@@ -339,11 +339,11 @@ public sealed partial class NetworkingIntegrationTests
 
         internal void QueueDisconnected(ulong peer)
         {
-            _connections.Remove(new ClientId(peer));
+            _connections.Remove(new ConnectionId(peer));
             _events.Enqueue(
                 new NetLifecycleEvent(
                     NetLifecycleEventKind.Disconnected,
-                    new ClientId(peer),
+                    new ConnectionId(peer),
                     HasConnection: true,
                     DisconnectReason: 1
                 )
@@ -352,13 +352,13 @@ public sealed partial class NetworkingIntegrationTests
 
         internal void AddConnectionWithoutEvent(ulong peer)
         {
-            _connections.Add(new ClientId(peer));
+            _connections.Add(new ConnectionId(peer));
             DroppedEventCount++;
         }
 
         internal void RemoveConnectionWithoutEvent(ulong peer)
         {
-            _connections.Remove(new ClientId(peer));
+            _connections.Remove(new ConnectionId(peer));
             DroppedEventCount++;
         }
 
@@ -376,9 +376,9 @@ public sealed partial class NetworkingIntegrationTests
 
         public void Listen(NetworkServerOptions options) { }
 
-        public ClientId Connect(NetworkClientOptions options) => new(1);
+        public ConnectionId Connect(NetworkClientOptions options) => new(1);
 
-        public void Disconnect(ClientId conn)
+        public void Disconnect(ConnectionId conn)
         {
             DisconnectCalls.Add(conn.Raw);
             if (FailNextDisconnect)
@@ -390,7 +390,7 @@ public sealed partial class NetworkingIntegrationTests
                 throw new NetException("peer is already disconnected", NetError.NotConnected);
         }
 
-        public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => _connections.ToArray();
+        public IReadOnlyCollection<ConnectionId> ConnectionsSnapshot() => _connections.ToArray();
 
         public void Stop()
         {
@@ -414,7 +414,7 @@ public sealed partial class NetworkingIntegrationTests
                 _inboxes[typeId] = new Queue<(ulong Peer, byte[] Payload)>();
         }
 
-        public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
+        public void SendBytes(ConnectionId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
         {
             Sent.Add((target.Raw, payload.ToArray()));
             if (FailNextSend)
@@ -482,7 +482,7 @@ public sealed partial class NetworkingIntegrationTests
             return written;
         }
 
-        public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
+        public bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity)
         {
             identity = null;
             return false;

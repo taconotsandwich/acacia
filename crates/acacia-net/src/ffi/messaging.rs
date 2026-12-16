@@ -425,7 +425,7 @@ pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'
 /// - `0` (Single): send to `target_conn` only.
 /// - `1` (All): broadcast to every connected peer.
 /// - `2` (Owner): invalid at this ABI boundary. The source generator must
-///   pre-resolve `Owner` to a `ClientId` and call with `target_kind = 0`
+///   pre-resolve `Owner` to a `ConnectionId` and call with `target_kind = 0`
 ///   (`Single`).
 /// - `3` (Others): invalid at this ABI boundary. The source generator must
 ///   broadcast through `target_kind = 1` after applying any managed-side

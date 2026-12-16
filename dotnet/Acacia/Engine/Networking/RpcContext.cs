@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace Acacia.Engine.Networking;
 
 public readonly record struct RpcContext(
-    ClientId Sender,
+    ConnectionId Sender,
     ulong NetworkEntity,
     ulong Sequence,
     uint InputTick,
@@ -20,7 +20,7 @@ public readonly record struct RpcContext(
         )
             throw new InvalidOperationException("RPC context is malformed.");
         var context = new RpcContext(
-            new ClientId(BinaryPrimitives.ReadUInt64LittleEndian(arguments)),
+            new ConnectionId(BinaryPrimitives.ReadUInt64LittleEndian(arguments)),
             BinaryPrimitives.ReadUInt64LittleEndian(arguments[8..]),
             BinaryPrimitives.ReadUInt64LittleEndian(arguments[16..]),
             BinaryPrimitives.ReadUInt32LittleEndian(arguments[32..]),

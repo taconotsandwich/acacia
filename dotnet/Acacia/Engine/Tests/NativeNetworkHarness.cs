@@ -81,16 +81,16 @@ internal sealed class NativeNetworkHarness : IDisposable
 
     internal void Tick() => Invoke(session => session.Tick());
 
-    internal IReadOnlyCollection<ClientId> Connections => Invoke(session => session.Connections.ToArray());
+    internal IReadOnlyCollection<ConnectionId> Connections => Invoke(session => session.Connections.ToArray());
     internal bool IsServer => Invoke(session => session.IsServer);
     internal bool IsClient => Invoke(session => session.IsClient);
     internal bool IsHost => Invoke(session => session.IsHost);
-    internal ClientId LocalClientId => Invoke(session => session.LocalClientId);
+    internal ConnectionId LocalClientId => Invoke(session => session.LocalClientId);
 
-    internal IDisposable OnMessage<T>(Action<ClientId, T> handler)
+    internal IDisposable OnMessage<T>(Action<ConnectionId, T> handler)
         where T : struct, INetMessage => Invoke(session => session.OnMessage(handler));
 
-    internal void Send<T>(in T message, ClientId target, ChannelKind channel)
+    internal void Send<T>(in T message, ConnectionId target, ChannelKind channel)
         where T : struct, INetMessage
     {
         T copy = message;

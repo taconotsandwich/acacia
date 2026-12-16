@@ -192,7 +192,7 @@ pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32
 /// Semantics:
 /// - On a **server** (i.e. `NetSession::listen` has been called on this app),
 ///   the local app does not have a peer connection that refers back to
-///   itself; this returns `0` (`ClientId::None` on the C# side). The C#
+///   itself; this returns `0` (`ConnectionId::None` on the C# side). The C#
 ///   bridge treats `0` as "I am the server" and gates
 ///   `NetworkIdentity.IsOwner` accordingly.
 /// - On a **client**, this returns the identity allocated by the accepting
@@ -212,7 +212,7 @@ pub extern "C" fn acacia_net_local_client_id(out_conn: Out<'_, u64>) -> u32 {
             match with_net(|net| {
                 if net.is_server() {
                     // Server: no peer link to ourselves; the sentinel is 0
-                    // (ClientId::None on the C# side).
+                    // (ConnectionId::None on the C# side).
                     return Ok(0u64);
                 }
                 Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))

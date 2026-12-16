@@ -19,7 +19,7 @@ public sealed partial class NetworkAuthenticationTests
         using NetworkCredentials credentials = ticket.CreateCredentials();
         using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
-        ClientId identityInsideCallback = ClientId.None;
+        ConnectionId identityInsideCallback = ConnectionId.None;
         client.ClientConnected += _ => identityInsideCallback = client.LocalClientId;
 
         server.StartServer(NetworkServerOptions.WebSocket((ushort)port, authenticator));
@@ -196,7 +196,7 @@ public sealed partial class NetworkAuthenticationTests
         using var restarted = new ManualResetEventSlim();
         using var stopRequested = new ManualResetEventSlim();
         JoinTicketIdentity? acceptedIdentity = null;
-        ClientId acceptedClient = ClientId.None;
+        ConnectionId acceptedClient = ConnectionId.None;
         bool identityClearedOnStop = false;
 
         var serverThread = new Thread(() =>

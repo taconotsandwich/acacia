@@ -36,8 +36,8 @@ public sealed partial class NetSession : IDisposable
     private bool _stopping;
     private bool _managedPlayClosing;
     private int _activeNetworkOperations;
-    private ClientId _serverConnection = ClientId.None;
-    private ClientId _pendingServerConnection = ClientId.None;
+    private ConnectionId _serverConnection = ConnectionId.None;
+    private ConnectionId _pendingServerConnection = ConnectionId.None;
     private string _lastErrorDetail = "";
     private bool _lastErrorDetailTruncated;
     private ulong _nativeGeneration;
@@ -58,8 +58,8 @@ public sealed partial class NetSession : IDisposable
     internal bool CanPumpOnCurrentThread => true;
 #endif
 
-    private readonly HashSet<ClientId> _connections = new();
-    private IReadOnlyCollection<ClientId>? _connectionsView;
+    private readonly HashSet<ConnectionId> _connections = new();
+    private IReadOnlyCollection<ConnectionId>? _connectionsView;
 
     private readonly object _stateLock = new();
     private readonly object _eventLock = new();
@@ -89,8 +89,8 @@ public sealed partial class NetSession : IDisposable
     private int _localDeliveryBytes;
 
     /// <summary>Raised once per accepted remote peer.</summary>
-    private Action<ClientId>? _clientConnected;
-    public event Action<ClientId> ClientConnected
+    private Action<ConnectionId>? _clientConnected;
+    public event Action<ConnectionId> ClientConnected
     {
         add
         {
@@ -106,8 +106,8 @@ public sealed partial class NetSession : IDisposable
     }
 
     /// <summary>Raised once per peer-loss (graceful or otherwise).</summary>
-    private Action<ClientId, DisconnectReason>? _clientDisconnected;
-    public event Action<ClientId, DisconnectReason> ClientDisconnected
+    private Action<ConnectionId, DisconnectReason>? _clientDisconnected;
+    public event Action<ConnectionId, DisconnectReason> ClientDisconnected
     {
         add
         {
@@ -123,8 +123,8 @@ public sealed partial class NetSession : IDisposable
     }
 
     /// <summary>Raised whenever the transport surface reports an error.</summary>
-    private Action<ClientId, NetError>? _connectionError;
-    public event Action<ClientId, NetError> ConnectionError
+    private Action<ConnectionId, NetError>? _connectionError;
+    public event Action<ConnectionId, NetError> ConnectionError
     {
         add
         {
@@ -139,25 +139,25 @@ public sealed partial class NetSession : IDisposable
         }
     }
 
-    private void RaiseClientConnected(ClientId client)
+    private void RaiseClientConnected(ConnectionId client)
     {
-        Action<ClientId>? callback;
+        Action<ConnectionId>? callback;
         lock (_eventLock)
             callback = _clientConnected;
         callback?.Invoke(client);
     }
 
-    private void RaiseClientDisconnected(ClientId client, DisconnectReason reason)
+    private void RaiseClientDisconnected(ConnectionId client, DisconnectReason reason)
     {
-        Action<ClientId, DisconnectReason>? callback;
+        Action<ConnectionId, DisconnectReason>? callback;
         lock (_eventLock)
             callback = _clientDisconnected;
         callback?.Invoke(client, reason);
     }
 
-    private void RaiseConnectionError(ClientId client, NetError error)
+    private void RaiseConnectionError(ConnectionId client, NetError error)
     {
-        Action<ClientId, NetError>? callback;
+        Action<ConnectionId, NetError>? callback;
         lock (_eventLock)
             callback = _connectionError;
         callback?.Invoke(client, error);

@@ -24,9 +24,9 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     private readonly object _lock = new();
     private readonly Dictionary<ulong, ChannelKind> _sendTypes = new();
     private readonly Dictionary<ulong, Queue<ManagedIncoming>> _inboxes = new();
-    private readonly Dictionary<ClientId, PeerInboxUsage> _inboxUsageByPeer = new();
+    private readonly Dictionary<ConnectionId, PeerInboxUsage> _inboxUsageByPeer = new();
     private readonly Queue<NetLifecycleEvent> _events = new();
-    private readonly Dictionary<ClientId, Peer> _peers = new();
+    private readonly Dictionary<ConnectionId, Peer> _peers = new();
     private readonly Dictionary<Task, long> _backgroundTasks = new();
     private readonly ManagedWebSocketBudget _budget = new(
         MaxGlobalPendingSendCount,
@@ -55,12 +55,12 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         }
     }
 
-    public ClientId LocalClientId
+    public ConnectionId LocalClientId
     {
         get
         {
             lock (_lock)
-                return new ClientId(_authoritativeClientId);
+                return new ConnectionId(_authoritativeClientId);
         }
     }
 
@@ -69,7 +69,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     public void Listen(NetworkServerOptions options) =>
         throw new PlatformNotSupportedException("WebSocket servers use the native world-owned network session.");
 
-    public ClientId Connect(NetworkClientOptions options)
+    public ConnectionId Connect(NetworkClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (options.Endpoint.Transport != NetworkTransportKind.WebSocket)
@@ -92,7 +92,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         }
         var socket = new ClientWebSocket();
         _clientSocket = socket;
-        var conn = new ClientId(ServerConnectionId);
+        var conn = new ConnectionId(ServerConnectionId);
         byte[] credentialSnapshot = options.Credentials.CreateSnapshot();
         _clientTask = TrackTask(
             ConnectClientAsync(socket, options.Endpoint.ToUri(), credentialSnapshot, conn, generation, token),
@@ -101,7 +101,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         return conn;
     }
 
-    public void Disconnect(ClientId conn)
+    public void Disconnect(ConnectionId conn)
     {
         Peer? peer;
         lock (_lock)
@@ -117,17 +117,17 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         _ = TrackTask(DisconnectPeerAsync(peer), peer.Generation);
     }
 
-    public IReadOnlyCollection<ClientId> ConnectionsSnapshot()
+    public IReadOnlyCollection<ConnectionId> ConnectionsSnapshot()
     {
         lock (_lock)
         {
-            var result = new ClientId[_peers.Count];
+            var result = new ConnectionId[_peers.Count];
             _peers.Keys.CopyTo(result, 0);
             return result;
         }
     }
 
-    public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
+    public bool TryGetAuthenticatedIdentity(ConnectionId client, out JoinTicketIdentity? identity)
     {
         lock (_lock)
         {
@@ -293,7 +293,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         }
     }
 
-    public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
+    public void SendBytes(ConnectionId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         ValidateChannel(channel);
         if (payload.Length > NetworkPayloadLimits.MaxApplicationPayloadBytes)
@@ -363,7 +363,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         switch (targetKind)
         {
             case 0:
-                SendBytes(new ClientId(targetConn), typeId, ChannelKind.ReliableOrdered, payload);
+                SendBytes(new ConnectionId(targetConn), typeId, ChannelKind.ReliableOrdered, payload);
                 return (uint)NetError.None;
             case 1:
                 BroadcastBytes(typeId, ChannelKind.ReliableOrdered, payload);

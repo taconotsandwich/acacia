@@ -4,13 +4,13 @@ namespace Acacia.Engine.Networking;
 
 public static class NetworkInterest
 {
-    public static void SetView(ClientId client, Vector3 origin, float radius) =>
+    public static void SetView(ConnectionId client, Vector3 origin, float radius) =>
         NetStatus.ThrowIfError(
             NativeMethods.acacia_net_interest_view(client.Raw, 1, origin.X, origin.Y, origin.Z, radius),
             "acacia_net_interest_view"
         );
 
-    public static void SetExplicit(ClientId client) =>
+    public static void SetExplicit(ConnectionId client) =>
         NetStatus.ThrowIfError(
             NativeMethods.acacia_net_interest_view(client.Raw, 0, 0, 0, 0, 0),
             "acacia_net_interest_view"
@@ -31,7 +31,7 @@ public static class NetworkInterest
         NetStatus.ThrowIfError(NativeMethods.acacia_net_interest_untrack(node.Inner), "acacia_net_interest_untrack");
     }
 
-    public static void Subscribe(ClientId client, Node node, bool subscribed = true)
+    public static void Subscribe(ConnectionId client, Node node, bool subscribed = true)
     {
         ArgumentNullException.ThrowIfNull(node);
         NetStatus.ThrowIfError(

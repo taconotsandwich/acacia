@@ -59,7 +59,7 @@ public sealed partial class ConformanceActor : AcaciaScript, IAwake, IOnDestroy
     [ServerRpc]
     private void HandOff(RpcContext context, ulong target)
     {
-        var peer = new ClientId(target);
+        var peer = new ConnectionId(target);
         if (peer == context.Sender || !Network.Connections.Contains(peer))
             throw new InvalidOperationException("Hand-off requires another connected client.");
         Network.SetOwner(Node, peer);

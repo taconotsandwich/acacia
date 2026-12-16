@@ -11,19 +11,19 @@ public sealed partial class NetworkingIntegrationTests
     [InlineData(ulong.MaxValue)]
     public void ClientIdentity_PreservesHighBitThroughPublicationAndDisconnect(ulong identity)
     {
-        var backend = new EcsIrFakeBackend { LocalIdentity = new ClientId(identity) };
+        var backend = new EcsIrFakeBackend { LocalIdentity = new ConnectionId(identity) };
         using var session = new NetSession(backend);
-        ClientId observed = ClientId.None;
+        ConnectionId observed = ConnectionId.None;
         session.ClientConnected += _ => observed = session.LocalClientId;
         session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
-        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Equal(ConnectionId.None, session.LocalClientId);
         backend.QueueConnected(1);
         session.Tick();
         Assert.Equal(identity, observed.Raw);
         Assert.Equal(identity, session.LocalClientId.Raw);
         backend.QueueDisconnected(1);
         session.Tick();
-        Assert.Equal(ClientId.None, session.LocalClientId);
+        Assert.Equal(ConnectionId.None, session.LocalClientId);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed partial class NetworkingIntegrationTests
         int port = PickFreePort();
         using var server = new NativeNetworkHarness();
         using NetSession client = NetSession.Create();
-        var disconnected = new ConcurrentQueue<ClientId>();
+        var disconnected = new ConcurrentQueue<ConnectionId>();
         server.StartServer(WebSocketServer((ushort)port));
         client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
 
@@ -42,7 +42,7 @@ public sealed partial class NetworkingIntegrationTests
             client.Tick();
             await Task.Delay(5, TestContext.Current.CancellationToken);
         }
-        ClientId peer = Assert.Single(server.Connections);
+        ConnectionId peer = Assert.Single(server.Connections);
 
         // A standalone world does not drive its replication bridge, so publish the authority role
         // and the connected peer the way the runtime world's native transport does.
@@ -75,5 +75,5 @@ public sealed partial class NetworkingIntegrationTests
 
     [Fact]
     public void NetworkDisconnectRejectsTheNoneClient() =>
-        Assert.Throws<ArgumentException>(() => Network.Disconnect(ClientId.None));
+        Assert.Throws<ArgumentException>(() => Network.Disconnect(ConnectionId.None));
 }

@@ -25,7 +25,7 @@ public sealed partial class NetSession
 
     private void SendBytesToServer(ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
-        ClientId target;
+        ConnectionId target;
         bool localHost;
         lock (_stateLock)
         {
@@ -46,7 +46,7 @@ public sealed partial class NetSession
         SendBytesUnit(target, typeId, channel, payload, len);
     }
 
-    private void SendBytesUnit(ClientId target, ulong typeId, ChannelKind channel, byte[] payload, int len)
+    private void SendBytesUnit(ConnectionId target, ulong typeId, ChannelKind channel, byte[] payload, int len)
     {
         if (!target.IsValid && IsHost)
         {
@@ -258,13 +258,13 @@ public sealed partial class NetSession
         _ecsIrDeactivationPending = false;
         _pendingEcsIrRole = null;
 
-        ClientId[] established;
+        ConnectionId[] established;
         lock (_stateLock)
         {
-            established = new ClientId[_connections.Count];
+            established = new ConnectionId[_connections.Count];
             _connections.CopyTo(established);
         }
-        foreach (ClientId peer in established)
+        foreach (ConnectionId peer in established)
             NotifyEcsIrPeerConnected(peer);
     }
 
@@ -308,7 +308,7 @@ public sealed partial class NetSession
         _backend.RegisterRecv(_ecsIrMessageTypeId, ChannelKind.ReliableOrdered);
     }
 
-    private void NotifyEcsIrPeerConnected(ClientId peer)
+    private void NotifyEcsIrPeerConnected(ConnectionId peer)
     {
         if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline || !peer.IsValid)
         {
@@ -321,7 +321,7 @@ public sealed partial class NetSession
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_peer_connected");
     }
 
-    private void NotifyEcsIrPeerDisconnected(ClientId peer)
+    private void NotifyEcsIrPeerDisconnected(ConnectionId peer)
     {
         if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline || !peer.IsValid)
         {
@@ -331,7 +331,7 @@ public sealed partial class NetSession
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_peer_disconnected");
     }
 
-    private uint PushEcsIrInbound(ClientId peer, ReadOnlySpan<byte> payload)
+    private uint PushEcsIrInbound(ConnectionId peer, ReadOnlySpan<byte> payload)
     {
         if (!DrivesEcsIrBridge || _ecsIrRole == EcsIrBridgeRole.Offline)
             return (uint)NetError.NotConnected;
@@ -366,7 +366,7 @@ public sealed partial class NetSession
 
         for (int record = 0; record < MaxEcsIrOutboundBatchesPerPump; record++)
         {
-            if (!_ecsIrInbox.TryDrainOne(out ClientId peer, out byte[]? payload, out int length))
+            if (!_ecsIrInbox.TryDrainOne(out ConnectionId peer, out byte[]? payload, out int length))
                 return;
             if (payload is null)
                 throw new BadImageFormatException("The ECS IR inbox returned a null payload.");
@@ -451,7 +451,7 @@ public sealed partial class NetSession
                 try
                 {
                     sendStatus = SendRaw(
-                        new ClientId(lease.Peer),
+                        new ConnectionId(lease.Peer),
                         _ecsIrMessageTypeId,
                         ChannelKind.ReliableOrdered,
                         payload.AsSpan(0, payloadLength)
@@ -493,7 +493,7 @@ public sealed partial class NetSession
 
             try
             {
-                _backend.Disconnect(new ClientId(lease.Peer));
+                _backend.Disconnect(new ConnectionId(lease.Peer));
             }
             catch (NetException exception) when (exception.Error == NetError.NotConnected)
             {
@@ -527,7 +527,7 @@ public sealed partial class NetSession
         NetStatus.ThrowIfError(status, "acacia_net_ecs_ir_outbound_complete");
     }
 
-    public uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
+    public uint SendRaw(ConnectionId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
     {
         ThrowIfDisposed();
         if (!TryEnterNetworkOperation(out NetworkOperationAdmission admission))
@@ -583,7 +583,7 @@ public sealed partial class NetSession
             {
                 bool isHost;
                 bool isClient;
-                ClientId serverConnection;
+                ConnectionId serverConnection;
                 lock (_stateLock)
                 {
                     isHost = _isHost;
