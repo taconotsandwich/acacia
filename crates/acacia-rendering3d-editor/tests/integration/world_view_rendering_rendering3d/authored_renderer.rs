@@ -57,7 +57,7 @@ enabled = ["acacia-rendering3d"]
     write_file(
         project_dir,
         "assets/rendering/feature_bloom.acaciadata",
-        "type = \"AcaciaBloomFeatureAsset\"\norder = 10\n",
+        "type = \"AcaciaBloomFeatureAsset\"\n",
     );
     write_file(
         project_dir,

@@ -245,9 +245,9 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
         var compositeId = AssetId.New();
-        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"\norder = 1");
-        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"\nenabled = false\norder = 2");
-        var s = new AcaciaRenderer3DAsset { feature_assets = new[] { compositeId.ToString(), opaqueId.ToString() } };
+        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"\nenabled = false");
+        var s = new AcaciaRenderer3DAsset { feature_assets = new[] { opaqueId.ToString(), compositeId.ToString() } };
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
         var features = TestDataPayload
@@ -266,14 +266,8 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         var shadowId = AssetId.New();
         var tonemapId = AssetId.New();
-        LoadDataAsset(
-            shadowId.ToString(),
-            "type = \"AcaciaShadowFeatureAsset\"\norder = 1\natlas_size = 2048\ncascade_count = 2"
-        );
-        LoadDataAsset(
-            tonemapId.ToString(),
-            "type = \"AcaciaTonemapFeatureAsset\"\nenabled = false\norder = 2\ncontrast = 0.9"
-        );
+        LoadDataAsset(shadowId.ToString(), "type = \"AcaciaShadowFeatureAsset\"\natlas_size = 2048\ncascade_count = 2");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\nenabled = false\ncontrast = 0.9");
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { tonemapId.ToString(), shadowId.ToString() } };
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
@@ -298,7 +292,7 @@ public partial class ProjectSettingsTests
                 + "depth_bias = 0.01\nslope_bias = 0.02\nnormal_bias = 0.03\nfilter = 2\ncascade_split_lambda = 0.75\n"
                 + "quality = 2"
         );
-        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\ncontrast = 1.2\norder = 1");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\ncontrast = 1.2");
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { shadowId.ToString(), tonemapId.ToString() } };
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
@@ -406,9 +400,9 @@ public partial class ProjectSettingsTests
             indirectId.ToString(),
             "type = \"AcaciaIndirectDrawFeatureAsset\"\nmax_draws = 512\ncompact_draws = true"
         );
-        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"\norder = 1");
-        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\norder = 2");
-        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"\norder = 3");
+        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
         var s = new AcaciaRenderer3DAsset
         {
             rendering_path = RenderingPath.Forward,
@@ -448,7 +442,7 @@ public partial class ProjectSettingsTests
         var gbufferId = AssetId.New();
         var tonemapId = AssetId.New();
         LoadDataAsset(gbufferId.ToString(), "type = \"AcaciaGBufferFeatureAsset\"");
-        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\norder = 1");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
         LoadDataAsset(
             rendererId.ToString(),
             $"type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"{gbufferId}\", \"{tonemapId}\"]"
@@ -472,8 +466,8 @@ public partial class ProjectSettingsTests
         var tonemapId = AssetId.New();
         var compositeId = AssetId.New();
         LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"");
-        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\norder = 1");
-        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"\norder = 2");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
         var s = new AcaciaRenderer3DAsset
         {
             rendering_path = RenderingPath.Forward,
@@ -491,8 +485,8 @@ public partial class ProjectSettingsTests
         var overlayId = AssetId.New();
         var compositeId = AssetId.New();
         LoadDataAsset(spritesId.ToString(), "type = \"AcaciaSpritesFeatureAsset\"");
-        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"\norder = 1");
-        LoadDataAsset(overlayId.ToString(), "type = \"AcaciaUIOverlayFeatureAsset\"\norder = 2");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
+        LoadDataAsset(overlayId.ToString(), "type = \"AcaciaUIOverlayFeatureAsset\"");
         var s = new AcaciaRenderer2DAsset
         {
             feature_assets = new[] { spritesId.ToString(), compositeId.ToString(), overlayId.ToString() },

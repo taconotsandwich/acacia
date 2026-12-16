@@ -16,9 +16,9 @@ public partial class ProjectSettingsTests
         var tonemapId = AssetId.New();
         var compositeId = AssetId.New();
         LoadDataAsset(gbufferId.ToString(), "type = \"AcaciaGBufferFeatureAsset\"");
-        LoadDataAsset(lightingId.ToString(), "type = \"AcaciaDeferredLightingFeatureAsset\"\norder = 1");
-        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\norder = 2");
-        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"\norder = 3");
+        LoadDataAsset(lightingId.ToString(), "type = \"AcaciaDeferredLightingFeatureAsset\"");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
         var s = new AcaciaRenderer3DAsset
         {
             rendering_path = RenderingPath.Deferred,
@@ -59,12 +59,12 @@ public partial class ProjectSettingsTests
         var opaqueId = AssetId.New();
         var tonemapId = AssetId.New();
         var compositeId = AssetId.New();
-        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"\norder = 2");
-        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\norder = 1");
-        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"\norder = 3");
+        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"");
+        LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
+        LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
         var s = new AcaciaRenderer3DAsset
         {
-            feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
+            feature_assets = new[] { tonemapId.ToString(), opaqueId.ToString(), compositeId.ToString() },
         };
 
         var diagnostics = s.Validate();
@@ -142,14 +142,13 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
-        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"\norder = -1");
+        LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"");
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { opaqueId.ToString(), opaqueId.ToString(), "" } };
 
         var diagnostics = s.Validate();
 
         Assert.Contains(diagnostics, d => d.Code == "ACRP101");
         Assert.Contains(diagnostics, d => d.Code == "ACRP102");
-        Assert.Contains(diagnostics, d => d.Code == "ACRP104");
         Assert.Contains(diagnostics, d => d.Code == "ACRP107");
     }
 
@@ -538,6 +537,25 @@ public partial class ProjectSettingsTests
 
         LoadDataAsset(
             id.ToString(),
+            "type = \"AcaciaSsaoFeatureAsset\"\nenabled = false\nradius = 1.25\nsample_count = 16"
+        );
+
+        using var handle = Assets.Load(AssetRef<AcaciaSsaoFeatureAsset>.From(id));
+
+        Assert.True(handle.IsLoaded);
+        Assert.False(handle.Asset.enabled);
+        Assert.Equal(1.25f, handle.Asset.radius, 5);
+        Assert.Equal(16, handle.Asset.sample_count);
+    }
+
+    [Fact]
+    public void AcaciaRendererFeatureAsset_IgnoresUnknownOrderKeyOnLoad()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+
+        LoadDataAsset(
+            id.ToString(),
             "type = \"AcaciaSsaoFeatureAsset\"\nenabled = false\norder = 4\nradius = 1.25\nsample_count = 16"
         );
 
@@ -545,7 +563,6 @@ public partial class ProjectSettingsTests
 
         Assert.True(handle.IsLoaded);
         Assert.False(handle.Asset.enabled);
-        Assert.Equal(4, handle.Asset.order);
         Assert.Equal(1.25f, handle.Asset.radius, 5);
         Assert.Equal(16, handle.Asset.sample_count);
     }

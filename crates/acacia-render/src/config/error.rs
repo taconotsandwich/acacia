@@ -83,8 +83,6 @@ pub enum RenderConfigError {
         reference: String,
         feature_id: &'static str,
     },
-    #[error("renderer feature asset \"{reference}\" has negative order {order}")]
-    NegativeFeatureOrder { reference: String, order: i64 },
     #[error("renderer feature asset \"{reference}\" is invalid: {source}")]
     InvalidFeatureSettings {
         reference: String,

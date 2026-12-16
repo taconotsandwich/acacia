@@ -11,24 +11,13 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     [Group("Feature")]
     [InspectorName("Enabled")]
     [InspectorOrder(0)]
-    internal bool enabled = true;
-
-    [SerializeField]
-    [InspectorName("Order")]
-    [InspectorOrder(1)]
     [EndGroup]
-    internal int order = 0;
+    internal bool enabled = true;
 
     public bool Enabled
     {
         get => enabled;
         set => enabled = value;
-    }
-
-    public int Order
-    {
-        get => order;
-        set => order = value;
     }
 
     internal abstract AcaciaRenderFeatureId FeatureId { get; }

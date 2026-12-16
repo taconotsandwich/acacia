@@ -59,7 +59,7 @@ where
     let mut seen_refs = HashSet::new();
     let mut seen_ids = HashSet::new();
     let mut compiled = Vec::with_capacity(feature_refs.len());
-    for (source_index, feature_ref) in feature_refs.into_iter().enumerate() {
+    for feature_ref in feature_refs {
         if !seen_refs.insert(feature_ref.to_string()) {
             return Err(RenderConfigError::DuplicateFeatureAsset {
                 reference: feature_ref.to_owned(),
@@ -90,36 +90,24 @@ where
                 feature_id: descriptor.feature_id,
             });
         }
-        let order = renderer_integer(&feature, "order", 0)?;
-        if order < 0 {
-            return Err(RenderConfigError::NegativeFeatureOrder {
-                reference: feature_ref.to_owned(),
-                order,
-            });
-        }
         let settings = normalize_feature_settings(descriptor, &feature).map_err(|source| {
             RenderConfigError::InvalidFeatureSettings {
                 reference: feature_ref.to_owned(),
                 source,
             }
         })?;
-        compiled.push((
-            order,
-            source_index,
-            AcaciaRenderFeatureConfig {
-                id: descriptor.feature_id.to_string(),
-                enabled,
-                settings,
-            },
-        ));
+        compiled.push(AcaciaRenderFeatureConfig {
+            id: descriptor.feature_id.to_string(),
+            enabled,
+            settings,
+        });
     }
-    compiled.sort_by_key(|(order, source_index, _)| (*order, *source_index));
 
     let config = AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
         isometric_angle,
-        features: compiled.into_iter().map(|(_, _, feature)| feature).collect(),
+        features: compiled,
     };
     validate_renderer_asset_type(&config)?;
     validate_authored_pipeline_order(&config)?;

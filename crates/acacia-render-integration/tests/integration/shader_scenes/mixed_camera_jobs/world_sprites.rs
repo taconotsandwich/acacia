@@ -33,10 +33,8 @@ fn author(app: &mut App, world_sprites: bool) {
         ),
     );
     let config = compile_authored_renderer(&renderer, |reference| {
-        let order = FEATURES.iter().position(|feature| *feature == reference);
         let mut feature = Table::new();
         feature.insert("type".into(), Value::String(reference.into()));
-        feature.insert("order".into(), Value::Integer(order.unwrap() as i64));
         let enabled = reference != "AcaciaWorldSpritesFeatureAsset" || world_sprites;
         feature.insert("enabled".into(), Value::Boolean(enabled));
         Ok(feature)

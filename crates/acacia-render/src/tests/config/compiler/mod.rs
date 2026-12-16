@@ -13,8 +13,8 @@ feature_assets = ["render", "overlay"]
 "#,
     );
     let config = compile_authored_renderer(&renderer, |reference| match reference {
-        "render" => Ok(table("type = \"AcaciaSpritesFeatureAsset\"\norder = 10")),
-        "overlay" => Ok(table("type = \"AcaciaUIOverlayFeatureAsset\"\norder = 20")),
+        "render" => Ok(table("type = \"AcaciaSpritesFeatureAsset\"")),
+        "overlay" => Ok(table("type = \"AcaciaUIOverlayFeatureAsset\"")),
         _ => unreachable!(),
     })
     .unwrap();
@@ -235,7 +235,7 @@ fn try_compile_naming_each(
     let renderer = table(&format!("type = \"{asset_type}\"\nfeature_assets = [{references}]"));
     compile_authored_renderer(&renderer, |reference| {
         let index: usize = reference.trim_start_matches("feature").parse().unwrap();
-        Ok(table(&format!("type = \"{}\"\norder = {index}", feature_types[index])))
+        Ok(table(&format!("type = \"{}\"", feature_types[index])))
     })
 }
 
@@ -364,6 +364,33 @@ fn a_2d_renderer_refuses_world_sprites() {
                 renderer: "AcaciaRenderer2DAsset",
                 ..
             } if authored_type == "AcaciaWorldSpritesFeatureAsset"
+        ),
+        "{error}"
+    );
+}
+
+#[test]
+fn rejects_removed_order_field_on_feature_asset() {
+    let renderer = table(
+        r#"
+type = "AcaciaRenderer3DAsset"
+feature_assets = ["bloom"]
+"#,
+    );
+    let error = compile_authored_renderer(&renderer, |_| {
+        Ok(table("type = \"AcaciaBloomFeatureAsset\"\norder = 1"))
+    })
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            RenderConfigError::InvalidFeatureSettings {
+                ref reference,
+                source: crate::config::FeatureSettingsError::UnknownSetting {
+                    authored_type: "AcaciaBloomFeatureAsset",
+                    ref key,
+                },
+            } if reference == "bloom" && key == "order"
         ),
         "{error}"
     );
