@@ -10,7 +10,7 @@ use acacia_dev_support::workspace_metadata;
 
 #[path = "cargo_inventory/error.rs"]
 mod error;
-pub use error::CargoInventoryError;
+pub use error::{CargoInventoryError, ItemMacroRuleError, ManifestTargetSettingError, SourceModelError};
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
@@ -247,17 +247,17 @@ impl ManifestTargetSettings {
         if let Some(library) = manifest.get("lib") {
             let library = library
                 .as_table()
-                .ok_or_else(|| invalid_manifest(path, "`[lib]` must be a table"))?;
+                .ok_or_else(|| invalid_manifest(path, ManifestTargetSettingError::LibNotTable))?;
             settings.library_bench = optional_bool(library, "bench", "[lib]", path)?;
             settings.library_harness = optional_bool(library, "harness", "[lib]", path)?;
         }
-        for (section, kind) in [
-            ("bin", ManifestTargetKind::Binary),
-            ("test", ManifestTargetKind::IntegrationTest),
-            ("example", ManifestTargetKind::Example),
-            ("bench", ManifestTargetKind::Bench),
+        for (section, target, kind) in [
+            ("bin", "[[bin]]", ManifestTargetKind::Binary),
+            ("test", "[[test]]", ManifestTargetKind::IntegrationTest),
+            ("example", "[[example]]", ManifestTargetKind::Example),
+            ("bench", "[[bench]]", ManifestTargetKind::Bench),
         ] {
-            settings.collect_array(&manifest, section, kind, path)?;
+            settings.collect_array(&manifest, section, target, kind, path)?;
         }
         Ok(settings)
     }
@@ -265,7 +265,8 @@ impl ManifestTargetSettings {
     fn collect_array(
         &mut self,
         manifest: &toml::Value,
-        section: &str,
+        section: &'static str,
+        target: &'static str,
         kind: ManifestTargetKind,
         path: &Path,
     ) -> Result<(), CargoInventoryError> {
@@ -274,13 +275,13 @@ impl ManifestTargetSettings {
         };
         let targets = value
             .as_array()
-            .ok_or_else(|| invalid_manifest(path, format!("`[[{section}]]` must be an array of tables")))?;
-        for target in targets {
-            let table = target
+            .ok_or_else(|| invalid_manifest(path, ManifestTargetSettingError::SectionNotArray { section }))?;
+        for entry in targets {
+            let table = entry
                 .as_table()
-                .ok_or_else(|| invalid_manifest(path, format!("`[[{section}]]` entry must be a table")))?;
-            let bench = optional_bool(table, "bench", &format!("[[{section}]]"), path)?;
-            let harness = optional_bool(table, "harness", &format!("[[{section}]]"), path)?;
+                .ok_or_else(|| invalid_manifest(path, ManifestTargetSettingError::SectionEntryNotTable { section }))?;
+            let bench = optional_bool(table, "bench", target, path)?;
+            let harness = optional_bool(table, "harness", target, path)?;
             if bench.is_none() && harness.is_none() {
                 continue;
             }
@@ -288,15 +289,16 @@ impl ManifestTargetSettings {
                 .get("name")
                 .and_then(toml::Value::as_str)
                 .filter(|name| !name.is_empty())
-                .ok_or_else(|| {
-                    invalid_manifest(path, format!("`[[{section}]]` target settings require a nonempty name"))
-                })?;
+                .ok_or_else(|| invalid_manifest(path, ManifestTargetSettingError::MissingTargetName { section }))?;
             if let Some(bench) = bench {
                 let key = (kind, name.to_owned());
                 if self.bench_overrides.insert(key, bench).is_some() {
                     return Err(invalid_manifest(
                         path,
-                        format!("duplicate `[[{section}]]` bench setting for `{name}`"),
+                        ManifestTargetSettingError::DuplicateBenchSetting {
+                            section,
+                            name: name.to_owned(),
+                        },
                     ));
                 }
             }
@@ -305,7 +307,10 @@ impl ManifestTargetSettings {
                 if self.harness_overrides.insert(key, harness).is_some() {
                     return Err(invalid_manifest(
                         path,
-                        format!("duplicate `[[{section}]]` harness setting for `{name}`"),
+                        ManifestTargetSettingError::DuplicateHarnessSetting {
+                            section,
+                            name: name.to_owned(),
+                        },
                     ));
                 }
             }
@@ -347,17 +352,17 @@ impl ManifestTargetSettings {
     }
 }
 
-fn invalid_manifest(path: &Path, message: impl Into<String>) -> CargoInventoryError {
+fn invalid_manifest(path: &Path, source: ManifestTargetSettingError) -> CargoInventoryError {
     CargoInventoryError::InvalidManifest {
         path: path.to_path_buf(),
-        message: message.into(),
+        source,
     }
 }
 
 fn optional_bool(
     table: &toml::value::Table,
-    key: &str,
-    target: &str,
+    key: &'static str,
+    target: &'static str,
     path: &Path,
 ) -> Result<Option<bool>, CargoInventoryError> {
     table
@@ -365,7 +370,7 @@ fn optional_bool(
         .map(|value| {
             value
                 .as_bool()
-                .ok_or_else(|| invalid_manifest(path, format!("`{target}.{key}` must be a boolean")))
+                .ok_or_else(|| invalid_manifest(path, ManifestTargetSettingError::NonBooleanSetting { target, key }))
         })
         .transpose()
 }

@@ -228,8 +228,6 @@ crates/acacia-dev-bundle/src/app_install/layout.rs	-	2
 crates/acacia-dev-bundle/src/tests/dev_bundle/sign/mod.rs	-	3
 crates/acacia-dev-catalog/src/package_steps.rs	-	2
 crates/acacia-dev-catalog/src/step_catalog/cargo_test.rs	-	1
-crates/acacia-dev-catalog/src/tests/cargo_inventory/feature_gate/mod.rs	-	20
-crates/acacia-dev-catalog/src/tests/cargo_inventory/item_macros/mod.rs	-	4
 crates/acacia-dev-catalog/src/tests/gpu_inventory/data.rs	-	5
 crates/acacia-dev-catalog/src/tests/rows/breadth/defaults.rs	-	3
 crates/acacia-dev-catalog/src/tests/rows/breadth/mod.rs	-	1
