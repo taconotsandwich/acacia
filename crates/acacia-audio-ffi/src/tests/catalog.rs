@@ -15,7 +15,7 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     assert_requestable::<acacia_audio_event_model::AudioEvent>();
     assert_requestable::<acacia_audio_mixer::event::snapshot::SnapshotData>();
     assert_requestable::<acacia_audio_spatial::schema::AudioSurfaceMaterial>();
-    assert_requestable::<acacia_audio_device::source_graph::SourceGraphDefinition>();
+    assert_requestable::<acacia_audio_device::source_graph::AudioSourceGraphDefinition>();
     assert_requestable::<acacia_audio_event_model::schema::AudioLanguageVariants>();
 }
 

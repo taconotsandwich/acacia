@@ -1,6 +1,6 @@
 use crate::AudioState;
 #[cfg(test)]
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 #[cfg(test)]
 use crate::source_graph::SourceGraphNodeKind as Kind;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
@@ -13,8 +13,8 @@ use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::SourceGraphOptions;
 use std::collections::BTreeMap;
 
-fn processor() -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn processor() -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -51,7 +51,7 @@ fn processor() -> SourceGraphDefinition {
 fn repeated_composition_keeps_presets_and_delay_state_independent() {
     let child = processor();
     let original = child.clone();
-    let mut parent = SourceGraphDefinition::default();
+    let mut parent = AudioSourceGraphDefinition::default();
     parent.node(
         u32::MAX,
         Kind::Clip {
@@ -82,7 +82,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
     assert_eq!(child, original);
     assert_eq!(parent.validate(None).unwrap().delay_samples, 4);
     assert_eq!(
-        SourceGraphDefinition::from_runtime_bytes(&parent.to_runtime_bytes().unwrap()).unwrap(),
+        AudioSourceGraphDefinition::from_runtime_bytes(&parent.to_runtime_bytes().unwrap()).unwrap(),
         parent
     );
     let graph = parent
@@ -133,9 +133,9 @@ fn composed_outputs_can_forward_bound_values_and_triggers() {
             GraphSignal::Integer,
         ),
     ] {
-        let mut parent = SourceGraphDefinition::default();
+        let mut parent = AudioSourceGraphDefinition::default();
         parent.node(7, kind);
-        let mut child = SourceGraphDefinition::default();
+        let mut child = AudioSourceGraphDefinition::default();
         child
             .node(
                 1,
@@ -165,7 +165,7 @@ fn composed_outputs_can_forward_bound_values_and_triggers() {
 #[test]
 fn composition_errors_are_transactional_and_presets_are_typed() {
     let child = processor();
-    let mut parent = SourceGraphDefinition::default();
+    let mut parent = AudioSourceGraphDefinition::default();
     parent
         .node(
             1,

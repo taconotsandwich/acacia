@@ -38,7 +38,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 
 pub use source_graph::AudioPlayable;
 
-pub use source_graph::SourceGraphDefinition;
+pub use source_graph::AudioSourceGraphDefinition;
 pub use source_graph::SourceGraphNode;
 pub use source_graph::SourceGraphNodeKind;
 

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioEvent, AudioEvents, AudioMixerSettings, AudioPlayOptions, AudioState, Quantization,
-    source_graph::{SourceGraphDefinition, SourceGraphOptions},
+    source_graph::{AudioSourceGraphDefinition, SourceGraphOptions},
 };
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
@@ -29,7 +29,7 @@ struct RuntimeUIAudioCuePort;
 
 enum ResolvedCueAsset {
     Event(Arc<AudioEvent>),
-    Graph(Arc<SourceGraphDefinition>, u32, Vec<(String, Arc<AudioClip>)>),
+    Graph(Arc<AudioSourceGraphDefinition>, u32, Vec<(String, Arc<AudioClip>)>),
     Clip(Arc<AudioClip>),
 }
 
@@ -70,8 +70,8 @@ fn load_cue_asset(world: &World, source: &AudioCueSource) -> Option<ResolvedCueA
     if hinted_type.as_deref() == Some(<AudioEvent as Asset>::TYPE_NAME) {
         return server.load::<AudioEvent>(id).get().map(ResolvedCueAsset::Event);
     }
-    if hinted_type.as_deref() == Some(<SourceGraphDefinition as Asset>::TYPE_NAME) {
-        let definition = server.load::<SourceGraphDefinition>(id).get()?;
+    if hinted_type.as_deref() == Some(<AudioSourceGraphDefinition as Asset>::TYPE_NAME) {
+        let definition = server.load::<AudioSourceGraphDefinition>(id).get()?;
         let sample_rate = resources
             .borrow::<AudioMixerSettings>()
             .map_or(48_000, |config| config.sample_rate);
@@ -86,7 +86,7 @@ fn load_cue_asset(world: &World, source: &AudioCueSource) -> Option<ResolvedCueA
         return Some(ResolvedCueAsset::Event(definition));
     }
     if let Some(definition) = server
-        .get_handle::<SourceGraphDefinition>(id)
+        .get_handle::<AudioSourceGraphDefinition>(id)
         .and_then(|handle| handle.get())
     {
         let sample_rate = resources
@@ -126,7 +126,7 @@ fn play_clip(world: &World, clip: &AudioClip, volume: f32) {
 
 fn play_graph(
     world: &World,
-    definition: &SourceGraphDefinition,
+    definition: &AudioSourceGraphDefinition,
     sample_rate: u32,
     clips: &[(String, Arc<AudioClip>)],
     volume: f32,

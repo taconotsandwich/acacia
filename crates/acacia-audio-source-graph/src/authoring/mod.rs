@@ -1,5 +1,5 @@
 //! The Audio Graph domain of the shared graph pipeline: authored
-//! `type = "Graph"` sources compile to `SourceGraphDefinition`, the same asset
+//! `type = "Graph"` sources compile to `AudioSourceGraphDefinition`, the same asset
 //! the programmatic API builds.
 
 #[cfg(feature = "test-support")]

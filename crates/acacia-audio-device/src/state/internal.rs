@@ -90,7 +90,7 @@ pub trait AudioStateInternal: Sized {
         &mut self,
         voice: VoiceId,
         identity: Option<u64>,
-        graph: &acacia_audio_source_graph::SourceGraph,
+        graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
         fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError>;
@@ -357,7 +357,7 @@ impl AudioStateInternal for AudioState {
         &mut self,
         voice: VoiceId,
         identity: Option<u64>,
-        graph: &acacia_audio_source_graph::SourceGraph,
+        graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
         fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError> {

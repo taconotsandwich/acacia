@@ -7,7 +7,7 @@ use acacia_audio_capture_api::RecordedDecision;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioClipMetadata, AudioCodec, AudioError, AudioMemory, BusId};
 use acacia_audio_mixer::TransitionLatePolicy;
-use acacia_audio_source_graph::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_source_graph::{GraphPin, MixerHost};
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
 use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, VoiceSend};
@@ -37,7 +37,7 @@ fn clip(data: RecordedGraphAsset) -> RecordedGraphClip {
     }
 }
 
-fn graph(definition: SourceGraphDefinition<MixerHost>) -> RecordedGraph {
+fn graph(definition: AudioSourceGraphDefinition<MixerHost>) -> RecordedGraph {
     RecordedGraph {
         id: 9,
         definition,
@@ -50,7 +50,7 @@ fn graph(definition: SourceGraphDefinition<MixerHost>) -> RecordedGraph {
 }
 
 fn oscillator() -> RecordedGraph {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -64,7 +64,7 @@ fn oscillator() -> RecordedGraph {
 
 /// A graph that plays the streaming clip `loop` from node 1.
 fn streaming() -> RecordedGraph {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

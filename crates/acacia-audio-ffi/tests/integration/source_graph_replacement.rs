@@ -1,4 +1,4 @@
-use acacia_audio::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
+use acacia_audio::{AudioSourceGraphDefinition, GraphPin, SourceGraphNodeKind};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
@@ -36,7 +36,7 @@ fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
     };
     let (mut world, rx) = super::support::audio_world_with_config(config.clone());
     rx.try_iter().for_each(drop);
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

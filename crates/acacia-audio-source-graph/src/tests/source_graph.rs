@@ -4,8 +4,8 @@ use crate::*;
 use acacia_audio_core::AudioClip;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
-fn oscillator() -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn oscillator() -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             7,
@@ -33,8 +33,8 @@ fn builders_binary_and_toml_share_the_same_layout_and_values() {
     assert_eq!(layout.execution_order, [7, 12]);
     assert_eq!(layout.inputs[0].name, "frequency");
     assert_eq!(layout.outputs[0].signal, GraphSignal::Audio { channels: 1 });
-    let binary = SourceGraphDefinition::from_runtime_bytes(&graph.to_runtime_bytes().unwrap()).unwrap();
-    let toml: SourceGraphDefinition = toml::from_str(&toml::to_string(&graph).unwrap()).unwrap();
+    let binary = AudioSourceGraphDefinition::from_runtime_bytes(&graph.to_runtime_bytes().unwrap()).unwrap();
+    let toml: AudioSourceGraphDefinition = toml::from_str(&toml::to_string(&graph).unwrap()).unwrap();
     for decoded in [binary, toml] {
         assert_eq!(decoded, graph);
         assert_eq!(decoded.validate_assets(None, 48_000, |_| None).unwrap(), layout);
@@ -64,7 +64,7 @@ fn invalid_connections_report_the_node_and_pin_without_installing() {
 
 #[test]
 fn feedback_needs_a_delay_on_every_cycle() {
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -105,7 +105,7 @@ fn feedback_needs_a_delay_on_every_cycle() {
 
 #[test]
 fn clips_resolve_before_installation_and_channels_match_exactly() {
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -196,8 +196,8 @@ fn layout_defaults_and_storage_bounds_fail_before_allocating_render_state() {
 #[test]
 fn unknown_nodes_and_unrecognized_fields_are_not_silently_ignored() {
     let text = toml::to_string(&oscillator()).unwrap();
-    assert!(toml::from_str::<SourceGraphDefinition>(&text.replace("oscillator", "unsupported")).is_err());
-    assert!(toml::from_str::<SourceGraphDefinition>(&text.replace("frequency =", "frequncy =")).is_err());
+    assert!(toml::from_str::<AudioSourceGraphDefinition>(&text.replace("oscillator", "unsupported")).is_err());
+    assert!(toml::from_str::<AudioSourceGraphDefinition>(&text.replace("frequency =", "frequncy =")).is_err());
     let mut graph = oscillator();
     graph.nodes[0].kind = SourceGraphNodeKind::Input {
         name: "frequency".into(),
@@ -245,7 +245,7 @@ fn a_convolution_impulse_response_resolves_like_a_clip() {
 
 #[test]
 fn a_bound_subgraph_input_takes_only_its_own_signal() {
-    let mut parent = SourceGraphDefinition::default();
+    let mut parent = AudioSourceGraphDefinition::default();
     parent
         .node(
             1,

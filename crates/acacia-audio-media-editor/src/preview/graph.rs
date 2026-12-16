@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioState, Fade, GraphError,
-    GraphReplacementState, SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState,
-    switch_audio_output_mode,
+    AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioSourceGraph,
+    AudioSourceGraphDefinition, AudioState, Fade, GraphError, GraphReplacementState, SourceGraphOptions, VoiceId,
+    VoiceState, switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
@@ -84,7 +84,7 @@ const STOP_WAIT: Duration = Duration::from_secs(2);
 /// One version of a graph, compiled and ready to prepare: its definition, and
 /// the sound file behind each asset it names.
 pub struct AuditionProgram {
-    definition: SourceGraphDefinition,
+    definition: AudioSourceGraphDefinition,
     clips: HashMap<String, PathBuf>,
 }
 
@@ -98,7 +98,7 @@ pub fn compile_audition(
         .compile_any_asset(graph)
         .map_err(GraphAuditionError::Compile)?;
     let definition =
-        SourceGraphDefinition::from_runtime_bytes(&output.bytes).map_err(GraphAuditionError::InvalidDefinition)?;
+        AudioSourceGraphDefinition::from_runtime_bytes(&output.bytes).map_err(GraphAuditionError::InvalidDefinition)?;
     let mut clips = HashMap::new();
     for key in definition.asset_references() {
         let path = locate(key).map_err(|source| GraphAuditionError::LocateAsset {
@@ -200,7 +200,7 @@ impl AuditionEngine {
         self.kept = Some(reason);
     }
 
-    fn prepare(&mut self, program: &AuditionProgram) -> Result<SourceGraph, String> {
+    fn prepare(&mut self, program: &AuditionProgram) -> Result<AudioSourceGraph, String> {
         for (key, file) in &program.clips {
             if !self.clips.contains_key(key) {
                 let clip = self.load_clip(key, file)?;

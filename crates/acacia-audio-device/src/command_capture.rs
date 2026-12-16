@@ -1,4 +1,4 @@
-use crate::SourceGraphDefinition;
+use crate::AudioSourceGraphDefinition;
 use acacia_audio_capture::{
     RecordedAnalyzer, RecordedBusGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedSpatialVoice,
 };
@@ -18,10 +18,10 @@ pub type AudioCommandCaptureLog = acacia_audio_capture_api::AudioCommandCaptureL
     acacia_audio_capture::MixerCaptureDocument<crate::control_host::DeviceHost>,
 >;
 
-pub type RecordedAudioCommand = acacia_audio_capture::RecordedAudioCommand<crate::SourceGraphDefinition>;
+pub type RecordedAudioCommand = acacia_audio_capture::RecordedAudioCommand<crate::AudioSourceGraphDefinition>;
 
 pub type RecordedGraph<
-    D = SourceGraphDefinition,
+    D = AudioSourceGraphDefinition,
     C = BTreeMap<String, RecordedGraphClip>,
     N = Vec<(u32, RecordedGraphClipSource)>,
     S = Vec<u8>,
@@ -33,9 +33,9 @@ pub type RecordedGraphReplacementState<G = Box<RecordedGraph>> = acacia_audio_ca
 
 pub type RecordedVoiceGroup<V = Vec<RecordedPlayback>> = acacia_audio_capture::RecordedVoiceGroup<V>;
 
-pub type RecordedPlayback = acacia_audio_capture::RecordedPlayback<crate::SourceGraphDefinition>;
+pub type RecordedPlayback = acacia_audio_capture::RecordedPlayback<crate::AudioSourceGraphDefinition>;
 
-pub type RecordedSource = acacia_audio_capture::RecordedSource<crate::SourceGraphDefinition>;
+pub type RecordedSource = acacia_audio_capture::RecordedSource<crate::AudioSourceGraphDefinition>;
 
 pub type RecordedTransition<V = Vec<RecordedPreparedVoice>, O = Vec<VoiceId>> =
     acacia_audio_capture::RecordedTransition<V, O>;

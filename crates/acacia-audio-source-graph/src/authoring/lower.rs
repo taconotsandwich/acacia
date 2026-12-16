@@ -1,4 +1,4 @@
-//! Lowers a shared-graph document onto `SourceGraphDefinition`. Node fields go
+//! Lowers a shared-graph document onto `AudioSourceGraphDefinition`. Node fields go
 //! through the runtime's own serde form, so a new runtime field needs no new
 //! lowering.
 
@@ -15,14 +15,14 @@ use acacia_graph::{
 use super::compiler::diagnostic;
 use super::keys::AudioGraphDescriptorKeys as Keys;
 use crate::{
-    GraphConnection, GraphLayout, GraphOutput, GraphPin, GraphSignal, SourceGraphDefinition, SourceGraphNode,
+    AudioSourceGraphDefinition, GraphConnection, GraphLayout, GraphOutput, GraphPin, GraphSignal, SourceGraphNode,
     SourceGraphNodeKind,
 };
 /// The authored node each runtime node id came from.
 pub(super) type SourceNodes = HashMap<u32, NodeId>;
 
 pub(super) struct LoweredSourceGraph {
-    pub(super) definition: SourceGraphDefinition,
+    pub(super) definition: AudioSourceGraphDefinition,
     pub(super) source_nodes: SourceNodes,
 }
 
@@ -57,7 +57,7 @@ pub(super) fn lower(
         );
     }
 
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     let mut source_nodes = SourceNodes::new();
     let mut output_nodes = Vec::new();
     let mut ports = HashMap::<PortId, PortEnd<'_>>::new();
@@ -143,9 +143,9 @@ pub(super) fn lower(
 
 /// What a graph with no nodes plays: a source with its gain at nothing, because
 /// the runtime has no silent source of its own.
-fn silence() -> SourceGraphDefinition {
+fn silence() -> AudioSourceGraphDefinition {
     let source = GraphPin::new(2, "audio");
-    SourceGraphDefinition {
+    AudioSourceGraphDefinition {
         nodes: vec![
             SourceGraphNode {
                 id: 1,
@@ -172,7 +172,7 @@ fn silence() -> SourceGraphDefinition {
 /// An asset named inside a table property arrives as plain text, so nothing
 /// resolved it while lowering. The graph depends on it all the same.
 fn resolve_table_assets(
-    definition: &SourceGraphDefinition,
+    definition: &AudioSourceGraphDefinition,
     context: &mut GraphCompileContext<'_>,
     out: &mut GraphDiagnostics,
 ) {

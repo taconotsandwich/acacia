@@ -6,16 +6,16 @@ use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
 use crate::command_capture::RecordedAudioCommand;
 use crate::command_capture::RecordedSource;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
+use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraph;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -26,7 +26,7 @@ use acacia_audio_source_graph::runtime::replacement::GraphVoice;
 use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
-fn prepare(definition: &SourceGraphDefinition) -> SourceGraph {
+fn prepare(definition: &AudioSourceGraphDefinition) -> AudioSourceGraph {
     let clip = Arc::new(clip());
     let impulse = Arc::new(AudioClip::buffered(
         super::streams::pcm(127, 1).into(),
@@ -49,12 +49,12 @@ fn prepare(definition: &SourceGraphDefinition) -> SourceGraph {
         .unwrap()
 }
 
-fn edge(definition: &mut SourceGraphDefinition, from: u32, out: &str, to: u32, input: &str) {
+fn edge(definition: &mut AudioSourceGraphDefinition, from: u32, out: &str, to: u32, input: &str) {
     definition.connect(GraphPin::new(from, out), GraphPin::new(to, input));
 }
 
-fn oscillator(waveform: Waveform) -> SourceGraphDefinition {
-    let mut definition = SourceGraphDefinition::default();
+fn oscillator(waveform: Waveform) -> AudioSourceGraphDefinition {
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -78,7 +78,7 @@ fn oscillator(waveform: Waveform) -> SourceGraphDefinition {
     definition
 }
 
-fn round_trip(source: &SourceGraph, original: &mut GraphRenderer) {
+fn round_trip(source: &AudioSourceGraph, original: &mut GraphRenderer) {
     for sample in 0..271 {
         original.sample(sample, 0.791);
     }
@@ -245,7 +245,7 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
 #[test]
 fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drain() {
     for granular in [false, true] {
-        let mut definition = SourceGraphDefinition::default();
+        let mut definition = AudioSourceGraphDefinition::default();
         definition.node(
             1,
             if granular {
@@ -359,7 +359,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
         6000,
         0.25,
     ));
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

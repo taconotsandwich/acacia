@@ -1,4 +1,4 @@
-use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use super::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 use crate::AudioEffectLookup;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
@@ -11,7 +11,7 @@ use super::GraphLayout;
 use acacia_audio_core::AudioClip;
 use acacia_audio_core::GraphError;
 
-impl<H: ControlHost> SourceGraphDefinition<H> {
+impl<H: ControlHost> AudioSourceGraphDefinition<H> {
     pub fn from_value(value: Value) -> Result<Self, GraphError> {
         let definition: Self =
             acacia_binary::from_value(value).map_err(|error| GraphError::new(None, None, error.to_string()))?;
@@ -150,10 +150,10 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
 pub struct SourceGraphLoader;
 
 impl AssetLoader for SourceGraphLoader {
-    type Asset = super::SourceGraphDefinition;
+    type Asset = super::AudioSourceGraphDefinition;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        super::SourceGraphDefinition::from_runtime_bytes(bytes)
+        super::AudioSourceGraphDefinition::from_runtime_bytes(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 

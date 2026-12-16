@@ -193,9 +193,9 @@ fn graph_clip_admits_scratch_before_opening_its_source_and_releases_on_source_fa
 
 #[test]
 fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
-    use crate::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+    use crate::{source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
     use acacia_audio_source_graph::GraphPin;
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

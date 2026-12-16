@@ -1,4 +1,4 @@
-use acacia_audio::{GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind};
+use acacia_audio::{AudioSourceGraphDefinition, GraphPin, GraphSignal, GraphValue, SourceGraphNodeKind};
 use acacia_audio_ffi::ffi_types::{FfiAudioGraphClip, FfiAudioMemoryUsage};
 use acacia_audio_ffi::*;
 use acacia_ffi_abi::Out;
@@ -64,7 +64,7 @@ fn dsp_usage(memory: u64) -> FfiAudioMemoryUsage {
 
 #[test]
 fn program_memory_ffi_admits_without_world_and_rejects_released_owners() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -127,7 +127,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     ));
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
     drop(asset);
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -210,7 +210,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
 
 #[test]
 fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -360,7 +360,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
 
 #[test]
 fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             45,
@@ -439,7 +439,7 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
             ),
             StatusCode::Ok
         );
-        assert_eq!(*loaded_asset::<SourceGraphDefinition>(handle).unwrap(), graph);
+        assert_eq!(*loaded_asset::<AudioSourceGraphDefinition>(handle).unwrap(), graph);
         let count = acacia_audio_source_graph_read(handle, std::ptr::null_mut(), 0);
         assert_eq!(count, bytes.len() as i32);
         let mut read = vec![0; count as usize];
@@ -447,7 +447,7 @@ fn graph_ffi_validates_assets_and_does_not_partially_write_on_failure() {
             acacia_audio_source_graph_read(handle, read.as_mut_ptr(), count as u32),
             count
         );
-        assert_eq!(SourceGraphDefinition::from_runtime_bytes(&read).unwrap(), graph);
+        assert_eq!(AudioSourceGraphDefinition::from_runtime_bytes(&read).unwrap(), graph);
         assert_eq!(
             acacia_audio_source_graph_read(clip, read.as_mut_ptr(), count as u32),
             -1

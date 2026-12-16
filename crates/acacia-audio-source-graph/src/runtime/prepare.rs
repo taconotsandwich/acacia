@@ -1,4 +1,4 @@
-use crate::definition::SourceGraphDefinition as ControlDefinition;
+use crate::definition::AudioSourceGraphDefinition as ControlDefinition;
 use crate::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_clock::ports::ControlHost;
 
@@ -23,7 +23,7 @@ struct PreparedNode {
 
 #[derive(Debug)]
 pub struct Program {
-    pub(crate) definition: SourceGraphDefinition,
+    pub(crate) definition: AudioSourceGraphDefinition,
     pub(crate) layout: GraphLayout,
     pub(crate) rate: u32,
     pub(crate) options: SourceGraphOptions,

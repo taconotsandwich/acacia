@@ -1,4 +1,4 @@
-use super::definition::SourceGraphDefinition;
+use super::definition::AudioSourceGraphDefinition;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,7 +22,7 @@ pub struct GraphComposition {
     pub nodes: BTreeMap<u32, u32>,
 }
 
-impl<H: ControlHost> SourceGraphDefinition<H> {
+impl<H: ControlHost> AudioSourceGraphDefinition<H> {
     /// Copy a definition with checked input defaults. The original definition
     /// and already prepared programs keep their previous values.
     pub fn with_preset(&self, preset: &GraphPreset) -> Result<Self, GraphError> {

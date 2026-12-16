@@ -27,7 +27,7 @@ pub enum AudioLiveEdit {
     GraphDefinition {
         voice: VoiceId,
         graph_id: u64,
-        definition: Box<acacia_audio_device::source_graph::SourceGraphDefinition>,
+        definition: Box<acacia_audio_device::source_graph::AudioSourceGraphDefinition>,
         options: acacia_audio_source_graph::SourceGraphOptions,
         at: u64,
         fade: Fade,

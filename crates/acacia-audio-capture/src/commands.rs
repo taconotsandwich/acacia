@@ -45,7 +45,7 @@ macro_rules! value_commands {
         #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
         pub enum RecordedAudioCommand<
-            GraphDefinition = acacia_audio_source_graph::definition::SourceGraphDefinition<
+            GraphDefinition = acacia_audio_source_graph::definition::AudioSourceGraphDefinition<
                 acacia_audio_source_graph::MixerHost,
             >,
         > {

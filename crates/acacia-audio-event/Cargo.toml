@@ -49,7 +49,7 @@ authoring = ["acacia-audio-device/authoring", "acacia-audio-mixer/authoring",
     "acacia-node?/authoring",
     "acacia-zone/authoring",
 ]
-# The shared graph authoring domain that compiles to `SourceGraphDefinition`.
+# The shared graph authoring domain that compiles to `AudioSourceGraphDefinition`.
 graph-authoring = ["acacia-audio-device/graph-authoring", "acacia-audio-mixer/graph-authoring", "acacia-audio-source-graph/graph-authoring"]
 dimension-2d = ["acacia-audio-device/dimension-2d", "acacia-audio-mixer/dimension-2d",
     "acacia-audio-spatial/dimension-2d",

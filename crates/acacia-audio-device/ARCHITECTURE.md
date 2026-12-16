@@ -27,7 +27,7 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns command capture and replay (`AudioCommandCapture`,
   `AudioCommandReplay`) and the `Recorded*` aliases over `DeviceHost`.
 - Defines `DeviceHost` and the aliases bound to it: `AudioMixer`,
-  `AudioBanks`, `AudioProcessors`, `SourceGraphDefinition`.
+  `AudioBanks`, `AudioProcessors`, `AudioSourceGraphDefinition`.
 
 ## Layout
 
@@ -57,7 +57,7 @@ Package: `acacia-audio`. Zone: runtime.
   `AudioState` also implements `ScheduleHost`, `SpatializerHost`,
   `MidiHost`, `MonitorHost` and `AutomationHost`.
 - `AudioPlayable`: the sealed trait `play` accepts: `AudioClip`,
-  `SourceGraph`, or an `Arc` of either.
+  `AudioSourceGraph`, or an `Arc` of either.
 - `Concurrency`: group limits, admissions, steals and the decisions
   published as `AudioNotice::ConcurrencyDecision`.
 - `AudioCommandReplay`: renders a captured log offline and reads back

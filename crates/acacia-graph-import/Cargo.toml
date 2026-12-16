@@ -11,7 +11,7 @@ audio = ["dep:acacia-audio-source-graph"]
 behavior = ["dep:acacia-behavior"]
 import-worker-fixtures = []
 rendering = ["dep:acacia-shader"]
-# Dev-only integration test feature: adds runtime audio loader crates to verify baked SourceGraphDefinition assets.
+# Dev-only integration test feature: adds runtime audio loader crates to verify baked AudioSourceGraphDefinition assets.
 test-audio = ["audio", "dep:acacia-audio", "dep:acacia-audio-device"]
 
 [dependencies]

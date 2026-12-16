@@ -5,7 +5,7 @@ use std::fs;
 use std::sync::Arc;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
-use acacia_audio::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
+use acacia_audio::{AudioSourceGraphDefinition, GraphPin, SourceGraphNodeKind};
 use acacia_audio_device::source_graph::SourceGraphLoader;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::{Asset, AssetId};
@@ -144,14 +144,14 @@ fn authored_audio_graph_imports_as_the_programmatic_runtime_graph() {
         .unwrap_or_else(|error| panic!("authored Audio Graph import failed: {error}"));
 
     let primary = result.outputs.first().expect("primary graph output");
-    assert_eq!(primary.type_name, SourceGraphDefinition::TYPE_NAME);
+    assert_eq!(primary.type_name, AudioSourceGraphDefinition::TYPE_NAME);
     assert!(primary.dependencies.contains(&clip_id()));
     let bytes = fs::read(&primary.output_path).unwrap();
     let mut load_context = LoadContext::new(primary.asset_id);
     let loaded = SourceGraphLoader
         .load(&bytes, &mut load_context)
         .unwrap_or_else(|error| panic!("imported Audio Graph failed to load: {error}"));
-    let mut programmatic = SourceGraphDefinition::default();
+    let mut programmatic = AudioSourceGraphDefinition::default();
     programmatic
         .node(
             1,

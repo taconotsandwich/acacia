@@ -9,7 +9,7 @@ use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 const RATE: u32 = 48_000;
 
-fn instantiate(graph: &SourceGraphDefinition, rate: u32) -> Box<GraphRenderer> {
+fn instantiate(graph: &AudioSourceGraphDefinition, rate: u32) -> Box<GraphRenderer> {
     let grains = Arc::new(AudioClip::buffered(
         (0..4_800)
             .map(|frame| (frame as f32 * 0.05).sin() * 0.5)
@@ -29,8 +29,8 @@ fn instantiate(graph: &SourceGraphDefinition, rate: u32) -> Box<GraphRenderer> {
         .unwrap()
 }
 
-fn oscillator() -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn oscillator() -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -43,8 +43,8 @@ fn oscillator() -> SourceGraphDefinition {
 }
 
 /// The oscillator through a gain node whose gain pin reads node 3's output.
-fn gained(gain: SourceGraphNodeKind) -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn gained(gain: SourceGraphNodeKind) -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -68,8 +68,8 @@ fn input(default: f32) -> SourceGraphNodeKind {
     }
 }
 
-fn granular() -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn granular() -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -179,7 +179,7 @@ fn a_granular_graph_is_stereo_keeps_its_clip_and_resumes_from_a_snapshot() {
 #[test]
 fn a_replacement_must_match_the_voice_rate_and_channels() {
     let mut voice = GraphVoice::new(instantiate(&oscillator(), RATE)).unwrap();
-    let replacement = |graph: SourceGraphDefinition, rate| {
+    let replacement = |graph: AudioSourceGraphDefinition, rate| {
         let mut renderer = instantiate(&graph, rate);
         drop(GraphRendererControlInternal::take_control(renderer.as_mut()));
         GraphReplacement::new(renderer, 0, acacia_audio_clock::Fade::NONE).unwrap()

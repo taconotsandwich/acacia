@@ -1,6 +1,6 @@
 pub struct SourceGraphLoader;
 impl acacia_loader::AssetLoader for SourceGraphLoader {
-    type Asset = super::SourceGraphDefinition;
+    type Asset = super::AudioSourceGraphDefinition;
     fn load(
         &self,
         bytes: &[u8],

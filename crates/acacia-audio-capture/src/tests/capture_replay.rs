@@ -329,7 +329,7 @@ fn a_bus_graph_whose_master_lost_its_name_is_not_captured() {
 #[test]
 fn a_graph_voice_recorded_without_its_graph_history_is_refused() {
     use acacia_audio_source_graph::GraphPin;
-    use acacia_audio_source_graph::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+    use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
 
     let (log, _) = session();
     let mut voice = log
@@ -342,7 +342,7 @@ fn a_graph_voice_recorded_without_its_graph_history_is_refused() {
         .expect("the voice playing at the checkpoint")
         .voice;
     voice.validate(48_000).unwrap();
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -404,16 +404,16 @@ fn a_stream_playing_at_the_checkpoint_replays_from_its_recorded_reads() {
 #[test]
 fn a_graph_replacement_pending_at_the_checkpoint_still_takes_over() {
     use acacia_audio_mixer::graph_runtime::instantiate_source_graph;
-    use acacia_audio_source_graph::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+    use acacia_audio_source_graph::definition::{AudioSourceGraphDefinition, SourceGraphNodeKind};
     use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
     use acacia_audio_source_graph::runtime::replacement::{
         GraphReplacement, GraphReplacementInternal, GraphVoice, GraphVoiceInternal,
     };
-    use acacia_audio_source_graph::{GraphPin, SourceGraph};
+    use acacia_audio_source_graph::{AudioSourceGraph, GraphPin};
     use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
-    fn tone(memory: &AudioMemory, frequency: f64) -> SourceGraph {
-        let mut definition = SourceGraphDefinition::<MixerHost>::default();
+    fn tone(memory: &AudioMemory, frequency: f64) -> AudioSourceGraph {
+        let mut definition = AudioSourceGraphDefinition::<MixerHost>::default();
         definition
             .node(
                 1,

@@ -13,17 +13,17 @@ use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional};
 use crate::value;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioClip, AudioMemory};
-use acacia_audio_device::{AudioBanks, AudioState, SourceGraphDefinition};
+use acacia_audio_device::{AudioBanks, AudioSourceGraphDefinition, AudioState};
 
 const MAX_GRAPH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_GRAPH_CLIPS: usize = 1024;
 const MAX_GRAPH_CLIP_KEY: u32 = 4096;
 
-pub(super) fn decode(bytes: &[u8]) -> Result<SourceGraphDefinition, StatusCode> {
+pub(super) fn decode(bytes: &[u8]) -> Result<AudioSourceGraphDefinition, StatusCode> {
     if bytes.is_empty() || bytes.len() > MAX_GRAPH_BYTES {
         return Err(value::invalid("graph binary data must contain 1..=4194304 bytes"));
     }
-    SourceGraphDefinition::from_runtime_bytes(bytes).map_err(|error| value::invalid(&error.to_string()))
+    AudioSourceGraphDefinition::from_runtime_bytes(bytes).map_err(|error| value::invalid(&error.to_string()))
 }
 
 /// Copies `bytes` into `out` when they all fit and returns their count; a
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_read(handle: u64, out: *mut u
                 return -1;
             }
         };
-        let Some(graph) = loaded_asset::<SourceGraphDefinition>(handle) else {
+        let Some(graph) = loaded_asset::<AudioSourceGraphDefinition>(handle) else {
             value::invalid("handle is not a loaded source graph");
             return -1;
         };

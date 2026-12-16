@@ -1,14 +1,14 @@
 //! The graph's machinery around a modal bank: allocation, its memory budget,
 //! replacement, snapshots, and what validation refuses.
 
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphSignal;
-use acacia_audio_source_graph::SourceGraph;
 use acacia_audio_source_graph::SourceGraphOptions;
 
 use super::*;
@@ -76,7 +76,7 @@ fn preparation_charges_the_modes_and_refuses_over_budget_before_building() {
 fn a_graph_holding_a_bank_is_replaced_on_its_exact_sample() {
     let old = prepared(&struck_at_start(one_mode(500.0, 1.0, 0.5)), 0.0);
     let new = prepared(&struck_at_start(one_mode(900.0, 1.0, 0.5)), 0.0);
-    let alone = |graph: &SourceGraph| {
+    let alone = |graph: &AudioSourceGraph| {
         let (mut audio, mut mixer, rx) = engine();
         audio.play(graph, &AudioPlayOptions::default()).unwrap();
         apply(&mut mixer, &rx);
@@ -103,7 +103,7 @@ fn a_graph_holding_a_bank_is_replaced_on_its_exact_sample() {
 
 #[test]
 fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

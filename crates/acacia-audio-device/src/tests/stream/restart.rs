@@ -1,4 +1,4 @@
-use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_clock::Fade;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
@@ -231,7 +231,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
 #[test]
 fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_destruction() {
     let (clip, expected) = clip(20_000, 48_000);
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -382,7 +382,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
 #[test]
 fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
     let (clip, expected) = clip(20_000, 48_000);
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

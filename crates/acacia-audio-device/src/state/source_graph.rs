@@ -13,7 +13,7 @@ impl AudioState {
     pub fn replace_graph(
         &mut self,
         voice: VoiceId,
-        graph: &acacia_audio_source_graph::SourceGraph,
+        graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
         fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError> {
@@ -80,7 +80,7 @@ impl AudioState {
         &mut self,
         voice: VoiceId,
         identity: Option<u64>,
-        graph: &acacia_audio_source_graph::SourceGraph,
+        graph: &acacia_audio_source_graph::AudioSourceGraph,
         at: u64,
         fade: acacia_audio_clock::Fade,
     ) -> Result<(), AudioError> {

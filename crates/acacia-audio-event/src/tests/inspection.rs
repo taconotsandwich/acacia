@@ -5,7 +5,7 @@ use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::{
-    AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
+    AudioBankAsset, AudioMixer, AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{
     effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterShape,
@@ -54,7 +54,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
         .banks()
         .insert(bank, "café", AudioBankAsset::Clip(clip_id, Arc::new(clip)))
         .unwrap();
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -231,7 +231,7 @@ fn inspection_discovers_graph_controls_without_consuming_queue_capacity() {
     let (tx, rx) = crossbeam_channel::bounded(64);
     let mut audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,

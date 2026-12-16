@@ -1,5 +1,5 @@
 use crate::command_capture::AudioCommandReplay;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
@@ -10,11 +10,11 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
+use acacia_audio_source_graph::AudioSourceGraph;
 use acacia_audio_source_graph::GraphInputDisposition;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
-use acacia_audio_source_graph::SourceGraph;
 use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_voice::voice::granular::GranularOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
@@ -24,8 +24,8 @@ use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_source_graph::runtime::replacement::GraphVoiceInternal;
 use std::sync::Arc;
 
-pub(super) fn graph(value: f32, name: &str, capacity: u32) -> SourceGraph {
-    let mut definition = SourceGraphDefinition::default();
+pub(super) fn graph(value: f32, name: &str, capacity: u32) -> AudioSourceGraph {
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -361,7 +361,7 @@ fn command_capture_graph_pending_controls_and_imported_receipts_are_checked() {
 
 #[test]
 fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_metadata() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

@@ -1,11 +1,11 @@
 //! The modal bank measured: each mode's frequency, gain and decay, and what a
 //! retrigger, a velocity, the playback rate and the tail do to them.
 
-use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraph, SourceGraphOptions};
+use acacia_audio_source_graph::{AudioSourceGraph, GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
 
 use acacia_audio_source_graph::modal::{Modal, ModalMaterial, ModalMode, ModalOptions, ModeState};
 use realfft::RealFftPlanner;
@@ -59,8 +59,8 @@ fn pin(node: u32, name: &str) -> GraphPin {
 }
 
 /// A bank struck once on the first frame.
-fn struck_at_start(options: ModalOptions) -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn struck_at_start(options: ModalOptions) -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(1, SourceGraphNodeKind::Modal { options })
         .node(2, SourceGraphNodeKind::OnStart)
@@ -70,8 +70,8 @@ fn struck_at_start(options: ModalOptions) -> SourceGraphDefinition {
 }
 
 /// A bank struck by named `strike` and `velocity` inputs.
-fn struck_by_inputs(options: ModalOptions) -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn struck_by_inputs(options: ModalOptions) -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(1, SourceGraphNodeKind::Modal { options })
         .node(
@@ -96,7 +96,7 @@ fn struck_by_inputs(options: ModalOptions) -> SourceGraphDefinition {
     graph
 }
 
-fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
+fn prepared(graph: &AudioSourceGraphDefinition, tail_seconds: f32) -> AudioSourceGraph {
     graph
         .prepare(
             &AudioMemory::default(),
@@ -111,7 +111,7 @@ fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
         .unwrap()
 }
 
-fn render_at(graph: &SourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
+fn render_at(graph: &AudioSourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
     let graph = prepared(graph, 0.0);
     let mut renderer =
         acacia_audio_mixer::graph_runtime::instantiate_source_graph(&graph, None, &AudioMemory::default()).unwrap();
@@ -388,7 +388,7 @@ fn the_finished_pin_fires_once_when_the_bank_falls_silent_and_ends_the_graph() {
 
 #[test]
 fn strikes_are_ignored_while_draining_and_the_ring_carries_on() {
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,

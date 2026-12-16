@@ -93,7 +93,7 @@ fn banks_sample_budget_covers_granular_and_graph_playback_before_voice_admission
         audio.play_granular(&source, GranularOptions::default(), &AudioPlayOptions::default()),
         Err(AudioError::MemoryBudget { .. })
     ));
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -138,7 +138,7 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
     let banks = audio.banks().clone();
     let bank = banks.create("group").unwrap();
     let source = loaded(clip(16));
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -174,16 +174,16 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
         AudioBankAssetKind::Snapshot
     );
     assert_eq!(
-        banks.asset::<SourceGraphDefinition>(bank, "graph").unwrap().id(),
+        banks.asset::<AudioSourceGraphDefinition>(bank, "graph").unwrap().id(),
         graph.id()
     );
     let retained = banks.asset::<SnapshotData>(bank, "snapshot").unwrap();
     assert!(Arc::ptr_eq(&retained.get().unwrap(), &snapshot.get().unwrap()));
-    let exported_graph = banks.asset::<SourceGraphDefinition>(bank, "graph").unwrap();
+    let exported_graph = banks.asset::<AudioSourceGraphDefinition>(bank, "graph").unwrap();
     assert!(Arc::ptr_eq(&exported_graph.get().unwrap(), &graph.get().unwrap()));
     drop(exported_graph);
     let graph = banks
-        .asset::<SourceGraphDefinition>(bank, "graph")
+        .asset::<AudioSourceGraphDefinition>(bank, "graph")
         .unwrap()
         .get()
         .unwrap()

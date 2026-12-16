@@ -1,5 +1,5 @@
 use crate::AudioState;
-use crate::source_graph::SourceGraphDefinition;
+use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
@@ -371,7 +371,7 @@ fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe()
         32,
         0.0,
     ));
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

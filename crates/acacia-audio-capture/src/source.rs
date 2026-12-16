@@ -232,7 +232,7 @@ impl RecordedTimeStretch {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPlayback<
-    GraphDefinition = acacia_audio_source_graph::definition::SourceGraphDefinition<
+    GraphDefinition = acacia_audio_source_graph::definition::AudioSourceGraphDefinition<
         acacia_audio_source_graph::MixerHost,
     >,
 > {
@@ -244,7 +244,7 @@ pub struct RecordedPlayback<
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RecordedSource<
-    GraphDefinition = acacia_audio_source_graph::definition::SourceGraphDefinition<
+    GraphDefinition = acacia_audio_source_graph::definition::AudioSourceGraphDefinition<
         acacia_audio_source_graph::MixerHost,
     >,
 > {

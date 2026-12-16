@@ -6,7 +6,7 @@ use acacia_audio_core::{BusId, VcaId, VoiceId};
 use acacia_audio_clock::{AudioEffect, EffectTarget, Quantization};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
-    AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
+    AudioMixer, AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectParameterValue};
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -21,7 +21,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         generation: u64::MAX,
     };
     let fade = Fade::s_curve(0.5);
-    let mut graph = SourceGraphDefinition::default();
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,

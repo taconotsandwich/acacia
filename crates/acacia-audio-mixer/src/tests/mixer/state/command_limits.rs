@@ -90,11 +90,11 @@ fn a_loop_region_ends_inside_the_clip_counted_in_frames() {
 fn a_graph_replacement_at_another_rate_is_refused_without_a_control() {
     use acacia_audio_source_graph::runtime::GraphRendererControlInternal;
     use acacia_audio_source_graph::runtime::replacement::{GraphReplacement, GraphReplacementInternal};
-    use acacia_audio_source_graph::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
+    use acacia_audio_source_graph::{AudioSourceGraphDefinition, GraphPin, SourceGraphNodeKind};
 
     let memory = AudioMemory::default();
     let replacement = |rate| {
-        let mut definition = SourceGraphDefinition::default();
+        let mut definition = AudioSourceGraphDefinition::default();
         definition
             .node(
                 1,

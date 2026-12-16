@@ -9,11 +9,11 @@ use super::keys::{
     AUDIO_GRAPH_COMPILER_VERSION, AUDIO_GRAPH_DOMAIN_KEY, AUDIO_GRAPH_DOMAIN_VERSION, audio_graph_domain,
 };
 use super::lower::{SourceNodes, lower};
-use crate::SourceGraphDefinition;
+use crate::AudioSourceGraphDefinition;
 use acacia_audio_core::GraphError;
 
 /// Compiles a shared-graph document of the Audio Graph domain into the runtime
-/// `SourceGraphDefinition`. Everything about signals, channels, feedback and
+/// `AudioSourceGraphDefinition`. Everything about signals, channels, feedback and
 /// memory limits stays the definition's own validation.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AudioGraphCompiler;
@@ -108,7 +108,7 @@ impl GraphCompiler for AudioGraphCompiler {
 
         let mut dependencies = context.dependencies().collect::<Vec<_>>();
         dependencies.sort_by_key(acacia_core::AssetId::value);
-        let mut output = GraphCompileOutput::new(SourceGraphDefinition::TYPE_NAME, bytes);
+        let mut output = GraphCompileOutput::new(AudioSourceGraphDefinition::TYPE_NAME, bytes);
         output.dependencies = dependencies;
         Ok(output)
     }

@@ -1,7 +1,7 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 
-use crate::{AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+use crate::{AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
@@ -41,8 +41,8 @@ fn options(tail_frames: u32) -> SourceGraphOptions {
         control_capacity: 8,
     }
 }
-fn playback() -> SourceGraphDefinition {
-    let mut graph = SourceGraphDefinition::default();
+fn playback() -> AudioSourceGraphDefinition {
+    let mut graph = AudioSourceGraphDefinition::default();
     graph
         .node(
             1,
@@ -207,7 +207,7 @@ fn graph_pause_keeps_future_controls_reserved_and_resume_applies_overdue_control
 
 #[test]
 fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modulation() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,
@@ -272,7 +272,7 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
 
 #[test]
 fn graph_delayed_feedback_renders_configured_tail_then_reclaims_without_allocating() {
-    let mut definition = SourceGraphDefinition::default();
+    let mut definition = AudioSourceGraphDefinition::default();
     definition
         .node(
             1,

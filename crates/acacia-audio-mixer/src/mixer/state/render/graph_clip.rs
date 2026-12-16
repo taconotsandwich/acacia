@@ -202,7 +202,7 @@ impl acacia_audio_source_graph::runtime::clip::GraphClip for MixerGraphClip {
 }
 
 pub fn instantiate(
-    graph: &acacia_audio_source_graph::SourceGraph,
+    graph: &acacia_audio_source_graph::AudioSourceGraph,
     streams: Option<acacia_audio_voice::stream::restart::GraphStreamContext<'_>>,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<Box<acacia_audio_source_graph::runtime::GraphRenderer>, AudioError> {
