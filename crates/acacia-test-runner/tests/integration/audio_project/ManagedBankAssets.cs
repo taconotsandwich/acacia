@@ -48,10 +48,10 @@ internal static class ManagedBankAssets
             using var bankEvent = bank.Asset<AudioEventAsset>("event");
             using var bankGraph = bank.Asset<AudioSourceGraphAsset>("graph");
             using var bankSnapshot = bank.Asset<AudioSnapshotAsset>("snapshot");
-            Expect.Equal(source.Id, bankClip.Ref.Id);
-            Expect.Equal(audioEvent.Id, bankEvent.Ref.Id);
-            Expect.Equal(graph.Ref.Id, bankGraph.Ref.Id);
-            Expect.Equal(snapshotAsset.Id, bankSnapshot.Ref.Id);
+            Expect.Equal(source.Id, bankClip.AssetRef.Id);
+            Expect.Equal(audioEvent.Id, bankEvent.AssetRef.Id);
+            Expect.Equal(graph.AssetRef.Id, bankGraph.AssetRef.Id);
+            Expect.Equal(snapshotAsset.Id, bankSnapshot.AssetRef.Id);
             bool wrongTypeRejected = false;
             try { using var wrong = bank.Asset<AudioClipAsset>("event"); }
             catch (InvalidOperationException) { wrongTypeRejected = true; }

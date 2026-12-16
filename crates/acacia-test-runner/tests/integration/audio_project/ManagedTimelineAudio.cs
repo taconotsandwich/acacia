@@ -43,7 +43,7 @@ public sealed class ManagedTimelineAudio
         AudioSource3D source = Audio.Spawn3D(level, new AudioSpawnOptions { AutoPlay = false });
         ExpectSilent("before the first voice");
         double gain = Calibrate(source);
-        var scene = new Scene(test, player, source, rampHandle.Ref, levelHandle.Ref, gain);
+        var scene = new Scene(test, player, source, rampHandle.AssetRef, levelHandle.AssetRef, gain);
 
         await scene.SeekIntoAClip();
         double resumedAfter = await scene.PauseAndResume();
