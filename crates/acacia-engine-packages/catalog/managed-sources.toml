@@ -460,7 +460,7 @@ files = [
   "Zones/ZoneRegistration.cs",
   "Zones/ZoneType.cs",
   "Zones/Zones.ZoneOverrideRegistry.cs",
-  "Zones/ZoneDeclarations.cs",
+  "CompilerServices/ZoneDeclarations.cs",
   "Zones/ZoneShapeValidation.cs",
   "Zones/ZoneBounds2D.cs",
   "Zones/ZoneBounds3D.cs",

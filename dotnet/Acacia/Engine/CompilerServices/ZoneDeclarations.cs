@@ -1,6 +1,7 @@
 using System.ComponentModel;
+using Acacia.Engine.Zones;
 
-namespace Acacia.Engine.Zones;
+namespace Acacia.Engine.CompilerServices;
 
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ZoneDeclarations

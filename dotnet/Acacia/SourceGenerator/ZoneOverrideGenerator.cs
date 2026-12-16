@@ -73,8 +73,7 @@ namespace Acacia.SourceGenerator
                         + "[global::System.Runtime.CompilerServices.ModuleInitializer] "
                         + "internal static void Register() {\n"
                         + "if (!global::Acacia.Engine.ScriptRuntime.IsInEditorPluginContext) "
-                        + ZoneNamespace
-                        + "ZoneDeclarations.Declare("
+                        + "global::Acacia.Engine.CompilerServices.ZoneDeclarations.Declare("
                         + GeneratorStrings.Quote(owner)
                         + ", new "
                         + ZoneNamespace

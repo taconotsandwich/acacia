@@ -62,7 +62,7 @@ internal static partial class GameplayAssemblyLoader
     internal static void Shutdown()
     {
         if (_context != null)
-            Zones.ZoneDeclarations.Unload();
+            ZoneDeclarations.Unload();
         ReleaseGameplayAssembly();
         DataBridge.ClearCache();
         _assemblyPath = null;
@@ -80,7 +80,7 @@ internal static partial class GameplayAssemblyLoader
         try
         {
             ScriptRuntime.ClearManagedScriptFactories();
-            Zones.ZoneDeclarations.ClearDeclarations();
+            ZoneDeclarations.ClearDeclarations();
             ScriptReferenceRuntime.ResetForReload();
             GeneratedReferenceFactoryRegistration.RegisterAll();
             ScriptRuntime.ResetFieldMapLoadState();

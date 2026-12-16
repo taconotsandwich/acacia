@@ -443,7 +443,7 @@
     <Compile Include="Zones/ZoneRegistration.cs" />
     <Compile Include="Zones/ZoneType.cs" />
     <Compile Include="Zones/Zones.ZoneOverrideRegistry.cs" />
-    <Compile Include="Zones/ZoneDeclarations.cs" />
+    <Compile Include="CompilerServices/ZoneDeclarations.cs" />
     <Compile Include="Zones/ZoneShapeValidation.cs" />
     <Compile Include="Zones/ZoneBounds2D.cs" />
     <Compile Include="Zones/ZoneBounds3D.cs" />
