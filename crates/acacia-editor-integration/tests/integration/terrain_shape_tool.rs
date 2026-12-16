@@ -153,7 +153,7 @@ impl ShapeTools {
         let node = frame.snapshot.nodes.iter().find(|node| node.id == self.node).unwrap();
         Terrain2D::decode_component(&node.components["Terrain2D"])
             .unwrap()
-            .points()
+            .get_points()
             .to_vec()
     }
 
