@@ -7,7 +7,7 @@
 //! │  InterestTracker (Resource)                             │
 //! │                                                         │
 //! │  ┌──────────────┐    ┌───────────────────────────────┐ │
-//! │  │ SpatialGrid  │    │ RelevancyRules                │ │
+//! │  │ SpatialGrid  │    │ InterestRules                 │ │
 //! │  │  entity→pos  │    │  entity → NetworkVisibility    │ │
 //! │  └──────────────┘    │  entity → owner ConnectionId  │ │
 //! │                      │  entity → team TeamId         │ │
@@ -106,7 +106,7 @@ pub struct DespawnMessage {
 ///
 /// The rules table is independent of the spatial grid. A rule can be set
 /// for any entity regardless of whether it has been inserted into the grid.
-pub struct RelevancyRules {
+pub struct InterestRules {
     /// Per-entity relevancy overrides.
     entity_rules: HashMap<Entity, NetworkVisibility>,
     /// Per-entity owner mapping (used for `NetworkVisibility::OwnerOnly`).
@@ -117,7 +117,7 @@ pub struct RelevancyRules {
     conn_team: HashMap<ConnectionId, TeamId>,
 }
 
-impl RelevancyRules {
+impl InterestRules {
     fn new() -> Self {
         Self {
             entity_rules: HashMap::new(),
@@ -258,7 +258,7 @@ impl Default for InterestConfig {
 pub struct InterestTracker {
     source_instance: u64,
     grid: SpatialGrid,
-    pub rules: RelevancyRules,
+    pub rules: InterestRules,
     config: InterestConfig,
     /// Per-connection current relevancy sets.
     client_sets: HashMap<ConnectionId, HashSet<Entity>>,

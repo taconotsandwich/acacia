@@ -66,7 +66,7 @@ pub use script::NetworkInterest;
 
 pub use plugin::InterestPlugin;
 pub use tracker::{
-    DespawnMessage, InterestConfig, InterestError, InterestTracker, InterestUpdatePlan, RelevancyRules,
+    DespawnMessage, InterestConfig, InterestError, InterestRules, InterestTracker, InterestUpdatePlan,
     ResolvedInterestUpdate, SpawnMessage,
 };
 pub use visibility::{NetworkVisibility, TeamId};

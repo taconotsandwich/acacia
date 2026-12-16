@@ -6,7 +6,7 @@ impl InterestTracker {
         Self {
             source_instance: take_interest_tracker_instance(),
             grid: SpatialGrid::new(cell_size),
-            rules: RelevancyRules::new(),
+            rules: InterestRules::new(),
             config,
             client_sets: HashMap::new(),
             client_revisions: HashMap::new(),
@@ -314,12 +314,12 @@ impl InterestTracker {
     }
 
     /// Read-only access to the rules table.
-    pub fn rules(&self) -> &RelevancyRules {
+    pub fn rules(&self) -> &InterestRules {
         &self.rules
     }
 
     /// Mutable access to the rules table.
-    pub fn rules_mut(&mut self) -> &mut RelevancyRules {
+    pub fn rules_mut(&mut self) -> &mut InterestRules {
         &mut self.rules
     }
 

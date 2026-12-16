@@ -46,8 +46,8 @@ pub struct TeamId(pub u32);
 /// Per-entity network visibility policy.
 ///
 /// Entities carry at most one `NetworkVisibility` value (stored in the
-/// [`RelevancyRules`] table, or directly via
-/// [`RelevancyRules::set_entity_override`]). The absence of a rule implies
+/// [`InterestRules`] table, or directly via
+/// [`InterestRules::set_entity_override`]). The absence of a rule implies
 /// `NetworkVisibility::Spatial`.
 ///
 /// The `Custom` variant holds an `Arc<dyn Fn>` so it is cheap to clone into
@@ -63,7 +63,7 @@ pub enum NetworkVisibility {
     /// Only the owning connection receives this entity.
     ///
     /// The owner is identified by `ConnectionId`. Game code must also register
-    /// the owner mapping in [`RelevancyRules::set_owner`].
+    /// the owner mapping in [`InterestRules::set_owner`].
     OwnerOnly,
 
     /// Only connections that are members of `team` receive this entity.
