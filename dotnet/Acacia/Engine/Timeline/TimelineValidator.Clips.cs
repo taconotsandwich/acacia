@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
-public static partial class TimelineValidator
+internal static partial class TimelineValidator
 {
     /// <summary>
     /// Detect any time point at which three or more clips on a track overlap. Algorithm:

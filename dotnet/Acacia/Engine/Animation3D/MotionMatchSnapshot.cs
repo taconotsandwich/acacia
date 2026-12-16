@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record MotionMatchSnapshot(
+internal sealed record MotionMatchSnapshot(
     ushort Node,
     AssetId Database,
     ushort ClipIndex,

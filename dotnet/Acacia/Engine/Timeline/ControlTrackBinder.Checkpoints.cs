@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
-public sealed partial class ControlTrackBinder
+internal sealed partial class ControlTrackBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context)
     {

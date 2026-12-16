@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Reads a typed custom timeline clip from the pre-deserialized timeline document.</summary>
-public delegate TClip TimelineClipReader<out TClip>(
+internal delegate TClip TimelineClipReader<out TClip>(
     TimelineClipId id,
     float startTime,
     float duration,

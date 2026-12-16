@@ -37,7 +37,7 @@ namespace Acacia.Engine.Timeline;
 /// </list>
 /// </para>
 /// </remarks>
-public static partial class TimelineBlendCoordinator
+internal static partial class TimelineBlendCoordinator
 {
     internal readonly record struct BlendKey(ulong EntityBits, string PropertyPath);
 

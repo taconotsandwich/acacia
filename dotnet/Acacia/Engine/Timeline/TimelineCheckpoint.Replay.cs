@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
-public sealed partial class TimelineCheckpoint
+internal sealed partial class TimelineCheckpoint
 {
     /// <summary>
     /// Restore and enter a bounded resimulation scope. No gameplay effect is undone.

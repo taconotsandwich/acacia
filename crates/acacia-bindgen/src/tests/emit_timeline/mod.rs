@@ -39,6 +39,8 @@ fn track_type_ids_assign_one_based_values_in_declared_order() {
     let api = sample_api();
     let files = emit(&api);
     let ids = &files.iter().find(|(p, _)| p == "TrackTypeIds.g.cs").unwrap().1;
+    assert!(ids.contains("internal enum BuiltinTrackTypeId : uint"));
+    assert!(ids.contains("internal static class BuiltinTrackTypeIdExtensions"));
     assert!(ids.contains("Transform3DPosition = 1"));
     assert!(ids.contains("Activation = 2"));
     assert!(!ids.contains(" = 0"));

@@ -3,7 +3,7 @@ namespace Acacia.Engine.Timeline;
 /// <summary>
 /// A single validator finding with stable authored ids for scoped issues.
 /// </summary>
-public readonly record struct TimelineValidationDiagnostic(
+internal readonly record struct TimelineValidationDiagnostic(
     TimelineDiagnosticSeverity Severity,
     string Code,
     string Message,

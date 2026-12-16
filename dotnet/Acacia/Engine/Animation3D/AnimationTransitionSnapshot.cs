@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationTransitionSnapshot(
+internal sealed record AnimationTransitionSnapshot(
     ushort Target,
     float? TargetNormalizedTime,
     float Progress,

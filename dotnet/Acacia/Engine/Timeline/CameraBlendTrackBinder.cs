@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Binder for <see cref="TimelineCameraBlendClip"/>.</summary>
-public sealed class CameraBlendTrackBinder : ITimelineContextTrackBinder
+internal sealed class CameraBlendTrackBinder : ITimelineContextTrackBinder
 {
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 

@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationPlaybackChannelSnapshot(
+internal sealed record AnimationPlaybackChannelSnapshot(
     ushort Node,
     ushort State,
     float? NormalizedTime,

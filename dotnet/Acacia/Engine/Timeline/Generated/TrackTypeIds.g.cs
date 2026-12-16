@@ -10,7 +10,7 @@ namespace Acacia.Engine.Timeline;
 /// each variant matches its 1-based position in <c>timeline.toml</c>; 0 is reserved as
 /// the <see cref="TrackTypeId.Unbound"/> sentinel and is intentionally absent here.
 /// </summary>
-public enum BuiltinTrackTypeId : uint
+internal enum BuiltinTrackTypeId : uint
 {
     /// <summary>Drives `Transform3D.translation` (Vec3) on the resolved target.</summary>
     Transform3DPosition = 1,
@@ -45,7 +45,7 @@ public enum BuiltinTrackTypeId : uint
 }
 
 /// <summary>Convenience conversions between the generated enum and the typed handle.</summary>
-public static class BuiltinTrackTypeIdExtensions
+internal static class BuiltinTrackTypeIdExtensions
 {
     /// <summary>Wrap an enum value in a strongly-typed <see cref="TrackTypeId"/>.</summary>
     public static TrackTypeId AsHandle(this BuiltinTrackTypeId id) => new((uint)id);

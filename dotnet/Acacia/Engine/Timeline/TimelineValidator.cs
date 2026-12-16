@@ -38,7 +38,7 @@ namespace Acacia.Engine.Timeline;
 /// <c>void</c>.</description></item>
 /// </list>
 /// </remarks>
-public static partial class TimelineValidator
+internal static partial class TimelineValidator
 {
     /// <summary>
     /// Run every check against <paramref name="asset"/>, in stable order. Clip checks use

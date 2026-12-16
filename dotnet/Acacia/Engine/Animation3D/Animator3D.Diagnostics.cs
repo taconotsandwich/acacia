@@ -16,7 +16,7 @@ public sealed partial class Animator3D
     /// <summary>
     /// Copy the last captured evaluation, or null before capture or when disabled. Allocates only on request.
     /// </summary>
-    public unsafe AnimatorDiagnosticsSnapshot? GetDiagnostics()
+    internal unsafe AnimatorDiagnosticsSnapshot? GetDiagnostics()
     {
         int probe = NativeMethods.acacia_animator3d_diagnostics(Entity.Inner, 0, 0);
         if (probe == int.MinValue)

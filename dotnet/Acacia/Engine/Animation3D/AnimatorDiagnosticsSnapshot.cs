@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>Detached diagnostic data from the last recorded evaluation, not restorable state.</summary>
-public sealed record AnimatorDiagnosticsSnapshot(
+internal sealed record AnimatorDiagnosticsSnapshot(
     AssetId Graph,
     AnimationParameterSnapshot Parameters,
     IReadOnlyList<AnimationPlaybackChannelSnapshot> PlaybackChannels,

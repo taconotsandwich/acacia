@@ -48,7 +48,7 @@ namespace Acacia.Engine.Timeline;
 /// <c>IList</c>.
 /// </para>
 /// </remarks>
-public static partial class TimelineTomlLoader
+internal static partial class TimelineTomlLoader
 {
     /// <summary>Construct a <see cref="TimelineDefinition"/> from the deserialized timeline block.</summary>
     public static TimelineDefinition Load(IReadOnlyDictionary<string, object?> timeline)

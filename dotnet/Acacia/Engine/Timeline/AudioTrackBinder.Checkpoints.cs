@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
-public sealed partial class AudioTrackBinder
+internal sealed partial class AudioTrackBinder
 {
     /// <summary>
     /// Capture logical clip residency, not device cursors or voice handles. Restore

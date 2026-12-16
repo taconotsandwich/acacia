@@ -3,7 +3,7 @@ namespace Acacia.Engine.Timeline;
 /// <summary>
 /// Severity of a <see cref="TimelineValidationDiagnostic"/>.
 /// </summary>
-public enum TimelineDiagnosticSeverity : byte
+internal enum TimelineDiagnosticSeverity : byte
 {
     /// <summary>Rule violation that breaks playback or evaluation. Should fail loud.</summary>
     Error = 0,

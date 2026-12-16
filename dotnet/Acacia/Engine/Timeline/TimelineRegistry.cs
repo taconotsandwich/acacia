@@ -56,21 +56,21 @@ public static class TimelineRegistry
     /// Register a binder factory by <see cref="TrackTypeId"/>. The factory must construct a new
     /// binder on every call; <see cref="TryCreate"/> rejects an instance it already handed out.
     /// </summary>
-    public static void Register(TrackTypeId id, Func<ITrackBinder> factory) =>
+    internal static void Register(TrackTypeId id, Func<ITrackBinder> factory) =>
         AddFactory(id, factory, IsCollectible(factory));
 
     /// <summary>
     /// Register a binder factory and associate it with an authored track-type name. Custom track
     /// types in loaded timeline documents use this name mapping to resolve their <see cref="TrackTypeId"/>.
     /// </summary>
-    public static void Register(string typeName, TrackTypeId id, Func<ITrackBinder> factory) =>
+    internal static void Register(string typeName, TrackTypeId id, Func<ITrackBinder> factory) =>
         AddTrack(typeName, id, factory, IsCollectible(factory));
 
     /// <summary>
     /// Convenience overload for binder types with a parameterless constructor; equivalent to
     /// <c>Register(id, () =&gt; new TBinder())</c>.
     /// </summary>
-    public static void Register<TBinder>(TrackTypeId id)
+    internal static void Register<TBinder>(TrackTypeId id)
         where TBinder : ITrackBinder, new()
     {
         AddFactory(id, static () => new TBinder(), typeof(TBinder).IsCollectible);
@@ -80,7 +80,7 @@ public static class TimelineRegistry
     /// Convenience overload for named custom track types with a parameterless binder
     /// constructor.
     /// </summary>
-    public static void Register<TBinder>(string typeName, TrackTypeId id)
+    internal static void Register<TBinder>(string typeName, TrackTypeId id)
         where TBinder : ITrackBinder, new()
     {
         AddTrack(typeName, id, static () => new TBinder(), typeof(TBinder).IsCollectible);
@@ -90,7 +90,7 @@ public static class TimelineRegistry
     /// Register a complete custom track type: authored TOML name, stable type id, binder
     /// factory, and clip reader.
     /// </summary>
-    public static void RegisterTrack<TClip, TBinder>(
+    internal static void RegisterTrack<TClip, TBinder>(
         string typeName,
         TrackTypeId id,
         TimelineClipReader<TClip> readClip
@@ -171,7 +171,7 @@ public static class TimelineRegistry
     /// returns a new instance; a factory that returns null or an instance it already returned
     /// throws <see cref="InvalidOperationException"/>.
     /// </summary>
-    public static bool TryCreate(TrackTypeId id, out ITrackBinder? binder)
+    internal static bool TryCreate(TrackTypeId id, out ITrackBinder? binder)
     {
         if (id.IsUnbound || !Factories.TryGetValue(id.Value, out var factory))
         {
@@ -204,10 +204,10 @@ public static class TimelineRegistry
     }
 
     /// <summary>True when a binder has been registered for the given track type id.</summary>
-    public static bool IsRegistered(TrackTypeId id) => !id.IsUnbound && Factories.ContainsKey(id.Value);
+    internal static bool IsRegistered(TrackTypeId id) => !id.IsUnbound && Factories.ContainsKey(id.Value);
 
     /// <summary>Try to resolve a TOML track-type name registered by user code or a plugin.</summary>
-    public static bool TryResolveTrackType(string typeName, out TrackTypeId id)
+    internal static bool TryResolveTrackType(string typeName, out TrackTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
         bool found = TypeNames.TryGetValue(typeName, out var registration);
@@ -216,22 +216,22 @@ public static class TimelineRegistry
     }
 
     /// <summary>Register a marker handler factory by marker type id.</summary>
-    public static void RegisterMarker(MarkerTypeId id, Func<ITimelineMarkerHandler> factory) =>
+    internal static void RegisterMarker(MarkerTypeId id, Func<ITimelineMarkerHandler> factory) =>
         AddMarkerFactory(id, factory, IsCollectible(factory));
 
     /// <summary>Register a marker type name and handler factory.</summary>
-    public static void RegisterMarker(string typeName, MarkerTypeId id, Func<ITimelineMarkerHandler> factory) =>
+    internal static void RegisterMarker(string typeName, MarkerTypeId id, Func<ITimelineMarkerHandler> factory) =>
         AddMarker(typeName, id, factory, IsCollectible(factory));
 
     /// <summary>Register a marker type with a parameterless handler.</summary>
-    public static void RegisterMarker<THandler>(string typeName, MarkerTypeId id)
+    internal static void RegisterMarker<THandler>(string typeName, MarkerTypeId id)
         where THandler : ITimelineMarkerHandler, new()
     {
         AddMarker(typeName, id, static () => new THandler(), typeof(THandler).IsCollectible);
     }
 
     /// <summary>Try to construct a fresh handler for the given marker type id.</summary>
-    public static bool TryCreateMarkerHandler(MarkerTypeId id, out ITimelineMarkerHandler? handler)
+    internal static bool TryCreateMarkerHandler(MarkerTypeId id, out ITimelineMarkerHandler? handler)
     {
         if (id.IsUnbound || !MarkerFactories.TryGetValue(id.Value, out var factory))
         {
@@ -243,10 +243,10 @@ public static class TimelineRegistry
     }
 
     /// <summary>True when a marker handler has been registered for the given marker type id.</summary>
-    public static bool IsMarkerRegistered(MarkerTypeId id) => !id.IsUnbound && MarkerFactories.ContainsKey(id.Value);
+    internal static bool IsMarkerRegistered(MarkerTypeId id) => !id.IsUnbound && MarkerFactories.ContainsKey(id.Value);
 
     /// <summary>Try to resolve a TOML marker-type name registered by user code or a plugin.</summary>
-    public static bool TryResolveMarkerType(string typeName, out MarkerTypeId id)
+    internal static bool TryResolveMarkerType(string typeName, out MarkerTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
         bool found = MarkerTypeNames.TryGetValue(typeName, out var registration);

@@ -5,7 +5,7 @@ namespace Acacia.Engine.Timeline;
 /// An EnableEntity clip enables its target while it is entered: the first clip entered on a
 /// target captures its enabled state and the last exit restores it.
 /// </remarks>
-public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
+internal sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, ITimelineCheckpointBinder
 {
     private readonly Dictionary<EntityRef, (bool Enabled, int Clips)> _enableCaptures = new();
     private readonly Func<EntityRef, bool> _getEnabled;

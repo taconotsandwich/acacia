@@ -2,7 +2,7 @@
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>Settings for the engine's animation runtime, shared by its animators.</summary>
-public static class AnimationRuntime
+internal static class AnimationRuntime
 {
     public static unsafe ClipStreamingBudget StreamingBudget
     {

@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
-public sealed partial class ActivationBinder
+internal sealed partial class ActivationBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context)
     {
