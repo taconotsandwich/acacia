@@ -111,4 +111,4 @@ active case is thread-local: one native test per engine thread.
 
 - `native::discover`, `begin`, `snapshot`, `drain_commands`, `cancel`,
   `clear`, `install_editor_host`: the hooks a test host calls.
-- `script`: opt-in script surface re-exporting test descriptors, context, expectations, probes and test attributes.
+- `script`: opt-in script surface re-exporting test options, hosts, context, expectations, probes and test attributes.

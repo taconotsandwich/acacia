@@ -18,15 +18,11 @@ pub use crate::EditorHandles;
 pub use crate::EditorLighting;
 #[cfg(feature = "plugin")]
 pub use crate::EditorOverlay;
-#[cfg(feature = "plugin")]
-pub use crate::EditorOverlayRegistry;
 pub use crate::EditorTool;
 #[cfg(feature = "plugin")]
 pub use crate::EditorTools;
 #[cfg(feature = "plugin")]
 pub use crate::EditorWindow;
-#[cfg(feature = "plugin")]
-pub use crate::EditorWindowRegistry;
 #[cfg(feature = "plugin")]
 pub use crate::EditorWindows;
 #[cfg(feature = "plugin")]
@@ -41,8 +37,6 @@ pub use crate::HandleInteraction;
 pub use crate::InspectorGui;
 #[cfg(feature = "plugin")]
 pub use crate::InspectorTarget;
-#[cfg(feature = "plugin")]
-pub use crate::OptionsProjectSettings;
 pub use crate::OptionsSection;
 #[cfg(feature = "plugin")]
 pub use crate::PropertyValue;
