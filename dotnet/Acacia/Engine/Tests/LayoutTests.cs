@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Networking;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

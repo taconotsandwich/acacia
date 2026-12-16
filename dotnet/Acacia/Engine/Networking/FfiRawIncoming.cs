@@ -1,7 +1,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using System.Runtime.InteropServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Networking;
 
 /// <summary>
 /// Raw inbound message slot drained from a per-type inbox. Mirrors the Rust

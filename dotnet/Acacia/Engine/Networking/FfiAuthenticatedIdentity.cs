@@ -1,7 +1,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using System.Runtime.InteropServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Networking;
 
 /// <summary>
 /// Atomic authenticated ACJT principal snapshot (2088 bytes, 8-byte aligned).
