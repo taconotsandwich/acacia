@@ -9,33 +9,33 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRenderFeature3DAsset
     [Group("Clustering")]
     [InspectorName("Tile Size")]
     [InspectorOrder(10)]
-    internal int tile_size = 16;
+    private int _tileSize = 16;
 
     [SerializeField]
     [InspectorName("Z Clusters")]
     [InspectorOrder(11)]
-    internal int cluster_count_z = 24;
+    private int _clusterCountZ = 24;
 
     [SerializeField]
     [InspectorName("Max Lights Per Cluster")]
     [InspectorOrder(12)]
     [EndGroup]
-    internal int max_lights_per_cluster = 64;
+    private int _maxLightsPerCluster = 64;
 
     public int TileSize
     {
-        get => tile_size;
-        set => tile_size = value;
+        get => _tileSize;
+        set => _tileSize = value;
     }
     public int ClusterCountZ
     {
-        get => cluster_count_z;
-        set => cluster_count_z = value;
+        get => _clusterCountZ;
+        set => _clusterCountZ = value;
     }
     public int MaxLightsPerCluster
     {
-        get => max_lights_per_cluster;
-        set => max_lights_per_cluster = value;
+        get => _maxLightsPerCluster;
+        set => _maxLightsPerCluster = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.LightClusters;
@@ -44,18 +44,18 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRenderFeature3DAsset
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(tile_size), TileSize),
-            Setting(nameof(cluster_count_z), ClusterCountZ),
-            Setting(nameof(max_lights_per_cluster), MaxLightsPerCluster),
+            Setting(nameof(_tileSize), TileSize),
+            Setting(nameof(_clusterCountZ), ClusterCountZ),
+            Setting(nameof(_maxLightsPerCluster), MaxLightsPerCluster),
         };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (TileSize < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(tile_size), "must be at least 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_tileSize), "must be at least 1.");
         if (ClusterCountZ < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(cluster_count_z), "must be at least 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_clusterCountZ), "must be at least 1.");
         if (MaxLightsPerCluster < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_lights_per_cluster), "must be at least 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxLightsPerCluster), "must be at least 1.");
     }
 }

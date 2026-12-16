@@ -18,13 +18,13 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     [InspectorName("Default Camera3D Renderer")]
     [InspectorOrder(0)]
     [Tooltip("Renderer asset used by Camera3D sources at project startup.")]
-    internal string default_camera3d_renderer = "";
+    private string _defaultCamera3dRenderer = "";
 
     [SerializeField]
     [InspectorName("Default Camera2D Renderer")]
     [InspectorOrder(1)]
     [Tooltip("Renderer asset used by Camera2D sources when the 2D compositor is active.")]
-    internal string default_camera2d_renderer = "";
+    private string _defaultCamera2dRenderer = "";
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     [SerializeField]
@@ -32,7 +32,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     [InspectorName("Default Camera3D Exposure Mode")]
     [InspectorOrder(2)]
     [Tooltip("Exposure mode of each Camera3D that does not choose one.")]
-    internal ExposureMode default_camera3d_exposure_mode = ExposureMode.Fixed;
+    private ExposureMode _defaultCamera3dExposureMode = ExposureMode.Fixed;
 #endif
 
     [SerializeField]
@@ -40,82 +40,82 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     [InspectorName("Render Scale")]
     [InspectorOrder(10)]
     [Range(0.1f, 4.0f)]
-    internal float render_scale = 1.0f;
+    private float _renderScale = 1.0f;
 
     [SerializeField]
     [InspectorName("HDR Format")]
     [InspectorOrder(11)]
-    internal HdrRenderTargetFormat hdr_format = HdrRenderTargetFormat.Rgba16Float;
+    private HdrRenderTargetFormat _hdrFormat = HdrRenderTargetFormat.Rgba16Float;
 
     [SerializeField]
     [InspectorName("LDR Format")]
     [InspectorOrder(12)]
-    internal LdrRenderTargetFormat ldr_format = LdrRenderTargetFormat.Rgba8UnormSrgb;
+    private LdrRenderTargetFormat _ldrFormat = LdrRenderTargetFormat.Rgba8UnormSrgb;
 
     [SerializeField]
     [InspectorName("Depth Format")]
     [InspectorOrder(13)]
-    internal DepthRenderTargetFormat depth_format = DepthRenderTargetFormat.Depth32Float;
+    private DepthRenderTargetFormat _depthFormat = DepthRenderTargetFormat.Depth32Float;
 
     [SerializeField]
     [InspectorName("MSAA Samples")]
     [InspectorOrder(14)]
-    internal int sample_count = 1;
+    private int _sampleCount = 1;
 
     public float RenderScale
     {
-        get => render_scale;
-        set => render_scale = value;
+        get => _renderScale;
+        set => _renderScale = value;
     }
 
     internal HdrRenderTargetFormat HdrFormat
     {
-        get => hdr_format;
+        get => _hdrFormat;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            hdr_format = value;
+            _hdrFormat = value;
         }
     }
 
     internal LdrRenderTargetFormat LdrFormat
     {
-        get => ldr_format;
+        get => _ldrFormat;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ldr_format = value;
+            _ldrFormat = value;
         }
     }
 
     internal DepthRenderTargetFormat DepthFormat
     {
-        get => depth_format;
+        get => _depthFormat;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            depth_format = value;
+            _depthFormat = value;
         }
     }
 
     public int SampleCount
     {
-        get => sample_count;
+        get => _sampleCount;
         set
         {
             if (value is not (1 or 2 or 4 or 8))
                 throw new ArgumentOutOfRangeException(nameof(value), value, "SampleCount must be 1, 2, 4, or 8.");
-            sample_count = value;
+            _sampleCount = value;
         }
     }
 
     public MsaaSampleCount MsaaSampleCount
     {
-        get => (MsaaSampleCount)sample_count;
+        get => (MsaaSampleCount)_sampleCount;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            sample_count = (int)value;
+            _sampleCount = (int)value;
         }
     }
 
@@ -126,21 +126,21 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     /// </summary>
     public ExposureMode DefaultCamera3DExposureMode
     {
-        get => default_camera3d_exposure_mode;
+        get => _defaultCamera3dExposureMode;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            default_camera3d_exposure_mode = value;
+            _defaultCamera3dExposureMode = value;
         }
     }
 
     public AssetRef<AcaciaRenderer3DAsset> DefaultCameraRenderer3D
     {
         get =>
-            string.IsNullOrWhiteSpace(default_camera3d_renderer)
+            string.IsNullOrWhiteSpace(_defaultCamera3dRenderer)
                 ? AssetRef<AcaciaRenderer3DAsset>.Empty
-                : AssetRef<AcaciaRenderer3DAsset>.Parse(default_camera3d_renderer);
-        set => default_camera3d_renderer = value.IsEmpty ? "" : value.Id.ToString();
+                : AssetRef<AcaciaRenderer3DAsset>.Parse(_defaultCamera3dRenderer);
+        set => _defaultCamera3dRenderer = value.IsEmpty ? "" : value.Id.ToString();
     }
 #endif
 
@@ -148,10 +148,10 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     public AssetRef<AcaciaRenderer2DAsset> DefaultCameraRenderer2D
     {
         get =>
-            string.IsNullOrWhiteSpace(default_camera2d_renderer)
+            string.IsNullOrWhiteSpace(_defaultCamera2dRenderer)
                 ? AssetRef<AcaciaRenderer2DAsset>.Empty
-                : AssetRef<AcaciaRenderer2DAsset>.Parse(default_camera2d_renderer);
-        set => default_camera2d_renderer = value.IsEmpty ? "" : value.Id.ToString();
+                : AssetRef<AcaciaRenderer2DAsset>.Parse(_defaultCamera2dRenderer);
+        set => _defaultCamera2dRenderer = value.IsEmpty ? "" : value.Id.ToString();
     }
 #endif
 
@@ -159,12 +159,12 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     {
         return sourceKind switch
         {
-            CameraSourceKind.Camera3D => string.IsNullOrWhiteSpace(default_camera3d_renderer)
+            CameraSourceKind.Camera3D => string.IsNullOrWhiteSpace(_defaultCamera3dRenderer)
                 ? AssetRef<AcaciaRendererAsset>.Empty
-                : AssetRef<AcaciaRendererAsset>.Parse(default_camera3d_renderer),
-            CameraSourceKind.Camera2D => string.IsNullOrWhiteSpace(default_camera2d_renderer)
+                : AssetRef<AcaciaRendererAsset>.Parse(_defaultCamera3dRenderer),
+            CameraSourceKind.Camera2D => string.IsNullOrWhiteSpace(_defaultCamera2dRenderer)
                 ? AssetRef<AcaciaRendererAsset>.Empty
-                : AssetRef<AcaciaRendererAsset>.Parse(default_camera2d_renderer),
+                : AssetRef<AcaciaRendererAsset>.Parse(_defaultCamera2dRenderer),
             _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),
         };
     }
@@ -172,7 +172,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
     internal IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
-        if (!float.IsFinite(render_scale) || render_scale <= 0.0f)
+        if (!float.IsFinite(_renderScale) || _renderScale <= 0.0f)
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
@@ -182,7 +182,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
                 )
             );
         }
-        if (sample_count is not (1 or 2 or 4 or 8))
+        if (_sampleCount is not (1 or 2 or 4 or 8))
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
@@ -193,9 +193,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
             );
         }
 
-        if (
-            string.IsNullOrWhiteSpace(default_camera3d_renderer) && string.IsNullOrWhiteSpace(default_camera2d_renderer)
-        )
+        if (string.IsNullOrWhiteSpace(_defaultCamera3dRenderer) && string.IsNullOrWhiteSpace(_defaultCamera2dRenderer))
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
@@ -208,10 +206,10 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
         }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-        ValidateDefaultRenderer(DefaultCameraRenderer3D, "Camera3D", default_camera3d_renderer, diagnostics);
+        ValidateDefaultRenderer(DefaultCameraRenderer3D, "Camera3D", _defaultCamera3dRenderer, diagnostics);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-        ValidateDefaultRenderer(DefaultCameraRenderer2D, "Camera2D", default_camera2d_renderer, diagnostics);
+        ValidateDefaultRenderer(DefaultCameraRenderer2D, "Camera2D", _defaultCamera2dRenderer, diagnostics);
 #endif
 
         return diagnostics;

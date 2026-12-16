@@ -9,104 +9,104 @@ public sealed class AcaciaShadowFeatureAsset : AcaciaRenderFeature3DAsset
     [Group("Shadow Cascades")]
     [InspectorName("Atlas Size")]
     [InspectorOrder(10)]
-    internal int atlas_size = 2048;
+    private int _atlasSize = 2048;
 
     [SerializeField]
     [InspectorName("Cascade Count")]
     [InspectorOrder(11)]
     [Range(1.0f, 4.0f)]
-    internal int cascade_count = 4;
+    private int _cascadeCount = 4;
 
     [SerializeField]
     [InspectorName("Max Distance")]
     [InspectorOrder(12)]
-    internal float max_distance = 100.0f;
+    private float _maxDistance = 100.0f;
 
     [SerializeField]
     [Group("Bias")]
     [InspectorName("Depth Bias")]
     [InspectorOrder(20)]
-    internal float depth_bias = 0.005f;
+    private float _depthBias = 0.005f;
 
     [SerializeField]
     [InspectorName("Slope Bias")]
     [InspectorOrder(21)]
-    internal float slope_bias = 1.5f;
+    private float _slopeBias = 1.5f;
 
     [SerializeField]
     [InspectorName("Normal Bias")]
     [InspectorOrder(22)]
-    internal float normal_bias = 0.02f;
+    private float _normalBias = 0.02f;
 
     [SerializeField]
     [InspectorName("Filter")]
     [InspectorOrder(23)]
-    internal ShadowFilter filter = ShadowFilter.Pcf;
+    private ShadowFilter _filter = ShadowFilter.Pcf;
 
     [SerializeField]
     [InspectorName("Cascade Split Lambda")]
     [InspectorOrder(24)]
     [Range(0.0f, 1.0f)]
-    internal float cascade_split_lambda = 0.5f;
+    private float _cascadeSplitLambda = 0.5f;
 
     [SerializeField]
     [Group("Quality")]
     [InspectorName("Quality")]
     [InspectorOrder(30)]
     [EndGroup]
-    internal ShadowQuality quality = ShadowQuality.Medium;
+    private ShadowQuality _quality = ShadowQuality.Medium;
 
     public int AtlasSize
     {
-        get => atlas_size;
-        set => atlas_size = value;
+        get => _atlasSize;
+        set => _atlasSize = value;
     }
     public int CascadeCount
     {
-        get => cascade_count;
-        set => cascade_count = value;
+        get => _cascadeCount;
+        set => _cascadeCount = value;
     }
     public float MaxDistance
     {
-        get => max_distance;
-        set => max_distance = value;
+        get => _maxDistance;
+        set => _maxDistance = value;
     }
     public float DepthBias
     {
-        get => depth_bias;
-        set => depth_bias = value;
+        get => _depthBias;
+        set => _depthBias = value;
     }
     public float SlopeBias
     {
-        get => slope_bias;
-        set => slope_bias = value;
+        get => _slopeBias;
+        set => _slopeBias = value;
     }
     public float NormalBias
     {
-        get => normal_bias;
-        set => normal_bias = value;
+        get => _normalBias;
+        set => _normalBias = value;
     }
     public ShadowFilter Filter
     {
-        get => filter;
+        get => _filter;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            filter = value;
+            _filter = value;
         }
     }
     public float CascadeSplitLambda
     {
-        get => cascade_split_lambda;
-        set => cascade_split_lambda = value;
+        get => _cascadeSplitLambda;
+        set => _cascadeSplitLambda = value;
     }
     public ShadowQuality Quality
     {
-        get => quality;
+        get => _quality;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            quality = value;
+            _quality = value;
         }
     }
 
@@ -116,41 +116,32 @@ public sealed class AcaciaShadowFeatureAsset : AcaciaRenderFeature3DAsset
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(atlas_size), AtlasSize),
-            Setting(nameof(cascade_count), CascadeCount),
-            Setting(nameof(max_distance), MaxDistance),
-            Setting(nameof(depth_bias), DepthBias),
-            Setting(nameof(slope_bias), SlopeBias),
-            Setting(nameof(normal_bias), NormalBias),
-            Setting(nameof(filter), (int)Filter),
-            Setting(nameof(cascade_split_lambda), CascadeSplitLambda),
-            Setting(nameof(quality), (int)Quality),
+            Setting(nameof(_atlasSize), AtlasSize),
+            Setting(nameof(_cascadeCount), CascadeCount),
+            Setting(nameof(_maxDistance), MaxDistance),
+            Setting(nameof(_depthBias), DepthBias),
+            Setting(nameof(_slopeBias), SlopeBias),
+            Setting(nameof(_normalBias), NormalBias),
+            Setting(nameof(_filter), (int)Filter),
+            Setting(nameof(_cascadeSplitLambda), CascadeSplitLambda),
+            Setting(nameof(_quality), (int)Quality),
         };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (AtlasSize < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(atlas_size), "must be at least 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_atlasSize), "must be at least 1.");
         if (CascadeCount < 1 || CascadeCount > 4)
-            AddInvalidSetting(assetId, diagnostics, nameof(cascade_count), "must be between 1 and 4.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_cascadeCount), "must be between 1 and 4.");
         if (!IsFinite(MaxDistance) || MaxDistance <= 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_distance), "must be finite and greater than zero.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxDistance), "must be finite and greater than zero.");
         if (!IsFinite(DepthBias) || DepthBias < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(depth_bias), "must be finite and non-negative.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_depthBias), "must be finite and non-negative.");
         if (!IsFinite(SlopeBias) || SlopeBias < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(slope_bias), "must be finite and non-negative.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_slopeBias), "must be finite and non-negative.");
         if (!IsFinite(NormalBias) || NormalBias < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(normal_bias), "must be finite and non-negative.");
-        if (!EnumGuards.IsDefined(Filter))
-            AddInvalidSetting(assetId, diagnostics, nameof(filter), "must be Hard, Pcf, or Pcss.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_normalBias), "must be finite and non-negative.");
         if (!IsFinite(CascadeSplitLambda) || CascadeSplitLambda < 0.0f || CascadeSplitLambda > 1.0f)
-            AddInvalidSetting(
-                assetId,
-                diagnostics,
-                nameof(cascade_split_lambda),
-                "must be finite and between 0 and 1."
-            );
-        if (!EnumGuards.IsDefined(Quality))
-            AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be Low, Medium, High, or Ultra.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_cascadeSplitLambda), "must be finite and between 0 and 1.");
     }
 }

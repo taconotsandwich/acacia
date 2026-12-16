@@ -7,72 +7,72 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRenderFeatureAsset
     [Group("Color Grading")]
     [InspectorName("Mode")]
     [InspectorOrder(10)]
-    internal ColorGradingMode mode = ColorGradingMode.Simple;
+    private ColorGradingMode _mode = ColorGradingMode.Simple;
 
     [SerializeField]
     [InspectorName("Post Exposure")]
     [InspectorOrder(11)]
-    internal float post_exposure = 0.0f;
+    private float _postExposure = 0.0f;
 
     [SerializeField]
     [InspectorName("Contrast")]
     [InspectorOrder(12)]
-    internal float contrast = 1.0f;
+    private float _contrast = 1.0f;
 
     [SerializeField]
     [InspectorName("Saturation")]
     [InspectorOrder(13)]
-    internal float saturation = 1.0f;
+    private float _saturation = 1.0f;
 
     [SerializeField]
     [InspectorName("Temperature")]
     [InspectorOrder(14)]
-    internal float temperature = 0.0f;
+    private float _temperature = 0.0f;
 
     [SerializeField]
     [InspectorName("Tint")]
     [InspectorOrder(15)]
-    internal float tint = 0.0f;
+    private float _tint = 0.0f;
 
     [SerializeField]
     [InspectorName("LUT")]
     [InspectorOrder(16)]
     [EndGroup]
-    internal string lut = "";
+    private string _lut = "";
 
     public ColorGradingMode Mode
     {
-        get => mode;
+        get => _mode;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            mode = value;
+            _mode = value;
         }
     }
     public float PostExposure
     {
-        get => post_exposure;
-        set => post_exposure = value;
+        get => _postExposure;
+        set => _postExposure = value;
     }
     public float Contrast
     {
-        get => contrast;
-        set => contrast = value;
+        get => _contrast;
+        set => _contrast = value;
     }
     public float Saturation
     {
-        get => saturation;
-        set => saturation = value;
+        get => _saturation;
+        set => _saturation = value;
     }
     public float Temperature
     {
-        get => temperature;
-        set => temperature = value;
+        get => _temperature;
+        set => _temperature = value;
     }
     public float Tint
     {
-        get => tint;
-        set => tint = value;
+        get => _tint;
+        set => _tint = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ColorGrading;
@@ -81,41 +81,32 @@ public sealed class AcaciaColorGradingFeatureAsset : AcaciaRenderFeatureAsset
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(mode), (int)Mode),
-            Setting(nameof(post_exposure), PostExposure),
-            Setting(nameof(contrast), Contrast),
-            Setting(nameof(saturation), Saturation),
-            Setting(nameof(temperature), Temperature),
-            Setting(nameof(tint), Tint),
+            Setting(nameof(_mode), (int)Mode),
+            Setting(nameof(_postExposure), PostExposure),
+            Setting(nameof(_contrast), Contrast),
+            Setting(nameof(_saturation), Saturation),
+            Setting(nameof(_temperature), Temperature),
+            Setting(nameof(_tint), Tint),
         };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        switch (Mode)
-        {
-            case ColorGradingMode.Off:
-            case ColorGradingMode.Simple:
-                break;
-            default:
-                AddInvalidSetting(assetId, diagnostics, nameof(mode), "must be Off or Simple.");
-                break;
-        }
-        if (!string.IsNullOrWhiteSpace(lut))
+        if (!string.IsNullOrWhiteSpace(_lut))
             AddUnsupportedSetting(
                 assetId,
                 diagnostics,
-                nameof(lut),
+                nameof(_lut),
                 "LUT texture color grading is not supported by the Acacia render pipeline."
             );
         if (!IsFinite(PostExposure))
-            AddInvalidSetting(assetId, diagnostics, nameof(post_exposure), "must be finite.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_postExposure), "must be finite.");
         if (!IsFinite(Contrast))
-            AddInvalidSetting(assetId, diagnostics, nameof(contrast), "must be finite.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_contrast), "must be finite.");
         if (!IsFinite(Saturation))
-            AddInvalidSetting(assetId, diagnostics, nameof(saturation), "must be finite.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_saturation), "must be finite.");
         if (!IsFinite(Temperature))
-            AddInvalidSetting(assetId, diagnostics, nameof(temperature), "must be finite.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_temperature), "must be finite.");
         if (!IsFinite(Tint))
-            AddInvalidSetting(assetId, diagnostics, nameof(tint), "must be finite.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_tint), "must be finite.");
     }
 }

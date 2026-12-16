@@ -23,7 +23,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     [InspectorName("Feature Assets")]
     [InspectorOrder(20)]
     [EndGroup]
-    internal string[] feature_assets = Array.Empty<string>();
+    private string[] _featureAssets = Array.Empty<string>();
 
     protected abstract string RendererAssetTypeName { get; }
     internal abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
@@ -33,7 +33,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     {
         get
         {
-            var featureAssetIds = feature_assets ?? Array.Empty<string>();
+            var featureAssetIds = _featureAssets ?? Array.Empty<string>();
             var result = new List<AssetRef<AcaciaRenderFeatureAsset>>(featureAssetIds.Length);
             foreach (var assetId in featureAssetIds)
             {
@@ -49,10 +49,10 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     public void SetFeatureAssets(params AssetRef<AcaciaRenderFeatureAsset>[] features)
     {
         ArgumentNullException.ThrowIfNull(features);
-        feature_assets = features.Select(feature => feature.IsEmpty ? "" : feature.Id.ToString()).ToArray();
+        _featureAssets = features.Select(feature => feature.IsEmpty ? "" : feature.Id.ToString()).ToArray();
     }
 
-    public void ClearFeatureAssets() => feature_assets = Array.Empty<string>();
+    public void ClearFeatureAssets() => _featureAssets = Array.Empty<string>();
 
     internal IReadOnlyList<AcaciaRenderFeatureDescriptor> GetFeatureDescriptors() => LoadFeatureAssetDescriptors();
 
@@ -99,7 +99,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
 
     private IReadOnlyList<AcaciaRenderFeatureDescriptor> LoadFeatureAssetDescriptors()
     {
-        var featureAssetIds = feature_assets ?? Array.Empty<string>();
+        var featureAssetIds = _featureAssets ?? Array.Empty<string>();
         var result = new List<AcaciaRenderFeatureDescriptor>(featureAssetIds.Length);
         for (int i = 0; i < featureAssetIds.Length; i++)
         {
@@ -120,7 +120,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
             }
 
             var feature = handle.Asset;
-            result.Add(new AcaciaRenderFeatureDescriptor(feature.FeatureId, feature.enabled, feature.GetSettings()));
+            result.Add(new AcaciaRenderFeatureDescriptor(feature.FeatureId, feature.Enabled, feature.GetSettings()));
         }
 
         return result;
@@ -130,7 +130,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
-        var featureAssetIds = feature_assets ?? Array.Empty<string>();
+        var featureAssetIds = _featureAssets ?? Array.Empty<string>();
         var loaded = new List<(int Index, string AssetId, AcaciaRenderFeatureAsset Feature)>();
         var seenAssetIds = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < featureAssetIds.Length; i++)
@@ -259,7 +259,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
                     )
                 );
             }
-            else if (item.Feature.enabled && !IsNativeBackedFeatureId(featureId))
+            else if (item.Feature.Enabled && !IsNativeBackedFeatureId(featureId))
             {
                 diagnostics.Add(
                     new AcaciaRenderPipelineDiagnostic(
@@ -289,7 +289,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
     )
     {
         var enabledFeatureIds = new HashSet<AcaciaRenderFeatureId>(
-            features.Where(item => item.Feature.enabled).Select(item => item.Feature.FeatureId)
+            features.Where(item => item.Feature.Enabled).Select(item => item.Feature.FeatureId)
         );
 
         foreach (var requiredFeatureId in RequiredFeatureIds)
@@ -312,7 +312,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         List<AcaciaRenderPipelineDiagnostic> diagnostics
     )
     {
-        var enabled = features.Where(item => item.Feature.enabled).ToList();
+        var enabled = features.Where(item => item.Feature.Enabled).ToList();
 
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Shadow, AcaciaRenderFeatureIds.Opaque, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.LightClusters, AcaciaRenderFeatureIds.Opaque, diagnostics);

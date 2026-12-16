@@ -10,21 +10,21 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
     [Group("Renderer")]
     [InspectorName("Rendering Path")]
     [InspectorOrder(0)]
-    internal RenderingPath rendering_path = RenderingPath.Deferred;
+    private RenderingPath _renderingPath = RenderingPath.Deferred;
 
     public RenderingPath RenderingPath
     {
-        get => rendering_path;
+        get => _renderingPath;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            rendering_path = value;
+            _renderingPath = value;
         }
     }
 
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer3DAsset);
     internal override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
-        rendering_path switch
+        _renderingPath switch
         {
             RenderingPath.Forward => new[]
             {
@@ -58,23 +58,9 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
     internal static byte[] CreateDeferredDefaultConfigPayload(bool includeUI = true) =>
         CreateDefaultConfigPayload(RenderingPath.Deferred, includeUI);
 
-    internal override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        if (!EnumGuards.IsDefined(rendering_path))
-        {
-            diagnostics.Add(
-                new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
-                    "ACRP100",
-                    $"Renderer rendering_path must be Forward, ForwardPlus, or Deferred; got {(int)rendering_path}."
-                )
-            );
-        }
-    }
-
     protected override void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
-        config["rendering_path"] = (int)rendering_path;
+        config["rendering_path"] = (int)_renderingPath;
     }
 
     private static byte[] CreateDefaultConfigPayload(RenderingPath renderingPath, bool includeUI)

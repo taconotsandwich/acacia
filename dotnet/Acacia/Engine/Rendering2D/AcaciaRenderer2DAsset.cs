@@ -11,12 +11,12 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
     [InspectorName("Isometric Angle")]
     [InspectorOrder(0)]
     [Range(0.0f, 90.0f)]
-    internal float isometric_angle = 45.0f;
+    private float _isometricAngle = 45.0f;
 
     public float IsometricAngle
     {
-        get => isometric_angle;
-        set => isometric_angle = value;
+        get => _isometricAngle;
+        set => _isometricAngle = value;
     }
 
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
@@ -26,13 +26,13 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 
     internal override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        if (!float.IsFinite(isometric_angle) || isometric_angle < 0.0f || isometric_angle > 90.0f)
+        if (!float.IsFinite(_isometricAngle) || _isometricAngle < 0.0f || _isometricAngle > 90.0f)
         {
             diagnostics.Add(
                 new AcaciaRenderPipelineDiagnostic(
                     AcaciaRenderPipelineDiagnosticSeverity.Error,
                     "ACRP110",
-                    $"Renderer isometric_angle must be finite and within [0, 90] degrees; got {isometric_angle}."
+                    $"Renderer isometric_angle must be finite and within [0, 90] degrees; got {_isometricAngle}."
                 )
             );
         }
@@ -40,7 +40,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 
     protected override void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
-        config["isometric_angle"] = isometric_angle;
+        config["isometric_angle"] = _isometricAngle;
     }
 
     internal static byte[] CreateDefaultConfigPayload(bool includeUI = true)
@@ -49,7 +49,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = nameof(AcaciaRenderer2DAsset),
-            ["isometric_angle"] = renderer.isometric_angle,
+            ["isometric_angle"] = renderer.IsometricAngle,
         };
         var features = new List<object>();
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sprites);

@@ -10,41 +10,41 @@ internal sealed class AcaciaSkinnedMeshDeformFeatureAsset : AcaciaRenderFeature3
 {
     public AcaciaSkinnedMeshDeformFeatureAsset()
     {
-        enabled = false;
+        Enabled = false;
     }
 
     [SerializeField]
     [Group("Skinning")]
     [InspectorName("Max Bones Per Mesh")]
     [InspectorOrder(10)]
-    internal int max_bones_per_mesh = 256;
+    private int _maxBonesPerMesh = 256;
 
     [SerializeField]
     [InspectorName("GPU Skinning")]
     [InspectorOrder(11)]
     [EndGroup]
-    internal bool gpu_skinning = true;
+    private bool _gpuSkinning = true;
 
     public int MaxBonesPerMesh
     {
-        get => max_bones_per_mesh;
-        set => max_bones_per_mesh = value;
+        get => _maxBonesPerMesh;
+        set => _maxBonesPerMesh = value;
     }
     public bool GpuSkinning
     {
-        get => gpu_skinning;
-        set => gpu_skinning = value;
+        get => _gpuSkinning;
+        set => _gpuSkinning = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.SkinnedMeshDeform;
     public override string DisplayName => "Skinned Mesh Deformation";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[] { Setting(nameof(max_bones_per_mesh), MaxBonesPerMesh), Setting(nameof(gpu_skinning), GpuSkinning) };
+        new[] { Setting(nameof(_maxBonesPerMesh), MaxBonesPerMesh), Setting(nameof(_gpuSkinning), GpuSkinning) };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxBonesPerMesh < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_bones_per_mesh), "must be at least 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxBonesPerMesh), "must be at least 1.");
     }
 }

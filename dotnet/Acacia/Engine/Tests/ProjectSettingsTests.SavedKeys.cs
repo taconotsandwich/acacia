@@ -1,6 +1,9 @@
 using System.Reflection;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Lighting3D;
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering2D;
+using Acacia.Engine.Rendering3D;
 using Acacia.Shared;
 using Xunit;
 
@@ -21,11 +24,29 @@ public partial class ProjectSettingsTests
                 typeof(AudioMixerSettingsAsset),
                 new[]
                 {
-                    "buffer_size", "buses", "command_queue_capacity", "master", "max_stream_voices", "mix_layout",
-                    "output_backend", "output_device", "output_fallback_backend", "output_mode", "physical_voices",
-                    "retired_buses", "sample_rate", "sends", "spatializer", "speed_of_sound", "stream_decode_frames",
-                    "stream_prebuffer_percent", "stream_read_chunk_bytes", "stream_refill_percent", "stream_ring_ms",
-                    "vcas", "virtual_voices",
+                    "buffer_size",
+                    "buses",
+                    "command_queue_capacity",
+                    "master",
+                    "max_stream_voices",
+                    "mix_layout",
+                    "output_backend",
+                    "output_device",
+                    "output_fallback_backend",
+                    "output_mode",
+                    "physical_voices",
+                    "retired_buses",
+                    "sample_rate",
+                    "sends",
+                    "spatializer",
+                    "speed_of_sound",
+                    "stream_decode_frames",
+                    "stream_prebuffer_percent",
+                    "stream_read_chunk_bytes",
+                    "stream_refill_percent",
+                    "stream_ring_ms",
+                    "vcas",
+                    "virtual_voices",
                 }
             },
             { typeof(AudioSidechainConfig), new[] { "attack_ms", "key_bus", "ratio", "release_ms", "threshold_db" } },
@@ -36,7 +57,11 @@ public partial class ProjectSettingsTests
                 typeof(LightingBakeProfileAsset),
                 new[]
                 {
-                    "bounces", "denoise_lightmaps", "lightmap_max_size", "lightmap_texels_per_unit", "samples",
+                    "bounces",
+                    "denoise_lightmaps",
+                    "lightmap_max_size",
+                    "lightmap_texels_per_unit",
+                    "samples",
                     "seed",
                 }
             },
@@ -44,18 +69,36 @@ public partial class ProjectSettingsTests
                 typeof(PhysicsSettings2DAsset),
                 new[]
                 {
-                    "ccd_enabled", "default_friction", "default_restitution", "fixed_timestep", "friction_combine",
-                    "gravity", "restitution_combine", "sleep_angular_threshold", "sleep_linear_threshold",
-                    "sleep_time_threshold", "stabilization_iterations", "velocity_iterations",
+                    "ccd_enabled",
+                    "default_friction",
+                    "default_restitution",
+                    "fixed_timestep",
+                    "friction_combine",
+                    "gravity",
+                    "restitution_combine",
+                    "sleep_angular_threshold",
+                    "sleep_linear_threshold",
+                    "sleep_time_threshold",
+                    "stabilization_iterations",
+                    "velocity_iterations",
                 }
             },
             {
                 typeof(PhysicsSettings3DAsset),
                 new[]
                 {
-                    "ccd_enabled", "default_friction", "default_restitution", "fixed_timestep", "friction_combine",
-                    "gravity", "queries_hit_triggers", "restitution_combine", "sleep_angular_threshold",
-                    "sleep_linear_threshold", "sleep_time_threshold", "stabilization_iterations",
+                    "ccd_enabled",
+                    "default_friction",
+                    "default_restitution",
+                    "fixed_timestep",
+                    "friction_combine",
+                    "gravity",
+                    "queries_hit_triggers",
+                    "restitution_combine",
+                    "sleep_angular_threshold",
+                    "sleep_linear_threshold",
+                    "sleep_time_threshold",
+                    "stabilization_iterations",
                     "velocity_iterations",
                 }
             },
@@ -63,9 +106,18 @@ public partial class ProjectSettingsTests
                 typeof(PlayerSettingsAsset),
                 new[]
                 {
-                    "color_space", "default_cursor_lock_mode", "default_cursor_visible", "default_height",
-                    "default_width", "frame_render_mode", "frame_update_mode", "fullscreen_mode", "resizable",
-                    "run_in_background", "target_frame_rate", "vsync",
+                    "color_space",
+                    "default_cursor_lock_mode",
+                    "default_cursor_visible",
+                    "default_height",
+                    "default_width",
+                    "frame_render_mode",
+                    "frame_update_mode",
+                    "fullscreen_mode",
+                    "resizable",
+                    "run_in_background",
+                    "target_frame_rate",
+                    "vsync",
                 }
             },
             { typeof(RenderLayerSettingsAsset), new[] { "layer_names" } },
@@ -80,12 +132,101 @@ public partial class ProjectSettingsTests
     {
         object instance = Activator.CreateInstance(type, nonPublic: true)!;
         FieldInfo[] fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public);
-        MethodInfo write = typeof(TreeSerializer)
-            .GetMethod(nameof(TreeSerializer.WriteTable))!
-            .MakeGenericMethod(type);
+        MethodInfo write = typeof(TreeSerializer).GetMethod(nameof(TreeSerializer.WriteTable))!.MakeGenericMethod(type);
 
         var table = (Dictionary<string, object>)write.Invoke(null, [instance])!;
 
+        Assert.Equal(keys, fields.Select(field => AcaciaNaming.StoredKey(field.Name)).Order(StringComparer.Ordinal));
+        Assert.All(table.Keys, key => Assert.Contains(key, keys));
+    }
+
+    public static TheoryData<Type, string[]> RenderingSavedKeys =>
+        new()
+        {
+            { typeof(AcaciaAntiAliasingFeatureAsset), new[] { "enabled", "mode", "quality", "sharpness" } },
+            {
+                typeof(AcaciaBloomFeatureAsset),
+                new[] { "enabled", "intensity", "max_iterations", "scatter", "threshold" }
+            },
+            {
+                typeof(AcaciaColorGradingFeatureAsset),
+                new[] { "contrast", "enabled", "lut", "mode", "post_exposure", "saturation", "temperature", "tint" }
+            },
+            {
+                typeof(AcaciaRenderPipelineAsset),
+                new[]
+                {
+                    "default_camera2d_renderer",
+                    "default_camera3d_exposure_mode",
+                    "default_camera3d_renderer",
+                    "depth_format",
+                    "hdr_format",
+                    "ldr_format",
+                    "render_scale",
+                    "sample_count",
+                }
+            },
+            { typeof(AcaciaTonemapFeatureAsset), new[] { "contrast", "enabled" } },
+            { typeof(AcaciaRenderer2DAsset), new[] { "feature_assets", "isometric_angle" } },
+            {
+                typeof(AcaciaContactShadowFeatureAsset),
+                new[] { "enabled", "half_resolution", "length", "max_distance", "steps", "thickness" }
+            },
+            { typeof(AcaciaDepthOfFieldFeatureAsset), new[] { "enabled", "max_blur_radius" } },
+            { typeof(AcaciaGpuCullFeatureAsset), new[] { "enabled", "max_instances", "occlusion_culling" } },
+            { typeof(AcaciaHiZBuildFeatureAsset), new[] { "enabled", "max_mip_levels" } },
+            { typeof(AcaciaIndirectDrawFeatureAsset), new[] { "compact_draws", "enabled", "max_draws" } },
+            {
+                typeof(AcaciaLightClustersFeatureAsset),
+                new[] { "cluster_count_z", "enabled", "max_lights_per_cluster", "tile_size" }
+            },
+            { typeof(AcaciaMotionBlurFeatureAsset), new[] { "amount", "enabled", "max_blur_radius", "sample_count" } },
+            { typeof(AcaciaRenderer3DAsset), new[] { "feature_assets", "rendering_path" } },
+            {
+                typeof(AcaciaShadowFeatureAsset),
+                new[]
+                {
+                    "atlas_size",
+                    "cascade_count",
+                    "cascade_split_lambda",
+                    "depth_bias",
+                    "enabled",
+                    "filter",
+                    "max_distance",
+                    "normal_bias",
+                    "quality",
+                    "slope_bias",
+                }
+            },
+            { typeof(AcaciaSkinnedMeshDeformFeatureAsset), new[] { "enabled", "gpu_skinning", "max_bones_per_mesh" } },
+            {
+                typeof(AcaciaSkyFeatureAsset),
+                new[] { "aerial_slices", "clouds_quality", "enabled", "environment_update" }
+            },
+            { typeof(AcaciaSsaoFeatureAsset), new[] { "bias", "enabled", "radius", "sample_count" } },
+            { typeof(AcaciaSsrFeatureAsset), new[] { "enabled", "max_distance", "max_steps", "thickness" } },
+            {
+                typeof(AcaciaTemporalAntiAliasingFeatureAsset),
+                new[] { "anti_flicker", "current_frame_weight", "enabled", "quality", "sharpness" }
+            },
+            { typeof(AcaciaVolumetricFeatureAsset), new[] { "depth_slices", "enabled", "grid_height", "grid_width" } },
+        };
+
+    [Theory]
+    [MemberData(nameof(RenderingSavedKeys))]
+    public void RenderingAssets_SaveEveryPrivateFieldUnderItsSnakeCaseKey(Type type, string[] keys)
+    {
+        object instance = Activator.CreateInstance(type, nonPublic: true)!;
+        const BindingFlags Declared =
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var fields = new List<FieldInfo>();
+        for (Type? owner = type; owner != null && owner != typeof(AcaciaDataAsset); owner = owner.BaseType)
+            fields.AddRange(owner.GetFields(Declared).Where(field => field.IsDefined(typeof(SerializeFieldAttribute))));
+        MethodInfo write = typeof(TreeSerializer).GetMethod(nameof(TreeSerializer.WriteTable))!.MakeGenericMethod(type);
+
+        var table = (Dictionary<string, object>)write.Invoke(null, [instance])!;
+
+        Assert.All(fields, field => Assert.True(field.IsPrivate, field.Name));
         Assert.Equal(keys, fields.Select(field => AcaciaNaming.StoredKey(field.Name)).Order(StringComparer.Ordinal));
         Assert.All(table.Keys, key => Assert.Contains(key, keys));
     }
@@ -122,9 +263,6 @@ public partial class ProjectSettingsTests
             (FrameUpdateMode.OnDemand, FrameRenderMode.OnDemand, ColorSpace.Gamma),
             (player.FrameUpdateMode, player.FrameRenderMode, player.ColorSpace)
         );
-        Assert.Equal(
-            (true, CursorLockMode.None),
-            (player.DefaultCursorVisible, player.DefaultCursorLockMode)
-        );
+        Assert.Equal((true, CursorLockMode.None), (player.DefaultCursorVisible, player.DefaultCursorLockMode));
     }
 }

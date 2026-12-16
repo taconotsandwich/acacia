@@ -28,7 +28,7 @@ public abstract partial class AcaciaRendererAsset
         foreach (var item in features)
         {
             var feature = item.Feature;
-            if (!feature.enabled)
+            if (!feature.Enabled)
                 continue;
 
             foreach (var requiredSlot in GetRequiredSlots(feature.FeatureId))

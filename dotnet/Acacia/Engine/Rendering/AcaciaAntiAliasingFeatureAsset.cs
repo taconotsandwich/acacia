@@ -7,37 +7,37 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
     [Group("Anti-Aliasing")]
     [InspectorName("Mode")]
     [InspectorOrder(10)]
-    internal AntiAliasingMode mode = AntiAliasingMode.Fxaa;
+    private AntiAliasingMode _mode = AntiAliasingMode.Fxaa;
 
     [SerializeField]
     [InspectorName("Quality")]
     [InspectorOrder(11)]
-    internal int quality = 2;
+    private int _quality = 2;
 
     [SerializeField]
     [InspectorName("Sharpness")]
     [InspectorOrder(12)]
     [EndGroup]
-    internal float sharpness = 0.2f;
+    private float _sharpness = 0.2f;
 
     public AntiAliasingMode Mode
     {
-        get => mode;
+        get => _mode;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            mode = value;
+            _mode = value;
         }
     }
     public int Quality
     {
-        get => quality;
-        set => quality = value;
+        get => _quality;
+        set => _quality = value;
     }
     public float Sharpness
     {
-        get => sharpness;
-        set => sharpness = value;
+        get => _sharpness;
+        set => _sharpness = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.AntiAliasing;
@@ -46,25 +46,16 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(mode), (int)Mode),
-            Setting(nameof(quality), Quality),
-            Setting(nameof(sharpness), Sharpness),
+            Setting(nameof(_mode), (int)Mode),
+            Setting(nameof(_quality), Quality),
+            Setting(nameof(_sharpness), Sharpness),
         };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        switch (Mode)
-        {
-            case AntiAliasingMode.None:
-            case AntiAliasingMode.Fxaa:
-                break;
-            default:
-                AddInvalidSetting(assetId, diagnostics, nameof(mode), "must be None or Fxaa.");
-                break;
-        }
         if (Quality < 0)
-            AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be non-negative.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_quality), "must be non-negative.");
         if (!IsFinite(Sharpness) || Sharpness < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(sharpness), "must be finite and non-negative.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_sharpness), "must be finite and non-negative.");
     }
 }

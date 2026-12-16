@@ -9,34 +9,34 @@ public sealed class AcaciaIndirectDrawFeatureAsset : AcaciaRenderFeature3DAsset
     [Group("Indirect Draw")]
     [InspectorName("Max Draws")]
     [InspectorOrder(10)]
-    internal int max_draws = 100000;
+    private int _maxDraws = 100000;
 
     [SerializeField]
     [InspectorName("Compact Draws")]
     [InspectorOrder(11)]
     [EndGroup]
-    internal bool compact_draws = true;
+    private bool _compactDraws = true;
 
     public int MaxDraws
     {
-        get => max_draws;
-        set => max_draws = value;
+        get => _maxDraws;
+        set => _maxDraws = value;
     }
     public bool CompactDraws
     {
-        get => compact_draws;
-        set => compact_draws = value;
+        get => _compactDraws;
+        set => _compactDraws = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.IndirectDraw;
     public override string DisplayName => "Indirect Draw";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[] { Setting(nameof(max_draws), MaxDraws), Setting(nameof(compact_draws), CompactDraws) };
+        new[] { Setting(nameof(_maxDraws), MaxDraws), Setting(nameof(_compactDraws), CompactDraws) };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxDraws < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_draws), "must be at least 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxDraws), "must be at least 1.");
     }
 }
