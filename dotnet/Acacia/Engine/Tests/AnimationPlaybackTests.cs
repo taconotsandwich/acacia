@@ -43,6 +43,15 @@ public class AnimationPlaybackTests
     }
 
     [Fact]
+    public void LoopMode_Discriminants()
+    {
+        Assert.Equal(LoopMode.Once, default(LoopMode));
+        Assert.Equal(0, (byte)LoopMode.Once);
+        Assert.Equal(1, (byte)LoopMode.Loop);
+        Assert.Equal(2, (byte)LoopMode.PingPong);
+    }
+
+    [Fact]
     public void HandlesCompareByPlayback()
     {
         Assert.False(default(PlaybackHandle).IsValid);

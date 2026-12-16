@@ -67,8 +67,6 @@ internal static class TweenGuards
             throw TweenErrors.Create(TweenError.InvalidValue, name, "Invalid Ease configuration.");
     }
 
-    internal static void RequireLoopMode(LoopMode mode, string name) => TweenErrors.RequireEnum(mode, name);
-
     internal static void RequireHandle(TweenHandle handle, string name)
     {
         if (handle == TweenHandle.Invalid)
