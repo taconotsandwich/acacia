@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Timeline;
 using Microsoft.CodeAnalysis;
 using Xunit;

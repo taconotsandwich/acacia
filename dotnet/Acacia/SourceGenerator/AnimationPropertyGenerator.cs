@@ -182,13 +182,13 @@ namespace Acacia.SourceGenerator
                 .Append(track.DeclaredAccessibility == Accessibility.Public ? "public " : "internal ")
                 .Append("partial class ")
                 .Append(name)
-                .Append(" : global::Acacia.Engine.Timeline.ITrackBinder<")
+                .Append(" : global::Acacia.Engine.CompilerServices.ITrackBinder<")
                 .Append(value)
-                .AppendLine(">, global::Acacia.Engine.Timeline.ITimelineCheckpointBinder {");
+                .AppendLine(">, global::Acacia.Engine.CompilerServices.ITimelineCheckpointBinder {");
             source.AppendLine(
-                "    public global::Acacia.Engine.Timeline.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia."
-                    + "Engine.Timeline.TimelineEvaluationContext context) => global::Acacia.Engine.Timeline."
-                    + "TimelineTrackCheckpoint.Stateless;"
+                "    public global::Acacia.Engine.CompilerServices.ITimelineTrackCheckpoint CaptureCheckpoint("
+                    + "global::Acacia.Engine.CompilerServices.TimelineEvaluationContext context) => "
+                    + "global::Acacia.Engine.CompilerServices.TimelineTrackCheckpoint.Stateless;"
             );
             source
                 .Append("public const string AcaciaTrackTypeName = ")
@@ -312,7 +312,7 @@ namespace Acacia.SourceGenerator
                 return ("Sample", "");
             if (type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Int32)
                 return ("SampleStep", "");
-            const string keyReader = ", global::Acacia.Engine.Timeline.TimelineKeyReader.";
+            const string keyReader = ", global::Acacia.Engine.CompilerServices.TimelineKeyReader.";
             if (type.TypeKind == TypeKind.Enum)
                 return (
                     "SampleStep",

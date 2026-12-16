@@ -1,7 +1,8 @@
 #nullable enable
+using System.ComponentModel;
 using Acacia.Engine.Rendering3D;
 
-namespace Acacia.Engine.Animation3D;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Base class for the binding types generated from an imported morph binding
@@ -10,6 +11,7 @@ namespace Acacia.Engine.Animation3D;
 /// on every call, so a re-import that changes the target set is rejected
 /// rather than silently driving the wrong target.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public abstract class ImportedMorphBinding
 {
     private readonly ulong _bindingSignature;

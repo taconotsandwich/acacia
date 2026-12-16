@@ -651,7 +651,7 @@
     <Compile Include="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
-    <Compile Include="Animation3D/ImportedMorphBinding.cs" />
+    <Compile Include="CompilerServices/ImportedMorphBinding.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
     <Compile Include="Audio.cs" />
@@ -1965,7 +1965,7 @@
     <Compile Include="Timeline/Generated/TrackBinders.g.cs" />
     <Compile Include="Timeline/Generated/TrackTypeIds.g.cs" />
     <Compile Include="Timeline/ITrackAssetOwner.cs" />
-    <Compile Include="Timeline/ITrackBinder.cs" />
+    <Compile Include="CompilerServices/ITrackBinder.cs" />
     <Compile Include="Timeline/MethodCallBinder.cs" />
     <Compile Include="Timeline/NativeMethodTarget.cs" />
     <Compile Include="Timeline/NativeScriptMethods.cs" />
@@ -1982,7 +1982,7 @@
     <Compile Include="Timeline/TimelineCameraCutClip.cs" />
     <Compile Include="Timeline/TimelineControlClip.cs" />
     <Compile Include="Timeline/TimelineControlMode.cs" />
-    <Compile Include="Timeline/TimelineEvaluationContext.cs" />
+    <Compile Include="CompilerServices/TimelineEvaluationContext.cs" />
     <Compile Include="Timeline/TimelineNestedTimelineClip.cs" />
     <Compile Include="Timeline/TimelinePlayableClip.cs" />
     <Compile Include="Timeline/TimelineAnimationOverrideClip.cs" />
@@ -1992,10 +1992,10 @@
     <Compile Include="Timeline/TimelineBindingSet.cs" />
     <Compile Include="Timeline/TimelineBindingSlot.cs" />
     <Compile Include="Timeline/TimelineCameraRigRef.cs" />
-    <Compile Include="Timeline/ITimelineCheckpointBinder.cs" />
-    <Compile Include="Timeline/ITimelineTrackCheckpoint.cs" />
+    <Compile Include="CompilerServices/ITimelineCheckpointBinder.cs" />
+    <Compile Include="CompilerServices/ITimelineTrackCheckpoint.cs" />
     <Compile Include="Timeline/TimelineCheckpoint.cs" />
-    <Compile Include="Timeline/TimelineTrackCheckpoint.cs" />
+    <Compile Include="CompilerServices/TimelineTrackCheckpoint.cs" />
     <Compile Include="Timeline/TimelineCheckpoint.Replay.cs" />
     <Compile Include="Timeline/TimelinePlayer.Replay.cs" />
     <Compile Include="Timeline/TimelineReplay.cs" />
@@ -2022,7 +2022,7 @@
     <Compile Include="Timeline/TimelineGroupId.cs" />
     <Compile Include="Timeline/TimelineMarkerId.cs" />
     <Compile Include="Timeline/TimelineTrackId.cs" />
-    <Compile Include="Timeline/TimelineKeyReader.cs" />
+    <Compile Include="CompilerServices/TimelineKeyReader.cs" />
     <Compile Include="Timeline/ITimelineMarkerHandler.cs" />
     <Compile Include="Timeline/TimelineFinishedEvent.cs" />
     <Compile Include="Timeline/TimelineMarker.cs" />

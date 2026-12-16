@@ -689,7 +689,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-animation3d"], ["acacia-rendering3d"]]
 files = [
-  "Animation3D/ImportedMorphBinding.cs",
+  "CompilerServices/ImportedMorphBinding.cs",
 ]
 
 [[projects.groups]]
@@ -2114,7 +2114,7 @@ files = [
   "Timeline/Generated/TrackBinders.g.cs",
   "Timeline/Generated/TrackTypeIds.g.cs",
   "Timeline/ITrackAssetOwner.cs",
-  "Timeline/ITrackBinder.cs",
+  "CompilerServices/ITrackBinder.cs",
   "Timeline/MethodCallBinder.cs",
   "Timeline/NativeMethodTarget.cs",
   "Timeline/NativeScriptMethods.cs",
@@ -2131,7 +2131,7 @@ files = [
   "Timeline/TimelineCameraCutClip.cs",
   "Timeline/TimelineControlClip.cs",
   "Timeline/TimelineControlMode.cs",
-  "Timeline/TimelineEvaluationContext.cs",
+  "CompilerServices/TimelineEvaluationContext.cs",
   "Timeline/TimelineNestedTimelineClip.cs",
   "Timeline/TimelinePlayableClip.cs",
   "Timeline/TimelineAnimationOverrideClip.cs",
@@ -2141,10 +2141,10 @@ files = [
   "Timeline/TimelineBindingSet.cs",
   "Timeline/TimelineBindingSlot.cs",
   "Timeline/TimelineCameraRigRef.cs",
-  "Timeline/ITimelineCheckpointBinder.cs",
-  "Timeline/ITimelineTrackCheckpoint.cs",
+  "CompilerServices/ITimelineCheckpointBinder.cs",
+  "CompilerServices/ITimelineTrackCheckpoint.cs",
   "Timeline/TimelineCheckpoint.cs",
-  "Timeline/TimelineTrackCheckpoint.cs",
+  "CompilerServices/TimelineTrackCheckpoint.cs",
   "Timeline/TimelineCheckpoint.Replay.cs",
   "Timeline/TimelinePlayer.Replay.cs",
   "Timeline/TimelineReplay.cs",
@@ -2171,7 +2171,7 @@ files = [
   "Timeline/TimelineGroupId.cs",
   "Timeline/TimelineMarkerId.cs",
   "Timeline/TimelineTrackId.cs",
-  "Timeline/TimelineKeyReader.cs",
+  "CompilerServices/TimelineKeyReader.cs",
   "Timeline/ITimelineMarkerHandler.cs",
   "Timeline/TimelineFinishedEvent.cs",
   "Timeline/TimelineMarker.cs",

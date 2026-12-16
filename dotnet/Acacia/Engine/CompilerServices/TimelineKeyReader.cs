@@ -1,6 +1,7 @@
-using Acacia.Engine.CompilerServices;
+using System.ComponentModel;
+using Acacia.Engine.Timeline;
 
-namespace Acacia.Engine.Timeline;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Reads the keyframe values of a property track from a timeline document. The built-in curve
@@ -8,6 +9,7 @@ namespace Acacia.Engine.Timeline;
 /// gets one from <see cref="TimelineKeyReader"/>.
 /// </summary>
 /// <typeparam name="T">The keyframe value type.</typeparam>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class TimelineKeyReader<T>
 {
     internal TimelineKeyReader(TimelineTomlLoader.CurveValueReader<T> read) => Read = read;
@@ -22,6 +24,7 @@ public sealed class TimelineKeyReader<T>
 /// />.
 /// Every read failure throws a <see cref="FormatException"/> naming the key.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class TimelineKeyReader
 {
     /// <summary>Read enum keys: a string naming one declared member, or its snake_case form.</summary>

@@ -1,5 +1,8 @@
-namespace Acacia.Engine.Timeline;
+using System.ComponentModel;
 
+namespace Acacia.Engine.CompilerServices;
+
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static class TimelineTrackCheckpoint
 {
     /// <summary>For binders with no mutable lifecycle state or effects beyond coordinated property writes.</summary>

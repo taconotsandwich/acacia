@@ -1,13 +1,15 @@
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using Acacia.Engine.Timeline;
 
-namespace Acacia.Engine.Timeline;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Writes a track's sampled value (or fires its event) onto the target entity each frame.
 /// Concrete implementations are produced at build time by <c>acacia-bindgen</c> from
-/// <c>timeline.toml</c>; user-defined custom track types implement this interface directly and
-/// register through the timeline registry.
+/// <c>timeline.toml</c> and by the source generator for animation properties.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface ITrackBinder
 {
     /// <summary>
@@ -64,6 +66,7 @@ public interface ITrackBinder
 /// the resolved value, so component-property writers only have to implement <c>Apply</c>.
 /// </summary>
 /// <typeparam name="T">Value type of the sampled curve.</typeparam>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public interface ITrackBinder<T> : ITrackBinder
 {
     /// <summary>Apply a sampled value to the target component field.</summary>
