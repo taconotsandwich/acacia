@@ -27,7 +27,7 @@ pub fn namespace_to_subfolder(ns: &str) -> String {
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
     #[error("failed to read {path}: {source}")]
-    Io { path: String, source: std::io::Error },
+    IO { path: String, source: std::io::Error },
     #[error("failed to parse {path}: {source}")]
     Parse { path: String, source: toml::de::Error },
     #[error("duplicate descriptor {stem}.toml: registered by {first} and {second}")]
@@ -146,7 +146,7 @@ impl ApiModel {
         let mut files = Vec::with_capacity(descriptors.len());
         for descriptor in descriptors {
             let origin = descriptor.path.display().to_string();
-            let content = std::fs::read_to_string(&descriptor.path).map_err(|e| LoadError::Io {
+            let content = std::fs::read_to_string(&descriptor.path).map_err(|e| LoadError::IO {
                 path: origin.clone(),
                 source: e,
             })?;

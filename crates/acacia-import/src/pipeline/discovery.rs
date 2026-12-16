@@ -19,7 +19,7 @@ impl ImportPipeline {
             .collect();
         let files = collect_files(&self.asset_dir, script_crates).map_err(|error| {
             let kind = match &error {
-                AssetRegistryError::Io(_) => ImportFailureKind::Io,
+                AssetRegistryError::IO(_) => ImportFailureKind::IO,
                 _ => ImportFailureKind::InvalidInput,
             };
             project_failure(

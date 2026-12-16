@@ -141,7 +141,7 @@ fn read(
                 }),
             );
         }
-        Err(SnapshotError::Io(error)) => {
+        Err(SnapshotError::IO(error)) => {
             let since = unreadable_since.get_or_insert_with(Instant::now);
             let mut progress = followed.progress.lock().unwrap();
             if since.elapsed() >= READ_ERROR_GRACE && progress.read_error.is_none() {

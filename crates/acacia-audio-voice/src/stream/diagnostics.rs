@@ -139,7 +139,7 @@ impl AudioDiagnostics {
         self.inner.render.record_all(window, [Some(elapsed), budget]);
     }
 
-    pub fn record_stream_cost(&self, window: u64, elapsed: Duration, io: acacia_audio_codec::stream::io::IoCost) {
+    pub fn record_stream_cost(&self, window: u64, elapsed: Duration, io: acacia_audio_codec::stream::io::IOCost) {
         self.inner.stream.record_all(
             window,
             [

@@ -284,7 +284,7 @@ impl EditorSession {
             Err(err) => EditorCommandResult::failed(
                 format!("Create asset folder failed: {err}"),
                 "assets",
-                EditorCommandErrorKind::Io,
+                EditorCommandErrorKind::IO,
                 Vec::new(),
             ),
         }

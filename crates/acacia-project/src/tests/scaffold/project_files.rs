@@ -422,7 +422,7 @@ fn git_initialization_reports_missing_executable() {
     let error = init_git_with_program(dir.path(), OsStr::new("acacia-test-missing-git-executable"))
         .unwrap_err();
 
-    assert!(matches!(error, ProjectError::Io(_)));
+    assert!(matches!(error, ProjectError::IO(_)));
 }
 
 #[test]

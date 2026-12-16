@@ -42,7 +42,7 @@ pub(crate) fn launcher_error_response(prefix: &str, err: LauncherServiceError) -
     let kind = match err {
         LauncherServiceError::EmptyPath | LauncherServiceError::InvalidPath(_) => EditorHostErrorKind::Validation,
         LauncherServiceError::Project(_) | LauncherServiceError::Manifest(_) => EditorHostErrorKind::Project,
-        LauncherServiceError::Io(_) => EditorHostErrorKind::Io,
+        LauncherServiceError::IO(_) => EditorHostErrorKind::IO,
     };
     EditorHostResponse::error(kind, format!("{prefix}: {err}"))
 }

@@ -453,6 +453,6 @@ importer_id = "copy"
     );
     assert_eq!(
         failure.kind(),
-        acacia_import_protocol::ImportFailureKind::Io
+        acacia_import_protocol::ImportFailureKind::IO
     );
 }

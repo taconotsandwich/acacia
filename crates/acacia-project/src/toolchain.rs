@@ -26,7 +26,7 @@ pub fn editor_process_command(executable: &Path, project_path: &Path) -> Command
 #[derive(Debug, thiserror::Error)]
 pub enum ToolchainError {
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("audio_asio CLANG_PATH={} does not name a compiler executable", path.display())]
     InvalidClangPath { path: PathBuf },
     #[error(

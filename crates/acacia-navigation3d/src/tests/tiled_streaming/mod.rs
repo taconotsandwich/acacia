@@ -45,7 +45,7 @@ fn filesystem_source_io_error_exposes_std_io_source() {
     let error = runtime
         .block_on(source.load_tile_bytes(TileCoord::new(0, 0)))
         .unwrap_err();
-    assert!(matches!(error, TileSourceError::Io(_)));
+    assert!(matches!(error, TileSourceError::IO(_)));
     assert!(
         error
             .source()

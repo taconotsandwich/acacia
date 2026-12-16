@@ -184,7 +184,7 @@ fn unscoped_import_failures_append_one_console_entry_without_asset_diagnostics()
     let failures = [
         ImportFailure::new(
             ImportFailurePhase::Preparation,
-            ImportFailureKind::Io,
+            ImportFailureKind::IO,
             target(),
             ImportFailureContext::Project {
                 project_root: project.path().to_string_lossy().into_owned(),

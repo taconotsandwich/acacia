@@ -24,7 +24,7 @@ pub enum DocumentError {
     ParseToml(toml::de::Error),
     ParseTomlDocument(toml_edit::TomlError),
     InvalidUtf8(std::string::FromUtf8Error),
-    Io {
+    IO {
         path: String,
         source: std::io::Error,
     },
@@ -134,7 +134,7 @@ impl fmt::Display for DocumentError {
             Self::ParseToml(error) => write!(f, "{error}"),
             Self::ParseTomlDocument(error) => write!(f, "{error}"),
             Self::InvalidUtf8(error) => write!(f, "{error}"),
-            Self::Io { path, source } => write!(f, "Could not read '{path}': {source}"),
+            Self::IO { path, source } => write!(f, "Could not read '{path}': {source}"),
             Self::NoProjectOpen => write!(f, "No project is open"),
             Self::MissingTypeHeader { path } => {
                 write!(f, "'{path}' declares no data type in a 'type' header")
@@ -167,7 +167,7 @@ impl std::error::Error for DocumentError {
             Self::ParseToml(error) => Some(error),
             Self::ParseTomlDocument(error) => Some(error),
             Self::InvalidUtf8(error) => Some(error),
-            Self::Io { source, .. } => Some(source),
+            Self::IO { source, .. } => Some(source),
             Self::AudioBusConfig(error) => Some(error),
             Self::SettingsTable(error) => Some(error),
             Self::Settings(error) => Some(error),

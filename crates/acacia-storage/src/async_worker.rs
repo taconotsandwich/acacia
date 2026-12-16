@@ -111,7 +111,7 @@ pub(crate) fn spawn_save_task<T: Send + 'static>(
             .ok()
             .is_some_and(|sender| sender.send(job).is_ok());
         if !sent {
-            return SaveTask::ready(Err(PersistenceError::Io(
+            return SaveTask::ready(Err(PersistenceError::IO(
                 "save worker thread is unavailable".to_owned(),
             )));
         }

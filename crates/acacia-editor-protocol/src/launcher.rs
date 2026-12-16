@@ -48,7 +48,7 @@ pub fn try_acquire_lock(path: &Path) -> io::Result<Option<LauncherLock>> {
     match FileLock::try_lock(file) {
         Ok(lock) => Ok(Some(LauncherLock { _lock: lock })),
         Err(TryLockError::WouldBlock(_)) => Ok(None),
-        Err(TryLockError::Io(error)) => Err(error),
+        Err(TryLockError::IO(error)) => Err(error),
     }
 }
 

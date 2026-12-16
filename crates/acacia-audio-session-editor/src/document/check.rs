@@ -203,7 +203,7 @@ pub fn project_bus_names() -> Result<Vec<String>, super::DocumentError> {
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioMixerSettings::default(),
         Err(source) => {
-            return Err(super::DocumentError::Io {
+            return Err(super::DocumentError::IO {
                 path: MIXER_SETTINGS_PATH.into(),
                 source,
             });

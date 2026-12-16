@@ -182,7 +182,7 @@ mod loopback {
             )
             .expect_err("a stalled body must time out");
             let elapsed = started.elapsed();
-            let DownloadError::Io { source, .. } = &error else {
+            let DownloadError::IO { source, .. } = &error else {
                 panic!("{error:?}");
             };
             let cause = source.get_ref().and_then(|cause| cause.downcast_ref::<ureq::Error>());

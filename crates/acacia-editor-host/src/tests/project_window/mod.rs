@@ -193,7 +193,7 @@ fn host_open_keeps_the_visible_session_on_its_current_project() {
 
     assert_eq!(
         response.error.as_ref().map(|error| &error.kind),
-        Some(&EditorHostErrorKind::Io)
+        Some(&EditorHostErrorKind::IO)
     );
     assert_eq!(session.project_path(), current_project.to_string_lossy());
 }
@@ -216,7 +216,7 @@ fn host_create_parses_options_and_maps_spawn_failure_to_io() {
 
     assert_eq!(
         response.error.as_ref().map(|error| &error.kind),
-        Some(&EditorHostErrorKind::Io)
+        Some(&EditorHostErrorKind::IO)
     );
     assert!(response.value.is_none());
     assert!(temp.path().join(project_name).join("acacia.toml").is_file());

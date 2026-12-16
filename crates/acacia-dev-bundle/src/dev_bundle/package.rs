@@ -140,7 +140,7 @@ pub(super) fn package_macos_app(
 
     let dmg = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-macos.dmg"));
     if dmg.exists() {
-        std::fs::remove_file(&dmg).map_err(|source| BundleError::Io {
+        std::fs::remove_file(&dmg).map_err(|source| BundleError::IO {
             action: "remove",
             path: dmg.clone(),
             source,
@@ -190,7 +190,7 @@ pub(crate) fn check_signing_identity(root: &Path, options: &MacosPackageOptions)
     let probe = package_root(root).join("signing-check");
     write_text_file(&probe, "acacia signing check\n")?;
     let signed = codesign(root, options, None, &probe);
-    std::fs::remove_file(&probe).map_err(|source| BundleError::Io {
+    std::fs::remove_file(&probe).map_err(|source| BundleError::IO {
         action: "remove",
         path: probe,
         source,
@@ -263,7 +263,7 @@ pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlat
 
     let tarball = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-{}.tar.gz", target.id()));
     if tarball.exists() {
-        std::fs::remove_file(&tarball).map_err(|source| BundleError::Io {
+        std::fs::remove_file(&tarball).map_err(|source| BundleError::IO {
             action: "remove",
             path: tarball.clone(),
             source,
@@ -350,18 +350,18 @@ fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<()
 /// codesign must sign before the bundle is sealed; everything else (managed
 /// `.dll`s, `.json`, plists, templates) is sealed as an inert resource.
 fn collect_macho_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), BundleError> {
-    for entry in std::fs::read_dir(dir).map_err(|source| BundleError::Io {
+    for entry in std::fs::read_dir(dir).map_err(|source| BundleError::IO {
         action: "read",
         path: dir.to_path_buf(),
         source,
     })? {
-        let entry = entry.map_err(|source| BundleError::Io {
+        let entry = entry.map_err(|source| BundleError::IO {
             action: "read entry in",
             path: dir.to_path_buf(),
             source,
         })?;
         let path = entry.path();
-        let file_type = entry.file_type().map_err(|source| BundleError::Io {
+        let file_type = entry.file_type().map_err(|source| BundleError::IO {
             action: "stat",
             path: path.clone(),
             source,
@@ -376,7 +376,7 @@ fn collect_macho_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), BundleE
 }
 
 fn is_macho(path: &Path) -> Result<bool, BundleError> {
-    let mut file = std::fs::File::open(path).map_err(|source| BundleError::Io {
+    let mut file = std::fs::File::open(path).map_err(|source| BundleError::IO {
         action: "open",
         path: path.to_path_buf(),
         source,
@@ -386,7 +386,7 @@ fn is_macho(path: &Path) -> Result<bool, BundleError> {
         Ok(()) => Ok(is_macho_magic(magic)),
         // A file shorter than four bytes cannot be a Mach-O image.
         Err(err) if err.kind() == std::io::ErrorKind::UnexpectedEof => Ok(false),
-        Err(source) => Err(BundleError::Io {
+        Err(source) => Err(BundleError::IO {
             action: "read",
             path: path.to_path_buf(),
             source,
@@ -411,7 +411,7 @@ fn is_macho_magic(magic: [u8; 4]) -> bool {
 #[cfg(unix)]
 fn symlink_applications(link: &Path) -> Result<(), BundleError> {
     if link.exists() || link.is_symlink() {
-        std::fs::remove_file(link).map_err(|source| BundleError::Io {
+        std::fs::remove_file(link).map_err(|source| BundleError::IO {
             action: "remove",
             path: link.to_path_buf(),
             source,

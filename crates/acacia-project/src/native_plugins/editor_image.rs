@@ -20,7 +20,7 @@ pub enum EditorImageError {
     #[error("{0}")]
     Workspace(#[from] ProjectWorkspaceError),
     #[error("{0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
     #[error("{0}")]
     Json(#[from] serde_json::Error),
     #[error("{0}")]

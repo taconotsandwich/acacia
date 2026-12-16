@@ -51,7 +51,7 @@ pub enum DylibError {
     LoadFailed { path: PathBuf, source: libloading::Error },
 
     #[error("I/O error for dynamic library at {path}: {source}")]
-    Io { path: PathBuf, source: std::io::Error },
+    IO { path: PathBuf, source: std::io::Error },
 
     #[error("library `{name}` is not loaded")]
     NotLoaded { name: String },

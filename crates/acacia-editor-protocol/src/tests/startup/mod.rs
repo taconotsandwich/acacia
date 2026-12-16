@@ -68,7 +68,7 @@ fn a_missing_snapshot_is_none_and_one_that_is_not_a_snapshot_is_an_error() {
     fs::write(files.current(), "{\"at_ms\":1,\"kind\":\"ready\"}\n").unwrap();
     assert!(matches!(files.read_current(), Err(SnapshotError::Parse(_))));
     fs::create_dir(files.last()).unwrap();
-    assert!(matches!(files.read_last(), Err(SnapshotError::Io(_))));
+    assert!(matches!(files.read_last(), Err(SnapshotError::IO(_))));
 }
 
 #[test]

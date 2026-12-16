@@ -118,7 +118,7 @@ pub fn write_samples(
 
 pub fn wav_error(error: hound::Error) -> AudioError {
     match error {
-        hound::Error::IoError(error) => AudioError::Io(error),
+        hound::Error::IoError(error) => AudioError::IO(error),
         other => AudioError::UnsupportedFormat(other.to_string()),
     }
 }

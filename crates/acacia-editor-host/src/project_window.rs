@@ -95,7 +95,7 @@ impl ProjectWindowCoordinator {
         match result {
             Ok(result) => command.success_response(result),
             Err(ProjectWindowError::Project(error)) => command.service_error_response(*error),
-            Err(ProjectWindowError::Spawn { source, .. }) => command.failure_response(EditorHostErrorKind::Io, source),
+            Err(ProjectWindowError::Spawn { source, .. }) => command.failure_response(EditorHostErrorKind::IO, source),
         }
     }
 

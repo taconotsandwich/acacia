@@ -250,7 +250,7 @@ mod launcher {
                 BundleError::DotnetOutput(ref err)
                     if matches!(
                         err.as_ref(),
-                        acacia_scripting_build::DotnetOutputError::Io { root, .. }
+                        acacia_scripting_build::DotnetOutputError::IO { root, .. }
                             if *root == blocked.path().join("target/dotnet")
                     )
             ),

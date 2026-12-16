@@ -130,7 +130,7 @@ fn a_broken_output_pipe_cancels_work_and_releases_the_active_run() {
         &mut BrokenPipe,
     )
     .unwrap_err();
-    assert!(matches!(error, CliError::Io(error) if error.kind() == std::io::ErrorKind::BrokenPipe));
+    assert!(matches!(error, CliError::IO(error) if error.kind() == std::io::ErrorKind::BrokenPipe));
     assert_eq!(cancellation.interrupt(), None);
 }
 

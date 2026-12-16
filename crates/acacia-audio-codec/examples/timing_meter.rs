@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acacia_audio_codec::stream::io::{IoMeasure, measured};
+use acacia_audio_codec::stream::io::{IOMeasure, measured};
 use acacia_audio_effects::cost::Stopwatch;
 
 fn stopwatch() {
@@ -14,7 +14,7 @@ fn stopwatch() {
 
 fn io_calls() {
     let minimum = Duration::from_millis(2);
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let stopwatch = Stopwatch::start();
     measured(
         || {

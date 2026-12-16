@@ -10,7 +10,7 @@ use std::path::Path;
 #[derive(Debug, thiserror::Error)]
 pub enum TimelineLoadError {
     #[error("failed to read {path}: {source}")]
-    Io { path: String, source: std::io::Error },
+    IO { path: String, source: std::io::Error },
     #[error("failed to parse {path}: {source}")]
     Parse { path: String, source: toml::de::Error },
 }
@@ -79,7 +79,7 @@ fn default_public() -> bool {
 
 /// Load a timeline TOML file from disk.
 pub fn load(path: &Path) -> Result<TimelineApi, TimelineLoadError> {
-    let content = std::fs::read_to_string(path).map_err(|e| TimelineLoadError::Io {
+    let content = std::fs::read_to_string(path).map_err(|e| TimelineLoadError::IO {
         path: path.display().to_string(),
         source: e,
     })?;

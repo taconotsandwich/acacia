@@ -136,7 +136,7 @@ impl NodeInstanceResolver for EditorResolver<'_> {
         let mut node_file = if let Some(existing) = self.cache.get(source_path) {
             existing.clone()
         } else if let Some(source_resolver) = self.source_resolver {
-            let source = source_resolver.resolve(source_path).map_err(NodeError::Io)?;
+            let source = source_resolver.resolve(source_path).map_err(NodeError::IO)?;
             match source {
                 ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
                 ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)
@@ -147,7 +147,7 @@ impl NodeInstanceResolver for EditorResolver<'_> {
                     })?,
             }
         } else {
-            return Err(NodeError::Io(std::io::Error::new(
+            return Err(NodeError::IO(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("no open project to resolve node asset '{source_path}'"),
             )));
@@ -169,7 +169,7 @@ fn open_editor_source_resolver(project_path: &str) -> Result<Option<ProjectNodeI
     }
     ProjectNodeInstanceSourceResolver::open(project_path, ImportTarget::default())
         .map(Some)
-        .map_err(NodeError::Io)
+        .map_err(NodeError::IO)
 }
 
 fn load_editor_field_map(project_path: &str) -> Result<Option<FieldMapResource>, NodeError> {
@@ -180,7 +180,7 @@ fn load_editor_field_map(project_path: &str) -> Result<Option<FieldMapResource>,
     if !scripts_dir.join("field_map.bin").exists() && !scripts_dir.join("behavior_manifest.json").exists() {
         return Ok(None);
     }
-    load_named_field_map(&scripts_dir).map(Some).map_err(NodeError::Io)
+    load_named_field_map(&scripts_dir).map(Some).map_err(NodeError::IO)
 }
 
 pub(super) fn canonicalized_authored_nodes(authored: &[Node], project_path: &str) -> Result<Vec<Node>, String> {

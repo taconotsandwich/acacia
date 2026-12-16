@@ -12,7 +12,7 @@ pub const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 #[derive(Debug, thiserror::Error)]
 pub enum FrameError {
     #[error("import protocol I/O failed: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("import protocol frame is empty")]
     Empty,
     #[error("import protocol frame is {actual} bytes; maximum is {maximum}")]

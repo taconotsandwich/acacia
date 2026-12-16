@@ -5,7 +5,7 @@ use alloc::string::{String, ToString};
 pub enum AssetError {
     #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error("deserialization error: {0}")]
     Deserialize(String),
@@ -37,7 +37,7 @@ impl AssetError {
     #[cfg(feature = "std")]
     pub(crate) fn clone_for_event(&self) -> Self {
         match self {
-            AssetError::Io(err) => AssetError::Io(std::io::Error::new(err.kind(), err.to_string())),
+            AssetError::IO(err) => AssetError::IO(std::io::Error::new(err.kind(), err.to_string())),
             AssetError::Deserialize(msg) => AssetError::Deserialize(msg.clone()),
             AssetError::NotFound(msg) => AssetError::NotFound(msg.clone()),
             AssetError::NoLoader(msg) => AssetError::NoLoader(msg.clone()),

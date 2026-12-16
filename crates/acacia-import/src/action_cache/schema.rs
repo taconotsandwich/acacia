@@ -91,7 +91,7 @@ pub(super) fn local_objects(
         .collect::<BTreeSet<_>>();
     let mut objects: BTreeMap<Sha256Digest, LocalObject> = BTreeMap::new();
     for path in output_paths {
-        let metadata = std::fs::symlink_metadata(path).map_err(|source| ActionCacheError::Io {
+        let metadata = std::fs::symlink_metadata(path).map_err(|source| ActionCacheError::IO {
             operation: "inspect cached output",
             source,
         })?;
@@ -100,7 +100,7 @@ pub(super) fn local_objects(
                 "cached output path is not a regular non-symlink file".to_string(),
             ));
         }
-        let digest = hash_file(path).map_err(|source| ActionCacheError::Io {
+        let digest = hash_file(path).map_err(|source| ActionCacheError::IO {
             operation: "hash cached output",
             source,
         })?;
@@ -171,7 +171,7 @@ fn validate_descriptor_objects(descriptor: &ActionDescriptor) -> Result<(), Acti
 }
 
 pub(super) fn require_output_directory(path: &Path) -> Result<(), ActionCacheError> {
-    let metadata = std::fs::symlink_metadata(path).map_err(|source| ActionCacheError::Io {
+    let metadata = std::fs::symlink_metadata(path).map_err(|source| ActionCacheError::IO {
         operation: "inspect cache output directory",
         source,
     })?;

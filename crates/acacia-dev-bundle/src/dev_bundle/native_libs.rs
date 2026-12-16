@@ -39,7 +39,7 @@ enum Format {
 
 fn format_of(path: &Path) -> Result<Format, NativeLibsError> {
     let mut head = [0u8; 16];
-    let mut file = fs::File::open(path).map_err(|source| NativeLibsError::Io {
+    let mut file = fs::File::open(path).map_err(|source| NativeLibsError::IO {
         action: "open",
         path: path.to_path_buf(),
         source,

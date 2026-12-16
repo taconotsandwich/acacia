@@ -27,7 +27,7 @@ fn load_optional(
             return Ok(DataAssetManifest::default());
         }
         Err(source) => {
-            return Err(DataManifestError::Io {
+            return Err(DataManifestError::IO {
                 path: path.display().to_string(),
                 source,
             });

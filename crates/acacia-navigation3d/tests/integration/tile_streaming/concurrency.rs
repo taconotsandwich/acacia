@@ -154,7 +154,7 @@ impl TileSource for FlakySource {
         };
         if count <= self.fail_first_n {
             Box::pin(async move {
-                Err(TileSourceError::Io(std::io::Error::other(format!(
+                Err(TileSourceError::IO(std::io::Error::other(format!(
                     "synthetic flaky failure #{count}"
                 ))))
             })

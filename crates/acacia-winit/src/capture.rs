@@ -34,7 +34,7 @@ enum CaptureError {
     #[error("unsupported swapchain format for capture: {0:?}")]
     UnsupportedFormat(TextureFormat),
     #[error("io error writing capture: {0}")]
-    Io(#[source] std::io::Error),
+    IO(#[source] std::io::Error),
     #[error("png encode error: {0}")]
     Png(#[source] png::EncodingError),
 }
@@ -191,9 +191,9 @@ fn write_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<(), Ca
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
-        std::fs::create_dir_all(parent).map_err(CaptureError::Io)?;
+        std::fs::create_dir_all(parent).map_err(CaptureError::IO)?;
     }
-    let file = std::fs::File::create(path).map_err(CaptureError::Io)?;
+    let file = std::fs::File::create(path).map_err(CaptureError::IO)?;
     let writer = std::io::BufWriter::new(file);
     let mut encoder = png::Encoder::new(writer, width, height);
     encoder.set_color(png::ColorType::Rgba);

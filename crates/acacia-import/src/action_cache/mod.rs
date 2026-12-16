@@ -108,7 +108,7 @@ pub(crate) enum ActionCacheError {
     #[error("action cache immutable {resource} already exists with different content")]
     ImmutableContentMismatch { resource: &'static str },
     #[error("action cache {operation} I/O failed: {source}")]
-    Io {
+    IO {
         operation: &'static str,
         #[source]
         source: std::io::Error,

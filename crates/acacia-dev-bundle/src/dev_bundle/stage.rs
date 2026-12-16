@@ -27,7 +27,7 @@ pub fn macos_editor_helper_executable_path(app_dir: &Path) -> PathBuf {
 fn stage_tool_copy(bundle: &Bundle, tool: Tool, source: &Path) -> Result<PathBuf, BundleError> {
     let dest = bundle.tool(tool);
     ensure_parent(&dest)?;
-    std::fs::copy(source, &dest).map_err(|err| BundleError::Io {
+    std::fs::copy(source, &dest).map_err(|err| BundleError::IO {
         action: "stage",
         path: dest.clone(),
         source: err,
@@ -43,13 +43,13 @@ fn stage_tool_link(bundle: &Bundle, tool: Tool, source: &Path) -> Result<(), Bun
 }
 
 fn stage_editor_package_manifest(resources_dir: &Path, manifest_path: &Path) -> Result<(), BundleError> {
-    std::fs::create_dir_all(resources_dir).map_err(|source| BundleError::Io {
+    std::fs::create_dir_all(resources_dir).map_err(|source| BundleError::IO {
         action: "create",
         path: resources_dir.to_path_buf(),
         source,
     })?;
     std::fs::copy(manifest_path, resources_dir.join("editor-package-build.json")).map_err(|source| {
-        BundleError::Io {
+        BundleError::IO {
             action: "copy",
             path: manifest_path.to_path_buf(),
             source,
@@ -110,7 +110,7 @@ pub(super) fn stage_macos_acacia_bundle(app_dir: &Path, stage: AcaciaBundleStage
     let bundle = macos_app_bundle(app_dir);
     let resources_dir = bundle.resources_dir();
     let editor_helper_app = macos_editor_helper_app_path(app_dir);
-    std::fs::create_dir_all(&resources_dir).map_err(|source| BundleError::Io {
+    std::fs::create_dir_all(&resources_dir).map_err(|source| BundleError::IO {
         action: "create",
         path: resources_dir.clone(),
         source,
@@ -175,7 +175,7 @@ pub(super) fn stage_linux_acacia_bundle(bundle_dir: &Path, stage: AcaciaBundleSt
     remove_dir_if_exists(bundle_dir)?;
     let bundle = Bundle::prefix(bundle_dir.to_path_buf());
     let resources_dir = bundle.resources_dir();
-    std::fs::create_dir_all(&resources_dir).map_err(|source| BundleError::Io {
+    std::fs::create_dir_all(&resources_dir).map_err(|source| BundleError::IO {
         action: "create",
         path: resources_dir.clone(),
         source,
@@ -210,7 +210,7 @@ pub(super) fn stage_cli_bundle(
     remove_dir_if_exists(bundle_dir)?;
     let bundle = Bundle::prefix(bundle_dir.to_path_buf());
     let resources_dir = bundle.resources_dir();
-    std::fs::create_dir_all(&resources_dir).map_err(|source| BundleError::Io {
+    std::fs::create_dir_all(&resources_dir).map_err(|source| BundleError::IO {
         action: "create",
         path: resources_dir.clone(),
         source,

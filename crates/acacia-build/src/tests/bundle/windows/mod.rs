@@ -86,7 +86,7 @@ fn windows_bundle_failure_preserves_previous_bundle() {
     let binary = temp.path().join("game.exe");
     std::fs::write(&binary, b"MZmalformed").unwrap();
     let error = super::super::bundle_windows(&output, "game", &binary, None, &|| false).unwrap_err();
-    assert!(matches!(error, BuildError::Io(_)));
+    assert!(matches!(error, BuildError::IO(_)));
 
     std::fs::write(&binary, pe_fixture(true, "KERNEL32.dll", "USER32.dll")).unwrap();
     let error = super::super::bundle_windows(&output, "game", &binary, None, &|| {

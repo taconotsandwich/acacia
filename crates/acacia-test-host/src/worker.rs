@@ -9,13 +9,13 @@ const MAX_REQUEST_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Debug)]
 pub enum WorkerServeError {
-    Io(io::Error),
+    IO(io::Error),
 }
 
 impl fmt::Display for WorkerServeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io(source) => write!(f, "serve project tests: {source}"),
+            Self::IO(source) => write!(f, "serve project tests: {source}"),
         }
     }
 }
@@ -23,13 +23,13 @@ impl fmt::Display for WorkerServeError {
 impl std::error::Error for WorkerServeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io(source) => Some(source),
+            Self::IO(source) => Some(source),
         }
     }
 }
 
 pub fn serve_stdio(worker: &mut dyn ProjectTestWorker) -> Result<(), WorkerServeError> {
-    serve(std::io::stdin().lock(), std::io::stdout().lock(), worker).map_err(WorkerServeError::Io)
+    serve(std::io::stdin().lock(), std::io::stdout().lock(), worker).map_err(WorkerServeError::IO)
 }
 
 pub fn serve(mut reader: impl BufRead, mut writer: impl Write, worker: &mut dyn ProjectTestWorker) -> io::Result<()> {

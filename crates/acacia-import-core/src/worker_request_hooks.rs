@@ -6,7 +6,7 @@ use acacia_asset::{ImportExecuteRequest, ImporterRequest};
 /// Why a worker request hook failed to clean up partial import outputs.
 #[derive(Debug)]
 pub enum WorkerRequestCleanupError {
-    Io {
+    IO {
         action: &'static str,
         source: std::io::Error,
     },
@@ -22,7 +22,7 @@ impl WorkerRequestCleanupError {
 impl fmt::Display for WorkerRequestCleanupError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io { action, source } => write!(formatter, "{action}: {source}"),
+            Self::IO { action, source } => write!(formatter, "{action}: {source}"),
             Self::Hook(source) => fmt::Display::fmt(source, formatter),
         }
     }
@@ -31,7 +31,7 @@ impl fmt::Display for WorkerRequestCleanupError {
 impl std::error::Error for WorkerRequestCleanupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io { source, .. } => Some(source),
+            Self::IO { source, .. } => Some(source),
             Self::Hook(source) => Some(source.as_ref()),
         }
     }

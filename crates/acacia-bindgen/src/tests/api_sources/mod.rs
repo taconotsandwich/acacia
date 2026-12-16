@@ -281,7 +281,7 @@ fn missing_source_dir_names_the_path() {
     assert!(
         matches!(
             &error,
-            LoadError::Io { path, source }
+            LoadError::IO { path, source }
                 if path == &expected && source.kind() == std::io::ErrorKind::NotFound
         ),
         "unreadable source must name its directory: {error}"

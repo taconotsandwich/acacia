@@ -94,7 +94,7 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
         | PersistenceError::Serialization { .. }
         | PersistenceError::NotRegistered(_)
         | PersistenceError::ProtectionUnsupported => StatusCode::InvalidArgument,
-        PersistenceError::Io(_) => StatusCode::InternalError,
+        PersistenceError::IO(_) => StatusCode::InternalError,
     };
     set_last_error(&error.to_string());
     status

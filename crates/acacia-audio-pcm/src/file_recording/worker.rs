@@ -65,7 +65,7 @@ impl Prepared {
             format,
             max_frames: options.max_frames,
         })?;
-        prepared.checkpoint().map_err(AudioError::Io)?;
+        prepared.checkpoint().map_err(AudioError::IO)?;
         Ok(prepared)
     }
 

@@ -10,7 +10,7 @@ use crate::vulkan::live_device::live_adapter;
 
 use super::super::render_pipeline_validation::validate_render_shader_interfaces_for_test;
 use super::super::{
-    shader_interfaces::{ShaderEntryInterface, ShaderLocationIo, ShaderNumericType},
+    shader_interfaces::{ShaderEntryInterface, ShaderLocationIO, ShaderNumericType},
     shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingKey},
     shaders::test_render_shader_descriptor,
 };
@@ -65,8 +65,8 @@ fn render_descriptor() -> RenderPipelineDescriptor {
     }
 }
 
-fn location(location: u32, scalar: crate::vulkan::shader_interfaces::ShaderScalar, components: u8) -> ShaderLocationIo {
-    ShaderLocationIo {
+fn location(location: u32, scalar: crate::vulkan::shader_interfaces::ShaderScalar, components: u8) -> ShaderLocationIO {
+    ShaderLocationIO {
         location,
         blend_src: None,
         ty: ShaderNumericType { scalar, components },
@@ -101,7 +101,7 @@ fn render_interfaces_link_locations_and_color_outputs() {
         .interface
         .inputs
         .push(location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4));
-    fragment.interface.outputs.push(ShaderLocationIo {
+    fragment.interface.outputs.push(ShaderLocationIO {
         interpolation: None,
         sampling: None,
         ..location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)
@@ -134,7 +134,7 @@ fn fragment_color_format_must_match_the_output_class() {
         .format = TextureFormat::Rgba8Uint;
     let vertex = render_entry(ShaderStage::Vertex, 1, "vs");
     let mut fragment = render_entry(ShaderStage::Fragment, 2, "fs");
-    fragment.interface.outputs.push(ShaderLocationIo {
+    fragment.interface.outputs.push(ShaderLocationIO {
         interpolation: None,
         sampling: None,
         ..location(0, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)
@@ -220,7 +220,7 @@ fn native_fragment_output_limits_include_storage_and_vendor_workarounds() {
     let descriptor = render_descriptor();
     let vertex = render_entry(ShaderStage::Vertex, 1, "vs");
     let mut fragment = render_entry(ShaderStage::Fragment, 2, "fs");
-    fragment.interface.outputs.push(ShaderLocationIo {
+    fragment.interface.outputs.push(ShaderLocationIO {
         interpolation: None,
         sampling: None,
         ..location(2, crate::vulkan::shader_interfaces::ShaderScalar::F32, 4)

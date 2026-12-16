@@ -287,7 +287,7 @@ fn activate_staged_rolls_back_command_links_when_receipt_write_fails() {
     assert!(
         matches!(
             error,
-            InstallError::Io {
+            InstallError::IO {
                 action: "activate metadata",
                 ref path,
                 ..

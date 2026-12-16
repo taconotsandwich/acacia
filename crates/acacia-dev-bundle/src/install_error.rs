@@ -4,22 +4,22 @@ use std::{fmt, io, path::PathBuf};
 /// application installation or a named development slot.
 #[derive(Debug)]
 pub enum InstallError {
-    Io {
+    IO {
         action: &'static str,
         path: PathBuf,
         source: io::Error,
     },
-    IoAction {
+    IOAction {
         action: &'static str,
         source: io::Error,
     },
-    IoLabeled {
+    IOLabeled {
         action: &'static str,
         label: &'static str,
         path: PathBuf,
         source: io::Error,
     },
-    IoTransfer {
+    IOTransfer {
         action: &'static str,
         prep: &'static str,
         first: PathBuf,
@@ -210,15 +210,15 @@ pub enum InstallError {
 impl fmt::Display for InstallError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io { action, path, source } => write!(f, "{action} {}: {source}", path.display()),
-            Self::IoAction { action, source } => write!(f, "{action}: {source}"),
-            Self::IoLabeled {
+            Self::IO { action, path, source } => write!(f, "{action} {}: {source}", path.display()),
+            Self::IOAction { action, source } => write!(f, "{action}: {source}"),
+            Self::IOLabeled {
                 action,
                 label,
                 path,
                 source,
             } => write!(f, "{action} {label} {}: {source}", path.display()),
-            Self::IoTransfer {
+            Self::IOTransfer {
                 action,
                 prep,
                 first,
@@ -471,10 +471,10 @@ impl fmt::Display for InstallError {
 impl std::error::Error for InstallError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io { source, .. }
-            | Self::IoAction { source, .. }
-            | Self::IoLabeled { source, .. }
-            | Self::IoTransfer { source, .. } => Some(source),
+            Self::IO { source, .. }
+            | Self::IOAction { source, .. }
+            | Self::IOLabeled { source, .. }
+            | Self::IOTransfer { source, .. } => Some(source),
             Self::AcquireLock { source, .. } => Some(source),
             Self::ParseJson { source, .. } | Self::SerializeJson { source, .. } => Some(source),
             Self::QuarantineRestoreFailed { source, .. }

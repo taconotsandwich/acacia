@@ -62,14 +62,14 @@ pub(super) fn install_bundle_slot(
         .as_ref()
         .map(|old| sibling_transaction_path(&slot.payload_dir, "backup", &old.token))
         .transpose()?;
-    fs::create_dir_all(&layout.bundles_root).map_err(|source| InstallError::Io {
+    fs::create_dir_all(&layout.bundles_root).map_err(|source| InstallError::IO {
         action: "create",
         path: layout.bundles_root.clone(),
         source,
     })?;
     layout.validate_paths()?;
     if old.is_none() {
-        fs::create_dir(&slot.slot_dir).map_err(|source| InstallError::Io {
+        fs::create_dir(&slot.slot_dir).map_err(|source| InstallError::IO {
             action: "create bundle slot",
             path: slot.slot_dir.clone(),
             source,
@@ -94,7 +94,7 @@ pub(super) fn install_bundle_slot(
         && let Err(source) = fs::rename(&slot.payload_dir, backup)
     {
         let _ = remove_owned_directory(&staged, &receipt);
-        return Err(InstallError::IoTransfer {
+        return Err(InstallError::IOTransfer {
             action: "move previous bundle",
             prep: "to",
             first: slot.payload_dir.clone(),
@@ -165,7 +165,7 @@ fn activate_staged(
     transition: Option<&CommandTransition>,
 ) -> Result<(), InstallError> {
     if let Err(source) = fs::rename(staged, &slot.payload_dir) {
-        let error = InstallError::IoTransfer {
+        let error = InstallError::IOTransfer {
             action: "activate staged bundle",
             prep: "at",
             first: staged.to_path_buf(),
@@ -224,7 +224,7 @@ fn rollback_install(
     }
     if let (Some(old), Some(backup)) = (old, backup) {
         if let Err(source) = fs::rename(backup, &slot.payload_dir) {
-            rollback_errors.push(InstallError::IoTransfer {
+            rollback_errors.push(InstallError::IOTransfer {
                 action: "restore previous bundle",
                 prep: "from",
                 first: slot.payload_dir.clone(),

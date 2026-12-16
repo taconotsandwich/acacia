@@ -58,7 +58,7 @@ pub enum LauncherError {
     UnsupportedEditorPackages { mode: String, missing: String },
 
     #[error("failed to read/write launcher config: {0}")]
-    ConfigIo(#[from] std::io::Error),
+    ConfigIO(#[from] std::io::Error),
 
     #[error("failed to parse launcher config: {0}")]
     ConfigDeserialize(#[from] toml::de::Error),

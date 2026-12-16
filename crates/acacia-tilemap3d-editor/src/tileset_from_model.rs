@@ -56,7 +56,7 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             .map_err(|error| format!("project import store load failed: {error}"))?;
         let source = match resolver
             .resolve(&instance_path)
-            .map_err(|error| NodeError::Io(error).to_string())?
+            .map_err(|error| NodeError::IO(error).to_string())?
         {
             ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source),
             ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)

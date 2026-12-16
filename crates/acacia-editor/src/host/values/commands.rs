@@ -41,7 +41,7 @@ fn command_error_kind(kind: &EditorCommandErrorKind) -> EditorHostErrorKind {
         EditorCommandErrorKind::Asset => EditorHostErrorKind::Asset,
         EditorCommandErrorKind::Validation => EditorHostErrorKind::Validation,
         EditorCommandErrorKind::ExternalTool => EditorHostErrorKind::ExternalTool,
-        EditorCommandErrorKind::Io => EditorHostErrorKind::Io,
+        EditorCommandErrorKind::IO => EditorHostErrorKind::IO,
         EditorCommandErrorKind::Unknown => EditorHostErrorKind::HostFailure,
     }
 }

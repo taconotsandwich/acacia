@@ -62,7 +62,7 @@ pub enum BundleError {
     SerializeManifest {
         source: serde_json::Error,
     },
-    Io {
+    IO {
         action: &'static str,
         path: PathBuf,
         source: io::Error,
@@ -167,7 +167,7 @@ impl fmt::Display for BundleError {
                 write!(f, "another Acacia bundle build owns {}: {source}", path.display())
             }
             Self::SerializeManifest { source } => write!(f, "serialize editor package build manifest: {source}"),
-            Self::Io { action, path, source } => write!(f, "{action} {}: {source}", path.display()),
+            Self::IO { action, path, source } => write!(f, "{action} {}: {source}", path.display()),
             Self::CopyPath {
                 source_path,
                 destination,
@@ -237,7 +237,7 @@ impl std::error::Error for BundleError {
             Self::CreateStageLockDir { source, .. }
             | Self::InspectStageLock { source, .. }
             | Self::OpenStageLock { source, .. }
-            | Self::Io { source, .. }
+            | Self::IO { source, .. }
             | Self::CopyPath { source, .. }
             | Self::SymlinkPath { source, .. }
             | Self::Spawn { source, .. } => Some(source),

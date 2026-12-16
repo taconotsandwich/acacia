@@ -689,7 +689,7 @@ pub enum DescriptorValidationError {
         required_size: u64,
         exported_size: u64,
     },
-    SharedMemoryMachPortMissingIoSurface,
+    SharedMemoryMachPortMissingIOSurface,
     SharedTextureExtentMismatch {
         expected: [u32; 2],
         actual: [usize; 2],

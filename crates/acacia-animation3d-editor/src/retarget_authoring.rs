@@ -53,7 +53,7 @@ pub enum RetargetAuthoringError {
     #[error(transparent)]
     Project(#[from] acacia_editor::project::EditorProjectError),
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("invalid retarget source: {0}")]
     RetargetSource(String),
     #[error("retarget row index {0} is out of range")]

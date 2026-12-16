@@ -220,7 +220,7 @@ mod unix {
         let binary = host.binary_path(&paths, pinned_version());
         let error = resolve_fixture(&paths, host, false).unwrap_err();
         assert!(
-            matches!(&error, NextestToolError::InstallIo { binary: path, .. } if path == &binary),
+            matches!(&error, NextestToolError::InstallIO { binary: path, .. } if path == &binary),
             "{error:?}"
         );
         assert!(std::error::Error::source(&error).is_some());

@@ -98,7 +98,7 @@ impl NamedBundleLock {
     pub(super) fn acquire(layout: &BundleLayout) -> Result<Self, InstallError> {
         validate_stable_prefix(&layout.prefix)?;
         layout.validate_paths()?;
-        fs::create_dir_all(&layout.tree_root).map_err(|source| InstallError::Io {
+        fs::create_dir_all(&layout.tree_root).map_err(|source| InstallError::IO {
             action: "create",
             path: layout.tree_root.clone(),
             source,
@@ -115,7 +115,7 @@ impl NamedBundleLock {
             }
             Err(err) if err.kind() == ErrorKind::NotFound => true,
             Err(source) => {
-                return Err(InstallError::Io {
+                return Err(InstallError::IO {
                     action: "inspect lock",
                     path: layout.lock_path.clone(),
                     source,
@@ -127,12 +127,12 @@ impl NamedBundleLock {
         if create_lock {
             options.create_new(true);
         }
-        let file = options.open(&layout.lock_path).map_err(|source| InstallError::Io {
+        let file = options.open(&layout.lock_path).map_err(|source| InstallError::IO {
             action: "open development bundle lock",
             path: layout.lock_path.clone(),
             source,
         })?;
-        let metadata = fs::symlink_metadata(&layout.lock_path).map_err(|source| InstallError::Io {
+        let metadata = fs::symlink_metadata(&layout.lock_path).map_err(|source| InstallError::IO {
             action: "inspect lock",
             path: layout.lock_path.clone(),
             source,

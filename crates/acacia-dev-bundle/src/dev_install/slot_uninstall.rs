@@ -25,7 +25,7 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
         .transpose()?;
     let token = transaction_token();
     let trash = sibling_transaction_path(&slot.payload_dir, "remove", &token)?;
-    fs::rename(&slot.payload_dir, &trash).map_err(|source| InstallError::IoTransfer {
+    fs::rename(&slot.payload_dir, &trash).map_err(|source| InstallError::IOTransfer {
         action: "prepare bundle removal",
         prep: "at",
         first: slot.payload_dir.clone(),
@@ -58,7 +58,7 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
         None
     };
     if was_active
-        && let Err(error) = fs::remove_file(&layout.active_path).map_err(|source| InstallError::Io {
+        && let Err(error) = fs::remove_file(&layout.active_path).map_err(|source| InstallError::IO {
             action: "remove active bundle state",
             path: layout.active_path.clone(),
             source,
@@ -78,7 +78,7 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
             },
         );
     }
-    if let Err(error) = fs::remove_file(&slot.receipt_path).map_err(|source| InstallError::Io {
+    if let Err(error) = fs::remove_file(&slot.receipt_path).map_err(|source| InstallError::IO {
         action: "remove bundle receipt",
         path: slot.receipt_path.clone(),
         source,
@@ -149,7 +149,7 @@ fn rollback(error: InstallError, rollback: UninstallRollback<'_>) -> Result<bool
             }
         },
         Err(source) => {
-            errors.push(InstallError::IoTransfer {
+            errors.push(InstallError::IOTransfer {
                 action: "restore bundle payload",
                 prep: "from",
                 first: slot.payload_dir.clone(),

@@ -34,7 +34,7 @@ pub(crate) fn register_nuget_source(
         Ok(text) => Some(text),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
         Err(source) => {
-            return Err(InstallError::Io {
+            return Err(InstallError::IO {
                 action: "read",
                 path: config_path.to_path_buf(),
                 source,
@@ -46,13 +46,13 @@ pub(crate) fn register_nuget_source(
         None => default_nuget_config(source_dir),
     };
     if let Some(parent) = config_path.parent() {
-        fs::create_dir_all(parent).map_err(|source| InstallError::Io {
+        fs::create_dir_all(parent).map_err(|source| InstallError::IO {
             action: "create",
             path: parent.to_path_buf(),
             source,
         })?;
     }
-    atomic_write(config_path, updated.as_bytes()).map_err(|source| InstallError::Io {
+    atomic_write(config_path, updated.as_bytes()).map_err(|source| InstallError::IO {
         action: "write",
         path: config_path.to_path_buf(),
         source,
@@ -73,7 +73,7 @@ pub(crate) fn unregister_nuget_source_if_matching(
         Ok(text) => text,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(source) => {
-            return Err(InstallError::Io {
+            return Err(InstallError::IO {
                 action: "read",
                 path: config_path.to_path_buf(),
                 source,
@@ -83,7 +83,7 @@ pub(crate) fn unregister_nuget_source_if_matching(
     let Some(updated) = remove_matching_source_from_config(&existing, expected_source_dir)? else {
         return Ok(false);
     };
-    atomic_write(config_path, updated.as_bytes()).map_err(|source| InstallError::Io {
+    atomic_write(config_path, updated.as_bytes()).map_err(|source| InstallError::IO {
         action: "write",
         path: config_path.to_path_buf(),
         source,
@@ -98,7 +98,7 @@ fn evict_cached_sdk_package(packages_dir: &Path, sdk_version: &str) -> Result<()
     if !version_dir.exists() {
         return Ok(());
     }
-    fs::remove_dir_all(&version_dir).map_err(|source| InstallError::Io {
+    fs::remove_dir_all(&version_dir).map_err(|source| InstallError::IO {
         action: "remove cached SDK",
         path: version_dir,
         source,

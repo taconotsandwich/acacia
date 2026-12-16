@@ -226,5 +226,5 @@ pub enum EditorProjectError {
     PlayerBuildUnavailable(String),
 
     #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 }

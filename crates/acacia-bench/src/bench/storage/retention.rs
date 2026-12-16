@@ -343,7 +343,7 @@ fn missing_worktree(directory: &Path) -> Result<bool, String> {
         return match FileLock::try_lock(file) {
             Ok(_) => Ok(true),
             Err(TryLockError::WouldBlock(_)) => Ok(false),
-            Err(TryLockError::Io(error)) => Err(format!(
+            Err(TryLockError::IO(error)) => Err(format!(
                 "probe CI job lease {} for namespace {}: {error}",
                 lease.display(),
                 directory.display()

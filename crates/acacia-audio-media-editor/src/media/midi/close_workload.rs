@@ -29,13 +29,13 @@ fn manifest() -> serde_json::Value {
 /// Failure while preparing the MIDI close benchmark workload files.
 #[derive(Debug)]
 pub enum MidiWorkloadError {
-    Io(io::Error),
+    IO(io::Error),
     Json(serde_json::Error),
 }
 
 impl From<io::Error> for MidiWorkloadError {
     fn from(error: io::Error) -> Self {
-        Self::Io(error)
+        Self::IO(error)
     }
 }
 
@@ -48,7 +48,7 @@ impl From<serde_json::Error> for MidiWorkloadError {
 impl fmt::Display for MidiWorkloadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io(error) => write!(f, "{error}"),
+            Self::IO(error) => write!(f, "{error}"),
             Self::Json(error) => write!(f, "{error}"),
         }
     }
@@ -57,7 +57,7 @@ impl fmt::Display for MidiWorkloadError {
 impl std::error::Error for MidiWorkloadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io(error) => Some(error),
+            Self::IO(error) => Some(error),
             Self::Json(error) => Some(error),
         }
     }

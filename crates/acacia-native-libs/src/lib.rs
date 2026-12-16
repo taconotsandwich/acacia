@@ -24,7 +24,7 @@ pub struct NativeLibrary {
 /// Failure from discovering, reading, or staging pinned native libraries.
 #[derive(Debug)]
 pub enum NativeLibraryError {
-    Io {
+    IO {
         path: PathBuf,
         source: io::Error,
     },
@@ -64,7 +64,7 @@ pub enum NativeLibraryError {
 impl fmt::Display for NativeLibraryError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io { path, source } => write!(formatter, "{}: {source}", path.display()),
+            Self::IO { path, source } => write!(formatter, "{}: {source}", path.display()),
             Self::TooLarge {
                 path,
                 byte_length,
@@ -118,7 +118,7 @@ impl fmt::Display for NativeLibraryError {
 impl std::error::Error for NativeLibraryError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io { source, .. } => Some(source),
+            Self::IO { source, .. } => Some(source),
             Self::Parse { source, .. } => Some(source),
             _ => None,
         }
@@ -168,7 +168,7 @@ pub fn needed_libraries(tools: &[PathBuf], search_dirs: &[PathBuf]) -> Result<Ve
                 continue;
             };
             if let Entry::Vacant(entry) = resolved.entry(name) {
-                let canonical = fs::canonicalize(&candidate).map_err(|source| NativeLibraryError::Io {
+                let canonical = fs::canonicalize(&candidate).map_err(|source| NativeLibraryError::IO {
                     path: candidate,
                     source,
                 })?;
@@ -215,7 +215,7 @@ pub fn stage_libraries(libs: &[NativeLibrary], lib_dir: &Path) -> Result<(), Nat
 }
 
 fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryError> {
-    let mut file = File::open(path).map_err(|source| NativeLibraryError::Io {
+    let mut file = File::open(path).map_err(|source| NativeLibraryError::IO {
         path: path.to_path_buf(),
         source,
     })?;
@@ -224,7 +224,7 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
         Ok(()) => {}
         Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(Vec::new()),
         Err(source) => {
-            return Err(NativeLibraryError::Io {
+            return Err(NativeLibraryError::IO {
                 path: path.to_path_buf(),
                 source,
             });
@@ -242,7 +242,7 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
     };
     let byte_length = file
         .metadata()
-        .map_err(|source| NativeLibraryError::Io {
+        .map_err(|source| NativeLibraryError::IO {
             path: path.to_path_buf(),
             source,
         })?
@@ -254,12 +254,12 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
             max_byte_length: MAX_BINARY_BYTES,
         });
     }
-    file.seek(SeekFrom::Start(0)).map_err(|source| NativeLibraryError::Io {
+    file.seek(SeekFrom::Start(0)).map_err(|source| NativeLibraryError::IO {
         path: path.to_path_buf(),
         source,
     })?;
     let capacity = usize::try_from(byte_length).unwrap_or(0);
-    let bytes = read_past_limit(file, MAX_BINARY_BYTES, capacity).map_err(|source| NativeLibraryError::Io {
+    let bytes = read_past_limit(file, MAX_BINARY_BYTES, capacity).map_err(|source| NativeLibraryError::IO {
         path: path.to_path_buf(),
         source,
     })?;
@@ -342,11 +342,11 @@ fn ensure_destination_dir(lib_dir: &Path) -> Result<(), NativeLibraryError> {
             destination: lib_dir.to_path_buf(),
         }),
         Ok(meta) if meta.is_dir() => Ok(()),
-        Ok(_) => Err(NativeLibraryError::Io {
+        Ok(_) => Err(NativeLibraryError::IO {
             path: lib_dir.to_path_buf(),
             source: io::Error::new(io::ErrorKind::AlreadyExists, "destination path is not a directory"),
         }),
-        Err(_) => fs::create_dir_all(lib_dir).map_err(|source| NativeLibraryError::Io {
+        Err(_) => fs::create_dir_all(lib_dir).map_err(|source| NativeLibraryError::IO {
             path: lib_dir.to_path_buf(),
             source,
         }),
@@ -376,20 +376,20 @@ fn stage_one_library(source_path: &Path, destination: &Path) -> Result<(), Nativ
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(source) => {
-            return Err(NativeLibraryError::Io {
+            return Err(NativeLibraryError::IO {
                 path: destination.to_path_buf(),
                 source,
             });
         }
     }
 
-    let mut source_file = File::open(source_path).map_err(|source| NativeLibraryError::Io {
+    let mut source_file = File::open(source_path).map_err(|source| NativeLibraryError::IO {
         path: source_path.to_path_buf(),
         source,
     })?;
     let permissions = source_file
         .metadata()
-        .map_err(|source| NativeLibraryError::Io {
+        .map_err(|source| NativeLibraryError::IO {
             path: source_path.to_path_buf(),
             source,
         })?
@@ -398,13 +398,13 @@ fn stage_one_library(source_path: &Path, destination: &Path) -> Result<(), Nativ
         .write(true)
         .create_new(true)
         .open(destination)
-        .map_err(|source| NativeLibraryError::Io {
+        .map_err(|source| NativeLibraryError::IO {
             path: destination.to_path_buf(),
             source,
         })?;
     let mut buffer = [0_u8; COPY_BUFFER_BYTES];
     loop {
-        let read = source_file.read(&mut buffer).map_err(|source| NativeLibraryError::Io {
+        let read = source_file.read(&mut buffer).map_err(|source| NativeLibraryError::IO {
             path: source_path.to_path_buf(),
             source,
         })?;
@@ -413,18 +413,18 @@ fn stage_one_library(source_path: &Path, destination: &Path) -> Result<(), Nativ
         }
         dest_file
             .write_all(&buffer[..read])
-            .map_err(|source| NativeLibraryError::Io {
+            .map_err(|source| NativeLibraryError::IO {
                 path: destination.to_path_buf(),
                 source,
             })?;
     }
     dest_file
         .set_permissions(permissions)
-        .map_err(|source| NativeLibraryError::Io {
+        .map_err(|source| NativeLibraryError::IO {
             path: destination.to_path_buf(),
             source,
         })?;
-    dest_file.sync_all().map_err(|source| NativeLibraryError::Io {
+    dest_file.sync_all().map_err(|source| NativeLibraryError::IO {
         path: destination.to_path_buf(),
         source,
     })?;
@@ -432,24 +432,24 @@ fn stage_one_library(source_path: &Path, destination: &Path) -> Result<(), Nativ
 }
 
 fn files_match(source_path: &Path, destination: &Path) -> Result<bool, NativeLibraryError> {
-    let mut left = File::open(source_path).map_err(|source| NativeLibraryError::Io {
+    let mut left = File::open(source_path).map_err(|source| NativeLibraryError::IO {
         path: source_path.to_path_buf(),
         source,
     })?;
-    let mut right = File::open(destination).map_err(|source| NativeLibraryError::Io {
+    let mut right = File::open(destination).map_err(|source| NativeLibraryError::IO {
         path: destination.to_path_buf(),
         source,
     })?;
     let left_len = left
         .metadata()
-        .map_err(|source| NativeLibraryError::Io {
+        .map_err(|source| NativeLibraryError::IO {
             path: source_path.to_path_buf(),
             source,
         })?
         .len();
     let right_len = right
         .metadata()
-        .map_err(|source| NativeLibraryError::Io {
+        .map_err(|source| NativeLibraryError::IO {
             path: destination.to_path_buf(),
             source,
         })?
@@ -460,13 +460,13 @@ fn files_match(source_path: &Path, destination: &Path) -> Result<bool, NativeLib
     let mut left_buf = [0_u8; COPY_BUFFER_BYTES];
     let mut right_buf = [0_u8; COPY_BUFFER_BYTES];
     loop {
-        let left_read = left.read(&mut left_buf).map_err(|source| NativeLibraryError::Io {
+        let left_read = left.read(&mut left_buf).map_err(|source| NativeLibraryError::IO {
             path: source_path.to_path_buf(),
             source,
         })?;
         if left_read == 0 {
             let mut extra = [0_u8; 1];
-            let right_read = right.read(&mut extra).map_err(|source| NativeLibraryError::Io {
+            let right_read = right.read(&mut extra).map_err(|source| NativeLibraryError::IO {
                 path: destination.to_path_buf(),
                 source,
             })?;
@@ -475,7 +475,7 @@ fn files_match(source_path: &Path, destination: &Path) -> Result<bool, NativeLib
         // Equal lengths were checked above, so a short read is an I/O error.
         right
             .read_exact(&mut right_buf[..left_read])
-            .map_err(|source| NativeLibraryError::Io {
+            .map_err(|source| NativeLibraryError::IO {
                 path: destination.to_path_buf(),
                 source,
             })?;

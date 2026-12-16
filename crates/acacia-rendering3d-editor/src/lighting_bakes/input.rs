@@ -15,7 +15,7 @@ pub enum LightingBakeInputError {
     WorldOutsideAssets,
     WorldIdMismatch,
     InvalidProfilePath,
-    Io(std::io::Error),
+    IO(std::io::Error),
     InvalidUtf8(std::str::Utf8Error),
     NodeFile(Box<acacia_node::NodeError>),
     ImportStore(Box<acacia_asset::AssetRegistryError>),
@@ -34,7 +34,7 @@ impl fmt::Display for LightingBakeInputError {
             Self::WorldOutsideAssets => write!(f, "The saved world must be inside the project's assets folder."),
             Self::WorldIdMismatch => write!(f, "Save the current world before baking lighting."),
             Self::InvalidProfilePath => write!(f, "Choose a LightingBakeProfileAsset data asset inside assets."),
-            Self::Io(source) => write!(f, "{source}"),
+            Self::IO(source) => write!(f, "{source}"),
             Self::InvalidUtf8(source) => write!(f, "{source}"),
             Self::NodeFile(source) => write!(f, "{source}"),
             Self::ImportStore(source) => write!(f, "{source}"),
@@ -47,7 +47,7 @@ impl fmt::Display for LightingBakeInputError {
 impl std::error::Error for LightingBakeInputError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io(source) => Some(source),
+            Self::IO(source) => Some(source),
             Self::InvalidUtf8(source) => Some(source),
             Self::NodeFile(source) => Some(source.as_ref()),
             Self::ImportStore(source) => Some(source.as_ref()),
@@ -89,7 +89,7 @@ impl Input {
             .ok_or(LightingBakeInputError::NoOpenWorld)?;
         let project = Path::new(session.project_path())
             .canonicalize()
-            .map_err(LightingBakeInputError::Io)?;
+            .map_err(LightingBakeInputError::IO)?;
         let scene = project
             .join(relative)
             .canonicalize()
@@ -97,11 +97,11 @@ impl Input {
         let assets = project
             .join("assets")
             .canonicalize()
-            .map_err(LightingBakeInputError::Io)?;
+            .map_err(LightingBakeInputError::IO)?;
         if !scene.starts_with(assets) {
             return Err(LightingBakeInputError::WorldOutsideAssets);
         }
-        let source = std::fs::read(&scene).map_err(LightingBakeInputError::Io)?;
+        let source = std::fs::read(&scene).map_err(LightingBakeInputError::IO)?;
         let text = std::str::from_utf8(&source).map_err(LightingBakeInputError::InvalidUtf8)?;
         let file =
             acacia_node::parse_node_file(text).map_err(|error| LightingBakeInputError::NodeFile(Box::new(error)))?;
@@ -157,13 +157,13 @@ impl Input {
             .project
             .join(path)
             .canonicalize()
-            .map_err(LightingBakeInputError::Io)?;
+            .map_err(LightingBakeInputError::IO)?;
         if !file.starts_with(self.project.join("assets"))
             || file.extension().is_none_or(|extension| extension != "acaciadata")
         {
             return Err(LightingBakeInputError::InvalidProfilePath);
         }
-        let source = std::fs::read_to_string(file).map_err(LightingBakeInputError::Io)?;
+        let source = std::fs::read_to_string(file).map_err(LightingBakeInputError::IO)?;
         acacia_lightbake::parse_lighting_bake_profile(&source).map_err(LightingBakeInputError::ParseProfile)
     }
 }

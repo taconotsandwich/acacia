@@ -21,7 +21,7 @@ pub enum AudioError {
     SeekOutOfRange { requested: u64, total: u64 },
 
     #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error("no voice slot available")]
     NoVoiceSlot,

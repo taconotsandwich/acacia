@@ -176,7 +176,7 @@ fn fragment_path_requires_exact_registry_spelling() {
             &FailedLoadQueue::default(),
         )
         .expect_err("alternate registry spelling must be rejected");
-        assert!(matches!(error, NodeError::Io(_)));
+        assert!(matches!(error, NodeError::IO(_)));
     }
 }
 

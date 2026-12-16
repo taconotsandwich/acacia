@@ -59,7 +59,7 @@ impl TerrainDirectoryLoader {
     /// - `path` doesn't end with `.acaciadata` or isn't a
     ///   directory → [`AssetError::NotFound`].
     /// - `terrain.toml` is missing → [`AssetError::NotFound`].
-    /// - `terrain.toml` is unreadable → [`AssetError::Io`].
+    /// - `terrain.toml` is unreadable → [`AssetError::IO`].
     /// - TOML parsing or any header/layer validator fails →
     ///   [`AssetError::Deserialize`].
     pub fn load_directory(path: &Path) -> Result<TerrainData, AssetError> {
@@ -88,7 +88,7 @@ impl TerrainDirectoryLoader {
             std::io::ErrorKind::NotFound => {
                 AssetError::NotFound(format!("missing `{ACACIA_TERRAIN_HEADER_FILE}` in {}", path.display(),))
             }
-            _ => AssetError::Io(e),
+            _ => AssetError::IO(e),
         })?;
 
         let stored: StoredTerrainData = toml::from_str(&text).map_err(|e| AssetError::Deserialize(e.to_string()))?;

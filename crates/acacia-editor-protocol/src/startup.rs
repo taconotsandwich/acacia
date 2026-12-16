@@ -124,7 +124,7 @@ impl StartupFiles {
         match FileLock::try_lock_shared(file) {
             Ok(_) => Ok(false),
             Err(TryLockError::WouldBlock(_)) => Ok(true),
-            Err(TryLockError::Io(error)) => Err(error),
+            Err(TryLockError::IO(error)) => Err(error),
         }
     }
 
@@ -144,7 +144,7 @@ fn read_snapshot(path: &Path) -> Result<Option<StartupSnapshot>, SnapshotError> 
     match fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map(Some).map_err(SnapshotError::Parse),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(SnapshotError::Io(error)),
+        Err(error) => Err(SnapshotError::IO(error)),
     }
 }
 
@@ -152,7 +152,7 @@ fn read_snapshot(path: &Path) -> Result<Option<StartupSnapshot>, SnapshotError> 
 #[derive(Debug)]
 pub enum SnapshotError {
     /// The file is there but could not be read.
-    Io(io::Error),
+    IO(io::Error),
     /// The file holds something other than a snapshot.
     Parse(serde_json::Error),
 }
@@ -160,7 +160,7 @@ pub enum SnapshotError {
 impl fmt::Display for SnapshotError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Io(error) => error.fmt(formatter),
+            Self::IO(error) => error.fmt(formatter),
             Self::Parse(error) => write!(formatter, "not a startup snapshot: {error}"),
         }
     }

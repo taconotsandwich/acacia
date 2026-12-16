@@ -75,7 +75,7 @@ pub fn terrain_image_import_settings(
 #[derive(Debug, Error)]
 pub enum ImportError {
     #[error("failed to read input image: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("failed to decode image {label}: {source}")]
     Decode {
         label: &'static str,

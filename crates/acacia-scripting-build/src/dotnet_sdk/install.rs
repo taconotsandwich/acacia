@@ -88,7 +88,7 @@ fn download_error(error: DownloadError) -> DotnetSdkError {
         }
         DownloadError::Archive(source) => DotnetSdkError::Archive(source),
         DownloadError::TemporaryArchive => DotnetSdkError::InvalidInstall(error.to_string()),
-        DownloadError::Io {
+        DownloadError::IO {
             operation,
             path,
             source,

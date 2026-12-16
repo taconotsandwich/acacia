@@ -15,8 +15,8 @@ use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioCodec, AudioError, AudioMemory, AudioMemoryCategory};
 
 use super::refill::{DecodedStream, PreparedStreamPolicy};
-use acacia_audio_codec::stream::io::IoCost;
-use acacia_audio_codec::stream::io::IoMeasure;
+use acacia_audio_codec::stream::io::IOCost;
+use acacia_audio_codec::stream::io::IOMeasure;
 use acacia_audio_codec::stream::source::StreamSource;
 
 use super::storage::PreparedStreamRequest;
@@ -213,7 +213,7 @@ pub struct StreamSet {
     decoded_frames: u64,
     pending_open_window: u64,
     pending_open_cost: Duration,
-    pending_open_io: IoCost,
+    pending_open_io: IOCost,
     slots: Box<[Option<OpenStream>]>,
     _slots_storage: MemoryReservation,
     memory: AudioMemory,
@@ -230,7 +230,7 @@ impl StreamSet {
             decoded_frames: 0,
             pending_open_window: diagnostics.stream_window(),
             pending_open_cost: Duration::ZERO,
-            pending_open_io: IoCost::default(),
+            pending_open_io: IOCost::default(),
             slots: (0..capacity).map(|_| None).collect(),
             _slots_storage: storage,
             memory: memory.clone(),
@@ -242,7 +242,7 @@ impl StreamSet {
     pub fn open(&mut self, request: PreparedStreamRequest) {
         let window = self.diagnostics.stream_window();
         self.advance_cost_window(window);
-        let io = IoMeasure::start();
+        let io = IOMeasure::start();
         let stopwatch = Stopwatch::start();
         if request.request.producer.consumer_released()
             && request
@@ -335,7 +335,7 @@ impl StreamSet {
     ) -> usize {
         let window = self.diagnostics.stream_window();
         self.advance_cost_window(window);
-        let io = IoMeasure::start();
+        let io = IOMeasure::start();
         let stopwatch = start();
         let had_work = !self.pending_open_cost.is_zero()
             || self.pending_open_io.calls != 0

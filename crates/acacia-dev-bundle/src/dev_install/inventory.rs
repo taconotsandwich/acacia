@@ -28,7 +28,7 @@ pub(super) fn bundle_inventory(layout: &BundleLayout, root: &Path) -> Result<Vec
         Ok(entries) => entries,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
         Err(source) => {
-            return Err(InstallError::Io {
+            return Err(InstallError::IO {
                 action: "read bundle directory",
                 path: layout.bundles_root.clone(),
                 source,
@@ -37,7 +37,7 @@ pub(super) fn bundle_inventory(layout: &BundleLayout, root: &Path) -> Result<Vec
     };
     let mut installed = BTreeMap::new();
     for entry in entries {
-        let entry = entry.map_err(|source| InstallError::IoAction {
+        let entry = entry.map_err(|source| InstallError::IOAction {
             action: "read bundle inventory",
             source,
         })?;
@@ -49,7 +49,7 @@ pub(super) fn bundle_inventory(layout: &BundleLayout, root: &Path) -> Result<Vec
         if name == ACTIVE_STATE_FILE {
             continue;
         }
-        let metadata = fs::symlink_metadata(entry.path()).map_err(|source| InstallError::Io {
+        let metadata = fs::symlink_metadata(entry.path()).map_err(|source| InstallError::IO {
             action: "inspect bundle inventory entry",
             path: entry.path(),
             source,

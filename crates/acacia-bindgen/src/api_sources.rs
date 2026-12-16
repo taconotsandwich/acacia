@@ -103,7 +103,7 @@ pub fn compose(dirs: &[PathBuf]) -> Result<Vec<ApiDescriptor>, LoadError> {
 /// `api/timeline` has its own loader and is passed to the generator by path.
 fn descriptor_files(dir: &Path) -> Result<Vec<PathBuf>, LoadError> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
-        .map_err(|source| LoadError::Io {
+        .map_err(|source| LoadError::IO {
             path: dir.display().to_string(),
             source,
         })?

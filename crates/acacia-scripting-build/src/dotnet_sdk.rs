@@ -65,7 +65,7 @@ pub enum DotnetSdkError {
     #[error("installing the pinned wasm-tools workload failed with {status}: {detail}")]
     WorkloadNonZeroExit { status: ExitStatus, detail: String },
     #[error("{operation} at {path}: {source}")]
-    Io {
+    IO {
         operation: &'static str,
         path: PathBuf,
         #[source]
@@ -75,7 +75,7 @@ pub enum DotnetSdkError {
 
 impl DotnetSdkError {
     pub(crate) fn io(operation: &'static str, path: impl Into<PathBuf>, source: std::io::Error) -> Self {
-        Self::Io {
+        Self::IO {
             operation,
             path: path.into(),
             source,

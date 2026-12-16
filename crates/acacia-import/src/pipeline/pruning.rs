@@ -29,8 +29,8 @@ impl ImportPipeline {
                         FailingSource::at(&path),
                         &self.target,
                         ImportFailurePhase::Preparation,
-                        ImportFailureKind::Io,
-                        AssetRegistryError::Io(error),
+                        ImportFailureKind::IO,
+                        AssetRegistryError::IO(error),
                     ));
                 }
             }

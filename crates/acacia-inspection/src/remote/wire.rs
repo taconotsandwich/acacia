@@ -45,7 +45,7 @@ pub enum RemoteWireError {
     #[error("wire codec error: {0}")]
     Codec(String),
     #[error("wire I/O error: {0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
 }
 
 /// 256-bit shared bearer secret used to authenticate inspection connections.
@@ -285,7 +285,7 @@ pub fn encode_frame(msg: &WireMessage) -> Result<Vec<u8>, RemoteWireError> {
 /// Deserialize a single length-prefixed frame contained in `bytes`.
 pub fn decode_frame(bytes: &[u8], max_len: usize) -> Result<WireMessage, RemoteWireError> {
     if bytes.len() < 4 {
-        return Err(RemoteWireError::Io(io::Error::new(
+        return Err(RemoteWireError::IO(io::Error::new(
             io::ErrorKind::UnexpectedEof,
             "incomplete frame length prefix",
         )));

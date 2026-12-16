@@ -36,7 +36,7 @@ pub(crate) fn resolve_tilemap3d_data_path(state: &EditorState, stem: &str) -> Re
     }
     let project_dir = open_project_dir_from_state(state)?;
     let (world, persisted) = match load_project_world_file(&project_dir, world) {
-        Err(EditorProjectError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+        Err(EditorProjectError::IO(error)) if error.kind() == std::io::ErrorKind::NotFound => {
             return Err(EditorProjectError::TileDataNeedsSavedWorld);
         }
         result => result?,

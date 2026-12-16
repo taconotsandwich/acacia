@@ -208,7 +208,7 @@ impl fmt::Display for DescriptorValidationError {
             | Self::SharedTextureNoCompatibleMemoryType { .. }
             | Self::SharedMemoryHandleWrongKind { .. }
             | Self::SharedMemoryAllocationIncompatible { .. }
-            | Self::SharedMemoryMachPortMissingIoSurface { .. }
+            | Self::SharedMemoryMachPortMissingIOSurface { .. }
             | Self::SharedTextureExtentMismatch { .. } => self.fmt_shared_texture(f),
         }
     }

@@ -228,7 +228,7 @@ fn a_root_that_cannot_be_made_names_the_root() {
     let directory = tempfile::tempdir().unwrap();
     let file = directory.path().join("file");
     std::fs::write(&file, b"").unwrap();
-    let Err(DotnetOutputError::Io { root, .. }) = lock_engine_output_root(&file.join("root"), None, &|| false) else {
+    let Err(DotnetOutputError::IO { root, .. }) = lock_engine_output_root(&file.join("root"), None, &|| false) else {
         panic!("a root below a file was made");
     };
     assert_eq!(root, file.join("root"));

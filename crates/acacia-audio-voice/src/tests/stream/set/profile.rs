@@ -76,7 +76,7 @@ fn resetting_between_decoder_open_and_refill_preserves_counters_but_discards_old
     let mut source = consumer.claim();
     // Model a completed slow open awaiting publication, without sleeping.
     set.pending_open_cost = Duration::from_secs(50);
-    set.pending_open_io = IoCost {
+    set.pending_open_io = IOCost {
         elapsed: Duration::from_secs(20),
         calls: 7,
         bytes: 33,
@@ -178,7 +178,7 @@ fn stream_cost_components_use_the_supplied_elapsed_and_io_durations() {
     let diagnostics = AudioDiagnostics::default();
     let mut set = StreamSet::new(1, diagnostics.clone(), &acacia_audio_core::AudioMemory::default()).unwrap();
     set.pending_open_cost = Duration::from_millis(10);
-    set.pending_open_io = IoCost {
+    set.pending_open_io = IOCost {
         elapsed: Duration::from_millis(2),
         calls: 3,
         bytes: 55,

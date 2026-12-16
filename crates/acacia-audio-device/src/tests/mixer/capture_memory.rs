@@ -131,7 +131,7 @@ fn capture_io_and_queue_failures_release_prepared_budgets() {
     let invalid = FilePath::new("missing-parent");
     assert!(matches!(
         mixer.start_capture(BusId(0), invalid.0.join("take.wav"), &options()),
-        Err(AudioError::Io(_))
+        Err(AudioError::IO(_))
     ));
     assert!(receiver.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, before);

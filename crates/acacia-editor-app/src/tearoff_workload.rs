@@ -36,7 +36,7 @@ pub enum TearoffEvent {
 #[derive(Debug)]
 pub enum TearoffWorkloadError {
     InvalidDestination,
-    Io(std::io::Error),
+    IO(std::io::Error),
     Shutdown(Box<dyn std::error::Error + Send + Sync>),
 }
 
@@ -44,7 +44,7 @@ impl std::fmt::Display for TearoffWorkloadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDestination => f.write_str("tearoff preparation requires a fresh absolute directory"),
-            Self::Io(source) => write!(f, "{source}"),
+            Self::IO(source) => write!(f, "{source}"),
             Self::Shutdown(source) => write!(f, "{source}"),
         }
     }
@@ -54,7 +54,7 @@ impl std::error::Error for TearoffWorkloadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::InvalidDestination => None,
-            Self::Io(source) => Some(source),
+            Self::IO(source) => Some(source),
             Self::Shutdown(source) => Some(source.as_ref()),
         }
     }
@@ -64,9 +64,9 @@ pub fn prepare_fixture(destination: &Path) -> Result<(), TearoffWorkloadError> {
     if !destination.is_absolute() || destination.exists() {
         return Err(TearoffWorkloadError::InvalidDestination);
     }
-    std::fs::create_dir_all(destination).map_err(TearoffWorkloadError::Io)?;
+    std::fs::create_dir_all(destination).map_err(TearoffWorkloadError::IO)?;
     let bytes = driver::compiled_document_bytes(include_str!("../assets/ui/editor.html"));
-    std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(TearoffWorkloadError::Io)
+    std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(TearoffWorkloadError::IO)
 }
 
 pub struct TearoffWorkload {

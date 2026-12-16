@@ -13,7 +13,7 @@ use crate::{manifest::ProjectManifest, native_plugins::resolve_native_plugins};
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageBenchmarkError {
     #[error("{0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
     #[error("create retained source {}: {source}", path.display())]
     CreateRetainedSource {
         path: PathBuf,

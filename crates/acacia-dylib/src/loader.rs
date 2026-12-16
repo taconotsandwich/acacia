@@ -37,7 +37,7 @@ pub(crate) unsafe fn load_library(load_path: &Path, source_path: &Path) -> Resul
         source,
     })?;
 
-    let library = library_name(source_path).ok_or_else(|| DylibError::Io {
+    let library = library_name(source_path).ok_or_else(|| DylibError::IO {
         path: source_path.to_path_buf(),
         source: std::io::Error::new(
             std::io::ErrorKind::InvalidInput,

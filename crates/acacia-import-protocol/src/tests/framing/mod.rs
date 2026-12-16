@@ -72,6 +72,6 @@ fn truncated_payload_is_an_io_failure() {
     bytes.extend_from_slice(b"short");
     assert!(matches!(
         read_worker_frame(&mut bytes.as_slice()),
-        Err(FrameError::Io(_))
+        Err(FrameError::IO(_))
     ));
 }

@@ -47,7 +47,7 @@ fn plain_world() -> NodeFile {
 #[test]
 fn finish_import_reads_returns_first_error_when_present() {
     finish_import_reads(RefCell::new(None)).unwrap();
-    let error = finish_import_reads(RefCell::new(Some(acacia_asset::AssetRegistryError::Io(
+    let error = finish_import_reads(RefCell::new(Some(acacia_asset::AssetRegistryError::IO(
         std::io::Error::other("boom"),
     ))))
     .unwrap_err();

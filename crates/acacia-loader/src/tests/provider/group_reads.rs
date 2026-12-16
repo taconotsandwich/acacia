@@ -100,7 +100,7 @@ fn failed_reads_can_be_retried() {
         || Err(Error::new(ErrorKind::NotFound, "group unavailable")),
         |_| Ok(()),
     );
-    assert!(matches!(failed, Err(crate::AssetError::Io(error)) if error.kind() == ErrorKind::NotFound));
+    assert!(matches!(failed, Err(crate::AssetError::IO(error)) if error.kind() == ErrorKind::NotFound));
     let retried = groups
         .with_bytes(
             file.path(),

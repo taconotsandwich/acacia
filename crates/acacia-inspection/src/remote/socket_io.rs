@@ -81,7 +81,7 @@ impl WireStream {
                 loop {
                     match stream.read(scratch) {
                         Ok(0) => {
-                            return Err(RemoteWireError::Io(io::Error::new(
+                            return Err(RemoteWireError::IO(io::Error::new(
                                 io::ErrorKind::UnexpectedEof,
                                 "peer closed connection",
                             )));
@@ -100,7 +100,7 @@ impl WireStream {
                         {
                             return Ok(None);
                         }
-                        Err(err) => return Err(RemoteWireError::Io(err)),
+                        Err(err) => return Err(RemoteWireError::IO(err)),
                     }
                 }
             }
@@ -116,7 +116,7 @@ impl WireStream {
                     }
                     Ok(Message::Pong(_)) | Ok(Message::Frame(_)) => {}
                     Ok(Message::Close(_)) => {
-                        return Err(RemoteWireError::Io(io::Error::new(
+                        return Err(RemoteWireError::IO(io::Error::new(
                             io::ErrorKind::UnexpectedEof,
                             "websocket peer closed connection",
                         )));
@@ -133,7 +133,7 @@ impl WireStream {
                         return Ok(None);
                     }
                     Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-                        return Err(RemoteWireError::Io(io::Error::new(
+                        return Err(RemoteWireError::IO(io::Error::new(
                             io::ErrorKind::UnexpectedEof,
                             "websocket peer closed connection",
                         )));

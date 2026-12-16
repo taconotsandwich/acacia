@@ -36,7 +36,8 @@ impl fmt::Display for ImportFailurePhase {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportFailureKind {
-    Io,
+    #[serde(rename = "io")]
+    IO,
     SourceNotFound,
     InvalidInput,
     ImporterUnavailable,
@@ -52,7 +53,7 @@ pub enum ImportFailureKind {
 impl ImportFailureKind {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Io => "io",
+            Self::IO => "io",
             Self::SourceNotFound => "source_not_found",
             Self::InvalidInput => "invalid_input",
             Self::ImporterUnavailable => "importer_unavailable",

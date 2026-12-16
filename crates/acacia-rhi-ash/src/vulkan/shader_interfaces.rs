@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct ShaderEntryInterface {
-    pub inputs: Vec<ShaderLocationIo>,
-    pub outputs: Vec<ShaderLocationIo>,
+    pub inputs: Vec<ShaderLocationIO>,
+    pub outputs: Vec<ShaderLocationIO>,
     pub writes_point_size: bool,
     pub writes_frag_depth: bool,
     pub input_built_in_components: u32,
@@ -12,7 +12,7 @@ pub struct ShaderEntryInterface {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ShaderLocationIo {
+pub struct ShaderLocationIO {
     pub location: u32,
     pub blend_src: Option<u32>,
     pub ty: ShaderNumericType,

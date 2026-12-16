@@ -93,7 +93,7 @@ fn a_wait_for_an_output_root_preserves_the_supervisor_cleanup_result() {
 
 #[test]
 fn an_unusable_output_root_keeps_its_path_in_the_message() {
-    let error = BuildError::from(acacia_scripting_build::DotnetOutputError::Io {
+    let error = BuildError::from(acacia_scripting_build::DotnetOutputError::IO {
         root: "/engine/target/dotnet/filtered/key".into(),
         source: std::io::Error::other("denied"),
     });

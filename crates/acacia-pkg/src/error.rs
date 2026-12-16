@@ -54,5 +54,5 @@ pub enum PkgError {
     CommitNotFound { name: String, commit: String },
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 }

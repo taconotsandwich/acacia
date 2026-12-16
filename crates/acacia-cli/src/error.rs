@@ -28,7 +28,7 @@ pub enum CliError {
     Node(#[from] acacia_node::NodeError),
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),

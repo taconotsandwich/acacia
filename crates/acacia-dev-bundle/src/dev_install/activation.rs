@@ -50,7 +50,7 @@ pub(super) fn activate_bundle(
             Ok((slot, receipt))
         })
         .transpose()?;
-    fs::create_dir_all(&layout.bin_dir).map_err(|source| InstallError::Io {
+    fs::create_dir_all(&layout.bin_dir).map_err(|source| InstallError::IO {
         action: "create",
         path: layout.bin_dir.clone(),
         source,

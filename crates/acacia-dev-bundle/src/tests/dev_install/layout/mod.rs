@@ -44,7 +44,7 @@ fn named_bundle_lock_reports_inspect_error_when_lock_parent_is_a_file() {
     assert!(
         matches!(
             error,
-            InstallError::Io {
+            InstallError::IO {
                 action: "inspect lock",
                 ref path,
                 ..

@@ -66,7 +66,7 @@ pub enum MontageAuthoringError {
     #[error(transparent)]
     Project(#[from] acacia_editor::project::EditorProjectError),
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("invalid montage source: {0}")]
     MontageSource(String),
     #[error("montage section {0} does not exist")]

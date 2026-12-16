@@ -62,7 +62,7 @@ impl EditorSession {
                     Err(error) => {
                         if let Err(cleanup) = replacement.rollback_created_project() {
                             return command.failure_response(
-                                EditorHostErrorKind::Io,
+                                EditorHostErrorKind::IO,
                                 format!("{error}; rollback also failed: {cleanup}"),
                             );
                         }
