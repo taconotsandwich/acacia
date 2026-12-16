@@ -22,7 +22,7 @@ fn render_and_readback(
 
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
-    SpritesFeature::default().build(&mut graph, &app.world);
+    AcaciaSpritesFeature::default().build(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
@@ -91,7 +91,7 @@ fn gpu_cull_sort_and_pack_matches_cpu_reference_order_on_readback() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
+    let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, AcaciaRenderPipeline::new());
     app.world.register_component::<YSort>("YSort");
     app.world.register_component::<IsometricSort>("IsometricSort");
     app.world.register_component::<RenderLayers>("RenderLayers");
@@ -238,7 +238,7 @@ fn gpu_sprites_interleave_with_tilemap_contributor_at_sort_boundaries_and_ties()
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
+    let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, AcaciaRenderPipeline::new());
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
     app.world.add_component(camera, WorldTransform2D::default());
@@ -332,7 +332,7 @@ fn panning_and_moving_subset_updates_gpu_table_incrementally() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
+    let mut app = render2d_app(&gpu, RENDER2D_REGISTRIES, AcaciaRenderPipeline::new());
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
     app.world.add_component(camera, WorldTransform2D::default());

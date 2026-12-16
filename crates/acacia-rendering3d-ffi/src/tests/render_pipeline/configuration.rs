@@ -6,12 +6,12 @@ fn apply_config_applies_shadow_and_tonemap_settings() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = true
 settings = { atlas_size = 4096, cascade_count = 3, max_distance = 250.0, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter = 2, cascade_split_lambda = 0.75, quality = 2 }
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -24,8 +24,8 @@ settings = { contrast = 1.2 }
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 3);
-        assert_eq!(feature_id(0), "acacia::shadow_csm");
-        assert_eq!(feature_id(1), "acacia::opaque_unlit");
+        assert_eq!(feature_id(0), "acacia::shadow");
+        assert_eq!(feature_id(1), "acacia::opaque");
         assert_eq!(feature_id(2), "acacia::tonemap");
 
         scope.with_mut(|world| {
@@ -53,7 +53,7 @@ fn apply_config_invalid_shadow_setting_returns_invalid_argument() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = true
 settings = { cascade_count = 9 }
 "#;
@@ -77,7 +77,7 @@ fn apply_config_disabled_shadow_removes_shadow_config() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = false
 settings = { atlas_size = 4096, cascade_count = 3 }
 "#;
@@ -86,7 +86,7 @@ settings = { atlas_size = 4096, cascade_count = 3 }
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 1);
-        assert_eq!(feature_id(0), "acacia::shadow_csm");
+        assert_eq!(feature_id(0), "acacia::shadow");
         assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 0);
         scope.with_mut(|world| assert!(world.get_resource::<ShadowConfig>().is_none()));
 
@@ -167,7 +167,7 @@ id = "acacia::light_clusters"
 enabled = true
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -237,7 +237,7 @@ fn apply_config_rejects_abstract_renderer_asset_type() {
         let config = br#"type = "AcaciaRendererAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -264,7 +264,7 @@ fn apply_config_no_world_returns_internal_error() {
     let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -292,7 +292,7 @@ fn rejected_sky_content_keeps_the_pipeline_and_scene_sky_unchanged() {
             let source = format!(
                 r#"type = "AcaciaRenderer3DAsset"
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 [[features]]
 id = "acacia::sky"
 settings = {settings}
@@ -319,7 +319,7 @@ fn apply_config_without_indirect_draw_removes_indirect_draw_buffer() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 "#;
         assert_eq!(apply_config(config), StatusCode::Ok);

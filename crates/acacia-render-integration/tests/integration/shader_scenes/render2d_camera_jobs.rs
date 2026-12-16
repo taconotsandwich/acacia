@@ -362,7 +362,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         return;
     };
     for priorities in [[0, 1], [1, 0]] {
-        let app = render2d_app(&gpu, RENDER2D_REGISTRIES, acacia_render::RenderPipeline::new());
+        let app = render2d_app(&gpu, RENDER2D_REGISTRIES, acacia_render::AcaciaRenderPipeline::new());
         let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
         for (index, position) in [Vec2::new(-32.0, 0.0), Vec2::new(32.0, 0.0)].into_iter().enumerate() {
             spawn_camera(
@@ -462,9 +462,9 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
         let id = acacia_core::AssetId::new();
         let mut renderers = acacia_render::CameraRenderers::default();
         if mode != "missing renderer" {
-            let mut pipeline = acacia_render::RenderPipeline::new();
+            let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
             if mode == "disabled" {
-                pipeline.add_feature_enabled(Box::new(acacia_render2d::SpritesFeature::new()), false);
+                pipeline.add_feature_enabled(Box::new(acacia_render2d::AcaciaSpritesFeature::new()), false);
             }
             assert!(pipeline.validate().is_ok());
             renderers.insert(id, pipeline);
@@ -479,7 +479,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
             );
             if priority == 1 {
                 view.clear_mode = CameraClearMode::DontClear as u8;
-                view.renderer = acacia_render::camera::Renderer2DId(id);
+                view.renderer = acacia_render::camera::AcaciaRenderer2DId(id);
             }
             spawn_camera(&mut app, view, Vec2::ZERO);
         }

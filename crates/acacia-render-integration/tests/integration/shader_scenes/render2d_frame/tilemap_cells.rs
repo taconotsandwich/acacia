@@ -17,9 +17,10 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline, feature::RenderFeature,
+    AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
+    feature::AcaciaRenderFeature,
 };
-use acacia_render2d::{Camera2D, SpritesFeature, TextureAtlas};
+use acacia_render2d::{AcaciaSpritesFeature, Camera2D, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{
@@ -168,7 +169,7 @@ fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, projection: Project
 
 impl Scene {
     fn new(gpu: &GpuDevice, layout: Layout, bounds: RectInt) -> Self {
-        let mut app = render2d_app(gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
+        let mut app = render2d_app(gpu, RENDER2D_REGISTRIES, AcaciaRenderPipeline::new());
         // Only the test moves the clock animated tiles read.
         app.add_resource(Time::new());
         let atlas = block_atlas(&mut app, gpu);
@@ -240,7 +241,7 @@ impl Scene {
         self.app.run_frame(FrameExecution::RenderOnly);
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, self.output);
-        SpritesFeature::default().build(&mut graph, &self.app.world);
+        AcaciaSpritesFeature::default().build(&mut graph, &self.app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = self.app.world.remove_resource::<TextureStore>().unwrap();
         graph

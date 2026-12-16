@@ -11,7 +11,7 @@ use crate::graph::RenderGraph;
 use crate::immediate::prepare_immediate_draw_gpu;
 use crate::material::{MaterialInstanceLoader, MaterialShaderLoader};
 use crate::screen_capture::install_screen_capture;
-use crate::settings::RenderPipelineSettings;
+use crate::settings::AcaciaRenderPipelineAsset;
 use crate::sort_layers::{SortLayerSettings, SortLayers};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewHistoryStore, end_view_history_frame};
@@ -27,7 +27,7 @@ impl Plugin for RenderCorePlugin {
         // default target settings. Target settings set before this plugin
         // stay in force.
         let target_settings = app.world.remove_resource::<RenderTargetSettings>();
-        app.register_settings::<RenderPipelineSettings>();
+        app.register_settings::<AcaciaRenderPipelineAsset>();
         if let Some(target_settings) = target_settings {
             app.add_resource(target_settings);
         }

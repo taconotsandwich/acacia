@@ -8,7 +8,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RenderTexture, RenderTextureRegistry};
 pub use acacia_render::ScreenSize;
-use acacia_render::camera::{CameraClearMode, Renderer2DId};
+use acacia_render::camera::{AcaciaRenderer2DId, CameraClearMode};
 use acacia_rhi::Handle;
 use glam::Vec2;
 
@@ -57,7 +57,7 @@ pub struct Camera2D {
     #[node_component(rename = "ClearMode", group = crate::camera2d_serde::ClearModeKey)]
     pub clear_mode: u8,
     #[node_component(rename = "Renderer")]
-    pub renderer: Renderer2DId,
+    pub renderer: AcaciaRenderer2DId,
     #[serde(default)]
     #[node_component(rename = "ZoneAnchor", group = acacia_node::node_component::OptionalEntityRefField)]
     #[entities]
@@ -75,7 +75,7 @@ impl Default for Camera2D {
             zone_layers: u32::MAX,
             priority: 0,
             clear_mode: clear_mode_to_raw(CameraClearMode::SolidColor),
-            renderer: Renderer2DId::default(),
+            renderer: AcaciaRenderer2DId::default(),
             zone_anchor: None,
         }
     }

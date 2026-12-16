@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::StreamedBuffers;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, RenderTargetSettings};
 use acacia_render3d::{Camera3D, Decal, DecalChannels, MaterialId};
@@ -25,12 +25,12 @@ const MIN_DECAL_SCALE: f32 = 1.0e-5;
 /// Decals read the copied depth texture, reconstruct the shaded surface's world
 /// position, clip that position against the decal entity's oriented box, and
 /// write the selected GBuffer channels.
-pub struct DecalFeature {
+pub struct AcaciaDecalFeature {
     /// The uniforms of each decal, in the order the decals draw.
     uniforms: StreamedBuffers,
 }
 
-impl DecalFeature {
+impl AcaciaDecalFeature {
     pub fn new() -> Self {
         Self {
             uniforms: StreamedBuffers::new("decal_uniform", acacia_rhi::BufferUsages::UNIFORM),
@@ -38,7 +38,7 @@ impl DecalFeature {
     }
 }
 
-impl Default for DecalFeature {
+impl Default for AcaciaDecalFeature {
     fn default() -> Self {
         Self::new()
     }
@@ -87,9 +87,9 @@ struct PreparedDecal {
     bind_group: acacia_gpu::api::BindGroup,
 }
 
-impl RenderFeature for DecalFeature {
+impl AcaciaRenderFeature for AcaciaDecalFeature {
     fn id(&self) -> &'static str {
-        "acacia::decals"
+        "acacia::decal"
     }
 
     // Decals draw into the G-buffer, which only the deferred path writes.

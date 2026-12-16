@@ -11,8 +11,8 @@ fn fixture(effects: Option<EnvironmentEffects>, sun: bool) -> World {
     };
     state.encoded.store(19, Ordering::Release);
     world.insert_resource(state);
-    let mut pipeline = acacia_render::RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_material::SkyFeature::default()));
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_material::AcaciaSkyFeature::default()));
     world.insert_resource(pipeline);
     world.insert_resource(FrameRenderViews(
         effects
@@ -131,7 +131,7 @@ fn disabled_shared_frame_producer_is_neutral_without_a_gpu() {
     let mut world = fixture(Some(EnvironmentEffects::CLOUDS), true);
     assert!(
         world
-            .resource_mut::<acacia_render::RenderPipeline>()
+            .resource_mut::<acacia_render::AcaciaRenderPipeline>()
             .set_feature_enabled("acacia::sky", false)
     );
     assert!(prepare_frame(&mut world).is_ok());
@@ -149,7 +149,7 @@ fn missing_owner_requires_both_producer_and_sun_before_failing() {
     no_producer.remove_resource::<CloudShadows>();
     assert!(
         no_producer
-            .resource_mut::<acacia_render::RenderPipeline>()
+            .resource_mut::<acacia_render::AcaciaRenderPipeline>()
             .set_feature_enabled("acacia::sky", false)
     );
     assert!(prepare_frame(&mut no_producer).is_ok());

@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::{api, api::BindingResource};
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderResources, VirtualResourceId};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph, RenderResources, VirtualResourceId};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::LightBuffer3D;
@@ -19,12 +19,12 @@ pub(crate) const CONTACT_SHADOW_MASK: &str = "contact_shadow_mask";
 
 /// Computes ordinary/front and thin/back masks for the first 32 contact-enabled lights.
 #[derive(Clone)]
-pub struct ContactShadowFeature {
+pub struct AcaciaContactShadowFeature {
     config: ContactShadowConfig,
     pipeline: Arc<Mutex<Option<Arc<ContactPipeline>>>>,
 }
 
-impl ContactShadowFeature {
+impl AcaciaContactShadowFeature {
     pub fn new() -> Self {
         Self::with_config(ContactShadowConfig::default())
     }
@@ -41,7 +41,7 @@ impl ContactShadowFeature {
     }
 }
 
-impl Default for ContactShadowFeature {
+impl Default for AcaciaContactShadowFeature {
     fn default() -> Self {
         Self::new()
     }
@@ -59,12 +59,12 @@ struct ContactParams {
     light_indices: [[u32; 4]; 8],
 }
 
-impl RenderFeature for ContactShadowFeature {
+impl AcaciaRenderFeature for AcaciaContactShadowFeature {
     fn in_capture(&self) -> bool {
         false
     }
     fn id(&self) -> &'static str {
-        "acacia::contact_shadows"
+        "acacia::contact_shadow"
     }
     fn name(&self) -> &str {
         "Contact Shadows"

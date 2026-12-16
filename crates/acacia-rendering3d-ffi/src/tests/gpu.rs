@@ -7,7 +7,7 @@ use acacia_material::{
     DefaultMaterialBindGroups, DeferredLightingPipelineRes, LitPipelineRes, MaterialBindGroupStore, PbrPipelineRes,
     ShadowDepthPipelineRes, StylizedPipelineRes, UnlitPipelineRes,
 };
-use acacia_render::{PipelineConfig, RenderTargetSettings};
+use acacia_render::{AcaciaRendererConfig, RenderTargetSettings};
 use acacia_shader::ShaderVariantCache;
 
 use crate::render_pipeline::prepare;
@@ -41,7 +41,7 @@ fn prepare_rebuilds_material_pipeline_resources_when_gpu_is_present() {
     world.insert_resource(ShaderVariantCache::new(material_shader_library()));
     world.insert_resource(RenderTargetSettings::default());
 
-    let config = PipelineConfig {
+    let config = AcaciaRendererConfig {
         asset_type: None,
         rendering_path: None,
         isometric_angle: None,

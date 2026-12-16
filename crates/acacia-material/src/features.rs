@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_render::RenderTargetSettings;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -15,8 +15,8 @@ mod opaque;
 pub(crate) mod project_material;
 mod transparent;
 
-pub use opaque::OpaqueUnlitFeature;
-pub use transparent::TransparentFeature;
+pub use opaque::AcaciaOpaqueFeature;
+pub use transparent::AcaciaTransparentFeature;
 pub(crate) use transparent::TransparentSortState;
 
 #[cfg(test)]

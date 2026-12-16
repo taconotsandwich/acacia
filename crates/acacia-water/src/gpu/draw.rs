@@ -15,8 +15,8 @@ use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
-    PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources, RenderTargetSettings,
-    ResourceSizing,
+    AcaciaRenderFeature, AcaciaRenderPipeline as FramePipeline, PipelineSlot, RenderGraph, RenderResources,
+    RenderTargetSettings, ResourceSizing,
 };
 use acacia_rhi::{
     ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
@@ -31,7 +31,7 @@ pub(crate) const WATER_FEATURE_ID: &str = "acacia::water";
 const COLOR_TARGET: &str = "hdr";
 const DEPTH_TARGET: &str = "depth";
 /// The features of a 3D frame that draw its opaque scene and its depth.
-const OPAQUE_FEATURE_IDS: [&str; 2] = ["acacia::opaque_unlit", "acacia::gbuffer"];
+const OPAQUE_FEATURE_IDS: [&str; 2] = ["acacia::opaque", "acacia::gbuffer"];
 
 /// Cells along a clipmap level's side, as `GRID` in `water/surface.wgsl`.
 const GRID: u32 = 64;
@@ -188,9 +188,9 @@ impl SurfacePipeline {
 }
 
 /// Draws the world's water surfaces into the scene colour and depth.
-pub(crate) struct WaterFeature;
+pub(crate) struct AcaciaWaterFeature;
 
-impl RenderFeature for WaterFeature {
+impl AcaciaRenderFeature for AcaciaWaterFeature {
     fn id(&self) -> &'static str {
         WATER_FEATURE_ID
     }
@@ -302,7 +302,7 @@ pub(crate) fn place_water_feature(world: &mut World, draws_water: bool) {
     };
     let wanted = draws_water && OPAQUE_FEATURE_IDS.iter().any(|id| pipeline.has_feature(id));
     match (wanted, pipeline.has_feature(WATER_FEATURE_ID)) {
-        (true, false) => insert_feature_in_canonical_order(pipeline, Box::new(WaterFeature)),
+        (true, false) => insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWaterFeature)),
         (false, true) => {
             pipeline.remove_feature(WATER_FEATURE_ID);
         }

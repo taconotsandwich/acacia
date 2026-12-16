@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use super::*;
-use crate::{PipelineSlot, RenderFeature, SCENE_COLOR_GRAPH_TEXTURE};
+use crate::{AcaciaRenderFeature, PipelineSlot, SCENE_COLOR_GRAPH_TEXTURE};
 
 type BuiltFeature = (&'static str, (u32, u32), bool);
 
@@ -17,7 +17,7 @@ struct CaptureFeature {
     in_capture: bool,
 }
 
-impl RenderFeature for CaptureFeature {
+impl AcaciaRenderFeature for CaptureFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -64,7 +64,7 @@ impl RenderFeature for CaptureFeature {
 #[test]
 fn captures_keep_the_scene_at_native_size_without_post_or_its_dependants() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for (id, input, output, in_capture) in [
         ("scene", Some("light_buffer"), SCENE_COLOR_GRAPH_TEXTURE, true),
         ("post", Some(SCENE_COLOR_GRAPH_TEXTURE), "ldr", false),
@@ -132,7 +132,7 @@ fn a_capture_does_not_take_the_normal_outputs_once_per_frame_features() {
 #[test]
 fn partial_capture_keeps_the_authored_scene_clear() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(CaptureFeature {
         id: "scene",
         input: None,

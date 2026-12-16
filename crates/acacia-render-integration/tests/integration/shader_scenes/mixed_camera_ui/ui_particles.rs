@@ -8,7 +8,7 @@ use acacia_gpu::{BufferPool, BufferStore, RenderTextureFormat, RenderTextureRegi
 use acacia_loader::AssetServer;
 use acacia_particles2d::{CpuParticleSystem2D, ParticlePlugin2D, ParticleRenderPlugin2D};
 use acacia_render::{
-    CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
+    AcaciaRenderPipeline, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
     RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, render_2d_pipeline_system};
@@ -297,7 +297,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.add_resource(TexturePool::new());
     app.add_resource(ShaderVariantCache::new(shaders));
     app.add_resource(RenderTargetSettings::default());
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(RenderGraph::new(SIZE, SIZE));
     app.add_resource(ScreenSize {
         width: SIZE,

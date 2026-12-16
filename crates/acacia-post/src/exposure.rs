@@ -1,6 +1,6 @@
 //! Measuring the luminance each 3D camera view sees, for automatic exposure.
 //!
-//! [`ExposureMeterFeature`] adds a compute pass to a view's graph that counts
+//! [`AcaciaExposureMeterFeature`] adds a compute pass to a view's graph that counts
 //! the log2 luminance of the view's resolved, pre-exposed scene colour in a
 //! [`LuminanceHistogram`], on a grid of at most 256 by 144 points laid evenly
 //! over the view. The histogram goes back to the CPU through the view's
@@ -25,7 +25,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
 use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera_3d_exposure_mode};
 use acacia_rhi::{BufferUsages, SubmissionId};
@@ -186,7 +186,7 @@ pub fn view_luminance(world: &World, view: &ViewKey) -> Option<LuminanceHistogra
 /// Measures the luminance of each view of an Automatic camera it draws in,
 /// from the view's latest scene colour, for automatic exposure to adapt
 /// to. It reads the colour after any multisampled draw into it is resolved.
-pub struct ExposureMeterFeature;
+pub struct AcaciaExposureMeterFeature;
 
 /// How the camera being rendered meters its view, when it is a 3D camera
 /// that exposes automatically.
@@ -237,7 +237,7 @@ fn exposure_is_adapting(exposure: acacia_render3d::CameraExposure, luminance: f3
     speed.is_finite() && speed > 0.0 && (target - exposure.ev100).abs() > BIN_STOPS * 0.5
 }
 
-impl RenderFeature for ExposureMeterFeature {
+impl AcaciaRenderFeature for AcaciaExposureMeterFeature {
     fn in_capture(&self) -> bool {
         false
     }

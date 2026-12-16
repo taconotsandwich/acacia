@@ -15,9 +15,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{
-    CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph,
-    RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, CurrentViewHistory,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
+    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, ColorTargetState,
@@ -117,7 +117,7 @@ impl Resource for Kept {}
 /// graph reads and keeps it, and shows the history kept last frame.
 struct KeptFeature;
 
-impl RenderFeature for KeptFeature {
+impl AcaciaRenderFeature for KeptFeature {
     fn id(&self) -> &'static str {
         "test::kept_passes"
     }
@@ -225,7 +225,7 @@ impl KeptApp {
             ..RenderTargetSettings::default()
         });
         app.add_resource(kept(gpu, shaders));
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(KeptFeature));
         app.add_resource(pipeline);
         app.add_exclusive_system(Phase::Render, render_camera);

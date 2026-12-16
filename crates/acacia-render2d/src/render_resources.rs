@@ -15,7 +15,7 @@ use acacia_app::App;
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot, RenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, PipelineSlot};
 use acacia_rhi::{GraphicsFeatures, TextureDescriptor, TextureDimension};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
@@ -357,7 +357,7 @@ impl SpriteRenderResources {
 /// is fresh — a single `matches()` check after the initial probe.
 ///
 /// Format selection: prefers the active `FrameTarget` format (the swapchain
-/// on a windowed runtime) so a 2D-only pipeline whose `SpritesFeature`
+/// on a windowed runtime) so a 2D-only pipeline whose `AcaciaSpritesFeature`
 /// writes to `"swapchain"` ends up with a pipeline matching the actual color
 /// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
 /// builds (tests, server, editor offscreen) where no swapchain exists yet.
@@ -405,7 +405,7 @@ fn sprite_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
 ) -> acacia_rhi::TextureFormat {
-    if let Some(pipeline) = world.get_resource::<RenderPipeline>()
+    if let Some(pipeline) = world.get_resource::<AcaciaRenderPipeline>()
         && let Some(feature) = pipeline
             .feature_info()
             .into_iter()

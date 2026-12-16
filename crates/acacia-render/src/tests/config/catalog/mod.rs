@@ -4,26 +4,29 @@ use super::*;
 /// as `(managed authored type, engine feature id)` pairs. The managed side
 /// asserts the identical set from the other direction (its concrete feature
 /// classes and their `IsNativeBacked` flags) in the C# test
-/// `AcaciaRendererFeatureAssets_ExposeBuiltInFeatureIds`
+/// `AcaciaRenderFeatureAssets_ExposeBuiltInFeatureIds`
 /// (dotnet/Acacia/Engine/Tests/ProjectSettingsTests.RendererFeatures.cs).
 /// Adding a native feature means updating both sides; whichever drifts fails.
 const CANONICAL: &[(&str, &str)] = &[
-    ("AcaciaShadowFeatureAsset", "acacia::shadow_csm"),
+    ("AcaciaShadowFeatureAsset", "acacia::shadow"),
     ("AcaciaLightClustersFeatureAsset", "acacia::light_clusters"),
     ("AcaciaGBufferFeatureAsset", "acacia::gbuffer"),
     ("AcaciaDepthCopyFeatureAsset", "acacia::depth_copy"),
-    ("AcaciaDecalFeatureAsset", "acacia::decals"),
+    ("AcaciaDecalFeatureAsset", "acacia::decal"),
     ("AcaciaSsaoFeatureAsset", "acacia::ssao"),
     ("AcaciaVolumetricFeatureAsset", "acacia::volumetric"),
-    ("AcaciaContactShadowFeatureAsset", "acacia::contact_shadows"),
+    ("AcaciaContactShadowFeatureAsset", "acacia::contact_shadow"),
     ("AcaciaDeferredLightingFeatureAsset", "acacia::deferred_lighting"),
     ("AcaciaSubsurfaceFeatureAsset", "acacia::subsurface"),
-    ("AcaciaOpaqueFeatureAsset", "acacia::opaque_unlit"),
+    ("AcaciaOpaqueFeatureAsset", "acacia::opaque"),
     ("AcaciaSkyFeatureAsset", "acacia::sky"),
     ("AcaciaTransparentFeatureAsset", "acacia::transparent"),
     ("AcaciaDepthOfFieldFeatureAsset", "acacia::depth_of_field"),
     ("AcaciaMotionBlurFeatureAsset", "acacia::motion_blur"),
-    ("AcaciaTemporalAntiAliasingFeatureAsset", "acacia::temporal_aa"),
+    (
+        "AcaciaTemporalAntiAliasingFeatureAsset",
+        "acacia::temporal_anti_aliasing",
+    ),
     ("AcaciaBloomFeatureAsset", "acacia::bloom"),
     ("AcaciaColorGradingFeatureAsset", "acacia::color_grading"),
     ("AcaciaTonemapFeatureAsset", "acacia::tonemap"),

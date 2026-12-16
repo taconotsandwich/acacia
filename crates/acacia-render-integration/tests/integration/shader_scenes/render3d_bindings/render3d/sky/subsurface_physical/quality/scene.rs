@@ -4,7 +4,7 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
-use acacia_render::{FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize};
+use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
 use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use glam::Vec3;
 
@@ -94,11 +94,11 @@ impl Scene {
                 ..Default::default()
             },
         );
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
         pipeline.shape_for(Some(acacia_render::RenderingPath::Deferred));
         acacia_render::config::insert_feature_in_canonical_order(
             pipeline,
-            Box::new(acacia_material::SubsurfaceFeature::new()),
+            Box::new(acacia_material::AcaciaSubsurfaceFeature::new()),
         );
         let capture = probe.install(&mut app, gpu, SIZE);
         Self {

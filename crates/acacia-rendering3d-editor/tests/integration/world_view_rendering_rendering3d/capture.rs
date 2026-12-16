@@ -99,7 +99,7 @@ fn editor_frame_renders_only_the_editor_camera() {
 struct FailedRenderFeature {
     graph_failure: bool,
 }
-impl acacia_render::RenderFeature for FailedRenderFeature {
+impl acacia_render::AcaciaRenderFeature for FailedRenderFeature {
     fn id(&self) -> &'static str {
         "fixture::failed_render"
     }
@@ -151,7 +151,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
         renderer.app.add_resource(acacia_render::CameraRenderers::default());
     }
     for graph_failure in [false, true] {
-        let mut pipeline = acacia_render::RenderPipeline::new();
+        let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(FailedRenderFeature { graph_failure }));
         renderer
             .app
@@ -163,7 +163,7 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .world
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
-            .renderer = acacia_render::Renderer3DId(id);
+            .renderer = acacia_render::AcaciaRenderer3DId(id);
         let assert_expected_error = |error: &acacia_rendering_editor::viewport::ViewportError, context: &str| {
             let acacia_rendering_editor::viewport::ViewportError::RenderFailed(
                 acacia_render::FrameTargetError::Render(source),

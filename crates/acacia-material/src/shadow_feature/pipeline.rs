@@ -24,7 +24,7 @@ pub struct ShadowDepthPipelineRes {
     pub shadow_uniform_buffer: GpuBufferId,
     /// Multiview cascade depth pipeline, built with
     /// `multiview_mask = (1 << cascade_count) - 1`. `Some` whenever
-    /// `config.cascade_count >= 1`; `ShadowFeature` only *uses* it when the
+    /// `config.cascade_count >= 1`; `AcaciaShadowFeature` only *uses* it when the
     /// device supports at least that many multiview views. Rebuilt with the rest
     /// of this resource when the shadow config (and thus `cascade_count`) changes.
     pub cascade_pipeline: Option<acacia_gpu::api::RenderPipeline>,
@@ -368,7 +368,7 @@ impl ShadowDepthPipelineRes {
     /// lit shader: `true` reads cascades from the `shadow_cascades`
     /// `texture_depth_2d_array` (multiview path), `false` reads them from tiles
     /// of the 2D `shadow_atlas` (fallback path). It must match the path that
-    /// `ShadowFeature::build` chose for this frame. When `true`, the cascade
+    /// `AcaciaShadowFeature::build` chose for this frame. When `true`, the cascade
     /// view-projection array uniform is uploaded as well.
     ///
     pub fn upload_shadow_uniforms(

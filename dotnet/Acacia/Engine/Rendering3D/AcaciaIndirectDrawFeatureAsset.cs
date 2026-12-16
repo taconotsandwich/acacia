@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed class AcaciaIndirectDrawFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaIndirectDrawFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("Indirect Draw")]

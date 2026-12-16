@@ -1,4 +1,4 @@
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 
 use super::*;
 
@@ -6,7 +6,7 @@ struct TestFeature {
     id: &'static str,
 }
 
-impl RenderFeature for TestFeature {
+impl AcaciaRenderFeature for TestFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -20,7 +20,7 @@ impl RenderFeature for TestFeature {
 
 #[test]
 fn feature_declares_depth_and_color_slots() {
-    let feature = LineRenderFeature::new();
+    let feature = AcaciaLineRenderFeature::new();
 
     assert_eq!(feature.id(), LINE_RENDER_FEATURE_ID);
     assert_eq!(feature.target(), LINE_COLOR_TARGET);
@@ -39,7 +39,7 @@ fn feature_builds_color_and_depth_attachments() {
     let world = World::new();
     let mut graph = RenderGraph::new(64, 64);
 
-    LineRenderFeature::new().build(&mut graph, &world);
+    AcaciaLineRenderFeature::new().build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), 1);
     assert!(graph.has_resource(LINE_COLOR_TARGET));
@@ -50,7 +50,7 @@ fn feature_builds_color_and_depth_attachments() {
 fn registration_inserts_before_tonemap() {
     let mut world = World::new();
     world.insert_resource(LineRenderTarget::default());
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature { id: "opaque" }));
     pipeline.add_feature(Box::new(TestFeature { id: TONEMAP_FEATURE_ID }));
     pipeline.add_feature(Box::new(TestFeature {
@@ -60,7 +60,7 @@ fn registration_inserts_before_tonemap() {
 
     ensure_line_render_feature(&mut world);
 
-    let info = world.resource::<RenderPipeline>().feature_info();
+    let info = world.resource::<AcaciaRenderPipeline>().feature_info();
     let ids: Vec<_> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(
         ids,
@@ -77,7 +77,7 @@ fn registration_inserts_before_tonemap() {
 fn registration_inserts_before_temporal_aa() {
     let mut world = World::new();
     world.insert_resource(LineRenderTarget::default());
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in [
         "opaque",
         TEMPORAL_AA_FEATURE_ID,
@@ -92,7 +92,7 @@ fn registration_inserts_before_temporal_aa() {
 
     // The resolve publishes the scene colour tone mapping reads: lines
     // drawn into `hdr` after it would not reach the screen.
-    let info = world.resource::<RenderPipeline>().feature_info();
+    let info = world.resource::<AcaciaRenderPipeline>().feature_info();
     let ids: Vec<_> = info.iter().map(|feature| feature.id).collect();
     assert_eq!(
         ids,
@@ -110,18 +110,18 @@ fn registration_inserts_before_temporal_aa() {
 fn registration_is_idempotent() {
     let mut world = World::new();
     world.insert_resource(LineRenderTarget::default());
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
 
     ensure_line_render_feature(&mut world);
     ensure_line_render_feature(&mut world);
 
-    assert_eq!(world.resource::<RenderPipeline>().feature_count(), 1);
+    assert_eq!(world.resource::<AcaciaRenderPipeline>().feature_count(), 1);
 }
 
 #[test]
 fn standalone_line_pipeline_validates() {
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(LineRenderFeature::new()));
+    let mut pipeline = AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(AcaciaLineRenderFeature::new()));
 
     assert!(pipeline.validate().is_ok());
 }

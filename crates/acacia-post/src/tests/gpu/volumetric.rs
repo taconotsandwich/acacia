@@ -4,7 +4,7 @@ use acacia_gpu::{GpuBufferId, GpuDevice};
 use acacia_light3d::SceneLightBuffer;
 use acacia_light3d::shadow::{MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, ShadowBuffer, ShadowUniformBuffer};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
-use acacia_render::feature::{RenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, RenderingPath};
 use acacia_render::{
     CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError, RenderGraph,
 };
@@ -17,7 +17,7 @@ use acacia_shader::ShaderVariantCache;
 use glam::{Mat4, Quat, UVec3, Vec3, Vec4};
 
 use crate::atmosphere_apply::AtmosphereApplyPipelines;
-use crate::{VolumetricConfig, VolumetricFeature};
+use crate::{AcaciaVolumetricFeature, VolumetricConfig};
 
 use super::{
     GpuGraphContext, add_f32_buffer_readback_pass, create_readback_buffer, post_shader_library, read_vec4_buffer,
@@ -72,7 +72,7 @@ fn volumetric_warm_pipelines_guards_and_atmosphere_apply() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let active_feature = VolumetricFeature::with_config(VolumetricConfig {
+    let active_feature = AcaciaVolumetricFeature::with_config(VolumetricConfig {
         enabled: true,
         grid_size: UVec3::new(4, 4, 4),
     });
@@ -86,7 +86,7 @@ fn volumetric_warm_pipelines_guards_and_atmosphere_apply() {
     assert!(matches!(err, PipelineWarmupError::MissingResource(_)));
 
     // Zero grid dimension short-circuits before touching shaders.
-    let zero_grid = VolumetricFeature::with_config(VolumetricConfig {
+    let zero_grid = AcaciaVolumetricFeature::with_config(VolumetricConfig {
         enabled: true,
         grid_size: UVec3::new(0, 4, 4),
     });
@@ -420,7 +420,7 @@ fn scatter_inscatter_r(
         }
     }
 
-    let feature = VolumetricFeature::with_config(VolumetricConfig {
+    let feature = AcaciaVolumetricFeature::with_config(VolumetricConfig {
         enabled: true,
         grid_size: UVec3::new(1, 1, 1),
     });

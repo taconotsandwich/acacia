@@ -172,7 +172,7 @@ use acacia_core::NodePose3D;
 use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
 #[cfg(any(test, feature = "test-support"))]
 use acacia_gpu_test_support::{GpuProbeFailure, GpuProbeFailureClass, gpu_action_or_skip};
-use acacia_render::config::{PipelineConfig, apply_authored_pipeline};
+use acacia_render::config::{AcaciaRendererConfig, apply_authored_pipeline};
 use acacia_render::frame_target::FrameTarget;
 pub use camera::EditorCamera;
 use camera::RenderSurface;
@@ -367,7 +367,7 @@ impl ViewportRenderer {
     /// renderer turns on that its rendering path draws without.
     pub fn apply_authored_renderer(
         &mut self,
-        config: &PipelineConfig,
+        config: &AcaciaRendererConfig,
     ) -> Result<Vec<String>, ViewportError> {
         let dropped = apply_renderer_configuration(&mut self.app.world, config)?;
         self.invalidate_convergence();
@@ -379,7 +379,7 @@ impl ViewportRenderer {
 /// linked package prepare its renderer before and finish it after.
 pub(crate) fn apply_renderer_configuration(
     world: &mut acacia_ecs::World,
-    config: &PipelineConfig,
+    config: &AcaciaRendererConfig,
 ) -> Result<Vec<String>, ViewportError> {
     let mut stages: Vec<_> = acacia_editor_protocol::editor_registry()
         .entries::<acacia_editor_host::world_view::stages::WorldViewRendererStage>()

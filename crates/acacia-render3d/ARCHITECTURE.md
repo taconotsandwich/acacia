@@ -36,8 +36,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
 | `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
-| `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
-| `skinned_mesh` | `SkinnedMeshRenderer`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
+| `gpu_cull`, `indirect` | `AcaciaGpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `AcaciaIndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
+| `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -52,7 +52,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
   static batch), rewriting only changed entities and those settling after
   motion. `MeshGpuStore`: GPU meshes uploaded on first use; `MeshPool`:
   persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
-- `GpuCullFeature`: frustum and Hi-Z compute culling into compacted
+- `AcaciaGpuCullFeature`: frustum and Hi-Z compute culling into compacted
   indices and indirect arguments.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, with per-target
   delta extents; a renderer names only its active `MorphWeight`s.
@@ -71,7 +71,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    changed `InstanceTable` bounds spheres, layer masks and transforms.
 3. `UploadStaticInstances` writes static batches into `InstanceTable` and
    queues uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
-4. Render: `SkinnedMeshDeformFeature` takes queued dispatches.
+4. Render: `AcaciaSkinnedMeshDeformFeature` takes queued dispatches.
    `skinned_mesh_deform` morphs and skins; `mesh_surface_frame` then
    rebuilds normals and tangents, writing `SKINNED_DEFORMATION_READY`.
 

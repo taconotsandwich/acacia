@@ -36136,7 +36136,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Replace the native render pipeline from a baked binary PipelineConfig.</summary>
+    /// <summary>Replace the native render pipeline from a baked binary AcaciaRendererConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_render_pipeline_apply_config_native(IntPtr config_ptr, int config_len);

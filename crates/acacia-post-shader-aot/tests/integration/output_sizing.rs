@@ -10,9 +10,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
-    CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
-    RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderResources, RenderTargetSettings, ResourceSizing,
-    drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
+    PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderResources, RenderTargetSettings,
+    ResourceSizing, drive_render_pipeline,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
 use acacia_rhi::{
@@ -59,7 +59,7 @@ struct NativePipeline {
 impl Resource for NativePipeline {}
 
 struct NativeFeature;
-impl RenderFeature for NativeFeature {
+impl AcaciaRenderFeature for NativeFeature {
     fn id(&self) -> &'static str {
         "test::native_scene"
     }
@@ -126,7 +126,7 @@ impl RenderFeature for NativeFeature {
 }
 
 struct CheckPost;
-impl RenderFeature for CheckPost {
+impl AcaciaRenderFeature for CheckPost {
     fn id(&self) -> &'static str {
         "test::check_native_post"
     }
@@ -211,14 +211,14 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
         .with_label("output_sizing_reference"),
     );
     app.add_resource(pipeline(gpu, shaders, reference, viewport));
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(NativeFeature));
-    pipeline.add_feature(Box::new(acacia_post::BloomFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::ColorGradingFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::AntiAliasingFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaBloomFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaColorGradingFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaAntiAliasingFeature::new()));
     pipeline.add_feature(Box::new(CheckPost));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     app.add_resource(pipeline);
     let frame = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,

@@ -14,8 +14,9 @@ use acacia_render::config::settings::{
 };
 
 use crate::{
-    AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode, BloomConfig, BloomFeature, ColorGradingConfig,
-    ColorGradingFeature, ColorGradingMode, CompositeFeature, TonemapConfig, TonemapFeature,
+    AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaCompositeFeature,
+    AcaciaTonemapFeature, AntiAliasingConfig, AntiAliasingMode, BloomConfig, ColorGradingConfig, ColorGradingMode,
+    TonemapConfig,
 };
 
 /// Register every `acacia-post` catalog feature's constructor into `registry`.
@@ -28,7 +29,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             scatter: setting_f32_in_range(settings, "scatter", BloomConfig::default().scatter, 0.0, 1.0)?,
             max_iterations: setting_u32_at_least(settings, "max_iterations", BloomConfig::default().max_iterations, 1)?,
         };
-        Ok(Box::new(BloomFeature::with_config(config)))
+        Ok(Box::new(AcaciaBloomFeature::with_config(config)))
     });
     registry.register("acacia::color_grading", |settings, _context| {
         let defaults = ColorGradingConfig::default();
@@ -41,10 +42,10 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             temperature: setting_f32(settings, "temperature", defaults.temperature)?,
             tint: setting_f32(settings, "tint", defaults.tint)?,
         };
-        Ok(Box::new(ColorGradingFeature::with_config(config)))
+        Ok(Box::new(AcaciaColorGradingFeature::with_config(config)))
     });
     registry.register("acacia::tonemap", |settings, _context| {
-        Ok(Box::new(TonemapFeature::with_config(TonemapConfig {
+        Ok(Box::new(AcaciaTonemapFeature::with_config(TonemapConfig {
             contrast: setting_non_negative_f32(settings, "contrast", TonemapConfig::default().contrast)?,
         })))
     });
@@ -56,10 +57,10 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             quality: setting_u32(settings, "quality", defaults.quality)?,
             sharpness: setting_non_negative_f32(settings, "sharpness", defaults.sharpness)?,
         };
-        Ok(Box::new(AntiAliasingFeature::with_config(config)))
+        Ok(Box::new(AcaciaAntiAliasingFeature::with_config(config)))
     });
     registry.register("acacia::composite", |_settings, _context| {
-        Ok(Box::new(CompositeFeature))
+        Ok(Box::new(AcaciaCompositeFeature))
     });
 }
 
@@ -78,7 +79,7 @@ fn color_grading_mode_from_settings(
 }
 
 /// Parse the `mode` setting into an [`AntiAliasingMode`], rejecting unsupported
-/// SMAA. Temporal anti-aliasing is its own feature, `acacia::temporal_aa`.
+/// SMAA. Temporal anti-aliasing is its own feature, `acacia::temporal_anti_aliasing`.
 fn anti_aliasing_mode_from_settings(
     settings: &Table,
 ) -> Result<AntiAliasingMode, Box<dyn std::error::Error + Send + Sync>> {

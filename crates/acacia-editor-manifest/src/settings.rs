@@ -31,8 +31,8 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
         ProjectSettingsMetadata::provider::<acacia_app::PlayerSettings>(),
         #[cfg(feature = "editor-package-acacia-rendering")]
         ProjectSettingsMetadata {
-            type_name: Some(acacia_render::RenderPipelineSettings::ASSET_TYPE),
-            ..ProjectSettingsMetadata::provider::<acacia_render::RenderPipelineSettings>()
+            type_name: Some(acacia_render::AcaciaRenderPipelineAsset::ASSET_TYPE),
+            ..ProjectSettingsMetadata::provider::<acacia_render::AcaciaRenderPipelineAsset>()
         },
         #[cfg(feature = "editor-package-acacia-rendering")]
         ProjectSettingsMetadata {

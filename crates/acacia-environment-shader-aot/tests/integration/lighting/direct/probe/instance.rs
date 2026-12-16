@@ -62,7 +62,7 @@ impl InstanceProbe {
 
 pub(in crate::lighting) struct InstanceProbeFeature;
 
-impl RenderFeature for InstanceProbeFeature {
+impl AcaciaRenderFeature for InstanceProbeFeature {
     fn id(&self) -> &'static str {
         "test::lighting_generic_instance_probe"
     }

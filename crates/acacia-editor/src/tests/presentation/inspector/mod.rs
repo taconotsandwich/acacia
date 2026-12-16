@@ -35,4 +35,5 @@ mod colors;
 mod feedback;
 mod fields;
 mod references;
+mod renderers;
 mod scripts;

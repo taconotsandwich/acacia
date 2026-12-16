@@ -7,7 +7,7 @@ use acacia_render::config::settings::{
     setting_f32_in_range, setting_non_negative_f32, setting_positive_f32, setting_u32, setting_u32_at_least,
     setting_u32_in_range,
 };
-use acacia_render::{PipelineConfig, RenderTargetSettings};
+use acacia_render::{AcaciaRendererConfig, RenderTargetSettings};
 use acacia_render3d::{IndirectDrawBuffer, indirect_draw_config_from_settings};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rendering_ffi::render_pipeline::{PipelineApply, PipelinePrepareError};
@@ -134,12 +134,8 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
     world.insert_resource(default_materials);
 }
 
-pub(crate) fn prepare(config: &PipelineConfig) -> Result<PipelineApply, PipelinePrepareError> {
-    let shadow_config = match config
-        .features
-        .iter()
-        .find(|feature| feature.id == "acacia::shadow_csm")
-    {
+pub(crate) fn prepare(config: &AcaciaRendererConfig) -> Result<PipelineApply, PipelinePrepareError> {
+    let shadow_config = match config.features.iter().find(|feature| feature.id == "acacia::shadow") {
         Some(feature) => {
             let shadow_config =
                 shadow_config_from_settings(&feature.settings).map_err(PipelinePrepareError::InvalidSetting)?;

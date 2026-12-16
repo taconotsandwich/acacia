@@ -1,13 +1,13 @@
 use acacia_gpu::GpuTextureId;
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::EnvironmentEffects;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::debug::compiled_pass_names;
 use acacia_rhi::TextureFormat;
 
 use super::*;
-use crate::features::OpaqueUnlitFeature;
-use crate::pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, GBufferFeature};
+use crate::features::AcaciaOpaqueFeature;
+use crate::pbr_features::{AcaciaDeferredLightingFeature, AcaciaForwardOpaquePbrFeature, AcaciaGBufferFeature};
 
 fn world_with_motion(motion_vectors: bool) -> World {
     let mut world = World::new();
@@ -29,20 +29,20 @@ fn world_with_motion(motion_vectors: bool) -> World {
 /// and the passes to the swapchain, as compiled.
 fn deferred_pass_names(world: &World) -> Vec<String> {
     let mut graph = RenderGraph::new(64, 64);
-    GBufferFeature.build(&mut graph, world);
-    DeferredLightingFeature.build(&mut graph, world);
-    OpaqueUnlitFeature.build(&mut graph, world);
-    ForwardOpaquePbrFeature.build(&mut graph, world);
-    ObjectMotionFeature.build(&mut graph, world);
+    AcaciaGBufferFeature.build(&mut graph, world);
+    AcaciaDeferredLightingFeature.build(&mut graph, world);
+    AcaciaOpaqueFeature.build(&mut graph, world);
+    AcaciaForwardOpaquePbrFeature.build(&mut graph, world);
+    AcaciaObjectMotionFeature.build(&mut graph, world);
     if graph.has_resource(MOTION) {
         graph.add_pass("motion_probe", |b| {
             b.read(MOTION);
             b.write_color("hdr", TextureFormat::Rgba16Float);
         });
     }
-    TonemapFeature::new().build(&mut graph, world);
+    AcaciaTonemapFeature::new().build(&mut graph, world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, world);
+    AcaciaCompositeFeature.build(&mut graph, world);
     graph.set_output("swapchain");
     let compiled = graph.compile().expect("graph should compile");
     compiled_pass_names(&graph, &compiled)
@@ -55,7 +55,7 @@ fn deferred_pass_names(world: &World) -> Vec<String> {
 fn object_motion_draws_only_in_outputs_that_sample_motion() {
     for motion_vectors in [false, true] {
         let world = world_with_motion(motion_vectors);
-        assert_eq!(ObjectMotionFeature.draws_in_output(&world), motion_vectors);
+        assert_eq!(AcaciaObjectMotionFeature.draws_in_output(&world), motion_vectors);
         let names = deferred_pass_names(&world);
         assert_eq!(
             names.iter().any(|name| name == "object_motion"),
@@ -63,7 +63,7 @@ fn object_motion_draws_only_in_outputs_that_sample_motion() {
             "{names:?}"
         );
     }
-    assert!(!ObjectMotionFeature.draws_in_output(&World::new()));
+    assert!(!AcaciaObjectMotionFeature.draws_in_output(&World::new()));
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
 #[test]
 fn object_motion_pass_reads_opaque_compaction_when_present() {
     use crate::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
-    use crate::opaque_batches::{AlphaVariant, BatchPipelineSpec, OpaqueBucket, OpaqueCompactionFeature};
+    use crate::opaque_batches::{AcaciaOpaqueCompactionFeature, AlphaVariant, BatchPipelineSpec, OpaqueBucket};
     use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 
     let mut world = world_with_motion(true);
@@ -227,9 +227,9 @@ fn object_motion_pass_reads_opaque_compaction_when_present() {
     world.insert_resource(plan);
 
     let mut graph = RenderGraph::new(64, 64);
-    OpaqueCompactionFeature::new().build(&mut graph, &world);
-    GBufferFeature.build(&mut graph, &world);
-    ObjectMotionFeature.build(&mut graph, &world);
+    AcaciaOpaqueCompactionFeature::new().build(&mut graph, &world);
+    AcaciaGBufferFeature.build(&mut graph, &world);
+    AcaciaObjectMotionFeature.build(&mut graph, &world);
     graph.add_pass("motion_probe", |b| {
         b.read(MOTION);
         b.write_color("swapchain", TextureFormat::Rgba8Unorm);

@@ -121,7 +121,7 @@ fn identical_rebuild_does_not_require_another_upload() {
 
 #[test]
 fn indirect_feature_declares_args_buffer() {
-    let feature = IndirectDrawFeature::with_config(IndirectDrawConfig {
+    let feature = AcaciaIndirectDrawFeature::with_config(IndirectDrawConfig {
         max_draws: 8,
         compact_draws: true,
     });

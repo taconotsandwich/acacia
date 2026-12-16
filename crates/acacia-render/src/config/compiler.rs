@@ -4,21 +4,23 @@ use acacia_binary::{Table, Value};
 
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
-use super::{AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RenderConfigError, RendererContext};
+use super::{
+    AcaciaRenderFeatureConfig, AcaciaRendererConfig, AcaciaRendererContext, AuthoredFeatureDomain, RenderConfigError,
+};
 use crate::RenderingPath;
 
 pub fn compile_authored_renderer<F>(
     renderer: &Table,
     mut resolve_feature: F,
-) -> Result<PipelineConfig, RenderConfigError>
+) -> Result<AcaciaRendererConfig, RenderConfigError>
 where
     F: FnMut(&str) -> Result<Table, Box<dyn std::error::Error + Send + Sync>>,
 {
     let asset_type = required_string(renderer, "type")?;
     let asset_type = short_type(asset_type);
     let context = match asset_type {
-        "AcaciaRenderer3DAsset" => RendererContext::Renderer3D,
-        "AcaciaRenderer2DAsset" => RendererContext::Renderer2D,
+        "AcaciaRenderer3DAsset" => AcaciaRendererContext::Renderer3D,
+        "AcaciaRenderer2DAsset" => AcaciaRendererContext::Renderer2D,
         "AcaciaRendererAsset" => {
             return Err(RenderConfigError::AbstractRendererAssetType);
         }
@@ -30,7 +32,7 @@ where
     };
     reject_unknown_renderer_fields(renderer, context)?;
 
-    let rendering_path = if context == RendererContext::Renderer3D {
+    let rendering_path = if context == AcaciaRendererContext::Renderer3D {
         Some(renderer_integer(
             renderer,
             "rendering_path",
@@ -42,7 +44,7 @@ where
     if rendering_path.is_some_and(|path| RenderingPath::from_authored(path).is_none()) {
         return Err(RenderConfigError::InvalidCompilerRenderingPath);
     }
-    let isometric_angle = if context == RendererContext::Renderer2D {
+    let isometric_angle = if context == AcaciaRendererContext::Renderer2D {
         Some(renderer_number(renderer, "isometric_angle", 45.0)?)
     } else {
         None
@@ -104,7 +106,7 @@ where
         compiled.push((
             order,
             source_index,
-            FeatureConfig {
+            AcaciaRenderFeatureConfig {
                 id: descriptor.feature_id.to_string(),
                 enabled,
                 settings,
@@ -113,7 +115,7 @@ where
     }
     compiled.sort_by_key(|(order, source_index, _)| (*order, *source_index));
 
-    let config = PipelineConfig {
+    let config = AcaciaRendererConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
         isometric_angle,
@@ -125,7 +127,7 @@ where
 }
 
 fn validate_feature_domain(
-    context: RendererContext,
+    context: AcaciaRendererContext,
     domain: AuthoredFeatureDomain,
     feature_ref: &str,
     authored_type: &str,
@@ -133,15 +135,15 @@ fn validate_feature_domain(
     let valid = matches!(domain, AuthoredFeatureDomain::Shared)
         || matches!(
             (context, domain),
-            (RendererContext::Renderer3D, AuthoredFeatureDomain::Renderer3D)
-                | (RendererContext::Renderer2D, AuthoredFeatureDomain::Renderer2D)
+            (AcaciaRendererContext::Renderer3D, AuthoredFeatureDomain::Renderer3D)
+                | (AcaciaRendererContext::Renderer2D, AuthoredFeatureDomain::Renderer2D)
         );
     if valid {
         return Ok(());
     }
     let renderer = match context {
-        RendererContext::Renderer3D => "AcaciaRenderer3DAsset",
-        RendererContext::Renderer2D => "AcaciaRenderer2DAsset",
+        AcaciaRendererContext::Renderer3D => "AcaciaRenderer3DAsset",
+        AcaciaRendererContext::Renderer2D => "AcaciaRenderer2DAsset",
     };
     Err(RenderConfigError::IncompatibleFeatureDomain {
         reference: feature_ref.to_owned(),
@@ -172,7 +174,7 @@ fn feature_references(renderer: &Table) -> Result<Vec<&str>, RenderConfigError> 
         .collect()
 }
 
-fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) -> Result<(), RenderConfigError> {
+fn reject_unknown_renderer_fields(renderer: &Table, context: AcaciaRendererContext) -> Result<(), RenderConfigError> {
     const SHARED: &[&str] = &["type", "feature_assets"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
     const RENDERER_2D_ONLY: &[&str] = &["isometric_angle"];
@@ -182,7 +184,7 @@ fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) ->
             continue;
         }
         if RENDERER_3D_ONLY.contains(&key.as_str()) {
-            if context == RendererContext::Renderer3D {
+            if context == AcaciaRendererContext::Renderer3D {
                 continue;
             }
             return Err(RenderConfigError::RendererFieldWrongType {
@@ -191,7 +193,7 @@ fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) ->
             });
         }
         if RENDERER_2D_ONLY.contains(&key.as_str()) {
-            if context == RendererContext::Renderer2D {
+            if context == AcaciaRendererContext::Renderer2D {
                 continue;
             }
             return Err(RenderConfigError::RendererFieldWrongType {

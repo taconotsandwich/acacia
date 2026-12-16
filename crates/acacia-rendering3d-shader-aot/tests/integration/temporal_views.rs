@@ -16,9 +16,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
 use acacia_render::{
-    CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
-    FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph,
-    RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, CurrentViewHistory,
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
+    RenderGraph, RenderOutputDescriptor, RenderTargetSettings, drive_render_pipeline,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, DepthStencilState};
 use acacia_rhi::{
@@ -126,7 +126,7 @@ impl Resource for CounterPipelines {}
 /// at more than one sample its counter is a resolved multisampled target.
 struct CounterFeature;
 
-impl RenderFeature for CounterFeature {
+impl AcaciaRenderFeature for CounterFeature {
     fn id(&self) -> &'static str {
         "test::temporal_counter"
     }
@@ -266,7 +266,7 @@ impl TemporalApp {
             ..RenderTargetSettings::default()
         });
         app.add_resource(counter_pipelines(gpu, shaders, sample_count));
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(CounterFeature));
         app.add_resource(pipeline);
         app.add_resource(FrameOutputs::default());

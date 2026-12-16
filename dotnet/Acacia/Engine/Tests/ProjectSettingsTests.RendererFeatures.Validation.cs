@@ -70,7 +70,7 @@ public partial class ProjectSettingsTests
         var diagnostics = s.Validate();
 
         Assert.Contains(diagnostics, d =>
-            d.Code == "ACRP109" && d.Message.Contains("acacia::opaque_unlit", StringComparison.Ordinal)
+            d.Code == "ACRP109" && d.Message.Contains("acacia::opaque", StringComparison.Ordinal)
         );
     }
 
@@ -127,7 +127,7 @@ public partial class ProjectSettingsTests
 
         Assert.Contains(diagnostics, diagnostic =>
             diagnostic.Code == "ACRP109"
-            && diagnostic.Message.Contains("acacia::decals", StringComparison.Ordinal)
+            && diagnostic.Message.Contains("acacia::decal", StringComparison.Ordinal)
             && diagnostic.Message.Contains("acacia::ssao", StringComparison.Ordinal)
         );
         Assert.Contains(diagnostics, diagnostic =>
@@ -196,9 +196,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererFeatureAssets_ExposeBuiltInFeatureIds()
+    public void AcaciaRenderFeatureAssets_ExposeBuiltInFeatureIds()
     {
-        AcaciaRendererFeatureAsset[] features =
+        AcaciaRenderFeatureAsset[] features =
         {
             new AcaciaShadowFeatureAsset(),
             new AcaciaOpaqueFeatureAsset(),
@@ -213,7 +213,7 @@ public partial class ProjectSettingsTests
             new AcaciaDeferredLightingFeatureAsset(),
             new AcaciaSubsurfaceFeatureAsset(),
             new AcaciaSkyFeatureAsset(),
-            new AcaciaHizFeatureAsset(),
+            new AcaciaHiZBuildFeatureAsset(),
             new AcaciaSsrFeatureAsset(),
             new AcaciaDepthOfFieldFeatureAsset(),
             new AcaciaMotionBlurFeatureAsset(),
@@ -230,7 +230,7 @@ public partial class ProjectSettingsTests
             new AcaciaCompositeFeatureAsset(),
             new AcaciaGpuCullFeatureAsset(),
             new AcaciaIndirectDrawFeatureAsset(),
-            new AcaciaSkinnedMeshFeatureAsset(),
+            new AcaciaSkinnedMeshDeformFeatureAsset(),
         };
 
         var ids = features.Select(f => f.FeatureId).ToArray();
@@ -238,20 +238,20 @@ public partial class ProjectSettingsTests
         Assert.Equal(
             new[]
             {
-                AcaciaRenderFeatureIds.ShadowCsm,
-                AcaciaRenderFeatureIds.OpaqueUnlit,
+                AcaciaRenderFeatureIds.Shadow,
+                AcaciaRenderFeatureIds.Opaque,
                 AcaciaRenderFeatureIds.Transparent,
                 AcaciaRenderFeatureIds.LightClusters,
                 AcaciaRenderFeatureIds.GBuffer,
                 AcaciaRenderFeatureIds.DepthCopy,
-                AcaciaRenderFeatureIds.Decals,
+                AcaciaRenderFeatureIds.Decal,
                 AcaciaRenderFeatureIds.Ssao,
                 AcaciaRenderFeatureIds.Volumetric,
-                AcaciaRenderFeatureIds.ContactShadows,
+                AcaciaRenderFeatureIds.ContactShadow,
                 AcaciaRenderFeatureIds.DeferredLighting,
                 AcaciaRenderFeatureIds.Subsurface,
                 AcaciaRenderFeatureIds.Sky,
-                AcaciaRenderFeatureIds.HizBuild,
+                AcaciaRenderFeatureIds.HiZBuild,
                 AcaciaRenderFeatureIds.Ssr,
                 AcaciaRenderFeatureIds.DepthOfField,
                 AcaciaRenderFeatureIds.MotionBlur,
@@ -268,7 +268,7 @@ public partial class ProjectSettingsTests
                 AcaciaRenderFeatureIds.Composite,
                 AcaciaRenderFeatureIds.GpuCull,
                 AcaciaRenderFeatureIds.IndirectDraw,
-                AcaciaRenderFeatureIds.SkinnedMeshes,
+                AcaciaRenderFeatureIds.SkinnedMeshDeform,
             },
             ids
         );
@@ -301,8 +301,8 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaCompositeFeatureAsset().IsNativeBacked);
         Assert.False(new AcaciaGpuCullFeatureAsset().IsNativeBacked);
         Assert.True(new AcaciaIndirectDrawFeatureAsset().IsNativeBacked);
-        Assert.False(new AcaciaSkinnedMeshFeatureAsset().IsNativeBacked);
-        Assert.False(new AcaciaSkinnedMeshFeatureAsset().Enabled);
+        Assert.False(new AcaciaSkinnedMeshDeformFeatureAsset().IsNativeBacked);
+        Assert.False(new AcaciaSkinnedMeshDeformFeatureAsset().Enabled);
     }
 
     [Fact]
@@ -316,11 +316,11 @@ public partial class ProjectSettingsTests
         // resolves. Reflecting the classes (rather than listing them by hand)
         // also catches a newly added native-backed feature that forgets to
         // register on either side: whichever list drifts fails its test.
-        var featureBase = typeof(AcaciaRendererFeatureAsset);
+        var featureBase = typeof(AcaciaRenderFeatureAsset);
         var nativeBackedIds = featureBase
             .Assembly.GetTypes()
             .Where(type => type.IsClass && !type.IsAbstract && featureBase.IsAssignableFrom(type))
-            .Select(type => (AcaciaRendererFeatureAsset)Activator.CreateInstance(type, nonPublic: true)!)
+            .Select(type => (AcaciaRenderFeatureAsset)Activator.CreateInstance(type, nonPublic: true)!)
             .Where(feature => feature.IsNativeBacked)
             .Select(feature => feature.FeatureId.Value)
             .OrderBy(value => value, StringComparer.Ordinal)
@@ -328,15 +328,15 @@ public partial class ProjectSettingsTests
 
         var expected = new[]
         {
-            AcaciaRenderFeatureIdValues.ShadowCsm,
+            AcaciaRenderFeatureIdValues.Shadow,
             AcaciaRenderFeatureIdValues.LightClusters,
-            AcaciaRenderFeatureIdValues.OpaqueUnlit,
+            AcaciaRenderFeatureIdValues.Opaque,
             AcaciaRenderFeatureIdValues.Transparent,
             AcaciaRenderFeatureIdValues.GBuffer,
             AcaciaRenderFeatureIdValues.DepthCopy,
-            AcaciaRenderFeatureIdValues.Decals,
+            AcaciaRenderFeatureIdValues.Decal,
             AcaciaRenderFeatureIdValues.Ssao,
-            AcaciaRenderFeatureIdValues.ContactShadows,
+            AcaciaRenderFeatureIdValues.ContactShadow,
             AcaciaRenderFeatureIdValues.DeferredLighting,
             AcaciaRenderFeatureIdValues.Subsurface,
             AcaciaRenderFeatureIdValues.Sky,
@@ -459,7 +459,10 @@ public partial class ProjectSettingsTests
         };
         Assert.Empty(valid.Validate());
         var config = TestDataPayload.DecodeTable(valid.ToPipelineConfigPayload());
-        var settings = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::temporal_aa"), "settings");
+        var settings = TestDataPayload.Table(
+            TestDataPayload.Feature(config, "acacia::temporal_anti_aliasing"),
+            "settings"
+        );
         Assert.Equal(2L, Convert.ToInt64(settings["quality"]));
         Assert.Equal(0.25, Assert.IsType<double>(settings["sharpness"]), 5);
         Assert.Equal(0.05, Assert.IsType<double>(settings["current_frame_weight"]), 5);
@@ -481,7 +484,7 @@ public partial class ProjectSettingsTests
         Assert.Contains(resolvedAfterBloom.Validate(), diagnostic =>
             diagnostic.Code == "ACRP109"
             && diagnostic.Message.Contains(
-                "'acacia::temporal_aa' must be ordered before 'acacia::bloom'",
+                "'acacia::temporal_anti_aliasing' must be ordered before 'acacia::bloom'",
                 StringComparison.Ordinal
             )
         );
@@ -501,7 +504,7 @@ public partial class ProjectSettingsTests
         Assert.Contains(resolvedBeforeTransparent.Validate(), diagnostic =>
             diagnostic.Code == "ACRP109"
             && diagnostic.Message.Contains(
-                "'acacia::transparent' must be ordered before 'acacia::temporal_aa'",
+                "'acacia::transparent' must be ordered before 'acacia::temporal_anti_aliasing'",
                 StringComparison.Ordinal
             )
         );
@@ -528,7 +531,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererFeatureAsset_LoadsInheritedFields()
+    public void AcaciaRenderFeatureAsset_LoadsInheritedFields()
     {
         DataBridge.ClearCache();
         var id = AssetId.New();

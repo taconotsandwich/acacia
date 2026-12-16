@@ -7,8 +7,8 @@
 use acacia_app::{App, Plugin};
 use acacia_render::config::{RenderFeatureConstructorRegistry, insert_feature_in_canonical_order};
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs, RenderOutputPreparers,
-    RenderPipeline,
+    AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, InterleavedCameraJobs,
+    RenderOutputPreparers,
 };
 
 use crate::atlas_upload::register_atlas_upload_system;
@@ -16,7 +16,7 @@ use crate::camera_jobs::{
     interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output, render_interleaved_camera2d,
 };
 use crate::frame_prep::register_frame_prep_system;
-use crate::render_feature::feature::SpritesFeature;
+use crate::render_feature::feature::{AcaciaSpritesFeature, AcaciaWorldSpritesFeature};
 use crate::render_feature::{RenderDrawRegistry2D, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
 use crate::view_uniform::register_view_uniform_system;
@@ -35,10 +35,10 @@ pub struct RenderPlugin2D;
 impl Plugin for RenderPlugin2D {
     fn build(&self, app: &mut App) {
         let light2d_active = light2d_active(&app.world);
-        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
             insert_sprites_features(pipeline, light2d_active);
         } else {
-            tracing::warn!("RenderPlugin2D: RenderPipeline resource missing; sprites feature not registered");
+            tracing::warn!("RenderPlugin2D: AcaciaRenderPipeline resource missing; sprites feature not registered");
         }
         register_sprite_render_prep(app);
         // Register the authored sprite features this package owns. RenderPlugin2D is
@@ -57,7 +57,7 @@ pub struct InterleavedCamera2DPlugin;
 impl Plugin for InterleavedCamera2DPlugin {
     fn build(&self, app: &mut App) {
         let light2d_active = light2d_active(&app.world);
-        let mut chain = RenderPipeline::new();
+        let mut chain = AcaciaRenderPipeline::new();
         #[cfg(feature = "lighting-2d")]
         if light2d_active {
             acacia_light2d::add_light_2d_render_features(&mut chain);
@@ -82,13 +82,13 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     // An authored 2D renderer configures the `Camera2D` layer; in a 3D chain
     // the sprites the 3D cameras see draw in their own feature.
     registry.register("acacia::sprites", |_settings, _context| {
-        Ok(Box::new(SpritesFeature::camera_2d_layer("ldr")))
+        Ok(Box::new(AcaciaSpritesFeature::camera_2d_layer("ldr")))
     });
     registry.register("acacia::world_sprites", |_settings, context| {
-        if context != acacia_render::config::RendererContext::Renderer3D {
+        if context != acacia_render::config::AcaciaRendererContext::Renderer3D {
             return Err("world sprites require a 3D renderer".into());
         }
-        Ok(Box::new(SpritesFeature::world_sprites()))
+        Ok(Box::new(AcaciaWorldSpritesFeature))
     });
 }
 
@@ -118,18 +118,18 @@ fn light2d_active(_world: &acacia_ecs::World) -> bool {
     false
 }
 
-fn insert_sprites_features(pipeline: &mut RenderPipeline, light2d_active: bool) {
+fn insert_sprites_features(pipeline: &mut AcaciaRenderPipeline, light2d_active: bool) {
     // In a 3D chain the sprites a 3D camera sees draw into `hdr` among its
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
-    let has_3d = pipeline.has_feature("acacia::opaque_unlit") || pipeline.has_feature("acacia::gbuffer");
+    let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
     if has_3d {
-        insert_feature_in_canonical_order(pipeline, Box::new(SpritesFeature::world_sprites()));
+        insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWorldSpritesFeature));
     }
     let layer = |target: &'static str| {
         Box::new(if has_3d {
-            SpritesFeature::camera_2d_layer(target)
+            AcaciaSpritesFeature::camera_2d_layer(target)
         } else {
-            SpritesFeature::with_target(target)
+            AcaciaSpritesFeature::with_target(target)
         })
     };
     let lit_target = if light2d_active {

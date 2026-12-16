@@ -10,9 +10,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
-    RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderResources, RenderTargetSettings,
-    ResourceSizing, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderResources,
+    RenderTargetSettings, ResourceSizing, drive_render_pipeline,
 };
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
 use acacia_rhi::{
@@ -71,7 +71,7 @@ struct VolumePipelines {
 impl Resource for VolumePipelines {}
 
 struct VolumeFeature;
-impl RenderFeature for VolumeFeature {
+impl AcaciaRenderFeature for VolumeFeature {
     fn id(&self) -> &'static str {
         "test::graph_volumes"
     }
@@ -188,7 +188,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32) 
     app.world.insert_resource(textures);
     app.world.insert_resource(pool);
     app.add_resource(pipelines(gpu, shaders, array));
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(VolumeFeature));
     app.add_resource(pipeline);
     let frame = FrameTargetDescriptor::new(

@@ -143,7 +143,7 @@ mod authored_material_gpu_tests {
     use acacia_material::AuthoredMaterialStore;
     use acacia_mesh::{Mesh, cube_mesh};
     use acacia_render::frame_target::FrameTargetDescriptor;
-    use acacia_render::{CameraClearMode, RenderPipeline, ScreenSize};
+    use acacia_render::{AcaciaRenderPipeline, CameraClearMode, ScreenSize};
     use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
     use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
     use glam::{Quat, Vec3};
@@ -398,8 +398,8 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         app.add_resource(ScreenSize { width: 64, height: 64 });
         let _ = app
             .world
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa");
+            .resource_mut::<AcaciaRenderPipeline>()
+            .remove_feature("acacia::temporal_anti_aliasing");
         app
     }
 

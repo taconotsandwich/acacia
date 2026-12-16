@@ -1,4 +1,4 @@
-//! The pipeline and bindings [`TemporalAaFeature`](super::TemporalAaFeature)
+//! The pipeline and bindings [`AcaciaTemporalAntiAliasingFeature`](super::AcaciaTemporalAntiAliasingFeature)
 //! resolves with: the scene colour, the history, the view's depth, its
 //! motion, a linear sampler, the parameters and its reactive pixels.
 

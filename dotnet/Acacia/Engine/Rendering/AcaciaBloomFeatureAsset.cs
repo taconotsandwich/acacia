@@ -1,7 +1,7 @@
 #nullable enable
 namespace Acacia.Engine.Rendering;
 
-public sealed class AcaciaBloomFeatureAsset : AcaciaRendererFeatureAsset
+public sealed class AcaciaBloomFeatureAsset : AcaciaRenderFeatureAsset
 {
     [SerializeField]
     [Group("Bloom")]

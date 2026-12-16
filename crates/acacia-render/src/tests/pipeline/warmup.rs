@@ -25,7 +25,7 @@ struct ObservedFeature {
     observations: Observations,
 }
 
-impl RenderFeature for ObservedFeature {
+impl AcaciaRenderFeature for ObservedFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -46,9 +46,9 @@ impl RenderFeature for ObservedFeature {
     }
 }
 
-fn pipeline(declarations: &[(&'static str, Declaration)]) -> (RenderPipeline, Observations) {
+fn pipeline(declarations: &[(&'static str, Declaration)]) -> (AcaciaRenderPipeline, Observations) {
     let observations = Observations::default();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for &(id, declare) in declarations {
         pipeline.add_feature(Box::new(ObservedFeature {
             id,

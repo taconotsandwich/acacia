@@ -5,15 +5,15 @@ use acacia_render::debug::compiled_pass_names;
 
 #[test]
 fn decal_feature_id_and_name() {
-    let feature = DecalFeature::new();
-    assert_eq!(feature.id(), "acacia::decals");
+    let feature = AcaciaDecalFeature::new();
+    assert_eq!(feature.id(), "acacia::decal");
     assert_eq!(feature.name(), "Deferred Decals");
     assert!(!feature.description().is_empty());
 }
 
 #[test]
 fn decal_feature_requires_depth_and_gbuffer() {
-    let feature = DecalFeature::new();
+    let feature = AcaciaDecalFeature::new();
     let requires = feature.requires();
     assert_eq!(requires.len(), 4);
     assert!(requires.contains(&PipelineSlot::Color("depth_linear".into())));
@@ -24,7 +24,7 @@ fn decal_feature_requires_depth_and_gbuffer() {
 
 #[test]
 fn decal_feature_produces_gbuffer_channels() {
-    let feature = DecalFeature::new();
+    let feature = AcaciaDecalFeature::new();
     let produces = feature.produces();
     assert_eq!(produces.len(), 3);
     assert!(produces.contains(&PipelineSlot::Color("albedo".into())));
@@ -190,13 +190,13 @@ fn decals_pass_appears_after_gbuffer_and_depth_copy() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    crate::pbr_features::GBufferFeature.build(&mut graph, &world);
-    acacia_post::DepthCopyFeature.build(&mut graph, &world);
-    DecalFeature::new().build(&mut graph, &world);
-    crate::pbr_features::DeferredLightingFeature.build(&mut graph, &world);
-    acacia_post::TonemapFeature::new().build(&mut graph, &world);
+    crate::pbr_features::AcaciaGBufferFeature.build(&mut graph, &world);
+    acacia_post::AcaciaDepthCopyFeature.build(&mut graph, &world);
+    AcaciaDecalFeature::new().build(&mut graph, &world);
+    crate::pbr_features::AcaciaDeferredLightingFeature.build(&mut graph, &world);
+    acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    acacia_post::CompositeFeature.build(&mut graph, &world);
+    acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile with decals");
@@ -217,14 +217,14 @@ fn graph_compiles_with_decals_pass() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    crate::pbr_features::GBufferFeature.build(&mut graph, &world);
+    crate::pbr_features::AcaciaGBufferFeature.build(&mut graph, &world);
 
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
         b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
-    DecalFeature::new().build(&mut graph, &world);
+    AcaciaDecalFeature::new().build(&mut graph, &world);
 
     graph.add_pass("lighting", |b| {
         b.read("albedo");
@@ -247,13 +247,13 @@ fn graph_compiles_with_decals_pass() {
 
 #[test]
 fn pipeline_validates_with_decals() {
-    let mut pipeline = acacia_render::RenderPipeline::new();
-    pipeline.add_feature(Box::new(crate::pbr_features::GBufferFeature));
-    pipeline.add_feature(Box::new(acacia_post::DepthCopyFeature));
-    pipeline.add_feature(Box::new(DecalFeature::new()));
-    pipeline.add_feature(Box::new(crate::pbr_features::DeferredLightingFeature));
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(crate::pbr_features::AcaciaGBufferFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaDepthCopyFeature));
+    pipeline.add_feature(Box::new(AcaciaDecalFeature::new()));
+    pipeline.add_feature(Box::new(crate::pbr_features::AcaciaDeferredLightingFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     let result = pipeline.validate();
     match result {
         Ok(()) => {}

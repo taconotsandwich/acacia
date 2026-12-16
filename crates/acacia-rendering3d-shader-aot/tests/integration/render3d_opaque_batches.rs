@@ -15,9 +15,9 @@ use acacia_material::{
 };
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
 use acacia_render::camera::CameraClearMode;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
-use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderPipeline, ScreenSize};
+use acacia_render::{AcaciaRenderPipeline, FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex, MaterialId,
     MeshFilter, MeshRenderer, MeshVertexOverrideStore, Projection, RenderPlugin3D, StaticInstanceBatch,
@@ -179,7 +179,7 @@ fn readback_compaction(
     let dst_args_pass = dst_args.clone();
     let dst_inst_pass = dst_inst.clone();
     let mut graph = acacia_render::graph::RenderGraph::new(16, 16);
-    acacia_material::OpaqueCompactionFeature::new().build(&mut graph, world);
+    acacia_material::AcaciaOpaqueCompactionFeature::new().build(&mut graph, world);
     graph.add_compute_pass("test_compaction_readback", |b| {
         let args_id = b.read_buffer("opaque_indirect_args");
         let inst_id = b.read_buffer("opaque_compacted_instances");
@@ -355,8 +355,8 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     });
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .resource_mut::<AcaciaRenderPipeline>()
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<RenderLayers>("RenderLayers");
@@ -770,7 +770,7 @@ fn opaque_paths_pixel_parity_between_batched_and_direct_reference() {
         pixels
     };
 
-    // Frame A: GPU batched path (MeshPool + OpaqueCompactionFeature + indirect draw).
+    // Frame A: GPU batched path (MeshPool + AcaciaOpaqueCompactionFeature + indirect draw).
     let mut batched_scene = setup_opaque_scene(&gpu);
     let batched_pixels = render_target_pixels(&mut batched_scene);
     {
@@ -788,13 +788,13 @@ fn opaque_paths_pixel_parity_between_batched_and_direct_reference() {
         }
     }
 
-    // Frame B: direct unbatched reference (removing OpaqueCompactionFeature exercises direct draw_indexed).
+    // Frame B: direct unbatched reference (removing AcaciaOpaqueCompactionFeature exercises direct draw_indexed).
     let mut direct_scene = setup_opaque_scene(&gpu);
     assert!(
         direct_scene
             .app
             .world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::opaque_compaction")
     );
     let direct_pixels = render_target_pixels(&mut direct_scene);

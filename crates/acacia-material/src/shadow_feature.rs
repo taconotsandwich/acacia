@@ -15,7 +15,7 @@ use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, Spo
 use acacia_mesh::SurfaceVertex;
 use acacia_render::MultiviewSupport;
 use acacia_render::context::RenderResources;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::{Camera3D, ExclusiveCamera3D};
 use glam::{Mat4, Vec3, Vec4};
@@ -38,7 +38,7 @@ pub(crate) use local_maps::LocalShadowMaps;
 pub(crate) use output::{prepare_shadow_output, restore_cascades};
 pub use pipeline::ShadowDepthPipelineRes;
 pub(crate) use prepare::prepare_shadows;
-pub use render::ShadowFeature;
+pub use render::AcaciaShadowFeature;
 
 #[cfg(test)]
 use acacia_render::frustum_corners_world;

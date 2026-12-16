@@ -7,14 +7,15 @@ use acacia_ecs::WorldTransform2D;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, ImageLoader, Texture};
-use acacia_light2d::{LightActive2D, LightPlugin2D, LightRenderFeature2D};
+use acacia_light2d::{AcaciaLightRenderFeature2D, LightActive2D, LightPlugin2D};
 use acacia_loader::AssetServer;
 use acacia_render::{
-    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline, RenderTargetSettings,
-    ScreenSize, feature::RenderFeature,
+    AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings,
+    ScreenSize, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin, SpritesFeature, TextureAtlas,
+    AcaciaSpritesFeature, Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin,
+    TextureAtlas,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, TextureAspect,
@@ -54,7 +55,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     app.add_resource(TextureStore::new());
     app.add_resource(ShaderVariantCache::new(Arc::new(shaders)));
     app.add_resource(RenderTargetSettings::default());
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(ScreenSize {
         width: SIZE,
         height: SIZE,
@@ -161,10 +162,10 @@ fn draw(app: &mut App, gpu: &GpuDevice, color: GpuTextureId, normal: GpuTextureI
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
     graph.import_texture(SPRITE_NORMAL_TARGET, normal);
     if app.world.get_resource::<LightActive2D>().is_some() {
-        SpritesFeature::with_target("sprite_color").build(&mut graph, &app.world);
-        LightRenderFeature2D::default().build(&mut graph, &app.world);
+        AcaciaSpritesFeature::with_target("sprite_color").build(&mut graph, &app.world);
+        AcaciaLightRenderFeature2D::default().build(&mut graph, &app.world);
     } else {
-        SpritesFeature::default().build(&mut graph, &app.world);
+        AcaciaSpritesFeature::default().build(&mut graph, &app.world);
     }
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();

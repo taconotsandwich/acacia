@@ -1,13 +1,13 @@
 use super::*;
 use acacia_ecs::{Active, World};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCameraOutput};
-use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline, RenderingPath};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, FrameTarget, RenderGraph, RenderingPath};
 use acacia_render3d::{Camera3D, DrawIndexedIndirectArgs};
 use acacia_rhi::{TextureFormat, TextureFormatFeatures, TextureUsages};
 
 pub(super) struct CaptureError;
 
-impl RenderFeature for CaptureError {
+impl AcaciaRenderFeature for CaptureError {
     fn id(&self) -> &'static str {
         "test::li26_capture_error"
     }
@@ -211,7 +211,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
 
         scene
             .world_mut()
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .add_feature(Box::new(CaptureError));
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let failed_capture = center(&mut scene);
@@ -241,7 +241,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         assert!(
             scene
                 .world_mut()
-                .resource_mut::<RenderPipeline>()
+                .resource_mut::<AcaciaRenderPipeline>()
                 .remove_feature("test::li26_capture_error")
         );
         camera_type(&mut scene, camera, CameraRenderType::Overlay);

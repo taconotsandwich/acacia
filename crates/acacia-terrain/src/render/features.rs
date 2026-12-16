@@ -8,9 +8,9 @@ use acacia_material::shadow_feature::{cascade_array_resolution, point_cube_resol
 
 /// Terrain contribution to the existing directional and local shadow maps.
 #[derive(Debug, Default)]
-pub struct TerrainShadowFeature;
+pub struct AcaciaTerrainShadowFeature;
 
-impl RenderFeature for TerrainShadowFeature {
+impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_shadow"
     }
@@ -213,9 +213,9 @@ pub(super) fn build_cascade_view_bind_group(
 /// LOD-color debug overlay. Toggled by
 /// [`crate::debug::TerrainDebugSettings`].
 #[derive(Debug, Default)]
-pub struct TerrainDebugLodFeature;
+pub struct AcaciaTerrainDebugLodFeature;
 
-impl RenderFeature for TerrainDebugLodFeature {
+impl AcaciaRenderFeature for AcaciaTerrainDebugLodFeature {
     fn in_capture(&self) -> bool {
         false
     }

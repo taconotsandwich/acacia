@@ -1,7 +1,7 @@
 #nullable enable
 namespace Acacia.Engine.Rendering;
 
-public sealed class AcaciaTonemapFeatureAsset : AcaciaRendererFeatureAsset
+public sealed class AcaciaTonemapFeatureAsset : AcaciaRenderFeatureAsset
 {
     [SerializeField]
     [Group("Tonemap")]

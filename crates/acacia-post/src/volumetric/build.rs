@@ -9,7 +9,7 @@ use glam::{UVec3, Vec2};
 
 use crate::pipeline_cache::PostPipelineKey;
 
-use super::VolumetricFeature;
+use super::AcaciaVolumetricFeature;
 use super::integrate::add_volumetric_integrate_pass;
 use super::pipelines::{VolumetricClusterParamsPipeline, VolumetricScatterPipeline};
 use super::resources::{
@@ -17,7 +17,7 @@ use super::resources::{
 };
 use super::uniforms::{FroxelParamsGpu, VolumetricParamsGpu};
 
-impl VolumetricFeature {
+impl AcaciaVolumetricFeature {
     pub(super) fn build_passes(&self, graph: &mut RenderGraph, world: &World) {
         if world
             .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()

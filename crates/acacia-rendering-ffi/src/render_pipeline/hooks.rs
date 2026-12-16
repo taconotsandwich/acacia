@@ -3,7 +3,7 @@ use std::fmt;
 use std::sync::RwLock;
 
 use acacia_ecs::World;
-use acacia_render::PipelineConfig;
+use acacia_render::AcaciaRendererConfig;
 
 /// A package-specific mutation that completes an already-validated pipeline replacement.
 pub type PipelineApply = Box<dyn FnOnce(&mut World)>;
@@ -39,7 +39,7 @@ impl std::error::Error for PipelinePrepareError {
 }
 
 /// Validate and prepare one package-specific portion of a pipeline replacement.
-pub type PipelinePrepareHook = fn(&PipelineConfig) -> Result<PipelineApply, PipelinePrepareError>;
+pub type PipelinePrepareHook = fn(&AcaciaRendererConfig) -> Result<PipelineApply, PipelinePrepareError>;
 
 static PREPARE_HOOKS: RwLock<Vec<(TypeId, PipelinePrepareHook)>> = RwLock::new(Vec::new());
 
@@ -52,7 +52,9 @@ pub fn register_pipeline_prepare_hook<Owner: 'static>(hook: PipelinePrepareHook)
     }
 }
 
-pub(crate) fn prepare_pipeline_applies(config: &PipelineConfig) -> Result<Vec<PipelineApply>, PipelinePrepareError> {
+pub(crate) fn prepare_pipeline_applies(
+    config: &AcaciaRendererConfig,
+) -> Result<Vec<PipelineApply>, PipelinePrepareError> {
     let hooks = PREPARE_HOOKS
         .read()
         .expect("render pipeline hook registry poisoned")

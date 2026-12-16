@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
 use acacia_gpu::{GpuDevice, GpuTextureId, PipelineCache};
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BackendId, TextureFormat};
 use acacia_ui_paint::{ClipId, ClipShape, UIColorMatrix, UIDrawList, UIEffect};
@@ -52,7 +52,7 @@ struct Frames {
 
 impl Frames {
     /// Submits one frame into a target of its own without waiting for it.
-    fn draw(&mut self, gpu: &GpuDevice, world: &World, feature: &dyn RenderFeature) -> GpuTextureId {
+    fn draw(&mut self, gpu: &GpuDevice, world: &World, feature: &dyn AcaciaRenderFeature) -> GpuTextureId {
         let output = self.textures.create(
             gpu,
             &acacia_rhi::TextureDescriptor::new(

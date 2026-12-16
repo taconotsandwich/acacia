@@ -2,10 +2,13 @@
 
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_material::{DecalFeature, DeferredLightingFeature, GBufferFeature};
-use acacia_post::{CompositeFeature, DepthCopyFeature, SsaoFeature, SsrFeature, TonemapFeature, VolumetricFeature};
+use acacia_material::{AcaciaDecalFeature, AcaciaDeferredLightingFeature, AcaciaGBufferFeature};
+use acacia_post::{
+    AcaciaCompositeFeature, AcaciaDepthCopyFeature, AcaciaSsaoFeature, AcaciaSsrFeature, AcaciaTonemapFeature,
+    AcaciaVolumetricFeature,
+};
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 
 fn fog_world() -> World {
@@ -26,18 +29,18 @@ fn full_advanced_pipeline_compiles() {
     let world = fog_world();
 
     // Build features in pipeline order
-    GBufferFeature.build(&mut graph, &world);
-    DepthCopyFeature.build(&mut graph, &world);
-    SsaoFeature::new().build(&mut graph, &world);
-    DecalFeature::new().build(&mut graph, &world);
-    SsrFeature::new().build(&mut graph, &world);
-    DeferredLightingFeature.build(&mut graph, &world);
+    AcaciaGBufferFeature.build(&mut graph, &world);
+    AcaciaDepthCopyFeature.build(&mut graph, &world);
+    AcaciaSsaoFeature::new().build(&mut graph, &world);
+    AcaciaDecalFeature::new().build(&mut graph, &world);
+    AcaciaSsrFeature::new().build(&mut graph, &world);
+    AcaciaDeferredLightingFeature.build(&mut graph, &world);
     // Fog lands on the lit, reflected scene in `hdr`.
-    VolumetricFeature::new().build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    AcaciaVolumetricFeature::new().build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("full advanced pipeline should compile");
@@ -79,14 +82,14 @@ fn pipeline_without_ssao_eliminates_ssao_passes() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    // Build without SSAO -- no SsaoFeature
-    GBufferFeature.build(&mut graph, &world);
+    // Build without SSAO -- no AcaciaSsaoFeature
+    AcaciaGBufferFeature.build(&mut graph, &world);
     // No SSAO feature
-    DeferredLightingFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    AcaciaDeferredLightingFeature.build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("pipeline should compile without SSAO");
@@ -101,13 +104,13 @@ fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    GBufferFeature.build(&mut graph, &world);
-    DeferredLightingFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
-    // No VolumetricFeature
+    AcaciaGBufferFeature.build(&mut graph, &world);
+    AcaciaDeferredLightingFeature.build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
+    // No AcaciaVolumetricFeature
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("pipeline should compile without volumetrics");
@@ -123,18 +126,18 @@ fn render_graph_pass_order_snapshot() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = fog_world();
 
-    GBufferFeature.build(&mut graph, &world);
-    DepthCopyFeature.build(&mut graph, &world);
-    SsaoFeature::new().build(&mut graph, &world);
-    DecalFeature::new().build(&mut graph, &world);
-    SsrFeature::new().build(&mut graph, &world);
-    DeferredLightingFeature.build(&mut graph, &world);
+    AcaciaGBufferFeature.build(&mut graph, &world);
+    AcaciaDepthCopyFeature.build(&mut graph, &world);
+    AcaciaSsaoFeature::new().build(&mut graph, &world);
+    AcaciaDecalFeature::new().build(&mut graph, &world);
+    AcaciaSsrFeature::new().build(&mut graph, &world);
+    AcaciaDeferredLightingFeature.build(&mut graph, &world);
     // Fog lands on the lit, reflected scene in `hdr`.
-    VolumetricFeature::new().build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    AcaciaVolumetricFeature::new().build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("should compile");
@@ -146,9 +149,9 @@ fn render_graph_pass_order_snapshot() {
 
 #[test]
 fn media_composition_follows_the_scene_color_snapshot() {
-    use acacia_material::{ForwardTransmissiveFeature, SceneColorCopyFeature, SkyFeature};
+    use acacia_material::{AcaciaForwardTransmissiveFeature, AcaciaSceneColorCopyFeature, AcaciaSkyFeature};
     use acacia_render::camera::CurrentRenderCameraOutput;
-    use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline};
+    use acacia_render::{AcaciaRenderPipeline, CameraClearMode, EnvironmentEffects};
 
     for sky in [true, false] {
         for snapshot in [true, false] {
@@ -164,14 +167,14 @@ fn media_composition_follows_the_scene_color_snapshot() {
                 motion_vectors: false,
                 jitters: false,
             });
-            let mut pipeline = RenderPipeline::new();
-            pipeline.add_feature(Box::new(GBufferFeature));
-            pipeline.add_feature(Box::new(DepthCopyFeature));
-            pipeline.add_feature(Box::new(DeferredLightingFeature));
-            pipeline.add_feature(Box::new(VolumetricFeature::new()));
-            pipeline.add_feature_enabled(Box::new(SkyFeature::default()), sky);
-            pipeline.add_feature_enabled(Box::new(SceneColorCopyFeature), snapshot);
-            pipeline.add_feature_enabled(Box::new(ForwardTransmissiveFeature), snapshot);
+            let mut pipeline = AcaciaRenderPipeline::new();
+            pipeline.add_feature(Box::new(AcaciaGBufferFeature));
+            pipeline.add_feature(Box::new(AcaciaDepthCopyFeature));
+            pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
+            pipeline.add_feature(Box::new(AcaciaVolumetricFeature::new()));
+            pipeline.add_feature_enabled(Box::new(AcaciaSkyFeature::default()), sky);
+            pipeline.add_feature_enabled(Box::new(AcaciaSceneColorCopyFeature), snapshot);
+            pipeline.add_feature_enabled(Box::new(AcaciaForwardTransmissiveFeature), snapshot);
             let mut graph = RenderGraph::frame_scoped(32, 32);
             pipeline.build_graph(&mut graph, &world);
             let compiled = graph.compile().expect("media graph");

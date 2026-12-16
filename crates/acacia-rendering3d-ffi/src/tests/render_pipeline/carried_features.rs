@@ -7,13 +7,13 @@ const WORLD_SPRITES: &str = "acacia::world_sprites";
 /// at their canonical rank, before the exposure meter.
 const PLUGIN_BASELINE: [&str; 21] = [
     "acacia::skinned_mesh_deform",
-    "acacia::shadow_csm",
+    "acacia::shadow",
     "acacia::light_clusters",
     "acacia::gbuffer",
     "acacia::depth_normal_prepass",
     "acacia::deferred_lighting",
     "acacia::unlit_gpu_cull",
-    "acacia::opaque_unlit",
+    "acacia::opaque",
     "acacia::forward_opaque_pbr",
     "acacia::object_motion",
     "acacia::sky",
@@ -23,7 +23,7 @@ const PLUGIN_BASELINE: [&str; 21] = [
     WORLD_SPRITES,
     "acacia::exposure",
     "acacia::immediate_depth",
-    "acacia::temporal_aa",
+    "acacia::temporal_anti_aliasing",
     "acacia::tonemap",
     "acacia::composite",
     "acacia::immediate_overlay",
@@ -34,7 +34,7 @@ const BUILTIN_RENDERER: &[u8] = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = true
 
 [[features]]
@@ -50,7 +50,7 @@ id = "acacia::deferred_lighting"
 enabled = true
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -66,7 +66,7 @@ id = "acacia::world_sprites"
 enabled = true
 
 [[features]]
-id = "acacia::temporal_aa"
+id = "acacia::temporal_anti_aliasing"
 enabled = true
 
 [[features]]
@@ -80,7 +80,7 @@ enabled = true
 
 #[test]
 fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
-    let mut baseline = RenderPipeline::new();
+    let mut baseline = AcaciaRenderPipeline::new();
     for id in PLUGIN_BASELINE
         .into_iter()
         .filter(|&id| id != WORLD_SPRITES)
@@ -111,7 +111,7 @@ fn apply_config_carries_plugin_features_to_where_the_merge_places_them() {
     let source = std::str::from_utf8(BUILTIN_RENDERER).unwrap();
     let value: acacia_binary::Value = toml::from_str(source).unwrap();
     let config =
-        acacia_render::PipelineConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap())
+        acacia_render::AcaciaRendererConfig::from_binary(&acacia_binary::binary_value::encode(&value).unwrap())
             .unwrap();
     let mut merged = baseline.clone();
     acacia_render::config::merge_pipeline_config_into(

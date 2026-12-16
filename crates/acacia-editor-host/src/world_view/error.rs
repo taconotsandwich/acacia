@@ -24,7 +24,7 @@ pub enum WorldViewError {
     UISnapshotRestore { issues: Vec<String> },
 
     #[error("{0}")]
-    PipelineConfig(#[source] Box<acacia_render::config::RenderConfigError>),
+    AcaciaRendererConfig(#[source] Box<acacia_render::config::RenderConfigError>),
 
     #[error("{0}")]
     Renderer(#[source] Box<dyn std::error::Error + Send + Sync>),

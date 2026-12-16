@@ -12,12 +12,12 @@ use acacia_gpu::{
 };
 #[cfg(feature = "acacia-animation3d")]
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE, SurfaceVertex};
-use acacia_render::{RenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, RenderGraph};
+use acacia_render3d::{
+    AcaciaSkinnedMeshDeformFeature, SKINNED_DEFORMATION_READY, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
+};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_render3d::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
-use acacia_render3d::{
-    SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
-};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_rhi::BufferUsages;
 
@@ -38,7 +38,7 @@ pub(crate) fn deformer_store(gpu: &GpuDevice) -> SkinnedMeshGpuStore {
 /// graph does.
 pub(crate) fn run_deformation(gpu: &GpuDevice, world: &World, buffers: &mut BufferStore) {
     let mut graph = RenderGraph::new(1, 1);
-    SkinnedMeshDeformFeature.build(&mut graph, world);
+    AcaciaSkinnedMeshDeformFeature.build(&mut graph, world);
     graph.set_output(SKINNED_DEFORMATION_READY);
     graph
         .execute_with_world(

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render::config::{RendererContext, authored_feature_catalog};
+use acacia_render::config::{AcaciaRendererContext, authored_feature_catalog};
 
 #[test]
 fn registers_exactly_the_post_catalog_features() {
@@ -23,7 +23,7 @@ fn constructs_a_feature_from_empty_settings() {
     register_authored_feature_constructors(&mut registry);
 
     let feature = registry
-        .construct("acacia::bloom", &Table::new(), RendererContext::Renderer3D)
+        .construct("acacia::bloom", &Table::new(), AcaciaRendererContext::Renderer3D)
         .expect("bloom constructs from empty settings");
     assert_eq!(feature.id(), "acacia::bloom");
 }

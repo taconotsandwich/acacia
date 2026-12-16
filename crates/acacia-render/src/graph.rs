@@ -119,7 +119,7 @@ impl RenderGraph {
     /// A frame graph, run once each frame before its outputs: it has no
     /// output and keeps every pass, as what its passes make leaves it in
     /// textures and buffers they import. See
-    /// [`RenderFeature::build_frame`](crate::RenderFeature::build_frame).
+    /// [`AcaciaRenderFeature::build_frame`](crate::AcaciaRenderFeature::build_frame).
     pub fn frame_scoped(viewport_width: u32, viewport_height: u32) -> Self {
         Self {
             frame_scoped: true,

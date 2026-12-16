@@ -5,14 +5,14 @@ use acacia_render::filters::{ColorMatrixAlphaMode, ColorMatrixUniform};
 
 #[test]
 fn color_grading_requires_and_produces_hdr() {
-    let feature = ColorGradingFeature::new();
+    let feature = AcaciaColorGradingFeature::new();
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
     assert_eq!(feature.produces(), vec![PipelineSlot::Color("color_graded_hdr".into())]);
 }
 
 #[test]
 fn color_grading_id_name_and_config_are_stable() {
-    let feature = ColorGradingFeature::new();
+    let feature = AcaciaColorGradingFeature::new();
     assert_eq!(feature.id(), "acacia::color_grading");
     assert_eq!(feature.name(), "Color Grading");
     assert!(!feature.description().is_empty());
@@ -21,7 +21,7 @@ fn color_grading_id_name_and_config_are_stable() {
 
 #[test]
 fn off_color_grading_is_inactive() {
-    let feature = ColorGradingFeature::with_config(ColorGradingConfig {
+    let feature = AcaciaColorGradingFeature::with_config(ColorGradingConfig {
         mode: ColorGradingMode::Off,
         ..Default::default()
     });
@@ -53,7 +53,7 @@ fn color_grading_builds_expected_pass_names() {
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    ColorGradingFeature::new().build(&mut graph, &world);
+    AcaciaColorGradingFeature::new().build(&mut graph, &world);
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"color_grading"));
@@ -68,7 +68,7 @@ fn color_grading_passes_survive_when_hdr_is_consumed() {
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    ColorGradingFeature::new().build(&mut graph, &world);
+    AcaciaColorGradingFeature::new().build(&mut graph, &world);
     graph.add_pass("tonemap", |b| {
         b.read("color_graded_hdr");
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);

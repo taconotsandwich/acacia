@@ -167,7 +167,7 @@ fn set_no_world_returns_internal_error() {
 #[test]
 fn apply_config_preserves_plugin_features_with_enabled_state() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     // Plugin-registered features the config vocabulary cannot express
     // (registered the way TerrainRenderPlugin3D does), interleaved with a
     // config-expressible feature that the apply must replace, not double.
@@ -198,7 +198,7 @@ fn apply_config_preserves_plugin_features_with_enabled_state() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -221,7 +221,7 @@ enabled = true
         // Carried-over plugin features land after the builtin feature they
         // followed, with their enabled state.
         assert_eq!(feature_id(0), "acacia::terrain_gbuffer");
-        assert_eq!(feature_id(1), "acacia::opaque_unlit");
+        assert_eq!(feature_id(1), "acacia::opaque");
         assert_eq!(feature_id(2), "acacia::sky");
         assert_eq!(feature_id(3), "acacia::terrain_debug_lod");
         assert_eq!(feature_id(4), "acacia::tonemap");
@@ -239,7 +239,7 @@ fn apply_config_accepts_feature_settings() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = true
 settings = { atlas_size = 2048, cascade_count = 2, max_distance = 250.0 }
 
@@ -249,7 +249,7 @@ enabled = true
 settings = { tile_size = 16, cluster_count_z = 12, max_lights_per_cluster = 32 }
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -266,9 +266,9 @@ enabled = true
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 5);
-        assert_eq!(feature_id(0), "acacia::shadow_csm");
+        assert_eq!(feature_id(0), "acacia::shadow");
         assert_eq!(feature_id(1), "acacia::light_clusters");
-        assert_eq!(feature_id(2), "acacia::opaque_unlit");
+        assert_eq!(feature_id(2), "acacia::opaque");
         assert_eq!(feature_id(3), "acacia::tonemap");
         assert_eq!(feature_id(4), "acacia::composite");
     })
@@ -283,7 +283,7 @@ fn apply_config_accepts_native_post_feature_settings() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -314,7 +314,7 @@ enabled = true
 
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
-        assert_eq!(feature_id(0), "acacia::opaque_unlit");
+        assert_eq!(feature_id(0), "acacia::opaque");
         assert_eq!(feature_id(1), "acacia::bloom");
         assert_eq!(feature_id(2), "acacia::color_grading");
         assert_eq!(feature_id(3), "acacia::tonemap");
@@ -340,7 +340,7 @@ id = "acacia::depth_copy"
 enabled = true
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -362,7 +362,7 @@ enabled = true
         assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
         assert_eq!(feature_id(0), "acacia::gbuffer");
         assert_eq!(feature_id(1), "acacia::depth_copy");
-        assert_eq!(feature_id(2), "acacia::decals");
+        assert_eq!(feature_id(2), "acacia::decal");
         assert_eq!(feature_id(3), "acacia::deferred_lighting");
     })
     .expect("no world is bound");
@@ -416,7 +416,7 @@ enabled = true
 settings = { max_draws = 512, compact_draws = true }
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -433,7 +433,7 @@ enabled = true
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_count(), 4);
         assert_eq!(feature_id(0), "acacia::indirect_draw");
-        assert_eq!(feature_id(1), "acacia::opaque_unlit");
+        assert_eq!(feature_id(1), "acacia::opaque");
     })
     .expect("no world is bound");
 }
@@ -450,7 +450,7 @@ enabled = true
 settings = { tile_size = 16, cluster_count_z = 12, max_lights_per_cluster = 32 }
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -474,7 +474,7 @@ fn apply_config_rejects_light_clusters_after_opaque() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -501,7 +501,7 @@ fn apply_config_rejects_target_only_post_modes() {
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -521,7 +521,7 @@ enabled = true
         let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]

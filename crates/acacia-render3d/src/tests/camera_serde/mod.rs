@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
-use acacia_render::Renderer3DId;
+use acacia_render::AcaciaRenderer3DId;
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
 
 fn renderer_asset() -> AssetId {
@@ -217,7 +217,7 @@ fn camera_output_metadata_round_trips() {
             },
             culling_mask: 0b101,
             target_texture: 42,
-            renderer: Renderer3DId(renderer_asset()),
+            renderer: AcaciaRenderer3DId(renderer_asset()),
             ..Camera3D::default()
         },
     );

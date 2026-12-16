@@ -266,7 +266,7 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { opaqueId.ToString(), bloomId.ToString() } };
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
-        Assert.Equal(true, TestDataPayload.Feature(config, "acacia::opaque_unlit")["enabled"]);
+        Assert.Equal(true, TestDataPayload.Feature(config, "acacia::opaque")["enabled"]);
         Assert.Equal(false, TestDataPayload.Feature(config, "acacia::bloom")["enabled"]);
     }
 
@@ -275,7 +275,7 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         var skinnedId = AssetId.New();
-        LoadDataAsset(skinnedId.ToString(), "type = \"AcaciaSkinnedMeshFeatureAsset\"\nenabled = true");
+        LoadDataAsset(skinnedId.ToString(), "type = \"AcaciaSkinnedMeshDeformFeatureAsset\"\nenabled = true");
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { skinnedId.ToString() } };
 
         var diagnostics = s.Validate();

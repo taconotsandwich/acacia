@@ -90,7 +90,7 @@ impl RenderingPaths {
 }
 
 /// A self-contained unit of rendering work that adds passes to the render graph.
-pub trait RenderFeature: Send + Sync + 'static {
+pub trait AcaciaRenderFeature: Send + Sync + 'static {
     /// Stable ID for serialization (e.g. "acacia::tonemap").
     fn id(&self) -> &'static str;
 
@@ -194,7 +194,7 @@ pub trait RenderFeature: Send + Sync + 'static {
 }
 
 /// Read-only metadata about a feature, for editor UI.
-pub struct FeatureInfo {
+pub struct AcaciaRenderPipelineFeatureInfo {
     pub id: &'static str,
     pub name: String,
     pub description: String,

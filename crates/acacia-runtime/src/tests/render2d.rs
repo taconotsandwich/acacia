@@ -3,7 +3,7 @@ use super::*;
 
 #[cfg(all(feature = "acacia-rendering2d", feature = "test-support"))]
 fn authored_2d_runtime_config() -> RuntimeConfig {
-    let pipeline = acacia_render::PipelineConfig {
+    let pipeline = acacia_render::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer2DAsset".to_string()),
         rendering_path: None,
         isometric_angle: Some(30.0),
@@ -33,7 +33,7 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
 fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_resource(acacia_render::RenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
     plugins::packages::apply_runtime_config(&mut app, config);
     app
 }
@@ -70,10 +70,10 @@ fn runtime_2d_group_registers_unified_sprites_feature() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_resource(acacia_render::RenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
     plugins::packages::apply_runtime_config(&mut app, &config);
 
-    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     let sprites_count = features.iter().filter(|id| **id == "acacia::sprites").count();
 
@@ -102,10 +102,10 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_resource(acacia_render::RenderPipeline::new());
+    app.add_resource(acacia_render::AcaciaRenderPipeline::new());
     plugins::packages::apply_runtime_config(&mut app, &config);
 
-    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
     let features: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     assert_eq!(features.iter().filter(|id| **id == "acacia::sprites").count(), 1);
     assert!(!features.contains(&"acacia::tilemap"));
@@ -133,7 +133,7 @@ fn runtime_2d_only_tail_targets_graph_output() {
     plugins::packages::apply_runtime_config(&mut app, &config);
     plugins::tail::add_2d_tail_plugins(&mut app, &config);
 
-    let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+    let pipeline = app.world.resource::<acacia_render::AcaciaRenderPipeline>();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     assert!(
         ids.contains(&"acacia::ui_overlay"),

@@ -3,8 +3,8 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed class AcaciaDecalFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaDecalFeatureAsset : AcaciaRenderFeature3DAsset
 {
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decals;
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decal;
     public override string DisplayName => "Decals";
 }

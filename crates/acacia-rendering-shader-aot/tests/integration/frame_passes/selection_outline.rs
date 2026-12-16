@@ -1,4 +1,4 @@
-//! GPU readback contracts for `acacia-render`'s `SelectionOutlineFeature`,
+//! GPU readback contracts for `acacia-render`'s `AcaciaSelectionOutlineFeature`,
 //! verifying sRGB `OutlineStyle` colors reach both sRGB and linear targets
 //! accurately.
 
@@ -10,8 +10,8 @@ use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, SamplerCache, TexturePool, TextureStore};
 use acacia_render::shader_registry::VARIANT_SETS;
 use acacia_render::{
-    CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, OutlineKind, OutlineShape, OutlineStyle, RenderCorePlugin,
-    RenderFeature, RenderGraph, RenderTargetSettings, RenderViewSpace, SelectionOutline, SelectionOutlineFeature,
+    AcaciaRenderFeature, AcaciaSelectionOutlineFeature, CurrentRenderView, FRAME_TARGET_GRAPH_OUTPUT, OutlineKind,
+    OutlineShape, OutlineStyle, RenderCorePlugin, RenderGraph, RenderTargetSettings, RenderViewSpace, SelectionOutline,
 };
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
@@ -125,7 +125,7 @@ fn render_outline(kind: OutlineKind, style: OutlineStyle, format: TextureFormat)
 
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, target);
-    SelectionOutlineFeature.build(&mut graph, &app.world);
+    AcaciaSelectionOutlineFeature.build(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let mut buffers = BufferStore::new();

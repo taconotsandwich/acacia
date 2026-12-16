@@ -21,7 +21,7 @@ fn take_builds(world: &World) -> Vec<String> {
 /// Adds a pass to the frame graph, and records what it builds.
 struct FramePassFeature(&'static str);
 
-impl crate::feature::RenderFeature for FramePassFeature {
+impl crate::feature::AcaciaRenderFeature for FramePassFeature {
     fn id(&self) -> &'static str {
         self.0
     }
@@ -40,8 +40,8 @@ impl crate::feature::RenderFeature for FramePassFeature {
     }
 }
 
-fn pipeline_with(ids: &[&'static str]) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn pipeline_with(ids: &[&'static str]) -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     for &id in ids {
         pipeline.add_feature(Box::new(FramePassFeature(id)));
     }
@@ -142,5 +142,5 @@ fn frame_feature_availability_matches_live_authored_and_kind_traversal_before_be
             .set_feature_enabled("acacia::sky", false)
     );
     assert!(!crate::frame_schedules_feature(&world, "acacia::sky"));
-    assert!(world.get_resource::<RenderPipeline>().is_some());
+    assert!(world.get_resource::<AcaciaRenderPipeline>().is_some());
 }

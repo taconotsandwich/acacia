@@ -15,7 +15,7 @@ use acacia_rhi::{
 };
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
-/// The pipeline [`ExposureMeterFeature`](super::ExposureMeterFeature) measures
+/// The pipeline [`AcaciaExposureMeterFeature`](super::AcaciaExposureMeterFeature) measures
 /// with. Clones share it.
 #[derive(Clone)]
 pub struct ExposureMeterPipeline(pub(super) Arc<Pipeline>);

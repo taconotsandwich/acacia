@@ -96,7 +96,7 @@ fn the_resolve_publishes_the_scene_colour_tone_mapping_reads() {
     let mut world = World::new();
     render_view(&mut world, perspective_view());
     let mut graph = scene_graph(true, false);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     assert_eq!(graph.scene_color(), TEMPORAL_HDR);
     let names = compiled_chain(&mut graph);
     let order =
@@ -109,13 +109,13 @@ fn the_resolve_publishes_the_scene_colour_tone_mapping_reads() {
 fn a_view_without_depth_or_a_camera_view_is_left_alone() {
     let mut world = World::new();
     let mut graph = scene_graph(true, false);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     assert_eq!(pass_names(&graph), ["opaque"]);
     assert_eq!(graph.scene_color(), "hdr");
 
     render_view(&mut world, perspective_view());
     let mut graph = scene_graph(false, false);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     assert_eq!(pass_names(&graph), ["opaque"]);
     assert_eq!(graph.scene_color(), "hdr");
 }
@@ -125,7 +125,7 @@ fn the_resolve_reads_the_motion_the_output_writes() {
     let mut world = World::new();
     render_view(&mut world, perspective_view());
     let mut graph = scene_graph(true, true);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     let names = compiled_chain(&mut graph);
     let motion = names.iter().position(|name| name == "object_motion");
     let resolve = names.iter().position(|name| name == "temporal_resolve");
@@ -142,7 +142,7 @@ fn the_resolve_reads_the_reactive_pixels_the_output_marks() {
         builder.write_color(REACTIVE, REACTIVE_FORMAT);
         builder.read_depth(DEPTH);
     });
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     let names = compiled_chain(&mut graph);
     let marks = names.iter().position(|name| name == "immediate_depth");
     let resolve = names.iter().position(|name| name == "temporal_resolve");
@@ -159,7 +159,7 @@ fn only_a_continued_history_is_read() {
     // The first frame of the view has no history to read.
     world.insert_resource(store.begin(game_view(), shape(), None, &mut pool));
     let mut graph = scene_graph(true, false);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     assert!(graph.has_resource(TEMPORAL_HDR));
     assert!(!graph.has_resource(HISTORY));
     store.keep(
@@ -172,7 +172,7 @@ fn only_a_continued_history_is_read() {
     // The next frame of the same shape reads what the first kept.
     world.insert_resource(store.begin(game_view(), shape(), None, &mut pool));
     let mut graph = scene_graph(true, false);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     assert_eq!(graph.imported_texture(HISTORY), Some(GpuTextureId::PLACEHOLDER));
     store.end_frame(&mut pool);
 
@@ -184,7 +184,7 @@ fn only_a_continued_history_is_read() {
     };
     world.insert_resource(store.begin(game_view(), larger, None, &mut pool));
     let mut graph = scene_graph(true, false);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     assert!(!graph.has_resource(HISTORY));
 }
 
@@ -215,7 +215,7 @@ fn the_view_keeps_its_pre_exposure_between_frames() {
         camera_output(&mut world, pre_exposure);
         world.insert_resource(store.begin(game_view(), shape(), None, &mut pool));
         let mut graph = scene_graph(true, false);
-        TemporalAaFeature::new().build(&mut graph, &world);
+        AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
         store.keep(
             game_view(),
             vec![(TEMPORAL_HDR.to_owned(), GpuTextureId::PLACEHOLDER)],
@@ -247,7 +247,7 @@ fn the_parameters_hold_the_settings_to_their_ranges() {
     let mut view = CurrentRenderView::new(None, RenderViewSpace::World3D, unjittered, Quat::IDENTITY, None);
     view.jitter = Vec2::new(0.01, -0.02);
     view.view_projection = view.jitter_projection(unjittered);
-    let config = TemporalAaConfig {
+    let config = TemporalAntiAliasingConfig {
         quality: TemporalAntiAliasingQuality::High,
         sharpness: 3.0,
         current_frame_weight: 0.0,
@@ -288,11 +288,11 @@ fn the_authored_quality_names_each_level_once() {
 
 #[test]
 fn the_feature_jitters_and_reads_motion_only_in_views_it_resolves() {
-    let feature = TemporalAaFeature::new();
+    let feature = AcaciaTemporalAntiAliasingFeature::new();
     assert!(feature.jitter());
     assert!(feature.reads_motion());
     assert!(!feature.in_capture());
-    assert_eq!(feature.id(), TEMPORAL_AA);
+    assert_eq!(feature.id(), TEMPORAL_ANTI_ALIASING);
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn temporal_resolve_requests_frames_until_it_settles_and_restarts_after_a_change
     let mut pool = TexturePool::new();
     let mut world = World::new();
     render_view(&mut world, perspective_view());
-    let feature = TemporalAaFeature::new();
+    let feature = AcaciaTemporalAntiAliasingFeature::new();
     for frame in 0..256 {
         let history = store.begin(game_view(), shape(), Some(perspective_view()), &mut pool);
         let convergence = history.state().get_or_default::<RenderConvergence>();
@@ -339,6 +339,6 @@ fn a_2d_view_keeps_its_unresolved_scene_color() {
     render_view(&mut world, perspective_view());
     world.resource_mut::<CurrentRenderView>().space = RenderViewSpace::World2D;
     let mut graph = scene_graph(true, false);
-    TemporalAaFeature::new().build(&mut graph, &world);
+    AcaciaTemporalAntiAliasingFeature::new().build(&mut graph, &world);
     assert_eq!(graph.scene_color(), "hdr");
 }

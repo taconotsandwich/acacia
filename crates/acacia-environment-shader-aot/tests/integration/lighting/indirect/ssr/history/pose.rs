@@ -2,8 +2,9 @@ use super::*;
 use acacia_ecs::{Resource, World};
 use acacia_render::camera::CameraRenderType;
 use acacia_render::{
-    CameraSourceKind, CurrentRenderCamera, CurrentRenderView, CurrentViewHistory, InterleavedCameraJobs, PlannedOutput,
-    RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderPipelineFrame, ViewKey,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CurrentRenderCamera, CurrentRenderView,
+    CurrentViewHistory, InterleavedCameraJobs, PlannedOutput, RenderGraph, RenderOutputDescriptor, RenderPipelineFrame,
+    ViewKey,
 };
 use acacia_render3d::{Camera3D, render_camera_3d};
 use glam::Mat4;
@@ -25,7 +26,7 @@ struct Witness(Arc<Mutex<Option<Observed>>>);
 impl Resource for Witness {}
 
 struct ObserveOutput;
-impl RenderFeature for ObserveOutput {
+impl AcaciaRenderFeature for ObserveOutput {
     fn id(&self) -> &'static str {
         "test::ssr_output_pose"
     }
@@ -121,7 +122,7 @@ pub(super) fn check(fixture: &mut HitScene) {
     fixture
         .scene
         .world_mut()
-        .resource_mut::<RenderPipeline>()
+        .resource_mut::<AcaciaRenderPipeline>()
         .add_feature(Box::new(ObserveOutput));
     let (warm, _) = fixture.hit(1, "actual authored green hit before entityless control");
     let original = observed(fixture);
@@ -224,7 +225,7 @@ pub(super) fn check(fixture: &mut HitScene) {
     let removed = fixture
         .scene
         .world_mut()
-        .resource_mut::<RenderPipeline>()
+        .resource_mut::<AcaciaRenderPipeline>()
         .remove_feature("test::ssr_output_pose");
     *fixture.scene.world_mut().get_component_mut::<Camera3D>(camera).unwrap() = authored;
     *fixture

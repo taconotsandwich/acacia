@@ -4,8 +4,8 @@
 
 use acacia_binary::{Table, Value};
 use acacia_ecs::World;
-use acacia_render::config::{RenderFeatureConstructorRegistry, RendererContext};
-use acacia_render::{PipelineConfig, RenderFeature, RenderGraph, RenderPipeline};
+use acacia_render::config::{AcaciaRendererContext, RenderFeatureConstructorRegistry};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRendererConfig, RenderGraph};
 
 /// A plugin-registered feature the authored catalog does not know. It must
 /// survive an additive merge untouched, standing in for the terrain/tilemap
@@ -15,7 +15,7 @@ struct PluginFeature {
     name: &'static str,
 }
 
-impl RenderFeature for PluginFeature {
+impl AcaciaRenderFeature for PluginFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -36,12 +36,12 @@ pub(super) fn full_registry() -> RenderFeatureConstructorRegistry {
     registry
 }
 
-/// Bake a readable authoring fixture into the compiled `PipelineConfig` the merge
+/// Bake a readable authoring fixture into the compiled `AcaciaRendererConfig` the merge
 /// authority consumes -- the exact shape the boot consumer applies.
-pub(super) fn config_from_toml(source: &str) -> PipelineConfig {
+pub(super) fn config_from_toml(source: &str) -> AcaciaRendererConfig {
     let value: Value = toml::from_str(source).expect("test config must parse");
     let payload = acacia_binary::binary_value::encode(&value).unwrap();
-    PipelineConfig::from_binary(&payload).expect("compiled config decodes")
+    AcaciaRendererConfig::from_binary(&payload).expect("compiled config decodes")
 }
 
 /// Build a realistic plugin-assembled deferred baseline, including a plugin-only
@@ -49,10 +49,10 @@ pub(super) fn config_from_toml(source: &str) -> PipelineConfig {
 /// preserves it untouched. Mirrors the runtime order: shadow, light clusters,
 /// gbuffer, deferred_lighting, <plugin-only cull>, opaque, skybox, tonemap,
 /// ui_overlay, composite.
-fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in [
-        "acacia::shadow_csm",
+        "acacia::shadow",
         "acacia::light_clusters",
         "acacia::gbuffer",
         "acacia::deferred_lighting",
@@ -64,7 +64,7 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
         name: "Lit GPU Cull",
     }));
     for id in [
-        "acacia::opaque_unlit",
+        "acacia::opaque",
         "acacia::sky",
         "acacia::tonemap",
         "acacia::ui_overlay",
@@ -80,19 +80,19 @@ fn baseline_deferred_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
 /// a real `sprites` pass targeting that same ldr intermediate, and a `composite`
 /// last. It is a legitimate host for a 2D-only renderer without being a pure 2D
 /// player shape.
-pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
+pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
+    for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     pipeline
 }
 
-pub(super) fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn RenderFeature> {
+pub(super) fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn AcaciaRenderFeature> {
     registry
-        .construct(id, &Table::new(), RendererContext::Renderer3D)
+        .construct(id, &Table::new(), AcaciaRendererContext::Renderer3D)
         .unwrap_or_else(|err| panic!("baseline feature {id} constructs: {err}"))
 }
 
@@ -106,7 +106,7 @@ pub(super) fn world_with_baseline() -> World {
 
 pub(super) fn pipeline_ids(world: &World) -> Vec<&'static str> {
     world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("pipeline present")
         .feature_info()
         .iter()

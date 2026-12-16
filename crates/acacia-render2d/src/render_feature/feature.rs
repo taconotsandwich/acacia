@@ -1,6 +1,6 @@
 use acacia_ecs::world::World;
 use acacia_render::camera_pass_rect;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 #[cfg(feature = "ui-integration")]
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
@@ -38,7 +38,7 @@ pub const WORLD_SPRITES_FEATURE_ID: &str = "acacia::world_sprites";
 pub(crate) const SPRITE_CULL_READY: &str = "sprite_cull_ready";
 pub(crate) const WORLD_SPRITE_CULL_READY: &str = "world_sprite_cull_ready";
 
-/// The views a [`SpritesFeature`] draws.
+/// The views a [`AcaciaSpritesFeature`] draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Render2DLayer {
     /// Every view, in a chain only 2D cameras render through.
@@ -62,20 +62,20 @@ impl Render2DLayer {
 /// The sprites pass: draws the 2D scene in sort order. Sprites are native to
 /// this crate; optional packages, such as tilemaps, contribute their draws
 /// through [`RenderDrawRegistry2D`], and all of them paint in one pass.
-pub struct SpritesFeature {
+pub struct AcaciaSpritesFeature {
     /// Graph resource the pass writes its color attachment into. Defaults to
     /// the swapchain. Use [`Self::with_target`] for an HDR/LDR intermediate.
     pub target: std::borrow::Cow<'static, str>,
     layer: Render2DLayer,
 }
 
-impl Default for SpritesFeature {
+impl Default for AcaciaSpritesFeature {
     fn default() -> Self {
         Self::with_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
     }
 }
 
-impl SpritesFeature {
+impl AcaciaSpritesFeature {
     pub fn new() -> Self {
         Self::default()
     }
@@ -89,7 +89,7 @@ impl SpritesFeature {
     }
 
     /// Draws a `Camera2D`'s view into `target`, in a 3D chain where
-    /// [`Self::world_sprites`] draws the 3D cameras' sprites.
+    /// [`AcaciaWorldSpritesFeature`] draws the 3D cameras' sprites.
     pub fn camera_2d_layer(target: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self {
             target: target.into(),
@@ -97,14 +97,49 @@ impl SpritesFeature {
         }
     }
 
-    /// Draws the sprites a 3D camera sees into `hdr` among its meshes,
-    /// hidden behind nearer ones, so the post effects and the tone map treat
-    /// them as they treat the meshes.
-    pub fn world_sprites() -> Self {
+    fn world_sprites_inner() -> Self {
         Self {
             target: "hdr".into(),
             layer: Render2DLayer::World3D,
         }
+    }
+}
+
+/// Draws the sprites a 3D camera sees into `hdr` among its meshes,
+/// hidden behind nearer ones, so the post effects and the tone map treat
+/// them as they treat the meshes.
+#[derive(Default)]
+pub struct AcaciaWorldSpritesFeature;
+
+impl AcaciaWorldSpritesFeature {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl AcaciaRenderFeature for AcaciaWorldSpritesFeature {
+    fn id(&self) -> &'static str {
+        WORLD_SPRITES_FEATURE_ID
+    }
+
+    fn name(&self) -> &str {
+        "World Sprites"
+    }
+
+    fn description(&self) -> &str {
+        "Draws the sprites a 3D camera sees among its meshes"
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn draws_in_output(&self, world: &World) -> bool {
+        render_2d_view(world).is_some_and(|view| Render2DLayer::World3D.draws(&view))
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        AcaciaSpritesFeature::world_sprites_inner().build_layer(graph, world);
     }
 }
 
@@ -214,44 +249,28 @@ fn collect_non_sprite_draws(world: &World, contributes: bool, world_ui_keys: &[u
     ordered
 }
 
-impl RenderFeature for SpritesFeature {
+impl AcaciaRenderFeature for AcaciaSpritesFeature {
     fn id(&self) -> &'static str {
-        match self.layer {
-            Render2DLayer::World3D => WORLD_SPRITES_FEATURE_ID,
-            Render2DLayer::All | Render2DLayer::Camera2D => SPRITES_FEATURE_ID,
-        }
+        SPRITES_FEATURE_ID
     }
 
     fn name(&self) -> &str {
-        match self.layer {
-            Render2DLayer::World3D => "World Sprites",
-            Render2DLayer::All | Render2DLayer::Camera2D => "Sprites",
-        }
+        "Sprites"
     }
 
     fn description(&self) -> &str {
-        match self.layer {
-            Render2DLayer::World3D => "Draws the sprites a 3D camera sees among its meshes",
-            Render2DLayer::All | Render2DLayer::Camera2D => {
-                "Draws the 2D scene in sort order: sprites and package draws such as tilemaps"
-            }
-        }
+        "Draws the 2D scene in sort order: sprites and package draws such as tilemaps"
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
         let target = PipelineSlot::Color(self.target.to_string());
-        match self.layer {
-            Render2DLayer::World3D => vec![target],
-            Render2DLayer::All | Render2DLayer::Camera2D => {
-                let outputs = vec![target, PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string())];
-                #[cfg(feature = "lighting-2d")]
-                let outputs = outputs
-                    .into_iter()
-                    .chain([PipelineSlot::Color(acacia_light2d::SHADOW_MAP_2D_NAME.into())])
-                    .collect();
-                outputs
-            }
-        }
+        let outputs = vec![target, PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string())];
+        #[cfg(feature = "lighting-2d")]
+        let outputs = outputs
+            .into_iter()
+            .chain([PipelineSlot::Color(acacia_light2d::SHADOW_MAP_2D_NAME.into())])
+            .collect();
+        outputs
     }
 
     fn draws_in_output(&self, world: &World) -> bool {
@@ -259,6 +278,12 @@ impl RenderFeature for SpritesFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        self.build_layer(graph, world);
+    }
+}
+
+impl AcaciaSpritesFeature {
+    fn build_layer(&self, graph: &mut RenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
@@ -272,7 +297,7 @@ impl RenderFeature for SpritesFeature {
         let forward_lit = self.layer == Render2DLayer::World3D && light2d_active(world);
         #[cfg(feature = "lighting-2d")]
         if lit || forward_lit {
-            acacia_light2d::ShadowRenderFeature2D.build(graph, world);
+            acacia_light2d::AcaciaShadowRenderFeature2D.build(graph, world);
         }
         let space = if lit {
             SpriteTargetSpace::Linear

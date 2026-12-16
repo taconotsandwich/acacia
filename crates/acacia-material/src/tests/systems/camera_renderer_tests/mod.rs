@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_render::{CameraRenderers, FrameTargetDescriptor, RenderFeature, RenderGraph, RenderPipeline, Renderer3DId};
+use acacia_render::{
+    AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderer3DId, CameraRenderers, FrameTargetDescriptor, RenderGraph,
+};
 use acacia_render3d::Projection;
 
 use super::*;
@@ -46,7 +48,7 @@ fn each_camera_job_carries_the_renderer_its_camera_names() {
     let named = spawn_camera(
         &mut world,
         Camera3D {
-            renderer: Renderer3DId(base_renderer),
+            renderer: AcaciaRenderer3DId(base_renderer),
             ..make_camera(1)
         },
     );
@@ -54,7 +56,7 @@ fn each_camera_job_carries_the_renderer_its_camera_names() {
         &mut world,
         Camera3D {
             render_type: CameraRenderType::Overlay,
-            renderer: Renderer3DId(overlay_renderer),
+            renderer: AcaciaRenderer3DId(overlay_renderer),
             ..make_camera(2)
         },
     );
@@ -86,7 +88,7 @@ struct LabelFeature {
     log: Arc<Mutex<Vec<&'static str>>>,
 }
 
-impl RenderFeature for LabelFeature {
+impl AcaciaRenderFeature for LabelFeature {
     fn id(&self) -> &'static str {
         "test::label"
     }
@@ -98,8 +100,8 @@ impl RenderFeature for LabelFeature {
     }
 }
 
-fn labelled_pipeline(label: &'static str, log: &Arc<Mutex<Vec<&'static str>>>) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn labelled_pipeline(label: &'static str, log: &Arc<Mutex<Vec<&'static str>>>) -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(LabelFeature {
         label,
         log: Arc::clone(log),
@@ -134,14 +136,14 @@ fn render3d_pipeline_builds_each_camera_with_its_renderer() {
     spawn_camera(
         &mut world,
         Camera3D {
-            renderer: Renderer3DId(named_renderer),
+            renderer: AcaciaRenderer3DId(named_renderer),
             ..make_camera(1)
         },
     );
     spawn_camera(
         &mut world,
         Camera3D {
-            renderer: Renderer3DId(unbaked_renderer),
+            renderer: AcaciaRenderer3DId(unbaked_renderer),
             ..make_camera(2)
         },
     );

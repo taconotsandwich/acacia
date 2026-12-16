@@ -12,8 +12,8 @@ use acacia_material::{
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
-use acacia_render::RenderPipeline;
-use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
+use acacia_render::AcaciaRenderPipeline;
+use acacia_render::config::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, apply_authored_pipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
@@ -59,13 +59,13 @@ fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::Sha
 
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {
-    let config = PipelineConfig {
+    let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(path),
         isometric_angle: None,
         features: features
             .iter()
-            .map(|id| FeatureConfig {
+            .map(|id| AcaciaRenderFeatureConfig {
                 id: (*id).to_string(),
                 enabled: true,
                 settings: acacia_binary::Table::new(),
@@ -73,7 +73,7 @@ fn author(app: &mut App, path: i64, features: &[&str]) {
             .collect(),
     };
     apply_authored_pipeline(&mut app.world, &config).expect("the authored renderer applies");
-    let pipeline = app.world.resource::<RenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
     let on = |id: &str| {
         pipeline
             .feature_info()
@@ -153,7 +153,7 @@ const ADVANCED_SWITCHED: Extra = Extra {
 fn enabled_ids(gpu: &GpuDevice, extra: Extra) -> Vec<&'static str> {
     let (mut app, _, _, _) = world_space_app(gpu, 1, glowing_blue(), extra);
     app.run_frame(FrameExecution::UpdateAndRender);
-    let pipeline = app.world.resource::<RenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
     pipeline
         .feature_info()
         .iter()
@@ -205,7 +205,7 @@ fn a_forward_renderer_draws_the_screen_space_features_from_its_prepass() {
     ] {
         assert!(drawn.contains(&id), "{id} not drawn on forward: {drawn:?}");
     }
-    for id in ["acacia::gbuffer", "acacia::decals", "acacia::deferred_lighting"] {
+    for id in ["acacia::gbuffer", "acacia::decal", "acacia::deferred_lighting"] {
         assert!(!drawn.contains(&id), "{id} drawn on forward: {drawn:?}");
     }
     // The emissive box looks as it does with them on the deferred path.

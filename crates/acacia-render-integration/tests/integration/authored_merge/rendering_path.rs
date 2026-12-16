@@ -1,6 +1,6 @@
 //! An authored 3D renderer drawing with the rendering path it names.
 
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render::config::apply_authored_pipeline;
 
 use super::support::{config_from_toml, pipeline_ids, world_with_baseline};
@@ -8,7 +8,7 @@ use super::support::{config_from_toml, pipeline_ids, world_with_baseline};
 /// The ids of the features the world's pipeline draws with.
 fn enabled_ids(world: &acacia_ecs::World) -> Vec<&'static str> {
     world
-        .resource::<RenderPipeline>()
+        .resource::<AcaciaRenderPipeline>()
         .feature_info()
         .iter()
         .filter(|feature| feature.enabled)
@@ -32,10 +32,10 @@ rendering_path = 0
     assert_eq!(
         enabled_ids(&world),
         [
-            "acacia::shadow_csm",
+            "acacia::shadow",
             "acacia::light_clusters",
             "acacia::lit_gpu_cull",
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::sky",
             "acacia::tonemap",
             "acacia::ui_overlay",
@@ -52,7 +52,7 @@ fn a_forward_renderer_reports_only_the_deferred_features_it_turns_on() {
 rendering_path = 0
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -66,12 +66,12 @@ enabled = true
     // did not ask for them.
     assert_eq!(dropped.len(), 1, "{dropped:?}");
     assert!(
-        dropped[0].contains("\"acacia::decals\"") && dropped[0].contains("Forward"),
+        dropped[0].contains("\"acacia::decal\"") && dropped[0].contains("Forward"),
         "{dropped:?}"
     );
     let enabled = enabled_ids(&world);
     assert!(enabled.contains(&"acacia::bloom"));
-    assert!(!enabled.contains(&"acacia::decals"));
+    assert!(!enabled.contains(&"acacia::decal"));
 }
 
 #[test]
@@ -93,7 +93,7 @@ enabled = false
         let enabled = enabled_ids(&world);
         assert!(enabled.contains(&"acacia::light_clusters"), "path {path}: {enabled:?}");
         assert_eq!(enabled.contains(&"acacia::gbuffer"), path == 2);
-        assert!(enabled.contains(&"acacia::shadow_csm"));
+        assert!(enabled.contains(&"acacia::shadow"));
     }
 }
 
@@ -102,7 +102,7 @@ fn a_renderer_without_the_light_clusters_reports_it_shades_every_light() {
     for path in 0..=2 {
         let mut world = world_with_baseline();
         world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .remove_feature("acacia::light_clusters");
         let config = config_from_toml(&format!(
             r#"type = "AcaciaRenderer3DAsset"

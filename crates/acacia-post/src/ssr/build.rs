@@ -16,9 +16,9 @@ use super::resources::{
     SsrPipelines, SsrShaderPackages, build_ssr_hiz_pipelines, build_ssr_temporal_pipeline, ssr_hiz_buffer_size,
     ssr_hiz_mip_count, ssr_hiz_mip_offset,
 };
-use super::{SsrFeature, store_ssr_history};
+use super::{AcaciaSsrFeature, store_ssr_history};
 
-impl SsrFeature {
+impl AcaciaSsrFeature {
     pub(super) fn build_passes(&self, graph: &mut RenderGraph, world: &World) {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();

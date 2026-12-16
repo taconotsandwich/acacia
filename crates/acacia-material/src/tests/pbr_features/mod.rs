@@ -2,11 +2,11 @@ use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 
 #[test]
 fn gbuffer_feature_produces_slots() {
-    let feature = GBufferFeature;
+    let feature = AcaciaGBufferFeature;
     let produces = feature.produces();
     assert!(produces.contains(&PipelineSlot::Color("albedo".into())));
     assert!(produces.contains(&PipelineSlot::Color("normal".into())));
@@ -19,7 +19,7 @@ fn gbuffer_feature_produces_slots() {
 
 #[test]
 fn deferred_lighting_requires_gbuffer() {
-    let feature = DeferredLightingFeature;
+    let feature = AcaciaDeferredLightingFeature;
     let requires = feature.requires();
     assert!(requires.contains(&PipelineSlot::Color("albedo".into())));
     assert!(requires.contains(&PipelineSlot::Color("normal".into())));
@@ -32,7 +32,7 @@ fn deferred_lighting_requires_gbuffer() {
 
 #[test]
 fn deferred_lighting_produces_hdr() {
-    let feature = DeferredLightingFeature;
+    let feature = AcaciaDeferredLightingFeature;
     let produces = feature.produces();
     assert_eq!(produces.len(), 1);
     assert!(produces.contains(&PipelineSlot::Color("hdr".into())));
@@ -40,11 +40,11 @@ fn deferred_lighting_produces_hdr() {
 
 #[test]
 fn pipeline_validates_with_pbr_features() {
-    let mut pipeline = acacia_render::RenderPipeline::new();
-    pipeline.add_feature(Box::new(GBufferFeature));
-    pipeline.add_feature(Box::new(DeferredLightingFeature));
-    pipeline.add_feature(Box::new(TonemapFeature::new()));
-    pipeline.add_feature(Box::new(CompositeFeature));
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(AcaciaGBufferFeature));
+    pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
+    pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     assert!(pipeline.validate().is_ok());
 }
 
@@ -153,12 +153,12 @@ fn deferred_frame_graph_pass_order() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    GBufferFeature.build(&mut graph, &world);
-    DeferredLightingFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    AcaciaGBufferFeature.build(&mut graph, &world);
+    AcaciaDeferredLightingFeature.build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile");

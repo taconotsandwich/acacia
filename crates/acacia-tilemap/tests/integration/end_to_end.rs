@@ -10,7 +10,7 @@ use acacia_app::App;
 use acacia_core::{AssetId, RectInt};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas};
 use acacia_tilemap::{
     CollectedTilemap, TileCell2D, TileData2D, Tilemap2D, TilemapInfo, TilemapPlugin2D, TilemapPreparedFrame,
@@ -48,7 +48,7 @@ fn loaded_tile_data_handle(tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
 #[test]
 fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(ScreenSize {
         width: 256,
         height: 256,
@@ -124,7 +124,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
 #[test]
 fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(ScreenSize { width: 32, height: 32 });
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
@@ -176,7 +176,7 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
 #[test]
 fn prepared_frame_is_cleared_when_no_camera_is_active() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(ScreenSize {
         width: 256,
         height: 256,
@@ -237,7 +237,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
 #[test]
 fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(ScreenSize {
         width: 256,
         height: 256,

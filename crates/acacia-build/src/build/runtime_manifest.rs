@@ -207,10 +207,10 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-video"],
         server_packages: &[],
     },
-    // RenderCorePlugin registers RenderPipelineSettings and is `not(server)`
+    // RenderCorePlugin registers AcaciaRenderPipelineAsset and is `not(server)`
     // gated (crates/acacia-runtime/src/plugins/base/render_support.rs); every
     // rendering package transitively enables acacia-rendering. The key is a
-    // literal pinned to `acacia_render::settings::RenderPipelineSettings::KEY`,
+    // literal pinned to `acacia_render::settings::AcaciaRenderPipelineAsset::KEY`,
     // as acacia-build links acacia-render only with its package.
     ProviderOwnedSettings {
         key: "render_pipeline",

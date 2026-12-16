@@ -2,19 +2,19 @@ use super::*;
 use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 use acacia_loader::Handle;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render3d::{MaterialId, gpu_mesh::GpuMesh};
 use glam::{Mat4, Vec3};
 
 use crate::material::MaterialPassMask;
-use crate::{AlphaMode, DiffusionProfile, DrawCommand, GBufferFeature, MaterialPassBindGroups};
+use crate::{AcaciaGBufferFeature, AlphaMode, DiffusionProfile, DrawCommand, MaterialPassBindGroups};
 
 fn graph(world: &World, scatter: bool, samples: u32) -> RenderGraph {
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(GBufferFeature));
-    pipeline.add_feature(Box::new(crate::DeferredLightingFeature));
+    let mut pipeline = AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(AcaciaGBufferFeature));
+    pipeline.add_feature(Box::new(crate::AcaciaDeferredLightingFeature));
     if scatter {
-        pipeline.add_feature(Box::new(SubsurfaceFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaSubsurfaceFeature::new()));
     }
     let mut graph = RenderGraph::new(32, 32);
     graph.set_sample_count(samples);

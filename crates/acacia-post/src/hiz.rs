@@ -8,7 +8,7 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers, api::ShaderArtifactPackage};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
@@ -80,17 +80,17 @@ pub(crate) fn hiz_down_entry_point() -> &'static str {
 }
 
 /// Builds a max-depth hierarchical Z-buffer pyramid from the linear depth
-/// texture produced by [`super::DepthCopyFeature`].
+/// texture produced by [`super::AcaciaDepthCopyFeature`].
 ///
 /// The pyramid is stored in a flat storage buffer with mip levels laid out
 /// sequentially: mip 0 at full resolution, mip 1 at half resolution, etc.
 /// Each texel stores the maximum depth of the parent texels it covers.
-pub struct HiZBuildFeature {
+pub struct AcaciaHiZBuildFeature {
     config: HiZConfig,
     params: StreamedBuffers,
 }
 
-impl HiZBuildFeature {
+impl AcaciaHiZBuildFeature {
     /// Create a new HiZ builder with default configuration.
     pub fn new() -> Self {
         Self::with_config(HiZConfig::default())
@@ -105,13 +105,13 @@ impl HiZBuildFeature {
     }
 }
 
-impl Default for HiZBuildFeature {
+impl Default for AcaciaHiZBuildFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RenderFeature for HiZBuildFeature {
+impl AcaciaRenderFeature for AcaciaHiZBuildFeature {
     fn in_capture(&self) -> bool {
         false
     }

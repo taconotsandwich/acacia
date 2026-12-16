@@ -17,7 +17,7 @@ use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{CameraUniformBuffer, MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
@@ -250,7 +250,7 @@ impl Scene {
     fn writes_the_depth_of_its_waves(&mut self, case: &str) {
         let probe = DepthProbe::new(&self.gpu, &self.app.world, self.sample_count);
         {
-            let pipeline = self.app.world.resource_mut::<acacia_render::RenderPipeline>();
+            let pipeline = self.app.world.resource_mut::<acacia_render::AcaciaRenderPipeline>();
             let index = pipeline
                 .feature_index("acacia::transparent")
                 .unwrap_or_else(|| pipeline.feature_count());
@@ -275,7 +275,7 @@ impl Scene {
         }
         self.app
             .world
-            .resource_mut::<acacia_render::RenderPipeline>()
+            .resource_mut::<acacia_render::AcaciaRenderPipeline>()
             .remove_feature(PROBE_FEATURE);
     }
 
@@ -547,7 +547,7 @@ impl DepthProbe {
     }
 }
 
-impl RenderFeature for DepthProbe {
+impl AcaciaRenderFeature for DepthProbe {
     fn id(&self) -> &'static str {
         PROBE_FEATURE
     }

@@ -1,5 +1,5 @@
 //! On-demand CPU sprite inspection (`collect_sprites`) and the single
-//! extensible 2D painter-ordered render pass (`SpritesFeature`).
+//! extensible 2D painter-ordered render pass (`AcaciaSpritesFeature`).
 //!
 //! Runtime rendering culls, compacts, sorts, and packs sprites on the GPU
 //! from the persistent [`crate::gpu_table::SpriteGpuTable`] via

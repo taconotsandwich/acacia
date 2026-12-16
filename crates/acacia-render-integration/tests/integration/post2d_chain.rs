@@ -6,20 +6,20 @@ use acacia_app::App;
 use acacia_binary::Table;
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_post::{CompositeFeature, FullscreenPipelineRes, install_fullscreen_pipelines};
+use acacia_post::{AcaciaCompositeFeature, FullscreenPipelineRes, install_fullscreen_pipelines};
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FeatureConfig, PipelineConfig, RenderPipeline};
+use acacia_render::{AcaciaRenderFeatureConfig, AcaciaRenderPipeline, AcaciaRendererConfig, FRAME_TARGET_GRAPH_OUTPUT};
 use acacia_render2d::RenderPlugin2D;
 
 /// The 2D-only runtime path installs the shared chain before the 2D package
 /// plugins; see `add_2d_post_chain` in acacia-runtime.
 fn two_d_app_with_post_chain() -> App {
     let mut app = App::new();
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(CompositeFeature));
+    let mut pipeline = AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     app.add_resource(pipeline);
     app.add_plugin(RenderPlugin2D);
     app
@@ -27,8 +27,8 @@ fn two_d_app_with_post_chain() -> App {
 
 /// A 2D renderer asset authoring the whole liberated chain with no per-feature
 /// settings, the shape the editor bakes from ordered feature assets.
-fn authored_2d_post_chain() -> PipelineConfig {
-    PipelineConfig {
+fn authored_2d_post_chain() -> AcaciaRendererConfig {
+    AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer2DAsset".to_string()),
         rendering_path: None,
         isometric_angle: None,
@@ -40,7 +40,7 @@ fn authored_2d_post_chain() -> PipelineConfig {
             "acacia::composite",
         ]
         .into_iter()
-        .map(|id| FeatureConfig {
+        .map(|id| AcaciaRenderFeatureConfig {
             id: id.to_string(),
             enabled: true,
             settings: Table::new(),
@@ -54,7 +54,7 @@ fn two_d_composition_schedules_the_shared_post_passes() {
     let app = two_d_app_with_post_chain();
     let pipeline = app
         .world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("2D composition keeps its render pipeline");
 
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
@@ -90,7 +90,7 @@ fn authored_2d_chain_schedules_anti_aliasing_between_tonemap_and_composite() {
 
     let pipeline = app
         .world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("2D composition keeps its render pipeline");
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     assert_eq!(

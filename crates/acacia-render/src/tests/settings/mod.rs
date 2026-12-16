@@ -6,7 +6,7 @@ use acacia_rhi::TextureFormat;
 fn render_pipeline_settings_round_trip() {
     let table: Table = toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"renderer-3d\"\ndefault_camera2d_renderer = \"renderer-2d\"")
         .unwrap();
-    let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
+    let settings = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap();
     assert_eq!(settings.default_camera3d_renderer, "renderer-3d");
     assert_eq!(settings.default_camera2d_renderer, "renderer-2d");
     assert_eq!(
@@ -21,7 +21,7 @@ fn render_pipeline_settings_round_trip() {
     let serialized = settings.to_value_table().unwrap();
     assert_eq!(
         serialized.get("type").and_then(Value::as_str),
-        Some(RenderPipelineSettings::ASSET_TYPE)
+        Some(AcaciaRenderPipelineAsset::ASSET_TYPE)
     );
     assert_eq!(
         serialized.get("default_camera3d_renderer").and_then(Value::as_str),
@@ -37,11 +37,11 @@ fn render_pipeline_settings_round_trip() {
 fn render_pipeline_settings_reject_malformed_present_fields() {
     let mut wrong_renderer_type = Table::new();
     wrong_renderer_type.insert("default_camera3d_renderer".to_string(), Value::Integer(1));
-    assert!(RenderPipelineSettings::from_value_table(&wrong_renderer_type).is_err());
+    assert!(AcaciaRenderPipelineAsset::from_value_table(&wrong_renderer_type).is_err());
 
     let mut wrong_asset_type = Table::new();
     wrong_asset_type.insert("type".to_string(), Value::String("OtherSettings".to_string()));
-    assert!(RenderPipelineSettings::from_value_table(&wrong_asset_type).is_err());
+    assert!(AcaciaRenderPipelineAsset::from_value_table(&wrong_asset_type).is_err());
 }
 
 #[test]
@@ -57,7 +57,7 @@ sample_count = 4
 "#,
     )
     .unwrap();
-    let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
+    let settings = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap();
     assert_eq!(settings.render_target.render_scale, Some(0.5));
     assert_eq!(
         settings.render_target.hdr_format,
@@ -81,7 +81,7 @@ sample_count = 4
     assert_eq!(serialized.get("sample_count").and_then(Value::as_integer), Some(4));
     assert!(!serialized.contains_key("render_target"));
 
-    let round_tripped = RenderPipelineSettings::from_value_table(&serialized).unwrap();
+    let round_tripped = AcaciaRenderPipelineAsset::from_value_table(&serialized).unwrap();
     assert_eq!(round_tripped, settings);
     let expected_settings = round_tripped.clone();
     let mut world = World::new();
@@ -90,7 +90,7 @@ sample_count = 4
 
     assert!(
         world
-            .get_resource::<RenderPipelineSettings>()
+            .get_resource::<AcaciaRenderPipelineAsset>()
             .is_some_and(|settings| *settings == expected_settings)
     );
     assert!(
@@ -110,7 +110,7 @@ sample_count = 4
 #[test]
 fn authored_render_target_rejects_unsupported_sample_count() {
     let table: Table = toml::from_str("sample_count = 3").unwrap();
-    let error = RenderPipelineSettings::from_value_table(&table).unwrap_err();
+    let error = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap_err();
 
     let SettingsError::InvalidValue { field, message } = error else {
         panic!("unexpected settings error: {error}");
@@ -121,7 +121,7 @@ fn authored_render_target_rejects_unsupported_sample_count() {
 
 #[test]
 fn render_pipeline_settings_schema_uses_concrete_renderer_asset_refs() {
-    let schema = RenderPipelineSettings::schema();
+    let schema = AcaciaRenderPipelineAsset::schema();
     let field = &schema.sections[0].fields[0];
     assert_eq!(field.key, "default_camera3d_renderer");
     assert_eq!(
@@ -142,12 +142,12 @@ fn render_pipeline_settings_schema_uses_concrete_renderer_asset_refs() {
 
 #[test]
 fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
-    let unset = RenderPipelineSettings::from_value_table(&Table::new()).unwrap();
+    let unset = AcaciaRenderPipelineAsset::from_value_table(&Table::new()).unwrap();
     assert_eq!(unset.default_camera3d_exposure_mode, ExposureMode::Fixed);
 
     let table: Table =
         toml::from_str("type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_exposure_mode = 1").unwrap();
-    let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
+    let settings = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap();
     assert_eq!(settings.default_camera3d_exposure_mode, ExposureMode::Automatic);
     let serialized = settings.to_value_table().unwrap();
     assert_eq!(
@@ -156,11 +156,14 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
             .and_then(Value::as_integer),
         Some(1)
     );
-    assert_eq!(RenderPipelineSettings::from_value_table(&serialized).unwrap(), settings);
+    assert_eq!(
+        AcaciaRenderPipelineAsset::from_value_table(&serialized).unwrap(),
+        settings
+    );
 
     let physical: Table = toml::from_str("default_camera3d_exposure_mode = 2").unwrap();
     assert_eq!(
-        RenderPipelineSettings::from_value_table(&physical)
+        AcaciaRenderPipelineAsset::from_value_table(&physical)
             .unwrap()
             .default_camera3d_exposure_mode,
         ExposureMode::Physical
@@ -172,7 +175,7 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
         "default_camera3d_exposure_mode = \"Automatic\"",
     ] {
         let table: Table = toml::from_str(invalid).unwrap();
-        let error = RenderPipelineSettings::from_value_table(&table).unwrap_err();
+        let error = AcaciaRenderPipelineAsset::from_value_table(&table).unwrap_err();
         let SettingsError::InvalidValue { field, .. } = error else {
             panic!("unexpected settings error for {invalid}: {error}");
         };
@@ -182,7 +185,7 @@ fn camera3d_exposure_mode_defaults_to_fixed_unless_the_project_sets_one() {
 
 #[test]
 fn render_pipeline_settings_schema_names_every_target_format_in_ordinal_order() {
-    let schema = RenderPipelineSettings::schema();
+    let schema = AcaciaRenderPipelineAsset::schema();
     let variants = |key: &str| {
         schema
             .sections
@@ -205,7 +208,7 @@ fn render_pipeline_settings_schema_names_every_target_format_in_ordinal_order() 
 
 #[test]
 fn render_pipeline_settings_schema_offers_every_exposure_mode() {
-    let schema = RenderPipelineSettings::schema();
+    let schema = AcaciaRenderPipelineAsset::schema();
     let field = schema
         .sections
         .iter()

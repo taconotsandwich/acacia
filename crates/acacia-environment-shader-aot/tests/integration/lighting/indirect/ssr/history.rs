@@ -8,7 +8,9 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
-use acacia_material::{DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{
+    AcaciaSubsurfaceFeature, DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial,
+};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsrConfig, SsrTemporalState};
 use acacia_render::{FrameTarget, RenderTargetSettings, RenderingPath, ViewHistoryStore};
@@ -353,9 +355,9 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
     let pipeline = fixture
         .scene
         .world_mut()
-        .resource_mut::<acacia_render::RenderPipeline>();
-    assert!(pipeline.remove_feature(acacia_render::RenderFeature::id(&observer)));
-    let temporal = pipeline.feature_index("acacia::temporal_aa").unwrap();
+        .resource_mut::<acacia_render::AcaciaRenderPipeline>();
+    assert!(pipeline.remove_feature(acacia_render::AcaciaRenderFeature::id(&observer)));
+    let temporal = pipeline.feature_index("acacia::temporal_anti_aliasing").unwrap();
     pipeline.insert_feature(temporal, Box::new(observer));
     enabled(&mut fixture.scene, false);
     let reference = physical_center(&fixture.frame());
@@ -516,8 +518,8 @@ fn check_failed_producers(gpu: &GpuDevice) {
         fixture
             .scene
             .world_mut()
-            .resource_mut::<acacia_render::RenderPipeline>(),
-        Box::new(SubsurfaceFeature::new()),
+            .resource_mut::<acacia_render::AcaciaRenderPipeline>(),
+        Box::new(AcaciaSubsurfaceFeature::new()),
     );
     fixture.hit(2, "successful SSS producer retains the visible blue source");
     let filtered = Arc::new(

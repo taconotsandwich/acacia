@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed class AcaciaSkyFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaSkyFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("Atmosphere")]

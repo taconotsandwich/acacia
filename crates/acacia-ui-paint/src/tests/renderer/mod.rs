@@ -1,12 +1,12 @@
 use super::*;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 
 struct TestFeature {
     id: &'static str,
 }
 
-impl RenderFeature for TestFeature {
+impl AcaciaRenderFeature for TestFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -18,15 +18,15 @@ impl RenderFeature for TestFeature {
     fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
 }
 
-fn pipeline_with(ids: &[&'static str]) -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn pipeline_with(ids: &[&'static str]) -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     for id in ids {
         pipeline.add_feature(Box::new(TestFeature { id }));
     }
     pipeline
 }
 
-fn feature_ids(pipeline: &RenderPipeline) -> Vec<&'static str> {
+fn feature_ids(pipeline: &AcaciaRenderPipeline) -> Vec<&'static str> {
     pipeline.feature_info().iter().map(|feature| feature.id).collect()
 }
 
@@ -73,15 +73,15 @@ fn a_world_without_a_pipeline_still_accepts_the_overlay_call() {
 
     insert_ui_features(&mut world, "ldr");
 
-    assert!(world.get_resource::<RenderPipeline>().is_none());
+    assert!(world.get_resource::<AcaciaRenderPipeline>().is_none());
 }
 
 #[test]
 fn a_ui_only_pipeline_accepts_the_imported_frame_target() {
     let mut world = World::new();
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
     insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
-    let pipeline = world.resource::<RenderPipeline>();
+    let pipeline = world.resource::<AcaciaRenderPipeline>();
     assert_eq!(
         feature_ids(&pipeline),
         vec![
@@ -245,7 +245,7 @@ fn default_2d_ui_pipeline_places_world_text_before_composite_without_scene_depth
     world.insert_resource(pipeline_with(&["acacia::sprites", "acacia::composite"]));
     insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
     insert_ui_features(&mut world, FRAME_TARGET_GRAPH_OUTPUT);
-    let pipeline = world.resource::<RenderPipeline>();
+    let pipeline = world.resource::<AcaciaRenderPipeline>();
     assert_eq!(
         feature_ids(&pipeline),
         vec![

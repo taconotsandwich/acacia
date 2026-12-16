@@ -6,7 +6,7 @@ use acacia_light2d::{
     ShadowCaster,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use glam::{Vec2, Vec3};
 
 #[test]
@@ -179,20 +179,20 @@ fn light2d_active_absent_without_plugin() {
 // -- Phase 2 tests ---------------------------------------------------------
 
 /// `LightBuffer2D` requires real GPU access to initialise, so we verify the
-/// feature registration path instead: when `RenderPipeline` is present the
-/// plugin must register `LightRenderFeature2D` under id `"acacia::light2d"`.
+/// feature registration path instead: when `AcaciaRenderPipeline` is present the
+/// plugin must register `AcaciaLightRenderFeature2D` under id `"acacia::light2d"`.
 #[test]
 fn light2d_render_feature_registers_when_pipeline_present() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(NodePlugin);
     app.add_plugin(LightPlugin2D);
 
-    let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+    let pipeline = app.world.get_resource::<AcaciaRenderPipeline>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
     assert!(
         ids.contains(&"acacia::light2d"),
-        "LightPlugin2D failed to register acacia::light2d into RenderPipeline; features: {ids:?}"
+        "LightPlugin2D failed to register acacia::light2d into AcaciaRenderPipeline; features: {ids:?}"
     );
 }
 
@@ -201,9 +201,9 @@ fn light2d_render_feature_registers_when_pipeline_present() {
 /// attachment the sprite pass emits when `LightActive2D` is in the world).
 #[test]
 fn light2d_render_feature_requires_sprite_color_and_normal() {
-    use acacia_render::feature::{PipelineSlot, RenderFeature};
+    use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 
-    let feature = acacia_light2d::LightRenderFeature2D::default();
+    let feature = acacia_light2d::AcaciaLightRenderFeature2D::default();
     let requires = feature.requires();
     assert!(
         requires.contains(&PipelineSlot::Color("sprite_color".into())),
@@ -215,13 +215,13 @@ fn light2d_render_feature_requires_sprite_color_and_normal() {
     );
 }
 
-/// Without a `RenderPipeline` the plugin must not panic — headless builds skip GPU setup.
+/// Without a `AcaciaRenderPipeline` the plugin must not panic — headless builds skip GPU setup.
 #[test]
 fn light2d_no_panic_without_render_pipeline() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(LightPlugin2D);
-    // No RenderPipeline — should be a silent no-op for render feature registration.
+    // No AcaciaRenderPipeline — should be a silent no-op for render feature registration.
 }
 
 /// `GpuLight2D` must be exactly 64 bytes so the WGSL storage buffer layout matches.

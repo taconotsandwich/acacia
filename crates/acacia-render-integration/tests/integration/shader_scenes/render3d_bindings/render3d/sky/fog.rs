@@ -2,8 +2,8 @@
 use acacia_environment::VolumetricFog;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_post::{VolumetricConfig, VolumetricFeature};
-use acacia_render::{RenderPipeline, RenderingPath};
+use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
+use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use glam::UVec3;
 
 use super::surface::{SurfaceRenderer, SurfaceScene};
@@ -36,11 +36,11 @@ pub fn qualify(gpu: &GpuDevice) {
                                 ..Default::default()
                             },
                         );
-                        let pipeline = app.world.resource_mut::<RenderPipeline>();
+                        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
                         let sky = pipeline.feature_index("acacia::sky").unwrap();
                         pipeline.insert_feature(
                             sky,
-                            Box::new(VolumetricFeature::with_config(VolumetricConfig {
+                            Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
                                 grid_size: UVec3::new(16, 16, 32),
                                 ..Default::default()
                             })),
@@ -142,11 +142,11 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                         ..Default::default()
                                     },
                                 );
-                                let pipeline = app.world.resource_mut::<RenderPipeline>();
+                                let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
                                 let sky = pipeline.feature_index("acacia::sky").unwrap();
                                 pipeline.insert_feature(
                                     sky,
-                                    Box::new(VolumetricFeature::with_config(VolumetricConfig {
+                                    Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
                                         grid_size: UVec3::new(16, 16, 32),
                                         ..Default::default()
                                     })),

@@ -8,7 +8,7 @@ namespace Acacia.Engine.Rendering3D;
 /// sub-pixel jitter and blends it into the view's history, which follows the motion of the
 /// camera and of each object.
 /// </summary>
-public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("Temporal Anti-Aliasing")]

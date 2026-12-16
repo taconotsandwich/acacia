@@ -1,15 +1,15 @@
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::camera::CurrentRenderCameraOutput;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 
 use crate::pipeline_cache::PostPipelineKey;
 
-use super::VolumetricFeature;
+use super::AcaciaVolumetricFeature;
 use super::pipelines::{VolumetricClusterParamsPipeline, VolumetricIntegratePipeline, VolumetricScatterPipeline};
 use super::resources::VolumetricShaderPackages;
 
-impl VolumetricFeature {
+impl AcaciaVolumetricFeature {
     pub(super) fn warm_pipelines(&self, world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
         if !self.is_active()
             || !self.draws_in_output(world)

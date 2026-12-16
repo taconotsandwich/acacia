@@ -181,9 +181,9 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaUIScreenCameraFeatureAsset"
         | "AcaciaUIWorldSpaceFeatureAsset"
         | "AcaciaCompositeFeatureAsset"
-        | "AcaciaRendererFeatureAsset"
-        | "AcaciaRendererFeature3DAsset"
-        | "AcaciaRendererFeature2DAsset" => Some(feature_schema(type_header, short, Vec::new())),
+        | "AcaciaRenderFeatureAsset"
+        | "AcaciaRenderFeature3DAsset"
+        | "AcaciaRenderFeature2DAsset" => Some(feature_schema(type_header, short, Vec::new())),
         _ => crate::package::builtin_data_schema(short)
             .map(|provider| schema(type_header, provider.name, (provider.fields)())),
     }
@@ -211,7 +211,7 @@ fn renderer_schema(full_name: &str, name: &str, mut fields: Vec<DataFieldDescrip
     fields.push(field(
         "feature_assets",
         FieldType::Array {
-            element: Box::new(asset_ref("AcaciaRendererFeatureAsset")),
+            element: Box::new(asset_ref("AcaciaRenderFeatureAsset")),
         },
     ));
     schema(full_name, name, fields)

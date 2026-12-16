@@ -6,10 +6,10 @@ use acacia_ecs::{Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::DirectionalLight3D;
-use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
-    CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderFeature, RenderGraph, RenderPipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderGraph,
     RenderTargetSettings, RenderingPath, ScreenSize,
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
@@ -80,7 +80,7 @@ impl Trace {
         std::mem::take(&mut *self.0.lock().unwrap())
     }
 }
-impl RenderFeature for Trace {
+impl AcaciaRenderFeature for Trace {
     fn id(&self) -> &'static str {
         "test::subsurface_matrix_trace"
     }
@@ -161,13 +161,13 @@ impl Scene {
             },
         );
         app.world.add_component(light, WorldTransform3D::default());
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
         pipeline.shape_for(Some(RenderingPath::Deferred));
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
-        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
+        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
         let trace = Trace::default();
-        let at = pipeline.feature_index("acacia::opaque_unlit").unwrap();
+        let at = pipeline.feature_index("acacia::opaque").unwrap();
         pipeline.insert_feature(at, Box::new(trace.clone()));
         Self {
             app,
@@ -184,7 +184,7 @@ impl Scene {
         assert!(
             self.app
                 .world
-                .resource_mut::<RenderPipeline>()
+                .resource_mut::<AcaciaRenderPipeline>()
                 .set_feature_enabled("acacia::subsurface", enabled)
         );
     }

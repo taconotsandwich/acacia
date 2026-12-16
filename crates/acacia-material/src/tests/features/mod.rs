@@ -2,19 +2,19 @@ use super::*;
 use crate::material::AlphaMode;
 use acacia_core::MaterialPipelineKind;
 use acacia_gpu::GpuTextureId;
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::debug::compiled_pass_names;
 
 #[test]
 fn unlit_feature_requires_nothing() {
-    let feature = OpaqueUnlitFeature;
+    let feature = AcaciaOpaqueFeature;
     let requires = feature.requires();
     assert!(requires.is_empty());
 }
 
 #[test]
 fn unlit_feature_produces_hdr_and_depth() {
-    let feature = OpaqueUnlitFeature;
+    let feature = AcaciaOpaqueFeature;
     let produces = feature.produces();
     assert!(produces.contains(&PipelineSlot::Color("hdr".into())));
     assert!(produces.contains(&PipelineSlot::Depth("depth".into())));
@@ -25,11 +25,11 @@ fn frame_graph_pass_order() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    OpaqueUnlitFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    AcaciaOpaqueFeature.build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile");
@@ -41,8 +41,8 @@ fn frame_graph_pass_order() {
 fn transparent_feature_adds_its_pass() {
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
-    OpaqueUnlitFeature.build(&mut graph, &world);
-    TransparentFeature.build(&mut graph, &world);
+    AcaciaOpaqueFeature.build(&mut graph, &world);
+    AcaciaTransparentFeature.build(&mut graph, &world);
     assert_eq!(
         acacia_render::debug::pass_names(&graph),
         ["unlit_forward", "transparent"]
@@ -51,13 +51,13 @@ fn transparent_feature_adds_its_pass() {
 
 #[test]
 fn pipeline_validates_with_pbr_and_unlit() {
-    use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
-    let mut pipeline = acacia_render::RenderPipeline::new();
-    pipeline.add_feature(Box::new(GBufferFeature));
-    pipeline.add_feature(Box::new(DeferredLightingFeature));
-    pipeline.add_feature(Box::new(OpaqueUnlitFeature));
-    pipeline.add_feature(Box::new(TonemapFeature::new()));
-    pipeline.add_feature(Box::new(CompositeFeature));
+    use crate::pbr_features::{AcaciaDeferredLightingFeature, AcaciaGBufferFeature};
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(AcaciaGBufferFeature));
+    pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
+    pipeline.add_feature(Box::new(AcaciaOpaqueFeature));
+    pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     assert!(pipeline.validate().is_ok());
 }
 
@@ -66,11 +66,11 @@ fn no_visible_entities_no_crash() {
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
 
-    OpaqueUnlitFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    AcaciaOpaqueFeature.build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("should compile with empty world");
@@ -80,7 +80,7 @@ fn no_visible_entities_no_crash() {
 #[test]
 fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
     use crate::draw::{DrawCommand, MaterialPassBindGroups};
-    use crate::pbr_features::DepthNormalPrepassFeature;
+    use crate::pbr_features::AcaciaDepthNormalPrepassFeature;
     use acacia_core::AssetId;
     use acacia_gpu::{GpuBindGroupId, GpuBufferId};
     use acacia_mesh::MeshVertexAttributes;
@@ -89,7 +89,7 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
 
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
-    DepthNormalPrepassFeature.build(&mut graph, &world);
+    AcaciaDepthNormalPrepassFeature.build(&mut graph, &world);
     assert_eq!(acacia_render::debug::pass_names(&graph), ["depth_normal_prepass"]);
 
     let make_cmd = |material_passes, instances, crossfade| DrawCommand {

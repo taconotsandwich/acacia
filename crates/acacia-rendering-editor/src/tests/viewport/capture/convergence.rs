@@ -2,9 +2,9 @@ use super::*;
 
 use acacia_render::ViewHistoryStore;
 
-pub fn aa_config(mode: Option<i64>) -> acacia_render::config::PipelineConfig {
+pub fn aa_config(mode: Option<i64>) -> acacia_render::config::AcaciaRendererConfig {
     use acacia_binary::{Table, Value};
-    acacia_render::config::PipelineConfig {
+    acacia_render::config::AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: None,
         isometric_angle: None,
@@ -13,7 +13,7 @@ pub fn aa_config(mode: Option<i64>) -> acacia_render::config::PipelineConfig {
             .map(|mode| {
                 let mut settings = Table::new();
                 settings.insert("mode".into(), Value::Integer(mode));
-                acacia_render::FeatureConfig {
+                acacia_render::AcaciaRenderFeatureConfig {
                     id: "acacia::anti_aliasing".into(),
                     enabled: true,
                     settings,
@@ -247,12 +247,12 @@ mod tests {
         if renderer
             .app
             .world
-            .get_resource::<acacia_render::RenderPipeline>()
+            .get_resource::<acacia_render::AcaciaRenderPipeline>()
             .is_none()
         {
             renderer.app.add_plugin(acacia_render::RenderCorePlugin);
             renderer.app.add_resource(acacia_render::RenderGraph::new(16, 16));
-            renderer.app.add_resource(acacia_render::RenderPipeline::new());
+            renderer.app.add_resource(acacia_render::AcaciaRenderPipeline::new());
             renderer
                 .app
                 .add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);

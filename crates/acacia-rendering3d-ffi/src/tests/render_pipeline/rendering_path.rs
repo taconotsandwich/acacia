@@ -17,7 +17,7 @@ id = "acacia::depth_copy"
 enabled = true
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -29,7 +29,7 @@ id = "acacia::deferred_lighting"
 enabled = true
 
 [[features]]
-id = "acacia::opaque_unlit"
+id = "acacia::opaque"
 enabled = true
 
 [[features]]
@@ -45,7 +45,7 @@ enabled = true
 /// screen-space features read on the forward paths, drawn on demand.
 struct DepthNormalPrepass;
 
-impl RenderFeature for DepthNormalPrepass {
+impl AcaciaRenderFeature for DepthNormalPrepass {
     fn id(&self) -> &'static str {
         "acacia::depth_normal_prepass"
     }
@@ -70,8 +70,8 @@ impl RenderFeature for DepthNormalPrepass {
 
 /// The pipeline the material plugin registers, as far as a forward renderer
 /// replacing it reads it: the G-buffer, and the prepass after it.
-fn plugin_pipeline() -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn plugin_pipeline() -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature {
         id: "acacia::gbuffer",
         display_name: "G-Buffer",
@@ -106,10 +106,10 @@ fn apply_config_draws_a_forward_renderer_without_its_deferred_features() {
                 // Carried over, and drawn for the depth copy.
                 ("acacia::depth_normal_prepass", 1),
                 ("acacia::depth_copy", 1),
-                ("acacia::decals", 0),
+                ("acacia::decal", 0),
                 ("acacia::ssao", 0),
                 ("acacia::deferred_lighting", 0),
-                ("acacia::opaque_unlit", 1),
+                ("acacia::opaque", 1),
                 ("acacia::tonemap", 1),
                 ("acacia::composite", 1),
             ]

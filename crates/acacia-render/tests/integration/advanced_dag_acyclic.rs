@@ -16,7 +16,7 @@
 //! in `acacia-post` or `acacia-material`. It models the dependency edges
 //! directly via the public render-graph builder, which is how the real
 //! features connect to the graph. A companion test using the actual
-//! `RenderFeature` implementations lives in
+//! `AcaciaRenderFeature` implementations lives in
 //! `crates/acacia-material/tests/integration/advanced_graph.rs`.
 
 use acacia_gpu::GpuTextureId;

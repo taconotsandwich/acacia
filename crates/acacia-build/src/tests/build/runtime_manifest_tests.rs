@@ -368,7 +368,7 @@ enabled = []
 fn linked_settings_providers_own_their_literal_keys() {
     let keys: &[&str] = &[
         #[cfg(feature = "acacia-rendering")]
-        <acacia_render::settings::RenderPipelineSettings as acacia_app::SettingsProvider>::KEY,
+        <acacia_render::settings::AcaciaRenderPipelineAsset as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-rendering")]
         <acacia_render::sort_layers::SortLayerSettings as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-input")]

@@ -16,7 +16,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `camera`, `light`, `material`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
 | `commands`, `overlays` | `Render3dCommand`, applied after script dispatch; pending values a script reads back |
-| `component_probe`, `loaded_assets`, `render_pipeline` | Component existence by kind; loaded mesh and material info; the prepare hook for `acacia::shadow_csm` and `acacia::indirect_draw` |
+| `component_probe`, `loaded_assets`, `render_pipeline` | Component existence by kind; loaded mesh and material info; the prepare hook for `acacia::shadow` and `acacia::indirect_draw` |
 | `ffi_types` | Includes `src/ffi_types_rendering3d.rs`, written by `acacia-bindgen` |
 
 ## Key types

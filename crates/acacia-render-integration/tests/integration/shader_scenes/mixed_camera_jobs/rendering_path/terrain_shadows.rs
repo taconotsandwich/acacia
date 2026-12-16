@@ -228,7 +228,7 @@ fn sample(app: &mut App, target: &FrameTarget, gpu: &GpuDevice, map: Map, light:
 
 fn terrain_shadows(app: &mut App, enabled: bool) {
     app.world
-        .resource_mut::<RenderPipeline>()
+        .resource_mut::<AcaciaRenderPipeline>()
         .set_feature_enabled("acacia::terrain_shadow", enabled);
 }
 

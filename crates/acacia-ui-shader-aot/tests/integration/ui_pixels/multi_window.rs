@@ -1,13 +1,13 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, RenderTargetSettings, ScreenSize};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_ui_paint::batch::{BatchKind, UIBatch, UICanvasDrawEntry, UIOverlayDrawList, UIScreenCameraDrawList};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::feature::{UIOverlayFeature, UIScreenCameraFeature};
+use acacia_ui_paint::feature::{AcaciaUIOverlayFeature, AcaciaUIScreenCameraFeature};
 use acacia_ui_paint::{UIColorMatrix, UIDrawList, UIEffect, UIGpuBuffers, UILayerId, UIRectInstance};
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
 
@@ -135,7 +135,7 @@ fn secondary_window_renders_its_own_overlay_canvas_at_its_own_scale_and_excludes
     let secondary_pixels = render_prepared(
         &gpu,
         &world,
-        &UIOverlayFeature,
+        &AcaciaUIOverlayFeature,
         format,
         modes::CanvasMode::Overlay,
         [SIZE * 2, SIZE],
@@ -168,7 +168,7 @@ fn secondary_window_renders_its_own_overlay_canvas_at_its_own_scale_and_excludes
     let primary_pixels = render_prepared(
         &gpu,
         &world,
-        &UIOverlayFeature,
+        &AcaciaUIOverlayFeature,
         format,
         modes::CanvasMode::Overlay,
         [SIZE, SIZE],
@@ -231,7 +231,7 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
         pass.write_color("ldr", format);
         pass.write_depth("depth", acacia_render::RenderTargetSettings::default().depth_format);
     });
-    UIScreenCameraFeature.build(&mut inspect_graph, &world);
+    AcaciaUIScreenCameraFeature.build(&mut inspect_graph, &world);
     let cam_passes = acacia_render::debug::pass_names(&inspect_graph)
         .into_iter()
         .filter(|&name| name == "ui_screen_camera")
@@ -241,7 +241,7 @@ fn secondary_window_renders_its_own_screen_camera_canvas_without_primary_bleed()
     let pixels = render_prepared(
         &gpu,
         &world,
-        &UIScreenCameraFeature,
+        &AcaciaUIScreenCameraFeature,
         format,
         modes::CanvasMode::Camera {
             screen_rect: Some([16, 16, 32, 32]),

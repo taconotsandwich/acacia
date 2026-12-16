@@ -12,7 +12,8 @@ use acacia_material::{CameraUniformBuffer, Material, SkyboxPipelineRes};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::material::{MaterialInstance, MaterialInstanceDescriptor, MaterialShader, MaterialShaderDescriptor};
 use acacia_render::{
-    CameraClearMode, RenderPipeline, RenderPipelineSettings, RenderTargetConfig, RenderTargetSettings, RenderingPath,
+    AcaciaRenderPipeline, AcaciaRenderPipelineAsset, CameraClearMode, RenderTargetConfig, RenderTargetSettings,
+    RenderingPath,
 };
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
@@ -53,15 +54,15 @@ fn pixels_after_switching_to_4x<M: Material + Clone>(
 ) -> [[u8; 4]; 3] {
     let (mut app, target, _, _) = world_space_app(gpu, 1, box_material.clone(), extra);
     if let Some(path) = path {
-        app.world.resource_mut::<RenderPipeline>().shape_for(Some(path));
+        app.world.resource_mut::<AcaciaRenderPipeline>().shape_for(Some(path));
     }
     render(&mut app, &target, gpu);
-    let settings = RenderPipelineSettings {
+    let settings = AcaciaRenderPipelineAsset {
         render_target: RenderTargetConfig {
             sample_count: Some(4),
             ..RenderTargetConfig::default()
         },
-        ..RenderPipelineSettings::default()
+        ..AcaciaRenderPipelineAsset::default()
     };
     let apply = settings.prepare_apply(&app.world).unwrap();
     apply(&mut app.world);

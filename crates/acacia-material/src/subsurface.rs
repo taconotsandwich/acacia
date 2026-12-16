@@ -10,7 +10,7 @@ use acacia_ecs::World;
 use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_post::pipeline_cache::{PostPipelineCell, PostPipelineKey};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::{CurrentPipelineWarmTarget, RenderGraph, RenderTargetSettings};
 use acacia_shader::ShaderVariantCache;
 
@@ -19,11 +19,11 @@ use crate::{DiffusionProfileTable, DrawLists, MaterialStore, PbrMaterial};
 /// One Burley disc gather and composite for outputs containing subsurface
 /// materials. The renderer feature is opt-in; other outputs keep deferred
 /// lighting's ordinary one-target pipeline.
-pub struct SubsurfaceFeature {
+pub struct AcaciaSubsurfaceFeature {
     pipeline: Arc<PostPipelineCell<gpu::Pipeline>>,
 }
 
-impl SubsurfaceFeature {
+impl AcaciaSubsurfaceFeature {
     pub fn new() -> Self {
         Self {
             pipeline: PostPipelineCell::new(),
@@ -31,7 +31,7 @@ impl SubsurfaceFeature {
     }
 }
 
-impl Default for SubsurfaceFeature {
+impl Default for AcaciaSubsurfaceFeature {
     fn default() -> Self {
         Self::new()
     }
@@ -115,7 +115,7 @@ pub(crate) fn enabled(graph: &RenderGraph, world: &World) -> bool {
     graph.schedules_feature("acacia::subsurface") && profile_usage(world).diffuse
 }
 
-impl RenderFeature for SubsurfaceFeature {
+impl AcaciaRenderFeature for AcaciaSubsurfaceFeature {
     fn id(&self) -> &'static str {
         "acacia::subsurface"
     }

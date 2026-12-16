@@ -8,7 +8,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::ShadowState;
 use acacia_light3d::shadow::CascadeData;
 use acacia_loader::Handle;
-use acacia_render::{RenderFeature, RenderGraph, RenderTargetSettings};
+use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderTargetSettings};
 use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use acacia_shader::ShaderLibrary;
 use glam::{Mat4, UVec2, Vec2};
@@ -19,7 +19,7 @@ use crate::gpu_storage::TerrainGpuStorage;
 use crate::hole_mask::HoleMask;
 use crate::layer::TerrainLayer;
 use crate::layer_upload::upload_terrain_layer_textures_system;
-use crate::render::{TerrainShadowFeature, resources as render_resources};
+use crate::render::{AcaciaTerrainShadowFeature, resources as render_resources};
 use crate::render_resources::TerrainRenderResources;
 use crate::tile_loader::derived::rebuild_derived_tile_data;
 use crate::upload::{
@@ -295,7 +295,7 @@ fn terrain_shadow_feature_draws_nonzero_cascade_viewport() {
 
     let mut graph = RenderGraph::new(16, 16);
     graph.import_texture(render_resources::SHADOW_ATLAS, shadow_atlas);
-    TerrainShadowFeature.build(&mut graph, &world);
+    AcaciaTerrainShadowFeature.build(&mut graph, &world);
     graph.set_output(render_resources::SHADOW_ATLAS);
 
     let before = gpu.transfer_statistics();

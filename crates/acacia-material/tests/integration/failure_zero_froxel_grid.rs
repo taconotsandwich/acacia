@@ -4,14 +4,14 @@
 //! > that the volumetric compute pass is skipped entirely with a logged
 //! > warning rather than a GPU dispatch of zero threads.
 //!
-//! `VolumetricFeature::build` logs a warning and declares no pass when any
+//! `AcaciaVolumetricFeature::build` logs a warning and declares no pass when any
 //! grid axis is zero, so nothing is dispatched and the frame around it still
 //! compiles, without fog.
 
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_post::{VolumetricConfig, VolumetricFeature};
-use acacia_render::RenderFeature;
+use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
+use acacia_render::AcaciaRenderFeature;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat};
@@ -31,8 +31,8 @@ fn lit_scene() -> RenderGraph {
     graph
 }
 
-fn volumetrics(grid_size: UVec3) -> VolumetricFeature {
-    VolumetricFeature::with_config(VolumetricConfig {
+fn volumetrics(grid_size: UVec3) -> AcaciaVolumetricFeature {
+    AcaciaVolumetricFeature::with_config(VolumetricConfig {
         grid_size,
         ..Default::default()
     })

@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-internal sealed class AcaciaSsrFeatureAsset : AcaciaRendererFeature3DAsset
+internal sealed class AcaciaSsrFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("SSR")]

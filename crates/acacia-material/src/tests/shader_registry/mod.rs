@@ -131,7 +131,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // stylized/pipeline.rs `StylizedPipelineRes::new`
     assert_eq!(define_sets_of(&STYLIZED_FORWARD), as_sets(&[&[], &["LOD_CROSSFADE"]]));
     assert_eq!(define_sets_of(&OBJECT_MOTION), as_sets(&[&[], &["RIGID_INSTANCING"]]));
-    // subsurface.rs `SubsurfaceFeature`: a multisampled scene reads its samples.
+    // subsurface.rs `AcaciaSubsurfaceFeature`: a multisampled scene reads its samples.
     assert_eq!(define_sets_of(&SUBSURFACE), as_sets(&[&[], &["MULTISAMPLED"]]));
     // decal_feature/codec.rs `build`: encode or decode, single or multisampled.
     assert_eq!(

@@ -91,7 +91,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
    is not empty. `auto_save` defaults to off and comes only from the node
    file (`AutoSave`); the script settings write keeps it.
 7. Pipelines come from the baked `ShaderLibrary`; WGSL sources compile in
-   only with `shader-authoring`. Without a `RenderPipeline` the 3D render
+   only with `shader-authoring`. Without a `AcaciaRenderPipeline` the 3D render
    plugin warns and registers no feature.
 8. `ShapeMesh::build` is pure and emits texel coordinates, so a mesh
    builds before its textures are resident. The 2D collider sync never

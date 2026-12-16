@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::BufferUsages;
 
@@ -35,7 +35,7 @@ use self::pipelines::{VolumetricClusterParamsPipeline, VolumetricIntegratePipeli
 /// Scatters the lights into a froxel grid, integrates it into a volume along
 /// each view ray, and fogs the lit scene in `hdr` by each pixel's depth, on
 /// every rendering path that lights `hdr` and writes `depth`.
-pub struct VolumetricFeature {
+pub struct AcaciaVolumetricFeature {
     config: VolumetricConfig,
     // Each frame's parameters stream into retained copies.
     scatter_params: StreamedBuffer,
@@ -47,7 +47,7 @@ pub struct VolumetricFeature {
     integrate: Arc<PostPipelineCell<VolumetricIntegratePipeline>>,
 }
 
-impl VolumetricFeature {
+impl AcaciaVolumetricFeature {
     pub fn new() -> Self {
         Self::with_config(VolumetricConfig::default())
     }
@@ -66,13 +66,13 @@ impl VolumetricFeature {
     }
 }
 
-impl Default for VolumetricFeature {
+impl Default for AcaciaVolumetricFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RenderFeature for VolumetricFeature {
+impl AcaciaRenderFeature for AcaciaVolumetricFeature {
     fn in_capture(&self) -> bool {
         false
     }

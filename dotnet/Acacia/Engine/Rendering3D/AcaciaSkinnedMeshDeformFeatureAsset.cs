@@ -6,9 +6,9 @@ namespace Acacia.Engine.Rendering3D;
 /// <summary>
 /// Skinned mesh draw path control. Disabled by default because skinned meshes render through the normal mesh passes.
 /// </summary>
-internal sealed class AcaciaSkinnedMeshFeatureAsset : AcaciaRendererFeature3DAsset
+internal sealed class AcaciaSkinnedMeshDeformFeatureAsset : AcaciaRenderFeature3DAsset
 {
-    public AcaciaSkinnedMeshFeatureAsset()
+    public AcaciaSkinnedMeshDeformFeatureAsset()
     {
         enabled = false;
     }
@@ -36,8 +36,8 @@ internal sealed class AcaciaSkinnedMeshFeatureAsset : AcaciaRendererFeature3DAss
         set => gpu_skinning = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.SkinnedMeshes;
-    public override string DisplayName => "Skinned Meshes";
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.SkinnedMeshDeform;
+    public override string DisplayName => "Skinned Mesh Deformation";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[] { Setting(nameof(max_bones_per_mesh), MaxBonesPerMesh), Setting(nameof(gpu_skinning), GpuSkinning) };

@@ -14,8 +14,8 @@ use acacia_gpu::{
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
-use acacia_material::shadow_feature::{ShadowCasters, ShadowDepthPipelineRes, ShadowFeature};
-use acacia_render::{CameraClearMode, MultiviewSupport, RenderFeature, RenderGraph};
+use acacia_material::shadow_feature::{AcaciaShadowFeature, ShadowCasters, ShadowDepthPipelineRes};
+use acacia_render::{AcaciaRenderFeature, CameraClearMode, MultiviewSupport, RenderGraph};
 use acacia_render3d::Camera3D;
 use acacia_rhi::{AttachmentOps, BufferDescriptor, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
 use acacia_rhi::{
@@ -180,7 +180,7 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
     let mut graph = RenderGraph::new(size, size);
     graph.import_texture(name, handle);
     graph.set_depth_clear(false);
-    ShadowFeature.build(&mut graph, &app.world);
+    AcaciaShadowFeature.build(&mut graph, &app.world);
     if contribute {
         assert!(array);
         graph.add_pass("terrain_layer_contribution", |builder| {
@@ -259,7 +259,7 @@ struct ReceiverFrame {
 
 struct ReceiverDepthClear;
 
-impl RenderFeature for ReceiverDepthClear {
+impl AcaciaRenderFeature for ReceiverDepthClear {
     fn id(&self) -> &'static str {
         "fixture::receiver_depth_clear"
     }
@@ -282,7 +282,7 @@ impl RenderFeature for ReceiverDepthClear {
 
 struct ReceiverObserver(Arc<Mutex<Vec<ReceiverFrame>>>);
 
-impl RenderFeature for ReceiverObserver {
+impl AcaciaRenderFeature for ReceiverObserver {
     fn id(&self) -> &'static str {
         "fixture::receiver_observer"
     }
@@ -414,7 +414,7 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
     let receiver = receivers[0];
     let frames = Arc::new(Mutex::new(Vec::new()));
     app.world
-        .resource_mut::<acacia_render::RenderPipeline>()
+        .resource_mut::<acacia_render::AcaciaRenderPipeline>()
         .add_feature(Box::new(ReceiverObserver(frames.clone())));
     let lit = pixel(&render(&mut app, &target, &gpu), 32);
     assert!(lit[1] >= 128 && lit[3] == 255, "positive lit receiver: {lit:?}");
@@ -436,7 +436,7 @@ fn dont_clear_directional_shadows_release_a_removed_caster() {
     assert_eq!(held_albedo, lit_albedo, "ordinary albedo is retained");
 
     {
-        let pipeline = app.world.resource_mut::<acacia_render::RenderPipeline>();
+        let pipeline = app.world.resource_mut::<acacia_render::AcaciaRenderPipeline>();
         let gbuffer = pipeline.feature_index("acacia::gbuffer").unwrap();
         pipeline.insert_feature(gbuffer, Box::new(ReceiverDepthClear));
     }

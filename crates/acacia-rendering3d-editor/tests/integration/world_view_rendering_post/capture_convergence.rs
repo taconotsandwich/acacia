@@ -1,7 +1,7 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
-use acacia_post::TemporalAaConfig;
-use acacia_post::TemporalAaFeature;
-use acacia_render::RenderPipeline;
+use acacia_post::AcaciaTemporalAntiAliasingFeature;
+use acacia_post::TemporalAntiAliasingConfig;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render::ViewHistoryStore;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::capture::convergence::aa_config;
@@ -18,15 +18,17 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
         renderer
             .app
             .world
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .resource_mut::<AcaciaRenderPipeline>()
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     acacia_render::config::insert_feature_in_canonical_order(
-        renderer.app.world.resource_mut::<RenderPipeline>(),
-        Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
-            current_frame_weight: 0.25,
-            ..Default::default()
-        })),
+        renderer.app.world.resource_mut::<AcaciaRenderPipeline>(),
+        Box::new(AcaciaTemporalAntiAliasingFeature::with_config(
+            TemporalAntiAliasingConfig {
+                current_frame_weight: 0.25,
+                ..Default::default()
+            },
+        )),
     );
     let pixels = renderer
         .capture_frame(
@@ -102,7 +104,7 @@ fn a_reused_renderer_restores_default_temporal_aa_after_none_or_fxaa() {
             renderer
                 .app
                 .world
-                .resource::<RenderPipeline>()
+                .resource::<AcaciaRenderPipeline>()
                 .feature_info()
                 .iter()
                 .find(|feature| feature.id == "acacia::anti_aliasing")

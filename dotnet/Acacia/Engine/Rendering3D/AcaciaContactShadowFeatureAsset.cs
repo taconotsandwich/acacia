@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed class AcaciaContactShadowFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaContactShadowFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField, Group("Contact Shadows"), InspectorName("Length"), InspectorOrder(10)]
     internal float length = 0.5f;
@@ -46,7 +46,7 @@ public sealed class AcaciaContactShadowFeatureAsset : AcaciaRendererFeature3DAss
         set => half_resolution = value;
     }
 
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadows;
+    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ContactShadow;
     public override string DisplayName => "Contact Shadows";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>

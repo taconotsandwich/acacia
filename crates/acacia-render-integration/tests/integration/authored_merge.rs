@@ -4,12 +4,12 @@
 //! The registry spans the 2D, 3D and UI render packages, which no single
 //! crate's package reaches. The merge authority and the per-package
 //! constructors are the real subjects, so the tests build a `World` +
-//! `RenderPipeline` + registry directly and assert through
-//! `RenderPipeline::feature_info`.
+//! `AcaciaRenderPipeline` + registry directly and assert through
+//! `AcaciaRenderPipeline::feature_info`.
 
 use acacia_ecs::World;
 use acacia_render::config::apply_authored_pipeline;
-use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot, RenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FRAME_TARGET_GRAPH_OUTPUT, PipelineSlot};
 
 mod rendering_path;
 mod support;
@@ -79,7 +79,7 @@ enabled = true
     }
     let cull = position(&after, "acacia::lit_gpu_cull");
     let deferred = position(&after, "acacia::deferred_lighting");
-    let opaque = position(&after, "acacia::opaque_unlit");
+    let opaque = position(&after, "acacia::opaque");
     assert!(deferred < cull && cull < opaque);
 }
 
@@ -87,7 +87,7 @@ enabled = true
 fn additive_replaces_present_feature_in_place_with_authored_config() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&world);
-    let shadow_index = position(&before, "acacia::shadow_csm");
+    let shadow_index = position(&before, "acacia::shadow");
 
     // Re-author the already-present shadow_csm feature with explicit settings and
     // disable it. shadow_csm produces no slot another feature requires, so the
@@ -97,7 +97,7 @@ fn additive_replaces_present_feature_in_place_with_authored_config() {
 rendering_path = 2
 
 [[features]]
-id = "acacia::shadow_csm"
+id = "acacia::shadow"
 enabled = false
 settings = { atlas_size = 4096, cascade_count = 3, quality = 2 }
 "#,
@@ -105,17 +105,17 @@ settings = { atlas_size = 4096, cascade_count = 3, quality = 2 }
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
     let info = world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("pipeline present")
         .feature_info();
     let after: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
     // Same length (no insert), same position for shadow_csm (replaced in place).
     assert_eq!(after.len(), before.len());
-    assert_eq!(position(&after, "acacia::shadow_csm"), shadow_index);
+    assert_eq!(position(&after, "acacia::shadow"), shadow_index);
     // Authored enabled=false won.
     let shadow = info
         .iter()
-        .find(|feature| feature.id == "acacia::shadow_csm")
+        .find(|feature| feature.id == "acacia::shadow")
         .expect("shadow present");
     assert!(!shadow.enabled);
 }
@@ -181,7 +181,7 @@ enabled = true
     let after = pipeline_ids(&world);
     assert_eq!(after.len(), before.len() + 1);
     let fog = position(&after, "acacia::volumetric");
-    assert!(position(&after, "acacia::opaque_unlit") < fog);
+    assert!(position(&after, "acacia::opaque") < fog);
     assert!(position(&after, "acacia::deferred_lighting") < fog);
     assert!(fog < position(&after, "acacia::sky"));
 }
@@ -203,7 +203,7 @@ id = "acacia::depth_copy"
 enabled = true
 
 [[features]]
-id = "acacia::decals"
+id = "acacia::decal"
 enabled = true
 
 [[features]]
@@ -219,8 +219,8 @@ enabled = true
 
     let ids = pipeline_ids(&world);
     assert!(position(&ids, "acacia::gbuffer") < position(&ids, "acacia::depth_copy"));
-    assert!(position(&ids, "acacia::depth_copy") < position(&ids, "acacia::decals"));
-    assert!(position(&ids, "acacia::decals") < position(&ids, "acacia::ssao"));
+    assert!(position(&ids, "acacia::depth_copy") < position(&ids, "acacia::decal"));
+    assert!(position(&ids, "acacia::decal") < position(&ids, "acacia::ssao"));
     assert!(position(&ids, "acacia::ssao") < position(&ids, "acacia::deferred_lighting"));
     assert!(position(&ids, "acacia::deferred_lighting") < position(&ids, "acacia::bloom"));
     assert!(position(&ids, "acacia::bloom") < position(&ids, "acacia::tonemap"));
@@ -241,9 +241,9 @@ rendering_path = 2
 #[test]
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
+    let mut pipeline = AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
     world.insert_resource(pipeline);
@@ -268,7 +268,7 @@ enabled = true
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
     let info = world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -283,12 +283,12 @@ enabled = true
 #[test]
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
+    let mut pipeline = AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());
 
@@ -319,16 +319,16 @@ fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() 
     // BrowserQuest shape: a 2D-only composition (render2d + ui, no render3d, no
     // light2d) whose authored 2D renderer lists sprites and ui_overlay with
     // empty settings tables. The plugin-built baseline targets the swapchain
-    // (SpritesFeature::default), matching the real 2D runtime's overlay flavor
-    // (UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
+    // (AcaciaSpritesFeature::default), matching the real 2D runtime's overlay flavor
+    // (AcaciaUIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
     // exists in a 2D-only player, so a sprites pass reconstructed to the ldr
     // intermediate would leave the swapchain-targeted overlay unsatisfiable.
     // The settings-less entries must keep the plugin-built instances, so sprites
     // stays on the swapchain and the merged pipeline validates.
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::default()));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
+    let mut pipeline = AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::default()));
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
     world.insert_resource(pipeline);
@@ -349,7 +349,7 @@ enabled = true
     apply_authored_pipeline(&mut world, &config).expect("2D-only settings-less merge succeeds");
 
     let info = world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -396,11 +396,11 @@ enabled = true
     apply_authored_pipeline(&mut world, &config).expect("2D config merges onto a combined viewport pipeline");
 
     let info = world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("pipeline present")
         .feature_info();
     let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
-    assert!(ids.contains(&"acacia::opaque_unlit"), "3D opaque pass dropped: {ids:?}");
+    assert!(ids.contains(&"acacia::opaque"), "3D opaque pass dropped: {ids:?}");
     assert!(ids.contains(&"acacia::tonemap"), "3D tonemap pass dropped: {ids:?}");
     assert!(ids.contains(&"acacia::ui_overlay"), "ui_overlay not merged: {ids:?}");
 
@@ -437,7 +437,7 @@ enabled = true
     );
 
     world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("pipeline present")
         .validate()
         .expect("merged combined pipeline validates");
@@ -450,11 +450,11 @@ fn additive_2d_config_without_sprites_baseline_is_loud_error() {
     // mutation, and the error names the missing host feature.
     let registry = full_registry();
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
-    for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
+    let mut pipeline = AcaciaRenderPipeline::new();
+    for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(&registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     let before: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());

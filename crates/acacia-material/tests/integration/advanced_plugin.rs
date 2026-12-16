@@ -4,17 +4,19 @@
 
 use acacia_app::App;
 use acacia_gpu::GpuTextureId;
-use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature};
-use acacia_post::{CompositeFeature, SsaoConfig, SsrConfig, TonemapFeature};
-use acacia_render::RenderPipeline;
+use acacia_material::{
+    AcaciaDeferredLightingFeature, AcaciaGBufferFeature, AdvancedRenderingConfig, AdvancedRenderingPlugin,
+};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature, SsaoConfig, SsrConfig};
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render::graph::RenderGraph;
 
-fn base_pipeline() -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(GBufferFeature));
-    pipeline.add_feature(Box::new(DeferredLightingFeature));
-    pipeline.add_feature(Box::new(TonemapFeature::new()));
-    pipeline.add_feature(Box::new(CompositeFeature));
+fn base_pipeline() -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
+    pipeline.add_feature(Box::new(AcaciaGBufferFeature));
+    pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
+    pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     pipeline
 }
 
@@ -22,7 +24,7 @@ fn build_graph(app: &App) -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     app.world
-        .resource::<RenderPipeline>()
+        .resource::<AcaciaRenderPipeline>()
         .build_graph(&mut graph, &app.world);
     graph.set_output("swapchain");
     graph
@@ -84,13 +86,13 @@ fn plugin_registers_expected_feature_count() {
     }));
 
     // Four base features plus depth_copy, ssao, decals, and SSR.
-    let advanced = app.world.resource::<RenderPipeline>();
+    let advanced = app.world.resource::<AcaciaRenderPipeline>();
     assert_eq!(advanced.feature_count(), 8);
 
     let ids: Vec<&'static str> = advanced.feature_info().into_iter().map(|info| info.id).collect();
     assert!(ids.contains(&"acacia::depth_copy"));
     assert!(ids.contains(&"acacia::ssao"));
-    assert!(ids.contains(&"acacia::decals"));
+    assert!(ids.contains(&"acacia::decal"));
     assert!(ids.contains(&"acacia::ssr"));
 }
 

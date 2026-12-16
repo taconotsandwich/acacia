@@ -1,6 +1,6 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform2D};
-use acacia_render::camera::Renderer2DId;
+use acacia_render::camera::AcaciaRenderer2DId;
 use acacia_render::{
     CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
     RenderOutputDescriptor, RenderViewSpace,
@@ -110,7 +110,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     let mut world = world();
     let renderer = AssetId::from_stable_name("camera_jobs.renderer2d");
     let mut authored = camera(0, CameraClearMode::SolidColor);
-    authored.renderer = Renderer2DId(renderer);
+    authored.renderer = AcaciaRenderer2DId(renderer);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
     let view = sprite_view_data(&job, &ScreenSize { width: 64, height: 64 }, &PixelsPerUnit(1.0)).0;

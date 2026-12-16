@@ -1,7 +1,7 @@
 //! Temporal anti-aliasing of the 3D scene colour.
 //!
-//! [`TemporalAaFeature`] jitters the projection of each view its pipeline
-//! draws (see [`RenderFeature::jitter`]) and adds one pass,
+//! [`AcaciaTemporalAntiAliasingFeature`] jitters the projection of each view its pipeline
+//! draws (see [`AcaciaRenderFeature::jitter`]) and adds one pass,
 //! `temporal_resolve`, which resolves the latest scene colour against the
 //! view's history into [`TEMPORAL_HDR`] and publishes it as the scene
 //! colour. The graph keeps `temporal_hdr` in the view's
@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, api::ShaderArtifactPackage};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
@@ -38,8 +38,8 @@ use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::TemporalAaParamsGpu;
 use gpu::{ResolvePipeline, ResolveViews, depth_view, params_buffer, resolve_bind_group, texture_view};
 
-/// The id of [`TemporalAaFeature`].
-pub const TEMPORAL_AA: &str = "acacia::temporal_aa";
+/// The id of [`AcaciaTemporalAntiAliasingFeature`].
+pub const TEMPORAL_ANTI_ALIASING: &str = "acacia::temporal_anti_aliasing";
 /// The resolved scene colour, which the feature publishes and keeps.
 pub const TEMPORAL_HDR: &str = "temporal_hdr";
 /// The view's previous `temporal_hdr`, imported into this frame's graph.
@@ -80,9 +80,9 @@ impl TemporalAntiAliasingQuality {
     }
 }
 
-/// Runtime settings for [`TemporalAaFeature`].
+/// Runtime settings for [`AcaciaTemporalAntiAliasingFeature`].
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TemporalAaConfig {
+pub struct TemporalAntiAliasingConfig {
     pub quality: TemporalAntiAliasingQuality,
     /// How much the resolve sharpens this frame's colour before it blends
     /// it in, from 0 (none) to 1.
@@ -95,7 +95,7 @@ pub struct TemporalAaConfig {
     pub anti_flicker: f32,
 }
 
-impl Default for TemporalAaConfig {
+impl Default for TemporalAntiAliasingConfig {
     fn default() -> Self {
         Self {
             quality: TemporalAntiAliasingQuality::Medium,
@@ -108,31 +108,31 @@ impl Default for TemporalAaConfig {
 
 /// Resolves the scene colour of every view its pipeline draws over frames,
 /// from a projection jittered by a sub-pixel amount each frame.
-pub struct TemporalAaFeature {
-    config: TemporalAaConfig,
+pub struct AcaciaTemporalAntiAliasingFeature {
+    config: TemporalAntiAliasingConfig,
     /// The resolve pipeline, keyed on the format and sample count of
     /// `temporal_hdr`.
     pipeline: Arc<PostPipelineCell<ResolvePipeline>>,
 }
 
-impl TemporalAaFeature {
+impl AcaciaTemporalAntiAliasingFeature {
     pub fn new() -> Self {
-        Self::with_config(TemporalAaConfig::default())
+        Self::with_config(TemporalAntiAliasingConfig::default())
     }
 
-    pub fn with_config(config: TemporalAaConfig) -> Self {
+    pub fn with_config(config: TemporalAntiAliasingConfig) -> Self {
         Self {
             config,
             pipeline: PostPipelineCell::new(),
         }
     }
 
-    pub fn config(&self) -> TemporalAaConfig {
+    pub fn config(&self) -> TemporalAntiAliasingConfig {
         self.config
     }
 }
 
-impl Default for TemporalAaFeature {
+impl Default for AcaciaTemporalAntiAliasingFeature {
     fn default() -> Self {
         Self::new()
     }
@@ -186,7 +186,7 @@ pub(crate) fn camera_position(view_projection: Mat4) -> Vec3 {
 /// The resolve's parameters for the view being rendered, all but the texel
 /// size, which the pass reads off the scene colour.
 pub(crate) fn resolve_params(
-    config: TemporalAaConfig,
+    config: TemporalAntiAliasingConfig,
     view: &CurrentRenderView,
     exposure_ratio: f32,
     history_valid: bool,
@@ -216,13 +216,13 @@ pub(crate) fn resolve_params(
 /// a shader library lacks.
 type Package = Option<Arc<ShaderArtifactPackage>>;
 
-impl RenderFeature for TemporalAaFeature {
+impl AcaciaRenderFeature for AcaciaTemporalAntiAliasingFeature {
     fn in_capture(&self) -> bool {
         false
     }
 
     fn id(&self) -> &'static str {
-        TEMPORAL_AA
+        TEMPORAL_ANTI_ALIASING
     }
 
     fn name(&self) -> &str {

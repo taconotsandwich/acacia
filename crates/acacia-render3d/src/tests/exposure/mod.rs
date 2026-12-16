@@ -133,9 +133,9 @@ fn camera(mode: Option<ExposureMode>) -> Camera3D {
 }
 
 fn project_default(world: &mut World, mode: ExposureMode) {
-    world.insert_resource(RenderPipelineSettings {
+    world.insert_resource(AcaciaRenderPipelineAsset {
         default_camera3d_exposure_mode: mode,
-        ..RenderPipelineSettings::default()
+        ..AcaciaRenderPipelineAsset::default()
     });
 }
 

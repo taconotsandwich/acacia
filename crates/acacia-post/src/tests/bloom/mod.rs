@@ -6,7 +6,7 @@ use encase::ShaderSize;
 
 #[test]
 fn bloom_requires_hdr_and_produces_hdr_and_result() {
-    let feature = BloomFeature::new();
+    let feature = AcaciaBloomFeature::new();
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("hdr".into())]);
     assert!(feature.produces().contains(&PipelineSlot::Color("bloomed_hdr".into())));
     assert!(feature.produces().contains(&PipelineSlot::Color("bloom_result".into())));
@@ -14,7 +14,7 @@ fn bloom_requires_hdr_and_produces_hdr_and_result() {
 
 #[test]
 fn bloom_id_name_and_config_are_stable() {
-    let feature = BloomFeature::new();
+    let feature = AcaciaBloomFeature::new();
     assert_eq!(feature.id(), "acacia::bloom");
     assert_eq!(feature.name(), "Bloom");
     assert!(!feature.description().is_empty());
@@ -39,7 +39,7 @@ fn bloom_settings_are_bounded() {
 
 #[test]
 fn disabled_bloom_is_inactive() {
-    let feature = BloomFeature::with_config(BloomConfig {
+    let feature = AcaciaBloomFeature::with_config(BloomConfig {
         enabled: false,
         ..Default::default()
     });
@@ -54,7 +54,7 @@ fn bloom_builds_expected_pass_names() {
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    BloomFeature::new().build(&mut graph, &world);
+    AcaciaBloomFeature::new().build(&mut graph, &world);
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"bloom_prefilter"));
@@ -72,7 +72,7 @@ fn bloom_passes_survive_when_hdr_is_consumed() {
     graph.add_pass("lighting", |b| {
         b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    BloomFeature::new().build(&mut graph, &world);
+    AcaciaBloomFeature::new().build(&mut graph, &world);
     graph.add_pass("tonemap", |b| {
         b.read("bloomed_hdr");
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);

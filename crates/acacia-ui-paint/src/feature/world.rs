@@ -190,12 +190,12 @@ pub fn draw_world_ui_entry(
 
 /// World UI and text share a layer after scene geometry. A pure 2D target
 /// carries no scene depth; a 3D target may test against its depth attachment.
-pub struct UIWorldSpaceFeature {
+pub struct AcaciaUIWorldSpaceFeature {
     target: &'static str,
     depth_attachment: bool,
 }
 
-impl UIWorldSpaceFeature {
+impl AcaciaUIWorldSpaceFeature {
     pub fn new(target: &'static str, depth_attachment: bool) -> Self {
         Self {
             target,
@@ -204,13 +204,13 @@ impl UIWorldSpaceFeature {
     }
 }
 
-impl Default for UIWorldSpaceFeature {
+impl Default for AcaciaUIWorldSpaceFeature {
     fn default() -> Self {
         Self::new("ldr", true)
     }
 }
 
-impl RenderFeature for UIWorldSpaceFeature {
+impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
     fn id(&self) -> &'static str {
         "acacia::ui_world_space"
     }

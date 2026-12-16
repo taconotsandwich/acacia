@@ -1,7 +1,7 @@
 use crate::overlays::PendingCamera2D;
 use crate::types::FfiCamera2D;
 use acacia_core::{AssetId, Entity};
-use acacia_render::Renderer2DId;
+use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -131,6 +131,6 @@ pub(super) fn camera_from_ffi(camera: FfiCamera2D) -> Camera2D {
         zone_layers: camera.zone_layers,
         priority: camera.priority,
         clear_mode: camera.clear_mode,
-        renderer: Renderer2DId(AssetId::from_uuid(uuid::Uuid::from_bytes(camera.renderer_id))),
+        renderer: AcaciaRenderer2DId(AssetId::from_uuid(uuid::Uuid::from_bytes(camera.renderer_id))),
     }
 }

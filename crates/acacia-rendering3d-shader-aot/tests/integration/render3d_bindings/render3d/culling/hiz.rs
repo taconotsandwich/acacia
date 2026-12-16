@@ -7,10 +7,10 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::{Buffer, TexelCopyTextureInfo};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{MaterialStore, PbrMaterial, PbrPlugin, UnlitPlugin};
-use acacia_post::HiZBuildFeature;
+use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::camera::CameraClearMode;
-use acacia_render::feature::RenderFeature;
-use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderGraph, RenderPipeline, ScreenSize, hiz_mip_dims};
+use acacia_render::feature::AcaciaRenderFeature;
+use acacia_render::{AcaciaRenderPipeline, FrameTarget, FrameTargetDescriptor, RenderGraph, ScreenSize, hiz_mip_dims};
 use acacia_render3d::{
     Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D,
 };
@@ -109,7 +109,7 @@ fn cpu_hiz_occluded(
     nearest_depth > max_depth
 }
 
-/// GPU readback proving `HiZBuildFeature` computes conservative `max` depth across
+/// GPU readback proving `AcaciaHiZBuildFeature` computes conservative `max` depth across
 /// odd viewport dimensions (`5x3`), folding trailing odd columns and rows.
 pub fn hiz_pyramid_max_depth_reads_back_odd_dimensions(gpu: &GpuDevice) {
     let shaders = post_and_render3d_shaders(gpu);
@@ -169,7 +169,7 @@ pub fn hiz_pyramid_max_depth_reads_back_odd_dimensions(gpu: &GpuDevice) {
 
     let mut graph = RenderGraph::frame_scoped(width, height);
     graph.import_texture("depth_linear", depth_tex);
-    HiZBuildFeature::new().build(&mut graph, &world);
+    AcaciaHiZBuildFeature::new().build(&mut graph, &world);
     graph.add_compute_pass("readback_hiz", move |b| {
         let hiz_id = b.read_buffer("hiz_pyramid");
         b.set_side_effect();
@@ -221,7 +221,7 @@ struct TwoPhaseProbeFeature {
     slot: Arc<Mutex<ReadbackSlot>>,
 }
 
-impl RenderFeature for TwoPhaseProbeFeature {
+impl AcaciaRenderFeature for TwoPhaseProbeFeature {
     fn id(&self) -> &'static str {
         "test::two_phase_hiz_probe"
     }
@@ -328,14 +328,14 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     });
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .resource_mut::<AcaciaRenderPipeline>()
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let probe_slot = Arc::new(Mutex::new(ReadbackSlot::default()));
     {
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
         let anchor = pipeline
             .feature_index("acacia::deferred_lighting")
             .expect("deferred_lighting registered");

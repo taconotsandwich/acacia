@@ -1,7 +1,7 @@
 use acacia_gpu::GpuTextureId;
-use acacia_render::RenderPipeline;
+use acacia_render::AcaciaRenderPipeline;
 use acacia_render::debug::{compiled_pass_names, pass_names};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPaths};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use encase::ShaderSize;
 use glam::UVec3;
@@ -62,8 +62,8 @@ fn finish(graph: &mut RenderGraph) {
     graph.set_output("swapchain");
 }
 
-fn grid(x: u32, y: u32, z: u32) -> VolumetricFeature {
-    VolumetricFeature::with_config(VolumetricConfig {
+fn grid(x: u32, y: u32, z: u32) -> AcaciaVolumetricFeature {
+    AcaciaVolumetricFeature::with_config(VolumetricConfig {
         grid_size: UVec3::new(x, y, z),
         ..VolumetricConfig::default()
     })
@@ -71,7 +71,7 @@ fn grid(x: u32, y: u32, z: u32) -> VolumetricFeature {
 
 #[test]
 fn volumetric_id_and_name() {
-    let feature = VolumetricFeature::new();
+    let feature = AcaciaVolumetricFeature::new();
     assert_eq!(feature.id(), "acacia::volumetric");
     assert_eq!(feature.name(), "Volumetric Lighting");
     assert!(!feature.description().is_empty());
@@ -80,7 +80,7 @@ fn volumetric_id_and_name() {
 #[test]
 fn volumetric_reads_the_lights_and_the_lit_scene() {
     assert_eq!(
-        VolumetricFeature::new().requires(),
+        AcaciaVolumetricFeature::new().requires(),
         vec![
             PipelineSlot::Buffer("light_buffer".into()),
             PipelineSlot::Color("hdr".into()),
@@ -92,20 +92,20 @@ fn volumetric_reads_the_lights_and_the_lit_scene() {
 #[test]
 fn volumetric_writes_its_fog_into_hdr() {
     assert_eq!(
-        VolumetricFeature::new().produces(),
+        AcaciaVolumetricFeature::new().produces(),
         vec![PipelineSlot::Color("hdr".into())]
     );
 }
 
 #[test]
 fn volumetric_runs_on_every_rendering_path() {
-    assert_eq!(VolumetricFeature::new().rendering_paths(), RenderingPaths::ALL);
+    assert_eq!(AcaciaVolumetricFeature::new().rendering_paths(), RenderingPaths::ALL);
 }
 
 #[test]
 fn volumetric_fogs_hdr_after_lighting_and_before_tonemap() {
     let mut graph = scene_graph(ALL_INPUTS);
-    VolumetricFeature::new().build(&mut graph, &fog_world());
+    AcaciaVolumetricFeature::new().build(&mut graph, &fog_world());
     finish(&mut graph);
 
     let compiled = graph.compile().expect("graph should compile");
@@ -136,7 +136,7 @@ fn volumetric_builds_nothing_without_each_input() {
         if !inputs.lights {
             world.remove_resource::<acacia_light3d::SceneLightBuffer>();
         }
-        VolumetricFeature::new().build(&mut graph, &world);
+        AcaciaVolumetricFeature::new().build(&mut graph, &world);
         assert_eq!(graph.pass_count(), before, "missing input {missing}");
     }
 }
@@ -208,7 +208,7 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
         });
         let mut graph = scene_graph(ALL_INPUTS);
         let before = graph.pass_count();
-        VolumetricFeature::new().build(&mut graph, &world);
+        AcaciaVolumetricFeature::new().build(&mut graph, &world);
         // Scatter, integrate, transmittance and luminance composition.
         let fog_passes = if mask.contains(EnvironmentEffects::FOG) { 4 } else { 0 };
         assert_eq!(graph.pass_count(), before + fog_passes);
@@ -248,13 +248,13 @@ fn absent_scene_medium_adds_no_fog_passes() {
     let before = graph.pass_count();
     let mut world = fog_world();
     world.remove_resource::<acacia_render3d::VolumetricMedium>();
-    VolumetricFeature::new().build(&mut graph, &world);
+    AcaciaVolumetricFeature::new().build(&mut graph, &world);
     assert_eq!(graph.pass_count(), before);
 }
 
 struct ScheduledStub(&'static str, fn(&mut RenderGraph));
 
-impl RenderFeature for ScheduledStub {
+impl AcaciaRenderFeature for ScheduledStub {
     fn id(&self) -> &'static str {
         self.0
     }
@@ -275,7 +275,7 @@ fn volumetric_skips_atmosphere_apply_when_sky_or_scene_color_copy_is_scheduled()
         ("acacia::scene_color_copy", false),
         ("acacia::other", true),
     ] {
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(ScheduledStub("scene", |graph| {
             graph.add_compute_pass("light_cull", |b| {
                 b.write_buffer("light_buffer", BufferUsages::STORAGE, 65536);
@@ -287,7 +287,7 @@ fn volumetric_skips_atmosphere_apply_when_sky_or_scene_color_copy_is_scheduled()
             });
         })));
         pipeline.add_feature(Box::new(ScheduledStub(scheduled_id, |_| {})));
-        pipeline.add_feature(Box::new(VolumetricFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaVolumetricFeature::new()));
 
         let mut graph = RenderGraph::new(1920, 1080);
         pipeline.build_graph(&mut graph, &fog_world());

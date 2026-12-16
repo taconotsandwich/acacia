@@ -2,7 +2,7 @@
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::BufferUsages;
 
@@ -34,12 +34,12 @@ fn tonemap_params(contrast: f32) -> TonemapParamsGpu {
 }
 
 /// Fullscreen ACES filmic tone mapping with linear-to-sRGB conversion.
-pub struct TonemapFeature {
+pub struct AcaciaTonemapFeature {
     config: TonemapConfig,
     params: StreamedBuffer,
 }
 
-impl TonemapFeature {
+impl AcaciaTonemapFeature {
     pub fn new() -> Self {
         Self::with_config(TonemapConfig::default())
     }
@@ -58,13 +58,13 @@ impl TonemapFeature {
     }
 }
 
-impl Default for TonemapFeature {
+impl Default for AcaciaTonemapFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RenderFeature for TonemapFeature {
+impl AcaciaRenderFeature for AcaciaTonemapFeature {
     fn in_capture(&self) -> bool {
         false
     }

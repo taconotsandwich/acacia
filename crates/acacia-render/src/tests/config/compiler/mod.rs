@@ -224,7 +224,10 @@ feature_assets = ["bloom"]
     );
 }
 
-fn try_compile_naming_each(asset_type: &str, feature_types: &[&str]) -> Result<PipelineConfig, RenderConfigError> {
+fn try_compile_naming_each(
+    asset_type: &str,
+    feature_types: &[&str],
+) -> Result<AcaciaRendererConfig, RenderConfigError> {
     let references = (0..feature_types.len())
         .map(|index| format!("\"feature{index}\""))
         .collect::<Vec<_>>()
@@ -236,11 +239,11 @@ fn try_compile_naming_each(asset_type: &str, feature_types: &[&str]) -> Result<P
     })
 }
 
-fn compile_naming_each(asset_type: &str, feature_types: &[&str]) -> PipelineConfig {
+fn compile_naming_each(asset_type: &str, feature_types: &[&str]) -> AcaciaRendererConfig {
     try_compile_naming_each(asset_type, feature_types).unwrap()
 }
 
-fn enabled_ids(config: &PipelineConfig) -> Vec<&str> {
+fn enabled_ids(config: &AcaciaRendererConfig) -> Vec<&str> {
     config
         .features
         .iter()
@@ -300,7 +303,7 @@ fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeli
     assert_eq!(
         enabled_ids(&config),
         [
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::sky",
             "acacia::transparent",
             "acacia::world_sprites",
@@ -319,7 +322,7 @@ fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
                 "AcaciaOpaqueFeatureAsset",
                 "AcaciaTonemapFeatureAsset",
             ],
-            "acacia::opaque_unlit",
+            "acacia::opaque",
             "acacia::world_sprites",
         ),
         (

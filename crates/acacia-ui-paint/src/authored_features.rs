@@ -9,10 +9,11 @@
 //! variants register the same set.
 
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
-use acacia_render::config::{RenderFeatureConstructorRegistry, RendererContext};
+use acacia_render::config::{AcaciaRendererContext, RenderFeatureConstructorRegistry};
 
 use crate::{
-    UIOverlayFeature, UIOverlayTargetFeature, UIScreenCameraFeature, UIScreenCameraTargetFeature, UIWorldSpaceFeature,
+    AcaciaUIOverlayFeature, AcaciaUIOverlayTargetFeature, AcaciaUIScreenCameraFeature,
+    AcaciaUIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature,
 };
 
 /// Register every `acacia-ui` catalog feature's constructor into `registry`.
@@ -22,17 +23,17 @@ use crate::{
 /// world UI test against the scene depth only a 3D renderer has.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     registry.register("acacia::ui_overlay", |_settings, context| match context {
-        RendererContext::Renderer3D => Ok(Box::new(UIOverlayFeature)),
-        RendererContext::Renderer2D => Ok(Box::new(UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
+        AcaciaRendererContext::Renderer3D => Ok(Box::new(AcaciaUIOverlayFeature)),
+        AcaciaRendererContext::Renderer2D => Ok(Box::new(AcaciaUIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
     });
     registry.register("acacia::ui_screen_camera", |_settings, context| match context {
-        RendererContext::Renderer3D => Ok(Box::new(UIScreenCameraFeature)),
-        RendererContext::Renderer2D => Ok(Box::new(UIScreenCameraTargetFeature::new("ldr", false))),
+        AcaciaRendererContext::Renderer3D => Ok(Box::new(AcaciaUIScreenCameraFeature)),
+        AcaciaRendererContext::Renderer2D => Ok(Box::new(AcaciaUIScreenCameraTargetFeature::new("ldr", false))),
     });
     registry.register("acacia::ui_world_space", |_settings, context| {
-        Ok(Box::new(UIWorldSpaceFeature::new(
+        Ok(Box::new(AcaciaUIWorldSpaceFeature::new(
             "ldr",
-            context == RendererContext::Renderer3D,
+            context == AcaciaRendererContext::Renderer3D,
         )))
     });
 }

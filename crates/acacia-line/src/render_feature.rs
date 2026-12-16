@@ -1,28 +1,28 @@
 use std::borrow::Cow;
 
 use acacia_ecs::World;
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderPipeline, RenderTargetSettings};
+use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline, PipelineSlot, RenderGraph, RenderTargetSettings};
 
 use crate::gpu::{LineGpuResources, LineRenderTarget, line_color_format};
 
 pub const LINE_RENDER_FEATURE_ID: &str = "acacia::line_ribbon";
 const LINE_COLOR_TARGET: &str = "hdr";
 const LINE_DEPTH_TARGET: &str = "depth";
-const TEMPORAL_AA_FEATURE_ID: &str = "acacia::temporal_aa";
+const TEMPORAL_AA_FEATURE_ID: &str = "acacia::temporal_anti_aliasing";
 const TONEMAP_FEATURE_ID: &str = "acacia::tonemap";
 const COMPOSITE_FEATURE_ID: &str = "acacia::composite";
 
-pub struct LineRenderFeature {
+pub struct AcaciaLineRenderFeature {
     target: Cow<'static, str>,
 }
 
-impl Default for LineRenderFeature {
+impl Default for AcaciaLineRenderFeature {
     fn default() -> Self {
         Self::with_target(LINE_COLOR_TARGET)
     }
 }
 
-impl LineRenderFeature {
+impl AcaciaLineRenderFeature {
     pub fn new() -> Self {
         Self::default()
     }
@@ -36,7 +36,7 @@ impl LineRenderFeature {
     }
 }
 
-impl RenderFeature for LineRenderFeature {
+impl AcaciaRenderFeature for AcaciaLineRenderFeature {
     fn id(&self) -> &'static str {
         LINE_RENDER_FEATURE_ID
     }
@@ -90,7 +90,7 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         .get_resource::<LineRenderTarget>()
         .map(|target| target.clone())
         .unwrap_or_default();
-    let Some(pipeline) = world.get_resource_mut::<RenderPipeline>() else {
+    let Some(pipeline) = world.get_resource_mut::<AcaciaRenderPipeline>() else {
         return;
     };
     if pipeline.has_feature(LINE_RENDER_FEATURE_ID) {
@@ -105,7 +105,10 @@ pub(crate) fn ensure_line_render_feature(world: &mut World) {
         .min()
         .or_else(|| pipeline.feature_index(COMPOSITE_FEATURE_ID))
         .unwrap_or_else(|| pipeline.feature_count());
-    pipeline.insert_feature(insertion_index, Box::new(LineRenderFeature::with_target(target.target)));
+    pipeline.insert_feature(
+        insertion_index,
+        Box::new(AcaciaLineRenderFeature::with_target(target.target)),
+    );
 }
 
 #[cfg(test)]

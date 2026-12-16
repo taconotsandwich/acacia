@@ -10,7 +10,7 @@ use acacia_gpu::{
     GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, RuntimeTextureRegistry,
     TextureStore,
 };
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{CameraViewport, CameraViewportProviders};
 use acacia_rhi::{Handle, TextureFormat};
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
@@ -206,7 +206,7 @@ fn showing<R: Resource>(
     gpu: &GpuDevice,
     authored: &mut World,
     prepare: impl FnOnce(&mut World),
-) -> (World, Box<dyn RenderFeature>) {
+) -> (World, Box<dyn AcaciaRenderFeature>) {
     settle(authored);
     let list = authored.remove_resource::<UIDrawList>().unwrap();
     configured_world(gpu, list, OUTPUT, CanvasMode::Overlay, |world| {

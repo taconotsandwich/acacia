@@ -6,7 +6,7 @@
 //! `snap_to_grid`) and the ring vertex layout, neither of which is
 //! verifiable in software rasterisation.
 //!
-//! The actual `RenderFeature` impl is in `render.rs` alongside the
+//! The actual `AcaciaRenderFeature` impl is in `render.rs` alongside the
 //! GBuffer and shadow features so they share the
 //! `set_execute_with_world` pattern; this module only owns the
 //! toggle Resource and the public re-exports.
@@ -16,7 +16,7 @@ use acacia_ecs::Resource;
 /// Resource controlling the optional debug LOD-color overlay.
 ///
 /// Absent or `lod_overlay == false` means the
-/// `TerrainDebugLodFeature` short-circuits in its `build` step, so
+/// `AcaciaTerrainDebugLodFeature` short-circuits in its `build` step, so
 /// a release build never executes the debug pipeline by accident.
 /// The default-constructed value has the overlay off.
 #[derive(Debug, Default, Clone, Copy)]

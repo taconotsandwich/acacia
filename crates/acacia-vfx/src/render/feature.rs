@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureStore;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 
@@ -26,7 +26,7 @@ use super::view::VfxViewBuffer;
 // Render feature
 // ---------------------------------------------------------------------------
 
-/// The particle render feature. Registered into the active `RenderPipeline`
+/// The particle render feature. Registered into the active `AcaciaRenderPipeline`
 /// by `VfxRenderPlugin`. Adds the `vfx_billboard` pass which composites every
 /// emitter's billboards, ribbons and meshes, CPU and GPU, into the configured
 /// color target, each with its effect's blend mode, depth-tested against the
@@ -42,12 +42,12 @@ use super::view::VfxViewBuffer;
 /// The configured target must be recorded in a [`VfxBillboardTarget`] resource
 /// so the cached-pipeline lazy-init builds a pipeline whose color format
 /// matches the attachment; `VfxRenderPlugin` keeps the two in sync.
-pub struct VfxBillboardFeature {
+pub struct AcaciaVfxBillboardFeature {
     /// Graph resource the `vfx_billboard` pass writes its color attachment into.
     target: std::borrow::Cow<'static, str>,
 }
 
-impl Default for VfxBillboardFeature {
+impl Default for AcaciaVfxBillboardFeature {
     fn default() -> Self {
         Self {
             target: VFX_COLOR_TARGET.into(),
@@ -55,7 +55,7 @@ impl Default for VfxBillboardFeature {
     }
 }
 
-impl VfxBillboardFeature {
+impl AcaciaVfxBillboardFeature {
     /// Construct the feature writing the default swapchain graph output.
     pub fn new() -> Self {
         Self::default()
@@ -83,7 +83,7 @@ impl VfxBillboardFeature {
     }
 }
 
-impl RenderFeature for VfxBillboardFeature {
+impl AcaciaRenderFeature for AcaciaVfxBillboardFeature {
     fn id(&self) -> &'static str {
         "acacia::vfx_billboard"
     }

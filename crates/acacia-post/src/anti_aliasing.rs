@@ -7,7 +7,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_rhi::{BufferUsages, TextureFormat};
 
@@ -24,7 +24,7 @@ pub enum AntiAliasingMode {
     Fxaa,
 }
 
-/// Runtime settings for [`AntiAliasingFeature`].
+/// Runtime settings for [`AcaciaAntiAliasingFeature`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AntiAliasingConfig {
     pub mode: AntiAliasingMode,
@@ -58,12 +58,12 @@ impl AntiAliasingSettings {
 }
 
 /// Fullscreen anti-aliasing render feature that produces `anti_aliased_ldr`.
-pub struct AntiAliasingFeature {
+pub struct AcaciaAntiAliasingFeature {
     config: AntiAliasingConfig,
     params: StreamedBuffer,
 }
 
-impl AntiAliasingFeature {
+impl AcaciaAntiAliasingFeature {
     pub fn new() -> Self {
         Self::with_config(AntiAliasingConfig::default())
     }
@@ -80,13 +80,13 @@ impl AntiAliasingFeature {
     }
 }
 
-impl Default for AntiAliasingFeature {
+impl Default for AcaciaAntiAliasingFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RenderFeature for AntiAliasingFeature {
+impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
     fn in_capture(&self) -> bool {
         false
     }

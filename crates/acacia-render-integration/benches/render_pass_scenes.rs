@@ -22,9 +22,9 @@ use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPlugin3D};
 use acacia_render::camera::ExposureMode;
-use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
+use acacia_render::config::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, apply_authored_pipeline};
 use acacia_render::{
-    CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderPipeline, RenderTargetSettings, ScreenSize,
+    AcaciaRenderPipeline, CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
@@ -194,8 +194,8 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     // A temporal resolve would add a pass no case times.
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
-            .remove_feature("acacia::temporal_aa")
+            .resource_mut::<AcaciaRenderPipeline>()
+            .remove_feature("acacia::temporal_anti_aliasing")
     );
     app.add_plugin(InterleavedCamera2DPlugin);
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
@@ -277,11 +277,11 @@ fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowConfig) {
 
 /// Apply an authored 3D renderer naming `path` and turning on `feature`.
 fn author(app: &mut App, path: i64, feature: &str) {
-    let config = PipelineConfig {
+    let config = AcaciaRendererConfig {
         asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(path),
         isometric_angle: None,
-        features: vec![FeatureConfig {
+        features: vec![AcaciaRenderFeatureConfig {
             id: feature.to_string(),
             enabled: true,
             settings: acacia_binary::Table::new(),
@@ -575,7 +575,7 @@ pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
 pub(crate) fn set_subsurface(app: &mut App, enabled: bool) {
     assert!(
         app.world
-            .resource_mut::<RenderPipeline>()
+            .resource_mut::<AcaciaRenderPipeline>()
             .set_feature_enabled("acacia::subsurface", enabled)
     );
 }

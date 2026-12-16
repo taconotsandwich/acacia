@@ -3,7 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-internal sealed class AcaciaGpuCullFeatureAsset : AcaciaRendererFeature3DAsset
+internal sealed class AcaciaGpuCullFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("GPU Culling")]

@@ -9,7 +9,7 @@ mod binding_layouts;
 pub mod bindless;
 pub mod camera_uniforms;
 pub mod contact_shadows;
-pub use contact_shadows::{ContactShadowConfig, ContactShadowFeature, ContactShadowOverride};
+pub use contact_shadows::{AcaciaContactShadowFeature, ContactShadowConfig, ContactShadowOverride};
 mod baked_indirect;
 pub mod decal_feature;
 pub mod diffusion_profile;
@@ -33,12 +33,12 @@ pub mod project_material;
 mod reflections;
 pub mod retarget;
 pub use reflections::{
-    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequestError, ReflectionBakeRequests, ReflectionBakeTicket,
-    ReflectionProbesFeature,
+    AcaciaReflectionProbesFeature, ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequestError,
+    ReflectionBakeRequests, ReflectionBakeTicket,
 };
 pub mod scene_color;
 mod subsurface;
-pub use subsurface::SubsurfaceFeature;
+pub use subsurface::AcaciaSubsurfaceFeature;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
@@ -55,7 +55,7 @@ pub use advanced_plugin::{AdvancedRenderingConfig, AdvancedRenderingPlugin};
 pub use authored_features::register_authored_feature_constructors;
 pub use bindless::{BINDLESS_GROUP, BindlessTextures, DEFAULT_BINDLESS_CAPACITY, MaterialParams};
 pub use camera_uniforms::{CameraUniformBuffer, CameraUniforms};
-pub use decal_feature::DecalFeature;
+pub use decal_feature::AcaciaDecalFeature;
 pub use diffusion_profile::{
     DIFFUSION_PROFILE_ENERGY, DIFFUSION_PROFILE_SLOTS, DiffusionProfile, DiffusionProfileLoader, DiffusionProfileTable,
     GpuDiffusionProfile, InvalidDiffusionProfile, burley_radius,
@@ -64,10 +64,10 @@ pub use draw::{
     AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
     MaterialPassBindGroups, upload_image_texture,
 };
-pub use features::{OpaqueUnlitFeature, TransparentFeature};
+pub use features::{AcaciaOpaqueFeature, AcaciaTransparentFeature};
 pub use gpu_init::{GpuPipelineConfig, GpuPipelineInit, init_gpu_pipeline_resources};
 pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
-pub use light_clusters::{LightClusterGpu, LightClusterParamsGpu, LightClustersConfig, LightClustersFeature};
+pub use light_clusters::{AcaciaLightClustersFeature, LightClusterGpu, LightClusterParamsGpu, LightClustersConfig};
 pub use lighting_group::{
     Environment, LightingGroup, LightingInputs, LightingLayouts, LightingSources, LightingVariant, ShadowMaps,
 };
@@ -79,12 +79,15 @@ pub use material::{
     MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
     MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore,
 };
-pub use opaque_batches::{OpaqueBatches, OpaqueBucket, OpaqueCompactionFeature};
+pub use opaque_batches::{AcaciaOpaqueCompactionFeature, OpaqueBatches, OpaqueBucket};
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,
     PbrPipelineRes, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular, Subsurface, Transmission,
 };
-pub use pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature, GBufferFeature};
+pub use pbr_features::{
+    AcaciaDeferredLightingFeature, AcaciaForwardOpaquePbrFeature, AcaciaForwardTransmissiveFeature,
+    AcaciaGBufferFeature,
+};
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
@@ -94,12 +97,12 @@ pub use project_material::{
 };
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{
-    SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorCopyFeature, SceneColorTarget, prepare_scene_color_target,
+    AcaciaSceneColorCopyFeature, SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorTarget, prepare_scene_color_target,
 };
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
-pub use shadow_feature::{ShadowDepthPipelineRes, ShadowFeature, point_cube_resolution, spot_array_resolution};
-pub use sky_feature::{CloudQuality, SkyFeature, SkyFeatureSettingsError, SkyboxParams, SkyboxPipelineRes};
+pub use shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes, point_cube_resolution, spot_array_resolution};
+pub use sky_feature::{AcaciaSkyFeature, CloudQuality, SkyFeatureSettingsError, SkyboxParams, SkyboxPipelineRes};
 pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};

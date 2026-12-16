@@ -176,7 +176,7 @@ fn record_view(world: &mut World) {
 /// Resolves its result over frames, so the views it draws in jitter.
 struct JitterFeature;
 
-impl crate::feature::RenderFeature for JitterFeature {
+impl crate::feature::AcaciaRenderFeature for JitterFeature {
     fn id(&self) -> &'static str {
         "test::jitter"
     }
@@ -200,7 +200,7 @@ impl crate::feature::RenderFeature for JitterFeature {
     }
 }
 
-fn jitter_world(pipeline: RenderPipeline) -> World {
+fn jitter_world(pipeline: AcaciaRenderPipeline) -> World {
     let mut world = World::new();
     world.insert_resource(pipeline);
     world.insert_resource(crate::ViewHistoryStore::default());
@@ -292,7 +292,7 @@ fn a_capture_never_jitters() {
 /// Samples each pixel's motion, so the outputs it draws in write motion.
 struct MotionFeature;
 
-impl crate::feature::RenderFeature for MotionFeature {
+impl crate::feature::AcaciaRenderFeature for MotionFeature {
     fn id(&self) -> &'static str {
         "test::motion"
     }

@@ -3,7 +3,7 @@ use acacia_gizmos::{GizmoPrimitiveBatch, GizmoRenderFrame, unpack_depth_mode_tag
 use acacia_rhi::Color;
 
 use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
-use crate::feature::{PipelineSlot, RenderFeature};
+use crate::feature::{AcaciaRenderFeature, PipelineSlot};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
 use crate::reactive::{REACTIVE, REACTIVE_FORMAT};
@@ -104,9 +104,9 @@ pub(super) fn overlay_batch_for_camera(world: &World, space: RenderViewSpace) ->
 }
 
 /// Draws depth-tested and occluded-silhouette primitives into `hdr` without view jitter.
-pub struct ImmediateDepthFeature;
+pub struct AcaciaImmediateDepthFeature;
 
-impl RenderFeature for ImmediateDepthFeature {
+impl AcaciaRenderFeature for AcaciaImmediateDepthFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -194,9 +194,9 @@ impl RenderFeature for ImmediateDepthFeature {
 }
 
 /// Draws overlay primitives in both 2D and 3D views directly onto [`FRAME_TARGET_GRAPH_OUTPUT`].
-pub struct ImmediateOverlayFeature;
+pub struct AcaciaImmediateOverlayFeature;
 
-impl RenderFeature for ImmediateOverlayFeature {
+impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
     fn in_capture(&self) -> bool {
         false
     }

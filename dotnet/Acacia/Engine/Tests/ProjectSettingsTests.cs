@@ -215,8 +215,8 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRenderer3DAsset { RenderingPath = RenderingPath.Deferred };
 
         s.SetFeatureAssets(
-            AssetRef<AcaciaRendererFeatureAsset>.From(gbufferId),
-            AssetRef<AcaciaRendererFeatureAsset>.From(tonemapId)
+            AssetRef<AcaciaRenderFeatureAsset>.From(gbufferId),
+            AssetRef<AcaciaRenderFeatureAsset>.From(tonemapId)
         );
 
         Assert.Equal(RenderingPath.Deferred, s.rendering_path);
@@ -254,7 +254,7 @@ public partial class ProjectSettingsTests
             .Array(config, "features")
             .Select(Assert.IsType<Dictionary<string, object>>)
             .ToArray();
-        Assert.Equal("acacia::opaque_unlit", features[0]["id"]);
+        Assert.Equal("acacia::opaque", features[0]["id"]);
         Assert.Equal(true, features[0]["enabled"]);
         Assert.Equal("acacia::composite", features[1]["id"]);
         Assert.Equal(false, features[1]["enabled"]);
@@ -277,7 +277,7 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { tonemapId.ToString(), shadowId.ToString() } };
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
-        var shadow = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::shadow_csm"), "settings");
+        var shadow = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::shadow"), "settings");
         var tonemap = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::tonemap"), "settings");
         Assert.Equal(2048L, shadow["atlas_size"]);
         Assert.Equal(2L, shadow["cascade_count"]);
@@ -302,7 +302,7 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { shadowId.ToString(), tonemapId.ToString() } };
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
-        var shadow = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::shadow_csm"), "settings");
+        var shadow = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::shadow"), "settings");
         var tonemap = TestDataPayload.Table(TestDataPayload.Feature(config, "acacia::tonemap"), "settings");
         Assert.Equal(4096L, shadow["atlas_size"]);
         Assert.Equal(2L, shadow["filter"]);

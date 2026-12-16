@@ -5,7 +5,7 @@ use acacia_rhi::TextureFormat;
 
 #[test]
 fn composite_feature_requires_ldr_and_produces_frame_target() {
-    let feature = CompositeFeature;
+    let feature = AcaciaCompositeFeature;
     assert!(feature.requires().contains(&PipelineSlot::Color("ldr".into())));
     assert!(
         feature
@@ -32,7 +32,7 @@ fn composite_builds_pass_reading_ldr_and_writing_swapchain() {
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.set_output("swapchain");
 
-    CompositeFeature.build(&mut graph, &World::new());
+    AcaciaCompositeFeature.build(&mut graph, &World::new());
 
     assert_eq!(pass_names(&graph), ["tonemap", "composite"]);
     let dot = to_dot(&graph);
@@ -54,7 +54,7 @@ fn composite_prefers_anti_aliased_ldr_when_present() {
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.set_output("swapchain");
 
-    CompositeFeature.build(&mut graph, &World::new());
+    AcaciaCompositeFeature.build(&mut graph, &World::new());
 
     let dot = to_dot(&graph);
     assert!(

@@ -13,7 +13,7 @@ use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::exposure::ExposureSettings;
 
 use acacia_render::camera::{
-    CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace, Renderer3DId,
+    AcaciaRenderer3DId, CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView, RenderViewSpace,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -104,7 +104,7 @@ pub struct Camera3D {
     #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
     pub target_texture: u64,
     #[node_component(rename = "Renderer")]
-    pub renderer: Renderer3DId,
+    pub renderer: AcaciaRenderer3DId,
     #[serde(default)]
     #[node_component(rename = "EnvironmentEffects", group = acacia_render::EnvironmentEffects)]
     pub environment_effects: acacia_render::EnvironmentEffects,
@@ -216,7 +216,7 @@ impl Default for Camera3D {
             culling_mask: u32::MAX,
             zone_layers: u32::MAX,
             target_texture: 0,
-            renderer: Renderer3DId::default(),
+            renderer: AcaciaRenderer3DId::default(),
             zone_anchor: None,
         }
     }

@@ -9,12 +9,12 @@ use acacia_ecs::{Resource, World};
 use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
 use acacia_project::manifest::ProjectManifest;
 use acacia_render::config::{
-    PipelineConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config, merge_pipeline_config_into,
+    AcaciaRendererConfig, RenderFeatureConstructorRegistry, is_2d_renderer_config, merge_pipeline_config_into,
 };
 use acacia_render::{
-    CameraRenderers, CameraSourceKind, ImmediateOverlayFeature, InterleavedCameraJobs, RenderPipeline,
+    AcaciaImmediateOverlayFeature, AcaciaRenderPipeline, CameraRenderers, CameraSourceKind, InterleavedCameraJobs,
 };
-use acacia_render2d::{SPRITES_FEATURE_ID, SpritesFeature};
+use acacia_render2d::{AcaciaSpritesFeature, SPRITES_FEATURE_ID};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ProjectComposition {
@@ -48,7 +48,7 @@ fn configure_project_composition(app: &mut App, root: &Path) {
     if project_composition(root) != ProjectComposition::Direct {
         return;
     }
-    let features = app.world.resource::<RenderPipeline>().feature_info();
+    let features = app.world.resource::<AcaciaRenderPipeline>().feature_info();
     app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
     let jobs = app.world.remove_resource::<InterleavedCameraJobs>().unwrap();
     let pipeline = app
@@ -56,7 +56,7 @@ fn configure_project_composition(app: &mut App, root: &Path) {
         .resource_mut::<CameraRenderers>()
         .kind_pipeline_mut(CameraSourceKind::Camera2D)
         .unwrap();
-    pipeline.add_feature(Box::new(ImmediateOverlayFeature));
+    pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
     for feature in features {
         pipeline.set_feature_enabled(feature.id, feature.enabled);
     }
@@ -82,8 +82,8 @@ pub(super) fn select_project_composition(world: &mut World, enabled: bool) -> bo
 /// they draw directly.
 pub(super) fn prepare_scene_renderer(
     world: &World,
-    config: &PipelineConfig,
-) -> Result<Option<RenderPipeline>, acacia_editor_host::world_view::WorldViewError> {
+    config: &AcaciaRendererConfig,
+) -> Result<Option<AcaciaRenderPipeline>, acacia_editor_host::world_view::WorldViewError> {
     if !is_2d_renderer_config(config) || world.get_resource::<DirectCameraJobs>().is_none() {
         return Ok(None);
     }
@@ -98,14 +98,14 @@ pub(super) fn prepare_scene_renderer(
             .construct(id, settings, context)
             .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)
     })
-    .map_err(|error| acacia_editor_host::world_view::WorldViewError::PipelineConfig(Box::new(error)))?;
+    .map_err(|error| acacia_editor_host::world_view::WorldViewError::AcaciaRendererConfig(Box::new(error)))?;
     Ok(Some(pipeline))
 }
 
 /// Draw the `Camera2D` layer where the player of the project at
 /// `project_root` draws it: into `hdr` just before the tone map, or into
 /// `ldr` just after it.
-fn place_camera2d_layer(pipeline: &mut RenderPipeline, project_root: &Path) {
+fn place_camera2d_layer(pipeline: &mut AcaciaRenderPipeline, project_root: &Path) {
     let tone_mapped = player_tone_maps_2d_layer(project_root);
     let (Some(layer), Some(tonemap)) = (
         pipeline.feature_index(SPRITES_FEATURE_ID),
@@ -126,13 +126,13 @@ fn place_camera2d_layer(pipeline: &mut RenderPipeline, project_root: &Path) {
     } else {
         (tonemap + 1, "ldr")
     };
-    pipeline.insert_feature(index, Box::new(SpritesFeature::camera_2d_layer(target)));
+    pipeline.insert_feature(index, Box::new(AcaciaSpritesFeature::camera_2d_layer(target)));
     pipeline.set_feature_enabled(SPRITES_FEATURE_ID, enabled);
 }
 
 /// Whether the `Camera2D` layer draws into the `hdr` the tone map reads.
 pub(super) fn camera2d_layer_tone_mapped(world: &World) -> bool {
-    let Some(pipeline) = world.get_resource::<RenderPipeline>() else {
+    let Some(pipeline) = world.get_resource::<AcaciaRenderPipeline>() else {
         return false;
     };
     matches!(
@@ -157,7 +157,7 @@ struct Composition;
 
 impl WorldViewExtension for Composition {
     fn set_project_root(&self, app: &mut App, root: &Path) {
-        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
             place_camera2d_layer(pipeline, root);
             configure_project_composition(app, root);
         }

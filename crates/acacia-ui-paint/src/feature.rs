@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_ecs::Resource;
 use acacia_ecs::World;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace};
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
@@ -103,20 +103,20 @@ use render::{
 
 /// Screen-space UI, drawn once per frame, in the output its render system
 /// plans, so it draws over the cameras that render before it.
-pub struct UIOverlayFeature;
+pub struct AcaciaUIOverlayFeature;
 
-/// [`UIOverlayFeature`] into `target` rather than the LDR target.
-pub struct UIOverlayTargetFeature {
+/// [`AcaciaUIOverlayFeature`] into `target` rather than the LDR target.
+pub struct AcaciaUIOverlayTargetFeature {
     target: &'static str,
 }
 
-impl UIOverlayTargetFeature {
+impl AcaciaUIOverlayTargetFeature {
     pub fn new(target: &'static str) -> Self {
         Self { target }
     }
 }
 
-impl RenderFeature for UIOverlayFeature {
+impl AcaciaRenderFeature for AcaciaUIOverlayFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -150,7 +150,7 @@ impl RenderFeature for UIOverlayFeature {
     }
 }
 
-impl RenderFeature for UIOverlayTargetFeature {
+impl AcaciaRenderFeature for AcaciaUIOverlayTargetFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -320,9 +320,9 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
 
 mod screen_camera;
 pub use layer::UILayerHandles;
-pub use screen_camera::{UIScreenCameraFeature, UIScreenCameraTargetFeature};
+pub use screen_camera::{AcaciaUIScreenCameraFeature, AcaciaUIScreenCameraTargetFeature};
 mod world;
-pub use world::{PreparedWorldUI, UIWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
+pub use world::{AcaciaUIWorldSpaceFeature, PreparedWorldUI, draw_world_ui_entry, prepare_world_ui_passes};
 
 #[cfg(test)]
 #[path = "tests/feature/mod.rs"]

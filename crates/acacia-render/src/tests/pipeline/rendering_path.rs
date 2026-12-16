@@ -9,7 +9,7 @@ struct PathFeature {
     required_by: RenderingPaths,
 }
 
-impl RenderFeature for PathFeature {
+impl AcaciaRenderFeature for PathFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -27,10 +27,10 @@ impl RenderFeature for PathFeature {
 
 /// A pipeline of a feature on every path, one only deferred draws with, one
 /// the deferred path needs, and one the Forward+ path needs.
-fn pipeline() -> RenderPipeline {
+fn pipeline() -> AcaciaRenderPipeline {
     let deferred = RenderingPaths::only(RenderingPath::Deferred);
     let forward_plus = RenderingPaths::only(RenderingPath::ForwardPlus);
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     for (id, paths, required_by) in [
         ("everywhere", RenderingPaths::ALL, RenderingPaths::NONE),
         ("deferred_extra", deferred, RenderingPaths::NONE),
@@ -42,7 +42,7 @@ fn pipeline() -> RenderPipeline {
     pipeline
 }
 
-fn enabled(pipeline: &RenderPipeline) -> Vec<&'static str> {
+fn enabled(pipeline: &AcaciaRenderPipeline) -> Vec<&'static str> {
     pipeline
         .feature_info()
         .iter()

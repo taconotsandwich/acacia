@@ -7,10 +7,10 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::{
-    CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
-    RenderTargetSettings, ScreenSize, SortLayers, feature::RenderFeature,
+    AcaciaRenderPipeline, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph,
+    RenderTargetSettings, ScreenSize, SortLayers, feature::AcaciaRenderFeature,
 };
-use acacia_render2d::{Camera2D, PixelsPerUnit, Sprite, SpriteRenderer, SpritesFeature};
+use acacia_render2d::{AcaciaSpritesFeature, Camera2D, PixelsPerUnit, Sprite, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -125,7 +125,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         ldr_format: format,
         ..Default::default()
     });
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(ScreenSize {
         width: SIZE,
         height: SIZE,
@@ -237,7 +237,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
-        SpritesFeature::default().build(&mut graph, &app.world);
+        AcaciaSpritesFeature::default().build(&mut graph, &app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
         graph

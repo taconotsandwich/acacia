@@ -144,12 +144,12 @@ pub(super) fn add_depth_copy_compute_pass(graph: &mut RenderGraph, world: &World
     });
 }
 
-/// Copies phase-1 Deferred scene depth into `depth_linear` so `HiZBuildFeature`
-/// can rebuild the max-depth occlusion pyramid before [`GBufferPhase2Feature`].
+/// Copies phase-1 Deferred scene depth into `depth_linear` so `AcaciaHiZBuildFeature`
+/// can rebuild the max-depth occlusion pyramid before [`AcaciaGBufferPhase2Feature`].
 #[derive(Default)]
-pub(crate) struct Phase1DepthCopyFeature;
+pub(crate) struct AcaciaPhase1DepthCopyFeature;
 
-impl RenderFeature for Phase1DepthCopyFeature {
+impl AcaciaRenderFeature for AcaciaPhase1DepthCopyFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -196,14 +196,14 @@ impl RenderFeature for Phase1DepthCopyFeature {
 
 /// Phase-2 Deferred G-buffer pass running after the mid-frame HiZ rebuild to
 /// persist HiZ history and draw phase-1 disocclusions into loaded G-buffer targets.
-pub(crate) struct GBufferPhase2Feature {
+pub(crate) struct AcaciaGBufferPhase2Feature {
     hiz_params_stream: StreamedBuffer,
     compact_params_stream: StreamedBuffer,
     templates_stream: StreamedBuffer,
     pipeline: Arc<Mutex<Option<Arc<CachedCompactPipeline>>>>,
 }
 
-impl Default for GBufferPhase2Feature {
+impl Default for AcaciaGBufferPhase2Feature {
     fn default() -> Self {
         Self {
             hiz_params_stream: StreamedBuffer::new(
@@ -223,7 +223,7 @@ impl Default for GBufferPhase2Feature {
     }
 }
 
-impl RenderFeature for GBufferPhase2Feature {
+impl AcaciaRenderFeature for AcaciaGBufferPhase2Feature {
     fn in_capture(&self) -> bool {
         false
     }

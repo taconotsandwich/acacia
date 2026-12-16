@@ -4,40 +4,42 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
 use acacia_post::{
-    CompositeFeature, ExposureMeterFeature, TemporalAaFeature, TonemapFeature, adapt_camera_exposure,
-    install_exposure_meter, read_back_view_luminance,
+    AcaciaCompositeFeature, AcaciaExposureMeterFeature, AcaciaTemporalAntiAliasingFeature, AcaciaTonemapFeature,
+    adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::{
-    ImmediateDepthFeature, ImmediateOverlayFeature, RenderOutputPreparers, RenderPipeline, RenderTargetSettings,
+    AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature, AcaciaRenderPipeline, RenderOutputPreparers,
+    RenderTargetSettings,
 };
 use acacia_render3d::{
-    IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu,
+    AcaciaSkinnedMeshDeformFeature, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore, SkinnedMeshDeformerGpu,
     SkinnedMeshGpuStore, VisibilityBitset3D, invalidate_mesh_gpu_cache_system,
 };
 use acacia_shader::ShaderVariantCache;
 
 use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore};
-use crate::features::{OpaqueUnlitFeature, TransparentFeature, TransparentSortState};
-use crate::light_clusters::LightClustersFeature;
+use crate::features::{AcaciaOpaqueFeature, AcaciaTransparentFeature, TransparentSortState};
+use crate::light_clusters::AcaciaLightClustersFeature;
 use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
 
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
-use crate::object_motion::{OBJECT_MOTION, ObjectMotionFeature, prepare_object_motion};
-use crate::opaque_batches::{OpaqueBatches, OpaqueCompactionFeature, build_opaque_batches};
+use crate::object_motion::{AcaciaObjectMotionFeature, OBJECT_MOTION, prepare_object_motion};
+use crate::opaque_batches::{AcaciaOpaqueCompactionFeature, OpaqueBatches, build_opaque_batches};
 use crate::pbr_features::{
-    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardHiZFeature, ForwardOpaquePbrFeature,
-    ForwardTransmissiveFeature, GBufferFeature, GBufferPhase2Feature, Phase1DepthCopyFeature,
+    AcaciaDeferredLightingFeature, AcaciaDepthNormalPrepassFeature, AcaciaForwardHiZFeature,
+    AcaciaForwardOpaquePbrFeature, AcaciaForwardTransmissiveFeature, AcaciaGBufferFeature, AcaciaGBufferPhase2Feature,
+    AcaciaPhase1DepthCopyFeature,
 };
 use crate::project_material::{
     AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore, prepare_authored_material_gpu,
 };
 use crate::retarget::retarget_material_pipelines;
-use crate::scene_color::{SceneColorCopyFeature, prepare_scene_color_target};
-use crate::shadow_feature::{ShadowFeature, prepare_shadow_output, prepare_shadows};
-use crate::sky_feature::SkyFeature;
+use crate::scene_color::{AcaciaSceneColorCopyFeature, prepare_scene_color_target};
+use crate::shadow_feature::{AcaciaShadowFeature, prepare_shadow_output, prepare_shadows};
+use crate::sky_feature::AcaciaSkyFeature;
 use crate::systems::{
     collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, render_3d_pipeline_system,
     sync_referenced_material_assets, upload_output_camera_uniforms,
@@ -77,9 +79,9 @@ impl Plugin for UnlitPlugin {
         preparers.register(&[OBJECT_MOTION], prepare_object_motion);
         app.world.insert_resource(preparers);
 
-        // Ensure RenderPipeline exists
-        if app.world.get_resource::<RenderPipeline>().is_none() {
-            app.add_resource(RenderPipeline::new());
+        // Ensure AcaciaRenderPipeline exists
+        if app.world.get_resource::<AcaciaRenderPipeline>().is_none() {
+            app.add_resource(AcaciaRenderPipeline::new());
         }
 
         // Register constructors for every authored feature this render3d package
@@ -108,38 +110,38 @@ impl Plugin for UnlitPlugin {
         install_exposure_meter(&mut app.world);
 
         // Add features to the render pipeline
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
-        pipeline.add_feature(Box::new(SkinnedMeshDeformFeature));
-        pipeline.add_feature(Box::new(ShadowFeature));
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
+        pipeline.add_feature(Box::new(AcaciaSkinnedMeshDeformFeature));
+        pipeline.add_feature(Box::new(AcaciaShadowFeature));
         // Every lit pass after it shades the lights its pixel's cluster lists.
-        pipeline.add_feature(Box::new(LightClustersFeature::new()));
-        pipeline.add_feature(Box::new(OpaqueCompactionFeature::new()));
-        pipeline.add_feature(Box::new(GBufferFeature));
+        pipeline.add_feature(Box::new(AcaciaLightClustersFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaOpaqueCompactionFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaGBufferFeature));
         // Two-phase Deferred split: copy phase-1 depth into `depth_linear`,
         // rebuild the conservative max-depth HiZ pyramid, then update HiZ
         // history and recover disocclusions into loaded G-buffer attachments.
-        pipeline.add_feature(Box::new(Phase1DepthCopyFeature));
-        pipeline.add_feature(Box::new(acacia_post::HiZBuildFeature::new()));
-        pipeline.add_feature(Box::new(GBufferPhase2Feature::default()));
+        pipeline.add_feature(Box::new(AcaciaPhase1DepthCopyFeature));
+        pipeline.add_feature(Box::new(acacia_post::AcaciaHiZBuildFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaGBufferPhase2Feature::default()));
         // The forward paths' stand-in for the G-buffer the screen-space
         // features read, drawn only while one draws. It precedes the depth
         // copy and SSAO, which the advanced plugin inserts before deferred
         // lighting.
-        pipeline.add_feature(Box::new(DepthNormalPrepassFeature));
-        pipeline.add_feature(Box::new(DeferredLightingFeature));
-        pipeline.add_feature(Box::new(OpaqueUnlitFeature));
+        pipeline.add_feature(Box::new(AcaciaDepthNormalPrepassFeature));
+        pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
+        pipeline.add_feature(Box::new(AcaciaOpaqueFeature));
         // Forward-extended opaque PBR pass. Registered after deferred lighting
         // and the opaque forward pass so its lobe shading composites over the
         // deferred `hdr` result, and before the skybox / transparent passes so
         // its depth-written geometry occludes them. On the deferred path only
         // materials with more lobes than the G-buffer holds route here; with
         // none the pass runs empty and returns immediately.
-        pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
-        pipeline.add_feature(Box::new(ForwardHiZFeature::default()));
+        pipeline.add_feature(Box::new(AcaciaForwardOpaquePbrFeature));
+        pipeline.add_feature(Box::new(AcaciaForwardHiZFeature::default()));
         // The motion of the objects that moved, over the depth every opaque
         // pass above drew, for the outputs a feature samples it in.
-        pipeline.add_feature(Box::new(ObjectMotionFeature));
-        pipeline.add_feature(Box::new(SkyFeature::default()));
+        pipeline.add_feature(Box::new(AcaciaObjectMotionFeature));
+        pipeline.add_feature(Box::new(AcaciaSkyFeature::default()));
         // Scene-color snapshot + forward transmissive pass. The snapshot
         // reads `hdr` after every opaque contributor (deferred lighting,
         // forward opaque, skybox - the skybox must be visible through glass),
@@ -147,8 +149,8 @@ impl Plugin for UnlitPlugin {
         // so the pair is edge-ordered between skybox and transparent. Scenes
         // without transmissive materials record zero dispatches/draws and
         // render byte-identically.
-        pipeline.add_feature(Box::new(SceneColorCopyFeature));
-        pipeline.add_feature(Box::new(ForwardTransmissiveFeature));
+        pipeline.add_feature(Box::new(AcaciaSceneColorCopyFeature));
+        pipeline.add_feature(Box::new(AcaciaForwardTransmissiveFeature));
         // Forward transparent pass for alpha-blend materials (unlit/lit/pbr/
         // stylized). It reads the depth produced by the opaque passes and blends
         // into `hdr` after the skybox but before tonemap, so back-to-front blend
@@ -157,16 +159,16 @@ impl Plugin for UnlitPlugin {
         // `DrawLists::transparent` but no pass ever consumes that list, so they
         // render nothing while opaque/cutoff draws (handled by the unlit/gbuffer
         // forward passes) are unaffected.
-        pipeline.add_feature(Box::new(TransparentFeature));
+        pipeline.add_feature(Box::new(AcaciaTransparentFeature));
         // Meters the `hdr` the scene passes above drew, for the cameras that
         // expose automatically, before the display-referred immediate draws
         // and the post effects; it adds nothing for the other cameras.
-        pipeline.add_feature(Box::new(ExposureMeterFeature));
-        pipeline.add_feature(Box::new(ImmediateDepthFeature));
-        pipeline.add_feature(Box::new(TemporalAaFeature::new()));
-        pipeline.add_feature(Box::new(TonemapFeature::new()));
-        pipeline.add_feature(Box::new(CompositeFeature));
-        pipeline.add_feature(Box::new(ImmediateOverlayFeature));
+        pipeline.add_feature(Box::new(AcaciaExposureMeterFeature));
+        pipeline.add_feature(Box::new(AcaciaImmediateDepthFeature));
+        pipeline.add_feature(Box::new(AcaciaTemporalAntiAliasingFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaCompositeFeature));
+        pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
         let history_index = ["acacia::exposure", "acacia::immediate_depth"]
             .into_iter()
             .filter_map(|id| pipeline.feature_index(id))
@@ -174,7 +176,7 @@ impl Plugin for UnlitPlugin {
             .expect("LitPlugin registers a scene/post boundary");
         pipeline.insert_feature(
             history_index,
-            Box::new(acacia_post::ssr::history::SsrSceneHistoryFeature),
+            Box::new(acacia_post::ssr::history::AcaciaSsrSceneHistoryFeature),
         );
 
         app.schedule.add_exclusive_system_to_set(

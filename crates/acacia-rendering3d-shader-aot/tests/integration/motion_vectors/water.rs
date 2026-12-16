@@ -5,7 +5,7 @@ use acacia_water::{WaterKind, WaterPlugin, WaterSurface};
 
 struct Jitter;
 
-impl RenderFeature for Jitter {
+impl AcaciaRenderFeature for Jitter {
     fn id(&self) -> &'static str {
         "test::water_jitter"
     }
@@ -124,7 +124,9 @@ impl Scene {
         let pose = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         app.world.add_component(other, pose);
         install_probe(&mut app, gpu);
-        app.world.resource_mut::<RenderPipeline>().add_feature(Box::new(Jitter));
+        app.world
+            .resource_mut::<AcaciaRenderPipeline>()
+            .add_feature(Box::new(Jitter));
         let other_probe = acacia_shader_test_support::texture(
             gpu,
             app.world.resource_mut::<TextureStore>(),

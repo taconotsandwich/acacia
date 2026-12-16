@@ -6,13 +6,13 @@ use acacia_core::AssetId;
 
 use super::*;
 use crate::graph::RenderGraph;
-use crate::{CameraRenderers, FeatureConfig};
+use crate::{AcaciaRenderFeatureConfig, CameraRenderers};
 
 struct StubFeature {
     id: &'static str,
 }
 
-impl RenderFeature for StubFeature {
+impl AcaciaRenderFeature for StubFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -22,17 +22,14 @@ impl RenderFeature for StubFeature {
     fn build(&self, _graph: &mut RenderGraph, _world: &World) {}
 }
 
-fn stub_constructor(
-    id: &'static str,
-) -> impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
-+ Send
-+ Sync
-+ 'static {
-    move |_settings, _context| Ok(Box::new(StubFeature { id }) as Box<dyn RenderFeature>)
+type StubResult = Result<Box<dyn AcaciaRenderFeature>, Box<dyn std::error::Error + Send + Sync>>;
+
+fn stub_constructor(id: &'static str) -> impl Fn(&Table, AcaciaRendererContext) -> StubResult + Send + Sync + 'static {
+    move |_settings, _context| Ok(Box::new(StubFeature { id }) as Box<dyn AcaciaRenderFeature>)
 }
 
-fn pipeline_config(features: Vec<FeatureConfig>) -> PipelineConfig {
-    PipelineConfig {
+fn pipeline_config(features: Vec<AcaciaRenderFeatureConfig>) -> AcaciaRendererConfig {
+    AcaciaRendererConfig {
         asset_type: None,
         rendering_path: None,
         isometric_angle: None,
@@ -40,8 +37,8 @@ fn pipeline_config(features: Vec<FeatureConfig>) -> PipelineConfig {
     }
 }
 
-fn feature_config(id: &str) -> FeatureConfig {
-    FeatureConfig {
+fn feature_config(id: &str) -> AcaciaRenderFeatureConfig {
+    AcaciaRenderFeatureConfig {
         id: id.to_string(),
         enabled: true,
         settings: Table::new(),
@@ -56,12 +53,12 @@ fn construct_builds_registered_feature_and_rejects_unknown() {
     assert!(registry.contains("acacia::tonemap"));
 
     let feature = registry
-        .construct("acacia::tonemap", &Table::new(), RendererContext::Renderer3D)
+        .construct("acacia::tonemap", &Table::new(), AcaciaRendererContext::Renderer3D)
         .expect("registered feature constructs");
     assert_eq!(feature.id(), "acacia::tonemap");
 
     let err = registry
-        .construct("acacia::missing", &Table::new(), RendererContext::Renderer3D)
+        .construct("acacia::missing", &Table::new(), AcaciaRendererContext::Renderer3D)
         .map(|_| ())
         .unwrap_err();
     assert!(
@@ -73,7 +70,7 @@ fn construct_builds_registered_feature_and_rejects_unknown() {
 #[test]
 fn apply_merges_config_into_pipeline() {
     let mut world = World::new();
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
     let mut registry = RenderFeatureConstructorRegistry::new();
     registry.register("acacia::tonemap", stub_constructor("acacia::tonemap"));
     world.insert_resource(registry);
@@ -81,7 +78,9 @@ fn apply_merges_config_into_pipeline() {
     let config = pipeline_config(vec![feature_config("acacia::tonemap")]);
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
-    let pipeline = world.get_resource::<RenderPipeline>().expect("pipeline reinserted");
+    let pipeline = world
+        .get_resource::<AcaciaRenderPipeline>()
+        .expect("pipeline reinserted");
     assert_eq!(pipeline.feature_count(), 1);
     assert!(pipeline.has_feature("acacia::tonemap"));
 }
@@ -89,7 +88,7 @@ fn apply_merges_config_into_pipeline() {
 #[test]
 fn apply_reports_missing_registry() {
     let mut world = World::new();
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
 
     let config = pipeline_config(vec![]);
     let err = apply_authored_pipeline(&mut world, &config).unwrap_err();
@@ -99,7 +98,7 @@ fn apply_reports_missing_registry() {
     );
     // The pipeline is removed before the registry is read, so it must be
     // reinserted even on this error path.
-    assert!(world.get_resource::<RenderPipeline>().is_some());
+    assert!(world.get_resource::<AcaciaRenderPipeline>().is_some());
 }
 
 #[test]
@@ -120,7 +119,7 @@ fn apply_reports_missing_pipeline() {
 #[test]
 fn failed_apply_leaves_pipeline_untouched() {
     let mut world = World::new();
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(StubFeature {
         id: "acacia::composite",
     }));
@@ -144,7 +143,7 @@ fn failed_apply_leaves_pipeline_untouched() {
     );
 
     let pipeline = world
-        .get_resource::<RenderPipeline>()
+        .get_resource::<AcaciaRenderPipeline>()
         .expect("pipeline still present after failed apply");
     assert_eq!(pipeline.feature_count(), 1);
     assert!(pipeline.has_feature("acacia::composite"));
@@ -171,7 +170,7 @@ struct ProbeFeature {
     log: BuildLog,
 }
 
-impl RenderFeature for ProbeFeature {
+impl AcaciaRenderFeature for ProbeFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -196,22 +195,22 @@ fn probe_registry(log: &BuildLog) -> RenderFeatureConstructorRegistry {
                 id,
                 serial: serials.fetch_add(1, Ordering::Relaxed) + 1,
                 log: Arc::clone(&log),
-            }) as Box<dyn RenderFeature>)
+            }) as Box<dyn AcaciaRenderFeature>)
         });
     }
     registry
 }
 
-fn bloom_with_intensity(intensity: f64) -> FeatureConfig {
+fn bloom_with_intensity(intensity: f64) -> AcaciaRenderFeatureConfig {
     let mut settings = Table::new();
     settings.insert("intensity".to_string(), Value::Float(intensity));
-    FeatureConfig {
+    AcaciaRenderFeatureConfig {
         settings,
         ..feature_config("acacia::bloom")
     }
 }
 
-fn built(pipeline: &RenderPipeline, world: &World, log: &BuildLog) -> Vec<(&'static str, usize)> {
+fn built(pipeline: &AcaciaRenderPipeline, world: &World, log: &BuildLog) -> Vec<(&'static str, usize)> {
     log.lock().unwrap().clear();
     pipeline.build_graph(&mut RenderGraph::new(1, 1), world);
     log.lock().unwrap().clone()
@@ -221,7 +220,7 @@ fn built(pipeline: &RenderPipeline, world: &World, log: &BuildLog) -> Vec<(&'sta
 fn each_camera_renderer_rebuilds_the_features_it_configures_and_shares_the_rest() {
     let log = BuildLog::default();
     let mut world = World::new();
-    let mut baseline = RenderPipeline::new();
+    let mut baseline = AcaciaRenderPipeline::new();
     for id in ["acacia::bloom", "acacia::tonemap"] {
         baseline.add_feature(Box::new(ProbeFeature {
             id,
@@ -253,7 +252,7 @@ fn each_camera_renderer_rebuilds_the_features_it_configures_and_shares_the_rest(
     let soft_build = built(renderers.pipeline(soft).unwrap(), &world, &log);
     let strong_build = built(renderers.pipeline(strong).unwrap(), &world, &log);
     drop(renderers);
-    let live_build = built(&world.resource::<RenderPipeline>(), &world, &log);
+    let live_build = built(&world.resource::<AcaciaRenderPipeline>(), &world, &log);
 
     // Each renderer that configures bloom gets an instance of its own, so the
     // caches a bloom instance owns are never shared between them; the tonemap
@@ -267,7 +266,7 @@ fn each_camera_renderer_rebuilds_the_features_it_configures_and_shares_the_rest(
 #[test]
 fn composing_a_camera_renderer_without_a_registry_is_an_error() {
     let mut world = World::new();
-    world.insert_resource(RenderPipeline::new());
+    world.insert_resource(AcaciaRenderPipeline::new());
 
     let renderer = AssetId::from_stable_name("unregistered-renderer");
     let err = compose_camera_renderer(

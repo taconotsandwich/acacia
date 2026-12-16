@@ -2,8 +2,8 @@ use acacia_core::MaterialPipelineKind;
 use acacia_environment::VolumetricClouds;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{CloudQuality, SkyFeature};
-use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, RenderingPath};
+use acacia_material::{AcaciaSkyFeature, CloudQuality};
+use acacia_render::{AcaciaRenderPipeline, CameraClearMode, EnvironmentEffects, RenderingPath};
 use acacia_render3d::Camera3D;
 
 use super::surface::{SurfaceRenderer, SurfaceScene};
@@ -156,12 +156,12 @@ pub fn qualify_depth(gpu: &GpuDevice) {
 }
 
 fn configure_quality(app: &mut acacia_app::App, quality: CloudQuality, path: RenderingPath) {
-    let pipeline = app.world.resource_mut::<RenderPipeline>();
+    let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
     let at = pipeline.feature_index("acacia::sky").unwrap();
     assert!(pipeline.remove_feature("acacia::sky"));
     pipeline.insert_feature(
         at,
-        Box::new(SkyFeature {
+        Box::new(AcaciaSkyFeature {
             clouds_quality: quality,
             ..Default::default()
         }),

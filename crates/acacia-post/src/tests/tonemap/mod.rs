@@ -3,7 +3,7 @@ use encase::ShaderSize;
 
 #[test]
 fn tonemap_feature_requires_hdr_produces_ldr() {
-    let feature = TonemapFeature::new();
+    let feature = AcaciaTonemapFeature::new();
     assert!(feature.requires().contains(&PipelineSlot::Color("hdr".into())));
     assert!(feature.produces().contains(&PipelineSlot::Color("ldr".into())));
 }
@@ -63,7 +63,7 @@ fn passes_that_run(graph: &mut RenderGraph) -> Vec<String> {
 #[test]
 fn the_tone_map_reads_the_scene_color_an_earlier_pass_published() {
     let mut graph = scene_through_a_lens();
-    TonemapFeature::new().build(&mut graph, &World::new());
+    AcaciaTonemapFeature::new().build(&mut graph, &World::new());
 
     let passes = passes_that_run(&mut graph);
 
@@ -74,9 +74,9 @@ fn the_tone_map_reads_the_scene_color_an_earlier_pass_published() {
 fn bloom_and_grading_carry_the_published_scene_color_to_the_tone_map() {
     let mut graph = scene_through_a_lens();
     let world = World::new();
-    crate::BloomFeature::new().build(&mut graph, &world);
-    crate::ColorGradingFeature::new().build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    crate::AcaciaBloomFeature::new().build(&mut graph, &world);
+    crate::AcaciaColorGradingFeature::new().build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
     assert_eq!(graph.scene_color(), "color_graded_hdr");
 
     let passes = passes_that_run(&mut graph);

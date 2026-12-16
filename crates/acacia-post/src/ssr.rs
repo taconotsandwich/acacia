@@ -11,7 +11,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{ComputePass, TextureView};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureFormat, TextureViewDescriptor};
 use glam::Mat4;
@@ -26,7 +26,7 @@ use self::resources::{
 };
 
 /// Traces current opaque depth and normal against retained scene radiance.
-pub struct SsrFeature {
+pub struct AcaciaSsrFeature {
     config: SsrConfig,
     /// Build-once cache for the SSR compute pipeline. Keyed on the
     /// `f16`/`f32` shader variant.
@@ -36,7 +36,7 @@ pub struct SsrFeature {
     temporal_params: StreamedBuffer,
 }
 
-impl SsrFeature {
+impl AcaciaSsrFeature {
     pub fn new() -> Self {
         Self::with_config(SsrConfig::default())
     }
@@ -52,13 +52,13 @@ impl SsrFeature {
     }
 }
 
-impl Default for SsrFeature {
+impl Default for AcaciaSsrFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RenderFeature for SsrFeature {
+impl AcaciaRenderFeature for AcaciaSsrFeature {
     fn in_capture(&self) -> bool {
         false
     }

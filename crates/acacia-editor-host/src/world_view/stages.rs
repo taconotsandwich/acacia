@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_ecs::World;
-use acacia_render::RenderPipeline;
-use acacia_render::config::PipelineConfig;
+use acacia_render::AcaciaRenderPipeline;
+use acacia_render::config::AcaciaRendererConfig;
 
 pub struct WorldViewStage {
     pub package: &'static str,
@@ -23,6 +23,6 @@ pub fn apply_world_view_stages<'a>(app: &mut App, stages: impl IntoIterator<Item
 /// shared pipeline takes it, and `finish` applies what it prepared after.
 pub struct WorldViewRendererStage {
     pub package: &'static str,
-    pub prepare: fn(&World, &PipelineConfig) -> Result<Option<RenderPipeline>, super::WorldViewError>,
-    pub finish: fn(&mut World, &PipelineConfig, Option<RenderPipeline>),
+    pub prepare: fn(&World, &AcaciaRendererConfig) -> Result<Option<AcaciaRenderPipeline>, super::WorldViewError>,
+    pub finish: fn(&mut World, &AcaciaRendererConfig, Option<AcaciaRenderPipeline>),
 }

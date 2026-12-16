@@ -4,7 +4,7 @@ use crate::LitPlugin;
 #[test]
 fn plugin_registers_resources_and_features() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(UnlitPlugin);
 
     // Resources exist
@@ -15,7 +15,7 @@ fn plugin_registers_resources_and_features() {
     let _ = app.world.resource::<IndirectDrawBuffer>();
     let _ = app.world.resource::<DrawLists>();
 
-    let pipeline = app.world.resource::<RenderPipeline>();
+    let pipeline = app.world.resource::<AcaciaRenderPipeline>();
     assert!(pipeline.validate().is_ok());
 
     // The transparent forward pass must be registered (alpha-blend draws are
@@ -26,18 +26,18 @@ fn plugin_registers_resources_and_features() {
     let ids: Vec<&str> = pipeline.feature_info().iter().map(|info| info.id).collect();
     let pos = |id: &str| ids.iter().position(|candidate| *candidate == id);
     let deformation = pos("acacia::skinned_mesh_deform").expect("GPU deformation registered");
-    let shadows = pos("acacia::shadow_csm").expect("shadow pass registered");
+    let shadows = pos("acacia::shadow").expect("shadow pass registered");
     let clusters = pos("acacia::light_clusters").expect("light clusters registered");
     let gbuffer = pos("acacia::gbuffer").expect("gbuffer pass registered");
     let prepass = pos("acacia::depth_normal_prepass").expect("depth-normal prepass registered");
     let lighting = pos("acacia::deferred_lighting").expect("deferred lighting registered");
-    let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
+    let opaque = pos("acacia::opaque").expect("opaque unlit pass registered");
     let skybox = pos("acacia::sky").expect("skybox pass registered");
     let transparent = pos("acacia::transparent").expect("transparent pass registered");
     let history = pos("acacia::ssr_scene_history").expect("SSR scene history registered");
     let exposure = pos("acacia::exposure").expect("exposure meter registered");
     let immediate_depth = pos("acacia::immediate_depth").expect("immediate depth pass registered");
-    let temporal = pos("acacia::temporal_aa").expect("temporal resolve registered");
+    let temporal = pos("acacia::temporal_anti_aliasing").expect("temporal resolve registered");
     let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");
     let composite = pos("acacia::composite").expect("composite pass registered");
     let immediate_overlay = pos("acacia::immediate_overlay").expect("immediate overlay pass registered");
@@ -93,7 +93,7 @@ fn plugin_shapes_deferred_split_and_forward_hiz_by_path() {
     use acacia_render::feature::RenderingPath;
 
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_plugin(UnlitPlugin);
     app.add_plugin(crate::AdvancedRenderingPlugin::with_config(
         crate::AdvancedRenderingConfig {
@@ -103,7 +103,7 @@ fn plugin_shapes_deferred_split_and_forward_hiz_by_path() {
     ));
 
     let drawn_ids = |app: &mut App, path: RenderingPath| -> Vec<&'static str> {
-        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
         pipeline.shape_for(Some(path));
         assert!(pipeline.validate().is_ok());
         pipeline
@@ -142,7 +142,7 @@ fn render_plugins_update_without_gpu_resources() {
 #[test]
 fn unlit_plugin_tolerates_partial_gpu_resources() {
     let mut app = App::new();
-    app.add_resource(RenderPipeline::new());
+    app.add_resource(AcaciaRenderPipeline::new());
     app.add_resource(BufferStore::new());
 
     app.add_plugin(UnlitPlugin);

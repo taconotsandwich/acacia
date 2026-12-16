@@ -318,11 +318,11 @@ fn a_world_space_canvas_asks_for_no_screen_view() {
 #[test]
 fn a_ui_drawn_into_a_missing_frame_target_leaves_the_other_formats_to_upload() {
     let mut world = World::new();
-    world.insert_resource(pipeline_of(Box::new(crate::UIOverlayFeature)));
+    world.insert_resource(pipeline_of(Box::new(crate::AcaciaUIOverlayFeature)));
     let mut renderers = acacia_render::CameraRenderers::default();
     renderers.insert_kind(
         acacia_render::CameraSourceKind::Camera2D,
-        pipeline_of(Box::new(crate::UIOverlayTargetFeature::new(
+        pipeline_of(Box::new(crate::AcaciaUIOverlayTargetFeature::new(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
         ))),
     );
@@ -335,7 +335,7 @@ fn a_ui_drawn_into_a_missing_frame_target_leaves_the_other_formats_to_upload() {
 #[test]
 fn a_ui_drawn_only_into_a_missing_frame_target_has_nothing_to_upload() {
     let mut world = World::new();
-    world.insert_resource(pipeline_of(Box::new(crate::UIOverlayTargetFeature::new(
+    world.insert_resource(pipeline_of(Box::new(crate::AcaciaUIOverlayTargetFeature::new(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
     ))));
 
@@ -343,8 +343,8 @@ fn a_ui_drawn_only_into_a_missing_frame_target_has_nothing_to_upload() {
     assert_eq!(ui_pipeline_target_formats(&world, ldr), None);
 }
 
-fn pipeline_of(feature: Box<dyn acacia_render::RenderFeature>) -> acacia_render::RenderPipeline {
-    let mut pipeline = acacia_render::RenderPipeline::new();
+fn pipeline_of(feature: Box<dyn acacia_render::AcaciaRenderFeature>) -> acacia_render::AcaciaRenderPipeline {
+    let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
     pipeline.add_feature(feature);
     pipeline
 }

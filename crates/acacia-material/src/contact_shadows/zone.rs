@@ -2,7 +2,7 @@ use acacia_ecs::World;
 use acacia_render::CurrentRenderZones;
 use acacia_zone::ZoneValue;
 
-use super::{ContactShadowConfig, ContactShadowFeature};
+use super::{AcaciaContactShadowFeature, ContactShadowConfig};
 
 /// Metre-based contact-ray parameters blended by a camera's zones.
 #[derive(Clone, Copy, Debug, PartialEq, acacia_derive::ZoneOverride)]
@@ -52,7 +52,7 @@ impl Default for ContactShadowOverride {
     }
 }
 
-impl ContactShadowFeature {
+impl AcaciaContactShadowFeature {
     pub(super) fn config_for_view(&self, world: &World) -> ContactShadowConfig {
         let base = ContactShadowOverride::from_base(self.config);
         let binding = world

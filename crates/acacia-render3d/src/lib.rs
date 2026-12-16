@@ -62,11 +62,11 @@ pub use exposure::{
     camera_3d_exposure, camera_3d_exposure_for_query, camera_3d_exposure_mode, camera_3d_zone_query,
     project_exposure_mode,
 };
-pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
+pub use gpu_cull::{AcaciaGpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{GpuMesh, MeshGpuStore, MeshVertexOverrideStore, invalidate_mesh_gpu_cache_system};
 pub use indirect::{
-    CULL_SEGMENT_INSTANCES, CulledDraws, DrawIndexedIndirectArgs, INDIRECT_ARGS_STRIDE, IndirectDispatcher,
-    IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, IndirectDrawFeature, RenderPassDispatcher,
+    AcaciaIndirectDrawFeature, CULL_SEGMENT_INSTANCES, CulledDraws, DrawIndexedIndirectArgs, INDIRECT_ARGS_STRIDE,
+    IndirectDispatcher, IndirectDrawBatch, IndirectDrawBuffer, IndirectDrawConfig, RenderPassDispatcher,
     dispatch_indirect_draws, indirect_draw_config_from_settings, should_use_multi_draw,
     supports_indirect_first_instance,
 };
@@ -87,8 +87,8 @@ pub use node_descriptors::{
 };
 pub use plugin::RenderPlugin3D;
 pub use skinned_mesh::{
-    MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SKINNED_DEFORMATION_READY,
-    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshPipelineError,
+    AcaciaSkinnedMeshDeformFeature, MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight,
+    SKINNED_DEFORMATION_READY, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshPipelineError,
     SkinnedMeshRenderer, depend_on_skinned_deformation,
 };
 pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};

@@ -13,9 +13,9 @@ use acacia_image::Texture;
 use acacia_light2d::{LightActive2D, LightPlugin2D};
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
-use acacia_render::feature::RenderFeature;
+use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render2d::{SPRITE_NORMAL_TARGET, SpriteAlphaEncoding, SpritePlugin, SpritesFeature};
+use acacia_render2d::{AcaciaSpritesFeature, SPRITE_NORMAL_TARGET, SpriteAlphaEncoding, SpritePlugin};
 
 #[test]
 fn sprite_normal_absent_without_light2d_active() {
@@ -24,7 +24,7 @@ fn sprite_normal_absent_without_light2d_active() {
     let world = World::new();
     let mut graph = RenderGraph::new(128, 128);
 
-    let feature = SpritesFeature::with_target("hdr");
+    let feature = AcaciaSpritesFeature::with_target("hdr");
     feature.build(&mut graph, &world);
 
     assert!(
@@ -40,7 +40,7 @@ fn sprite_normal_declared_when_light2d_active_present() {
     world.insert_resource(LightActive2D);
     let mut graph = RenderGraph::new(128, 128);
 
-    let feature = SpritesFeature::with_target("hdr");
+    let feature = AcaciaSpritesFeature::with_target("hdr");
     feature.build(&mut graph, &world);
 
     assert!(
@@ -63,7 +63,7 @@ fn full_plugin_path_no_light2d_omits_sprite_normal() {
     app.add_plugin(SpritePlugin);
 
     let mut graph = RenderGraph::new(128, 128);
-    let feature = SpritesFeature::with_target("hdr");
+    let feature = AcaciaSpritesFeature::with_target("hdr");
     feature.build(&mut graph, &app.world);
 
     assert!(
@@ -89,7 +89,7 @@ fn full_plugin_path_with_light2d_declares_sprite_normal() {
     );
 
     let mut graph = RenderGraph::new(128, 128);
-    let feature = SpritesFeature::with_target("hdr");
+    let feature = AcaciaSpritesFeature::with_target("hdr");
     feature.build(&mut graph, &app.world);
 
     assert!(

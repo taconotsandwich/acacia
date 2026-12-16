@@ -69,7 +69,7 @@ fn each_view_blends_contact_lengths_without_changing_renderer_sampling() {
         half_resolution: false,
         ..Default::default()
     };
-    let feature = ContactShadowFeature::with_config(base);
+    let feature = AcaciaContactShadowFeature::with_config(base);
     Zones::prepare(&mut app.world);
     for (point, layers, expected) in [
         (Vec3::ZERO, 1, [1.5, 30.0, 0.2]),
@@ -127,7 +127,7 @@ fn inherited_contact_parameters_keep_the_renderer_value() {
     Zones::prepare(&mut app.world);
     let query = ZoneQuery::Query3D(Zones::query_3d(&app.world, Vec3::ZERO, ZoneLayerMask::new(1)).unwrap());
     app.world.insert_resource(CurrentRenderZones { query, anchor: None });
-    let feature = ContactShadowFeature::with_config(ContactShadowConfig {
+    let feature = AcaciaContactShadowFeature::with_config(ContactShadowConfig {
         max_distance: 17.0,
         thickness: 0.7,
         ..Default::default()

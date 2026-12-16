@@ -14,7 +14,7 @@ use std::sync::Arc;
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
 use acacia_gpu::{GpuDevice, StreamedBuffer};
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{BufferUsages, TextureViewDescriptor};
 
@@ -33,7 +33,7 @@ use self::resources::{
 /// Adds two compute passes to the render graph: the main SSAO pass and a
 /// bilateral blur pass. The output `"ao_blurred"` is a half-resolution
 /// single-channel texture ready for consumption by the lighting/composite pass.
-pub struct SsaoFeature {
+pub struct AcaciaSsaoFeature {
     config: SsaoConfig,
     /// Build-once cache for the SSAO + blur compute pipelines, shared by both
     /// per-frame execute closures. Keyed on the `f16`/`f32` shader variant.
@@ -44,7 +44,7 @@ pub struct SsaoFeature {
     temporal_params: StreamedBuffer,
 }
 
-impl SsaoFeature {
+impl AcaciaSsaoFeature {
     pub fn new() -> Self {
         Self::with_config(SsaoConfig::default())
     }
@@ -61,13 +61,13 @@ impl SsaoFeature {
     }
 }
 
-impl Default for SsaoFeature {
+impl Default for AcaciaSsaoFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RenderFeature for SsaoFeature {
+impl AcaciaRenderFeature for AcaciaSsaoFeature {
     fn in_capture(&self) -> bool {
         false
     }

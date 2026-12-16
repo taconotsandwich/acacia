@@ -3,10 +3,10 @@ mod gpu;
 mod outline;
 mod systems;
 
-pub use feature::{ImmediateDepthFeature, ImmediateOverlayFeature};
+pub use feature::{AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature};
 pub use gpu::ImmediateDrawGpu;
 pub use outline::{
-    OutlineKind, OutlineShape, OutlineStyle, SelectionOutline, SelectionOutlineFeature, SelectionOutlineGpu,
+    AcaciaSelectionOutlineFeature, OutlineKind, OutlineShape, OutlineStyle, SelectionOutline, SelectionOutlineGpu,
     prepare_selection_outline_gpu,
 };
 pub use systems::prepare_immediate_draw_gpu;

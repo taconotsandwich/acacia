@@ -244,7 +244,7 @@ fn qualify(gpu: &GpuDevice) {
         assert!(
             scene
                 .world_mut()
-                .resource_mut::<acacia_render::RenderPipeline>()
+                .resource_mut::<acacia_render::AcaciaRenderPipeline>()
                 .set_feature_enabled("acacia::sky", false)
         );
         assert!(
@@ -271,7 +271,7 @@ fn qualify(gpu: &GpuDevice) {
         assert!(
             scene
                 .world_mut()
-                .resource_mut::<acacia_render::RenderPipeline>()
+                .resource_mut::<acacia_render::AcaciaRenderPipeline>()
                 .set_feature_enabled("acacia::sky", true)
         );
 

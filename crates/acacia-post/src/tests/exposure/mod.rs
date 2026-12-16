@@ -2,7 +2,7 @@ use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::CameraSourceKind;
 use acacia_render::debug::compiled_pass_names;
-use acacia_render::settings::RenderPipelineSettings;
+use acacia_render::settings::AcaciaRenderPipelineAsset;
 use acacia_render3d::ExposureSettings;
 use acacia_rhi::TextureFormat;
 
@@ -68,7 +68,7 @@ fn the_meter_measures_nothing_without_its_pipeline() {
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
     });
-    ExposureMeterFeature.build(&mut graph, &World::new());
+    AcaciaExposureMeterFeature.build(&mut graph, &World::new());
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("present", |builder| {
         builder.read("hdr");
@@ -174,9 +174,9 @@ fn only_the_views_of_automatic_cameras_measure() {
     // A camera that sets no mode measures when the project's is Automatic.
     render_camera(&mut world, ExposureSettings::default());
     assert_eq!(automatic_metering(&world), None);
-    world.insert_resource(RenderPipelineSettings {
+    world.insert_resource(AcaciaRenderPipelineAsset {
         default_camera3d_exposure_mode: ExposureMode::Automatic,
-        ..RenderPipelineSettings::default()
+        ..AcaciaRenderPipelineAsset::default()
     });
     assert_eq!(automatic_metering(&world), Some(ExposureMetering::Average));
     let physical = ExposureSettings {
@@ -220,7 +220,7 @@ fn automatic_exposure_requests_frames_while_waiting_for_its_first_measurement() 
     graph.add_pass("scene", |builder| {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
     });
-    ExposureMeterFeature.build(&mut graph, &world);
+    AcaciaExposureMeterFeature.build(&mut graph, &world);
     assert!(
         !convergence.is_converged(),
         "a meter without a result needs another frame"

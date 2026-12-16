@@ -7,7 +7,7 @@ namespace Acacia.Engine.Rendering3D;
 /// Blurs what lies off the plane a camera's lens focuses on, for the cameras whose
 /// <see cref="Cameras3D.Camera3D.Effects"/> name <see cref="Cameras3D.CameraEffects.DepthOfField"/>.
 /// </summary>
-public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRendererFeature3DAsset
+public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]
     [Group("Depth of Field")]

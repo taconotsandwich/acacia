@@ -10,11 +10,11 @@ use acacia_ecs::{Phase, Resource, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
-use acacia_post::{VolumetricConfig, VolumetricFeature};
+use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
-    CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
-    RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor,
+    FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph, RenderOutputDescriptor, RenderTargetSettings,
     drive_render_pipeline,
 };
 use acacia_render3d::{Camera3D, Projection};
@@ -82,7 +82,7 @@ impl Resource for FogScene {}
 /// `depth` are multisampled.
 struct SceneFeature;
 
-impl RenderFeature for SceneFeature {
+impl AcaciaRenderFeature for SceneFeature {
     fn id(&self) -> &'static str {
         "test::volumetric_fog_scene"
     }
@@ -153,7 +153,7 @@ impl RenderFeature for SceneFeature {
 /// Reads back the resolved `hdr` after every feature before it drew there.
 struct ProbeFeature;
 
-impl RenderFeature for ProbeFeature {
+impl AcaciaRenderFeature for ProbeFeature {
     fn id(&self) -> &'static str {
         "test::volumetric_fog_probe"
     }
@@ -337,9 +337,9 @@ fn fog_app(
         absorption: ABSORPTION,
         anisotropy: 0.0,
     });
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneFeature));
-    pipeline.add_feature(Box::new(VolumetricFeature::with_config(config)));
+    pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(config)));
     pipeline.add_feature(Box::new(ProbeFeature));
     app.add_resource(pipeline);
     let target = FrameTargetDescriptor::new(

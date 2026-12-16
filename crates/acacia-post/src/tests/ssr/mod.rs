@@ -3,7 +3,7 @@ use acacia_render::debug::{compiled_pass_names, compiled_to_dot, pass_names};
 use acacia_render::feature::PipelineSlot;
 use acacia_render::pass::PassKind;
 use acacia_render::{
-    CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind, RenderPipeline,
+    AcaciaRenderPipeline, CameraSourceKind, CompiledGraph, CurrentRenderView, CurrentViewHistory, FrameTargetKind,
     RenderViewSpace, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
 use encase::ShaderSize;
@@ -14,12 +14,12 @@ use crate::ssr_temporal::{
 };
 use crate::uniforms::SsrParamsGpu;
 
-use super::history::SsrSceneHistoryFeature;
+use super::history::AcaciaSsrSceneHistoryFeature;
 use super::*;
 
 #[test]
 fn ssr_requires_correct_inputs() {
-    let feature = SsrFeature::new();
+    let feature = AcaciaSsrFeature::new();
     let requires = feature.requires();
     assert_eq!(requires.len(), 3);
     assert!(requires.contains(&PipelineSlot::Color("depth_linear".into())));
@@ -29,7 +29,7 @@ fn ssr_requires_correct_inputs() {
 
 #[test]
 fn ssr_produces_ssr_result() {
-    let feature = SsrFeature::new();
+    let feature = AcaciaSsrFeature::new();
     let produces = feature.produces();
     assert_eq!(produces.len(), 1);
     assert!(produces.contains(&PipelineSlot::Color("ssr_result".into())));
@@ -37,7 +37,7 @@ fn ssr_produces_ssr_result() {
 
 #[test]
 fn ssr_id_and_name() {
-    let feature = SsrFeature::new();
+    let feature = AcaciaSsrFeature::new();
     assert_eq!(feature.id(), "acacia::ssr");
     assert_eq!(feature.name(), "Screen-Space Reflections");
     assert!(!feature.description().is_empty());
@@ -45,7 +45,7 @@ fn ssr_id_and_name() {
 
 #[test]
 fn scene_captures_render_without_ssr() {
-    assert!(!SsrFeature::new().in_capture());
+    assert!(!AcaciaSsrFeature::new().in_capture());
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn ssr_builds_trace_passes_before_lighting() {
     });
 
     let before = graph.pass_count();
-    SsrFeature::new().build(&mut graph, &world);
+    AcaciaSsrFeature::new().build(&mut graph, &world);
     // The HiZ and radiance trace are the only pre-lighting passes.
     assert_eq!(graph.pass_count(), before + 2);
 }
@@ -111,7 +111,7 @@ fn ssr_appears_in_compiled_graph() {
         b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
-    SsrFeature::new().build(&mut graph, &world);
+    AcaciaSsrFeature::new().build(&mut graph, &world);
     graph.add_pass("deferred_lighting", |b| {
         b.read("normal");
         b.read("metallic_roughness");
@@ -150,7 +150,7 @@ fn ssr_appears_in_compiled_graph() {
 /// A stand-in for a feature around SSR, which only declares its passes.
 struct FrameStep(&'static str, fn(&mut RenderGraph));
 
-impl RenderFeature for FrameStep {
+impl AcaciaRenderFeature for FrameStep {
     fn id(&self) -> &'static str {
         self.0
     }
@@ -165,8 +165,8 @@ impl RenderFeature for FrameStep {
 /// Both SSR features in their canonical order: the g-buffer feeds the trace,
 /// the trace feeds lighting, diffusion publishes the colour lighting shaded,
 /// and tonemapping takes that colour to the output.
-fn diffused_frame_pipeline() -> RenderPipeline {
-    let mut pipeline = RenderPipeline::new();
+fn diffused_frame_pipeline() -> AcaciaRenderPipeline {
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(FrameStep("scene", |graph| {
         graph.add_pass("scene", |b| {
             b.write_color("depth_linear", TextureFormat::R32Float);
@@ -174,7 +174,7 @@ fn diffused_frame_pipeline() -> RenderPipeline {
             b.write_color("metallic_roughness", TextureFormat::Rg16Uint);
         });
     })));
-    pipeline.add_feature(Box::new(SsrFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaSsrFeature::new()));
     pipeline.add_feature(Box::new(FrameStep("lighting", |graph| {
         graph.add_pass("lighting", |b| {
             b.read("ssr_result");
@@ -188,7 +188,7 @@ fn diffused_frame_pipeline() -> RenderPipeline {
             b.publish_scene_color("sss_hdr");
         });
     })));
-    pipeline.add_feature(Box::new(SsrSceneHistoryFeature));
+    pipeline.add_feature(Box::new(AcaciaSsrSceneHistoryFeature));
     pipeline.add_feature(Box::new(FrameStep("tonemap", |graph| {
         graph.add_pass("tonemap", |b| {
             b.read("sss_hdr");
@@ -360,7 +360,7 @@ fn ssr_temporal_resolve_requires_both_history_and_unimported_source_frame() {
 
     let no_history = ssr_view_world(&mut store, view, SIZE);
     let mut graph = ssr_input_graph(SIZE.0, SIZE.1);
-    SsrFeature::new().build(&mut graph, &no_history);
+    AcaciaSsrFeature::new().build(&mut graph, &no_history);
     assert_eq!(pass_names(&graph), ["depth_copy", "gbuffer", "ssr_hiz", "ssr"]);
     assert_eq!(graph.pass(2).unwrap().kind(), PassKind::Compute);
     assert_eq!(graph.pass(3).unwrap().kind(), PassKind::Compute);
@@ -390,7 +390,7 @@ fn ssr_temporal_resolve_requires_both_history_and_unimported_source_frame() {
     let blocked_world = ssr_view_world(&mut store, view, SIZE);
     let mut blocked_graph = ssr_input_graph(SIZE.0, SIZE.1);
     blocked_graph.import_texture("ssr_source_previous", kept);
-    SsrFeature::new().build(&mut blocked_graph, &blocked_world);
+    AcaciaSsrFeature::new().build(&mut blocked_graph, &blocked_world);
     assert_eq!(pass_names(&blocked_graph), ["depth_copy", "gbuffer", "ssr_hiz", "ssr"]);
     assert!(!blocked_graph.has_resource("ssr_trace"));
 }

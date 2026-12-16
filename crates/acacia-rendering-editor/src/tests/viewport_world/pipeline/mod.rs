@@ -1,4 +1,4 @@
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph};
+use acacia_render::{AcaciaRenderFeature, PipelineSlot, RenderGraph};
 
 use super::*;
 
@@ -6,7 +6,7 @@ struct TestFeature {
     id: &'static str,
 }
 
-impl RenderFeature for TestFeature {
+impl AcaciaRenderFeature for TestFeature {
     fn id(&self) -> &'static str {
         self.id
     }
@@ -32,7 +32,7 @@ impl RenderFeature for TestFeature {
 
 #[test]
 fn viewport_pipeline_removes_and_appends_features() {
-    let mut pipeline = RenderPipeline::new();
+    let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(TestFeature { id: "old" }));
 
     {

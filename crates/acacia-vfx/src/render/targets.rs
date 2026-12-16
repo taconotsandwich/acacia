@@ -13,11 +13,11 @@ use crate::geometry::VfxGeometryVertex;
 /// orphan `"hdr"` texture back to the screen — the billboard pass must write
 /// the same presentable target the sprite/tilemap passes do, or particles are
 /// never visible. 3D/HDR pipelines opt into the HDR chain via
-/// [`VfxBillboardFeature::with_target`]`(`[`VFX_HDR_COLOR_TARGET`]`)`.
+/// [`AcaciaVfxBillboardFeature::with_target`]`(`[`VFX_HDR_COLOR_TARGET`]`)`.
 pub const VFX_COLOR_TARGET: &str = acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 
 /// The 3D HDR color target produced/consumed by `acacia-material`'s forward +
-/// tonemap chain. Pass to [`VfxBillboardFeature::with_target`] when the
+/// tonemap chain. Pass to [`AcaciaVfxBillboardFeature::with_target`] when the
 /// billboard pass should composite into the HDR scene (particles drawn after
 /// opaque geometry, before tonemap) rather than directly to the swapchain.
 #[cfg(test)]
@@ -27,7 +27,7 @@ pub const VFX_HDR_COLOR_TARGET: &str = "hdr";
 /// shared `"depth"` resource the 3D geometry passes write.
 pub const VFX_DEPTH_TARGET: &str = "depth";
 
-/// Resource recording the graph color target the [`VfxBillboardFeature`] writes
+/// Resource recording the graph color target the [`AcaciaVfxBillboardFeature`] writes
 /// this frame, so the cached-resource lazy-init builds the billboard pipeline
 /// with the *matching* color format. The pipeline's color-target format must
 /// equal the pass attachment's format or wgpu rejects the draw; the feature and

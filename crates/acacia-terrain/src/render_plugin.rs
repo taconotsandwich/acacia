@@ -1,5 +1,5 @@
 //! `TerrainRenderPlugin3D` — registers the three terrain render
-//! features into the active `RenderPipeline` and installs the lazy
+//! features into the active `AcaciaRenderPipeline` and installs the lazy
 //! `TerrainRenderResources` init system.
 //!
 //! Mirrors `acacia-tilemap::TilemapRenderPlugin2D`: lives in the same
@@ -11,7 +11,7 @@
 //! # Ordering
 //!
 //! Add this plugin **after** `acacia_material::UnlitPlugin`
-//! (which creates the `RenderPipeline` resource) and `acacia_gpu::GpuPlugin`
+//! (which creates the `AcaciaRenderPipeline` resource) and `acacia_gpu::GpuPlugin`
 //! (which creates `GpuDevice`). If either resource is missing the
 //! plugin logs a warning and proceeds without crashing — the
 //! lazy-init system will still run but produce no work.
@@ -28,14 +28,14 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_render::config::insert_feature_in_canonical_order;
-use acacia_render::{RenderOutputPreparers, RenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, RenderOutputPreparers};
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::{
     TerrainGpuStorage, allocate_terrain_gpu_storage_system, drain_terrain_gpu_release_queue_system,
 };
 use crate::layer_upload::upload_terrain_layer_textures_system;
-use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
+use crate::render::{AcaciaTerrainDebugLodFeature, AcaciaTerrainGBufferFeature, AcaciaTerrainShadowFeature};
 use crate::render_resources::register_lazy_init_system;
 use crate::upload_system::upload_active_tiles_system;
 use crate::view_buffer::{prepare_terrain_grid_meshes_system, prepare_terrain_view_uniform_system};
@@ -47,16 +47,16 @@ pub struct TerrainRenderPlugin3D;
 
 impl Plugin for TerrainRenderPlugin3D {
     fn build(&self, app: &mut App) {
-        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            insert_feature_in_canonical_order(pipeline, Box::new(crate::forward::TerrainForwardFeature));
+        if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
+            insert_feature_in_canonical_order(pipeline, Box::new(crate::forward::AcaciaTerrainForwardFeature));
             // Among the passes that write the G-buffer, before the ones that
             // read it.
-            insert_feature_in_canonical_order(pipeline, Box::new(TerrainGBufferFeature));
-            insert_feature_in_canonical_order(pipeline, Box::new(TerrainShadowFeature));
-            pipeline.add_feature(Box::new(TerrainDebugLodFeature));
+            insert_feature_in_canonical_order(pipeline, Box::new(AcaciaTerrainGBufferFeature));
+            insert_feature_in_canonical_order(pipeline, Box::new(AcaciaTerrainShadowFeature));
+            pipeline.add_feature(Box::new(AcaciaTerrainDebugLodFeature));
         } else {
             tracing::warn!(
-                "TerrainRenderPlugin3D: RenderPipeline resource missing; terrain render features \
+                "TerrainRenderPlugin3D: AcaciaRenderPipeline resource missing; terrain render features \
                  not registered. Add `UnlitPlugin` before `TerrainRenderPlugin3D`."
             );
         }

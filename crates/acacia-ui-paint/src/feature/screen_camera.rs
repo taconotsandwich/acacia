@@ -1,9 +1,9 @@
 use super::*;
 /// Screen-space UI rendered into its camera's viewport of the LDR target,
 /// depth tested against the scene.
-pub struct UIScreenCameraFeature;
+pub struct AcaciaUIScreenCameraFeature;
 
-impl RenderFeature for UIScreenCameraFeature {
+impl AcaciaRenderFeature for AcaciaUIScreenCameraFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -21,26 +21,26 @@ impl RenderFeature for UIScreenCameraFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        UIScreenCameraTargetFeature::default().requires()
+        AcaciaUIScreenCameraTargetFeature::default().requires()
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        UIScreenCameraTargetFeature::default().produces()
+        AcaciaUIScreenCameraTargetFeature::default().produces()
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        UIScreenCameraTargetFeature::default().build(graph, world);
+        AcaciaUIScreenCameraTargetFeature::default().build(graph, world);
     }
 }
 
 /// Screen-space UI rendered into its camera's viewport of `target`. A target
 /// with no scene depth, like a 2D camera's, draws it untested.
-pub struct UIScreenCameraTargetFeature {
+pub struct AcaciaUIScreenCameraTargetFeature {
     target: &'static str,
     depth_attachment: bool,
 }
 
-impl UIScreenCameraTargetFeature {
+impl AcaciaUIScreenCameraTargetFeature {
     pub fn new(target: &'static str, depth_attachment: bool) -> Self {
         Self {
             target,
@@ -49,13 +49,13 @@ impl UIScreenCameraTargetFeature {
     }
 }
 
-impl Default for UIScreenCameraTargetFeature {
+impl Default for AcaciaUIScreenCameraTargetFeature {
     fn default() -> Self {
         Self::new("ldr", true)
     }
 }
 
-impl RenderFeature for UIScreenCameraTargetFeature {
+impl AcaciaRenderFeature for AcaciaUIScreenCameraTargetFeature {
     fn in_capture(&self) -> bool {
         false
     }

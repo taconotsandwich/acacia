@@ -2,21 +2,21 @@
 //!
 //! Each feature owns one render-graph pass:
 //!
-//! - [`TerrainGBufferFeature`]: writes terrain into the deferred
+//! - [`AcaciaTerrainGBufferFeature`]: writes terrain into the deferred
 //!   GBuffer (albedo / normal / metallic-roughness) and the shared
-//!   depth target. Composes with `acacia-material::GBufferFeature`
+//!   depth target. Composes with `acacia-material::AcaciaGBufferFeature`
 //!   by reading the existing `"depth"` resource if present so terrain
 //!   and meshes share one depth buffer.
-//! - [`TerrainShadowFeature`]: depth-only pass writing into the
+//! - [`AcaciaTerrainShadowFeature`]: depth-only pass writing into the
 //!   shared shadow atlas. Optional — when the shadow pipeline is
 //!   not in use, the feature short-circuits.
-//! - [`TerrainDebugLodFeature`]: replacement-mode debug overlay
+//! - [`AcaciaTerrainDebugLodFeature`]: replacement-mode debug overlay
 //!   that draws each ring in a distinct colour band. Gated by the
 //!   [`TerrainDebugSettings::lod_overlay`] resource so a release
 //!   build never executes the debug pipeline by accident.
 //!
 //! Each feature's `build()` is invoked once per frame by the render
-//! pipeline orchestrator (`acacia_render::pipeline::RenderPipeline`).
+//! pipeline orchestrator (`acacia_render::pipeline::AcaciaRenderPipeline`).
 //! `set_execute_with_world` stores the per-frame draw closure that
 //! the graph runs after every pass's resource layout is finalised.
 //!
@@ -39,7 +39,7 @@ use acacia_core::{Entity, Frustum};
 use acacia_ecs::{Active, With, World};
 use acacia_gpu::{GpuDevice, StreamedBuffers};
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_rhi::TextureFormat;
@@ -72,7 +72,7 @@ pub mod resources {
     pub const MODEL: &str = "model";
     /// Shared depth target.
     pub const DEPTH: &str = "depth";
-    /// Shadow atlas depth target the `TerrainShadowFeature` writes
+    /// Shadow atlas depth target the `AcaciaTerrainShadowFeature` writes
     /// into. Optional; absent when no light casts shadows.
     pub const SHADOW_ATLAS: &str = "shadow_atlas";
 }
@@ -86,9 +86,9 @@ pub const TERRAIN_DEBUG_LOD_PASS: &str = "terrain_debug_lod";
 
 /// Terrain contribution to the deferred GBuffer.
 #[derive(Debug, Default)]
-pub struct TerrainGBufferFeature;
+pub struct AcaciaTerrainGBufferFeature;
 
-impl RenderFeature for TerrainGBufferFeature {
+impl AcaciaRenderFeature for AcaciaTerrainGBufferFeature {
     fn id(&self) -> &'static str {
         "acacia::terrain_gbuffer"
     }
@@ -129,7 +129,7 @@ impl RenderFeature for TerrainGBufferFeature {
             b.write_color(resources::METALLIC_ROUGHNESS, targets.metallic_roughness_format);
             b.write_color(resources::EMISSIVE, targets.emissive_format);
             b.write_color(resources::MODEL, targets.model_format);
-            // Over what `acacia-material::GBufferFeature` drew when it ran
+            // Over what `acacia-material::AcaciaGBufferFeature` drew when it ran
             // first, each target loading it, so the passes that read the
             // G-buffer and its depth see both.
             b.write_depth(resources::DEPTH, depth_format);
@@ -247,7 +247,7 @@ fn terrain_draw_entities(world: &World) -> Vec<Entity> {
 mod features;
 mod uniforms;
 
-pub use features::{TerrainDebugLodFeature, TerrainShadowFeature};
+pub use features::{AcaciaTerrainDebugLodFeature, AcaciaTerrainShadowFeature};
 use uniforms::{align_dynamic_offset, build_frame_uniform, camera_xz};
 
 // ---------------------------------------------------------------------------

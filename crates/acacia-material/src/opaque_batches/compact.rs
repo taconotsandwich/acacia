@@ -10,7 +10,7 @@ use acacia_gpu::api::{
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{ComputePassContext, VirtualResourceId};
 use acacia_render3d::{INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceData, InstanceTable};
@@ -298,7 +298,7 @@ impl CachedCompactPipeline {
 }
 
 /// Runs the opaque visibility compaction shader ahead of every main-view opaque pass.
-pub struct OpaqueCompactionFeature {
+pub struct AcaciaOpaqueCompactionFeature {
     params_stream: StreamedBuffer,
     input_stream: StreamedBuffer,
     templates_stream: StreamedBuffer,
@@ -307,13 +307,13 @@ pub struct OpaqueCompactionFeature {
     pipeline: Arc<Mutex<Option<Arc<CachedCompactPipeline>>>>,
 }
 
-impl Default for OpaqueCompactionFeature {
+impl Default for AcaciaOpaqueCompactionFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl OpaqueCompactionFeature {
+impl AcaciaOpaqueCompactionFeature {
     pub fn new() -> Self {
         Self {
             params_stream: StreamedBuffer::new("opaque_compact_params", BufferUsages::UNIFORM | BufferUsages::COPY_DST),
@@ -335,7 +335,7 @@ impl OpaqueCompactionFeature {
     }
 }
 
-impl RenderFeature for OpaqueCompactionFeature {
+impl AcaciaRenderFeature for AcaciaOpaqueCompactionFeature {
     fn id(&self) -> &'static str {
         "acacia::opaque_compaction"
     }
@@ -456,7 +456,7 @@ pub(crate) fn warm_opaque_compaction_pipeline(world: &World) -> Result<(), acaci
 }
 
 /// Ensure GPU frustum/layer culling runs in `graph` for extra cameras and probe
-/// captures even when a custom authored renderer omitted [`OpaqueCompactionFeature`].
+/// captures even when a custom authored renderer omitted [`AcaciaOpaqueCompactionFeature`].
 pub(crate) fn ensure_gpu_cull_pass(graph: &mut RenderGraph, world: &World) {
     if graph.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) {
         return;
@@ -467,9 +467,9 @@ pub(crate) fn ensure_gpu_cull_pass(graph: &mut RenderGraph, world: &World) {
     {
         return;
     }
-    static SHARED_CULL: OnceLock<OpaqueCompactionFeature> = OnceLock::new();
+    static SHARED_CULL: OnceLock<AcaciaOpaqueCompactionFeature> = OnceLock::new();
     SHARED_CULL
-        .get_or_init(OpaqueCompactionFeature::new)
+        .get_or_init(AcaciaOpaqueCompactionFeature::new)
         .build(graph, world);
 }
 

@@ -11,7 +11,7 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_gpu::GpuDevice;
-use acacia_render::{FrameTargetDescriptor, RenderPipeline};
+use acacia_render::{AcaciaRenderPipeline, FrameTargetDescriptor};
 use {acacia_ui_api::UIElementId, acacia_ui_mount::UIDocumentStore};
 
 use crate::support;
@@ -147,8 +147,8 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
         acacia_editor_shaders::editor_shader_library(),
     ));
     app.add_plugin(acacia_render::RenderCorePlugin);
-    if app.world.get_resource::<RenderPipeline>().is_none() {
-        app.add_resource(RenderPipeline::new());
+    if app.world.get_resource::<AcaciaRenderPipeline>().is_none() {
+        app.add_resource(AcaciaRenderPipeline::new());
     }
     app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
     app.add_plugin(acacia_ui::UIPlugin::with_overlay_target(

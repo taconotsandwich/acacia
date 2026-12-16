@@ -244,7 +244,7 @@ fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
         graph.add_pass("scene", |builder| {
             builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
         });
-        UIScreenCameraTargetFeature::new("ldr", false).build(&mut graph, world);
+        AcaciaUIScreenCameraTargetFeature::new("ldr", false).build(&mut graph, world);
         let names = acacia_render::debug::pass_names(&graph);
         let main_passes = names.iter().filter(|&&name| name == "ui_screen_camera").count();
         let layer_passes = names.iter().filter(|&&name| name.starts_with("ui_layer_")).count();
@@ -366,7 +366,7 @@ fn overlay_pass_reads_only_its_own_canvass_root_layers() {
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
-    UIOverlayFeature.build(&mut graph, &world);
+    AcaciaUIOverlayFeature.build(&mut graph, &world);
 
     assert_eq!(
         acacia_render::debug::pass_names(&graph),
@@ -409,7 +409,7 @@ fn screen_camera_pass_reads_only_its_own_canvass_root_layers() {
     graph.add_pass("scene", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
-    UIScreenCameraTargetFeature::new("ldr", false).build(&mut graph, &world);
+    AcaciaUIScreenCameraTargetFeature::new("ldr", false).build(&mut graph, &world);
 
     assert_eq!(
         acacia_render::debug::pass_names(&graph),

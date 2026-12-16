@@ -6,7 +6,7 @@
 
 use acacia_core::{Entity, Resource};
 use acacia_ecs::{Component, World};
-use acacia_render::PipelineConfig;
+use acacia_render::AcaciaRendererConfig;
 use glam::Vec2;
 
 use crate::renderer::SpriteRenderer;
@@ -90,7 +90,7 @@ impl IsometricProjection {
     }
 
     /// Project a 2D world position onto the iso axis. Returns the scalar
-    /// "depth along iso" used as the sort key in `SpritesFeature`.
+    /// "depth along iso" used as the sort key in `AcaciaSpritesFeature`.
     pub fn project(&self, position: Vec2) -> f32 {
         position.x * self.axis.x + position.y * self.axis.y
     }
@@ -151,7 +151,7 @@ pub fn sprite_sort_key(
 }
 
 /// Apply the sort settings carried by a compiled 2D renderer asset.
-pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {
+pub fn apply_sort_settings(world: &mut World, config: &AcaciaRendererConfig) {
     if let Some(angle) = config.isometric_angle {
         world.insert_resource(IsometricProjection::from_angle_degrees(angle));
     }

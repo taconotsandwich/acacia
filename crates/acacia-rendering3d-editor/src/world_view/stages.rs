@@ -6,9 +6,9 @@ use acacia_ecs::Phase;
 use acacia_editor_host::world_view::factory::WorldViewFactory;
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_material::{SkyboxLoadState, UnlitPlugin, load_skybox_cubemap};
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{ImmediateOverlayFeature, RenderPipeline, SelectionOutlineFeature};
+use acacia_render::{AcaciaImmediateOverlayFeature, AcaciaRenderPipeline, AcaciaSelectionOutlineFeature};
 use acacia_render3d::RenderPlugin3D;
 use acacia_rendering_editor::viewport_world::pipeline::EditorViewportPipeline;
 
@@ -38,17 +38,17 @@ fn remove_pipeline_features(pipeline: &mut EditorViewportPipeline<'_>) {
 }
 
 fn add_tonemap_feature(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(TonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
 }
 
 fn add_composite_feature(pipeline: &mut EditorViewportPipeline<'_>) {
-    pipeline.add_feature(Box::new(CompositeFeature));
-    pipeline.add_feature(Box::new(SelectionOutlineFeature));
-    pipeline.add_feature(Box::new(ImmediateOverlayFeature));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
+    pipeline.add_feature(Box::new(AcaciaSelectionOutlineFeature));
+    pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
 }
 
 fn with_pipeline(app: &mut App, apply: impl FnOnce(&mut EditorViewportPipeline<'_>)) {
-    if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+    if let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() {
         apply(&mut EditorViewportPipeline::new(pipeline));
     }
 }

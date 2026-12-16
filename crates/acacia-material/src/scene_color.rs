@@ -26,7 +26,7 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::FrameTarget;
-use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
@@ -74,7 +74,7 @@ struct SceneColorParamsGpu {
 /// Created (and recreated on viewport resize) by
 /// [`prepare_scene_color_target`], and only once a frame actually has
 /// transmissive draws, so scenes without glass never pay the pyramid's
-/// memory. Written by [`SceneColorCopyFeature`], sampled by the
+/// memory. Written by [`AcaciaSceneColorCopyFeature`], sampled by the
 /// `forward_transmissive` pass through [`Self::fragment_bind_group`].
 pub struct SceneColorTarget {
     /// Snapshot width in pixels (mip 0).
@@ -351,13 +351,13 @@ pub fn prepare_scene_color_target(world: &mut World) {
 ///
 /// When the frame has no transmissive draws the pass records zero dispatches,
 /// leaving the frame byte-identical to a graph without it.
-pub struct SceneColorCopyFeature;
+pub struct AcaciaSceneColorCopyFeature;
 
 /// Graph resource name of the ordering token produced by
-/// [`SceneColorCopyFeature`] and consumed by the forward transmissive pass.
+/// [`AcaciaSceneColorCopyFeature`] and consumed by the forward transmissive pass.
 pub const SCENE_COLOR_READY: &str = "scene_color_ready";
 
-impl RenderFeature for SceneColorCopyFeature {
+impl AcaciaRenderFeature for AcaciaSceneColorCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::scene_color_copy"
     }

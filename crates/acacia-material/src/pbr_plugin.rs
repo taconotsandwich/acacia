@@ -14,7 +14,7 @@ pub struct PbrPlugin;
 impl Plugin for PbrPlugin {
     fn build(&self, app: &mut App) {
         // PBR pipeline resources (PbrPipelineRes, DeferredLightingPipelineRes)
-        // and render features (GBufferFeature, DeferredLightingFeature) are
+        // and render features (AcaciaGBufferFeature, AcaciaDeferredLightingFeature) are
         // initialized in UnlitPlugin::try_init_gpu and registered in
         // UnlitPlugin::build.
 
@@ -31,9 +31,9 @@ impl Plugin for PbrPlugin {
             "PrepareBakedIndirect",
             crate::baked_indirect::prepare,
         );
-        if let Some(pipeline) = app.world.get_resource_mut::<acacia_render::RenderPipeline>() {
+        if let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderPipeline>() {
             let index = pipeline.feature_index("acacia::light_clusters").unwrap_or(0);
-            pipeline.insert_feature(index, Box::new(crate::ReflectionProbesFeature));
+            pipeline.insert_feature(index, Box::new(crate::AcaciaReflectionProbesFeature));
         }
         app.add_resource(SkyboxLoadState::default());
         app.schedule.add_exclusive_system(Phase::PreRender, load_skybox_cubemap);

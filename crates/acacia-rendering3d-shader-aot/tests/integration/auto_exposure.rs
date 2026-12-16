@@ -17,14 +17,14 @@ use acacia_gpu::api::{
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_post::exposure::{luminance_bin, luminance_grid};
 use acacia_post::{
-    ExposureMeterFeature, LuminanceHistogram, adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
-    view_luminance,
+    AcaciaExposureMeterFeature, LuminanceHistogram, adapt_camera_exposure, install_exposure_meter,
+    read_back_view_luminance, view_luminance,
 };
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
-    CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind,
-    PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline,
-    RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
+    AcaciaRenderFeature, AcaciaRenderPipeline, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT,
+    FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderGraph,
+    RenderOutputDescriptor, RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
 };
 use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
 use acacia_rhi::{
@@ -92,7 +92,7 @@ impl Resource for ScenePipeline {}
 /// resolved multisampled target.
 struct SceneFeature;
 
-impl RenderFeature for SceneFeature {
+impl AcaciaRenderFeature for SceneFeature {
     fn id(&self) -> &'static str {
         "test::exposure_scene"
     }
@@ -221,9 +221,9 @@ impl MeterApp {
         });
         app.add_resource(scene_pipeline(gpu, shaders, sample_count));
         install_exposure_meter(&mut app.world);
-        let mut pipeline = RenderPipeline::new();
+        let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(SceneFeature));
-        pipeline.add_feature(Box::new(ExposureMeterFeature));
+        pipeline.add_feature(Box::new(AcaciaExposureMeterFeature));
         app.add_resource(pipeline);
         app.add_resource(FrameOutputs::default());
         app.add_exclusive_system(Phase::Render, render_frame_outputs);

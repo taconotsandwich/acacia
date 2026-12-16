@@ -23,8 +23,8 @@ use crate::opaque_batches::compact::{
 };
 use crate::opaque_batches::draw::{OpaqueDrawTarget, drive_opaque_buckets, slice_binding_range};
 use crate::opaque_batches::{
-    ALWAYS_VISIBLE_SENTINEL, AlphaVariant, BatchPipelineSpec, DrawRun, KEEP_GI_SENTINEL, OpaqueBatch, OpaqueBatches,
-    OpaqueBucket, OpaqueCompactionFeature,
+    ALWAYS_VISIBLE_SENTINEL, AcaciaOpaqueCompactionFeature, AlphaVariant, BatchPipelineSpec, DrawRun, KEEP_GI_SENTINEL,
+    OpaqueBatch, OpaqueBatches, OpaqueBucket,
 };
 use crate::sort_key::SortKey;
 
@@ -302,7 +302,7 @@ fn build_draw_runs_splits_when_any_run_key_differs_and_clear_resets() {
 
 #[test]
 fn compaction_helpers_and_graph_feature_follow_batch_plan() {
-    use acacia_render::feature::RenderFeature;
+    use acacia_render::feature::AcaciaRenderFeature;
     use acacia_render::graph::RenderGraph;
 
     let empty = OpaqueBatches::empty();
@@ -352,7 +352,7 @@ fn compaction_helpers_and_graph_feature_follow_batch_plan() {
         }
     );
 
-    let feature = OpaqueCompactionFeature::new();
+    let feature = AcaciaOpaqueCompactionFeature::new();
     assert_eq!(feature.produces().len(), 2);
     let mut empty_graph = RenderGraph::new(32, 32);
     feature.build(&mut empty_graph, &World::new());

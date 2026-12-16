@@ -11,7 +11,7 @@ fn resolve_alpha(variant: AlphaVariant) -> AlphaMode {
     }
 }
 
-impl OpaqueUnlitFeature {
+impl AcaciaOpaqueFeature {
     pub(super) fn build_unlit_forward(graph: &mut RenderGraph, world: &World) {
         crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target_settings = world
@@ -25,7 +25,7 @@ impl OpaqueUnlitFeature {
         let ssr_attempt = acacia_post::SsrTemporalState::producer_attempt(
             world,
             graph,
-            acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit,
+            acacia_post::ssr_temporal::SsrProducer::Opaque,
         );
         graph.add_pass("unlit_forward", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);

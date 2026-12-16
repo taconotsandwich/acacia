@@ -262,12 +262,12 @@ macro_rules! camera_renderer_id {
 
 camera_renderer_id!(
     /// The 3D renderer a `Camera3D` draws with.
-    Renderer3DId,
+    AcaciaRenderer3DId,
     "AcaciaRenderer3DAsset"
 );
 camera_renderer_id!(
     /// The 2D renderer a `Camera2D` draws with.
-    Renderer2DId,
+    AcaciaRenderer2DId,
     "AcaciaRenderer2DAsset"
 );
 

@@ -51,7 +51,7 @@ impl Fixture {
 
     fn draw(
         &self,
-        feature: &LightRenderFeature2D,
+        feature: &AcaciaLightRenderFeature2D,
         encoded: bool,
         background: Option<acacia_rhi::Color>,
         format: acacia_rhi::TextureFormat,
@@ -108,7 +108,7 @@ fn repeated_light_draws_reuse_the_pipeline_with_fresh_view_and_texture_bindings(
         return;
     };
     let fixture = Fixture::new(gpu);
-    let feature = LightRenderFeature2D::new();
+    let feature = AcaciaLightRenderFeature2D::new();
     let first = fixture.draw(
         &feature,
         false,
@@ -143,7 +143,7 @@ fn light_pipeline_reuse_respects_format_blending_package_and_light_layout() {
         return;
     };
     let mut fixture = Fixture::new(gpu);
-    let feature = LightRenderFeature2D::new();
+    let feature = AcaciaLightRenderFeature2D::new();
     let draw =
         |fixture: &Fixture, encoded, background, format| fixture.draw(&feature, encoded, background, format, [0.0; 4]);
     let first = draw(
