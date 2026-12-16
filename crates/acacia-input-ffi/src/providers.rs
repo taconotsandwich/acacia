@@ -3,8 +3,8 @@ use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
 use crate::ffi_types::FfiInputProviderRumble;
 use acacia_ffi_abi::{ArgError, Out, utf8};
-use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
-use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
+use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider, PlatformUserId};
+use acacia_input::{InputControlBindingKind, InputDeviceId, InputResource, InputValueKind};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};
 use acacia_scripting_core::{StatusCode, report};
 use std::collections::HashMap;
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
             }
             let input = world.resource_mut::<InputResource>();
             for device in session.devices.keys() {
-                input.providers.remove(DeviceId(*device));
+                input.providers.remove(InputDeviceId(*device));
             }
             StatusCode::Ok
         })
@@ -143,10 +143,10 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
                 .map(|resolved| {
                     let value = resolved.control.value.value_type();
                     let binding = match value {
-                        ActionValueType::Button => ControlBindingKind::Button,
-                        ActionValueType::Axis => ControlBindingKind::Axis,
-                        ActionValueType::Vector2 => ControlBindingKind::Vector2,
-                        _ => ControlBindingKind::None,
+                        InputValueKind::Button => InputControlBindingKind::Button,
+                        InputValueKind::Axis => InputControlBindingKind::Axis,
+                        InputValueKind::Vector2 => InputControlBindingKind::Vector2,
+                        _ => InputControlBindingKind::None,
                     };
                     ControlInfo::typed(resolved.control.name.clone(), binding, value)
                 })
@@ -164,8 +164,8 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
             };
             let shared = Arc::new(Mutex::new(Stream::default()));
             input.add_provider(Box::new(ManagedDevice {
-                devices: vec![DeviceInfo {
-                    id: DeviceId(device),
+                devices: vec![InputDeviceDescription {
+                    id: InputDeviceId(device),
                     layout: layout_name.into(),
                     name: display_name.to_owned(),
                     platform_user: PlatformUserId::new(platform_user),
@@ -208,7 +208,10 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
                 return StatusCode::InvalidHandle;
             }
 
-            world.resource_mut::<InputResource>().providers.remove(DeviceId(device));
+            world
+                .resource_mut::<InputResource>()
+                .providers
+                .remove(InputDeviceId(device));
             StatusCode::Ok
         })
         .unwrap_or(StatusCode::InternalError)

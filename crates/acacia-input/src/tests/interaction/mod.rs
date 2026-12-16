@@ -1,10 +1,10 @@
 use super::*;
 
-fn val_on() -> ActionValue {
-    ActionValue::Bool(true)
+fn val_on() -> InputValue {
+    InputValue::Bool(true)
 }
-fn val_off() -> ActionValue {
-    ActionValue::Bool(false)
+fn val_off() -> InputValue {
+    InputValue::Bool(false)
 }
 
 // -- Parser --
@@ -309,24 +309,24 @@ fn threshold_hysteresis_prevents_flicker_between_press_and_release() {
     let mut threshold = ThresholdInteraction::new(0.5, 0.45);
     let dt = 1.0 / 60.0;
 
-    assert_eq!(threshold.process(ActionValue::Axis(0.49), true, 0.0, dt), None);
+    assert_eq!(threshold.process(InputValue::Axis(0.49), true, 0.0, dt), None);
     assert_eq!(
-        threshold.process(ActionValue::Axis(0.5), true, 0.016, dt),
+        threshold.process(InputValue::Axis(0.5), true, 0.016, dt),
         Some(ActionPhase::Started)
     );
     assert_eq!(
-        threshold.process(ActionValue::Axis(0.48), true, 0.033, dt),
+        threshold.process(InputValue::Axis(0.48), true, 0.033, dt),
         Some(ActionPhase::Performed)
     );
     assert_eq!(
-        threshold.process(ActionValue::Axis(0.46), true, 0.050, dt),
+        threshold.process(InputValue::Axis(0.46), true, 0.050, dt),
         Some(ActionPhase::Performed)
     );
     assert_eq!(
-        threshold.process(ActionValue::Axis(0.45), true, 0.066, dt),
+        threshold.process(InputValue::Axis(0.45), true, 0.066, dt),
         Some(ActionPhase::Canceled)
     );
-    assert_eq!(threshold.process(ActionValue::Axis(0.47), true, 0.083, dt), None);
+    assert_eq!(threshold.process(InputValue::Axis(0.47), true, 0.083, dt), None);
 }
 
 #[test]
@@ -335,26 +335,16 @@ fn threshold_uses_custom_actuation_amount() {
     let dt = 1.0 / 60.0;
 
     assert_eq!(
-        threshold.process(
-            ActionValue::custom_with_actuation(1, 2, false, 0.49, [1]),
-            true,
-            0.0,
-            dt,
-        ),
+        threshold.process(InputValue::custom_with_actuation(1, 2, false, 0.49, [1]), true, 0.0, dt,),
         None
     );
     assert_eq!(
-        threshold.process(
-            ActionValue::custom_with_actuation(1, 2, true, 0.5, [1]),
-            true,
-            0.016,
-            dt,
-        ),
+        threshold.process(InputValue::custom_with_actuation(1, 2, true, 0.5, [1]), true, 0.016, dt,),
         Some(ActionPhase::Started)
     );
     assert_eq!(
         threshold.process(
-            ActionValue::custom_with_actuation(1, 2, false, 0.48, [1]),
+            InputValue::custom_with_actuation(1, 2, false, 0.48, [1]),
             false,
             0.033,
             dt,

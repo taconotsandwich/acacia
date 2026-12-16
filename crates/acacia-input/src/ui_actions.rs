@@ -5,7 +5,7 @@ use acacia_ui_api::navigation::UIFocusDirection;
 
 use crate::ActionId;
 use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource, CompositeBinding};
-use crate::types::{ActionType, ActionValueType};
+use crate::types::{ActionType, InputValueKind};
 
 pub const UI_MAP_NAME: &str = "UI";
 pub const UI_NAVIGATE_KEY: &str = "UI/Navigate";
@@ -30,7 +30,7 @@ pub(crate) fn ensure_ui_action_map(maps: &mut ActionMapSet) {
                 name: "Navigate".to_owned(),
                 key: UI_NAVIGATE_KEY.to_owned(),
                 action_type: ActionType::Vector2,
-                value_type: ActionValueType::Vector2,
+                value_type: InputValueKind::Vector2,
                 action_id: id,
             },
         );
@@ -82,7 +82,7 @@ pub(crate) fn ensure_ui_action_map(maps: &mut ActionMapSet) {
                 name: "Submit".to_owned(),
                 key: UI_SUBMIT_KEY.to_owned(),
                 action_type: ActionType::Button,
-                value_type: ActionValueType::Button,
+                value_type: InputValueKind::Button,
                 action_id: id,
             },
         );
@@ -137,7 +137,7 @@ pub(crate) fn ensure_ui_action_map(maps: &mut ActionMapSet) {
                 name: "Cancel".to_owned(),
                 key: UI_CANCEL_KEY.to_owned(),
                 action_type: ActionType::Button,
-                value_type: ActionValueType::Button,
+                value_type: InputValueKind::Button,
                 action_id: id,
             },
         );

@@ -2,72 +2,72 @@ use super::*;
 
 #[test]
 fn action_value_default_is_none() {
-    assert_eq!(ActionValue::default(), ActionValue::None);
+    assert_eq!(InputValue::default(), InputValue::None);
 }
 
 #[test]
 fn action_value_as_bool() {
-    assert!(!ActionValue::None.as_bool());
-    assert!(!ActionValue::Bool(false).as_bool());
-    assert!(ActionValue::Bool(true).as_bool());
+    assert!(!InputValue::None.as_bool());
+    assert!(!InputValue::Bool(false).as_bool());
+    assert!(InputValue::Bool(true).as_bool());
 
-    assert!(!ActionValue::Axis(0.0).as_bool());
-    assert!(ActionValue::Axis(1.0).as_bool());
-    assert!(ActionValue::Axis(-0.5).as_bool());
+    assert!(!InputValue::Axis(0.0).as_bool());
+    assert!(InputValue::Axis(1.0).as_bool());
+    assert!(InputValue::Axis(-0.5).as_bool());
 
-    assert!(!ActionValue::Vector2([0.0, 0.0]).as_bool());
-    assert!(ActionValue::Vector2([1.0, 0.0]).as_bool());
-    assert!(ActionValue::Vector2([0.0, 1.0]).as_bool());
-    assert!(ActionValue::Vector2([1.0, 1.0]).as_bool());
+    assert!(!InputValue::Vector2([0.0, 0.0]).as_bool());
+    assert!(InputValue::Vector2([1.0, 0.0]).as_bool());
+    assert!(InputValue::Vector2([0.0, 1.0]).as_bool());
+    assert!(InputValue::Vector2([1.0, 1.0]).as_bool());
 
-    assert!(!ActionValue::Vector3([0.0, 0.0, 0.0]).as_bool());
-    assert!(ActionValue::Vector3([0.0, 0.0, 1.0]).as_bool());
+    assert!(!InputValue::Vector3([0.0, 0.0, 0.0]).as_bool());
+    assert!(InputValue::Vector3([0.0, 0.0, 1.0]).as_bool());
 
-    assert!(!ActionValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_bool());
-    assert!(ActionValue::Quaternion([0.0, 0.0, 1.0, 0.0]).as_bool());
+    assert!(!InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_bool());
+    assert!(InputValue::Quaternion([0.0, 0.0, 1.0, 0.0]).as_bool());
 
     assert!(
-        !ActionValue::Pose {
+        !InputValue::Pose {
             position: [0.0, 0.0, 0.0],
             rotation: [0.0, 0.0, 0.0, 1.0],
         }
         .as_bool()
     );
     assert!(
-        ActionValue::Pose {
+        InputValue::Pose {
             position: [1.0, 0.0, 0.0],
             rotation: [0.0, 0.0, 0.0, 1.0],
         }
         .as_bool()
     );
 
-    assert!(!ActionValue::custom(42, 99, []).as_bool());
-    assert!(ActionValue::custom(42, 99, [1, 2, 3]).as_bool());
+    assert!(!InputValue::custom(42, 99, []).as_bool());
+    assert!(InputValue::custom(42, 99, [1, 2, 3]).as_bool());
 }
 
 #[test]
 fn action_value_as_f32() {
-    assert_eq!(ActionValue::None.as_f32(), 0.0);
-    assert_eq!(ActionValue::Bool(false).as_f32(), 0.0);
-    assert_eq!(ActionValue::Bool(true).as_f32(), 1.0);
+    assert_eq!(InputValue::None.as_f32(), 0.0);
+    assert_eq!(InputValue::Bool(false).as_f32(), 0.0);
+    assert_eq!(InputValue::Bool(true).as_f32(), 1.0);
 
-    assert_eq!(ActionValue::Axis(0.5).as_f32(), 0.5);
-    assert_eq!(ActionValue::Axis(-1.0).as_f32(), -1.0);
+    assert_eq!(InputValue::Axis(0.5).as_f32(), 0.5);
+    assert_eq!(InputValue::Axis(-1.0).as_f32(), -1.0);
 
-    let mag = ActionValue::Vector2([3.0, 4.0]).as_f32();
+    let mag = InputValue::Vector2([3.0, 4.0]).as_f32();
     assert!((mag - 5.0).abs() < 1e-6, "expected 5.0, got {mag}");
 
-    assert_eq!(ActionValue::Vector2([0.0, 0.0]).as_f32(), 0.0);
-    assert_eq!(ActionValue::Vector3([2.0, 3.0, 6.0]).as_f32(), 7.0);
-    assert_eq!(ActionValue::custom(42, 99, []).as_f32(), 0.0);
-    assert_eq!(ActionValue::custom(42, 99, [1, 2, 3]).as_f32(), 1.0);
+    assert_eq!(InputValue::Vector2([0.0, 0.0]).as_f32(), 0.0);
+    assert_eq!(InputValue::Vector3([2.0, 3.0, 6.0]).as_f32(), 7.0);
+    assert_eq!(InputValue::custom(42, 99, []).as_f32(), 0.0);
+    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).as_f32(), 1.0);
     assert_eq!(
-        ActionValue::custom_with_actuation(42, 99, true, 0.75, [1, 2, 3]).as_f32(),
+        InputValue::custom_with_actuation(42, 99, true, 0.75, [1, 2, 3]).as_f32(),
         0.75
     );
-    assert_eq!(ActionValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_f32(), 0.0);
+    assert_eq!(InputValue::Quaternion([0.0, 0.0, 0.0, 1.0]).as_f32(), 0.0);
     assert_eq!(
-        ActionValue::Pose {
+        InputValue::Pose {
             position: [1.0, 2.0, 3.0],
             rotation: [0.0, 0.0, 0.0, 1.0],
         }
@@ -78,23 +78,23 @@ fn action_value_as_f32() {
 
 #[test]
 fn action_value_as_vec2() {
-    assert_eq!(ActionValue::None.as_vec2(), [0.0, 0.0]);
-    assert_eq!(ActionValue::Bool(false).as_vec2(), [0.0, 0.0]);
-    assert_eq!(ActionValue::Bool(true).as_vec2(), [1.0, 0.0]);
+    assert_eq!(InputValue::None.as_vec2(), [0.0, 0.0]);
+    assert_eq!(InputValue::Bool(false).as_vec2(), [0.0, 0.0]);
+    assert_eq!(InputValue::Bool(true).as_vec2(), [1.0, 0.0]);
 
-    assert_eq!(ActionValue::Axis(0.7).as_vec2(), [0.7, 0.0]);
-    assert_eq!(ActionValue::Axis(-1.0).as_vec2(), [-1.0, 0.0]);
+    assert_eq!(InputValue::Axis(0.7).as_vec2(), [0.7, 0.0]);
+    assert_eq!(InputValue::Axis(-1.0).as_vec2(), [-1.0, 0.0]);
 
-    assert_eq!(ActionValue::Vector2([2.0, 3.0]).as_vec2(), [2.0, 3.0]);
-    assert_eq!(ActionValue::Vector3([2.0, 3.0, 4.0]).as_vec2(), [2.0, 3.0]);
-    assert_eq!(ActionValue::custom(42, 99, [1, 2, 3]).as_vec2(), [0.0, 0.0]);
+    assert_eq!(InputValue::Vector2([2.0, 3.0]).as_vec2(), [2.0, 3.0]);
+    assert_eq!(InputValue::Vector3([2.0, 3.0, 4.0]).as_vec2(), [2.0, 3.0]);
+    assert_eq!(InputValue::custom(42, 99, [1, 2, 3]).as_vec2(), [0.0, 0.0]);
 }
 
 #[test]
 fn custom_value_type_id_matches_xxh64_prefix_contract() {
     let expected = xxhash_rust::xxh64::xxh64(b"Acacia.InputValueType:HandJoint", 0);
     assert_eq!(custom_value_type_id("HandJoint"), expected);
-    assert_eq!(ActionValueType::Custom("HandJoint".to_string()).type_id(), expected);
+    assert_eq!(InputValueKind::Custom("HandJoint".to_string()).type_id(), expected);
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn custom_schema_presence_actuates_zero_byte_payload() {
     };
 
     assert!(schema.value([]).as_bool());
-    assert!(!ActionValue::custom(schema.type_id, schema.schema_hash, []).as_bool());
+    assert!(!InputValue::custom(schema.type_id, schema.schema_hash, []).as_bool());
 }
 
 #[test]
@@ -327,13 +327,13 @@ fn non_default_actuation_quaternion_angle_custom_payload_and_binding_kind() {
     let expected_angle = 2.0 * 0.8f32.acos();
     assert!((quat_schema.value(x_rot).as_f32() - expected_angle).abs() < 1e-4);
 
-    assert!(ActionValue::Quaternion([0.0, 0.0, 0.0, 0.0]).as_bool());
-    let custom = ActionValue::custom(11, 22, [1, 2, 3]);
+    assert!(InputValue::Quaternion([0.0, 0.0, 0.0, 0.0]).as_bool());
+    let custom = InputValue::custom(11, 22, [1, 2, 3]);
     assert_eq!(custom.custom_payload(), Some((11, 22, &[1, 2, 3][..])));
-    assert_eq!(ActionValue::None.custom_payload(), None);
+    assert_eq!(InputValue::None.custom_payload(), None);
 
-    assert_eq!(ControlBindingKind::None.ffi_kind(), 0);
-    assert_eq!(ControlBindingKind::Button.ffi_kind(), 1);
-    assert_eq!(ControlBindingKind::Axis.ffi_kind(), 2);
-    assert_eq!(ControlBindingKind::Vector2.ffi_kind(), 3);
+    assert_eq!(InputControlBindingKind::None.ffi_kind(), 0);
+    assert_eq!(InputControlBindingKind::Button.ffi_kind(), 1);
+    assert_eq!(InputControlBindingKind::Axis.ffi_kind(), 2);
+    assert_eq!(InputControlBindingKind::Vector2.ffi_kind(), 3);
 }

@@ -1,7 +1,7 @@
 use super::*;
 
 fn pad() -> GamepadState {
-    GamepadState::new(DeviceId(0), "Test Pad".to_string(), GamepadModel::Generic)
+    GamepadState::new(InputDeviceId(0), "Test Pad".to_string(), GamepadModel::Generic)
 }
 
 fn btn(n: u32) -> ControlId {

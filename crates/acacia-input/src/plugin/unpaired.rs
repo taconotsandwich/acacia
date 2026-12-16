@@ -2,7 +2,7 @@ use super::*;
 
 impl InputResource {
     pub(super) fn record_unpaired_press(&mut self, event: &RawInputEvent) {
-        if !matches!(event.value, ActionValue::Bool(true)) || self.users.owner(event.device_id).is_some() {
+        if !matches!(event.value, InputValue::Bool(true)) || self.users.owner(event.device_id).is_some() {
             return;
         }
         let Some(device) = self.physical.get(event.device_id) else {

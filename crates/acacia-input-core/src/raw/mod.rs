@@ -6,9 +6,9 @@ pub mod touch;
 
 use crate::hash::{HashMap, HashSet};
 
-use crate::control_path::{ControlId, DeviceId};
-use crate::types::ActionValue;
+use crate::control_path::{ControlId, InputDeviceId};
 use crate::types::GamepadModel;
+use crate::types::InputValue;
 
 pub use gamepad::GamepadState;
 pub use keyboard::{KeyboardState, TextComposition, TextInputEvent};
@@ -22,7 +22,7 @@ pub struct RawDeviceState {
     pub mouse: MouseState,
     pub gamepads: Vec<GamepadState>,
     pub touch: TouchState,
-    pub generic_controls: HashMap<ControlId, ActionValue>,
+    pub generic_controls: HashMap<ControlId, InputValue>,
     pub generic_started: HashSet<ControlId>,
     pub generic_canceled: HashSet<ControlId>,
 }
@@ -40,7 +40,7 @@ impl RawDeviceState {
         }
     }
 
-    pub fn connect_gamepad(&mut self, device_id: DeviceId, name: String, model: GamepadModel) {
+    pub fn connect_gamepad(&mut self, device_id: InputDeviceId, name: String, model: GamepadModel) {
         if let Some(gamepad) = self.gamepads.iter_mut().find(|gamepad| gamepad.device_id == device_id) {
             gamepad.name = name;
             gamepad.model = model;
@@ -50,7 +50,7 @@ impl RawDeviceState {
         }
     }
 
-    pub fn disconnect_gamepad(&mut self, device_id: DeviceId) {
+    pub fn disconnect_gamepad(&mut self, device_id: InputDeviceId) {
         if let Some(gamepad) = self.gamepads.iter_mut().find(|gamepad| gamepad.device_id == device_id) {
             gamepad.disconnect();
         }
@@ -67,8 +67,8 @@ impl RawDeviceState {
         self.touch.begin_frame();
     }
 
-    pub fn set_generic(&mut self, id: ControlId, value: ActionValue) {
-        let before = self.generic_controls.get(&id).is_some_and(ActionValue::as_bool);
+    pub fn set_generic(&mut self, id: ControlId, value: InputValue) {
+        let before = self.generic_controls.get(&id).is_some_and(InputValue::as_bool);
         let after = value.as_bool();
         if after && !before {
             self.generic_started.insert(id);
@@ -79,7 +79,7 @@ impl RawDeviceState {
         self.generic_controls.insert(id, value);
     }
 
-    pub fn generic(&self, id: ControlId) -> Option<ActionValue> {
+    pub fn generic(&self, id: ControlId) -> Option<InputValue> {
         self.generic_controls.get(&id).cloned()
     }
 }

@@ -5,9 +5,9 @@ use crate::ffi_types::FfiControlValue;
 use acacia_ffi_abi::{ArgError, In, Out, copy_truncating, query_out_slice, required, slice};
 #[cfg(not(feature = "input-maps"))]
 use acacia_ffi_abi::{In, Out};
-use acacia_input::ActionValue;
+use acacia_input::InputValue;
 #[cfg(feature = "input-maps")]
-use acacia_input::{ActionId, DeviceId, InputResolution, InputResource, ProviderActionEvent};
+use acacia_input::{ActionId, InputDeviceId, InputResolution, InputResource, ProviderActionEvent};
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "input-maps")]
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
                     .devices
                     .keys()
                     .copied()
-                    .map(DeviceId)
+                    .map(InputDeviceId)
                     .filter(|id| input.device_is_eligible(user, *id))
                     .collect::<Vec<_>>();
                 if devices.is_empty() {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
 
 /// Decodes a control value; a custom value's bytes are `payload`, which must
 /// hold exactly its `payload_len` bytes.
-pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<ActionValue> {
+pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<InputValue> {
     let values = [
         value.value_f0,
         value.value_f1,
@@ -112,12 +112,12 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<Ac
     }
     let [x, y, z, a, b, c, d] = values;
     Some(match value.value_type {
-        1 if x == 0.0 || x == 1.0 => ActionValue::Bool(x != 0.0),
-        2 => ActionValue::Axis(x),
-        3 => ActionValue::Vector2([x, y]),
-        4 => ActionValue::Vector3([x, y, z]),
-        5 => ActionValue::Quaternion([x, y, z, a]),
-        6 => ActionValue::Pose {
+        1 if x == 0.0 || x == 1.0 => InputValue::Bool(x != 0.0),
+        2 => InputValue::Axis(x),
+        3 => InputValue::Vector2([x, y]),
+        4 => InputValue::Vector3([x, y, z]),
+        5 => InputValue::Quaternion([x, y, z, a]),
+        6 => InputValue::Pose {
             position: [x, y, z],
             rotation: [a, b, c, d],
         },
@@ -125,7 +125,7 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<Ac
             if usize::try_from(value.payload_len).ok()? != payload.len() {
                 return None;
             }
-            ActionValue::custom_with_actuation(
+            InputValue::custom_with_actuation(
                 value.custom_type_id,
                 value.custom_schema_hash,
                 value.custom_actuated != 0,

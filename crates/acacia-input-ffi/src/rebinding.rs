@@ -7,7 +7,7 @@ use crate::ffi_types::{FfiInputBindingKey, FfiInputRebindState};
 use acacia_ffi_abi::{ArgError, required};
 use acacia_ffi_abi::{In, Out};
 #[cfg(feature = "input-maps")]
-use acacia_input::rebind::RebindStatus;
+use acacia_input::rebind::InputRebindStatus;
 #[cfg(feature = "input-maps")]
 use acacia_input::{InputConflictPolicy, InputRebind, InputRebindOptions, InputResource};
 #[cfg(feature = "input-maps")]
@@ -94,11 +94,11 @@ pub extern "C" fn acacia_input_rebind_get_state(
                 let user = input.user_at(u32::try_from(user_index).ok()?)?;
                 let handle = InputRebind::from_raw(user, handle);
                 let status = match input.rebind_status(handle)? {
-                    RebindStatus::Listening => 0,
-                    RebindStatus::Completed { .. } => 1,
-                    RebindStatus::Canceled => 2,
-                    RebindStatus::TimedOut => 3,
-                    RebindStatus::Rejected { .. } => 4,
+                    InputRebindStatus::Listening => 0,
+                    InputRebindStatus::Completed { .. } => 1,
+                    InputRebindStatus::Canceled => 2,
+                    InputRebindStatus::TimedOut => 3,
+                    InputRebindStatus::Rejected { .. } => 4,
                 };
                 let candidate = input.rebind_candidate(handle).unwrap_or("").to_owned();
                 let swapped = input.rebind_swapped_with(handle).cloned();

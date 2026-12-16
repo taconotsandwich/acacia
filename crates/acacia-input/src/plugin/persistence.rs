@@ -1,10 +1,10 @@
 use super::InputResource;
 use crate::InputUser;
 use crate::rebind::codec::{self, InputOverrideIssue};
-use crate::rebind::{BindingError, BindingOverrides};
+use crate::rebind::{BindingError, InputBindingOverrides};
 
 impl InputResource {
-    pub fn save_binding_overrides(&self, user: InputUser) -> Result<BindingOverrides, BindingError> {
+    pub fn save_binding_overrides(&self, user: InputUser) -> Result<InputBindingOverrides, BindingError> {
         let mut snapshot = self.user(user)?.binding_overrides.saved_snapshot();
         let slots = self.binding_slots(user)?;
         let ambiguous = snapshot
@@ -33,9 +33,9 @@ impl InputResource {
         Ok(snapshot)
     }
 
-    pub fn parse_binding_overrides(&self, source: &str) -> BindingOverrides {
+    pub fn parse_binding_overrides(&self, source: &str) -> InputBindingOverrides {
         let (entries, issues) = codec::decode(source);
-        let mut overrides = BindingOverrides::default();
+        let mut overrides = InputBindingOverrides::default();
         overrides.set_issues(issues);
         let slots = self.binding_slots(self.primary_user()).unwrap_or_default();
         for (key, path) in entries {
@@ -75,7 +75,7 @@ impl InputResource {
     pub fn load_binding_overrides(
         &mut self,
         user: InputUser,
-        overrides: &BindingOverrides,
+        overrides: &InputBindingOverrides,
     ) -> Result<Vec<InputOverrideIssue>, BindingError> {
         self.user(user)?;
         let mut issues = overrides.issues().to_vec();

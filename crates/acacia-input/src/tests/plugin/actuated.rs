@@ -14,7 +14,7 @@ fn actuated_reports_every_held_frame_after_the_phase_events() {
         poll_button_events(
             &mut input,
             if frame == 0 {
-                vec![make_event("Keyboard/Space", ActionValue::Bool(true))]
+                vec![make_event("Keyboard/Space", InputValue::Bool(true))]
             } else {
                 vec![]
             },
@@ -33,7 +33,7 @@ fn actuated_reports_every_held_frame_after_the_phase_events() {
     }
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(false))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(false))],
     );
     assert_eq!(actuated_count(&input), 0);
 }
@@ -44,8 +44,8 @@ fn one_frame_tap_has_no_actuated() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Space", ActionValue::Bool(true)),
-            make_event("Keyboard/Space", ActionValue::Bool(false)),
+            make_event("Keyboard/Space", InputValue::Bool(true)),
+            make_event("Keyboard/Space", InputValue::Bool(false)),
         ],
     );
     assert_eq!(actuated_count(&input), 0);
@@ -57,7 +57,7 @@ fn actuated_hold_keeps_the_current_started_phase() {
     let mut input = button_resource("Keyboard/Space", r#"interaction = "Hold(0.5)""#);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     let snapshot = serde_json::to_value(input.primary().last_snapshot().unwrap()).unwrap();
     let held = snapshot
@@ -102,10 +102,10 @@ path = "Keyboard/Enter"
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Space", ActionValue::Bool(true)),
-            make_event("Keyboard/Enter", ActionValue::Bool(true)),
-            make_event("Keyboard/Space", ActionValue::Bool(false)),
-            make_event("Keyboard/Enter", ActionValue::Bool(false)),
+            make_event("Keyboard/Space", InputValue::Bool(true)),
+            make_event("Keyboard/Enter", InputValue::Bool(true)),
+            make_event("Keyboard/Space", InputValue::Bool(false)),
+            make_event("Keyboard/Enter", InputValue::Bool(false)),
         ],
     );
     assert_eq!(input.primary().pending_action_events.len(), 6);
@@ -159,7 +159,7 @@ path = "Gamepad/LeftStickX"
             &mut input,
             value
                 .into_iter()
-                .map(|value| make_event("Gamepad/LeftStickX", ActionValue::Axis(value)))
+                .map(|value| make_event("Gamepad/LeftStickX", InputValue::Axis(value)))
                 .collect(),
         );
         let actual = input
@@ -201,7 +201,7 @@ path = "Gamepad/LeftStickX"
         &mut input,
         [0.75, 0.25, 0.0]
             .into_iter()
-            .map(|value| make_event("Gamepad/LeftStickX", ActionValue::Axis(value)))
+            .map(|value| make_event("Gamepad/LeftStickX", InputValue::Axis(value)))
             .collect(),
     );
     assert_eq!(
@@ -250,7 +250,7 @@ path = "XRController/Marker"
             &mut input,
             vec![make_event(
                 "XRController/Marker",
-                ActionValue::custom(type_id, schema, value.to_le_bytes()),
+                InputValue::custom(type_id, schema, value.to_le_bytes()),
             )],
         );
         assert_eq!(input.primary().pending_action_events.len(), count);
@@ -301,7 +301,7 @@ fn passthrough_hold_to_tap_does_not_bypass_accessibility() {
         .set_mode(action_id, crate::AccessibilityMode::HoldToTap);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     assert!(input.primary().pending_action_events.is_empty());
     assert_eq!(actuated_count(&input), 0);
@@ -314,7 +314,7 @@ fn injected_inactive_actuation_is_normalized_away() {
     let state = crate::FrameActionState {
         action_id: action,
         phase: ActionPhase::Performed,
-        value: ActionValue::Bool(false),
+        value: InputValue::Bool(false),
     };
     let frame = serde_json::from_value(serde_json::json!({
         "frame": 1, "timestamp": 0.125, "actions": [], "actuated": [state],

@@ -4,14 +4,14 @@ use serde::{Deserialize, Serialize};
 use crate::control_path::ActionId;
 use crate::interaction::InteractionDescriptor;
 use crate::processor::Processor;
-use crate::types::{ActionPhase, ActionType, ActionValue, ActionValueType, CustomValueSchema, custom_value_type_id};
+use crate::types::{ActionPhase, ActionType, CustomValueSchema, InputValue, InputValueKind, custom_value_type_id};
 
 #[derive(Debug, Clone)]
 pub struct ActionDef {
     pub name: String,
     pub key: String,
     pub action_type: ActionType,
-    pub value_type: ActionValueType,
+    pub value_type: InputValueKind,
     pub action_id: ActionId,
 }
 
@@ -112,7 +112,7 @@ impl ControlScheme {
     pub(crate) fn is_connected(
         &self,
         layouts: &crate::layout::LayoutTable,
-        devices: &[(crate::DeviceId, std::borrow::Cow<'static, str>)],
+        devices: &[(crate::InputDeviceId, std::borrow::Cow<'static, str>)],
     ) -> bool {
         self.requires
             .iter()
@@ -168,7 +168,7 @@ impl ActionMapSet {
         self.value_schemas.get(&type_id)
     }
 
-    pub fn action_value_type(&self, action_id: ActionId) -> Option<&ActionValueType> {
+    pub fn action_value_type(&self, action_id: ActionId) -> Option<&InputValueKind> {
         for map in self.maps.values() {
             for action in map.actions.values() {
                 if action.action_id == action_id {
@@ -191,9 +191,9 @@ impl ActionMapSet {
             .unwrap_or(0)
     }
 
-    pub fn value_type_schema_hash(&self, value_type: &ActionValueType) -> u64 {
+    pub fn value_type_schema_hash(&self, value_type: &InputValueKind) -> u64 {
         match value_type {
-            ActionValueType::Custom(name) => self.custom_value_schema_hash(custom_value_type_id(name)),
+            InputValueKind::Custom(name) => self.custom_value_schema_hash(custom_value_type_id(name)),
             _ => 0,
         }
     }
@@ -203,10 +203,10 @@ impl ActionMapSet {
             .is_some_and(|schema| schema.schema_hash == schema_hash && bytes.len() == schema.payload_size as usize)
     }
 
-    pub fn validate_action_value(&self, expected_type: &ActionValueType, value: &ActionValue) -> bool {
+    pub fn validate_action_value(&self, expected_type: &InputValueKind, value: &InputValue) -> bool {
         match value {
-            ActionValue::None => true,
-            ActionValue::Custom {
+            InputValue::None => true,
+            InputValue::Custom {
                 type_id,
                 schema_hash,
                 actuated: _,
@@ -217,18 +217,18 @@ impl ActionMapSet {
                     return false;
                 }
                 match expected_type {
-                    ActionValueType::None => true,
-                    ActionValueType::Custom(name) => *type_id == custom_value_type_id(name),
+                    InputValueKind::None => true,
+                    InputValueKind::Custom(name) => *type_id == custom_value_type_id(name),
                     _ => false,
                 }
             }
-            _ => !matches!(expected_type, ActionValueType::Custom(_)),
+            _ => !matches!(expected_type, InputValueKind::Custom(_)),
         }
     }
 
-    pub fn normalize_action_value(&self, value: ActionValue) -> ActionValue {
+    pub fn normalize_action_value(&self, value: InputValue) -> InputValue {
         match value {
-            ActionValue::Custom {
+            InputValue::Custom {
                 type_id,
                 schema_hash,
                 actuated,
@@ -236,7 +236,7 @@ impl ActionMapSet {
                 bytes,
             } => {
                 let Some(schema) = self.custom_value_schema(type_id) else {
-                    return ActionValue::Custom {
+                    return InputValue::Custom {
                         type_id,
                         schema_hash,
                         actuated,
@@ -245,7 +245,7 @@ impl ActionMapSet {
                     };
                 };
                 if schema.schema_hash != schema_hash || bytes.len() != schema.payload_size as usize {
-                    return ActionValue::Custom {
+                    return InputValue::Custom {
                         type_id,
                         schema_hash,
                         actuated,

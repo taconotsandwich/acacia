@@ -6,10 +6,10 @@ fn user_ffi_reads_never_fall_back_to_primary_for_invalid_or_removed_users() {
         input
             .primary_mut()
             .intent_log
-            .push(acacia_input::ActionIntent {
+            .push(acacia_input::InputIntent {
                 action_id: ActionId(action),
                 phase: ActionPhase::Performed,
-                value: ActionValue::Bool(true),
+                value: InputValue::Bool(true),
                 timestamp: 0.0,
                 frame: 0,
                 ..Default::default()

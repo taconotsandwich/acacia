@@ -25,9 +25,9 @@ impl InputConfig {
                 let value_type = toml_action
                     .value
                     .as_deref()
-                    .map(ActionValueType::from_editor_name)
-                    .unwrap_or_else(|| ActionValueType::from_action_type(action_type));
-                if let ActionValueType::Custom(name) = &value_type {
+                    .map(InputValueKind::from_editor_name)
+                    .unwrap_or_else(|| InputValueKind::from_action_type(action_type));
+                if let InputValueKind::Custom(name) = &value_type {
                     let type_id = custom_value_type_id(name);
                     if !action_map_set.value_schemas.contains_key(&type_id) {
                         return Err(InputConfigError::UnknownValueType(name.clone()));

@@ -11,14 +11,14 @@ pub(super) fn detect_scheme(
     action_maps: &ActionMapSet,
     layouts: &crate::layout::LayoutTable,
     active_scheme: Option<&str>,
-    devices: &[(DeviceId, std::borrow::Cow<'static, str>)],
+    devices: &[(InputDeviceId, std::borrow::Cow<'static, str>)],
     scheme_used: bool,
 ) -> (Option<String>, bool) {
     let available = |scheme: &&crate::mapping::ControlScheme| scheme.is_connected(layouts, devices);
     let path = |event: &RawInputEvent| interner.resolve(event.control.0).unwrap_or_default();
     let is_press = |event: &RawInputEvent| {
-        matches!(event.value, ActionValue::Bool(true))
-            || (matches!(event.value, ActionValue::Axis(value) if value == 1.0)
+        matches!(event.value, InputValue::Bool(true))
+            || (matches!(event.value, InputValue::Axis(value) if value == 1.0)
                 && path(event).starts_with("TouchScreen/Finger")
                 && path(event).ends_with("/Phase"))
     };
@@ -68,7 +68,7 @@ pub(super) fn apply_detected_scheme(
         return;
     }
     let old_scheme = std::mem::replace(&mut state.active_scheme, new_scheme.clone());
-    state.pending_scheme_changes.push(SchemeChangedEvent {
+    state.pending_scheme_changes.push(ControlSchemeChanged {
         user: handle,
         old_scheme,
         new_scheme: new_scheme.unwrap_or_default(),
@@ -85,30 +85,30 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
 
     match device_type {
         "Keyboard" => match &event.value {
-            ActionValue::Bool(true) => raw_state.keyboard.press(control_id),
-            ActionValue::Bool(false) => raw_state.keyboard.release(control_id),
+            InputValue::Bool(true) => raw_state.keyboard.press(control_id),
+            InputValue::Bool(false) => raw_state.keyboard.release(control_id),
             _ => {}
         },
         "Mouse" => match control_name {
             "Delta" => {
-                if let ActionValue::Vector2(value) = &event.value {
+                if let InputValue::Vector2(value) = &event.value {
                     raw_state.mouse.delta[0] += value[0];
                     raw_state.mouse.delta[1] += value[1];
                 }
             }
             "ScrollDelta" => {
-                if let ActionValue::Vector2(value) = &event.value {
+                if let InputValue::Vector2(value) = &event.value {
                     raw_state.mouse.scroll_delta = *value;
                 }
             }
             "Position" => {
-                if let ActionValue::Vector2(value) = &event.value {
+                if let InputValue::Vector2(value) = &event.value {
                     raw_state.mouse.position = *value;
                 }
             }
             _ => match &event.value {
-                ActionValue::Bool(true) => raw_state.mouse.press(control_id),
-                ActionValue::Bool(false) => raw_state.mouse.release(control_id),
+                InputValue::Bool(true) => raw_state.mouse.press(control_id),
+                InputValue::Bool(false) => raw_state.mouse.release(control_id),
                 _ => {}
             },
         },
@@ -131,15 +131,15 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
                 return;
             }
             match &event.value {
-                ActionValue::None => {}
-                ActionValue::Bool(true) => gamepad.press(control_id),
-                ActionValue::Bool(false) => gamepad.release(control_id),
-                ActionValue::Axis(value) => gamepad.set_axis(control_id, *value),
-                ActionValue::Vector2(_)
-                | ActionValue::Vector3(_)
-                | ActionValue::Quaternion(_)
-                | ActionValue::Pose { .. }
-                | ActionValue::Custom { .. } => {}
+                InputValue::None => {}
+                InputValue::Bool(true) => gamepad.press(control_id),
+                InputValue::Bool(false) => gamepad.release(control_id),
+                InputValue::Axis(value) => gamepad.set_axis(control_id, *value),
+                InputValue::Vector2(_)
+                | InputValue::Vector3(_)
+                | InputValue::Quaternion(_)
+                | InputValue::Pose { .. }
+                | InputValue::Custom { .. } => {}
             }
         }
         "TouchScreen" => process_touch_event(control_name, &event.value, raw_state),
@@ -147,11 +147,11 @@ pub fn process_raw_event(event: &RawInputEvent, raw_state: &mut RawDeviceState, 
     }
 }
 
-fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut RawDeviceState) {
+fn process_touch_event(control_name: &str, value: &InputValue, raw_state: &mut RawDeviceState) {
     let (segment, control) = control_name.split_once('/').unwrap_or((control_name, ""));
     match segment {
         "TouchCount" => {
-            if let ActionValue::Axis(value) = value {
+            if let InputValue::Axis(value) = value {
                 raw_state.touch.touch_count = *value as u32;
             }
         }
@@ -166,7 +166,7 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
                 return;
             }
             if control == "Phase" {
-                if let ActionValue::Axis(value) = value {
+                if let InputValue::Axis(value) = value {
                     use crate::raw::touch::TouchPhase;
                     let phase = match *value as i32 {
                         1 => TouchPhase::Began,
@@ -183,23 +183,23 @@ fn process_touch_event(control_name: &str, value: &ActionValue, raw_state: &mut 
             let finger = &mut raw_state.touch.fingers[index];
             match control {
                 "Position" => {
-                    if let ActionValue::Vector2(value) = value {
+                    if let InputValue::Vector2(value) = value {
                         finger.position = *value;
                     }
                 }
                 "Delta" => {
-                    if let ActionValue::Vector2(value) = value {
+                    if let InputValue::Vector2(value) = value {
                         finger.delta[0] += value[0];
                         finger.delta[1] += value[1];
                     }
                 }
                 "Pressure" => {
-                    if let ActionValue::Axis(value) = value {
+                    if let InputValue::Axis(value) = value {
                         finger.pressure = *value;
                     }
                 }
                 "Radius" => {
-                    if let ActionValue::Axis(value) = value {
+                    if let InputValue::Axis(value) = value {
                         finger.radius = *value;
                     }
                 }

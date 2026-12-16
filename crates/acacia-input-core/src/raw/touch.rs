@@ -18,7 +18,7 @@ impl TouchPhase {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct FingerState {
+pub struct Touch {
     pub id: u32,
     pub position: [f32; 2],
     pub delta: [f32; 2],
@@ -27,7 +27,7 @@ pub struct FingerState {
     pub phase: TouchPhase,
 }
 
-impl Default for FingerState {
+impl Default for Touch {
     fn default() -> Self {
         Self {
             id: 0,
@@ -42,7 +42,7 @@ impl Default for FingerState {
 
 #[derive(Debug, Clone)]
 pub struct TouchState {
-    pub fingers: [FingerState; MAX_FINGERS],
+    pub fingers: [Touch; MAX_FINGERS],
     pub touch_count: u32,
     contact_order: [usize; MAX_FINGERS],
 }
@@ -50,7 +50,7 @@ pub struct TouchState {
 impl TouchState {
     pub fn new() -> Self {
         Self {
-            fingers: [FingerState::default(); MAX_FINGERS],
+            fingers: [Touch::default(); MAX_FINGERS],
             touch_count: 0,
             contact_order: core::array::from_fn(|slot| slot),
         }
@@ -68,7 +68,7 @@ impl TouchState {
     }
 
     /// Active contacts in the order they began, independent of reused slots.
-    pub fn active_touches(&self) -> impl Iterator<Item = &FingerState> {
+    pub fn active_touches(&self) -> impl Iterator<Item = &Touch> {
         self.contact_order.iter().filter_map(|&slot| {
             let finger = &self.fingers[slot];
             finger.phase.is_active().then_some(finger)

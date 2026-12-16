@@ -1,9 +1,9 @@
 use super::provider_session::{PanelLease, Session, SharedSession};
 use crate::ffi_types::FfiInputProviderRumble;
 use acacia_core::AssetId;
-use acacia_input::provider::{DeviceInfo, InputProvider, RawInputEvent};
+use acacia_input::provider::{InputDeviceDescription, InputProvider, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
-use acacia_input::{ControlPathInterner, DeviceId};
+use acacia_input::{ControlPathInterner, InputDeviceId};
 use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -36,7 +36,7 @@ pub(super) fn lock<T>(shared: &Arc<Mutex<T>>) -> MutexGuard<'_, T> {
 }
 
 pub(super) struct ManagedDevice {
-    pub devices: Vec<DeviceInfo>,
+    pub devices: Vec<InputDeviceDescription>,
     pub stream: Shared,
     pub metadata: Metadata,
     pub session: SharedSession,
@@ -57,7 +57,7 @@ impl InputProvider for ManagedDevice {
             stream.dirty = false;
         }
     }
-    fn resolution(&self, _device: DeviceId) -> acacia_input::InputResolution {
+    fn resolution(&self, _device: InputDeviceId) -> acacia_input::InputResolution {
         lock(&self.session).resolution
     }
     fn poll_actions(&mut self, events: &mut Vec<acacia_input::ProviderActionEvent>) {
@@ -66,7 +66,7 @@ impl InputProvider for ManagedDevice {
     fn active_maps_changed(
         &mut self,
         user: acacia_input::InputUser,
-        devices: &[DeviceId],
+        devices: &[InputDeviceId],
         maps: &[acacia_input::MapId],
     ) {
         let mut session = lock(&self.session);
@@ -89,7 +89,7 @@ impl InputProvider for ManagedDevice {
     fn binding_panel(
         &mut self,
         user: acacia_input::InputUser,
-        devices: &[DeviceId],
+        devices: &[InputDeviceId],
     ) -> Option<acacia_input::provider::InputBindingPanel> {
         if !devices
             .iter()
@@ -120,22 +120,22 @@ impl InputProvider for ManagedDevice {
             ) != 0
         }))
     }
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
-    fn display_name(&self, _device: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+    fn display_name(&self, _device: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         self.metadata
             .labels
             .get(control)
             .map(|label| Cow::Borrowed(label.as_str()))
     }
-    fn glyph(&self, _device: DeviceId, control: &str) -> Option<AssetId> {
+    fn glyph(&self, _device: InputDeviceId, control: &str) -> Option<AssetId> {
         self.metadata.glyphs.get(control).copied()
     }
-    fn usage_control(&self, _device: DeviceId, usage: &str) -> Option<&str> {
+    fn usage_control(&self, _device: InputDeviceId, usage: &str) -> Option<&str> {
         self.metadata.usages.get(usage).map(String::as_str)
     }
-    fn set_haptics(&mut self, device: DeviceId, low: f32, high: f32, duration_secs: f32) {
+    fn set_haptics(&mut self, device: InputDeviceId, low: f32, high: f32, duration_secs: f32) {
         lock(&self.stream).rumbles.push_back(FfiInputProviderRumble {
             device_id: device.0,
             low,
@@ -143,7 +143,7 @@ impl InputProvider for ManagedDevice {
             duration: duration_secs as f64,
         });
     }
-    fn stop_haptics(&mut self, device: DeviceId) {
+    fn stop_haptics(&mut self, device: InputDeviceId) {
         self.set_haptics(device, 0.0, 0.0, 0.0);
     }
 }

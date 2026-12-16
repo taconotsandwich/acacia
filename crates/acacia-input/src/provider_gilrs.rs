@@ -4,10 +4,10 @@ use std::sync::Mutex;
 
 use crate::hash::HashMap;
 
-use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
-use crate::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
+use crate::control_path::{ControlId, ControlPathInterner, InputDeviceId};
+use crate::provider::{ControlInfo, InputDeviceDescription, InputProvider, RawInputEvent};
 use crate::raw::TextInputEvent;
-use crate::types::{ActionValue, ControlBindingKind, GamepadModel};
+use crate::types::{GamepadModel, InputControlBindingKind, InputValue};
 
 mod haptics;
 
@@ -19,7 +19,7 @@ pub struct GilrsProvider {
     #[cfg(not(target_arch = "wasm32"))]
     gilrs: Mutex<gilrs::Gilrs>,
     pads: Pads<gilrs::GamepadId>,
-    effects: HashMap<DeviceId, gilrs::ff::Effect>,
+    effects: HashMap<InputDeviceId, gilrs::ff::Effect>,
 }
 
 impl GilrsProvider {
@@ -71,11 +71,11 @@ impl InputProvider for GilrsProvider {
         });
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.pads.devices
     }
 
-    fn gamepad_model(&self, device_id: DeviceId) -> GamepadModel {
+    fn gamepad_model(&self, device_id: InputDeviceId) -> GamepadModel {
         self.pads
             .models
             .get(&device_id)
@@ -83,11 +83,11 @@ impl InputProvider for GilrsProvider {
             .unwrap_or(GamepadModel::Generic)
     }
 
-    fn display_name(&self, device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+    fn display_name(&self, device_id: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         self.pads.label(device_id, control).map(Cow::Borrowed)
     }
 
-    fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {
+    fn set_haptics(&mut self, device_id: InputDeviceId, low: f32, high: f32, duration_secs: f32) {
         self.stop_haptics(device_id);
         let Some(request) = haptics::rumble_request(&self.pads, device_id, low, high, duration_secs) else {
             return;
@@ -108,7 +108,7 @@ impl InputProvider for GilrsProvider {
         }
     }
 
-    fn stop_haptics(&mut self, device_id: DeviceId) {
+    fn stop_haptics(&mut self, device_id: InputDeviceId) {
         if let Some(effect) = self.effects.remove(&device_id) {
             let _ = effect.stop();
         }
@@ -145,9 +145,9 @@ fn pad_event(gilrs: &gilrs::Gilrs, id: gilrs::GamepadId, event: gilrs::EventType
 
 /// The pads a provider has registered, keyed by the backend's pad id.
 struct Pads<K> {
-    devices: Vec<DeviceInfo>,
-    ids: HashMap<K, DeviceId>,
-    models: HashMap<DeviceId, GamepadModel>,
+    devices: Vec<InputDeviceDescription>,
+    ids: HashMap<K, InputDeviceId>,
+    models: HashMap<InputDeviceId, GamepadModel>,
     next_device_id: u32,
 }
 
@@ -165,11 +165,11 @@ impl<K: Copy + Eq + Hash> Pads<K> {
         if self.ids.contains_key(&pad) {
             return;
         }
-        let device_id = DeviceId(self.next_device_id);
+        let device_id = InputDeviceId(self.next_device_id);
         self.next_device_id += 1;
         self.ids.insert(pad, device_id);
         self.models.insert(device_id, model);
-        self.devices.push(DeviceInfo {
+        self.devices.push(InputDeviceDescription {
             id: device_id,
             layout: "Gamepad".into(),
             name,
@@ -179,7 +179,7 @@ impl<K: Copy + Eq + Hash> Pads<K> {
     }
 
     /// What the pad prints on the control at `path`, by its model.
-    fn label(&self, device_id: DeviceId, path: &str) -> Option<&'static str> {
+    fn label(&self, device_id: InputDeviceId, path: &str) -> Option<&'static str> {
         let model = *self.models.get(&device_id)?;
         pad_label(model, path.strip_prefix("Gamepad/")?)
     }
@@ -212,8 +212,8 @@ impl<K: Copy + Eq + Hash> Pads<K> {
                     self.disconnect(pad);
                     continue;
                 }
-                PadEvent::Button(button, pressed) => (map_button(button), ActionValue::Bool(pressed)),
-                PadEvent::Axis(axis, value) => (map_axis(axis), ActionValue::Axis(value)),
+                PadEvent::Button(button, pressed) => (map_button(button), InputValue::Bool(pressed)),
+                PadEvent::Axis(axis, value) => (map_axis(axis), InputValue::Axis(value)),
             };
             let (Some(&device_id), Some(path)) = (self.ids.get(&pad), path) else {
                 continue;
@@ -350,31 +350,31 @@ fn pad_label(model: GamepadModel, control: &str) -> Option<&'static str> {
 
 fn gamepad_controls() -> Vec<ControlInfo> {
     vec![
-        ControlInfo::new("South", ControlBindingKind::Button),
-        ControlInfo::new("East", ControlBindingKind::Button),
-        ControlInfo::new("North", ControlBindingKind::Button),
-        ControlInfo::new("West", ControlBindingKind::Button),
-        ControlInfo::new("LeftBumper", ControlBindingKind::Button),
-        ControlInfo::new("RightBumper", ControlBindingKind::Button),
-        ControlInfo::new("Select", ControlBindingKind::Button),
-        ControlInfo::new("Start", ControlBindingKind::Button),
-        ControlInfo::new("LeftStickPress", ControlBindingKind::Button),
-        ControlInfo::new("RightStickPress", ControlBindingKind::Button),
-        ControlInfo::new("DpadUp", ControlBindingKind::Button),
-        ControlInfo::new("DpadDown", ControlBindingKind::Button),
-        ControlInfo::new("DpadLeft", ControlBindingKind::Button),
-        ControlInfo::new("DpadRight", ControlBindingKind::Button),
-        ControlInfo::new("Guide", ControlBindingKind::Button),
-        ControlInfo::new("LeftStickX", ControlBindingKind::Axis),
-        ControlInfo::new("LeftStickY", ControlBindingKind::Axis),
-        ControlInfo::new("RightStickX", ControlBindingKind::Axis),
-        ControlInfo::new("RightStickY", ControlBindingKind::Axis),
-        ControlInfo::new("LeftTrigger", ControlBindingKind::Axis),
-        ControlInfo::new("RightTrigger", ControlBindingKind::Axis),
-        ControlInfo::new("DpadX", ControlBindingKind::Axis),
-        ControlInfo::new("DpadY", ControlBindingKind::Axis),
-        ControlInfo::new("LeftStick", ControlBindingKind::Vector2),
-        ControlInfo::new("RightStick", ControlBindingKind::Vector2),
+        ControlInfo::new("South", InputControlBindingKind::Button),
+        ControlInfo::new("East", InputControlBindingKind::Button),
+        ControlInfo::new("North", InputControlBindingKind::Button),
+        ControlInfo::new("West", InputControlBindingKind::Button),
+        ControlInfo::new("LeftBumper", InputControlBindingKind::Button),
+        ControlInfo::new("RightBumper", InputControlBindingKind::Button),
+        ControlInfo::new("Select", InputControlBindingKind::Button),
+        ControlInfo::new("Start", InputControlBindingKind::Button),
+        ControlInfo::new("LeftStickPress", InputControlBindingKind::Button),
+        ControlInfo::new("RightStickPress", InputControlBindingKind::Button),
+        ControlInfo::new("DpadUp", InputControlBindingKind::Button),
+        ControlInfo::new("DpadDown", InputControlBindingKind::Button),
+        ControlInfo::new("DpadLeft", InputControlBindingKind::Button),
+        ControlInfo::new("DpadRight", InputControlBindingKind::Button),
+        ControlInfo::new("Guide", InputControlBindingKind::Button),
+        ControlInfo::new("LeftStickX", InputControlBindingKind::Axis),
+        ControlInfo::new("LeftStickY", InputControlBindingKind::Axis),
+        ControlInfo::new("RightStickX", InputControlBindingKind::Axis),
+        ControlInfo::new("RightStickY", InputControlBindingKind::Axis),
+        ControlInfo::new("LeftTrigger", InputControlBindingKind::Axis),
+        ControlInfo::new("RightTrigger", InputControlBindingKind::Axis),
+        ControlInfo::new("DpadX", InputControlBindingKind::Axis),
+        ControlInfo::new("DpadY", InputControlBindingKind::Axis),
+        ControlInfo::new("LeftStick", InputControlBindingKind::Vector2),
+        ControlInfo::new("RightStick", InputControlBindingKind::Vector2),
     ]
 }
 

@@ -7,14 +7,14 @@ fn keyboard_device_edges_last_for_one_poll() {
     let control = ControlId(input.interner.intern("Keyboard/Space"));
     for (events, started, canceled, held) in [
         (
-            vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+            vec![make_event("Keyboard/Space", InputValue::Bool(true))],
             true,
             false,
             true,
         ),
         (vec![], false, false, true),
         (
-            vec![make_event("Keyboard/Space", ActionValue::Bool(false))],
+            vec![make_event("Keyboard/Space", InputValue::Bool(false))],
             false,
             true,
             false,
@@ -22,14 +22,14 @@ fn keyboard_device_edges_last_for_one_poll() {
         (vec![], false, false, false),
     ] {
         poll_button_events(&mut input, events);
-        assert_eq!(input.device_control_edge(DeviceId(0), control, true), started);
-        assert_eq!(input.device_control_edge(DeviceId(0), control, false), canceled);
+        assert_eq!(input.device_control_edge(InputDeviceId(0), control, true), started);
+        assert_eq!(input.device_control_edge(InputDeviceId(0), control, false), canceled);
         assert_eq!(
-            input.device_control_value(DeviceId(0), control),
-            ActionValue::Bool(held)
+            input.device_control_value(InputDeviceId(0), control),
+            InputValue::Bool(held)
         );
-        assert!(!input.device_control_edge(DeviceId(1), control, true));
-        assert!(!input.device_control_edge(DeviceId(1), control, false));
+        assert!(!input.device_control_edge(InputDeviceId(1), control, true));
+        assert!(!input.device_control_edge(InputDeviceId(1), control, false));
     }
 }
 
@@ -64,7 +64,7 @@ impl Resource for SchemeReads {}
 fn scheme_publication_waits_for_the_frame_boundary_and_emits_once() {
     let mut input = InputResource::new();
     let user = input.primary_user();
-    input.primary_mut().pending_scheme_changes.push(SchemeChangedEvent {
+    input.primary_mut().pending_scheme_changes.push(ControlSchemeChanged {
         user,
         old_scheme: None,
         new_scheme: "Queued".into(),
@@ -75,7 +75,7 @@ fn scheme_publication_waits_for_the_frame_boundary_and_emits_once() {
     app.add_system(
         Phase::Update,
         |mut reads: acacia_ecs::system::param::ResMut<SchemeReads>,
-         events: acacia_ecs::system::param::EventReader<SchemeChangedEvent>| {
+         events: acacia_ecs::system::param::EventReader<ControlSchemeChanged>| {
             reads.0.push(
                 events
                     .read()
@@ -102,17 +102,17 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
         input.poll_tick(0.125).unwrap();
         let action = ActionId(7);
         let valid = ActionPhaseEvent {
-            device: Some(DeviceId(20)),
+            device: Some(InputDeviceId(20)),
             order: 2,
             action_id: action,
             phase: ActionPhase::Performed,
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
             timestamp: 0.125,
             frame: 1,
         };
         input.primary_mut().pending_action_events = vec![
             ActionPhaseEvent {
-                device: Some(DeviceId(10)),
+                device: Some(InputDeviceId(10)),
                 frame: stale_frame,
                 phase: stale_phase,
                 ..valid.clone()
@@ -127,7 +127,7 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
             actions: vec![FrameActionState {
                 action_id: action,
                 phase: ActionPhase::Performed,
-                value: ActionValue::Bool(true),
+                value: InputValue::Bool(true),
             }],
         });
         let mut app = App::new();
@@ -151,8 +151,8 @@ fn action_publication_uses_only_current_nonwaiting_sources() {
                 user: app.world.resource::<InputResource>().primary_user(),
                 action,
                 event: crate::InputActionEvent::Performed,
-                value: ActionValue::Bool(true),
-                device: Some(DeviceId(20)),
+                value: InputValue::Bool(true),
+                device: Some(InputDeviceId(20)),
             }]
         );
     }

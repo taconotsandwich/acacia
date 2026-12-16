@@ -1,7 +1,7 @@
 use super::resolve::{neutral_value, record_intent};
 use super::*;
 use crate::accessibility::AccessibilityState;
-use crate::intent_log::{ActionIntent, IntentLog};
+use crate::intent_log::{InputIntent, IntentLog};
 use crate::interaction::Interaction;
 use crate::plugin::ActionPhaseEvent;
 
@@ -11,7 +11,7 @@ pub(crate) fn cancel_inactive_bindings(
     active_maps: &[String],
     intent_log: &mut IntentLog,
     accessibility: &mut AccessibilityState,
-    prev_values: &mut HashMap<ActionId, ActionValue>,
+    prev_values: &mut HashMap<ActionId, InputValue>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     events: &mut Vec<ActionPhaseEvent>,
     time: f64,
@@ -48,7 +48,7 @@ pub(super) fn cancel_action(
     action_id: ActionId,
     intent_log: &mut IntentLog,
     accessibility: &mut AccessibilityState,
-    prev_values: &mut HashMap<ActionId, ActionValue>,
+    prev_values: &mut HashMap<ActionId, InputValue>,
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     events: &mut Vec<ActionPhaseEvent>,
     time: f64,
@@ -60,7 +60,7 @@ pub(super) fn cancel_action(
     let value = neutral_value(&previous);
     if intent_log.is_pressed(action_id) {
         record_intent(
-            ActionIntent {
+            InputIntent {
                 action_id,
                 phase: ActionPhase::Canceled,
                 value: value.clone(),

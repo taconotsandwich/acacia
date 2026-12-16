@@ -18,7 +18,7 @@ use acacia_ui_api::input_port::{
 
 #[cfg(feature = "action-maps")]
 use crate::config::InputConfig;
-use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
+use crate::control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId};
 #[cfg(feature = "action-maps")]
 use crate::mapping::{ActionMapSet, cancel_inactive_bindings, context_maps, resolve_bindings_for_maps};
 use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
@@ -29,7 +29,7 @@ use crate::snapshot::FrameInput;
 use crate::snapshot::{capture, inject};
 #[cfg(feature = "action-maps")]
 use crate::types::ActionPhase;
-use crate::types::{ActionValue, ActionValueType};
+use crate::types::{InputValue, InputValueKind};
 
 // ---------------------------------------------------------------------------
 // Events
@@ -37,7 +37,7 @@ use crate::types::{ActionValue, ActionValueType};
 
 #[derive(Debug, Clone)]
 pub struct DeviceConnectedEvent {
-    pub device_id: DeviceId,
+    pub device_id: InputDeviceId,
     pub device_type: String,
     pub device_name: String,
     pub platform_user: Option<crate::provider::PlatformUserId>,
@@ -46,7 +46,7 @@ impl Event for DeviceConnectedEvent {}
 
 #[derive(Debug, Clone)]
 pub struct DeviceDisconnectedEvent {
-    pub device_id: DeviceId,
+    pub device_id: InputDeviceId,
     pub device_type: String,
     pub device_name: String,
     pub platform_user: Option<crate::provider::PlatformUserId>,
@@ -55,19 +55,19 @@ impl Event for DeviceDisconnectedEvent {}
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone)]
-pub struct SchemeChangedEvent {
+pub struct ControlSchemeChanged {
     pub user: crate::InputUser,
     pub old_scheme: Option<String>,
     pub new_scheme: String,
     pub frame: u64,
 }
 #[cfg(feature = "action-maps")]
-impl Event for SchemeChangedEvent {}
+impl Event for ControlSchemeChanged {}
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InputUnpairedDeviceUse {
-    pub device: DeviceId,
+    pub device: InputDeviceId,
     pub control: ControlId,
 }
 #[cfg(feature = "action-maps")]
@@ -77,11 +77,11 @@ impl Event for InputUnpairedDeviceUse {}
 #[derive(Debug, Clone)]
 #[doc(hidden)]
 pub struct ActionPhaseEvent {
-    pub device: Option<DeviceId>,
+    pub device: Option<InputDeviceId>,
     pub order: u64,
     pub action_id: ActionId,
     pub phase: ActionPhase,
-    pub value: ActionValue,
+    pub value: InputValue,
     pub timestamp: f64,
     pub frame: u64,
 }
@@ -132,8 +132,8 @@ pub enum InputPollError {
     #[error("typed malformed-input error for injected action {} value-type mismatch", action_id.0)]
     InjectedActionValueTypeMismatch {
         action_id: ActionId,
-        expected: ActionValueType,
-        actual: ActionValueType,
+        expected: InputValueKind,
+        actual: InputValueKind,
     },
 }
 
@@ -151,7 +151,7 @@ pub struct InputResource {
     pub frame: u64,
     pub time: f64,
     pub frame_delta: f64,
-    pub known_devices: HashMap<DeviceId, KnownDevice>,
+    pub known_devices: HashMap<InputDeviceId, KnownDevice>,
     pub rejected_events: Vec<InputPollError>,
     pub pending_device_connected: Vec<DeviceConnectedEvent>,
     pub pending_device_disconnected: Vec<DeviceDisconnectedEvent>,
@@ -223,7 +223,7 @@ struct InputScratch {
     #[cfg(feature = "action-maps")]
     synthetic_events: Vec<RawInputEvent>,
     #[cfg(feature = "action-maps")]
-    current_device_ids: HashSet<DeviceId>,
+    current_device_ids: HashSet<InputDeviceId>,
     #[cfg(feature = "action-maps")]
     provider_actions: Vec<crate::provider::ProviderActionEvent>,
     drive_desired_control_ids: Vec<ControlId>,
@@ -419,7 +419,7 @@ pub fn input_poll(
         EventWriter<InputUnpairedDeviceUse>,
         EventWriter<crate::InputRebindFinished>,
         EventWriter<ActionEvent>,
-        EventWriter<SchemeChangedEvent>,
+        EventWriter<ControlSchemeChanged>,
     ),
 ) {
     if !pending.0.is_empty() {
@@ -556,7 +556,7 @@ impl Plugin for InputPlugin {
         app.add_event::<DeviceDisconnectedEvent>();
         #[cfg(feature = "action-maps")]
         {
-            app.add_event::<SchemeChangedEvent>();
+            app.add_event::<ControlSchemeChanged>();
             app.add_event::<ActionEvent>();
             app.add_event::<InputUnpairedDeviceUse>();
             app.add_event::<crate::InputRebindFinished>();

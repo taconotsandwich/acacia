@@ -2,18 +2,18 @@ use super::*;
 
 #[test]
 fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
-    use acacia_input::provider::{DeviceInfo, MockProvider, PlatformUserId};
-    let mut provider = MockProvider::with_devices(vec![DeviceInfo {
-        id: DeviceId(7),
+    use acacia_input::provider::{InputDeviceDescription, MockProvider, PlatformUserId};
+    let mut provider = MockProvider::with_devices(vec![InputDeviceDescription {
+        id: InputDeviceId(7),
         layout: "Gamepad".into(),
         name: "Test pad".into(),
         platform_user: PlatformUserId::new(42),
         controls: Vec::new(),
     }]);
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(7),
+        device_id: InputDeviceId(7),
         control_path: "Gamepad/South".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     let mut input = InputResource::new();
     input.set_provider(Box::new(provider));
@@ -97,7 +97,7 @@ fn scheme_events_reach_both_consumers_once() {
 
     let events = app
         .world
-        .read_events::<acacia_input::plugin::SchemeChangedEvent>()
+        .read_events::<acacia_input::plugin::ControlSchemeChanged>()
         .unwrap();
     assert_eq!(
         events.iter().map(|event| event.new_scheme.as_str()).collect::<Vec<_>>(),
@@ -107,7 +107,7 @@ fn scheme_events_reach_both_consumers_once() {
     app.update();
     assert!(
         app.world
-            .read_events::<acacia_input::plugin::SchemeChangedEvent>()
+            .read_events::<acacia_input::plugin::ControlSchemeChanged>()
             .unwrap()
             .is_empty()
     );
@@ -118,7 +118,7 @@ fn scheme_events_reach_both_consumers_once() {
     app.update();
     assert_eq!(
         app.world
-            .read_events::<acacia_input::plugin::SchemeChangedEvent>()
+            .read_events::<acacia_input::plugin::ControlSchemeChanged>()
             .unwrap()
             .len(),
         1
@@ -126,7 +126,7 @@ fn scheme_events_reach_both_consumers_once() {
     app.update();
     assert!(
         app.world
-            .read_events::<acacia_input::plugin::SchemeChangedEvent>()
+            .read_events::<acacia_input::plugin::ControlSchemeChanged>()
             .unwrap()
             .is_empty()
     );

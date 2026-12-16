@@ -9,7 +9,7 @@ use acacia_input::config::InputConfig;
 #[cfg(feature = "input-maps")]
 use acacia_input::mapping::ControlScheme;
 #[cfg(feature = "input-maps")]
-use acacia_input::{ActionPhase, ActionValue, FrameActionState, FrameInput};
+use acacia_input::{ActionPhase, FrameActionState, FrameInput, InputValue};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
 #[cfg(feature = "input-maps")]
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
                 let state = FrameActionState {
                     action_id,
                     phase,
-                    value: ActionValue::Bool(pressed),
+                    value: InputValue::Bool(pressed),
                 };
                 // A press frame ends with the action actuated, as a polled frame
                 // would: the Actuated record is what the state reads see as held.

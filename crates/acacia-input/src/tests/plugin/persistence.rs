@@ -73,7 +73,7 @@ fn renamed_action_with_id_keeps_its_overrides() {
     assert_eq!(renamed.binding_path(&slot).unwrap(), "Keyboard/Enter");
     poll_button_events(
         &mut renamed,
-        vec![make_event("Keyboard/Enter", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
     );
     assert!(renamed.primary().intent_log.is_pressed(leap));
 }

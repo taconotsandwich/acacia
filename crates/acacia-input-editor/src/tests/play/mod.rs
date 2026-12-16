@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor_play::{PlayComposition, PlayGamepadValue, PlayInput, PlayModeBackend};
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_input::DeviceId;
+use acacia_input::InputDeviceId;
 
 mod clock;
 #[cfg(feature = "input-maps")]
@@ -63,7 +63,7 @@ fn a_forwarded_gamepad_reaches_the_game_as_its_own_pad() {
             .raw_state
             .gamepads
             .iter()
-            .find(|pad| pad.device_id == DeviceId(100))
+            .find(|pad| pad.device_id == InputDeviceId(100))
             .expect("the forwarded pad is one of the game's pads");
         assert!(pad.is_down(south) && pad.is_held(south));
         assert_eq!(pad.axis(stick), -0.5);
@@ -122,7 +122,7 @@ fn forwarded_gamepad_input_is_dropped() {
                 .raw_state
                 .gamepads
                 .iter()
-                .all(|pad| pad.device_id != DeviceId(100))
+                .all(|pad| pad.device_id != InputDeviceId(100))
         );
     }
     backend.exit().unwrap();
@@ -341,7 +341,7 @@ fn play_child_key_display_name_uses_the_editor_labels() {
         let input = backend.play_session().unwrap().world().resource::<InputResource>();
         input
             .providers
-            .display_name(DeviceId(u32::MAX), &format!("Keyboard/{key}"))
+            .display_name(InputDeviceId(u32::MAX), &format!("Keyboard/{key}"))
             .map(|label| label.into_owned())
     };
     let message = PlayInput::KeyLabels(vec![("KeyW".into(), "Z".into()), ("Digit2".into(), "é".into())]);

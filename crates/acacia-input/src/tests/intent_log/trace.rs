@@ -10,7 +10,7 @@ fn trace_is_ordered_across_actions_bounded_and_not_consumed() {
         (4, ActionPhase::Canceled),
     ] {
         let mut intent = make_intent(action, phase, 1.0, 1);
-        intent.device = Some(crate::DeviceId(u32::MAX));
+        intent.device = Some(crate::InputDeviceId(u32::MAX));
         log.push(intent);
     }
     let trace = log.read_trace(0);
@@ -18,7 +18,7 @@ fn trace_is_ordered_across_actions_bounded_and_not_consumed() {
     assert!(
         trace
             .iter()
-            .all(|entry| entry.device == Some(crate::DeviceId(u32::MAX)))
+            .all(|entry| entry.device == Some(crate::InputDeviceId(u32::MAX)))
     );
     assert_eq!(log.read_trace(0), trace);
     assert_eq!(log.read_trace(3), trace[2..]);

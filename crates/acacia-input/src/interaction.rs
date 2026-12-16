@@ -1,4 +1,4 @@
-use crate::types::{ActionPhase, ActionValue};
+use crate::types::{ActionPhase, InputValue};
 
 // ---------------------------------------------------------------------------
 // Trait
@@ -9,7 +9,7 @@ use crate::types::{ActionPhase, ActionValue};
 pub trait Interaction: Send + Sync + 'static {
     /// Called each frame with the raw resolved value and elapsed time.
     /// Returns the phase transition to emit, or `None` to suppress.
-    fn process(&mut self, value: ActionValue, is_actuated: bool, time: f64, dt: f64) -> Option<ActionPhase>;
+    fn process(&mut self, value: InputValue, is_actuated: bool, time: f64, dt: f64) -> Option<ActionPhase>;
 
     /// Reset internal state (called when the action is disabled or context is popped).
     fn reset(&mut self);
@@ -237,7 +237,7 @@ impl HoldInteraction {
 }
 
 impl Interaction for HoldInteraction {
-    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
+    fn process(&mut self, _value: InputValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             HoldState::Idle => {
                 if is_actuated {
@@ -300,7 +300,7 @@ impl TapInteraction {
 }
 
 impl Interaction for TapInteraction {
-    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
+    fn process(&mut self, _value: InputValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             TapState::Idle => {
                 if is_actuated {
@@ -360,7 +360,7 @@ impl SlowTapInteraction {
 }
 
 impl Interaction for SlowTapInteraction {
-    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
+    fn process(&mut self, _value: InputValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             SlowTapState::Idle => {
                 if is_actuated {
@@ -429,7 +429,7 @@ impl MultiTapInteraction {
 }
 
 impl Interaction for MultiTapInteraction {
-    fn process(&mut self, _value: ActionValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
+    fn process(&mut self, _value: InputValue, is_actuated: bool, time: f64, _dt: f64) -> Option<ActionPhase> {
         match self.state {
             MultiTapState::Idle => {
                 if is_actuated {
@@ -522,7 +522,7 @@ impl PressInteraction {
 }
 
 impl Interaction for PressInteraction {
-    fn process(&mut self, _value: ActionValue, is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
+    fn process(&mut self, _value: InputValue, is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
         match (self.state, self.mode) {
             // -- PressOnly --
             (PressState::Idle, PressMode::PressOnly) => {
@@ -620,7 +620,7 @@ impl ThresholdInteraction {
 }
 
 impl Interaction for ThresholdInteraction {
-    fn process(&mut self, value: ActionValue, _is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
+    fn process(&mut self, value: InputValue, _is_actuated: bool, _time: f64, _dt: f64) -> Option<ActionPhase> {
         let amount = value.as_f32().abs();
         let next_active = if self.active {
             amount > self.release

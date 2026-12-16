@@ -1,5 +1,5 @@
 struct PlatformUserProvider {
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
     updates: std::collections::VecDeque<Option<PlatformUserId>>,
 }
 
@@ -15,13 +15,13 @@ impl InputProvider for PlatformUserProvider {
         }
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+    fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
 
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
 }
 
 #[test]
@@ -29,12 +29,12 @@ fn registry_refreshes_when_a_devices_platform_user_changes() {
     let updates = [PlatformUserId::new(7), PlatformUserId::new(8), None];
     let mut registry = InputProviderRegistry::new();
     registry.add(Box::new(PlatformUserProvider {
-        devices: vec![DeviceInfo {
-            id: DeviceId(17),
+        devices: vec![InputDeviceDescription {
+            id: InputDeviceId(17),
             layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
-            controls: vec![ControlInfo::new("South", ControlBindingKind::Button)],
+            controls: vec![ControlInfo::new("South", InputControlBindingKind::Button)],
         }],
         updates: updates.into_iter().collect(),
     }));

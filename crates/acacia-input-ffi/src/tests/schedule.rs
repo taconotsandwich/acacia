@@ -1,6 +1,6 @@
 use acacia_app::{App, MinimalPlugins};
-use acacia_input::provider::{DeviceInfo, InputProvider};
-use acacia_input::{ControlPathInterner, DeviceId, RawInputEvent};
+use acacia_input::provider::{InputDeviceDescription, InputProvider};
+use acacia_input::{ControlPathInterner, InputDeviceId, RawInputEvent};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -16,7 +16,7 @@ thread_local! { static ORDER: RefCell<Vec<&'static str>> = const { RefCell::new(
 
 struct Provider;
 impl InputProvider for Provider {
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &[]
     }
     fn poll(
@@ -27,8 +27,8 @@ impl InputProvider for Provider {
     ) {
         ORDER.with(|order| order.borrow_mut().push("native input"));
     }
-    fn set_haptics(&mut self, _: DeviceId, _: f32, _: f32, _: f32) {}
-    fn stop_haptics(&mut self, _: DeviceId) {}
+    fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+    fn stop_haptics(&mut self, _: InputDeviceId) {}
 }
 
 unsafe extern "C" fn dispatch(ptr: *mut u8, len: u32) -> u32 {

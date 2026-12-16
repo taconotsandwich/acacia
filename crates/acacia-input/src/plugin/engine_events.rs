@@ -2,7 +2,7 @@ use super::InputResource;
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase, ValueShape};
 
 #[cfg(feature = "action-maps")]
-use crate::{ActionPhase, ActionValue};
+use crate::{ActionPhase, InputValue};
 
 impl InputResource {
     /// Publishes newly collected device, scheme, and action events into the unified [`EngineEventQueue`].
@@ -154,7 +154,7 @@ fn push_device_event(
 pub(super) fn push_rebind_finished(queue: &mut EngineEventQueue, event: &crate::InputRebindFinished) {
     let canceled = matches!(
         event.status,
-        crate::rebind::RebindStatus::Canceled | crate::rebind::RebindStatus::TimedOut
+        crate::rebind::InputRebindStatus::Canceled | crate::rebind::InputRebindStatus::TimedOut
     );
     let phase = if canceled { EventPhase::Cancel } else { EventPhase::End };
     let mut draft = EventDraft::new(EventId::INPUT_REBIND, phase);
@@ -162,11 +162,11 @@ pub(super) fn push_rebind_finished(queue: &mut EngineEventQueue, event: &crate::
     draft.source_id = u64::from(event.rebind.user().index().unwrap_or(0));
     draft.target_id = event.rebind.id();
     draft.u32_0 = match &event.status {
-        crate::rebind::RebindStatus::Listening => 0,
-        crate::rebind::RebindStatus::Completed { .. } => 1,
-        crate::rebind::RebindStatus::Canceled => 2,
-        crate::rebind::RebindStatus::TimedOut => 3,
-        crate::rebind::RebindStatus::Rejected { .. } => 4,
+        crate::rebind::InputRebindStatus::Listening => 0,
+        crate::rebind::InputRebindStatus::Completed { .. } => 1,
+        crate::rebind::InputRebindStatus::Canceled => 2,
+        crate::rebind::InputRebindStatus::TimedOut => 3,
+        crate::rebind::InputRebindStatus::Rejected { .. } => 4,
     };
     queue.push(draft);
 }
@@ -201,7 +201,7 @@ fn push_action_event(
     action_id: u64,
     action_phase: ActionPhase,
     is_actuated: bool,
-    value: &ActionValue,
+    value: &InputValue,
     timestamp: f64,
     snapshot_frame: u64,
 ) {

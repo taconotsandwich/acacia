@@ -42,15 +42,15 @@ fn mouse_motion_does_not_complete_a_rebind() {
     state.start(
         crate::rebind::RebindRequest {
             action_id: ActionId(1),
-            expected_type: crate::types::ControlBindingKind::Vector2,
+            expected_type: crate::types::InputControlBindingKind::Vector2,
             cancel_path: None,
             timeout_secs: 10.0,
         },
         0.0,
     );
     let mut controls = ControlPathInterner::new();
-    let result = state.poll(&[make_event("Mouse/Delta", ActionValue::Vector2([3.0, 4.0])).intern(&mut controls)], &controls, 1.0);
-    assert_eq!(result, crate::rebind::RebindStatus::Listening);
+    let result = state.poll(&[make_event("Mouse/Delta", InputValue::Vector2([3.0, 4.0])).intern(&mut controls)], &controls, 1.0);
+    assert_eq!(result, crate::rebind::InputRebindStatus::Listening);
 }
 
 #[test]
@@ -59,15 +59,15 @@ fn stick_below_half_range_does_not_complete_a_rebind() {
     state.start(
         crate::rebind::RebindRequest {
             action_id: ActionId(1),
-            expected_type: crate::types::ControlBindingKind::Axis,
+            expected_type: crate::types::InputControlBindingKind::Axis,
             cancel_path: None,
             timeout_secs: 10.0,
         },
         0.0,
     );
     let mut controls = ControlPathInterner::new();
-    let result = state.poll(&[make_event("Gamepad/LeftStickX", ActionValue::Axis(0.25)).intern(&mut controls)], &controls, 1.0);
-    assert_eq!(result, crate::rebind::RebindStatus::Listening);
+    let result = state.poll(&[make_event("Gamepad/LeftStickX", InputValue::Axis(0.25)).intern(&mut controls)], &controls, 1.0);
+    assert_eq!(result, crate::rebind::InputRebindStatus::Listening);
 }
 
 #[test]
@@ -78,18 +78,18 @@ fn the_completing_press_does_not_reach_actions() {
     start_u5_rebind(&mut input, jump);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
     );
     assert!(!input.primary().intent_log.is_pressed(other));
     assert!(!input.primary().intent_log.is_pressed(jump));
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", ActionValue::Bool(false))],
+        vec![make_event("Keyboard/Enter", InputValue::Bool(false))],
     );
     assert!(input.primary().pending_action_events.is_empty());
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
     );
     assert!(input.primary().intent_log.is_pressed(jump));
     assert!(input.primary().intent_log.is_pressed(other));
@@ -122,12 +122,12 @@ fn replacement_timeout_and_explicit_cancel_finish_each_rebind_once() {
         .unwrap();
     assert_eq!(
         input.rebind_status(first),
-        Some(&crate::rebind::RebindStatus::Canceled)
+        Some(&crate::rebind::InputRebindStatus::Canceled)
     );
     input.poll_tick(0.125).unwrap();
     assert_eq!(
         input.rebind_status(second),
-        Some(&crate::rebind::RebindStatus::TimedOut)
+        Some(&crate::rebind::InputRebindStatus::TimedOut)
     );
     let third = input
         .start_rebind(&slot, crate::InputRebindOptions::default())
@@ -173,7 +173,7 @@ requires=["Keyboard", "Mouse"]
     input.apply_prepared_asset_maps(prepared);
     input.set_provider(Box::new(MockProvider::with_devices(user_test_devices())));
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let slot = input
         .binding_slot(user, fire, "Gamepad", 0, crate::InputCompositePart::None)
@@ -181,15 +181,15 @@ requires=["Keyboard", "Mouse"]
     let handle = input
         .start_rebind(&slot, crate::InputRebindOptions::default())
         .unwrap();
-    users_poll(&mut input, &[(20, "Gamepad/East", ActionValue::Bool(true))]);
+    users_poll(&mut input, &[(20, "Gamepad/East", InputValue::Bool(true))]);
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Listening)
+        Some(&crate::rebind::InputRebindStatus::Listening)
     );
-    users_poll(&mut input, &[(10, "Gamepad/East", ActionValue::Bool(true))]);
+    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Bool(true))]);
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Completed {
+        Some(&crate::rebind::InputRebindStatus::Completed {
             path: "Gamepad/East".into()
         })
     );
@@ -198,7 +198,7 @@ requires=["Keyboard", "Mouse"]
         .raw_state
         .gamepads
         .iter()
-        .any(|pad| pad.device_id == DeviceId(10) && pad.connected));
+        .any(|pad| pad.device_id == InputDeviceId(10) && pad.connected));
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn settings_reload_cancels_the_active_rebind_once() {
         .unwrap();
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Canceled)
+        Some(&crate::rebind::InputRebindStatus::Canceled)
     );
     assert_eq!(input.primary().rebind_operations.finished.len(), 1);
     input
@@ -235,7 +235,7 @@ fn settings_reload_cancels_the_active_rebind_once() {
 fn vector_rebind_uses_real_stick_axes_and_suppresses_alias_actions() {
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let movement = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     let slot = input
         .binding_slot(user, movement, "", 0, crate::InputCompositePart::None)
@@ -245,19 +245,19 @@ fn vector_rebind_uses_real_stick_axes_and_suppresses_alias_actions() {
         .unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/RightStickX", ActionValue::Axis(0.4))],
+        &[(10, "Gamepad/RightStickX", InputValue::Axis(0.4))],
     );
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Listening)
+        Some(&crate::rebind::InputRebindStatus::Listening)
     );
     users_poll(
         &mut input,
-        &[(10, "Gamepad/RightStickY", ActionValue::Axis(0.4))],
+        &[(10, "Gamepad/RightStickY", InputValue::Axis(0.4))],
     );
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Completed {
+        Some(&crate::rebind::InputRebindStatus::Completed {
             path: "Gamepad/RightStick".into()
         })
     );
@@ -266,15 +266,15 @@ fn vector_rebind_uses_real_stick_axes_and_suppresses_alias_actions() {
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/RightStickX", ActionValue::Axis(0.1)),
-            (10, "Gamepad/RightStickY", ActionValue::Axis(0.1)),
+            (10, "Gamepad/RightStickX", InputValue::Axis(0.1)),
+            (10, "Gamepad/RightStickY", InputValue::Axis(0.1)),
         ],
     );
     assert!(!input.user(user).unwrap().intent_log.is_pressed(movement));
     assert!(input.user(user).unwrap().pending_action_events.is_empty());
     users_poll(
         &mut input,
-        &[(10, "Gamepad/RightStickX", ActionValue::Axis(0.75))],
+        &[(10, "Gamepad/RightStickX", InputValue::Axis(0.75))],
     );
     assert!(input.user(user).unwrap().intent_log.is_pressed(movement));
 }
@@ -284,7 +284,7 @@ fn consumed_control_follows_a_device_to_its_new_owner_until_rearmed() {
     let mut input = users_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(10)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let slot = input
         .binding_slot(first, fire, "", 0, crate::InputCompositePart::None)
@@ -300,25 +300,25 @@ fn consumed_control_follows_a_device_to_its_new_owner_until_rearmed() {
         .unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", ActionValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Bool(true))],
     );
     assert_eq!(
         input.user(first).unwrap().last_rebind_status,
-        Some(crate::rebind::RebindStatus::Completed {
+        Some(crate::rebind::InputRebindStatus::Completed {
             path: "Gamepad/South".into()
         })
     );
-    input.pair(second, DeviceId(10)).unwrap();
+    input.pair(second, InputDeviceId(10)).unwrap();
     users_poll(&mut input, &[]);
     assert!(!input.user(second).unwrap().intent_log.is_pressed(fire));
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", ActionValue::Bool(false))],
+        &[(10, "Gamepad/South", InputValue::Bool(false))],
     );
     assert!(input.user(second).unwrap().pending_action_events.is_empty());
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", ActionValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Bool(true))],
     );
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
 }
@@ -327,7 +327,7 @@ fn consumed_control_follows_a_device_to_its_new_owner_until_rearmed() {
 fn injected_users_do_not_capture_or_time_out_live_rebinds() {
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let slot = input
         .binding_slot(user, fire, "", 0, crate::InputCompositePart::None)
@@ -353,10 +353,10 @@ fn injected_users_do_not_capture_or_time_out_live_rebinds() {
             },
         )
         .unwrap();
-    users_poll(&mut input, &[(10, "Gamepad/East", ActionValue::Bool(true))]);
+    users_poll(&mut input, &[(10, "Gamepad/East", InputValue::Bool(true))]);
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Listening)
+        Some(&crate::rebind::InputRebindStatus::Listening)
     );
     assert_eq!(input.binding_path(&slot).unwrap(), "Gamepad/South");
 }
@@ -377,7 +377,7 @@ fn asset_replacement_and_user_removal_cancel_active_operations() {
     input.apply_prepared_asset_maps(prepared);
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Canceled)
+        Some(&crate::rebind::InputRebindStatus::Canceled)
     );
     assert_eq!(
         input.user(user).unwrap().rebind_operations.finished.len(),
@@ -399,7 +399,7 @@ fn asset_replacement_and_user_removal_cancel_active_operations() {
             .pending_rebind_finished
             .iter()
             .any(|event| event.rebind == next
-                && event.status == crate::rebind::RebindStatus::Canceled)
+                && event.status == crate::rebind::InputRebindStatus::Canceled)
     );
 }
 
@@ -422,7 +422,7 @@ usage="Submit"
     assert_eq!(input.binding_path(&slot).unwrap(), "Keyboard/Enter");
     let saved = input.save_binding_overrides(input.primary_user()).unwrap();
     assert!(saved.to_toml().contains("Gameplay/Accept@#primary"));
-    poll_button_events(&mut input, vec![make_event("Keyboard/Enter", ActionValue::Bool(true))]);
+    poll_button_events(&mut input, vec![make_event("Keyboard/Enter", InputValue::Bool(true))]);
     assert!(input.primary().intent_log.is_pressed(action));
     input.reset_binding(&slot).unwrap();
     assert!(!input.binding_is_overridden(&slot).unwrap());

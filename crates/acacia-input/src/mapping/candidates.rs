@@ -1,7 +1,7 @@
 use super::blocking::control_paths;
 use super::control::{masked_control_value, resolve_composite_with};
 use super::{BindingSource, CompositeBinding};
-use crate::ActionValue;
+use crate::InputValue;
 use crate::control_path::ControlPathInterner;
 use crate::devices::{PhysicalDevice, SourceAssignment, SourceDevice};
 use crate::hash::{HashMap, HashSet};
@@ -27,7 +27,7 @@ pub(super) struct ControlValues<'a> {
 #[derive(Clone)]
 pub(super) struct BindingInput {
     pub devices: Vec<SourceAssignment>,
-    pub values: HashMap<String, ActionValue>,
+    pub values: HashMap<String, InputValue>,
     /// The control a usage binding reads on this input's device.
     pub path: Option<String>,
     available: HashSet<String>,
@@ -35,7 +35,7 @@ pub(super) struct BindingInput {
 }
 
 impl BindingInput {
-    pub fn source_device(&self, controls: &ControlValues<'_>, prefer_actuated: bool) -> Option<crate::DeviceId> {
+    pub fn source_device(&self, controls: &ControlValues<'_>, prefer_actuated: bool) -> Option<crate::InputDeviceId> {
         let has_actuated = prefer_actuated
             && self
                 .values
@@ -65,14 +65,14 @@ impl BindingInput {
             .map(|(device, _)| device)
     }
 
-    pub fn captured_values(&self) -> HashMap<String, ActionValue> {
+    pub fn captured_values(&self) -> HashMap<String, InputValue> {
         self.values
             .iter()
             .map(|(path, value)| {
                 (
                     path.clone(),
                     if self.blocked.contains(path) {
-                        ActionValue::None
+                        InputValue::None
                     } else {
                         value.clone()
                     },
@@ -109,23 +109,20 @@ impl BindingInput {
         }
     }
 
-    pub fn source(&self, source: &BindingSource) -> ActionValue {
+    pub fn source(&self, source: &BindingSource) -> InputValue {
         match source {
             BindingSource::Simple { path } => self.control(path),
-            BindingSource::Usage { .. } => self
-                .path
-                .as_deref()
-                .map_or(ActionValue::None, |path| self.control(path)),
+            BindingSource::Usage { .. } => self.path.as_deref().map_or(InputValue::None, |path| self.control(path)),
             BindingSource::Composite(composite) => resolve_composite_with(composite, |path| self.control(path)),
         }
     }
 
-    fn control(&self, path: &str) -> ActionValue {
+    fn control(&self, path: &str) -> InputValue {
         masked_control_value(path, &self.blocked, |name| {
             if self.available.contains(name) {
                 self.values.get(name).cloned().unwrap_or_default()
             } else {
-                ActionValue::None
+                InputValue::None
             }
         })
     }
@@ -185,7 +182,7 @@ impl ControlValues<'_> {
 
     pub fn retained_input(
         &self,
-        values: &HashMap<String, ActionValue>,
+        values: &HashMap<String, InputValue>,
         devices: &[SourceAssignment],
         path: Option<&str>,
     ) -> BindingInput {
@@ -337,7 +334,7 @@ impl ControlValues<'_> {
                         let value = resolve_control_value(control, &device.state.raw, self.interner);
                         (control.to_owned(), value)
                     });
-                let values: HashMap<String, ActionValue> = reads.collect();
+                let values: HashMap<String, InputValue> = reads.collect();
                 let input = BindingInput {
                     devices: vec![SourceAssignment {
                         layout: layout.to_owned(),
@@ -384,7 +381,7 @@ impl ControlValues<'_> {
         }
     }
 
-    fn read(&self, reader: DeviceRead<'_>, path: &str) -> ActionValue {
+    fn read(&self, reader: DeviceRead<'_>, path: &str) -> InputValue {
         match reader {
             DeviceRead::State(state) => resolve_control_value(path, state, self.interner),
             DeviceRead::Gamepad(pad) => resolve_gamepad_control_value(path, pad, self.interner),

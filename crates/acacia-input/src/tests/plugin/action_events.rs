@@ -20,11 +20,11 @@ fn u9_second_reader(
     reads.second.push(events.read().to_vec());
 }
 
-fn u9_provider(events: &[(u32, &str, ActionValue)]) -> MockProvider {
+fn u9_provider(events: &[(u32, &str, InputValue)]) -> MockProvider {
     let mut provider = MockProvider::with_devices(user_test_devices());
     for (device, path, value) in events {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(*device),
+            device_id: InputDeviceId(*device),
             control_path: (*path).to_owned().into(),
             value: value.clone(),
         });
@@ -32,7 +32,7 @@ fn u9_provider(events: &[(u32, &str, ActionValue)]) -> MockProvider {
     provider
 }
 
-fn u9_event_app(mut input: InputResource, events: &[(u32, &str, ActionValue)]) -> App {
+fn u9_event_app(mut input: InputResource, events: &[(u32, &str, InputValue)]) -> App {
     input.set_provider(Box::new(u9_provider(events)));
     let mut app = App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
@@ -54,9 +54,9 @@ fn system_reads_performed_once_and_actuated_every_held_frame() {
 
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
-    let mut app = u9_event_app(input, &[(10, "Gamepad/South", ActionValue::Bool(true))]);
+    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
     for _ in 0..3 {
         app.update();
     }
@@ -77,8 +77,8 @@ fn system_reads_performed_once_and_actuated_every_held_frame() {
     for event in reads.first.iter().flatten() {
         assert_eq!(event.user, user);
         assert_eq!(event.action, fire);
-        assert_eq!(event.value, ActionValue::Bool(true));
-        assert_eq!(event.device, Some(DeviceId(10)));
+        assert_eq!(event.value, InputValue::Bool(true));
+        assert_eq!(event.device, Some(InputDeviceId(10)));
     }
 }
 
@@ -86,8 +86,8 @@ fn system_reads_performed_once_and_actuated_every_held_frame() {
 fn two_systems_both_read_every_action_event() {
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
-    let mut app = u9_event_app(input, &[(10, "Gamepad/South", ActionValue::Bool(true))]);
+    input.pair(user, InputDeviceId(10)).unwrap();
+    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
     for _ in 0..3 {
         app.update();
     }
@@ -102,10 +102,10 @@ fn two_systems_both_read_every_action_event() {
         .second
         .iter()
         .flatten()
-        .all(|event| { event.user == user && event.device == Some(DeviceId(10)) }));
+        .all(|event| { event.user == user && event.device == Some(InputDeviceId(10)) }));
 }
 
-fn u9_queue_events(app: &mut App, events: &[(u32, &str, ActionValue)]) {
+fn u9_queue_events(app: &mut App, events: &[(u32, &str, InputValue)]) {
     app.world
         .resource_mut::<InputResource>()
         .set_provider(Box::new(u9_provider(events)));
@@ -118,13 +118,13 @@ fn every_users_phase_events_precede_all_users_actuated_events() {
     let mut input = users_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(10)).unwrap();
-    input.pair(second, DeviceId(20)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
+    input.pair(second, InputDeviceId(20)).unwrap();
     let mut app = u9_event_app(
         input,
         &[
-            (10, "Gamepad/South", ActionValue::Bool(true)),
-            (20, "Gamepad/South", ActionValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Bool(true)),
+            (20, "Gamepad/South", InputValue::Bool(true)),
         ],
     );
     app.update();
@@ -147,9 +147,9 @@ fn every_users_phase_events_precede_all_users_actuated_events() {
     );
     for event in events {
         let expected_device = if event.user == first {
-            DeviceId(10)
+            InputDeviceId(10)
         } else {
-            DeviceId(20)
+            InputDeviceId(20)
         };
         assert_eq!(event.device, Some(expected_device));
     }
@@ -162,13 +162,13 @@ fn a_subframe_tap_publishes_all_phases_without_actuated_and_keeps_its_source() {
 
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let mut app = u9_event_app(
         input,
         &[
-            (10, "Gamepad/South", ActionValue::Bool(true)),
-            (10, "Gamepad/South", ActionValue::Bool(false)),
+            (10, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Bool(false)),
         ],
     );
     app.update();
@@ -186,13 +186,13 @@ fn a_subframe_tap_publishes_all_phases_without_actuated_and_keeps_its_source() {
             .map(|event| event.value.clone())
             .collect::<Vec<_>>(),
         vec![
-            ActionValue::Bool(true),
-            ActionValue::Bool(true),
-            ActionValue::Bool(false)
+            InputValue::Bool(true),
+            InputValue::Bool(true),
+            InputValue::Bool(false)
         ],
     );
     assert!(reads.first[0].iter().all(|event| {
-        event.user == user && event.action == fire && event.device == Some(DeviceId(10))
+        event.user == user && event.action == fire && event.device == Some(InputDeviceId(10))
     }));
 }
 
@@ -200,9 +200,9 @@ fn a_subframe_tap_publishes_all_phases_without_actuated_and_keeps_its_source() {
 fn rejected_injected_input_does_not_republish_previous_action_events() {
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
-    let mut app = u9_event_app(input, &[(10, "Gamepad/South", ActionValue::Bool(true))]);
+    let mut app = u9_event_app(input, &[(10, "Gamepad/South", InputValue::Bool(true))]);
     app.update();
     app.world
         .resource_mut::<InputResource>()
@@ -215,7 +215,7 @@ fn rejected_injected_input_does_not_republish_previous_action_events() {
             actions: vec![crate::FrameActionState {
                 action_id: fire,
                 phase: ActionPhase::Performed,
-                value: ActionValue::custom(
+                value: InputValue::custom(
                     crate::custom_value_type_id("UnknownEventReplayPayload"),
                     1,
                     [1],
@@ -253,25 +253,25 @@ path = "Gamepad/LeftTrigger"
     let mut input = crate::tests::resource_from_asset(&asset).unwrap();
     input.set_provider(Box::new(MockProvider::with_devices(user_test_devices())));
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
-    input.pair(user, DeviceId(11)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(11)).unwrap();
     let action = input.action_maps.maps["Gameplay"].actions["Trigger"].action_id;
     let mut app = u9_event_app(
         input,
         &[
-            (10, "Gamepad/LeftTrigger", ActionValue::Axis(0.25)),
-            (11, "Gamepad/LeftTrigger", ActionValue::Axis(0.75)),
+            (10, "Gamepad/LeftTrigger", InputValue::Axis(0.25)),
+            (11, "Gamepad/LeftTrigger", InputValue::Axis(0.75)),
         ],
     );
     app.update();
     u9_queue_events(
         &mut app,
-        &[(10, "Gamepad/LeftTrigger", ActionValue::Axis(0.5))],
+        &[(10, "Gamepad/LeftTrigger", InputValue::Axis(0.5))],
     );
     app.update();
     u9_queue_events(
         &mut app,
-        &[(11, "Gamepad/LeftTrigger", ActionValue::Axis(0.125))],
+        &[(11, "Gamepad/LeftTrigger", InputValue::Axis(0.125))],
     );
     app.update();
 
@@ -291,11 +291,11 @@ path = "Gamepad/LeftTrigger"
         performed,
         vec![
             vec![
-                (Some(DeviceId(10)), ActionValue::Axis(0.25)),
-                (Some(DeviceId(11)), ActionValue::Axis(0.75))
+                (Some(InputDeviceId(10)), InputValue::Axis(0.25)),
+                (Some(InputDeviceId(11)), InputValue::Axis(0.75))
             ],
-            vec![(Some(DeviceId(10)), ActionValue::Axis(0.5))],
-            vec![(Some(DeviceId(11)), ActionValue::Axis(0.125))],
+            vec![(Some(InputDeviceId(10)), InputValue::Axis(0.5))],
+            vec![(Some(InputDeviceId(11)), InputValue::Axis(0.125))],
         ]
     );
     let actuated: Vec<_> = reads
@@ -312,9 +312,9 @@ path = "Gamepad/LeftTrigger"
     assert_eq!(
         actuated,
         vec![
-            vec![(Some(DeviceId(11)), ActionValue::Axis(0.75))],
-            vec![(Some(DeviceId(11)), ActionValue::Axis(0.75))],
-            vec![(Some(DeviceId(10)), ActionValue::Axis(0.5))],
+            vec![(Some(InputDeviceId(11)), InputValue::Axis(0.75))],
+            vec![(Some(InputDeviceId(11)), InputValue::Axis(0.75))],
+            vec![(Some(InputDeviceId(10)), InputValue::Axis(0.5))],
         ]
     );
     assert!(reads
@@ -331,13 +331,13 @@ fn phase_order_follows_raw_events_across_users_before_actuated() {
     let mut input = users_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(10)).unwrap();
-    input.pair(second, DeviceId(20)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
+    input.pair(second, InputDeviceId(20)).unwrap();
     let mut app = u9_event_app(
         input,
         &[
-            (20, "Gamepad/South", ActionValue::Bool(true)),
-            (10, "Gamepad/South", ActionValue::Bool(true)),
+            (20, "Gamepad/South", InputValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Bool(true)),
         ],
     );
     app.update();
@@ -362,16 +362,16 @@ fn phase_order_follows_raw_events_across_users_before_actuated() {
 fn cancellation_keeps_the_released_winning_pad_instead_of_an_idle_first_pad() {
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
-    input.pair(user, DeviceId(11)).unwrap();
-    let mut app = u9_event_app(input, &[(11, "Gamepad/South", ActionValue::Bool(true))]);
+    input.pair(user, InputDeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(11)).unwrap();
+    let mut app = u9_event_app(input, &[(11, "Gamepad/South", InputValue::Bool(true))]);
     app.update();
-    u9_queue_events(&mut app, &[(11, "Gamepad/South", ActionValue::Bool(false))]);
+    u9_queue_events(&mut app, &[(11, "Gamepad/South", InputValue::Bool(false))]);
     app.update();
     let reads = app.world.resource::<U9ActionReads>();
     assert_eq!(reads.first[1].len(), 1);
     assert_eq!(reads.first[1][0].event, crate::InputActionEvent::Canceled);
-    assert_eq!(reads.first[1][0].device, Some(DeviceId(11)));
+    assert_eq!(reads.first[1][0].device, Some(InputDeviceId(11)));
 }
 
 #[test]
@@ -389,11 +389,11 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     );
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for (device, path, value) in [
-        (0, "Keyboard/Shift", ActionValue::Bool(true)),
-        (1, "Mouse/Position", ActionValue::Vector2([3.0, 4.0])),
+        (0, "Keyboard/Shift", InputValue::Bool(true)),
+        (1, "Mouse/Position", InputValue::Vector2([3.0, 4.0])),
     ] {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(device),
+            device_id: InputDeviceId(device),
             control_path: path.into(),
             value,
         });
@@ -408,9 +408,9 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     app.update();
     let mut provider = MockProvider::with_keyboard_and_mouse();
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Keyboard/KeyQ".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     app.world
         .resource_mut::<InputResource>()
@@ -419,7 +419,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Position"}
     let reads = app.world.resource::<U9ActionReads>();
     assert_eq!(reads.first[1].len(), 1);
     assert_eq!(reads.first[1][0].event, crate::InputActionEvent::Actuated);
-    assert_eq!(reads.first[1][0].device, Some(DeviceId(1)));
+    assert_eq!(reads.first[1][0].device, Some(InputDeviceId(1)));
 }
 
 #[test]
@@ -437,19 +437,19 @@ interaction="Hold(0.4)"
     );
     input.set_provider(Box::new(MockProvider::with_devices(user_test_devices())));
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
-    input.pair(user, DeviceId(11)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(11)).unwrap();
     let mut app = u9_event_app(
         input,
         &[
-            (10, "Gamepad/South", ActionValue::Bool(true)),
-            (11, "Gamepad/South", ActionValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Bool(true)),
+            (11, "Gamepad/South", InputValue::Bool(true)),
         ],
     );
     app.update();
     let devices = user_test_devices()
         .into_iter()
-        .filter(|device| device.id != DeviceId(10))
+        .filter(|device| device.id != InputDeviceId(10))
         .collect();
     app.world
         .resource_mut::<InputResource>()
@@ -460,14 +460,14 @@ interaction="Hold(0.4)"
         .iter()
         .find(|event| event.event == crate::InputActionEvent::Canceled)
         .unwrap();
-    assert_eq!(canceled.device, Some(DeviceId(10)));
+    assert_eq!(canceled.device, Some(InputDeviceId(10)));
     let started = reads.first[1]
         .iter()
         .find(|event| event.event == crate::InputActionEvent::Started)
         .unwrap();
-    assert_eq!(started.device, Some(DeviceId(11)));
+    assert_eq!(started.device, Some(InputDeviceId(11)));
     assert!(reads.first[1]
         .last()
         .is_some_and(|event| event.event == crate::InputActionEvent::Actuated
-            && event.device == Some(DeviceId(11))));
+            && event.device == Some(InputDeviceId(11))));
 }

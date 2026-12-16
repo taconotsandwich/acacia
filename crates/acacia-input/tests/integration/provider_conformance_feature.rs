@@ -1,27 +1,27 @@
-use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, MockProvider, QueuedInputEvent};
+use acacia_input::provider::{ControlInfo, InputDeviceDescription, InputProvider, MockProvider, QueuedInputEvent};
 use acacia_input::provider_conformance::{
     ExpectedControl, ExpectedDevice, ExpectedScheme, assert_events_match_descriptors, assert_provider_descriptors,
     event_errors,
 };
-use acacia_input::{ActionValue, ControlBindingKind, ControlPathInterner, DeviceId};
+use acacia_input::{ControlPathInterner, InputControlBindingKind, InputDeviceId, InputValue};
 
 #[test]
 fn provider_conformance_feature_is_publicly_usable() {
-    let devices = vec![DeviceInfo {
-        id: DeviceId(42),
+    let devices = vec![InputDeviceDescription {
+        id: InputDeviceId(42),
         layout: "XRController".into(),
         name: "XR Left".to_string(),
         platform_user: None,
-        controls: vec![ControlInfo::new("Trigger", ControlBindingKind::Axis)],
+        controls: vec![ControlInfo::new("Trigger", InputControlBindingKind::Axis)],
     }];
     let mut provider = MockProvider::with_devices(devices.clone());
 
     assert_provider_descriptors(
         &provider,
         &[ExpectedDevice {
-            id: DeviceId(42),
+            id: InputDeviceId(42),
             layout: "XRController",
-            controls: vec![ExpectedControl::new("Trigger", ControlBindingKind::Axis)],
+            controls: vec![ExpectedControl::new("Trigger", InputControlBindingKind::Axis)],
         }],
         &[ExpectedScheme {
             name: "XR",
@@ -30,9 +30,9 @@ fn provider_conformance_feature_is_publicly_usable() {
     );
 
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(42),
+        device_id: InputDeviceId(42),
         control_path: "XRController/Trigger".into(),
-        value: ActionValue::Axis(0.75),
+        value: InputValue::Axis(0.75),
     });
 
     let mut events = Vec::new();
@@ -42,9 +42,9 @@ fn provider_conformance_feature_is_publicly_usable() {
     assert_events_match_descriptors(&devices, &events, &controls, None);
 
     let wrong_kind = [QueuedInputEvent {
-        device_id: DeviceId(42),
+        device_id: InputDeviceId(42),
         control_path: "XRController/Trigger".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     }
     .intern(&mut controls)];
     let errors = event_errors(&devices, &wrong_kind, &controls, None);

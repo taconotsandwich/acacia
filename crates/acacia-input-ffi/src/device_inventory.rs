@@ -1,5 +1,5 @@
 use acacia_ffi_abi::{copy_truncating, query_out_slice};
-use acacia_input::{DeviceId, InputProvider, InputResource};
+use acacia_input::{InputDeviceId, InputProvider, InputResource};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::report;
 
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn acacia_input_device_type(device_id: u32, out_ptr: *mut 
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
             else {
                 return 0;
             };
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn acacia_input_device_name(device_id: u32, out_ptr: *mut 
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
             else {
                 return 0;
             };
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
                 .map(|device| device.controls.len() as i32)
                 .unwrap_or(0)
         })
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_input_device_control_name(
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
             else {
                 return 0;
             };
@@ -180,7 +180,7 @@ pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
             else {
                 return 0;
             };
@@ -207,7 +207,7 @@ pub extern "C" fn acacia_input_device_control_binding_kind(device_id: u32, contr
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
             else {
                 return 0;
             };
@@ -234,7 +234,7 @@ pub extern "C" fn acacia_input_device_control_value_type_id(device_id: u32, cont
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
             else {
                 return 0;
             };
@@ -261,7 +261,7 @@ pub extern "C" fn acacia_input_device_control_value_schema_hash(device_id: u32, 
                 .providers
                 .devices()
                 .iter()
-                .find(|device| device.id == DeviceId(device_id))
+                .find(|device| device.id == InputDeviceId(device_id))
             else {
                 return 0;
             };

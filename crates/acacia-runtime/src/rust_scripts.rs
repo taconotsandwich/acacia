@@ -512,7 +512,7 @@ mod wiring {
             #[cfg(feature = "input-maps")]
             {
                 events.register::<acacia_input::ActionEvent>();
-                events.register::<acacia_input::SchemeChangedEvent>();
+                events.register::<acacia_input::ControlSchemeChanged>();
                 events.register::<acacia_input::InputUnpairedDeviceUse>();
                 events.register::<acacia_input::InputRebindFinished>();
             }

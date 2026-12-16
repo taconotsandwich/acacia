@@ -7,20 +7,20 @@ impl InputResource {
             for event in &self.scratch.events {
                 let path = self.interner.resolve(event.control.0).unwrap_or_default();
                 let touches = match (path, &event.value) {
-                    ("Mouse/Position", ActionValue::Vector2(v)) => {
-                        [Some(("TouchScreen/Finger0/Position", ActionValue::Vector2(*v))), None]
+                    ("Mouse/Position", InputValue::Vector2(v)) => {
+                        [Some(("TouchScreen/Finger0/Position", InputValue::Vector2(*v))), None]
                     }
-                    ("Mouse/Delta", ActionValue::Vector2(v)) => {
-                        [Some(("TouchScreen/Finger0/Delta", ActionValue::Vector2(*v))), None]
+                    ("Mouse/Delta", InputValue::Vector2(v)) => {
+                        [Some(("TouchScreen/Finger0/Delta", InputValue::Vector2(*v))), None]
                     }
-                    ("Mouse/LeftButton", ActionValue::Bool(true)) => [
+                    ("Mouse/LeftButton", InputValue::Bool(true)) => [
                         // Began
-                        Some(("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0))),
-                        Some(("TouchScreen/Finger0/Pressure", ActionValue::Axis(1.0))),
+                        Some(("TouchScreen/Finger0/Phase", InputValue::Axis(1.0))),
+                        Some(("TouchScreen/Finger0/Pressure", InputValue::Axis(1.0))),
                     ],
-                    ("Mouse/LeftButton", ActionValue::Bool(false)) => [
+                    ("Mouse/LeftButton", InputValue::Bool(false)) => [
                         // Ended
-                        Some(("TouchScreen/Finger0/Phase", ActionValue::Axis(4.0))),
+                        Some(("TouchScreen/Finger0/Phase", InputValue::Axis(4.0))),
                         None,
                     ],
                     _ => [None, None],

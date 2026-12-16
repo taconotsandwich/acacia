@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
-    let device = DeviceInfo {
-        id: DeviceId(100),
+    let device = InputDeviceDescription {
+        id: InputDeviceId(100),
         layout: "Gamepad".into(),
         name: "Gamepad".to_string(),
         platform_user: None,
@@ -33,7 +33,7 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         gilrs::Button::Mode,
     ] {
         let name = map_button(button).unwrap().strip_prefix("Gamepad/").unwrap();
-        assert_eq!(controls.get(name), Some(&ControlBindingKind::Button));
+        assert_eq!(controls.get(name), Some(&InputControlBindingKind::Button));
     }
 
     for axis in [
@@ -47,19 +47,19 @@ fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
         gilrs::Axis::DPadY,
     ] {
         let name = map_axis(axis).unwrap().strip_prefix("Gamepad/").unwrap();
-        assert_eq!(controls.get(name), Some(&ControlBindingKind::Axis));
+        assert_eq!(controls.get(name), Some(&InputControlBindingKind::Axis));
     }
 
     #[cfg(feature = "action-maps")]
     {
         let mut controls = ControlPathInterner::new();
         let events = [
-            ("Gamepad/South", ActionValue::Bool(true)),
-            ("Gamepad/LeftStickX", ActionValue::Axis(0.5)),
-            ("Gamepad/DpadX", ActionValue::Axis(1.0)),
+            ("Gamepad/South", InputValue::Bool(true)),
+            ("Gamepad/LeftStickX", InputValue::Axis(0.5)),
+            ("Gamepad/DpadX", InputValue::Axis(1.0)),
         ]
         .map(|(path, value)| RawInputEvent {
-            device_id: DeviceId(100),
+            device_id: InputDeviceId(100),
             control: ControlId(controls.intern(path)),
             value,
         });
@@ -96,7 +96,7 @@ fn events_in_the_connect_poll_carry_the_new_pad() {
     );
 
     let pad = pads.devices[0].id;
-    let mapped: Vec<(DeviceId, &str)> = events
+    let mapped: Vec<(InputDeviceId, &str)> = events
         .iter()
         .map(|event| (event.device_id, controls.resolve(event.control.0).unwrap()))
         .collect();
@@ -146,7 +146,7 @@ fn trigger_button_changed_drives_the_trigger_axis() {
             let event = events.last().expect("a trigger value emits an axis event");
             assert_eq!(controls.resolve(event.control.0), Some(path));
             assert_eq!(event.device_id, pads.devices[0].id);
-            assert_eq!(event.value, ActionValue::Axis(value));
+            assert_eq!(event.value, InputValue::Axis(value));
         }
     }
     assert!(button_changed(gilrs::Button::South, 0.5).is_none());
@@ -184,8 +184,8 @@ fn playstation_pad_names_south_cross() {
 #[test]
 fn polling_removes_orphaned_effects_and_keeps_registered_pads_effects() {
     let mut provider = GilrsProvider::new().expect("gilrs initializes without connected gamepads");
-    let orphan = DeviceId(u32::MAX);
-    let registered = DeviceId(u32::MAX - 1);
+    let orphan = InputDeviceId(u32::MAX);
+    let registered = InputDeviceId(u32::MAX - 1);
     for device in [orphan, registered] {
         let effect = gilrs::ff::EffectBuilder::new()
             .finish(provider.gilrs.get_mut().unwrap())

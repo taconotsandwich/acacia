@@ -1,10 +1,10 @@
 use crate::hash::{HashMap, HashSet};
 
-use crate::control_path::{ControlId, DeviceId};
+use crate::control_path::{ControlId, InputDeviceId};
 use crate::types::{GamepadModel, GamepadStick};
 
 pub struct GamepadState {
-    pub device_id: DeviceId,
+    pub device_id: InputDeviceId,
     pub name: String,
     pub model: GamepadModel,
     pub connected: bool,
@@ -43,7 +43,7 @@ impl Clone for GamepadState {
 }
 
 impl GamepadState {
-    pub fn new(device_id: DeviceId, name: String, model: GamepadModel) -> Self {
+    pub fn new(device_id: InputDeviceId, name: String, model: GamepadModel) -> Self {
         Self {
             device_id,
             name,

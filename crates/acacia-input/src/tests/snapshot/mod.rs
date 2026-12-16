@@ -22,10 +22,10 @@ use super::*;
 fn capture_started_action() {
     let action_id = ActionId(1);
     let mut log = IntentLog::new(16);
-    log.push(ActionIntent {
+    log.push(InputIntent {
         action_id,
         phase: ActionPhase::Started,
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
         timestamp: 1.0,
         frame: 10,
         ..Default::default()
@@ -36,7 +36,7 @@ fn capture_started_action() {
     assert_eq!(fi.timestamp, 1.0);
     assert_eq!(fi.actions.len(), 1);
     assert_eq!(fi.actions[0].phase, ActionPhase::Started);
-    assert_eq!(fi.actions[0].value, ActionValue::Bool(true));
+    assert_eq!(fi.actions[0].value, InputValue::Bool(true));
 }
 
 #[test]
@@ -52,18 +52,18 @@ fn capture_no_entries_has_no_phase_changes() {
 fn capture_performed_action() {
     let action_id = ActionId(2);
     let mut log = IntentLog::new(16);
-    log.push(ActionIntent {
+    log.push(InputIntent {
         action_id,
         phase: ActionPhase::Started,
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
         ..Default::default()
     });
-    log.push(ActionIntent {
+    log.push(InputIntent {
         action_id,
         phase: ActionPhase::Performed,
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
         timestamp: 2.0,
         frame: 6,
         ..Default::default()
@@ -77,18 +77,18 @@ fn capture_performed_action() {
 fn capture_canceled_action() {
     let action_id = ActionId(3);
     let mut log = IntentLog::new(16);
-    log.push(ActionIntent {
+    log.push(InputIntent {
         action_id,
         phase: ActionPhase::Started,
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
         timestamp: 1.0,
         frame: 5,
         ..Default::default()
     });
-    log.push(ActionIntent {
+    log.push(InputIntent {
         action_id,
         phase: ActionPhase::Canceled,
-        value: ActionValue::Bool(false),
+        value: InputValue::Bool(false),
         timestamp: 2.0,
         frame: 6,
         ..Default::default()
@@ -109,7 +109,7 @@ fn inject_pushes_intents_to_log() {
         actions: vec![FrameActionState {
             action_id,
             phase: ActionPhase::Started,
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     };
 
@@ -130,7 +130,7 @@ fn inject_skips_waiting_phase() {
         actions: vec![FrameActionState {
             action_id,
             phase: ActionPhase::Waiting,
-            value: ActionValue::default(),
+            value: InputValue::default(),
         }],
     };
 
@@ -145,10 +145,10 @@ fn inject_skips_waiting_phase() {
 fn round_trip_capture_serialize_inject_query() {
     let action_id = ActionId(42);
     let mut log = IntentLog::new(16);
-    log.push(ActionIntent {
+    log.push(InputIntent {
         action_id,
         phase: ActionPhase::Started,
-        value: ActionValue::Axis(0.8),
+        value: InputValue::Axis(0.8),
         timestamp: 5.0,
         frame: 100,
         ..Default::default()
@@ -162,7 +162,7 @@ fn round_trip_capture_serialize_inject_query() {
     inject(&fi2, &mut log2);
 
     assert!(log2.was_pressed_this_frame(action_id, 100));
-    assert_eq!(log2.current_value(action_id), ActionValue::Axis(0.8));
+    assert_eq!(log2.current_value(action_id), InputValue::Axis(0.8));
 }
 
 #[test]
@@ -170,10 +170,10 @@ fn held_button_has_no_phase_entry_after_the_press_frame() {
     let action = ActionId(1);
     let mut log = IntentLog::new(16);
     for phase in [ActionPhase::Started, ActionPhase::Performed] {
-        log.push(ActionIntent {
+        log.push(InputIntent {
             action_id: action,
             phase,
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
             timestamp: 0.1,
             frame: 1,
             ..Default::default()
@@ -195,7 +195,7 @@ fn injecting_a_held_only_snapshot_retains_its_phase_without_history() {
         actuated: vec![FrameActionState {
             action_id: action,
             phase: ActionPhase::Started,
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         }],
     };
     let mut log = IntentLog::new(16);
@@ -219,12 +219,12 @@ fn injecting_a_canceled_typed_value_restores_neutral_state() {
         actions: vec![FrameActionState {
             action_id: action,
             phase: ActionPhase::Canceled,
-            value: ActionValue::Vector2([0.5, 0.25]),
+            value: InputValue::Vector2([0.5, 0.25]),
         }],
     };
     let mut log = IntentLog::new(16);
     inject(&frame, &mut log);
     assert!(!log.is_pressed(action));
-    assert_eq!(log.current_value(action), ActionValue::Vector2([0.0, 0.0]));
+    assert_eq!(log.current_value(action), InputValue::Vector2([0.0, 0.0]));
     assert_eq!(log.current_phase(action), ActionPhase::Canceled);
 }

@@ -7,7 +7,7 @@ use std::{
 
 use acacia_app::{PlayerSettings, WebCanvasResizePolicy};
 use acacia_input_core::raw::touch::MAX_FINGERS;
-use acacia_input_core::types::ActionValue;
+use acacia_input_core::types::InputValue;
 use wasm_bindgen::{JsCast, closure::Closure};
 use winit::dpi::PhysicalSize;
 use winit::event_loop::EventLoopProxy;
@@ -269,25 +269,25 @@ fn install_pointer_listener(
         // the browser's own mouse-event synthesis so that mouse-only content
         // keeps responding to a single touch.
         if pointer.is_primary() {
-            queue_input(&input_queue, "Mouse/Position", ActionValue::Vector2(position));
+            queue_input(&input_queue, "Mouse/Position", InputValue::Vector2(position));
             match dispatch {
                 PointerDispatch::Position => {}
                 PointerDispatch::Press => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().insert(button);
-                        queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(true));
+                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(true));
                     }
                 }
                 PointerDispatch::Release => {
                     if let Some(button) = pointer_button_name(pointer.button()) {
                         pressed_buttons.borrow_mut().remove(button);
-                        queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(false));
+                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
                     }
                 }
                 PointerDispatch::Cancel => {
                     let buttons = std::mem::take(&mut *pressed_buttons.borrow_mut());
                     for button in buttons {
-                        queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(false));
+                        queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
                     }
                 }
             }
@@ -369,7 +369,7 @@ fn install_keyboard_listener(
         } else {
             pressed_keys.borrow_mut().remove(name);
         }
-        queue_input(&input_queue, format!("Keyboard/{name}"), ActionValue::Bool(pressed));
+        queue_input(&input_queue, format!("Keyboard/{name}"), InputValue::Bool(pressed));
         window.request_redraw();
     });
 
@@ -413,10 +413,10 @@ fn install_blur_listener(
     } = shared;
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
         for key in std::mem::take(&mut *pressed_keys.borrow_mut()) {
-            queue_input(&input_queue, format!("Keyboard/{key}"), ActionValue::Bool(false));
+            queue_input(&input_queue, format!("Keyboard/{key}"), InputValue::Bool(false));
         }
         for button in std::mem::take(&mut *pressed_buttons.borrow_mut()) {
-            queue_input(&input_queue, format!("Mouse/{button}"), ActionValue::Bool(false));
+            queue_input(&input_queue, format!("Mouse/{button}"), InputValue::Bool(false));
         }
 
         let active_touches = {

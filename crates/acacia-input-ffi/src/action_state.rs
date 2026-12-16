@@ -10,7 +10,7 @@ use acacia_ffi_abi::Out;
 #[cfg(feature = "input-maps")]
 use acacia_ffi_abi::{ArgError, copy_exact, query_out_slice};
 #[cfg(feature = "input-maps")]
-use acacia_input::ActionValue;
+use acacia_input::InputValue;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
@@ -212,7 +212,7 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
                         set_last_error("invalid action id");
                         return StatusCode::InvalidArgument;
                     };
-                    let ActionValue::Custom {
+                    let InputValue::Custom {
                         type_id: actual_type,
                         schema_hash: actual_hash,
                         bytes,

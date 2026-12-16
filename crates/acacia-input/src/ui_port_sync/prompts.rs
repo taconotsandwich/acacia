@@ -3,7 +3,7 @@ use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPromptInfo};
 use std::collections::BTreeSet;
 
 use crate::mapping::Binding;
-use crate::{ActionId, DeviceId, InputCompositePart, InputResource};
+use crate::{ActionId, InputCompositePart, InputDeviceId, InputResource};
 
 pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Option<&str>) -> UIInputDeviceKind {
     if let Some(scheme) = active_scheme {
@@ -178,9 +178,9 @@ fn resolve_slot_control(
     binding_scheme: &str,
     target_scheme: Option<&str>,
     active_device_kind: UIInputDeviceKind,
-) -> (Option<String>, Option<DeviceId>) {
+) -> (Option<String>, Option<InputDeviceId>) {
     let user = input.users.primary();
-    let mut first: Option<(Option<String>, Option<DeviceId>)> = None;
+    let mut first: Option<(Option<String>, Option<InputDeviceId>)> = None;
     let mut index = 0_u32;
     while let Ok(slot) = input.binding_slot(user, action_id, binding_scheme, index, InputCompositePart::None) {
         index += 1;
@@ -207,7 +207,7 @@ fn resolve_slot_control(
     first.unwrap_or((None, None))
 }
 
-fn find_device_for_layout(input: &InputResource, layout: &str) -> Option<DeviceId> {
+fn find_device_for_layout(input: &InputResource, layout: &str) -> Option<InputDeviceId> {
     let primary = input.primary();
     for dev in primary.paired_devices() {
         if let Some(info) = input.providers.devices().iter().find(|d| d.id == dev)
@@ -224,7 +224,7 @@ fn find_device_for_layout(input: &InputResource, layout: &str) -> Option<DeviceI
         .map(|info| info.id)
 }
 
-fn device_kind_for_device(input: &InputResource, dev: DeviceId) -> Option<UIInputDeviceKind> {
+fn device_kind_for_device(input: &InputResource, dev: InputDeviceId) -> Option<UIInputDeviceKind> {
     if let Some(info) = input.providers.devices().iter().find(|d| d.id == dev)
         && let Some(kind) = device_kind_for_layout(input, &info.layout)
     {

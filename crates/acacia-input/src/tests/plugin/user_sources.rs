@@ -15,15 +15,15 @@ processors = ["StickDeadzone(0.1, 1.0)"]
     let mut input = crate::tests::resource_from_asset(&asset).unwrap();
     let movement = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     let mut provider = MockProvider::with_devices(vec![
-        DeviceInfo {
-            id: DeviceId(10),
+        InputDeviceDescription {
+            id: InputDeviceId(10),
             layout: "Gamepad".into(),
             name: "First pad".into(),
             platform_user: None,
             controls: Vec::new(),
         },
-        DeviceInfo {
-            id: DeviceId(11),
+        InputDeviceDescription {
+            id: InputDeviceId(11),
             layout: "Gamepad".into(),
             name: "Second pad".into(),
             platform_user: None,
@@ -32,16 +32,16 @@ processors = ["StickDeadzone(0.1, 1.0)"]
     ]);
     for (device, value) in [(10, 0.05), (11, 0.75)] {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(device),
+            device_id: InputDeviceId(device),
             control_path: "Gamepad/LeftStickX".into(),
-            value: ActionValue::Axis(value),
+            value: InputValue::Axis(value),
         });
     }
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
     let value = input.primary().intent_log.current_value(movement);
     assert!(
-        matches!(value, ActionValue::Vector2([x, y]) if x > 0.5 && y == 0.0),
+        matches!(value, InputValue::Vector2([x, y]) if x > 0.5 && y == 0.0),
         "{value:?}"
     );
 }
@@ -52,8 +52,8 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
     let mut provider = MockProvider::with_devices(
         [30, 31]
             .into_iter()
-            .map(|id| DeviceInfo {
-                id: DeviceId(id),
+            .map(|id| InputDeviceDescription {
+                id: InputDeviceId(id),
                 layout: "Keyboard".into(),
                 name: "Test keyboard".into(),
                 platform_user: None,
@@ -63,9 +63,9 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
     );
     for (device, pressed) in [(30, true), (31, true), (30, false)] {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(device),
+            device_id: InputDeviceId(device),
             control_path: "Keyboard/Space".into(),
-            value: ActionValue::Bool(pressed),
+            value: InputValue::Bool(pressed),
         });
     }
     input.set_provider(Box::new(provider));
@@ -79,17 +79,17 @@ fn releasing_one_keyboard_does_not_release_another_keyboard() {
 #[test]
 fn disconnected_device_releases_its_global_raw_contribution() {
     let mut input = InputResource::new();
-    let mut provider = MockProvider::with_devices(vec![DeviceInfo {
-        id: DeviceId(30),
+    let mut provider = MockProvider::with_devices(vec![InputDeviceDescription {
+        id: InputDeviceId(30),
         layout: "Keyboard".into(),
         name: "Test keyboard".into(),
         platform_user: None,
         controls: Vec::new(),
     }]);
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(30),
+        device_id: InputDeviceId(30),
         control_path: "Keyboard/Space".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();

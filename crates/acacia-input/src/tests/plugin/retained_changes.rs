@@ -4,7 +4,7 @@ fn resource_with_pending_change() -> InputResource {
     input
         .primary_mut()
         .pending_scheme_changes
-        .push(SchemeChangedEvent {
+        .push(ControlSchemeChanged {
             user,
             old_scheme: None,
             new_scheme: "gamepad".to_string(),

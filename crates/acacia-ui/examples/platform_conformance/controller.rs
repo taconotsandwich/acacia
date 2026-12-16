@@ -1,8 +1,8 @@
 use acacia_input::{
-    ActionId, ActionPhase, ActionType, ActionValue, ActionValueType, ControlBindingKind, DeviceId,
-    InputContextDescriptor, InputResource, QueuedInputEvent,
+    ActionId, ActionPhase, ActionType, InputContextDescriptor, InputControlBindingKind, InputDeviceId, InputResource,
+    InputValue, InputValueKind, QueuedInputEvent,
     mapping::{ActionDef, ActionMap, Binding, BindingSource, ControlScheme},
-    provider::{ControlInfo, DeviceInfo, MockProvider},
+    provider::{ControlInfo, InputDeviceDescription, MockProvider},
 };
 use {
     acacia_ui_api::{UIEventId, UIEventPhase, UIFocusDirection},
@@ -12,7 +12,7 @@ use {
 use super::fixture::Fixture;
 
 const NAVIGATE_UP: ActionId = ActionId(1);
-const GAMEPAD: DeviceId = DeviceId(17);
+const GAMEPAD: InputDeviceId = InputDeviceId(17);
 
 pub fn conformance(fixture: &mut Fixture) {
     fixture.ask("second", acacia_window::WindowAccessibilityRequest::Focus);
@@ -30,7 +30,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
             key: "navigate_up".into(),
             name: "navigate_up".into(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::Button,
+            value_type: InputValueKind::Button,
             action_id: NAVIGATE_UP,
         },
     );
@@ -115,18 +115,18 @@ fn mapped_navigation(fixture: &mut Fixture) {
 
 fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<ActionPhase> {
     let input = fixture.app.world.resource_mut::<InputResource>();
-    let mut provider = MockProvider::with_devices(vec![DeviceInfo {
+    let mut provider = MockProvider::with_devices(vec![InputDeviceDescription {
         id: GAMEPAD,
         layout: "Gamepad".into(),
         name: "Synthetic UI controller".into(),
         platform_user: None,
-        controls: vec![ControlInfo::new("DpadUp", ControlBindingKind::Button)],
+        controls: vec![ControlInfo::new("DpadUp", InputControlBindingKind::Button)],
     }]);
     if let Some(pressed) = pressed {
         provider.enqueue(QueuedInputEvent {
             device_id: GAMEPAD,
             control_path: "Gamepad/DpadUp".into(),
-            value: ActionValue::Bool(pressed),
+            value: InputValue::Bool(pressed),
         });
     }
     input.set_provider(Box::new(provider));
@@ -138,7 +138,7 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
         .iter()
         .find(|event| event.action_id == NAVIGATE_UP)?;
     let phase = action.phase;
-    assert_eq!(action.value, ActionValue::Bool(phase != ActionPhase::Canceled));
+    assert_eq!(action.value, InputValue::Bool(phase != ActionPhase::Canceled));
     if phase == ActionPhase::Started {
         let mut queue = fixture
             .app

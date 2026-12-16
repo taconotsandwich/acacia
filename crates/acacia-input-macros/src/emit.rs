@@ -150,13 +150,13 @@ fn handle_type(value: ValueKind) -> TokenStream {
         ValueKind::Button => quote!(bool),
         ValueKind::Axis => quote!(f32),
         ValueKind::Vector2 => quote!([f32; 2]),
-        ValueKind::Other | ValueKind::Untyped => quote!(::acacia_input::ActionValue),
+        ValueKind::Other | ValueKind::Untyped => quote!(::acacia_input::InputValue),
     }
 }
 
 fn frame_type(value: ValueKind) -> TokenStream {
     match value {
-        ValueKind::Button => quote!(::acacia_input::FixedButtonState),
+        ValueKind::Button => quote!(::acacia_input::InputButtonState),
         other => handle_type(other),
     }
 }

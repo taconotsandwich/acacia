@@ -58,12 +58,12 @@ pub use acacia_input_core::Key;
 pub use acacia_input_macros::controls;
 #[cfg(feature = "action-maps")]
 pub use context::{ContextStack, InputBlocking, InputContext, InputContextDescriptor, InputContextError};
-pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
+pub use control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, InputUser, MapId};
 #[cfg(feature = "action-maps")]
 pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
 pub use cursor::{CursorMode, CursorState};
 #[cfg(feature = "action-maps")]
-pub use intent_log::{ActionIntent, IntentLog};
+pub use intent_log::{InputIntent, IntentLog};
 #[cfg(feature = "action-maps")]
 pub use interaction::{Interaction, InteractionDescriptor, InteractionParseError, PressMode};
 #[cfg(feature = "action-maps")]
@@ -72,7 +72,7 @@ pub use mapping::ActionMapSet;
 #[doc(hidden)]
 pub use plugin::ActionPhaseEvent;
 #[cfg(feature = "action-maps")]
-pub use plugin::{ActionEvent, FixedInput, InputActionEvent, InputUnpairedDeviceUse, SchemeChangedEvent};
+pub use plugin::{ActionEvent, ControlSchemeChanged, FixedInput, InputActionEvent, InputUnpairedDeviceUse};
 pub use plugin::{InputPlugin, InputPollError, InputResource, InputValueLocation};
 pub use provider::{
     InputProvider, InputProviderRegistry, InputResolution, ProviderActionEvent, QueuedInputEvent, RawInputEvent,
@@ -80,9 +80,9 @@ pub use provider::{
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::{
-    AccessibilityMode, ActionPhase, ActionType, ActionValue, ActionValueParts, ActionValueType, ControlBindingKind,
-    CustomValueActuation, CustomValueActuationMode, CustomValueFieldSchema, CustomValueSchema, GamepadModel,
-    GamepadStick, custom_value_schema_hash, custom_value_type_id,
+    AccessibilityMode, ActionPhase, ActionType, ActionValueParts, CustomValueActuation, CustomValueActuationMode,
+    CustomValueFieldSchema, CustomValueSchema, GamepadModel, GamepadStick, InputControlBindingKind, InputValue,
+    InputValueKind, custom_value_schema_hash, custom_value_type_id,
 };
 pub use ui_port_sync::{sync_world_ui_context_and_cursor, sync_world_ui_input_port, ui_context_and_cursor_sync_system};
 
@@ -128,7 +128,7 @@ pub use rebind::InputOverrideIssue;
 #[doc(hidden)]
 pub mod fixed;
 #[cfg(feature = "action-maps")]
-pub use fixed::FixedButtonState;
+pub use fixed::InputButtonState;
 
 #[cfg(feature = "action-maps")]
 pub use plugin::InputRumbleError;

@@ -1,15 +1,15 @@
-use crate::control_path::{ControlId, ControlPathInterner, DeviceId};
+use crate::control_path::{ControlId, ControlPathInterner, InputDeviceId};
 use crate::hash::{HashMap, HashSet};
 use crate::layout::LayoutTable;
 use crate::plugin::process_raw_event;
-use crate::provider::{DeviceInfo, RawInputEvent};
+use crate::provider::{InputDeviceDescription, RawInputEvent};
 use crate::raw::{GamepadState, RawDeviceState};
 use crate::types::GamepadModel;
 
 #[cfg(feature = "action-maps")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct SourceDevice {
-    pub id: DeviceId,
+    pub id: InputDeviceId,
     pub connection: u64,
     pub ownership: u64,
 }
@@ -98,8 +98,8 @@ pub(crate) fn usage_controls<'a>(
 
 #[derive(Default)]
 pub(crate) struct PhysicalDevices {
-    devices: HashMap<DeviceId, PhysicalDevice>,
-    virtual_devices: HashSet<DeviceId>,
+    devices: HashMap<InputDeviceId, PhysicalDevice>,
+    virtual_devices: HashSet<InputDeviceId>,
     /// Pads whose device went away. Each stays in the aggregate, disconnected
     /// and with its held buttons released, until the device returns.
     unplugged_gamepads: Vec<GamepadState>,
@@ -114,7 +114,7 @@ impl PhysicalDevices {
         self.sequence
     }
 
-    fn ensure(&mut self, id: DeviceId) -> &mut PhysicalDevice {
+    fn ensure(&mut self, id: InputDeviceId) -> &mut PhysicalDevice {
         self.devices.entry(id).or_insert_with(|| {
             #[cfg(feature = "action-maps")]
             {
@@ -146,13 +146,13 @@ impl PhysicalDevices {
     }
 
     /// Registers a virtual device; true the first time.
-    pub fn register_virtual(&mut self, id: DeviceId, layout: &str) -> bool {
+    pub fn register_virtual(&mut self, id: InputDeviceId, layout: &str) -> bool {
         self.ensure(id).layouts.insert(layout.to_owned());
         self.virtual_devices.insert(id)
     }
 
     #[cfg(feature = "action-maps")]
-    pub fn set_usages(&mut self, id: DeviceId, usages: HashMap<String, String>) {
+    pub fn set_usages(&mut self, id: InputDeviceId, usages: HashMap<String, String>) {
         if let Some(device) = self.devices.get_mut(&id) {
             device.usages = usages;
         }
@@ -161,7 +161,7 @@ impl PhysicalDevices {
     #[cfg(feature = "action-maps")]
     pub fn refresh_usages<'a>(
         &mut self,
-        id: DeviceId,
+        id: InputDeviceId,
         layouts: &LayoutTable,
         layout: &str,
         moved: impl Fn(&str) -> Option<&'a str>,
@@ -182,7 +182,7 @@ impl PhysicalDevices {
         }
     }
 
-    pub fn sync(&mut self, current: &[DeviceInfo], layouts: &LayoutTable) {
+    pub fn sync(&mut self, current: &[InputDeviceDescription], layouts: &LayoutTable) {
         let unplugged = &mut self.unplugged_gamepads;
         self.devices.retain(|id, device| {
             if self.virtual_devices.contains(id) || current.iter().any(|info| info.id == *id) {
@@ -210,7 +210,7 @@ impl PhysicalDevices {
     }
 
     /// Gives a newly connected pad its name and model before its first input.
-    pub fn connect_gamepad(&mut self, id: DeviceId, name: String, model: GamepadModel) {
+    pub fn connect_gamepad(&mut self, id: InputDeviceId, name: String, model: GamepadModel) {
         if let Some(device) = self.devices.get_mut(&id) {
             device.raw.connect_gamepad(id, name, model);
         }
@@ -232,23 +232,23 @@ impl PhysicalDevices {
         true
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (DeviceId, &PhysicalDevice)> {
+    pub fn iter(&self) -> impl Iterator<Item = (InputDeviceId, &PhysicalDevice)> {
         let mut devices = self.devices.iter().map(|(id, state)| (*id, state)).collect::<Vec<_>>();
         devices.sort_by_key(|(id, _)| id.0);
         devices.into_iter()
     }
 
-    pub fn get(&self, id: DeviceId) -> Option<&PhysicalDevice> {
+    pub fn get(&self, id: InputDeviceId) -> Option<&PhysicalDevice> {
         self.devices.get(&id)
     }
 
-    pub fn get_mut(&mut self, id: DeviceId) -> Option<&mut PhysicalDevice> {
+    pub fn get_mut(&mut self, id: InputDeviceId) -> Option<&mut PhysicalDevice> {
         self.devices.get_mut(&id)
     }
 
     /// Each virtual device with each of its layouts.
     #[cfg(feature = "action-maps")]
-    pub fn virtual_devices(&self) -> impl Iterator<Item = (DeviceId, &'static str)> + '_ {
+    pub fn virtual_devices(&self) -> impl Iterator<Item = (InputDeviceId, &'static str)> + '_ {
         self.iter()
             .filter(|(id, _)| self.virtual_devices.contains(id))
             .flat_map(|(id, device)| {

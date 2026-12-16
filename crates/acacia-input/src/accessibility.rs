@@ -2,7 +2,7 @@ use crate::hash::HashMap;
 use smallvec::SmallVec;
 
 use crate::control_path::ActionId;
-use crate::intent_log::ActionIntent;
+use crate::intent_log::InputIntent;
 use crate::types::{AccessibilityMode, ActionPhase};
 
 pub(crate) type AuthoredAccessibility = HashMap<String, AccessibilityMode>;
@@ -66,7 +66,7 @@ impl AccessibilityState {
         self.auto_repeat_timers.remove(&action_id);
     }
 
-    pub fn transform(&mut self, intent: ActionIntent, current_time: f64) -> SmallVec<[ActionIntent; 2]> {
+    pub fn transform(&mut self, intent: InputIntent, current_time: f64) -> SmallVec<[InputIntent; 2]> {
         let mode = self.get_mode(intent.action_id);
 
         match mode {

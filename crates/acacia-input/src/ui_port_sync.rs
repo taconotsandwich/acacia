@@ -712,7 +712,7 @@ impl InputResource {
             return out;
         }
 
-        let is_keyboard_device = |dev: Option<crate::DeviceId>| -> bool {
+        let is_keyboard_device = |dev: Option<crate::InputDeviceId>| -> bool {
             dev.and_then(|id| self.physical.get(id))
                 .is_some_and(|d| d.layouts.contains("Keyboard"))
         };
@@ -737,7 +737,7 @@ impl InputResource {
         if let Some(id) = nav_id {
             let val = state.intent_log.current_value(id);
             let next_dir = match val {
-                crate::ActionValue::Vector2([x, y]) => {
+                crate::InputValue::Vector2([x, y]) => {
                     let threshold = if self.prev_ui_nav_direction.is_some() {
                         0.35
                     } else {

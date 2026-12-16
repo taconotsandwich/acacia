@@ -3,7 +3,7 @@ use crate::{InputResource, InputUser, MapId};
 
 mod history;
 pub(crate) use history::{FixedActionRecord, FixedFrameRecord, FrameCursor};
-pub use history::{FixedActionSample, FixedButtonState, FixedFrameSample};
+pub use history::{FixedActionSample, FixedFrameSample, InputButtonState};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum FixedFrameError {
@@ -146,7 +146,7 @@ pub(crate) fn capture_frame(
                 .back()
                 .and_then(|record| record.actions.iter().find(|entry| entry.action == action.action_id));
             let value = state.intent_log.current_value(action.action_id);
-            let value = if matches!(value, crate::ActionValue::None) {
+            let value = if matches!(value, crate::InputValue::None) {
                 typed_neutral(maps, &action.value_type)
             } else {
                 value
@@ -187,8 +187,8 @@ pub(crate) fn capture_frame(
     FixedFrameRecord { frame, actions }
 }
 
-fn typed_neutral(maps: &crate::mapping::ActionMapSet, kind: &crate::ActionValueType) -> crate::ActionValue {
-    use crate::{ActionValue as Value, ActionValueType as Kind};
+fn typed_neutral(maps: &crate::mapping::ActionMapSet, kind: &crate::InputValueKind) -> crate::InputValue {
+    use crate::{InputValue as Value, InputValueKind as Kind};
     match kind {
         Kind::None => Value::None,
         Kind::Button => Value::Bool(false),

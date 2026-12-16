@@ -13,8 +13,8 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use super::{enter, output_turn, write_manifest};
 
 use acacia_audio::{AudioClip, AudioMixer, AudioOutputMode, AudioPlayOptions, AudioState, EnvelopeOptions};
-use acacia_input::control_path::DeviceId;
-use acacia_input::provider::{DeviceInfo, RawInputEvent};
+use acacia_input::control_path::InputDeviceId;
+use acacia_input::provider::{InputDeviceDescription, RawInputEvent};
 use acacia_input::raw::TextInputEvent;
 use acacia_input::{ControlPathInterner, InputProvider, InputResource};
 
@@ -33,15 +33,15 @@ enum Call {
 #[derive(Clone)]
 struct FakePad {
     calls: Arc<Mutex<Vec<Call>>>,
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
 }
 
 impl FakePad {
     fn new() -> Self {
         Self {
             calls: Arc::default(),
-            devices: vec![DeviceInfo {
-                id: DeviceId(PAD),
+            devices: vec![InputDeviceDescription {
+                id: InputDeviceId(PAD),
                 layout: "Gamepad".into(),
                 name: "Fake pad".to_owned(),
                 platform_user: None,
@@ -64,11 +64,11 @@ impl InputProvider for FakePad {
     ) {
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
-    fn set_haptics(&mut self, device: DeviceId, low: f32, high: f32, _duration: f32) {
+    fn set_haptics(&mut self, device: InputDeviceId, low: f32, high: f32, _duration: f32) {
         self.calls.lock().unwrap().push(Call::Set {
             device: device.0,
             low,
@@ -76,7 +76,7 @@ impl InputProvider for FakePad {
         });
     }
 
-    fn stop_haptics(&mut self, device: DeviceId) {
+    fn stop_haptics(&mut self, device: InputDeviceId) {
         self.calls.lock().unwrap().push(Call::Stop(device.0));
     }
 }

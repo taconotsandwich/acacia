@@ -11,16 +11,16 @@ impl InputProvider for MovedSubmitProvider {
         self.0.poll(events, text, controls);
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         self.0.devices()
     }
 
-    fn usage_control(&self, device_id: DeviceId, usage: &str) -> Option<&str> {
-        (device_id == DeviceId(100) && usage == "Submit").then_some("Gamepad/East")
+    fn usage_control(&self, device_id: InputDeviceId, usage: &str) -> Option<&str> {
+        (device_id == InputDeviceId(100) && usage == "Submit").then_some("Gamepad/East")
     }
 
-    fn set_haptics(&mut self, _: DeviceId, _: f32, _: f32, _: f32) {}
-    fn stop_haptics(&mut self, _: DeviceId) {}
+    fn set_haptics(&mut self, _: InputDeviceId, _: f32, _: f32, _: f32) {}
+    fn stop_haptics(&mut self, _: InputDeviceId) {}
 }
 
 #[test]
@@ -41,8 +41,8 @@ usage = "Submit"
     let mut poll = |events: &[(u32, &str, bool)]| {
         let mut provider = MovedSubmitProvider(MockProvider::with_devices(
             [100, 101]
-                .map(|id| DeviceInfo {
-                    id: DeviceId(id),
+                .map(|id| InputDeviceDescription {
+                    id: InputDeviceId(id),
                     layout: "Gamepad".into(),
                     name: format!("Pad {id}"),
                     platform_user: None,
@@ -52,9 +52,9 @@ usage = "Submit"
         ));
         for &(device, path, pressed) in events {
             provider.0.enqueue(QueuedInputEvent {
-                device_id: DeviceId(device),
+                device_id: InputDeviceId(device),
                 control_path: path.to_owned().into(),
-                value: ActionValue::Bool(pressed),
+                value: InputValue::Bool(pressed),
             });
         }
         input.set_provider(Box::new(provider));

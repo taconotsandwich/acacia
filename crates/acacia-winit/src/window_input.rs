@@ -13,10 +13,10 @@
 //! the platform is told it.
 
 use acacia_core::{CursorLockMode, Rect};
-use acacia_input_core::control_path::DeviceId;
+use acacia_input_core::control_path::InputDeviceId;
 use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::TextInputEvent;
-use acacia_input_core::types::ActionValue;
+use acacia_input_core::types::InputValue;
 use acacia_window::{
     PointerButton, PointerId, WindowEvent, WindowEventKind, WindowInputFrame, WindowTextEvent, Windows,
 };
@@ -38,9 +38,9 @@ pub(crate) fn adapt_device_motion(event: &winit::event::DeviceEvent, focused: bo
         return None;
     };
     focused.then(|| QueuedInputEvent {
-        device_id: DeviceId(1),
+        device_id: InputDeviceId(1),
         control_path: "Mouse/Delta".into(),
-        value: ActionValue::Vector2([*x as f32, *y as f32]),
+        value: InputValue::Vector2([*x as f32, *y as f32]),
     })
 }
 
@@ -71,9 +71,9 @@ pub(crate) fn motion_window_event(event: &winit::event::DeviceEvent, windows: &W
 /// frame stays a press and a release), and the wheel movement accumulated over
 /// the whole frame. Key edges follow, carrying the backend's own control path.
 pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMut(QueuedInputEvent)) {
-    let mut raw = |control_path: Cow<'static, str>, value: ActionValue| {
+    let mut raw = |control_path: Cow<'static, str>, value: InputValue| {
         emit(QueuedInputEvent {
-            device_id: DeviceId(0),
+            device_id: InputDeviceId(0),
             control_path,
             value,
         });
@@ -81,21 +81,21 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
 
     if let Some(pointer) = frame.pointer(PointerId::MOUSE) {
         if pointer.moved() {
-            raw("Mouse/Position".into(), ActionValue::Vector2(pointer.position()));
+            raw("Mouse/Position".into(), InputValue::Vector2(pointer.position()));
         }
         for edge in pointer.transitions() {
             if let Some(name) = edge.button.control_name() {
-                raw(format!("Mouse/{name}").into(), ActionValue::Bool(edge.pressed));
+                raw(format!("Mouse/{name}").into(), InputValue::Bool(edge.pressed));
             }
         }
         let wheel = pointer.wheel();
         if wheel != [0.0, 0.0] {
-            raw("Mouse/ScrollDelta".into(), ActionValue::Vector2(wheel));
+            raw("Mouse/ScrollDelta".into(), InputValue::Vector2(wheel));
         }
     }
 
     for edge in frame.key_transitions() {
-        raw(edge.control_path.clone().into(), ActionValue::Bool(edge.pressed));
+        raw(edge.control_path.clone().into(), InputValue::Bool(edge.pressed));
     }
 }
 

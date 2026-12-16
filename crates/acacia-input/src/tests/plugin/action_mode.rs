@@ -1,10 +1,10 @@
 /// What a test provider was handed, and what it hands over at the next poll.
 #[derive(Default)]
 struct ProviderLog {
-    devices: Vec<DeviceId>,
+    devices: Vec<InputDeviceId>,
     controls: Vec<QueuedInputEvent>,
     actions: Vec<crate::provider::ProviderActionEvent>,
-    reports: Vec<(crate::InputUser, Vec<DeviceId>, Vec<crate::MapId>)>,
+    reports: Vec<(crate::InputUser, Vec<InputDeviceId>, Vec<crate::MapId>)>,
     panels: Vec<crate::InputUser>,
 }
 
@@ -13,7 +13,7 @@ type SharedProviderLog = std::sync::Arc<std::sync::Mutex<ProviderLog>>;
 /// One pad, in the given resolution mode; in action mode it has a binding
 /// panel.
 struct ModeProvider {
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
     resolution: crate::provider::InputResolution,
     log: SharedProviderLog,
 }
@@ -29,15 +29,15 @@ impl crate::provider::InputProvider for ModeProvider {
         events.extend(log.controls.drain(..).map(|event| event.intern(controls)));
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+    fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
 
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
 
-    fn resolution(&self, _device_id: DeviceId) -> crate::provider::InputResolution {
+    fn resolution(&self, _device_id: InputDeviceId) -> crate::provider::InputResolution {
         self.resolution
     }
 
@@ -45,7 +45,7 @@ impl crate::provider::InputProvider for ModeProvider {
         actions.append(&mut self.log.lock().unwrap().actions);
     }
 
-    fn active_maps_changed(&mut self, user: crate::InputUser, devices: &[DeviceId], maps: &[crate::MapId]) {
+    fn active_maps_changed(&mut self, user: crate::InputUser, devices: &[InputDeviceId], maps: &[crate::MapId]) {
         self.log
             .lock()
             .unwrap()
@@ -53,7 +53,7 @@ impl crate::provider::InputProvider for ModeProvider {
             .push((user, devices.to_vec(), maps.to_vec()));
     }
 
-    fn binding_panel(&mut self, user: crate::InputUser, devices: &[DeviceId]) -> Option<crate::provider::InputBindingPanel> {
+    fn binding_panel(&mut self, user: crate::InputUser, devices: &[InputDeviceId]) -> Option<crate::provider::InputBindingPanel> {
         let opens = self.resolution == crate::provider::InputResolution::Actions
             && devices.iter().any(|device| self.devices[0].id == *device);
         let log = self.log.clone();
@@ -69,10 +69,10 @@ fn mode_provider(
     resolution: crate::provider::InputResolution,
 ) -> (Box<ModeProvider>, SharedProviderLog) {
     let log = SharedProviderLog::default();
-    log.lock().unwrap().devices.push(DeviceId(id));
+    log.lock().unwrap().devices.push(InputDeviceId(id));
     let provider = ModeProvider {
-        devices: vec![DeviceInfo {
-            id: DeviceId(id),
+        devices: vec![InputDeviceDescription {
+            id: InputDeviceId(id),
             layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
@@ -94,15 +94,15 @@ fn action_mode_fixture() -> (InputResource, SharedProviderLog, SharedProviderLog
     (input, pad_log, steam_log)
 }
 
-fn write_control(log: &SharedProviderLog, device: u32, path: &'static str, value: ActionValue) {
+fn write_control(log: &SharedProviderLog, device: u32, path: &'static str, value: InputValue) {
     log.lock().unwrap().controls.push(QueuedInputEvent {
-        device_id: DeviceId(device),
+        device_id: InputDeviceId(device),
         control_path: path.into(),
         value,
     });
 }
 
-fn write_action(log: &SharedProviderLog, user: crate::InputUser, action: crate::ActionId, value: ActionValue) {
+fn write_action(log: &SharedProviderLog, user: crate::InputUser, action: crate::ActionId, value: InputValue) {
     let mut log = log.lock().unwrap();
     let devices = log.devices.clone();
     log.actions.push(crate::provider::ProviderActionEvent {
@@ -118,15 +118,15 @@ fn action_mode_provider_writes_actions_and_bindings_are_skipped() {
     let (mut input, pad, steam) = action_mode_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(30)).unwrap();
-    input.pair(second, DeviceId(10)).unwrap();
+    input.pair(first, InputDeviceId(30)).unwrap();
+    input.pair(second, InputDeviceId(10)).unwrap();
     let movement = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
 
-    write_control(&steam, 30, "Gamepad/LeftStickX", ActionValue::Axis(0.5));
-    write_control(&steam, 30, "Gamepad/South", ActionValue::Bool(true));
-    write_action(&steam, first, fire, ActionValue::Bool(true));
-    write_control(&pad, 10, "Gamepad/South", ActionValue::Bool(true));
+    write_control(&steam, 30, "Gamepad/LeftStickX", InputValue::Axis(0.5));
+    write_control(&steam, 30, "Gamepad/South", InputValue::Bool(true));
+    write_action(&steam, first, fire, InputValue::Bool(true));
+    write_control(&pad, 10, "Gamepad/South", InputValue::Bool(true));
     input.poll_tick(0.125).unwrap();
     let log = &input.user(first).unwrap().intent_log;
     assert!(log.is_pressed(fire), "the provider's press");
@@ -140,7 +140,7 @@ fn action_mode_provider_writes_actions_and_bindings_are_skipped() {
     );
 
     // South stays held on the action-mode pad; the provider's release wins.
-    write_action(&steam, first, fire, ActionValue::Bool(false));
+    write_action(&steam, first, fire, InputValue::Bool(false));
     input.poll_tick(0.125).unwrap();
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
 
@@ -156,7 +156,7 @@ fn pushing_a_context_reports_the_users_active_maps() {
     let (mut input, _pad, steam) = action_mode_fixture();
     let primary = input.primary_user();
     let first = input.add_user().unwrap();
-    input.pair(first, DeviceId(30)).unwrap();
+    input.pair(first, InputDeviceId(30)).unwrap();
     let gameplay = input.action_maps.map_id("Gameplay").unwrap();
     let menu = input.action_maps.map_id("Menu").unwrap();
     let take_reports = || std::mem::take(&mut steam.lock().unwrap().reports);
@@ -165,8 +165,8 @@ fn pushing_a_context_reports_the_users_active_maps() {
     assert_eq!(
         take_reports(),
         [
-            (primary, vec![DeviceId(10)], vec![gameplay]),
-            (first, vec![DeviceId(30)], vec![gameplay]),
+            (primary, vec![InputDeviceId(10)], vec![gameplay]),
+            (first, vec![InputDeviceId(30)], vec![gameplay]),
         ]
     );
 
@@ -184,7 +184,7 @@ fn pushing_a_context_reports_the_users_active_maps() {
     input.poll_tick(0.125).unwrap();
     assert_eq!(
         take_reports(),
-        [(first, vec![DeviceId(30)], vec![menu, gameplay])]
+        [(first, vec![InputDeviceId(30)], vec![menu, gameplay])]
     );
 
     input.poll_tick(0.125).unwrap();

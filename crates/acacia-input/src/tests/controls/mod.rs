@@ -1,6 +1,6 @@
 use crate::config::InputConfig;
 use crate::fixed::{FixedActionSample, FixedFrameSample};
-use crate::{ActionValue, ControlPathInterner, FixedButtonState, InputMapFrame};
+use crate::{ControlPathInterner, InputButtonState, InputMapFrame, InputValue};
 
 #[crate::controls("PlayerControls.acaciadata", layouts = ["TestPad.acaciadata"])]
 struct PlayerControls;
@@ -36,7 +36,7 @@ fn controls_macro_ids_match_the_runtime_ids() {
 #[test]
 fn controls_macro_frame_reads_typed_values() {
     let gameplay = PlayerControls::GAMEPLAY;
-    let jump = FixedButtonState {
+    let jump = InputButtonState {
         is_pressed: true,
         was_pressed: true,
         was_released: false,
@@ -47,12 +47,12 @@ fn controls_macro_frame_reads_typed_values() {
         actions: vec![
             FixedActionSample {
                 action: gameplay.r#move.id(),
-                value: ActionValue::Vector2([0.5, -1.0]),
-                button: FixedButtonState::default(),
+                value: InputValue::Vector2([0.5, -1.0]),
+                button: InputButtonState::default(),
             },
             FixedActionSample {
                 action: gameplay.jump.id(),
-                value: ActionValue::Bool(true),
+                value: InputValue::Bool(true),
                 button: jump.clone(),
             },
         ],

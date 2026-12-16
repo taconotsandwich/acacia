@@ -207,11 +207,11 @@ fn build_produces_correct_action_map_set_with_action_ids() {
 
     let move_def = map.actions.get("Move").unwrap();
     assert_eq!(move_def.action_type, ActionType::Vector2);
-    assert_eq!(move_def.value_type, ActionValueType::Vector2);
+    assert_eq!(move_def.value_type, InputValueKind::Vector2);
 
     let jump_def = map.actions.get("Jump").unwrap();
     assert_eq!(jump_def.action_type, ActionType::Button);
-    assert_eq!(jump_def.value_type, ActionValueType::Button);
+    assert_eq!(jump_def.value_type, InputValueKind::Button);
 
     assert_eq!(move_def.key, "Gameplay/Move");
     assert_eq!(move_def.action_id, ActionId::from_key("Gameplay/Move"));
@@ -350,5 +350,5 @@ path = "Keyboard/KeyW"
     let map = map_set.maps.get("Debug").unwrap();
     let action_def = map.actions.get("AnyInput").unwrap();
     assert_eq!(action_def.action_type, ActionType::PassThrough);
-    assert_eq!(action_def.value_type, ActionValueType::None);
+    assert_eq!(action_def.value_type, InputValueKind::None);
 }

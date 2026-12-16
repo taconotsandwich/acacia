@@ -39,11 +39,11 @@ parts={up="Keyboard/KeyW", down="Keyboard/KeyS", left="Keyboard/KeyA", right="Ke
     assert_eq!(input.binding_path(&down).unwrap(), "Keyboard/KeyS");
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        ActionValue::Vector2([0.0, 1.0])
+        InputValue::Vector2([0.0, 1.0])
     );
     assert!(!input.primary().intent_log.is_pressed(jump));
 }
@@ -102,11 +102,11 @@ fn rejected_rebind_finishes_once_and_consumes_its_candidate() {
         .unwrap();
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Enter", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Enter", InputValue::Bool(true))],
     );
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Rejected {
+        Some(&crate::rebind::InputRebindStatus::Rejected {
             path: "Keyboard/Enter".into()
         })
     );

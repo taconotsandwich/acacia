@@ -1,14 +1,14 @@
 fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvider {
-    let mut devices = vec![DeviceInfo {
-        id: DeviceId(0),
+    let mut devices = vec![InputDeviceDescription {
+        id: InputDeviceId(0),
         layout: "Keyboard".into(),
         name: "Test keyboard".into(),
         platform_user: None,
         controls: Vec::new(),
     }];
     if with_pad {
-        devices.push(DeviceInfo {
-            id: DeviceId(10),
+        devices.push(InputDeviceDescription {
+            id: InputDeviceId(10),
             layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
@@ -18,9 +18,9 @@ fn u9_mixed_provider(with_pad: bool, events: &[(u32, &str, bool)]) -> MockProvid
     let mut provider = MockProvider::with_devices(devices);
     for (device, path, held) in events {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(*device),
+            device_id: InputDeviceId(*device),
             control_path: (*path).to_owned().into(),
-            value: ActionValue::Bool(*held),
+            value: InputValue::Bool(*held),
         });
     }
     provider
@@ -95,8 +95,8 @@ fn blocked_composite_parts_do_not_claim_the_remaining_parts_source() {
         .collect::<Vec<_>>();
     assert_eq!(events.len(), 3);
     for event in events {
-        assert_eq!(event.value, ActionValue::Vector2([0.0, 1.0]));
-        assert_eq!(event.device, Some(DeviceId(0)));
+        assert_eq!(event.value, InputValue::Vector2([0.0, 1.0]));
+        assert_eq!(event.device, Some(InputDeviceId(0)));
     }
     assert_eq!(reads.second, reads.first);
 }
@@ -126,8 +126,8 @@ fn a_partial_retained_composite_uses_its_still_connected_source() {
         .collect::<Vec<_>>();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].event, crate::InputActionEvent::Actuated);
-    assert_eq!(events[0].value, ActionValue::Vector2([0.0, 1.0]));
-    assert_eq!(events[0].device, Some(DeviceId(0)));
+    assert_eq!(events[0].value, InputValue::Vector2([0.0, 1.0]));
+    assert_eq!(events[0].device, Some(InputDeviceId(0)));
     assert_eq!(reads.second, reads.first);
 }
 
@@ -150,8 +150,8 @@ fn a_released_composite_part_does_not_claim_the_still_held_parts_source() {
         .collect::<Vec<_>>();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].event, crate::InputActionEvent::Actuated);
-    assert_eq!(events[0].value, ActionValue::Vector2([1.0, 0.0]));
-    assert_eq!(events[0].device, Some(DeviceId(10)));
+    assert_eq!(events[0].value, InputValue::Vector2([1.0, 0.0]));
+    assert_eq!(events[0].device, Some(InputDeviceId(10)));
     assert_eq!(reads.second, reads.first);
 }
 
@@ -179,11 +179,11 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
     action.action_type = crate::ActionType::PassThrough;
     let mut provider = MockProvider::with_keyboard_and_mouse();
     for (device, path, value) in [
-        (0, "Keyboard/Shift", ActionValue::Bool(true)),
-        (1, "Mouse/Position", ActionValue::Vector2([3.0, 4.0])),
+        (0, "Keyboard/Shift", InputValue::Bool(true)),
+        (1, "Mouse/Position", InputValue::Vector2([3.0, 4.0])),
     ] {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(device),
+            device_id: InputDeviceId(device),
             control_path: path.into(),
             value,
         });
@@ -199,9 +199,9 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
     app.update();
     let mut provider = MockProvider::with_keyboard_and_mouse();
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(1),
+        device_id: InputDeviceId(1),
         control_path: "Mouse/Position".into(),
-        value: ActionValue::Vector2([0.0, 0.0]),
+        value: InputValue::Vector2([0.0, 0.0]),
     });
     app.world
         .resource_mut::<InputResource>()
@@ -210,7 +210,7 @@ parts={modifier="Keyboard/Shift",binding="Mouse/Position"}
     let reads = app.world.resource::<U9ActionReads>();
     assert_eq!(reads.first[1].len(), 1);
     assert_eq!(reads.first[1][0].event, crate::InputActionEvent::Performed);
-    assert_eq!(reads.first[1][0].value, ActionValue::Vector2([0.0, 0.0]));
-    assert_eq!(reads.first[1][0].device, Some(DeviceId(1)));
+    assert_eq!(reads.first[1][0].value, InputValue::Vector2([0.0, 0.0]));
+    assert_eq!(reads.first[1][0].device, Some(InputDeviceId(1)));
     assert_eq!(reads.second, reads.first);
 }

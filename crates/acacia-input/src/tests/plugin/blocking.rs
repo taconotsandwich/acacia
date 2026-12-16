@@ -75,7 +75,7 @@ fn blocking_masks_individual_composite_parts_before_processors() {
     input.resolve_current_raw_state(0.125);
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        ActionValue::Vector2([1.0, 0.0])
+        InputValue::Vector2([1.0, 0.0])
     );
 }
 
@@ -225,7 +225,7 @@ fn fully_blocked_composites_do_not_reactuate_a_latch_through_processors() {
     {
         let map = input.action_maps.maps.get_mut("Gameplay").unwrap();
         map.actions.get_mut("Jump").unwrap().action_type = crate::ActionType::Axis;
-        map.actions.get_mut("Jump").unwrap().value_type = crate::ActionValueType::Axis;
+        map.actions.get_mut("Jump").unwrap().value_type = crate::InputValueKind::Axis;
         let binding = &mut map.bindings.get_mut(&jump).unwrap()[0];
         binding.source =
             crate::mapping::BindingSource::Composite(crate::mapping::CompositeBinding::TwoKey {
@@ -351,7 +351,7 @@ fn text_capture_releases_keyboard_actions_but_not_the_keyboard() {
     );
     assert_eq!(
         input.primary().intent_log.current_value(movement),
-        ActionValue::Vector2([0.0, 0.0])
+        InputValue::Vector2([0.0, 0.0])
     );
     assert!(
         input.raw_state.keyboard.is_held(space),

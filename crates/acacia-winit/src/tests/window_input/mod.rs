@@ -96,7 +96,7 @@ fn adapt_text_requested(window: WindowId, text_input_enabled: bool, events: &[Wi
 
 /// Fold backend events into per-window frames, then adapt one window's frame
 /// the way the frame boundary does for the primary window.
-fn adapt(window: WindowId, events: &[WindowEvent]) -> Vec<(String, ActionValue)> {
+fn adapt(window: WindowId, events: &[WindowEvent]) -> Vec<(String, InputValue)> {
     let mut adapted = Vec::new();
     if let Some(frame) = frames_with(events).get(window) {
         adapt_gameplay_input(frame, |event| {
@@ -120,9 +120,9 @@ fn primary_gameplay_input_reads_the_window_frame() {
     assert_eq!(
         adapted,
         vec![
-            ("Mouse/Position".to_string(), ActionValue::Vector2([40.0, 60.0])),
-            ("Mouse/LeftButton".to_string(), ActionValue::Bool(true)),
-            ("Keyboard/Space".to_string(), ActionValue::Bool(true)),
+            ("Mouse/Position".to_string(), InputValue::Vector2([40.0, 60.0])),
+            ("Mouse/LeftButton".to_string(), InputValue::Bool(true)),
+            ("Keyboard/Space".to_string(), InputValue::Bool(true)),
         ]
     );
 }
@@ -142,10 +142,10 @@ fn a_press_and_release_inside_one_frame_stays_two_edges_in_order() {
     assert_eq!(
         adapted,
         vec![
-            ("Mouse/RightButton".to_string(), ActionValue::Bool(true)),
-            ("Mouse/RightButton".to_string(), ActionValue::Bool(false)),
-            ("Keyboard/KeyA".to_string(), ActionValue::Bool(true)),
-            ("Keyboard/KeyA".to_string(), ActionValue::Bool(false)),
+            ("Mouse/RightButton".to_string(), InputValue::Bool(true)),
+            ("Mouse/RightButton".to_string(), InputValue::Bool(false)),
+            ("Keyboard/KeyA".to_string(), InputValue::Bool(true)),
+            ("Keyboard/KeyA".to_string(), InputValue::Bool(false)),
         ]
     );
 }
@@ -163,7 +163,7 @@ fn a_held_key_reaches_gameplay_as_one_press() {
         ],
     );
 
-    assert_eq!(adapted, vec![("Keyboard/KeyA".to_string(), ActionValue::Bool(true))]);
+    assert_eq!(adapted, vec![("Keyboard/KeyA".to_string(), InputValue::Bool(true))]);
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn wheel_reaches_gameplay_as_one_accumulated_scroll_delta() {
 
     assert_eq!(
         adapted,
-        vec![("Mouse/ScrollDelta".to_string(), ActionValue::Vector2([0.0, 4.0]))]
+        vec![("Mouse/ScrollDelta".to_string(), InputValue::Vector2([0.0, 4.0]))]
     );
 }
 
@@ -230,7 +230,7 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     };
     assert_eq!(
         adapted(&frames),
-        vec![("Keyboard/KeyW".to_string(), ActionValue::Bool(false))]
+        vec![("Keyboard/KeyW".to_string(), InputValue::Bool(false))]
     );
 
     // The platform keeps following the pointer that pressed in the window and
@@ -239,7 +239,7 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, false));
     assert_eq!(
         adapted(&frames),
-        vec![("Mouse/LeftButton".to_string(), ActionValue::Bool(false))]
+        vec![("Mouse/LeftButton".to_string(), InputValue::Bool(false))]
     );
 }
 
@@ -255,7 +255,7 @@ fn buttons_without_a_gameplay_control_are_dropped() {
 
     assert_eq!(
         adapted,
-        vec![("Mouse/MiddleButton".to_string(), ActionValue::Bool(true))]
+        vec![("Mouse/MiddleButton".to_string(), InputValue::Bool(true))]
     );
 }
 
@@ -269,7 +269,7 @@ fn adapted_events_carry_the_raw_input_device() {
     adapt_gameplay_input(frames.get(PRIMARY_WINDOW_ID).expect("primary frame"), |event| {
         devices.push(event.device_id)
     });
-    assert_eq!(devices, vec![DeviceId(0)]);
+    assert_eq!(devices, vec![InputDeviceId(0)]);
 }
 
 #[test]
@@ -480,9 +480,9 @@ fn device_motion_produces_mouse_delta_while_locked() {
     };
     let motion = winit::event::DeviceEvent::MouseMotion { delta: (3.5, -2.0) };
     let event = adapt_device_motion(&motion, state.focused).expect("raw motion reaches gameplay while locked");
-    assert_eq!(event.device_id, DeviceId(1));
+    assert_eq!(event.device_id, InputDeviceId(1));
     assert_eq!(event.control_path, "Mouse/Delta");
-    assert_eq!(event.value, ActionValue::Vector2([3.5, -2.0]));
+    assert_eq!(event.value, InputValue::Vector2([3.5, -2.0]));
     assert!(adapt_device_motion(&motion, false).is_none());
     assert!(
         adapt_device_motion(
@@ -564,8 +564,8 @@ fn back_button_produces_mouse_button4() {
                 ]
             ),
             vec![
-                (path.to_string(), ActionValue::Bool(true)),
-                (path.to_string(), ActionValue::Bool(false))
+                (path.to_string(), InputValue::Bool(true)),
+                (path.to_string(), InputValue::Bool(false))
             ]
         );
     }

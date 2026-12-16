@@ -1,7 +1,7 @@
 use super::*;
 
-const VIRTUAL_KEYBOARD: DeviceId = DeviceId(u32::MAX);
-const VIRTUAL_MOUSE: DeviceId = DeviceId(u32::MAX - 1);
+const VIRTUAL_KEYBOARD: InputDeviceId = InputDeviceId(u32::MAX);
+const VIRTUAL_MOUSE: InputDeviceId = InputDeviceId(u32::MAX - 1);
 
 impl InputResource {
     pub fn drive_keyboard_held<S: AsRef<str>>(&mut self, keys: &[S]) {
@@ -41,7 +41,7 @@ impl InputResource {
                 &RawInputEvent {
                     device_id: VIRTUAL_MOUSE,
                     control,
-                    value: ActionValue::Vector2(value),
+                    value: InputValue::Vector2(value),
                 },
                 &self.interner,
             );
@@ -60,7 +60,7 @@ impl InputResource {
         }
     }
 
-    fn drive_buttons<S: AsRef<str>>(&mut self, device: DeviceId, layout: &str, buttons: &[S]) {
+    fn drive_buttons<S: AsRef<str>>(&mut self, device: InputDeviceId, layout: &str, buttons: &[S]) {
         self.scratch.drive_desired_control_ids.clear();
         self.scratch.drive_desired_control_ids.extend(
             buttons
@@ -84,7 +84,7 @@ impl InputResource {
                 &RawInputEvent {
                     device_id: device,
                     control,
-                    value: ActionValue::Bool(false),
+                    value: InputValue::Bool(false),
                 },
                 &self.interner,
             );
@@ -102,7 +102,7 @@ impl InputResource {
                     &RawInputEvent {
                         device_id: device,
                         control,
-                        value: ActionValue::Bool(true),
+                        value: InputValue::Bool(true),
                     },
                     &self.interner,
                 );

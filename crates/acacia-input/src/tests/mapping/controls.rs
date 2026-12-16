@@ -1,6 +1,6 @@
 use super::*;
 use crate::accessibility::AccessibilityConfig;
-use crate::control_path::DeviceId;
+use crate::control_path::InputDeviceId;
 use crate::raw::gamepad::GamepadState;
 use crate::types::GamepadModel;
 
@@ -11,7 +11,7 @@ fn resolve_control_value_keyboard_press() {
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(id));
     let value = resolve_control_value("Keyboard/Space", &raw, &interner);
-    assert_eq!(value, ActionValue::Bool(true));
+    assert_eq!(value, InputValue::Bool(true));
 }
 
 #[test]
@@ -20,7 +20,7 @@ fn resolve_control_value_keyboard_not_pressed() {
     interner.intern("Keyboard/Space");
     let raw = RawDeviceState::new();
     let value = resolve_control_value("Keyboard/Space", &raw, &interner);
-    assert_eq!(value, ActionValue::Bool(false));
+    assert_eq!(value, InputValue::Bool(false));
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn resolve_control_value_unknown_path_returns_default() {
     let interner = ControlPathInterner::new();
     let raw = RawDeviceState::new();
     let value = resolve_control_value("Unknown/device/control", &raw, &interner);
-    assert_eq!(value, ActionValue::default());
+    assert_eq!(value, InputValue::default());
 }
 
 #[test]
@@ -36,11 +36,11 @@ fn resolve_control_value_custom_provider_path() {
     let mut interner = ControlPathInterner::new();
     let id = interner.intern("VRController/Left/Trigger");
     let mut raw = RawDeviceState::new();
-    raw.set_generic(ControlId(id), ActionValue::Axis(0.75));
+    raw.set_generic(ControlId(id), InputValue::Axis(0.75));
 
     let value = resolve_control_value("VRController/Left/Trigger", &raw, &interner);
 
-    assert_eq!(value, ActionValue::Axis(0.75));
+    assert_eq!(value, InputValue::Axis(0.75));
 }
 
 #[test]
@@ -53,15 +53,15 @@ fn resolve_control_value_mouse_uses_canonical_control_names() {
 
     assert_eq!(
         resolve_control_value("Mouse/Position", &raw, &interner),
-        ActionValue::Vector2([10.0, 20.0])
+        InputValue::Vector2([10.0, 20.0])
     );
     assert_eq!(
         resolve_control_value("Mouse/Delta", &raw, &interner),
-        ActionValue::Vector2([3.0, -2.0])
+        InputValue::Vector2([3.0, -2.0])
     );
     assert_eq!(
         resolve_control_value("Mouse/ScrollDelta", &raw, &interner),
-        ActionValue::Vector2([0.0, 1.0])
+        InputValue::Vector2([0.0, 1.0])
     );
 }
 
@@ -75,23 +75,23 @@ fn resolve_control_value_rejects_mouse_aliases() {
 
     assert_eq!(
         resolve_control_value("Mouse/position", &raw, &interner),
-        ActionValue::Bool(false)
+        InputValue::Bool(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/delta", &raw, &interner),
-        ActionValue::Bool(false)
+        InputValue::Bool(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/scrollDelta", &raw, &interner),
-        ActionValue::Bool(false)
+        InputValue::Bool(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/scroll_delta", &raw, &interner),
-        ActionValue::Bool(false)
+        InputValue::Bool(false)
     );
     assert_eq!(
         resolve_control_value("Mouse/scroll", &raw, &interner),
-        ActionValue::Bool(false)
+        InputValue::Bool(false)
     );
 }
 
@@ -115,7 +115,7 @@ fn resolve_composite_wasd_w_pressed_gives_positive_y() {
         &raw,
         &interner,
     );
-    if let ActionValue::Vector2([x, y]) = value {
+    if let InputValue::Vector2([x, y]) = value {
         assert!((x).abs() < 1e-6, "x should be 0, got {x}");
         assert!(y > 0.0, "y should be positive, got {y}");
     } else {
@@ -145,7 +145,7 @@ fn resolve_composite_wasd_a_and_w_normalizes() {
         &raw,
         &interner,
     );
-    if let ActionValue::Vector2([x, y]) = value {
+    if let InputValue::Vector2([x, y]) = value {
         let mag = (x * x + y * y).sqrt();
         assert!(
             (mag - 1.0).abs() < 1e-5,
@@ -172,7 +172,7 @@ fn resolve_composite_two_key_positive() {
         &raw,
         &interner,
     );
-    assert_eq!(value, ActionValue::Axis(1.0));
+    assert_eq!(value, InputValue::Axis(1.0));
 }
 
 #[test]
@@ -191,7 +191,7 @@ fn resolve_composite_two_key_negative() {
         &raw,
         &interner,
     );
-    assert_eq!(value, ActionValue::Axis(-1.0));
+    assert_eq!(value, InputValue::Axis(-1.0));
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn phase_transition_zero_to_nonzero_is_started() {
 
     let mut log = IntentLog::new(16);
     let mut accessibility = AccessibilityState::new(AccessibilityConfig::default());
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
 
     let action_id = ActionId(1);
     let mut action_map = ActionMap::new("gameplay");
@@ -214,7 +214,7 @@ fn phase_transition_zero_to_nonzero_is_started() {
             key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id,
         },
     );
@@ -266,7 +266,7 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
             key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id,
         },
     );
@@ -286,8 +286,8 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
     let mut map_set = ActionMapSet::new();
     map_set.maps.insert("gameplay".to_string(), action_map);
 
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
-    prev_values.insert(action_id, ActionValue::Bool(true));
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
+    prev_values.insert(action_id, InputValue::Bool(true));
 
     let mut raw = RawDeviceState::new();
     raw.keyboard.press(ControlId(id));
@@ -313,7 +313,7 @@ fn phase_transition_nonzero_to_nonzero_keeps_live_value_without_a_phase() {
 
     let history = log.read_history(action_id, 2.0, 1.0);
     assert!(history.is_empty());
-    assert_eq!(log.current_value(action_id), ActionValue::Bool(true));
+    assert_eq!(log.current_value(action_id), InputValue::Bool(true));
 }
 
 #[test]
@@ -329,7 +329,7 @@ fn phase_transition_nonzero_to_zero_is_canceled() {
             key: "jump".to_string(),
             name: "jump".to_string(),
             action_type: ActionType::Button,
-            value_type: ActionValueType::from_action_type(ActionType::Button),
+            value_type: InputValueKind::from_action_type(ActionType::Button),
             action_id,
         },
     );
@@ -349,8 +349,8 @@ fn phase_transition_nonzero_to_zero_is_canceled() {
     let mut map_set = ActionMapSet::new();
     map_set.maps.insert("gameplay".to_string(), action_map);
 
-    let mut prev_values: HashMap<ActionId, ActionValue> = HashMap::default();
-    prev_values.insert(action_id, ActionValue::Bool(true));
+    let mut prev_values: HashMap<ActionId, InputValue> = HashMap::default();
+    prev_values.insert(action_id, InputValue::Bool(true));
 
     let raw = RawDeviceState::new();
     let mut log = IntentLog::new(16);

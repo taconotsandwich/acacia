@@ -1,7 +1,7 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use crate::ffi_types::FfiControlValue;
 use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
-use acacia_input::{ActionValue, InputResource};
+use acacia_input::{InputResource, InputValue};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{StatusCode, report};
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
             let input = world.resource::<InputResource>();
             let value = acacia_input::raw_control::resolve_control_value(path, &input.raw_state, &input.interner);
             let value = validated_control_value(&input, value);
-            let ActionValue::Custom {
+            let InputValue::Custom {
                 type_id: value_type_id,
                 schema_hash: value_schema_hash,
                 actuated: _,

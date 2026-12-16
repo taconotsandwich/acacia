@@ -41,10 +41,10 @@ fn u11_app(fixed_delta_secs: f32) -> App {
     input.set_provider(Box::new(u9_provider(&[(
         10,
         "Gamepad/South",
-        ActionValue::Bool(true),
+        InputValue::Bool(true),
     )])));
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let mut fixed = acacia_ecs::FixedTimestep::with_fixed_delta(fixed_delta_secs);
     fixed.delta_secs = 1.0;
     let mut app = App::new();
@@ -59,7 +59,7 @@ fn u11_app(fixed_delta_secs: f32) -> App {
     app
 }
 
-fn u11_fire(frames: &[Option<U11Frame>]) -> Vec<(u32, crate::FixedButtonState)> {
+fn u11_fire(frames: &[Option<U11Frame>]) -> Vec<(u32, crate::InputButtonState)> {
     frames
         .iter()
         .map(|frame| {
@@ -74,11 +74,11 @@ fn fixed_input_sees_a_press_once_across_two_steps() {
     let mut app = u11_app(0.5);
     app.update();
 
-    let held = crate::FixedButtonState {
+    let held = crate::InputButtonState {
         is_pressed: true,
         ..Default::default()
     };
-    let pressed = crate::FixedButtonState {
+    let pressed = crate::InputButtonState {
         was_pressed: true,
         press_count: 1,
         ..held.clone()

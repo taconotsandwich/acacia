@@ -1,9 +1,9 @@
-fn project_scheme_devices(layouts: &[&'static str]) -> Vec<crate::provider::DeviceInfo> {
+fn project_scheme_devices(layouts: &[&'static str]) -> Vec<crate::provider::InputDeviceDescription> {
     layouts
         .iter()
         .enumerate()
-        .map(|(index, layout)| crate::provider::DeviceInfo {
-            id: DeviceId(index as u32),
+        .map(|(index, layout)| crate::provider::InputDeviceDescription {
+            id: InputDeviceId(index as u32),
             layout: (*layout).into(),
             name: layout.to_string(),
             platform_user: None,
@@ -32,9 +32,9 @@ fn project_default_is_reevaluated_until_the_first_device_press() {
         "Gamepad", "Keyboard", "Mouse",
     ]));
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Gamepad/South".into(),
-        value: ActionValue::Bool(true),
+        value: InputValue::Bool(true),
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
@@ -57,9 +57,9 @@ fn touch_began_selects_the_declared_touch_scheme() {
         "TouchScreen",
     ]));
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(2),
+        device_id: InputDeviceId(2),
         control_path: "TouchScreen/Finger0/Phase".into(),
-        value: ActionValue::Axis(1.0),
+        value: InputValue::Axis(1.0),
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
@@ -76,9 +76,9 @@ fn analog_input_can_select_the_last_used_device_after_a_press() {
         "Gamepad", "Keyboard", "Mouse",
     ]));
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(0),
+        device_id: InputDeviceId(0),
         control_path: "Gamepad/LeftStickX".into(),
-        value: ActionValue::Axis(0.75),
+        value: InputValue::Axis(0.75),
     });
     input.set_provider(Box::new(provider));
     input.poll_tick(0.125).unwrap();
@@ -124,8 +124,8 @@ fn pick_poll(
     let mut provider = crate::provider::MockProvider::with_devices(
         devices
             .iter()
-            .map(|(id, layout)| crate::provider::DeviceInfo {
-                id: DeviceId(*id),
+            .map(|(id, layout)| crate::provider::InputDeviceDescription {
+                id: InputDeviceId(*id),
                 layout: (*layout).into(),
                 name: layout.to_string(),
                 platform_user: None,
@@ -135,9 +135,9 @@ fn pick_poll(
     );
     for (device, path) in presses {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(*device),
+            device_id: InputDeviceId(*device),
             control_path: (*path).into(),
-            value: ActionValue::Bool(true),
+            value: InputValue::Bool(true),
         });
     }
     input.set_provider(Box::new(provider));
@@ -161,9 +161,9 @@ fn users_switch_schemes_independently() {
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
     for device in [0, 1, 2] {
-        input.pair(first, DeviceId(device)).unwrap();
+        input.pair(first, InputDeviceId(device)).unwrap();
     }
-    input.pair(second, DeviceId(3)).unwrap();
+    input.pair(second, InputDeviceId(3)).unwrap();
 
     pick_poll(&mut input, &devices, &[]);
     assert_eq!(user_scheme(&input, first), Some("KeyboardMouse"));
@@ -251,7 +251,7 @@ path = "Gamepad/South"
     pick_poll(&mut input, &[(0, "DualSense")], &[(0, "Gamepad/East")]);
     assert_eq!(
         input.rebind_status(handle),
-        Some(&crate::rebind::RebindStatus::Completed {
+        Some(&crate::rebind::InputRebindStatus::Completed {
             path: "Gamepad/East".into()
         })
     );

@@ -1,5 +1,5 @@
 use super::*;
-use crate::control_path::{ControlId, DeviceId};
+use crate::control_path::{ControlId, InputDeviceId};
 use crate::types::GamepadModel;
 
 #[test]
@@ -7,9 +7,11 @@ fn begin_frame_clears_all_sub_states() {
     let mut state = RawDeviceState::new();
     state.keyboard.press(ControlId(1));
     state.mouse.press(ControlId(0));
-    state
-        .gamepads
-        .push(GamepadState::new(DeviceId(0), "Pad".to_string(), GamepadModel::Generic));
+    state.gamepads.push(GamepadState::new(
+        InputDeviceId(0),
+        "Pad".to_string(),
+        GamepadModel::Generic,
+    ));
     state.gamepads[0].press(ControlId(10));
 
     state.begin_frame();

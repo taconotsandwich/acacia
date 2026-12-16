@@ -10,7 +10,7 @@ fn jump_backend() -> RuntimePlayBackend {
             .world_mut()
             .resource_mut::<InputResource>();
         let primary = input.primary_user();
-        input.pair(primary, DeviceId(u32::MAX)).unwrap();
+        input.pair(primary, InputDeviceId(u32::MAX)).unwrap();
         input.action_maps = acacia_input::config::InputConfig::from_asset_toml(
             r#"
 [maps.Gameplay]

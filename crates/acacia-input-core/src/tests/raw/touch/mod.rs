@@ -109,7 +109,7 @@ fn begin_frame_affects_all_fingers() {
 
 #[test]
 fn finger_state_default_has_zero_values() {
-    let finger = FingerState::default();
+    let finger = Touch::default();
     assert_eq!(finger.id, 0);
     assert_eq!(finger.position, [0.0, 0.0]);
     assert_eq!(finger.delta, [0.0, 0.0]);

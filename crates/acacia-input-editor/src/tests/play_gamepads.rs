@@ -15,13 +15,13 @@ use acacia_editor_host::input_focus::InputContext;
 #[derive(Clone, Default)]
 struct Pad {
     state: Arc<Mutex<PadState>>,
-    polled: Vec<acacia_input::provider::DeviceInfo>,
+    polled: Vec<acacia_input::provider::InputDeviceDescription>,
 }
 
 #[derive(Default)]
 struct PadState {
     events: Vec<acacia_input::QueuedInputEvent>,
-    devices: Vec<acacia_input::provider::DeviceInfo>,
+    devices: Vec<acacia_input::provider::InputDeviceDescription>,
 }
 
 impl Pad {
@@ -31,8 +31,8 @@ impl Pad {
             .lock()
             .unwrap()
             .devices
-            .push(acacia_input::provider::DeviceInfo {
-                id: acacia_input::DeviceId(pad),
+            .push(acacia_input::provider::InputDeviceDescription {
+                id: acacia_input::InputDeviceId(pad),
                 layout: "Gamepad".into(),
                 name: format!("Pad {pad}"),
                 platform_user: None,
@@ -45,16 +45,16 @@ impl Pad {
     }
 
     fn button(&self, pad: u32, button: &str, pressed: bool) {
-        self.push(pad, button, ActionValue::Bool(pressed));
+        self.push(pad, button, InputValue::Bool(pressed));
     }
 
     fn axis(&self, pad: u32, axis: &str, value: f32) {
-        self.push(pad, axis, ActionValue::Axis(value));
+        self.push(pad, axis, InputValue::Axis(value));
     }
 
-    fn push(&self, pad: u32, control: &str, value: ActionValue) {
+    fn push(&self, pad: u32, control: &str, value: InputValue) {
         self.state.lock().unwrap().events.push(acacia_input::QueuedInputEvent {
-            device_id: acacia_input::DeviceId(pad),
+            device_id: acacia_input::InputDeviceId(pad),
             control_path: format!("Gamepad/{control}").into(),
             value,
         });
@@ -73,13 +73,13 @@ impl InputProvider for Pad {
         self.polled.clone_from(&state.devices);
     }
 
-    fn devices(&self) -> &[acacia_input::provider::DeviceInfo] {
+    fn devices(&self) -> &[acacia_input::provider::InputDeviceDescription] {
         &self.polled
     }
 
-    fn set_haptics(&mut self, _device: acacia_input::DeviceId, _low: f32, _high: f32, _secs: f32) {}
+    fn set_haptics(&mut self, _device: acacia_input::InputDeviceId, _low: f32, _high: f32, _secs: f32) {}
 
-    fn stop_haptics(&mut self, _device: acacia_input::DeviceId) {}
+    fn stop_haptics(&mut self, _device: acacia_input::InputDeviceId) {}
 }
 
 /// The gamepad inputs `inputs` recorded, in order.

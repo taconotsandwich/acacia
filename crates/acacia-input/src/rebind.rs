@@ -1,17 +1,17 @@
-use crate::control_path::{ActionId, ControlPathInterner, DeviceId};
+use crate::control_path::{ActionId, ControlPathInterner, InputDeviceId};
 use crate::provider::RawInputEvent;
-use crate::types::{ActionValue, ControlBindingKind};
+use crate::types::{InputControlBindingKind, InputValue};
 
 #[derive(Debug, Clone)]
 pub struct RebindRequest {
     pub action_id: ActionId,
-    pub expected_type: ControlBindingKind,
+    pub expected_type: InputControlBindingKind,
     pub cancel_path: Option<String>,
     pub timeout_secs: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum RebindStatus {
+pub enum InputRebindStatus {
     Listening,
     Completed { path: String },
     Canceled,
@@ -28,7 +28,7 @@ struct ActiveRebind {
 #[derive(Debug, Default)]
 pub struct RebindState {
     active: Option<ActiveRebind>,
-    consumed: Option<(DeviceId, String)>,
+    consumed: Option<(InputDeviceId, String)>,
 }
 
 impl RebindState {
@@ -53,7 +53,7 @@ impl RebindState {
         self.active.is_some()
     }
 
-    pub(crate) fn take_consumed(&mut self) -> Option<(DeviceId, String)> {
+    pub(crate) fn take_consumed(&mut self) -> Option<(InputDeviceId, String)> {
         self.consumed.take()
     }
 
@@ -62,14 +62,14 @@ impl RebindState {
         events: &[RawInputEvent],
         controls: &ControlPathInterner,
         current_time: f64,
-    ) -> RebindStatus {
+    ) -> InputRebindStatus {
         let Some(active) = &self.active else {
-            return RebindStatus::Listening;
+            return InputRebindStatus::Listening;
         };
 
         if active.request.timeout_secs != 0.0 && current_time - active.start_time > active.request.timeout_secs {
             self.active = None;
-            return RebindStatus::TimedOut;
+            return InputRebindStatus::TimedOut;
         }
 
         let cancel_path = active.request.cancel_path.as_deref();
@@ -84,32 +84,32 @@ impl RebindState {
             if cancel_path == Some(control) {
                 self.consumed = Some((event.device_id, control.to_owned()));
                 self.active = None;
-                return RebindStatus::Canceled;
+                return InputRebindStatus::Canceled;
             }
 
             let matches = matches!(
                 (expected_type, &event.value),
-                (ControlBindingKind::Button, ActionValue::Bool(_))
-                    | (ControlBindingKind::Axis, ActionValue::Axis(_))
-                    | (ControlBindingKind::Vector2, ActionValue::Vector2(_))
+                (InputControlBindingKind::Button, InputValue::Bool(_))
+                    | (InputControlBindingKind::Axis, InputValue::Axis(_))
+                    | (InputControlBindingKind::Vector2, InputValue::Vector2(_))
             );
             if matches {
                 let path = control.to_owned();
                 self.consumed = Some((event.device_id, path.clone()));
                 self.active = None;
-                return RebindStatus::Completed { path };
+                return InputRebindStatus::Completed { path };
             }
         }
 
-        RebindStatus::Listening
+        InputRebindStatus::Listening
     }
 }
 
-fn actuated_candidate(value: &ActionValue) -> bool {
+fn actuated_candidate(value: &InputValue) -> bool {
     match value {
-        ActionValue::Bool(pressed) => *pressed,
-        ActionValue::Axis(value) => value.is_finite() && value.abs() > 0.5,
-        ActionValue::Vector2([x, y]) => x.is_finite() && y.is_finite() && x.hypot(*y) > 0.5,
+        InputValue::Bool(pressed) => *pressed,
+        InputValue::Axis(value) => value.is_finite() && value.abs() > 0.5,
+        InputValue::Vector2([x, y]) => x.is_finite() && y.is_finite() && x.hypot(*y) > 0.5,
         _ => false,
     }
 }
@@ -158,7 +158,7 @@ pub use operations::{InputRebind, InputRebindFinished, InputRebindOptions};
 pub(crate) mod overrides;
 pub(crate) mod parts;
 pub(crate) mod slots;
-pub use overrides::BindingOverrides;
+pub use overrides::InputBindingOverrides;
 pub use parts::InputCompositePart;
 pub use slots::{BindingError, InputBindingSlot};
 

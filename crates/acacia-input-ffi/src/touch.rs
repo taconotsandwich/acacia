@@ -1,12 +1,12 @@
 use crate::ffi_types::FfiInputTouch;
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_input::provider::DeviceInfo;
+use acacia_input::provider::InputDeviceDescription;
 use acacia_input::raw::touch::{TouchPhase, TouchState};
 use acacia_input::{InputProvider, InputResource};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::report;
 
-fn device(input: &InputResource) -> Option<&DeviceInfo> {
+fn device(input: &InputResource) -> Option<&InputDeviceDescription> {
     input
         .providers
         .devices()

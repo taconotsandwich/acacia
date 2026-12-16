@@ -1,4 +1,4 @@
-use crate::provider::{DeviceInfo, QueuedInputEvent};
+use crate::provider::{InputDeviceDescription, QueuedInputEvent};
 
 include!("devices.rs");
 include!("raw.rs");
@@ -47,8 +47,8 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     let mut app = App::new();
     app.add_resource(acacia_app::Time::new());
     let mut input = InputResource::new();
-    input.add_provider(Box::new(MockProvider::with_devices(vec![DeviceInfo {
-        id: DeviceId(50),
+    input.add_provider(Box::new(MockProvider::with_devices(vec![InputDeviceDescription {
+        id: InputDeviceId(50),
         layout: "Gamepad".into(),
         name: "Pad".to_string(),
         platform_user: None,
@@ -60,7 +60,7 @@ fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
     )]));
     app.add_event::<DeviceConnectedEvent>();
     app.add_event::<DeviceDisconnectedEvent>();
-    app.add_event::<SchemeChangedEvent>();
+    app.add_event::<ControlSchemeChanged>();
     app.add_event::<InputUnpairedDeviceUse>();
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();

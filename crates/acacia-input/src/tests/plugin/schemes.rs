@@ -16,8 +16,8 @@ requires = ["TouchScreen"]
         .devices()
         .to_vec();
     for (index, layout) in [(11, "Gamepad"), (12, "TouchScreen"), (13, "VRController")] {
-        devices.push(crate::provider::DeviceInfo {
-            id: DeviceId(index),
+        devices.push(crate::provider::InputDeviceDescription {
+            id: InputDeviceId(index),
             layout: layout.into(),
             name: layout.into(),
             platform_user: None,
@@ -33,7 +33,7 @@ requires = ["TouchScreen"]
 #[test]
 fn scheme_auto_switch_keyboard_sets_active_scheme() {
     let mut res = scheme_resource();
-    let events = vec![make_event("Keyboard/Space", ActionValue::Bool(true))];
+    let events = vec![make_event("Keyboard/Space", InputValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(
         res.primary().active_scheme.as_deref(),
@@ -50,7 +50,7 @@ fn scheme_auto_switch_keyboard_sets_active_scheme() {
 #[test]
 fn scheme_auto_switch_gamepad_sets_active_scheme() {
     let mut res = scheme_resource();
-    let events = vec![make_event("Gamepad/South", ActionValue::Bool(true))];
+    let events = vec![make_event("Gamepad/South", InputValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(res.primary().active_scheme.as_deref(), Some("Gamepad"));
 }
@@ -67,7 +67,7 @@ fn scheme_auto_switch_uses_configured_provider_scheme() {
 
     let events = vec![make_event(
         "VRController/Left/Trigger",
-        ActionValue::Axis(1.0),
+        InputValue::Axis(1.0),
     )];
     detect_and_update_scheme(&events, &mut res);
 
@@ -78,7 +78,7 @@ fn scheme_auto_switch_uses_configured_provider_scheme() {
 fn scheme_auto_switch_no_change_emits_no_event() {
     let mut res = scheme_resource();
     res.primary_mut().active_scheme = Some("KeyboardMouse".to_string());
-    let events = vec![make_event("Keyboard/KeyA", ActionValue::Bool(true))];
+    let events = vec![make_event("Keyboard/KeyA", InputValue::Bool(true))];
     detect_and_update_scheme(&events, &mut res);
     assert!(res.primary().pending_scheme_changes.is_empty());
 }
@@ -87,8 +87,8 @@ fn scheme_auto_switch_no_change_emits_no_event() {
 fn scheme_auto_switch_keyboard_overrides_gamepad_same_frame() {
     let mut res = scheme_resource();
     let events = vec![
-        make_event("Gamepad/South", ActionValue::Bool(true)),
-        make_event("Keyboard/Space", ActionValue::Bool(true)),
+        make_event("Gamepad/South", InputValue::Bool(true)),
+        make_event("Keyboard/Space", InputValue::Bool(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(
@@ -103,7 +103,7 @@ fn process_raw_event_routes_touch_position() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger0/Position",
-            ActionValue::Vector2([100.0, 200.0]),
+            InputValue::Vector2([100.0, 200.0]),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.fingers[0].position, [100.0, 200.0]);
 }
@@ -114,7 +114,7 @@ fn process_raw_event_routes_touch_delta() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger0/Delta",
-            ActionValue::Vector2([5.0, -3.0]),
+            InputValue::Vector2([5.0, -3.0]),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.fingers[0].delta, [5.0, -3.0]);
 }
@@ -123,7 +123,7 @@ fn process_raw_event_routes_touch_delta() {
 fn process_raw_event_routes_touch_pressure() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
-    process_raw_event(&make_event("TouchScreen/Finger0/Pressure", ActionValue::Axis(0.8)).intern(&mut interner), &mut raw, &interner);
+    process_raw_event(&make_event("TouchScreen/Finger0/Pressure", InputValue::Axis(0.8)).intern(&mut interner), &mut raw, &interner);
     assert!((raw.touch.fingers[0].pressure - 0.8).abs() < 1e-6);
 }
 
@@ -131,7 +131,7 @@ fn process_raw_event_routes_touch_pressure() {
 fn process_raw_event_routes_touch_phase_began() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
-    process_raw_event(&make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)).intern(&mut interner), &mut raw, &interner);
+    process_raw_event(&make_event("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)).intern(&mut interner), &mut raw, &interner);
     assert_eq!(
         raw.touch.fingers[0].phase,
         crate::raw::touch::TouchPhase::Began
@@ -143,9 +143,9 @@ fn process_raw_event_routes_touch_phase_began() {
 fn process_raw_event_routes_touch_phase_ended_decrements_count() {
     let mut raw = RawDeviceState::new();
     let mut interner = ControlPathInterner::new();
-    process_raw_event(&make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)).intern(&mut interner), &mut raw, &interner);
+    process_raw_event(&make_event("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.touch_count, 1);
-    process_raw_event(&make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(4.0)).intern(&mut interner), &mut raw, &interner);
+    process_raw_event(&make_event("TouchScreen/Finger0/Phase", InputValue::Axis(4.0)).intern(&mut interner), &mut raw, &interner);
     assert_eq!(
         raw.touch.fingers[0].phase,
         crate::raw::touch::TouchPhase::Ended
@@ -159,7 +159,7 @@ fn process_raw_event_routes_touch_second_finger() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger1/Position",
-            ActionValue::Vector2([300.0, 400.0]),
+            InputValue::Vector2([300.0, 400.0]),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.fingers[1].position, [300.0, 400.0]);
 }
@@ -170,7 +170,7 @@ fn process_raw_event_ignores_out_of_range_finger() {
     let mut interner = ControlPathInterner::new();
     process_raw_event(&make_event(
             "TouchScreen/Finger99/Position",
-            ActionValue::Vector2([1.0, 2.0]),
+            InputValue::Vector2([1.0, 2.0]),
         ).intern(&mut interner), &mut raw, &interner);
     assert_eq!(raw.touch.touch_count, 0);
 }
@@ -180,7 +180,7 @@ fn scheme_auto_switch_touch_sets_active_scheme() {
     let mut res = scheme_resource();
     let events = vec![make_event(
         "TouchScreen/Finger0/Phase",
-        ActionValue::Axis(1.0),
+        InputValue::Axis(1.0),
     )];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(res.primary().active_scheme.as_deref(), Some("Touch"));
@@ -190,8 +190,8 @@ fn scheme_auto_switch_touch_sets_active_scheme() {
 fn scheme_auto_switch_touch_with_keyboard_prefers_keyboard_mouse() {
     let mut res = scheme_resource();
     let events = vec![
-        make_event("TouchScreen/Finger0/Phase", ActionValue::Axis(1.0)),
-        make_event("Keyboard/Space", ActionValue::Bool(true)),
+        make_event("TouchScreen/Finger0/Phase", InputValue::Axis(1.0)),
+        make_event("Keyboard/Space", InputValue::Bool(true)),
     ];
     detect_and_update_scheme(&events, &mut res);
     assert_eq!(

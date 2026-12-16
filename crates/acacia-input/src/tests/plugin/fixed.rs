@@ -41,7 +41,7 @@ fn u8_read(
 
 #[derive(Debug)]
 struct U8TestSample {
-    value: ActionValue,
+    value: InputValue,
     is_pressed: bool,
     was_pressed: bool,
     was_released: bool,
@@ -80,8 +80,8 @@ fn press_between_fixed_steps_is_seen_by_exactly_one_sample() {
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Space", ActionValue::Bool(true)),
-            make_event("Keyboard/Space", ActionValue::Bool(false)),
+            make_event("Keyboard/Space", InputValue::Bool(true)),
+            make_event("Keyboard/Space", InputValue::Bool(false)),
         ],
     );
     let first = u8_read(&mut input, &mut reader, jump, 10);
@@ -101,16 +101,16 @@ fn mouse_delta_sums_across_frames_until_sampled() {
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", ActionValue::Vector2([1.0, 2.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2([1.0, 2.0]))],
     );
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", ActionValue::Vector2([3.0, -1.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2([3.0, -1.0]))],
     );
     let first = u8_read(&mut input, &mut reader, look, 10);
-    assert_eq!(first.value, ActionValue::Vector2([4.0, 1.0]));
+    assert_eq!(first.value, InputValue::Vector2([4.0, 1.0]));
     let second = u8_read(&mut input, &mut reader, look, 11);
-    assert_eq!(second.value, ActionValue::Vector2([0.0, 0.0]));
+    assert_eq!(second.value, InputValue::Vector2([0.0, 0.0]));
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn blocked_map_gives_neutral_frames_and_reports_the_release() {
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     assert!(u8_read(&mut input, &mut reader, jump, 1).is_pressed);
     input
@@ -138,7 +138,7 @@ fn blocked_map_gives_neutral_frames_and_reports_the_release() {
     let blocked = u8_read(&mut input, &mut reader, jump, 2);
     assert!(!blocked.is_pressed && !blocked.was_pressed);
     assert!(blocked.was_released);
-    assert_eq!(blocked.value, ActionValue::Bool(false));
+    assert_eq!(blocked.value, InputValue::Bool(false));
     let next = u8_read(&mut input, &mut reader, jump, 3);
     assert!(!next.was_released);
 }
@@ -151,7 +151,7 @@ fn frame_tick_is_the_fixed_step_number() {
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     let frame = u8_read(&mut input, &mut reader, jump, u64::from(u32::MAX) + 3);
     assert_eq!(frame.tick, 2);
@@ -166,7 +166,7 @@ fn fixed_readers_are_independent_and_report_history_overrun() {
     let mut second = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Keyboard/Space", ActionValue::Bool(true))],
+        vec![make_event("Keyboard/Space", InputValue::Bool(true))],
     );
     assert!(u8_read(&mut input, &mut first, jump, 1).was_pressed);
     assert!(u8_read(&mut input, &mut second, jump, 1).was_pressed);
@@ -202,16 +202,16 @@ path="Mouse/Delta"
     let mut reader = u8_reader(&mut input, map);
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", ActionValue::Vector2([3.0, 2.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2([3.0, 2.0]))],
     );
     poll_button_events(&mut input, vec![]);
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 1).value,
-        ActionValue::Vector2([3.0, 2.0])
+        InputValue::Vector2([3.0, 2.0])
     );
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 2).value,
-        ActionValue::Vector2([0.0; 2])
+        InputValue::Vector2([0.0; 2])
     );
 }
 
@@ -234,17 +234,17 @@ parts={modifier="Keyboard/Shift",binding="Mouse/axis/Delta"}
     poll_button_events(
         &mut input,
         vec![
-            make_event("Keyboard/Shift", ActionValue::Bool(true)),
-            make_event("Mouse/Delta", ActionValue::Vector2([2.0, 1.0])),
+            make_event("Keyboard/Shift", InputValue::Bool(true)),
+            make_event("Mouse/Delta", InputValue::Vector2([2.0, 1.0])),
         ],
     );
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 1).value,
-        ActionValue::Vector2([2.0, 1.0])
+        InputValue::Vector2([2.0, 1.0])
     );
     assert_eq!(
         u8_read(&mut input, &mut reader, look, 2).value,
-        ActionValue::Vector2([0.0; 2])
+        InputValue::Vector2([0.0; 2])
     );
     let mut input = u4_resource(
         r#"
@@ -262,7 +262,7 @@ processors=["ScaleByDeltaTime"]
     let mut reader = u8_reader(&mut input, map);
     users_poll(
         &mut input,
-        &[(10, "Gamepad/LeftStickX", ActionValue::Axis(0.8))],
+        &[(10, "Gamepad/LeftStickX", InputValue::Axis(0.8))],
     );
     users_poll(&mut input, &[]);
     let value = u8_read(&mut input, &mut reader, look, 1).value.as_vec2();
@@ -275,7 +275,7 @@ fn captured_delta_provenance_survives_serialization_and_injection() {
     let look = input.action_maps.maps["Gameplay"].actions["Look"].action_id;
     poll_button_events(
         &mut input,
-        vec![make_event("Mouse/Delta", ActionValue::Vector2([2.0, 3.0]))],
+        vec![make_event("Mouse/Delta", InputValue::Vector2([2.0, 3.0]))],
     );
     let snapshot = crate::snapshot::capture(
         &input.primary().intent_log,
@@ -296,10 +296,10 @@ fn captured_delta_provenance_survives_serialization_and_injection() {
     replay.poll_tick(0.125).unwrap();
     assert_eq!(
         u8_read(&mut replay, &mut reader, look, 1).value,
-        ActionValue::Vector2([2.0, 3.0])
+        InputValue::Vector2([2.0, 3.0])
     );
     assert_eq!(
         u8_read(&mut replay, &mut reader, look, 2).value,
-        ActionValue::Vector2([0.0; 2])
+        InputValue::Vector2([0.0; 2])
     );
 }

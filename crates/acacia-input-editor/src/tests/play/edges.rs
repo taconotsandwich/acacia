@@ -30,7 +30,7 @@ fn observe_input(input: Res<InputResource>, mut observed: ResMut<ObservedInput>)
         .raw_state
         .gamepads
         .iter()
-        .find(|pad| pad.device_id == DeviceId(7))
+        .find(|pad| pad.device_id == InputDeviceId(7))
         .unwrap();
     observed.0.push(Sample {
         frame: input.frame,

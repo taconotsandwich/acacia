@@ -1,6 +1,6 @@
-use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
+use crate::control_path::{ActionId, ControlId, ControlPathInterner, InputDeviceId, InputUser, MapId};
 use crate::raw::TextInputEvent;
-use crate::types::{ActionValue, ActionValueType, ControlBindingKind, GamepadModel};
+use crate::types::{GamepadModel, InputControlBindingKind, InputValue, InputValueKind};
 use acacia_core::AssetId;
 use acacia_ecs::Resource;
 use std::borrow::Cow;
@@ -9,18 +9,18 @@ use std::borrow::Cow;
 /// provider was polled with, so an event carries no string.
 #[derive(Clone)]
 pub struct RawInputEvent {
-    pub device_id: DeviceId,
+    pub device_id: InputDeviceId,
     pub control: ControlId,
-    pub value: ActionValue,
+    pub value: InputValue,
 }
 
 /// An event that names its control by path, for a provider that queues
 /// events outside [`InputProvider::poll`] and interns them when polled.
 #[derive(Clone)]
 pub struct QueuedInputEvent {
-    pub device_id: DeviceId,
+    pub device_id: InputDeviceId,
     pub control_path: Cow<'static, str>,
-    pub value: ActionValue,
+    pub value: InputValue,
 }
 
 impl QueuedInputEvent {
@@ -67,32 +67,32 @@ pub enum InputResolution {
 pub struct ProviderActionEvent {
     /// The provider's devices that supplied this value. The value expires
     /// when none remain connected and eligible for the user.
-    pub devices: Vec<DeviceId>,
+    pub devices: Vec<InputDeviceId>,
     pub user: InputUser,
     pub action: ActionId,
-    pub value: ActionValue,
+    pub value: InputValue,
 }
 
 #[derive(Clone)]
 pub struct ControlInfo {
     pub name: Cow<'static, str>,
-    pub binding_kind: ControlBindingKind,
-    pub value_type: ActionValueType,
+    pub binding_kind: InputControlBindingKind,
+    pub value_type: InputValueKind,
 }
 
 impl ControlInfo {
-    pub fn new(name: impl Into<Cow<'static, str>>, binding_kind: ControlBindingKind) -> Self {
+    pub fn new(name: impl Into<Cow<'static, str>>, binding_kind: InputControlBindingKind) -> Self {
         Self {
             name: name.into(),
             binding_kind,
-            value_type: ActionValueType::from_binding_kind(binding_kind),
+            value_type: InputValueKind::from_binding_kind(binding_kind),
         }
     }
 
     pub fn typed(
         name: impl Into<Cow<'static, str>>,
-        binding_kind: ControlBindingKind,
-        value_type: ActionValueType,
+        binding_kind: InputControlBindingKind,
+        value_type: InputValueKind,
     ) -> Self {
         Self {
             name: name.into(),
@@ -122,8 +122,8 @@ impl PlatformUserId {
 /// A device as its provider declares it: by the layout that names its
 /// controls, which are the layout's controls.
 #[derive(Clone)]
-pub struct DeviceInfo {
-    pub id: DeviceId,
+pub struct InputDeviceDescription {
+    pub id: InputDeviceId,
     pub layout: Cow<'static, str>,
     pub name: String,
     pub platform_user: Option<PlatformUserId>,
@@ -142,35 +142,35 @@ pub trait InputProvider: Send + Sync {
         text_events: &mut Vec<TextInputEvent>,
         controls: &mut ControlPathInterner,
     );
-    fn devices(&self) -> &[DeviceInfo];
-    fn gamepad_model(&self, _device_id: DeviceId) -> GamepadModel {
+    fn devices(&self) -> &[InputDeviceDescription];
+    fn gamepad_model(&self, _device_id: InputDeviceId) -> GamepadModel {
         GamepadModel::Generic
     }
     /// What the device prints on the control at `control`, a
     /// `Layout/control` path: "Cross" for `Gamepad/South` on a PlayStation
     /// pad. `None` shows the control's own name.
-    fn display_name(&self, _device_id: DeviceId, _control: &str) -> Option<Cow<'_, str>> {
+    fn display_name(&self, _device_id: InputDeviceId, _control: &str) -> Option<Cow<'_, str>> {
         None
     }
     /// The texture asset drawn for the control at `control`, when the
     /// provider has one.
-    fn glyph(&self, _device_id: DeviceId, _control: &str) -> Option<AssetId> {
+    fn glyph(&self, _device_id: InputDeviceId, _control: &str) -> Option<AssetId> {
         None
     }
     /// The `Layout/control` path that fills `usage` on the device when the
     /// provider moved it off the control its layout gives it. `None` keeps
     /// the layout's.
-    fn usage_control(&self, _device_id: DeviceId, _usage: &str) -> Option<&str> {
+    fn usage_control(&self, _device_id: InputDeviceId, _usage: &str) -> Option<&str> {
         None
     }
     /// Rumbles the device's motors; the registry calls only the provider
     /// that owns the device.
-    fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32);
-    fn stop_haptics(&mut self, device_id: DeviceId);
+    fn set_haptics(&mut self, device_id: InputDeviceId, low: f32, high: f32, duration_secs: f32);
+    fn stop_haptics(&mut self, device_id: InputDeviceId);
     /// How the device's controls become actions. A device in action mode
     /// gives its user the actions [`Self::poll_actions`] writes, and the
     /// user's bindings skip it.
-    fn resolution(&self, _device_id: DeviceId) -> InputResolution {
+    fn resolution(&self, _device_id: InputDeviceId) -> InputResolution {
         InputResolution::Bindings
     }
     /// Appends the action values resolved since the last poll. Called after
@@ -179,10 +179,10 @@ pub trait InputProvider: Send + Sync {
     /// The user's active maps, highest priority first, or the devices it
     /// reads, changed. Every provider hears it; one in action mode turns on
     /// the matching action sets on those of the devices it owns.
-    fn active_maps_changed(&mut self, _user: InputUser, _devices: &[DeviceId], _maps: &[MapId]) {}
+    fn active_maps_changed(&mut self, _user: InputUser, _devices: &[InputDeviceId], _maps: &[MapId]) {}
     /// Prepares the provider's panel for a user who reads `devices`.
     /// The owned operation must not borrow the provider or input resource.
-    fn binding_panel(&mut self, _user: InputUser, _devices: &[DeviceId]) -> Option<InputBindingPanel> {
+    fn binding_panel(&mut self, _user: InputUser, _devices: &[InputDeviceId]) -> Option<InputBindingPanel> {
         None
     }
 }
@@ -196,7 +196,7 @@ impl Resource for PendingInputProviders {}
 
 pub struct InputProviderRegistry {
     providers: Vec<Box<dyn InputProvider>>,
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
 }
 
 impl InputProviderRegistry {
@@ -219,7 +219,7 @@ impl InputProviderRegistry {
     }
 
     /// Removes the provider that owns `device`, including all its devices.
-    pub fn remove(&mut self, device: DeviceId) -> bool {
+    pub fn remove(&mut self, device: InputDeviceId) -> bool {
         let Some(index) = self
             .providers
             .iter()
@@ -237,14 +237,14 @@ impl InputProviderRegistry {
         self.devices.clear();
     }
 
-    fn owner(&self, device_id: DeviceId) -> Option<&dyn InputProvider> {
+    fn owner(&self, device_id: InputDeviceId) -> Option<&dyn InputProvider> {
         self.providers
             .iter()
             .find(|provider| owns(provider.as_ref(), device_id))
             .map(|provider| provider.as_ref())
     }
 
-    fn owner_mut(&mut self, device_id: DeviceId) -> Option<&mut Box<dyn InputProvider>> {
+    fn owner_mut(&mut self, device_id: InputDeviceId) -> Option<&mut Box<dyn InputProvider>> {
         self.providers
             .iter_mut()
             .find(|provider| owns(provider.as_ref(), device_id))
@@ -262,11 +262,11 @@ impl InputProviderRegistry {
     }
 }
 
-fn owns(provider: &dyn InputProvider, device_id: DeviceId) -> bool {
+fn owns(provider: &dyn InputProvider, device_id: InputDeviceId) -> bool {
     provider.devices().iter().any(|device| device.id == device_id)
 }
 
-fn devices_match_providers(cached: &[DeviceInfo], providers: &[Box<dyn InputProvider>]) -> bool {
+fn devices_match_providers(cached: &[InputDeviceDescription], providers: &[Box<dyn InputProvider>]) -> bool {
     let mut cached = cached.iter();
     for provider in providers {
         for device in provider.devices() {
@@ -281,7 +281,7 @@ fn devices_match_providers(cached: &[DeviceInfo], providers: &[Box<dyn InputProv
     cached.next().is_none()
 }
 
-fn device_info_matches(a: &DeviceInfo, b: &DeviceInfo) -> bool {
+fn device_info_matches(a: &InputDeviceDescription, b: &InputDeviceDescription) -> bool {
     a.id == b.id
         && a.layout == b.layout
         && a.name == b.name
@@ -316,40 +316,40 @@ impl InputProvider for InputProviderRegistry {
         self.refresh_devices();
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
-    fn gamepad_model(&self, device_id: DeviceId) -> GamepadModel {
+    fn gamepad_model(&self, device_id: InputDeviceId) -> GamepadModel {
         self.owner(device_id)
             .map_or(GamepadModel::Generic, |provider| provider.gamepad_model(device_id))
     }
 
-    fn display_name(&self, device_id: DeviceId, control: &str) -> Option<Cow<'_, str>> {
+    fn display_name(&self, device_id: InputDeviceId, control: &str) -> Option<Cow<'_, str>> {
         self.owner(device_id)?.display_name(device_id, control)
     }
 
-    fn glyph(&self, device_id: DeviceId, control: &str) -> Option<AssetId> {
+    fn glyph(&self, device_id: InputDeviceId, control: &str) -> Option<AssetId> {
         self.owner(device_id)?.glyph(device_id, control)
     }
 
-    fn usage_control(&self, device_id: DeviceId, usage: &str) -> Option<&str> {
+    fn usage_control(&self, device_id: InputDeviceId, usage: &str) -> Option<&str> {
         self.owner(device_id)?.usage_control(device_id, usage)
     }
 
-    fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {
+    fn set_haptics(&mut self, device_id: InputDeviceId, low: f32, high: f32, duration_secs: f32) {
         if let Some(provider) = self.owner_mut(device_id) {
             provider.set_haptics(device_id, low, high, duration_secs);
         }
     }
 
-    fn stop_haptics(&mut self, device_id: DeviceId) {
+    fn stop_haptics(&mut self, device_id: InputDeviceId) {
         if let Some(provider) = self.owner_mut(device_id) {
             provider.stop_haptics(device_id);
         }
     }
 
-    fn resolution(&self, device_id: DeviceId) -> InputResolution {
+    fn resolution(&self, device_id: InputDeviceId) -> InputResolution {
         self.owner(device_id)
             .map_or(InputResolution::Bindings, |provider| provider.resolution(device_id))
     }
@@ -360,13 +360,13 @@ impl InputProvider for InputProviderRegistry {
         }
     }
 
-    fn active_maps_changed(&mut self, user: InputUser, devices: &[DeviceId], maps: &[MapId]) {
+    fn active_maps_changed(&mut self, user: InputUser, devices: &[InputDeviceId], maps: &[MapId]) {
         for provider in &mut self.providers {
             provider.active_maps_changed(user, devices, maps);
         }
     }
 
-    fn binding_panel(&mut self, user: InputUser, devices: &[DeviceId]) -> Option<InputBindingPanel> {
+    fn binding_panel(&mut self, user: InputUser, devices: &[InputDeviceId]) -> Option<InputBindingPanel> {
         let panels = self
             .providers
             .iter_mut()
@@ -387,19 +387,19 @@ impl InputProvider for NullProvider {
     ) {
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &[]
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+    fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
 
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
 }
 
 pub struct MockProvider {
     queue: Vec<QueuedInputEvent>,
     text_queue: Vec<TextInputEvent>,
-    devices: Vec<DeviceInfo>,
+    devices: Vec<InputDeviceDescription>,
 }
 
 impl MockProvider {
@@ -411,7 +411,7 @@ impl MockProvider {
         }
     }
 
-    pub fn with_devices(devices: Vec<DeviceInfo>) -> Self {
+    pub fn with_devices(devices: Vec<InputDeviceDescription>) -> Self {
         Self {
             queue: Vec::new(),
             text_queue: Vec::new(),
@@ -428,33 +428,33 @@ impl MockProvider {
     }
 
     pub fn with_keyboard_and_mouse() -> Self {
-        let keyboard = DeviceInfo {
-            id: DeviceId(0),
+        let keyboard = InputDeviceDescription {
+            id: InputDeviceId(0),
             layout: "Keyboard".into(),
             name: "Keyboard".to_string(),
             platform_user: None,
             controls: vec![
-                ControlInfo::new("Space", ControlBindingKind::Button),
-                ControlInfo::new("Enter", ControlBindingKind::Button),
-                ControlInfo::new("Escape", ControlBindingKind::Button),
-                ControlInfo::new("KeyW", ControlBindingKind::Button),
-                ControlInfo::new("KeyA", ControlBindingKind::Button),
-                ControlInfo::new("KeyS", ControlBindingKind::Button),
-                ControlInfo::new("KeyD", ControlBindingKind::Button),
+                ControlInfo::new("Space", InputControlBindingKind::Button),
+                ControlInfo::new("Enter", InputControlBindingKind::Button),
+                ControlInfo::new("Escape", InputControlBindingKind::Button),
+                ControlInfo::new("KeyW", InputControlBindingKind::Button),
+                ControlInfo::new("KeyA", InputControlBindingKind::Button),
+                ControlInfo::new("KeyS", InputControlBindingKind::Button),
+                ControlInfo::new("KeyD", InputControlBindingKind::Button),
             ],
         };
 
-        let mouse = DeviceInfo {
-            id: DeviceId(1),
+        let mouse = InputDeviceDescription {
+            id: InputDeviceId(1),
             layout: "Mouse".into(),
             name: "Mouse".to_string(),
             platform_user: None,
             controls: vec![
-                ControlInfo::new("LeftButton", ControlBindingKind::Button),
-                ControlInfo::new("RightButton", ControlBindingKind::Button),
-                ControlInfo::new("MiddleButton", ControlBindingKind::Button),
-                ControlInfo::new("Delta", ControlBindingKind::Vector2),
-                ControlInfo::new("ScrollDelta", ControlBindingKind::Vector2),
+                ControlInfo::new("LeftButton", InputControlBindingKind::Button),
+                ControlInfo::new("RightButton", InputControlBindingKind::Button),
+                ControlInfo::new("MiddleButton", InputControlBindingKind::Button),
+                ControlInfo::new("Delta", InputControlBindingKind::Vector2),
+                ControlInfo::new("ScrollDelta", InputControlBindingKind::Vector2),
             ],
         };
 
@@ -483,13 +483,13 @@ impl InputProvider for MockProvider {
         text_events.append(&mut self.text_queue);
     }
 
-    fn devices(&self) -> &[DeviceInfo] {
+    fn devices(&self) -> &[InputDeviceDescription] {
         &self.devices
     }
 
-    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+    fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
 
-    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+    fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
 }
 
 #[cfg(test)]

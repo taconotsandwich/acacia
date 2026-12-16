@@ -1,24 +1,18 @@
 use super::*;
 
-fn make_intent(action_id: u64, phase: ActionPhase, timestamp: f64, frame: u64) -> ActionIntent {
-    ActionIntent {
+fn make_intent(action_id: u64, phase: ActionPhase, timestamp: f64, frame: u64) -> InputIntent {
+    InputIntent {
         action_id: ActionId(action_id),
         phase,
-        value: ActionValue::Bool(phase == ActionPhase::Started || phase == ActionPhase::Performed),
+        value: InputValue::Bool(phase == ActionPhase::Started || phase == ActionPhase::Performed),
         timestamp,
         frame,
         ..Default::default()
     }
 }
 
-fn make_intent_value(
-    action_id: u64,
-    phase: ActionPhase,
-    value: ActionValue,
-    timestamp: f64,
-    frame: u64,
-) -> ActionIntent {
-    ActionIntent {
+fn make_intent_value(action_id: u64, phase: ActionPhase, value: InputValue, timestamp: f64, frame: u64) -> InputIntent {
+    InputIntent {
         action_id: ActionId(action_id),
         phase,
         value,
@@ -107,8 +101,8 @@ mod ring_buffer {
     fn get_mut_allows_mutation() {
         let mut ring = IntentRing::new(8);
         ring.push(make_intent(1, ActionPhase::Started, 0.1, 1));
-        ring.get_mut(0).unwrap().value = ActionValue::Axis(0.75);
-        assert_eq!(ring.get(0).unwrap().value, ActionValue::Axis(0.75));
+        ring.get_mut(0).unwrap().value = InputValue::Axis(0.75);
+        assert_eq!(ring.get(0).unwrap().value, InputValue::Axis(0.75));
     }
 }
 
@@ -172,17 +166,17 @@ mod intent_log {
         log.push(make_intent_value(
             3,
             ActionPhase::Performed,
-            ActionValue::Axis(0.75),
+            InputValue::Axis(0.75),
             0.1,
             1,
         ));
-        assert_eq!(log.current_value(ActionId(3)), ActionValue::Axis(0.75));
+        assert_eq!(log.current_value(ActionId(3)), InputValue::Axis(0.75));
     }
 
     #[test]
     fn current_value_returns_default_when_no_entries() {
         let log = IntentLog::new(16);
-        assert_eq!(log.current_value(ActionId(1)), ActionValue::default());
+        assert_eq!(log.current_value(ActionId(1)), InputValue::default());
     }
 
     #[test]

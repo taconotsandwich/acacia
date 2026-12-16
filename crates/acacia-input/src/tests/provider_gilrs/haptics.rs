@@ -22,7 +22,7 @@ fn rumble_request_builds_a_two_motor_effect_for_the_pad() {
     assert!(rumble_request(&pads, device, 0.0, 0.0, 1.0).is_none());
     assert!(rumble_request(&pads, device, f32::NAN, 0.5, 1.0).is_none());
     assert!(rumble_request(&pads, device, 0.5, 0.5, f32::INFINITY).is_none());
-    assert!(rumble_request(&pads, crate::DeviceId(u32::MAX), 1.0, 1.0, 1.0).is_none());
+    assert!(rumble_request(&pads, crate::InputDeviceId(u32::MAX), 1.0, 1.0, 1.0).is_none());
     let request = rumble_request(&pads, device, -1.0, 2.0, 0.001).unwrap();
     assert_eq!(request.motors[0].kind, BaseEffectType::Strong { magnitude: 0 });
     assert_eq!(request.motors[1].kind, BaseEffectType::Weak { magnitude: u16::MAX });

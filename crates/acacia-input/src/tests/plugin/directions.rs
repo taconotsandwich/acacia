@@ -26,13 +26,13 @@ parts = { up = "Keyboard/KeyW", down = "Keyboard/KeyS", left = "Keyboard/KeyA", 
     input.resolve_current_raw_state(0.125);
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Vector2([0.0, 1.0])
+        InputValue::Vector2([0.0, 1.0])
     );
     input.drive_keyboard_held(&["KeyS", "KeyA"]);
     input.resolve_current_raw_state(0.125);
     let expected = -1.0 / 2.0_f32.sqrt();
     assert_eq!(
         input.primary().intent_log.current_value(action),
-        ActionValue::Vector2([expected, expected])
+        InputValue::Vector2([expected, expected])
     );
 }

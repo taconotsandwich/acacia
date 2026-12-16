@@ -4,7 +4,7 @@ use super::providers::stream;
 use crate::ffi_types::FfiControlValue;
 use acacia_ffi_abi::{IdIn, In, required, utf8};
 use acacia_input::provider::InputProvider;
-use acacia_input::{ControlId, DeviceId, InputResource, RawInputEvent};
+use acacia_input::{ControlId, InputDeviceId, InputResource, RawInputEvent};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -12,7 +12,7 @@ fn control(
     context: u64,
     device: u32,
     path: u32,
-) -> Option<(super::provider_state::Shared, String, acacia_input::ActionValueType)> {
+) -> Option<(super::provider_state::Shared, String, acacia_input::InputValueKind)> {
     let shared = stream(context, device)?;
     let (path, kind) = read_resource::<InputResource, _>(|input| {
         let path = name(input, path)?;
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_input_provider_write(
             return StatusCode::InvalidArgument;
         };
         lock(&shared).events.push(RawInputEvent {
-            device_id: DeviceId(device),
+            device_id: InputDeviceId(device),
             control: ControlId(path - 1),
             value,
         });

@@ -1,7 +1,7 @@
 use super::InputResource;
 use crate::provider::InputProvider;
 use crate::users::{InputUserError, UserState};
-use crate::{DeviceId, FrameInput, InputUser};
+use crate::{FrameInput, InputDeviceId, InputUser};
 
 impl InputResource {
     /// Clears play-owned users, pairings and overrides when play ends, not on reload.
@@ -68,7 +68,9 @@ impl InputResource {
 
     pub fn remove_user(&mut self, user: InputUser) -> Result<(), InputUserError> {
         let mut removed = self.users.remove(user)?;
-        removed.rebind_operations.finish(crate::rebind::RebindStatus::Canceled);
+        removed
+            .rebind_operations
+            .finish(crate::rebind::InputRebindStatus::Canceled);
         self.pending_rebind_finished
             .append(&mut removed.rebind_operations.finished);
         for device in removed.paired_devices() {
@@ -78,7 +80,7 @@ impl InputResource {
         Ok(())
     }
 
-    pub fn pair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
+    pub fn pair(&mut self, user: InputUser, device: InputDeviceId) -> Result<(), InputUserError> {
         self.user(user)?;
         if !self.providers.devices().iter().any(|info| info.id == device) {
             return Err(InputUserError::DisconnectedDevice);
@@ -91,7 +93,7 @@ impl InputResource {
         Ok(())
     }
 
-    pub fn unpair(&mut self, user: InputUser, device: DeviceId) -> Result<(), InputUserError> {
+    pub fn unpair(&mut self, user: InputUser, device: InputDeviceId) -> Result<(), InputUserError> {
         let owned = self.users.owner(device) == Some(user);
         self.users.unpair(user, device)?;
         if owned {
@@ -136,7 +138,7 @@ impl InputResource {
     }
 
     /// Each device the user may use, with its layout.
-    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<(DeviceId, std::borrow::Cow<'static, str>)> {
+    pub(super) fn scheme_devices(&self, handle: InputUser) -> Vec<(InputDeviceId, std::borrow::Cow<'static, str>)> {
         let mut devices = self
             .providers
             .devices()

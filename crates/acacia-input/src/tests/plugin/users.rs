@@ -23,11 +23,11 @@ path = "Gamepad/South"
     input
 }
 
-fn user_test_devices() -> Vec<DeviceInfo> {
+fn user_test_devices() -> Vec<InputDeviceDescription> {
     [10, 11, 20, 21]
         .into_iter()
-        .map(|id| DeviceInfo {
-            id: DeviceId(id),
+        .map(|id| InputDeviceDescription {
+            id: InputDeviceId(id),
             layout: "Gamepad".into(),
             name: "Test pad".into(),
             platform_user: None,
@@ -36,11 +36,11 @@ fn user_test_devices() -> Vec<DeviceInfo> {
         .collect()
 }
 
-fn users_poll(input: &mut InputResource, events: &[(u32, &str, ActionValue)]) {
+fn users_poll(input: &mut InputResource, events: &[(u32, &str, InputValue)]) {
     let mut provider = MockProvider::with_devices(user_test_devices());
     for (device, path, value) in events {
         provider.enqueue(QueuedInputEvent {
-            device_id: DeviceId(*device),
+            device_id: InputDeviceId(*device),
             control_path: (*path).to_owned().into(),
             value: value.clone(),
         });
@@ -55,18 +55,18 @@ fn two_users_with_two_pads_each_read_only_their_own_pad() {
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
     for device in [10, 11] {
-        input.pair(first, DeviceId(device)).unwrap();
+        input.pair(first, InputDeviceId(device)).unwrap();
     }
     for device in [20, 21] {
-        input.pair(second, DeviceId(device)).unwrap();
+        input.pair(second, InputDeviceId(device)).unwrap();
     }
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/LeftStickX", ActionValue::Axis(0.25)),
-            (11, "Gamepad/LeftStickY", ActionValue::Axis(0.75)),
-            (20, "Gamepad/LeftStickX", ActionValue::Axis(-0.5)),
-            (21, "Gamepad/South", ActionValue::Bool(true)),
+            (10, "Gamepad/LeftStickX", InputValue::Axis(0.25)),
+            (11, "Gamepad/LeftStickY", InputValue::Axis(0.75)),
+            (20, "Gamepad/LeftStickX", InputValue::Axis(-0.5)),
+            (21, "Gamepad/South", InputValue::Bool(true)),
         ],
     );
     let movement = input.action_maps.maps["Gameplay"].actions["Move"].action_id;
@@ -77,7 +77,7 @@ fn two_users_with_two_pads_each_read_only_their_own_pad() {
             .unwrap()
             .intent_log
             .current_value(movement),
-        ActionValue::Vector2([0.0, 0.75])
+        InputValue::Vector2([0.0, 0.75])
     );
     assert_eq!(
         input
@@ -85,7 +85,7 @@ fn two_users_with_two_pads_each_read_only_their_own_pad() {
             .unwrap()
             .intent_log
             .current_value(movement),
-        ActionValue::Vector2([-0.5, 0.0])
+        InputValue::Vector2([-0.5, 0.0])
     );
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
     assert!(input.user(second).unwrap().intent_log.is_pressed(fire));
@@ -109,16 +109,16 @@ fn primary_reads_unowned_devices_until_its_first_explicit_pair() {
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     users_poll(
         &mut input,
-        &[(11, "Gamepad/South", ActionValue::Bool(true))],
+        &[(11, "Gamepad/South", InputValue::Bool(true))],
     );
     assert!(input.user(primary).unwrap().intent_log.is_pressed(fire));
-    input.pair(primary, DeviceId(10)).unwrap();
+    input.pair(primary, InputDeviceId(10)).unwrap();
     users_poll(&mut input, &[]);
     assert!(!input.user(primary).unwrap().intent_log.is_pressed(fire));
-    input.unpair(primary, DeviceId(10)).unwrap();
+    input.unpair(primary, InputDeviceId(10)).unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", ActionValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Bool(true))],
     );
     assert!(!input.user(primary).unwrap().intent_log.is_pressed(fire));
 }
@@ -133,7 +133,7 @@ fn removed_users_stay_invalid_and_indices_are_not_reused() {
         input.remove_user(input.primary_user()),
         Err(crate::InputUserError::PrimaryRemoval)
     );
-    input.pair(first, DeviceId(10)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
     input.remove_user(first).unwrap();
     assert!(input.user(first).is_err());
     assert!(input.user_at(first.index().unwrap()).is_none());
@@ -144,11 +144,11 @@ fn removed_users_stay_invalid_and_indices_are_not_reused() {
         vec![input.primary_user(), second, third]
     );
     assert_eq!(
-        input.pair(first, DeviceId(10)),
+        input.pair(first, InputDeviceId(10)),
         Err(crate::InputUserError::InvalidUser)
     );
     assert_eq!(
-        input.pair(third, DeviceId(99)),
+        input.pair(third, InputDeviceId(99)),
         Err(crate::InputUserError::DisconnectedDevice)
     );
     assert!(input.user(third).unwrap().paired_devices().next().is_none());
@@ -159,8 +159,8 @@ fn contexts_and_phase_queues_belong_to_one_user() {
     let mut input = users_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(10)).unwrap();
-    input.pair(second, DeviceId(20)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
+    input.pair(second, InputDeviceId(20)).unwrap();
     input
         .user_mut(first)
         .unwrap()
@@ -175,8 +175,8 @@ fn contexts_and_phase_queues_belong_to_one_user() {
     users_poll(
         &mut input,
         &[
-            (10, "Gamepad/South", ActionValue::Bool(true)),
-            (20, "Gamepad/South", ActionValue::Bool(true)),
+            (10, "Gamepad/South", InputValue::Bool(true)),
+            (20, "Gamepad/South", InputValue::Bool(true)),
         ],
     );
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
@@ -204,8 +204,8 @@ fn injecting_one_user_does_not_skip_provider_poll_or_the_other_user() {
     let mut input = users_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(10)).unwrap();
-    input.pair(second, DeviceId(20)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
+    input.pair(second, InputDeviceId(20)).unwrap();
     input
         .inject_frame_input(
             first,
@@ -220,7 +220,7 @@ fn injecting_one_user_does_not_skip_provider_poll_or_the_other_user() {
         .unwrap();
     users_poll(
         &mut input,
-        &[(20, "Gamepad/South", ActionValue::Bool(true))],
+        &[(20, "Gamepad/South", InputValue::Bool(true))],
     );
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     assert_eq!(input.frame, 1);
@@ -235,7 +235,7 @@ fn taking_a_device_from_a_user_cancels_its_retained_toggle() {
     let mut input = users_fixture();
     let first = input.add_user().unwrap();
     let second = input.add_user().unwrap();
-    input.pair(first, DeviceId(10)).unwrap();
+    input.pair(first, InputDeviceId(10)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     input
         .user_mut(first)
@@ -244,14 +244,14 @@ fn taking_a_device_from_a_user_cancels_its_retained_toggle() {
         .set_mode(fire, crate::AccessibilityMode::Toggle);
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", ActionValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Bool(true))],
     );
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", ActionValue::Bool(false))],
+        &[(10, "Gamepad/South", InputValue::Bool(false))],
     );
     assert!(input.user(first).unwrap().intent_log.is_pressed(fire));
-    input.pair(second, DeviceId(10)).unwrap();
+    input.pair(second, InputDeviceId(10)).unwrap();
     users_poll(&mut input, &[]);
     assert!(!input.user(first).unwrap().intent_log.is_pressed(fire));
     assert!(input.user(first).unwrap().paired_devices().next().is_none());
@@ -282,28 +282,28 @@ path = "Mouse/Delta"
     )
     .unwrap();
     let mut input = crate::tests::resource_from_asset(&asset).unwrap();
-    let mut provider = MockProvider::with_devices(vec![DeviceInfo {
-        id: DeviceId(30),
+    let mut provider = MockProvider::with_devices(vec![InputDeviceDescription {
+        id: InputDeviceId(30),
         layout: "Mouse".into(),
         name: "Test pointer".into(),
         platform_user: None,
         controls: Vec::new(),
     }]);
     provider.enqueue(QueuedInputEvent {
-        device_id: DeviceId(30),
+        device_id: InputDeviceId(30),
         control_path: "Mouse/Delta".into(),
-        value: ActionValue::Vector2([3.0, 4.0]),
+        value: InputValue::Vector2([3.0, 4.0]),
     });
     input.set_provider(Box::new(provider));
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(30)).unwrap();
+    input.pair(user, InputDeviceId(30)).unwrap();
     input.poll_tick(0.125).unwrap();
     input.drive_pointer::<&str>([2.0, 1.0], &[]);
     input.resolve_current_raw_state(0.125);
     let look = input.action_maps.maps["Gameplay"].actions["Look"].action_id;
     assert_eq!(
         input.user(user).unwrap().intent_log.current_value(look),
-        ActionValue::Vector2([3.0, 4.0])
+        InputValue::Vector2([3.0, 4.0])
     );
     assert_eq!(
         input
@@ -311,7 +311,7 @@ path = "Mouse/Delta"
             .unwrap()
             .intent_log
             .current_value(look),
-        ActionValue::Vector2([2.0, 1.0])
+        InputValue::Vector2([2.0, 1.0])
     );
 }
 
@@ -319,7 +319,7 @@ path = "Mouse/Delta"
 fn settings_reload_keeps_each_users_contexts_pairings_and_overrides() {
     let mut input = users_fixture();
     let user = input.add_user().unwrap();
-    input.pair(user, DeviceId(10)).unwrap();
+    input.pair(user, InputDeviceId(10)).unwrap();
     let context = input
         .user_mut(user)
         .unwrap()
@@ -338,7 +338,7 @@ fn settings_reload_keeps_each_users_contexts_pairings_and_overrides() {
     input.override_binding(&slot, "Gamepad/East").unwrap();
     users_poll(
         &mut input,
-        &[(10, "Gamepad/South", ActionValue::Bool(true))],
+        &[(10, "Gamepad/South", InputValue::Bool(true))],
     );
     input
         .reload_config(&crate::config::InputConfig::from_toml("[input]").unwrap())
@@ -354,7 +354,7 @@ fn settings_reload_keeps_each_users_contexts_pairings_and_overrides() {
     );
     assert_eq!(
         state.paired_devices().collect::<Vec<_>>(),
-        vec![DeviceId(10)]
+        vec![InputDeviceId(10)]
     );
     assert_eq!(input.binding_path(&slot).unwrap(), "Gamepad/East");
     assert!(state.snapshot_history.is_empty());
@@ -367,8 +367,8 @@ fn play_exit_clears_user_state_without_reusing_handles() {
     let mut input = users_fixture();
     let primary = input.primary_user();
     let joined = input.add_user().unwrap();
-    input.pair(primary, DeviceId(10)).unwrap();
-    input.pair(joined, DeviceId(20)).unwrap();
+    input.pair(primary, InputDeviceId(10)).unwrap();
+    input.pair(joined, InputDeviceId(20)).unwrap();
     let fire = input.action_maps.maps["Gameplay"].actions["Fire"].action_id;
     let map = input.action_maps.maps["Gameplay"].map_id;
     let slot = input.binding_slot(primary, fire, "", 0, crate::InputCompositePart::None).unwrap();

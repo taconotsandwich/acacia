@@ -3,27 +3,27 @@ use crate::mapping::source::{BindingSample, BindingSourceKey};
 use serde::{Deserialize, Serialize};
 
 use crate::control_path::ActionId;
-use crate::types::{ActionPhase, ActionValue};
+use crate::types::{ActionPhase, InputValue};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ActionIntent {
+pub struct InputIntent {
     pub action_id: ActionId,
     pub phase: ActionPhase,
-    pub value: ActionValue,
+    pub value: InputValue,
     pub timestamp: f64,
     pub frame: u64,
     /// Device that produced this entry; injected snapshots may have none.
-    pub device: Option<crate::DeviceId>,
+    pub device: Option<crate::InputDeviceId>,
     /// Monotonic within one user's log; assigned by `IntentLog::push`.
     pub sequence: u64,
 }
 
-impl Default for ActionIntent {
+impl Default for InputIntent {
     fn default() -> Self {
         Self {
             action_id: ActionId(0),
             phase: ActionPhase::Waiting,
-            value: ActionValue::default(),
+            value: InputValue::default(),
             timestamp: 0.0,
             frame: 0,
             device: None,
@@ -33,7 +33,7 @@ impl Default for ActionIntent {
 }
 
 pub struct IntentRing {
-    entries: Vec<ActionIntent>,
+    entries: Vec<InputIntent>,
     head: usize,
     len: usize,
     capacity: usize,
@@ -43,14 +43,14 @@ impl IntentRing {
     pub fn new(capacity: usize) -> Self {
         let cap = capacity.max(1);
         Self {
-            entries: vec![ActionIntent::default(); cap],
+            entries: vec![InputIntent::default(); cap],
             head: 0,
             len: 0,
             capacity: cap,
         }
     }
 
-    pub fn push(&mut self, intent: ActionIntent) {
+    pub fn push(&mut self, intent: InputIntent) {
         if self.len < self.capacity {
             let slot = (self.head + self.len) % self.capacity;
             self.entries[slot] = intent;
@@ -61,7 +61,7 @@ impl IntentRing {
         }
     }
 
-    pub fn get(&self, index: usize) -> Option<&ActionIntent> {
+    pub fn get(&self, index: usize) -> Option<&InputIntent> {
         if index >= self.len {
             return None;
         }
@@ -69,7 +69,7 @@ impl IntentRing {
         Some(&self.entries[slot])
     }
 
-    pub fn get_mut(&mut self, index: usize) -> Option<&mut ActionIntent> {
+    pub fn get_mut(&mut self, index: usize) -> Option<&mut InputIntent> {
         if index >= self.len {
             return None;
         }
@@ -85,11 +85,11 @@ impl IntentRing {
         self.len == 0
     }
 
-    pub fn get_newest(&self) -> Option<&ActionIntent> {
+    pub fn get_newest(&self) -> Option<&InputIntent> {
         self.get(0)
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &ActionIntent> {
+    pub fn iter(&self) -> impl Iterator<Item = &InputIntent> {
         let capacity = self.capacity;
         let head = self.head;
         let len = self.len;
@@ -107,16 +107,16 @@ impl IntentRing {
 
 struct LiveActionValue {
     phase: ActionPhase,
-    value: ActionValue,
+    value: InputValue,
     actuated: bool,
 }
 
 pub struct IntentLog {
     sequence: u64,
     sample_order: u64,
-    action_devices: HashMap<ActionId, crate::DeviceId>,
+    action_devices: HashMap<ActionId, crate::InputDeviceId>,
     sample_deltas: crate::hash::HashSet<ActionId>,
-    passthrough_values: HashMap<ActionId, HashMap<BindingSourceKey, ActionValue>>,
+    passthrough_values: HashMap<ActionId, HashMap<BindingSourceKey, InputValue>>,
     live_sources: HashMap<ActionId, Vec<BindingSample>>,
     live_values: HashMap<ActionId, LiveActionValue>,
     rings: HashMap<ActionId, IntentRing>,
@@ -138,7 +138,7 @@ impl IntentLog {
         }
     }
 
-    pub fn push(&mut self, mut intent: ActionIntent) {
+    pub fn push(&mut self, mut intent: InputIntent) {
         self.sequence = self.sequence.checked_add(1).expect("input intent sequence exhausted");
         intent.sequence = self.sequence;
         self.live_values.insert(
@@ -183,14 +183,14 @@ impl IntentLog {
         self.live_values.get(&action_id).is_some_and(|state| state.actuated)
     }
 
-    pub fn current_value(&self, action_id: ActionId) -> ActionValue {
+    pub fn current_value(&self, action_id: ActionId) -> InputValue {
         self.live_values
             .get(&action_id)
             .map(|state| state.value.clone())
             .unwrap_or_default()
     }
 
-    pub(crate) fn set_current_value(&mut self, action_id: ActionId, value: ActionValue, actuated: bool) {
+    pub(crate) fn set_current_value(&mut self, action_id: ActionId, value: InputValue, actuated: bool) {
         let phase = self.current_phase(action_id);
         self.live_values
             .insert(action_id, LiveActionValue { phase, value, actuated });
@@ -245,7 +245,7 @@ impl IntentLog {
 
     /// Retained intents after `since`, oldest first, without consuming them.
     /// Per-action ring capacity bounds retention; slow readers may miss overwritten entries.
-    pub fn read_trace(&self, since: u64) -> Vec<ActionIntent> {
+    pub fn read_trace(&self, since: u64) -> Vec<InputIntent> {
         let mut entries: Vec<_> = self
             .rings
             .values()
@@ -261,12 +261,12 @@ impl IntentLog {
         self.sequence = previous.sequence;
     }
 
-    pub fn read_history(&self, action_id: ActionId, timestamp: f64, window: f64) -> Vec<ActionIntent> {
+    pub fn read_history(&self, action_id: ActionId, timestamp: f64, window: f64) -> Vec<InputIntent> {
         let Some(ring) = self.rings.get(&action_id) else {
             return Vec::new();
         };
         let start = timestamp - window;
-        let mut entries: Vec<ActionIntent> = ring
+        let mut entries: Vec<InputIntent> = ring
             .iter()
             .filter(|e| e.timestamp >= start && e.timestamp <= timestamp)
             .cloned()
@@ -299,7 +299,7 @@ impl IntentLog {
         self.sample_order
     }
 
-    pub(crate) fn set_action_device(&mut self, action: ActionId, device: Option<crate::DeviceId>) {
+    pub(crate) fn set_action_device(&mut self, action: ActionId, device: Option<crate::InputDeviceId>) {
         if let Some(device) = device {
             self.action_devices.insert(action, device);
         } else {
@@ -307,7 +307,7 @@ impl IntentLog {
         }
     }
 
-    pub(crate) fn action_device(&self, action: ActionId) -> Option<crate::DeviceId> {
+    pub(crate) fn action_device(&self, action: ActionId) -> Option<crate::InputDeviceId> {
         self.action_devices.get(&action).copied()
     }
 
@@ -331,11 +331,11 @@ impl IntentLog {
         self.passthrough_values.keys().copied()
     }
 
-    pub(crate) fn take_passthrough_values(&mut self, action: ActionId) -> HashMap<BindingSourceKey, ActionValue> {
+    pub(crate) fn take_passthrough_values(&mut self, action: ActionId) -> HashMap<BindingSourceKey, InputValue> {
         self.passthrough_values.remove(&action).unwrap_or_default()
     }
 
-    pub(crate) fn set_passthrough_values(&mut self, action: ActionId, values: HashMap<BindingSourceKey, ActionValue>) {
+    pub(crate) fn set_passthrough_values(&mut self, action: ActionId, values: HashMap<BindingSourceKey, InputValue>) {
         self.passthrough_values.insert(action, values);
     }
 
