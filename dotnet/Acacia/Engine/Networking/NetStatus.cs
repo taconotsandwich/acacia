@@ -40,7 +40,7 @@ internal static class NetStatus
         {
             0 => "Ok",
             4 => "InvalidArgument",
-            100 => "Io",
+            100 => "IO",
             101 => "Codec",
             102 => "Backpressure",
             103 => "NotConnected",

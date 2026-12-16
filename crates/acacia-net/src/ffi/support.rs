@@ -12,7 +12,7 @@ use super::net_status;
 /// in the thread-local error buffer.
 pub(super) fn map_net_error(err: NetError) -> u32 {
     let code = match &err {
-        NetError::Io(_) => net_status::Io,
+        NetError::IO(_) => net_status::IO,
         NetError::Codec(_) => net_status::Codec,
         NetError::Backpressure => net_status::Backpressure,
         NetError::NotConnected => net_status::NotConnected,

@@ -458,7 +458,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     {
         // From crates/acacia-net/src/ffi.rs status code table.
         Assert.Equal(0u, (uint)NetError.None);
-        Assert.Equal(100u, (uint)NetError.Io);
+        Assert.Equal(100u, (uint)NetError.IO);
         Assert.Equal(101u, (uint)NetError.Codec);
         Assert.Equal(102u, (uint)NetError.Backpressure);
         Assert.Equal(103u, (uint)NetError.NotConnected);

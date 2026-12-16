@@ -3179,7 +3179,7 @@ acacia-net	Acacia.Engine	variant	NetError	Backpressure	unit	script
 acacia-net	Acacia.Engine	variant	NetError	Codec	data	script
 acacia-net	Acacia.Engine	variant	NetError	Conflict	unit	script
 acacia-net	Acacia.Engine	variant	NetError	FrameTooLarge	data	script
-acacia-net	Acacia.Engine	variant	NetError	Io	data	script
+acacia-net	Acacia.Engine	variant	NetError	IO	data	script
 acacia-net	Acacia.Engine	variant	NetError	NotConnected	unit	script
 acacia-net	Acacia.Engine	variant	NetError	Transport	data	script
 acacia-net	Acacia.Engine	variant	RpcTarget	All	unit	script

@@ -64,7 +64,7 @@ public static class AudioClock
     public static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) =>
         AudioEventDispatcher.OnSubdivision(callback);
 
-    public static double BPM
+    public static double Bpm
     {
         get => ReadFinite(NativeMethods.acacia_audio_clock_get_bpm(), "Audio tempo read failed");
         set
