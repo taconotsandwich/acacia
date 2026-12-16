@@ -1,5 +1,5 @@
 use super::*;
-use crate::spatial::hrtf::{HrtfMeasurement, PanningSpatializer, Spatializer, snapshot, snapshot_tests::save};
+use crate::spatial::hrtf::{AudioSpatializer, HrtfMeasurement, PanningSpatializer, snapshot, snapshot_tests::save};
 
 fn dataset(gain: f32) -> Arc<HrtfDataset> {
     HrtfDataset::new(
@@ -26,7 +26,7 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
     original.process([-0.5, 0.13]);
     let bytes = save(original.as_ref());
     for fault in 0..10 {
-        let mut recorded: State = snapshot::read(Spatializer::Hrtf, &bytes).unwrap();
+        let mut recorded: State = snapshot::read(AudioSpatializer::Hrtf, &bytes).unwrap();
         match fault {
             0 => recorded.cursor = recorded.history.len(),
             1 => recorded.transition = 49,
@@ -43,7 +43,7 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
             _ => unreachable!(),
         }
         let mut invalid = Vec::new();
-        snapshot::write(Spatializer::Hrtf, recorded, &mut invalid).unwrap();
+        snapshot::write(AudioSpatializer::Hrtf, recorded, &mut invalid).unwrap();
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             assert_eq!(
                 original.restore_snapshot(&invalid),

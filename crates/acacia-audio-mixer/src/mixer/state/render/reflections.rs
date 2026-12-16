@@ -24,8 +24,8 @@ use crate::spatial::voice::SpatialVoiceState;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
+use acacia_audio_spatial::AudioOcclusion;
 use acacia_audio_spatial::ListenerState;
-use acacia_audio_spatial::OcclusionParams;
 use acacia_audio_voice::voice::modulation::ModulationTarget;
 
 #[cfg(feature = "test-support")]
@@ -89,7 +89,7 @@ struct TapState {
     target_delay: f32,
     level: f32,
     target_level: f32,
-    occlusion: Option<OcclusionParams>,
+    occlusion: Option<AudioOcclusion>,
     filter: OcclusionFilter,
 }
 
@@ -99,7 +99,7 @@ impl TapState {
     }
 
     /// Reconfiguring only on a change keeps the filter's memory.
-    fn configure_filter(&mut self, occlusion: OcclusionParams, sample_rate: u32) {
+    fn configure_filter(&mut self, occlusion: AudioOcclusion, sample_rate: u32) {
         if self.occlusion != Some(occlusion) {
             self.filter.configure(occlusion, sample_rate);
             self.occlusion = Some(occlusion);

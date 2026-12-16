@@ -183,13 +183,13 @@ pub fn resolve_play_options(
                 )?,
             };
             resolved.pan = data.pan;
-            resolved.cone = (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::DirectionalCone {
+            resolved.cone = (data.cone_enabled != 0).then_some(acacia_audio_spatial::spatial::cone::AudioCone {
                 inner_angle: data.cone_inner_angle,
                 outer_angle: data.cone_outer_angle,
                 outer_gain: data.cone_outer_gain,
                 forward: glam::Vec3::Z,
             });
-            resolved.occlusion = acacia_audio_spatial::spatial::occlusion::OcclusionParams {
+            resolved.occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
                 occlusion: data.occlusion,
                 obstruction: data.obstruction,
             };
@@ -262,7 +262,7 @@ pub fn resolve_play_options(
     }
 
     if ffi.flags & PLAY_OPT_CONE != 0 {
-        let cone = acacia_audio_spatial::spatial::cone::DirectionalCone {
+        let cone = acacia_audio_spatial::spatial::cone::AudioCone {
             inner_angle: ffi.cone_inner_angle,
             outer_angle: ffi.cone_outer_angle,
             outer_gain: ffi.cone_outer_gain,
@@ -272,7 +272,7 @@ pub fn resolve_play_options(
         resolved.cone = Some(cone);
     }
     if ffi.flags & PLAY_OPT_OCCLUSION != 0 {
-        let occlusion = acacia_audio_spatial::spatial::occlusion::OcclusionParams {
+        let occlusion = acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
             occlusion: ffi.occlusion,
             obstruction: ffi.obstruction,
         };

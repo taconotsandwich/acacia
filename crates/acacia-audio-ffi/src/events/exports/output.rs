@@ -14,7 +14,7 @@ use acacia_audio_mixer::{
     backend::AudioBackend, schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,
     schema::output::SecondaryOutputConfig,
 };
-use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 
 fn with_state_and_mixer(update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>) -> StatusCode {
     let result = write_world(|world| {
@@ -150,8 +150,8 @@ pub unsafe extern "C" fn acacia_audio_output_set_objects(
             Err(status) => return status,
         };
         let fallback = match fallback {
-            0 => Spatializer::Panning,
-            1 => Spatializer::Hrtf,
+            0 => AudioSpatializer::Panning,
+            1 => AudioSpatializer::Hrtf,
             _ => return value::invalid("unknown audio object fallback"),
         };
         let config = AudioObjectConfig {

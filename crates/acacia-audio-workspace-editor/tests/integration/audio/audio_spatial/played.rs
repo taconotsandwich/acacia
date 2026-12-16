@@ -351,7 +351,7 @@ fn typed_scene() -> Spatial {
         &[
             ("MinDistance", "30"),
             ("MaxDistance", "1000"),
-            ("AttenuationModel", "Inverse"),
+            ("AudioAttenuationMode", "Inverse"),
             ("Looping", "true"),
             ("PlayOnStart", "true"),
         ],
@@ -520,7 +520,7 @@ fn emitter_scene(session: &mut EditorSession) {
     for (field, value) in [
         ("MinDistance", "1"),
         ("MaxDistance", "1000"),
-        ("AttenuationModel", "Inverse"),
+        ("AudioAttenuationMode", "Inverse"),
         ("Looping", "true"),
         ("PlayOnStart", "true"),
     ] {

@@ -45,7 +45,7 @@ fn box_scene(ear: Vec3) -> impl FnOnce(&mut EditorSession) {
         let voice = &[
             ("MinDistance", "1"),
             ("MaxDistance", "1000"),
-            ("AttenuationModel", "Inverse"),
+            ("AudioAttenuationMode", "Inverse"),
             ("Looping", "true"),
             ("PlayOnStart", "true"),
         ];

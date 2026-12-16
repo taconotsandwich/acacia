@@ -2,7 +2,7 @@
 //! getters return when the voice is gone.
 
 use acacia_audio::{
-    AttenuationModel, AudioCommand, AudioPlaybackState, AudioState, BusId, Fade, VirtualVoice, VoiceId,
+    AudioAttenuationMode, AudioCommand, AudioPlaybackState, AudioState, BusId, Fade, VirtualVoice, VoiceId,
 };
 use acacia_audio_ffi::{
     acacia_audio_voice_get_playback_rate, acacia_audio_voice_get_volume, acacia_audio_voice_is_finished,
@@ -29,7 +29,7 @@ fn virtual_voice(volume: f32, playback_rate: f32) -> VirtualVoice {
         min_distance: 1.0,
         max_distance: 100.0,
         attenuation_model: acacia_audio::PreparedAttenuation::copy(
-            &AttenuationModel::Linear,
+            &AudioAttenuationMode::Linear,
             &acacia_audio::AudioMemory::default(),
         )
         .unwrap(),

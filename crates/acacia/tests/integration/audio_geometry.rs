@@ -160,7 +160,7 @@ impl Scene {
             .resource_mut::<AudioState>()
             .set_geometry_occlusion(
                 self.voice,
-                Some(GeometryOcclusionOptions {
+                Some(AudioGeometryOcclusion {
                     dimension: self.dimension,
                     layer_mask: layers,
                     include_triggers: triggers,

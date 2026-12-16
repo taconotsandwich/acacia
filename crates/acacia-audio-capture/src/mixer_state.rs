@@ -8,7 +8,7 @@ use acacia_audio_core::{AudioError, AudioSpeakerLayout, BusId, RenderLimits};
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::{ActiveVoice, RecordedReflections, ReflectionStorage};
 use acacia_audio_mixer::spatial::voice::SpatialVoiceState;
-use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_audio_spatial::{ListenerSet, RecordedAudioReverbZones};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -48,7 +48,7 @@ pub struct RecordedMixerState<
     pub limits: RenderLimits,
     pub layout: L,
     pub sample_rate: u32,
-    pub spatializer: Spatializer,
+    pub spatializer: AudioSpatializer,
     pub master_id: BusId,
     pub master_volume: f32,
     pub listeners: ListenerSet,

@@ -16,7 +16,7 @@ use super::paths::{VoicePath, VoicePaths, accumulate};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::reverb_snapshot::MAX_PARRY_STACK_DEPTH;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::{AudioDiffractionSettings, AudioPortal, AudioRoom, ListenerSelection, ListenerSet, OcclusionParams};
+use crate::{AudioDiffractionSettings, AudioOcclusion, AudioPortal, AudioRoom, ListenerSelection, ListenerSet};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod descriptors;
@@ -256,7 +256,7 @@ pub struct RoomGraph<S: RoomSpace> {
     edges: Vec<Edge<S>>,
     portals: Vec<RoomPortalInfo>,
     issues: Vec<String>,
-    walls: Vec<Option<OcclusionParams>>,
+    walls: Vec<Option<AudioOcclusion>>,
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -393,7 +393,7 @@ impl<S: RoomSpace> RoomGraph<S> {
     pub fn resolve_walls(
         &mut self,
         rooms: &[(&AudioRoom, i32, &S::Geometry)],
-        mut transmission: impl FnMut(&str) -> Option<OcclusionParams>,
+        mut transmission: impl FnMut(&str) -> Option<AudioOcclusion>,
     ) {
         let mut walls = vec![None; self.names.len() + 1];
         for region in &self.regions {
@@ -488,7 +488,7 @@ impl<S: RoomSpace> RoomGraph<S> {
                 VoicePath {
                     gain: route.openness,
                     offset: S::lift_offset(S::sub(route.virtual_position, source)),
-                    occlusion: OcclusionParams {
+                    occlusion: AudioOcclusion {
                         occlusion: 0.0,
                         obstruction: settings.obstruction(route.angle_degrees),
                     },

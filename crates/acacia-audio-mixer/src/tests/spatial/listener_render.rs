@@ -381,7 +381,7 @@ fn weighted_hrtf_matches_independently_rendered_listener_impulses() {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 1,
-        spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf,
+        spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer::Hrtf,
         ..Default::default()
     };
     let mut blended = MixerEngine::new_from_config(&config);

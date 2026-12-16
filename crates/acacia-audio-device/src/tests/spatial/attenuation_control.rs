@@ -1,7 +1,7 @@
 #[cfg(feature = "dimension-3d")]
 use std::sync::Arc;
-fn model() -> acacia_audio_spatial::AttenuationModel {
-    acacia_audio_spatial::AttenuationModel::Custom {
+fn model() -> acacia_audio_spatial::AudioAttenuationMode {
+    acacia_audio_spatial::AudioAttenuationMode::Custom {
         curve: vec![(0.0, 1.0), (10.0, 0.25), (20.0, 0.0)],
     }
 }

@@ -8,7 +8,7 @@ use acacia_audio_spatial::SpatialParams;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_spatial::{
-    spatial::ListenerState, spatial::hrtf::Spatializer, spatial::listeners::AudioListener,
+    spatial::ListenerState, spatial::hrtf::AudioSpatializer, spatial::listeners::AudioListener,
     spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -23,7 +23,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(layout: &AudioSpeakerLayout, kind: Spatializer, named: bool, samples: Vec<f32>) -> Self {
+    fn new(layout: &AudioSpeakerLayout, kind: AudioSpatializer, named: bool, samples: Vec<f32>) -> Self {
         let config = AudioMixerSettings {
             mix_layout: Some(layout.clone()),
             buffer_size: 16,
@@ -105,7 +105,7 @@ fn spatial_mono_reaches_front_side_rear_and_height_speakers_in_declared_order() 
         AudioSpeakerLayout::new(wide.speakers().unwrap().iter().copied().rev().collect()).unwrap(),
     ] {
         for named in [false, true] {
-            let mut h = Harness::new(&layout, Spatializer::Panning, named, vec![0.25; 512]);
+            let mut h = Harness::new(&layout, AudioSpatializer::Panning, named, vec![0.25; 512]);
             let speakers = layout.speakers().unwrap();
             let has_rears = speakers.contains(&Speaker::BackLeft);
             for (channel, speaker) in speakers.iter().enumerate() {
@@ -127,7 +127,7 @@ fn spatial_mono_reaches_front_side_rear_and_height_speakers_in_declared_order() 
 #[test]
 fn two_dimensional_mono_pan_moves_from_center_to_each_side_without_lfe_or_height_energy() {
     let layout = AudioSpeakerLayout::surround_7_1_4();
-    let mut h = Harness::new(&layout, Spatializer::Panning, false, vec![0.25; 512]);
+    let mut h = Harness::new(&layout, AudioSpatializer::Panning, false, vec![0.25; 512]);
     for (pan, expected_channel) in [(0.0, 2), (-1.0, 6), (1.0, 7)] {
         h.pan(pan);
         for frame in h.render(17).chunks_exact(layout.channels()) {
@@ -168,8 +168,8 @@ fn wider_hrtf_outputs_match_stereo_ears_and_keep_the_complete_tail() {
             .into_iter()
             .find_map(|role| speakers.iter().position(|speaker| *speaker == role))
             .unwrap();
-        let mut reference = Harness::new(&stereo, Spatializer::Hrtf, false, vec![0.5]);
-        let mut actual = Harness::new(&layout, Spatializer::Hrtf, false, vec![0.5]);
+        let mut reference = Harness::new(&stereo, AudioSpatializer::Hrtf, false, vec![0.5]);
+        let mut actual = Harness::new(&layout, AudioSpatializer::Hrtf, false, vec![0.5]);
         reference.point(Vec3::X);
         actual.point(Vec3::X);
         let mut energy = 0.0;
@@ -196,9 +196,9 @@ fn wider_hrtf_outputs_match_stereo_ears_and_keep_the_complete_tail() {
 #[test]
 fn weighted_listeners_match_independent_surround_renders() {
     let layout = AudioSpeakerLayout::surround_7_1_4();
-    let mut blended = Harness::new(&layout, Spatializer::Panning, false, vec![0.25; 512]);
-    let mut first = Harness::new(&layout, Spatializer::Panning, false, vec![0.25; 512]);
-    let mut second = Harness::new(&layout, Spatializer::Panning, false, vec![0.25; 512]);
+    let mut blended = Harness::new(&layout, AudioSpatializer::Panning, false, vec![0.25; 512]);
+    let mut first = Harness::new(&layout, AudioSpatializer::Panning, false, vec![0.25; 512]);
+    let mut second = Harness::new(&layout, AudioSpatializer::Panning, false, vec![0.25; 512]);
     for (h, mask) in [(&mut blended, 3), (&mut first, 1), (&mut second, 2)] {
         for (index, position, weight) in [(0, Vec3::X, 1.0), (1, Vec3::NEG_X, 3.0)] {
             h.sender

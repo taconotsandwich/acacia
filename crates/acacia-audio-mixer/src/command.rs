@@ -386,20 +386,20 @@ pub enum AudioCommand {
     },
     SetVoiceCone {
         voice_id: VoiceId,
-        cone: Option<acacia_audio_spatial::DirectionalCone>,
+        cone: Option<acacia_audio_spatial::AudioCone>,
     },
     SetVoiceOcclusion {
         voice_id: VoiceId,
-        occlusion: acacia_audio_spatial::OcclusionParams,
+        occlusion: acacia_audio_spatial::AudioOcclusion,
     },
     SetVoiceListenerOcclusion {
         voice_id: VoiceId,
         listener: usize,
-        occlusion: Option<acacia_audio_spatial::OcclusionParams>,
+        occlusion: Option<acacia_audio_spatial::AudioOcclusion>,
     },
     SetVoiceListenerOcclusions {
         voice_id: VoiceId,
-        occlusion: [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
+        occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS],
     },
     UpdateVoice {
         source_rotation: Option<glam::Quat>,

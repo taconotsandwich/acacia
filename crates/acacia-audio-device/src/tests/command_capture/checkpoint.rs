@@ -11,11 +11,11 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
 use acacia_audio_spatial::spatial::ListenerState;
-use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_audio_spatial::{
     GeometryDimension, MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones,
     spatial::listeners::AudioListener, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
-    spatial::listeners::ListenerZoneFilter, spatial::occlusion::OcclusionParams,
+    spatial::listeners::ListenerZoneFilter, spatial::occlusion::AudioOcclusion,
 };
 #[cfg(feature = "dimension-3d")]
 use acacia_zone::{PlacedZone3D, ZoneLayerMask};
@@ -156,9 +156,9 @@ fn command_capture_checkpoint_restores_scheduled_voices_and_holes_in_the_voice_t
 
 #[test]
 fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed_bus_effects() {
-    let mut kinds = vec![Spatializer::Panning];
+    let mut kinds = vec![AudioSpatializer::Panning];
     if cfg!(feature = "hrtf") {
-        kinds.push(Spatializer::Hrtf);
+        kinds.push(AudioSpatializer::Hrtf);
     }
     for kind in kinds {
         for named in [false, true] {
@@ -246,8 +246,8 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                         looping: true,
                         spatializer: named.then(|| {
                             match kind {
-                                Spatializer::Panning => "panning",
-                                Spatializer::Hrtf => "hrtf",
+                                AudioSpatializer::Panning => "panning",
+                                AudioSpatializer::Hrtf => "hrtf",
                             }
                             .into()
                         }),
@@ -275,7 +275,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 .try_send(AudioCommand::SetVoiceListenerOcclusion {
                     voice_id: id,
                     listener: 2,
-                    occlusion: Some(OcclusionParams {
+                    occlusion: Some(AudioOcclusion {
                         occlusion: 0.73,
                         obstruction: 0.29,
                     }),

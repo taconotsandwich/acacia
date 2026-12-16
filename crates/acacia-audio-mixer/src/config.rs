@@ -101,7 +101,7 @@ pub struct AudioMixerSettings {
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
     #[serde(default)]
-    pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
+    pub spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer,
     pub buses: Vec<AudioBusConfig>,
     /// Ids of removed buses, which a bus without an explicit id skips.
     #[serde(default)]

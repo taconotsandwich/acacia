@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 mod snapshot;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Spatializer {
+pub enum AudioSpatializer {
     #[default]
     Panning,
     Hrtf,
@@ -73,13 +73,13 @@ impl HrtfSpatializer for PanningSpatializer {
         0
     }
     fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
-        snapshot::size(Spatializer::Panning, self.gains)
+        snapshot::size(AudioSpatializer::Panning, self.gains)
     }
     fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
-        snapshot::write(Spatializer::Panning, self.gains, output)
+        snapshot::write(AudioSpatializer::Panning, self.gains, output)
     }
     fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
-        let gains: [f32; 2] = snapshot::read(Spatializer::Panning, input)?;
+        let gains: [f32; 2] = snapshot::read(AudioSpatializer::Panning, input)?;
         if gains.iter().any(|gain| !(0.0..=1.0).contains(gain)) {
             return Err(AudioProcessorSnapshotError::InvalidState);
         }
@@ -98,12 +98,12 @@ pub use dataset::{HrtfDataset, HrtfMeasurement};
 pub use measured::MeasuredHrtf;
 
 pub fn build(
-    kind: Spatializer,
+    kind: AudioSpatializer,
     sample_rate: u32,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<Box<dyn HrtfSpatializer>, acacia_audio_core::AudioError> {
     match kind {
-        Spatializer::Panning => {
+        AudioSpatializer::Panning => {
             let storage = memory.reserve(
                 acacia_audio_core::AudioMemoryCategory::Dsp,
                 size_of::<PanningSpatializer>() as u64,
@@ -113,7 +113,7 @@ pub fn build(
                 ..Default::default()
             }))
         }
-        Spatializer::Hrtf => {
+        AudioSpatializer::Hrtf => {
             #[cfg(feature = "hrtf")]
             {
                 Ok(MeasuredHrtf::new(HrtfDataset::kemar(sample_rate, memory)?)?)

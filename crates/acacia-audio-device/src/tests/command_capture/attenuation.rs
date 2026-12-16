@@ -1,12 +1,12 @@
 use super::*;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_core::channels::AudioSpeakerLayout;
-use acacia_audio_spatial::{SpatialParams, spatial::attenuation::AttenuationModel};
+use acacia_audio_spatial::{SpatialParams, spatial::attenuation::AudioAttenuationMode};
 
 fn spatial() -> SpatialParams {
     SpatialParams {
         position: glam::Vec3::Z * 5.0,
-        attenuation_model: AttenuationModel::Custom {
+        attenuation_model: AudioAttenuationMode::Custom {
             curve: vec![(0.0, 1.0), (10.0, 0.2), (20.0, 0.0)],
         },
         ..Default::default()

@@ -21,8 +21,8 @@ const DIMENSIONS: [GeometryDimension; 2] = [GeometryDimension::TwoD, GeometryDim
 const THIN: [u8; 2] = [20, 0];
 const THICK: [u8; 2] = [90, 10];
 
-fn params([occlusion, obstruction]: [u8; 2]) -> OcclusionParams {
-    OcclusionParams {
+fn params([occlusion, obstruction]: [u8; 2]) -> AudioOcclusion {
+    AudioOcclusion {
         occlusion: f32::from(occlusion) / 100.0,
         obstruction: f32::from(obstruction) / 100.0,
     }
@@ -202,7 +202,7 @@ impl Playing {
             .resource_mut::<AudioState>()
             .set_geometry_occlusion(
                 self.voice,
-                Some(GeometryOcclusionOptions {
+                Some(AudioGeometryOcclusion {
                     dimension: self.scene.dimension,
                     layer_mask,
                     query_interval_seconds: 0.0,
@@ -214,7 +214,7 @@ impl Playing {
     }
 
     /// Run an update and read back what the ray found for the listener.
-    fn loss(&mut self) -> Option<OcclusionParams> {
+    fn loss(&mut self) -> Option<AudioOcclusion> {
         self.scene.app.update();
         let audio = self.scene.app.world.resource::<AudioState>();
         let state = audio.voice_geometry_occlusion(self.voice).unwrap().unwrap();
@@ -252,7 +252,7 @@ fn nyquist() -> Vec<f32> {
         .collect()
 }
 
-fn close(actual: Option<OcclusionParams>, expected: OcclusionParams) {
+fn close(actual: Option<AudioOcclusion>, expected: AudioOcclusion) {
     let actual = actual.expect("the ray should cost something");
     assert!(
         (actual.occlusion - expected.occlusion).abs() < 1e-6
@@ -270,7 +270,7 @@ fn a_ray_accumulates_the_material_of_every_wall_it_crosses() {
         let mut playing = scene.play(dc(), true);
         close(
             playing.loss(),
-            OcclusionParams {
+            AudioOcclusion {
                 occlusion: 1.0 - 0.8 * 0.1,
                 obstruction: 0.1,
             },
@@ -317,7 +317,7 @@ fn two_materials_differ_in_filter() {
 
 #[test]
 fn a_collider_without_a_usable_material_costs_blocked() {
-    let blocked = GeometryOcclusionOptions::default().blocked;
+    let blocked = AudioGeometryOcclusion::default().blocked;
     for dimension in DIMENSIONS {
         let mut scene = Scene::new(dimension);
         scene.wall(0.5);
@@ -341,7 +341,7 @@ fn a_collider_without_a_usable_material_costs_blocked() {
 
 #[test]
 fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
-    let blocked = GeometryOcclusionOptions::default().blocked;
+    let blocked = AudioGeometryOcclusion::default().blocked;
     assert_ne!(blocked, params(THIN));
     for dimension in DIMENSIONS {
         let reference = AssetId::new();
@@ -410,7 +410,7 @@ fn a_material_only_a_bank_holds_costs_the_ray_until_its_bank_unloads() {
 
 #[test]
 fn options_left_alone_apply_blocked_once_whatever_the_materials() {
-    let blocked = GeometryOcclusionOptions::default().blocked;
+    let blocked = AudioGeometryOcclusion::default().blocked;
     for dimension in DIMENSIONS {
         let mut scene = Scene::new(dimension);
         scene.wall_of(0.25, THIN);

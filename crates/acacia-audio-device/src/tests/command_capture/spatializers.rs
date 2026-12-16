@@ -5,7 +5,7 @@ use acacia_audio_capture::spatializers::BorrowedSpatializers;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::spatial::ListenerState;
-use acacia_audio_spatial::spatial::hrtf::{self, Spatializer};
+use acacia_audio_spatial::spatial::hrtf::{self, AudioSpatializer};
 use acacia_audio_spatial::{
     SpatialParams, spatial::hrtf::PanningSpatializer, spatial::listeners::AudioListener,
     spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection, spatial::listeners::MAX_LISTENERS,
@@ -14,18 +14,18 @@ use acacia_audio_spatial::{
 
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-fn kinds() -> &'static [Spatializer] {
+fn kinds() -> &'static [AudioSpatializer] {
     #[cfg(feature = "hrtf")]
     {
-        &[Spatializer::Panning, Spatializer::Hrtf]
+        &[AudioSpatializer::Panning, AudioSpatializer::Hrtf]
     }
     #[cfg(not(feature = "hrtf"))]
     {
-        &[Spatializer::Panning]
+        &[AudioSpatializer::Panning]
     }
 }
 
-fn prepared(kind: Spatializer) -> Box<PreparedSpatializers> {
+fn prepared(kind: AudioSpatializer) -> Box<PreparedSpatializers> {
     let memory = acacia_audio_core::AudioMemory::default();
     let mut prepared = PreparedSpatializers::new(|| hrtf::build(kind, 48000, &memory), &memory).unwrap();
     prepared.set_builtin(Some(kind), 48000);
@@ -83,8 +83,8 @@ fn command_capture_spatializers_preserve_each_listener_history_without_allocatin
 fn command_capture_replays_named_spatializers_with_weighted_and_changing_listeners() {
     for &kind in kinds() {
         let name = match kind {
-            Spatializer::Panning => "panning",
-            Spatializer::Hrtf => "hrtf",
+            AudioSpatializer::Panning => "panning",
+            AudioSpatializer::Hrtf => "hrtf",
         };
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
@@ -177,8 +177,8 @@ fn command_capture_spatializers_reject_invalid_preparation_and_processing_state(
                 3 => invalid.renderers[3].push(0),
                 4 => {
                     invalid.kind = match kind {
-                        Spatializer::Panning => Spatializer::Hrtf,
-                        Spatializer::Hrtf => Spatializer::Panning,
+                        AudioSpatializer::Panning => AudioSpatializer::Hrtf,
+                        AudioSpatializer::Hrtf => AudioSpatializer::Panning,
                     }
                 }
                 _ => unreachable!(),

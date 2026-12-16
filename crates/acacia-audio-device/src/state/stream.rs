@@ -209,7 +209,7 @@ impl AudioState {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::copy(
-                &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
+                &acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Linear,
                 &self.memory(),
             )?,
             state: AudioPlaybackState::Playing,

@@ -158,7 +158,7 @@ impl AudioState {
             .unwrap_or((
                 1.0,
                 100.0,
-                &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
+                &acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Linear,
             ));
         let attenuation_model = acacia_audio_spatial::spatial::PreparedAttenuation::copy(model, &self.memory())?;
         let spatial = position.map(|position| SpatialParams {

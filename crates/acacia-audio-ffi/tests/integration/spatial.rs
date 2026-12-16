@@ -330,7 +330,7 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
 
 #[test]
 fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_failure() {
-    use acacia_audio::{AttenuationModel, AudioState};
+    use acacia_audio::{AudioAttenuationMode, AudioState};
     use acacia_audio_ffi::ffi_types::FfiAudioAttenuationPoint;
     for is_3d in [false, true] {
         let (mut world, rx) = audio_world_with_queue_capacity(1);
@@ -406,7 +406,7 @@ fn custom_attenuation_ffi_copies_points_for_both_dimensions_and_preserves_queue_
             assert_eq!((spatial.min_distance, spatial.max_distance), (1.0, 20.0));
             assert_eq!(
                 spatial.attenuation_model,
-                AttenuationModel::Custom {
+                AudioAttenuationMode::Custom {
                     curve: vec![(1.0, 1.0), (11.0, 0.25)]
                 }
             );

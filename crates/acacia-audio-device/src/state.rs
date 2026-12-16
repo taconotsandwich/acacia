@@ -46,7 +46,7 @@ pub struct TrackedVoice {
     pub(crate) position: std::sync::Mutex<Option<Vec3>>,
     pub(crate) geometry: Option<acacia_audio_spatial::geometry::GeometryVoice>,
     pub(crate) listener_occlusion: std::sync::Mutex<
-        [Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>;
+        [Option<acacia_audio_spatial::spatial::occlusion::AudioOcclusion>;
             acacia_audio_spatial::spatial::listeners::MAX_LISTENERS],
     >,
     pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_spatial::AmbisonicOptions>>,

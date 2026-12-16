@@ -1,5 +1,5 @@
 use acacia_audio_mixer::mixer::MixerEngine;
-use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use glam::Vec3;
 
 fn apply_test_voice(
@@ -283,7 +283,7 @@ fn spatial_with_velocity(velocity: Vec3) -> SpatialParams {
         min_distance: 0.1,
         max_distance: 1000.0,
         attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::copy(
-            &AttenuationModel::Linear,
+            &AudioAttenuationMode::Linear,
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap(),

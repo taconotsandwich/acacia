@@ -3,7 +3,7 @@ use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
 use super::{invalid, non_empty, unit_range};
-use crate::OcclusionParams;
+use crate::AudioOcclusion;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::validation::nested_field;
 
@@ -13,7 +13,7 @@ pub struct AudioSurfaceMaterial {
     pub name: String,
     /// Loss through the surface when it blocks the direct path.
     #[serde(default)]
-    pub transmission: OcclusionParams,
+    pub transmission: AudioOcclusion,
     /// Energy absorbed per reflection in low, mid, and high bands, from 0 to 1.
     #[serde(default)]
     pub absorption: [f32; 3],

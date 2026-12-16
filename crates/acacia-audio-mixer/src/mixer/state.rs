@@ -49,7 +49,7 @@ pub use render::reflections::RecordedReflections;
 #[derive(Debug)]
 pub struct ActiveVoice {
     pub reverb: reverb_zones::ReverbSends,
-    pub listener_occlusion: [Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
+    pub listener_occlusion: [Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS],
     pub paths: acacia_audio_spatial::spatial::paths::VoicePaths,
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
@@ -182,7 +182,7 @@ pub struct MixerEngine {
     pub spatial_voices: acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
     pub reflections: Option<Box<ReflectionStorage>>,
     voice_ranking: Vec<(usize, f32)>,
-    pub spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
+    pub spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<ReclaimReceiver>,

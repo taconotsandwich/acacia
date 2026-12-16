@@ -4,7 +4,7 @@ use crate::ffi_types::{FfiAudioAttenuationPoint, FfiAudioSource};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_spatial::{
-    spatial::PreparedAttenuation, spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel,
+    spatial::PreparedAttenuation, spatial::attenuation::Attenuation, spatial::attenuation::AudioAttenuationMode,
 };
 use acacia_ffi_abi as abi;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
@@ -54,7 +54,7 @@ unsafe fn read_curve<D: AudioSourceFfiDomain>(
         }
         let pending = script_commands::overlay_get_value::<PreparedAttenuation>(entity, D::CURVE_KEY);
         let model = pending.as_deref().unwrap_or(&settings.attenuation_model);
-        let AttenuationModel::Custom { curve } = model else {
+        let AudioAttenuationMode::Custom { curve } = model else {
             return 0;
         };
         let Ok(count) = i32::try_from(curve.len()) else {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::spatial::{attenuation::AttenuationModel, cone::DirectionalCone};
+use crate::spatial::{attenuation::AudioAttenuationMode, cone::AudioCone};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn at(x: f32, weight: f32) -> AudioListener {
@@ -96,7 +96,7 @@ fn weighted_distance_and_gain_keep_volume_separate_from_weight() {
     let spatial: SpatialParams = SpatialParams {
         min_distance: 1.0,
         max_distance: 5.0,
-        attenuation_model: AttenuationModel::Linear,
+        attenuation_model: AudioAttenuationMode::Linear,
         ..Default::default()
     };
     let mix = listeners.select(weighted(), Vec3::ZERO);
@@ -133,7 +133,7 @@ fn dominant_listener_accounts_for_attenuation_and_source_cone() {
         listeners.select(weighted(), Vec3::ZERO).dominant(&spatial).unwrap().0,
         0
     );
-    spatial.cone = Some(DirectionalCone {
+    spatial.cone = Some(AudioCone {
         forward: Vec3::NEG_X,
         inner_angle: 30.0,
         outer_angle: 60.0,

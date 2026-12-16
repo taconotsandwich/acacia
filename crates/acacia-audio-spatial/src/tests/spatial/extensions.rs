@@ -1,13 +1,13 @@
 use crate::spatial::{
-    cone::DirectionalCone,
+    cone::AudioCone,
     hrtf::{HrtfSpatializer, PanningSpatializer},
-    occlusion::{OcclusionFilter, OcclusionParams},
+    occlusion::{AudioOcclusion, OcclusionFilter},
 };
 use glam::Vec3;
 
 #[test]
 fn cone_interpolates_between_inner_and_outer_angles() {
-    let cone = DirectionalCone {
+    let cone = AudioCone {
         forward: Vec3::Z,
         inner_angle: 60.0,
         outer_angle: 120.0,
@@ -21,7 +21,7 @@ fn cone_interpolates_between_inner_and_outer_angles() {
 
 #[test]
 fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
-    let valid = DirectionalCone {
+    let valid = AudioCone {
         forward: Vec3::Z,
         inner_angle: 60.0,
         outer_angle: 120.0,
@@ -29,35 +29,35 @@ fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
     };
     assert!(valid.validate().is_ok());
     for invalid in [
-        DirectionalCone {
+        AudioCone {
             forward: Vec3::ZERO,
             ..valid
         },
-        DirectionalCone {
+        AudioCone {
             forward: Vec3::splat(f32::NAN),
             ..valid
         },
-        DirectionalCone {
+        AudioCone {
             inner_angle: -10.0,
             ..valid
         },
-        DirectionalCone {
+        AudioCone {
             inner_angle: f32::NAN,
             ..valid
         },
-        DirectionalCone {
+        AudioCone {
             outer_angle: 30.0,
             ..valid
         },
-        DirectionalCone {
+        AudioCone {
             outer_angle: 400.0,
             ..valid
         },
-        DirectionalCone {
+        AudioCone {
             outer_gain: 1.5,
             ..valid
         },
-        DirectionalCone {
+        AudioCone {
             outer_gain: f32::NAN,
             ..valid
         },
@@ -66,7 +66,7 @@ fn cone_validation_accepts_ordered_angles_and_rejects_each_bad_field() {
     }
 }
 
-fn filtered_energy(frequency: f32, params: OcclusionParams) -> f32 {
+fn filtered_energy(frequency: f32, params: AudioOcclusion) -> f32 {
     let mut filter = OcclusionFilter::default();
     filter.configure(params, 48000);
     let mut sum = 0.0;
@@ -82,11 +82,11 @@ fn filtered_energy(frequency: f32, params: OcclusionParams) -> f32 {
 
 #[test]
 fn occlusion_removes_high_frequencies_and_obstruction_is_less_severe() {
-    let occluded = OcclusionParams {
+    let occluded = AudioOcclusion {
         occlusion: 1.0,
         obstruction: 0.0,
     };
-    let obstructed = OcclusionParams {
+    let obstructed = AudioOcclusion {
         occlusion: 0.0,
         obstruction: 1.0,
     };
@@ -94,7 +94,7 @@ fn occlusion_removes_high_frequencies_and_obstruction_is_less_severe() {
     let high = filtered_energy(8000.0, occluded);
     assert!(high < low * 0.02);
     assert!(filtered_energy(8000.0, obstructed) > high * 8.0);
-    let clear = filtered_energy(8000.0, OcclusionParams::default());
+    let clear = filtered_energy(8000.0, AudioOcclusion::default());
     assert!(clear > high * 100.0);
 }
 
@@ -102,7 +102,7 @@ fn occlusion_removes_high_frequencies_and_obstruction_is_less_severe() {
 fn occlusion_filters_the_last_supported_channel_and_keeps_histories_independent() {
     let mut filter = OcclusionFilter::default();
     filter.configure(
-        OcclusionParams {
+        AudioOcclusion {
             occlusion: 1.0,
             obstruction: 0.0,
         },

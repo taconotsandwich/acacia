@@ -132,7 +132,7 @@ fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
 #[test]
 fn soundfield_paths_filter_only_for_a_selected_listener_with_occlusion() {
     let mut params = [None; acacia_audio_spatial::MAX_LISTENERS];
-    params[1] = Some(acacia_audio_spatial::OcclusionParams {
+    params[1] = Some(acacia_audio_spatial::AudioOcclusion {
         occlusion: 0.5,
         obstruction: 0.0,
     });

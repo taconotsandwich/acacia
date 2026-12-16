@@ -5,7 +5,7 @@ use acacia_audio_mixer::processor_snapshot::BorrowedSnapshot;
 use acacia_audio_mixer::spatial::voice::{SpatialListenerState, SpatialVoiceState};
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::RecordedOcclusionFilterInternal;
-use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
 use acacia_audio_spatial::spatial::occlusion::RecordedOcclusionFilter;
 use serde::{Deserialize, Serialize};
@@ -52,7 +52,7 @@ impl<'a> BorrowedSpatialVoice<'a> {
 impl RecordedSpatialVoice {
     pub(crate) fn prepare(
         self,
-        kind: Spatializer,
+        kind: AudioSpatializer,
         rate: u32,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<SpatialVoiceState, AudioError> {

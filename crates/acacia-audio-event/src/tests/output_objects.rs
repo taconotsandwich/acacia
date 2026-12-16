@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
-use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_loader::AssetLoaderPlugin;
 use crossbeam_channel::Receiver;
 use glam::Vec3;
@@ -81,7 +81,7 @@ impl Engine {
                 &AudioObjectConfig {
                     bus: "Master".into(),
                     max_objects,
-                    fallback: Spatializer::Panning,
+                    fallback: AudioSpatializer::Panning,
                 },
             )
             .unwrap();
@@ -432,7 +432,7 @@ fn a_settled_ranking_sends_nothing() {
 #[test]
 fn a_bad_configuration_is_refused_and_changes_nothing() {
     let mut engine = Engine::new(None);
-    let refused = |engine: &mut Engine, bus: &str, max_objects: u32, fallback: Spatializer| {
+    let refused = |engine: &mut Engine, bus: &str, max_objects: u32, fallback: AudioSpatializer| {
         let config = AudioObjectConfig {
             bus: bus.into(),
             max_objects,
@@ -440,10 +440,10 @@ fn a_bad_configuration_is_refused_and_changes_nothing() {
         };
         assert!(engine.audio.set_audio_objects(&engine.control, &config).is_err());
     };
-    refused(&mut engine, "Nowhere", 4, Spatializer::Panning);
-    refused(&mut engine, "Master", 0, Spatializer::Panning);
+    refused(&mut engine, "Nowhere", 4, AudioSpatializer::Panning);
+    refused(&mut engine, "Master", 0, AudioSpatializer::Panning);
     #[cfg(not(feature = "hrtf"))]
-    refused(&mut engine, "Master", 4, Spatializer::Hrtf);
+    refused(&mut engine, "Master", 4, AudioSpatializer::Hrtf);
     assert!(engine.audio.audio_object_config().is_none());
 }
 
@@ -451,7 +451,7 @@ fn a_bad_configuration_is_refused_and_changes_nothing() {
 #[test]
 fn a_fold_for_a_missing_voice_retires_its_payload_without_allocating() {
     let mut engine = Engine::new(None);
-    let spatializer = engine.audio.prepare_fallback(Spatializer::Panning).unwrap();
+    let spatializer = engine.audio.prepare_fallback(AudioSpatializer::Panning).unwrap();
     engine
         .audio
         .send_voice_spatializer(VoiceId(u32::MAX), spatializer)
@@ -526,7 +526,7 @@ fn the_plugin_ranks_every_frame_and_edits_and_inspection_reach_it() {
     let inspection = inspect(&app).output.unwrap().objects.unwrap();
     assert_eq!(inspection.bus, "Music");
     assert_eq!(inspection.max_objects, 1);
-    assert_eq!(inspection.fallback, Spatializer::Panning);
+    assert_eq!(inspection.fallback, AudioSpatializer::Panning);
     assert_eq!(inspection.objects, [kept]);
     assert_eq!(inspection.folded, [folded]);
     assert_eq!(inspection.error, None);

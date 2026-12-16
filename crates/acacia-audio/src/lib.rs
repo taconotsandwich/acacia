@@ -489,8 +489,8 @@ pub use acacia_audio_spatial::SpatialParams;
 pub use acacia_audio_spatial::ZoneMix;
 pub use acacia_audio_spatial::ZoneOverrides;
 pub use acacia_audio_spatial::compile_audio_reverb_zones;
+pub use acacia_audio_spatial::geometry::AudioGeometryOcclusion;
 pub use acacia_audio_spatial::geometry::GeometryDimension;
-pub use acacia_audio_spatial::geometry::GeometryOcclusionOptions;
 pub use acacia_audio_spatial::geometry::GeometryOcclusionState;
 pub use acacia_audio_spatial::geometry::GeometryOcclusionStatus;
 pub use acacia_audio_spatial::schema::AudioDiffractionSettings;
@@ -504,8 +504,9 @@ pub use acacia_audio_spatial::schema::MultiPositionMode;
 pub use acacia_audio_spatial::spatial::ListenerState;
 pub use acacia_audio_spatial::spatial::PreparedAttenuation;
 pub use acacia_audio_spatial::spatial::attenuation::Attenuation;
-pub use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
-pub use acacia_audio_spatial::spatial::cone::DirectionalCone;
+pub use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
+pub use acacia_audio_spatial::spatial::cone::AudioCone;
+pub use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 #[cfg(feature = "hrtf")]
 pub use acacia_audio_spatial::spatial::hrtf::HrtfDataset;
 #[cfg(feature = "hrtf")]
@@ -514,13 +515,12 @@ pub use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 #[cfg(feature = "hrtf")]
 pub use acacia_audio_spatial::spatial::hrtf::MeasuredHrtf;
 pub use acacia_audio_spatial::spatial::hrtf::PanningSpatializer;
-pub use acacia_audio_spatial::spatial::hrtf::Spatializer;
 pub use acacia_audio_spatial::spatial::listeners::AudioListener;
 pub use acacia_audio_spatial::spatial::listeners::ListenerBlend;
 pub use acacia_audio_spatial::spatial::listeners::ListenerSelection;
 pub use acacia_audio_spatial::spatial::listeners::ListenerSet;
 pub use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
-pub use acacia_audio_spatial::spatial::occlusion::OcclusionParams;
+pub use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 pub use acacia_audio_spatial::spatial::occlusion::RecordedOcclusionFilter;
 pub use acacia_audio_spatial::spatial::renderers::PreparedSpatializers;
 pub use acacia_audio_voice::drift::AudioInputDriftOptions;

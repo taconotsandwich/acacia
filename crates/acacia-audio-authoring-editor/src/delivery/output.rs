@@ -3,7 +3,9 @@
 //! settings, so they undo like the mixer's edits and the engine is what checks
 //! them.
 
-use acacia_audio::{AmbisonicOrder, AudioMixerSettings, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer};
+use acacia_audio::{
+    AmbisonicOrder, AudioMixerSettings, AudioObjectConfig, AudioSpatializer, EnvelopeMode, EnvelopeOptions,
+};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 use acacia_editor_rs::ui::presentation::UIActionEvent;
 
@@ -157,8 +159,8 @@ impl OutputPanel {
 
     fn objects_row(&self) -> Result<AudioObjectConfig, PanelError> {
         let fallback = match self.input(OBJECTS_FALLBACK) {
-            "" | "Panning" => Spatializer::Panning,
-            "Hrtf" => Spatializer::Hrtf,
+            "" | "Panning" => AudioSpatializer::Panning,
+            "Hrtf" => AudioSpatializer::Hrtf,
             other => return Err(PanelError::InvalidInput(format!("'{other}' is not Panning or Hrtf."))),
         };
         Ok(AudioObjectConfig {

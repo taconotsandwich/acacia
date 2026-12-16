@@ -77,7 +77,7 @@ fn conflicting_versions_and_duplicate_identity_aliases_reject_without_partial_in
 fn surface(occlusion: f32) -> acacia_audio_spatial::schema::AudioSurfaceMaterial {
     acacia_audio_spatial::schema::AudioSurfaceMaterial {
         name: "Wall".into(),
-        transmission: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
+        transmission: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
             occlusion,
             obstruction: 0.0,
         },

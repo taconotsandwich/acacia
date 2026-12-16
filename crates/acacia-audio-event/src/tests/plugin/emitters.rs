@@ -9,7 +9,7 @@ use super::*;
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey};
 use acacia_audio_mixer::components::{AudioSource3D, AudioSourceSettings};
 use acacia_audio_spatial::{
-    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::attenuation::AttenuationModel,
+    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::attenuation::AudioAttenuationMode,
 };
 
 const LEFT: Vec3 = Vec3::new(-3.0, 0.0, 0.0);
@@ -25,7 +25,7 @@ fn settings() -> AudioSourceSettings {
         looping: true,
         min_distance: 1.0,
         max_distance: 1_000.0,
-        attenuation_model: AttenuationModel::Inverse,
+        attenuation_model: AudioAttenuationMode::Inverse,
         ..Default::default()
     }
 }

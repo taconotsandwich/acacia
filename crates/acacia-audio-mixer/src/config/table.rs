@@ -23,7 +23,7 @@ pub(super) struct AudioConfigTable {
     max_stream_voices: u32,
     #[serde(deserialize_with = "deserialize_finite_float")]
     speed_of_sound: f32,
-    spatializer: acacia_audio_spatial::spatial::hrtf::Spatializer,
+    spatializer: acacia_audio_spatial::spatial::hrtf::AudioSpatializer,
     buses: Vec<AudioBusConfig>,
     retired_buses: Vec<AudioRetiredBusConfig>,
     master: AudioMasterConfig,

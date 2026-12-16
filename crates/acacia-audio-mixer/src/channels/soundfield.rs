@@ -60,7 +60,7 @@ impl PreparedAmbisonic {
 
     pub(crate) fn configure_occlusion(
         &mut self,
-        params: &[Option<acacia_audio_spatial::OcclusionParams>; acacia_audio_spatial::MAX_LISTENERS],
+        params: &[Option<acacia_audio_spatial::AudioOcclusion>; acacia_audio_spatial::MAX_LISTENERS],
         rate: u32,
     ) {
         self.paths.configure(params, rate);

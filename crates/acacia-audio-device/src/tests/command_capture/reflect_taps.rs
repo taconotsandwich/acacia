@@ -5,7 +5,7 @@ use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::{
-    spatial::hrtf::Spatializer, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
+    spatial::hrtf::AudioSpatializer, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
 };
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 
@@ -250,7 +250,7 @@ fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
         buffer_size: 64,
         physical_voices: 1,
         virtual_voices: 1,
-        spatializer: Spatializer::Panning,
+        spatializer: AudioSpatializer::Panning,
         ..Default::default()
     };
     let (sender, receiver) = crossbeam_channel::bounded(16);

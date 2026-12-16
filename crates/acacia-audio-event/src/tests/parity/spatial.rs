@@ -19,13 +19,13 @@ use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 use acacia_audio_spatial::spatial::paths::VoicePath;
 use acacia_audio_spatial::{
     schema::AudioPortal, schema::AudioRoom, schema::AudioSurfaceMaterial, spatial::ListenerState,
-    spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams,
+    spatial::listeners::AudioListener, spatial::occlusion::AudioOcclusion,
 };
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
 const RADIO_FRAMES: usize = 480_000;
-const BRICK: OcclusionParams = OcclusionParams {
+const BRICK: AudioOcclusion = AudioOcclusion {
     occlusion: 0.75,
     obstruction: 0.5,
 };
@@ -101,7 +101,7 @@ fn brick_in_a_bank(app: &App) -> String {
 }
 
 /// The gain the transmission filter of `params` gives a constant signal.
-fn through(params: OcclusionParams) -> f32 {
+fn through(params: AudioOcclusion) -> f32 {
     let mut filter = OcclusionFilter::default();
     filter.configure(params, 48_000);
     filter.recorded().gain
@@ -178,7 +178,7 @@ fn a_shut_door_leaves_the_radio_heard_through_the_brick_wall_and_opening_it_rest
     let portal = spawn_with_sphere(&mut app, door(), Vec3::new(5.0, 0.0, 0.0), 1.0);
     close(heard(&mut app), direct);
     let open = route(&app, radio);
-    assert_eq!((open.gain, open.occlusion), (1.0, OcclusionParams::default()));
+    assert_eq!((open.gain, open.occlusion), (1.0, AudioOcclusion::default()));
 
     // Shut, the door gives no route, and the radio is heard through the wall
     // with the brick's transmission loss rather than not at all.
@@ -192,5 +192,5 @@ fn a_shut_door_leaves_the_radio_heard_through_the_brick_wall_and_opening_it_rest
     // Opening it again brings the route through the door back.
     set_openness(&mut app, portal, 1.0);
     close(heard(&mut app), direct);
-    assert_eq!(route(&app, radio).occlusion, OcclusionParams::default());
+    assert_eq!(route(&app, radio).occlusion, AudioOcclusion::default());
 }

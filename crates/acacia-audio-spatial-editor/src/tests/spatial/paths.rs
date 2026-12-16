@@ -1,4 +1,4 @@
-use acacia_audio::OcclusionParams;
+use acacia_audio::AudioOcclusion;
 use acacia_editor_rs::PropertyValue;
 use glam::Vec3;
 
@@ -84,13 +84,13 @@ fn ends(segments: &[Segment]) -> Vec<(Vec3, Vec3)> {
     segments.iter().map(|line| (line.from, line.to)).collect()
 }
 
-fn no_material(_: &str) -> Option<OcclusionParams> {
+fn no_material(_: &str) -> Option<AudioOcclusion> {
     None
 }
 
 /// Walls that let half through.
-fn thin(_: &str) -> Option<OcclusionParams> {
-    Some(OcclusionParams {
+fn thin(_: &str) -> Option<AudioOcclusion> {
+    Some(AudioOcclusion {
         occlusion: 0.5,
         obstruction: 0.0,
     })

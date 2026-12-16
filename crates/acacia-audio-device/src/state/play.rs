@@ -344,7 +344,7 @@ impl AudioState {
 fn validate_options(options: &AudioPlayOptions) -> Result<(), AudioError> {
     options
         .cone
-        .map_or(Ok(()), acacia_audio_spatial::spatial::cone::DirectionalCone::validate)?;
+        .map_or(Ok(()), acacia_audio_spatial::spatial::cone::AudioCone::validate)?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;
     validate_positive(options.playback_rate, "playback_rate")?;

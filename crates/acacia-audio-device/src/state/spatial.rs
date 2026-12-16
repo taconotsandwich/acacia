@@ -5,8 +5,7 @@ use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_spatial::spatial::paths::VoicePaths;
 use acacia_audio_spatial::{
-    GeometryDimension, schema::AudioDiffractionSettings, spatial::cone::DirectionalCone,
-    spatial::occlusion::OcclusionParams,
+    GeometryDimension, schema::AudioDiffractionSettings, spatial::cone::AudioCone, spatial::occlusion::AudioOcclusion,
 };
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 
@@ -23,7 +22,7 @@ impl AudioState {
         &self,
         voice_id: VoiceId,
         listener: usize,
-    ) -> Result<Option<OcclusionParams>, AudioError> {
+    ) -> Result<Option<AudioOcclusion>, AudioError> {
         super::listeners::validate_index(listener)?;
         if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
@@ -42,7 +41,7 @@ impl AudioState {
         &self,
         voice_id: VoiceId,
         listener: usize,
-        occlusion: Option<OcclusionParams>,
+        occlusion: Option<AudioOcclusion>,
     ) -> Result<(), AudioError> {
         super::listeners::validate_index(listener)?;
         if let Some(value) = occlusion {
@@ -65,12 +64,12 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn set_cone(&self, voice_id: VoiceId, cone: Option<DirectionalCone>) -> Result<(), AudioError> {
-        cone.map_or(Ok(()), DirectionalCone::validate)?;
+    pub fn set_cone(&self, voice_id: VoiceId, cone: Option<AudioCone>) -> Result<(), AudioError> {
+        cone.map_or(Ok(()), AudioCone::validate)?;
         self.send_spatial_control(voice_id, AudioCommand::SetVoiceCone { voice_id, cone })
     }
 
-    pub fn set_occlusion(&self, voice_id: VoiceId, occlusion: OcclusionParams) -> Result<(), AudioError> {
+    pub fn set_occlusion(&self, voice_id: VoiceId, occlusion: AudioOcclusion) -> Result<(), AudioError> {
         occlusion.validate()?;
         self.send_spatial_control(voice_id, AudioCommand::SetVoiceOcclusion { voice_id, occlusion })
     }

@@ -1,4 +1,4 @@
-use crate::OcclusionParams;
+use crate::AudioOcclusion;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 
@@ -13,11 +13,11 @@ pub enum GeometryDimension {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct GeometryOcclusionOptions {
+pub struct AudioGeometryOcclusion {
     pub dimension: GeometryDimension,
     pub layer_mask: u32,
     pub include_triggers: bool,
-    pub blocked: OcclusionParams,
+    pub blocked: AudioOcclusion,
     /// Minimum game-time interval between ray queries. Zero queries every update.
     pub query_interval_seconds: f32,
     /// Off, any hit applies `blocked` once. On, the transmission of every surface
@@ -26,13 +26,13 @@ pub struct GeometryOcclusionOptions {
     pub surface_materials: bool,
 }
 
-impl Default for GeometryOcclusionOptions {
+impl Default for AudioGeometryOcclusion {
     fn default() -> Self {
         Self {
             dimension: GeometryDimension::ThreeD,
             layer_mask: u32::MAX,
             include_triggers: false,
-            blocked: OcclusionParams {
+            blocked: AudioOcclusion {
                 occlusion: 1.0,
                 obstruction: 0.0,
             },
@@ -42,7 +42,7 @@ impl Default for GeometryOcclusionOptions {
     }
 }
 
-impl GeometryOcclusionOptions {
+impl AudioGeometryOcclusion {
     pub fn validate(self) -> Result<(), AudioError> {
         self.blocked.validate()?;
         if !self.query_interval_seconds.is_finite() || !(0.0..=60.0).contains(&self.query_interval_seconds) {
@@ -64,7 +64,7 @@ pub enum GeometryOcclusionStatus {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GeometryOcclusionState {
-    pub options: GeometryOcclusionOptions,
+    pub options: AudioGeometryOcclusion,
     pub status: GeometryOcclusionStatus,
     pub checked_listeners: u8,
     pub blocked_listeners: u8,
@@ -77,7 +77,7 @@ pub struct GeometryVoice {
 }
 
 impl GeometryVoice {
-    pub fn new(options: GeometryOcclusionOptions) -> Self {
+    pub fn new(options: AudioGeometryOcclusion) -> Self {
         Self {
             state: GeometryOcclusionState {
                 options,
@@ -102,7 +102,7 @@ pub trait GeometryOcclusionOptionsInternal: Sized {
     fn require_support(self) -> Result<(), AudioError>;
 }
 
-impl GeometryOcclusionOptionsInternal for GeometryOcclusionOptions {
+impl GeometryOcclusionOptionsInternal for AudioGeometryOcclusion {
     fn require_support(self) -> Result<(), AudioError> {
         let supported = match self.dimension {
             GeometryDimension::TwoD => cfg!(feature = "physics-2d"),

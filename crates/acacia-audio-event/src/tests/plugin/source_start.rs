@@ -58,7 +58,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         let settings = AudioSourceSettings {
             sound: Some(handle),
             play_on_start: true,
-            cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone::default()),
+            cone: Some(acacia_audio_spatial::spatial::cone::AudioCone::default()),
             ..Default::default()
         };
         if dimension == 3 {

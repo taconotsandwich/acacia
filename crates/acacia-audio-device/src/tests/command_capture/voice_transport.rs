@@ -8,7 +8,7 @@ use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_mixer::mixer::state::reverb_zones::ReverbSends;
 use acacia_audio_spatial::spatial::PreparedAttenuation;
 use acacia_audio_spatial::{
-    SpatialParams, spatial::attenuation::AttenuationModel, spatial::occlusion::OcclusionParams,
+    SpatialParams, spatial::attenuation::AudioAttenuationMode, spatial::occlusion::AudioOcclusion,
 };
 use acacia_audio_voice::voice::routing::VoiceSend;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
@@ -97,7 +97,7 @@ fn command_capture_voice_routing_keeps_reverb_fades_and_listener_occlusion() {
     let mut original = playing(2, false);
     original.render(17);
     let voice = original.mixer.active_voices.get_mut(&VoiceId(77)).unwrap();
-    voice.listener_occlusion[3] = Some(OcclusionParams {
+    voice.listener_occlusion[3] = Some(AudioOcclusion {
         occlusion: 0.31,
         obstruction: 0.79,
     });
@@ -160,7 +160,7 @@ fn command_capture_voice_capture_borrows_matrices_and_custom_attenuation() {
     );
     voice.spatial = Some(SpatialParams {
         attenuation_model: PreparedAttenuation::new(
-            AttenuationModel::Custom {
+            AudioAttenuationMode::Custom {
                 curve: vec![(0.0, 1.0), (13.0, 0.3), (37.0, 0.0)],
             },
             &original.audio.memory(),
@@ -211,7 +211,7 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
                 })
             }
             5 => {
-                invalid.listener_occlusion[7] = Some(OcclusionParams {
+                invalid.listener_occlusion[7] = Some(AudioOcclusion {
                     occlusion: 1.1,
                     obstruction: 0.0,
                 })

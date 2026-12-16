@@ -4,7 +4,7 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioListener, ListenerSet, MAX_LISTENERS, OcclusionParams};
+use crate::{AudioListener, AudioOcclusion, ListenerSet, MAX_LISTENERS};
 use acacia_audio_core::AudioError;
 
 /// How a voice reaches one listener when the straight line is not the way. The
@@ -16,7 +16,7 @@ pub struct VoicePath {
     /// From the real source to where the listener hears it.
     pub offset: Vec3,
     /// What the route adds to this listener's path filter.
-    pub occlusion: OcclusionParams,
+    pub occlusion: AudioOcclusion,
 }
 
 impl VoicePath {}
@@ -53,9 +53,9 @@ impl VoiceTap {
 }
 
 /// Two losses one after the other.
-pub fn accumulate(a: OcclusionParams, b: OcclusionParams) -> OcclusionParams {
+pub fn accumulate(a: AudioOcclusion, b: AudioOcclusion) -> AudioOcclusion {
     let series = |a: f32, b: f32| 1.0 - (1.0 - a) * (1.0 - b);
-    OcclusionParams {
+    AudioOcclusion {
         occlusion: series(a.occlusion, b.occlusion),
         obstruction: series(a.obstruction, b.obstruction),
     }
@@ -108,7 +108,7 @@ pub trait VoicePathsInternal: Sized {
 
     /// `base` with what each route adds. A route that adds nothing leaves its
     /// slot exactly as it was.
-    fn occlusion(&self, base: &[Option<OcclusionParams>; MAX_LISTENERS]) -> [Option<OcclusionParams>; MAX_LISTENERS];
+    fn occlusion(&self, base: &[Option<AudioOcclusion>; MAX_LISTENERS]) -> [Option<AudioOcclusion>; MAX_LISTENERS];
 }
 
 impl VoicePathsInternal for VoicePaths {
@@ -131,10 +131,10 @@ impl VoicePathsInternal for VoicePaths {
 
     /// `base` with what each route adds. A route that adds nothing leaves its
     /// slot exactly as it was.
-    fn occlusion(&self, base: &[Option<OcclusionParams>; MAX_LISTENERS]) -> [Option<OcclusionParams>; MAX_LISTENERS] {
+    fn occlusion(&self, base: &[Option<AudioOcclusion>; MAX_LISTENERS]) -> [Option<AudioOcclusion>; MAX_LISTENERS] {
         let mut combined = *base;
         for (slot, path) in combined.iter_mut().zip(&self.0) {
-            let Some(path) = path.filter(|path| path.occlusion != OcclusionParams::default()) else {
+            let Some(path) = path.filter(|path| path.occlusion != AudioOcclusion::default()) else {
                 continue;
             };
             *slot = Some(slot.map_or(path.occlusion, |value| accumulate(value, path.occlusion)));

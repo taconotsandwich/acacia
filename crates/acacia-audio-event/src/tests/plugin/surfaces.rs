@@ -13,7 +13,7 @@ use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterial {
     AudioSurfaceMaterial {
         name: "Material".into(),
-        transmission: acacia_audio_spatial::spatial::occlusion::OcclusionParams { occlusion, obstruction },
+        transmission: acacia_audio_spatial::spatial::occlusion::AudioOcclusion { occlusion, obstruction },
         absorption: [0.0; 3],
     }
 }

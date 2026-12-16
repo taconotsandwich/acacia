@@ -9,7 +9,7 @@ use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_spatial::spatial::ListenerState;
-use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 use acacia_audio_spatial::spatial::panning::compute_pan_angle;
 use acacia_audio_spatial::spatial::panning::constant_power_pan;
@@ -158,7 +158,7 @@ fn spatial_attenuation_and_pan_end_to_end() {
     // Source to the right of listener
     let source_pos = Vec3::new(10.0, 0.0, 0.0);
 
-    let model = AttenuationModel::InverseSquared;
+    let model = AudioAttenuationMode::InverseSquared;
     let gain = model.evaluate(10.0, 1.0, 100.0);
     assert!(
         gain > 0.0 && gain < 1.0,
@@ -298,7 +298,7 @@ fn spatial_commands_emitted_on_transform_change() {
         velocity,
         min_distance: 1.0,
         max_distance: 50.0,
-        attenuation_model: AttenuationModel::Inverse,
+        attenuation_model: AudioAttenuationMode::Inverse,
         ..Default::default()
     };
 
@@ -466,7 +466,7 @@ fn constant_power_pan_gain_snapshot() {
 // Evaluate at 7 distances, round, snapshot.
 #[test]
 fn logarithmic_attenuation_curve_snapshot() {
-    let model = AttenuationModel::Logarithmic;
+    let model = AudioAttenuationMode::Logarithmic;
     let min_dist = 1.0f32;
     let max_dist = 100.0f32;
     let distances = [1.0f32, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0];

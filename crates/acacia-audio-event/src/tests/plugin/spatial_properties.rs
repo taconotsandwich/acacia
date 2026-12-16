@@ -31,7 +31,7 @@ fn spatial_update_sends_component_runtime_properties() {
                 pan: -0.25,
                 min_distance: 4.0,
                 max_distance: 64.0,
-                attenuation_model: acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
+                attenuation_model: acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic,
                 ..Default::default()
             },
         },
@@ -67,7 +67,7 @@ fn spatial_update_sends_component_runtime_properties() {
     assert_eq!(spatial.max_distance, 64.0);
     assert!(matches!(
         *spatial.attenuation_model,
-        acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic
+        acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode::Logarithmic
     ));
     assert!(rx.try_recv().is_err(), "first update must emit one command");
 

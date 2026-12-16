@@ -7,7 +7,7 @@ use acacia_audio_spatial::SpatialParams;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
-use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
 
@@ -19,7 +19,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(layout: AudioSpeakerLayout, kind: Spatializer, spatial: bool, explicit: bool) -> Self {
+    fn new(layout: AudioSpeakerLayout, kind: AudioSpatializer, spatial: bool, explicit: bool) -> Self {
         let config = AudioMixerSettings {
             buffer_size: 16,
             physical_voices: 1,
@@ -83,7 +83,7 @@ impl Harness {
     }
 }
 
-fn compare_layouts(kind: Spatializer, spatial: bool, explicit: bool) {
+fn compare_layouts(kind: AudioSpatializer, spatial: bool, explicit: bool) {
     let mut canonical = Harness::new(AudioSpeakerLayout::stereo(), kind, spatial, explicit);
     let reversed = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
     let mut reordered = Harness::new(reversed, kind, spatial, explicit);
@@ -115,7 +115,7 @@ fn compare_layouts(kind: Spatializer, spatial: bool, explicit: bool) {
 fn pan_and_spatial_panning_follow_speaker_order_with_default_and_explicit_matrices() {
     for spatial in [false, true] {
         for explicit in [false, true] {
-            compare_layouts(Spatializer::Panning, spatial, explicit);
+            compare_layouts(AudioSpatializer::Panning, spatial, explicit);
         }
     }
 }
@@ -124,7 +124,7 @@ fn pan_and_spatial_panning_follow_speaker_order_with_default_and_explicit_matric
 #[test]
 fn hrtf_ears_and_tails_follow_the_declared_stereo_order() {
     for explicit in [false, true] {
-        compare_layouts(Spatializer::Hrtf, true, explicit);
+        compare_layouts(AudioSpatializer::Hrtf, true, explicit);
     }
 }
 

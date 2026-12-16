@@ -17,7 +17,7 @@ use crate::components::AudioSource2D;
 use crate::components::AudioSource3D;
 use crate::components::AudioSourceSettings;
 use acacia_audio_core::{AudioClip, BusId};
-use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::attenuation::AudioAttenuationMode;
 
 #[cfg(feature = "dimension-3d")]
 pub fn register_audio_source_3d_descriptor(registry: &mut NodeComponentRegistry) {
@@ -68,7 +68,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             field("MinDistance", "Min Distance", desc::FieldType::F32),
             field("MaxDistance", "Max Distance", desc::FieldType::F32),
             field(
-                "AttenuationModel",
+                "AudioAttenuationMode",
                 "Attenuation Model",
                 desc::enum_field_type!(vec![
                     "Linear".to_string(),
@@ -132,7 +132,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
         table.insert("MinDistance".to_string(), Value::Float(value.min_distance as f64));
         table.insert("MaxDistance".to_string(), Value::Float(value.max_distance as f64));
         table.insert(
-            "AttenuationModel".to_string(),
+            "AudioAttenuationMode".to_string(),
             Value::String(attenuation_model_to_str(&value.attenuation_model).to_string()),
         );
         table.insert("Looping".to_string(), Value::Boolean(value.looping));
@@ -156,7 +156,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
             attenuation_model: attenuation_model_field(component, table)?,
             cone: if bool_field(component, table, "ConeEnabled", false)? {
-                Some(acacia_audio_spatial::spatial::cone::DirectionalCone {
+                Some(acacia_audio_spatial::spatial::cone::AudioCone {
                     inner_angle: f32_field(component, table, "ConeInnerAngle", 360.0)?,
                     outer_angle: f32_field(component, table, "ConeOuterAngle", 360.0)?,
                     outer_gain: f32_field(component, table, "ConeOuterGain", 1.0)?,
@@ -165,7 +165,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             } else {
                 None
             },
-            occlusion: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
+            occlusion: acacia_audio_spatial::spatial::occlusion::AudioOcclusion {
                 occlusion: f32_field(component, table, "Occlusion", 0.0)?,
                 obstruction: f32_field(component, table, "Obstruction", 0.0)?,
             },
@@ -221,33 +221,33 @@ fn time_stretch_field(
     Ok(options)
 }
 
-fn attenuation_model_to_str(model: &AttenuationModel) -> &'static str {
+fn attenuation_model_to_str(model: &AudioAttenuationMode) -> &'static str {
     match model {
-        AttenuationModel::Linear => "Linear",
-        AttenuationModel::Inverse => "Inverse",
-        AttenuationModel::InverseSquared => "InverseSquared",
-        AttenuationModel::Logarithmic => "Logarithmic",
-        AttenuationModel::Custom { .. } => "Custom",
+        AudioAttenuationMode::Linear => "Linear",
+        AudioAttenuationMode::Inverse => "Inverse",
+        AudioAttenuationMode::InverseSquared => "InverseSquared",
+        AudioAttenuationMode::Logarithmic => "Logarithmic",
+        AudioAttenuationMode::Custom { .. } => "Custom",
     }
 }
 
-fn attenuation_model_from_str(value: &str) -> Option<AttenuationModel> {
+fn attenuation_model_from_str(value: &str) -> Option<AudioAttenuationMode> {
     match value {
-        "Linear" => Some(AttenuationModel::Linear),
-        "Inverse" => Some(AttenuationModel::Inverse),
-        "InverseSquared" => Some(AttenuationModel::InverseSquared),
-        "Logarithmic" => Some(AttenuationModel::Logarithmic),
-        "Custom" => Some(AttenuationModel::Custom { curve: Vec::new() }),
+        "Linear" => Some(AudioAttenuationMode::Linear),
+        "Inverse" => Some(AudioAttenuationMode::Inverse),
+        "InverseSquared" => Some(AudioAttenuationMode::InverseSquared),
+        "Logarithmic" => Some(AudioAttenuationMode::Logarithmic),
+        "Custom" => Some(AudioAttenuationMode::Custom { curve: Vec::new() }),
         _ => None,
     }
 }
 
-fn attenuation_model_field(component: &str, table: &Table) -> Result<AttenuationModel, NodeError> {
-    let value = string_field(component, table, "AttenuationModel", "InverseSquared")?;
+fn attenuation_model_field(component: &str, table: &Table) -> Result<AudioAttenuationMode, NodeError> {
+    let value = string_field(component, table, "AudioAttenuationMode", "InverseSquared")?;
     attenuation_model_from_str(value).ok_or_else(|| {
         component_error(
             component,
-            format!("field 'AttenuationModel' has invalid value '{value}'"),
+            format!("field 'AudioAttenuationMode' has invalid value '{value}'"),
         )
     })
 }

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct DirectionalCone {
+pub struct AudioCone {
     pub forward: Vec3,
     /// Full cone angles in degrees.
     pub inner_angle: f32,
@@ -11,7 +11,7 @@ pub struct DirectionalCone {
     pub outer_gain: f32,
 }
 
-impl Default for DirectionalCone {
+impl Default for AudioCone {
     fn default() -> Self {
         Self {
             forward: Vec3::Z,
@@ -22,7 +22,7 @@ impl Default for DirectionalCone {
     }
 }
 
-impl DirectionalCone {
+impl AudioCone {
     pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
         let cone = self;
         if !cone.forward.is_finite()

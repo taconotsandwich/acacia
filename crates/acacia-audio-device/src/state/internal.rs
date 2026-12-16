@@ -156,7 +156,7 @@ pub trait AudioStateInternal: Sized {
         delta_seconds: f32,
         query: impl FnMut(
             super::geometry::GeometryRay,
-        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
+        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::AudioOcclusion>>,
     );
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -451,7 +451,7 @@ impl AudioStateInternal for AudioState {
         delta_seconds: f32,
         query: impl FnMut(
             super::geometry::GeometryRay,
-        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>>,
+        ) -> Option<Option<acacia_audio_spatial::spatial::occlusion::AudioOcclusion>>,
     ) {
         AudioState::update_geometry_transmission(self, delta_seconds, query)
     }

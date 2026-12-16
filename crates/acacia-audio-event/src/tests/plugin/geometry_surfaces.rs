@@ -1,13 +1,13 @@
-use acacia_audio_spatial::spatial::occlusion::OcclusionParams;
+use acacia_audio_spatial::spatial::occlusion::AudioOcclusion;
 use acacia_ecs::World;
 
 use super::*;
 
-const THIN: OcclusionParams = OcclusionParams {
+const THIN: AudioOcclusion = AudioOcclusion {
     occlusion: 0.5,
     obstruction: 0.0,
 };
-const THICK: OcclusionParams = OcclusionParams {
+const THICK: AudioOcclusion = AudioOcclusion {
     occlusion: 0.75,
     obstruction: 0.5,
 };
@@ -41,7 +41,7 @@ fn two_surfaces_accumulate() {
     );
     assert_eq!(
         total,
-        Some(OcclusionParams {
+        Some(AudioOcclusion {
             occlusion: 0.875,
             obstruction: 0.5,
         })
@@ -75,7 +75,7 @@ fn a_2d_ray_runs_a_unit_direction_from_the_listener_to_the_source() {
         listener: glam::Vec3::new(1.0, 2.0, -3.0),
         listener_index: 0,
         source_entity: None,
-        options: acacia_audio_spatial::geometry::GeometryOcclusionOptions {
+        options: acacia_audio_spatial::geometry::AudioGeometryOcclusion {
             dimension: GeometryDimension::TwoD,
             layer_mask: 1,
             ..Default::default()

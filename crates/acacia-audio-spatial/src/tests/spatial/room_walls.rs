@@ -5,11 +5,11 @@ use glam::Quat;
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(20.0, 0.0, 0.0);
 const OUTSIDE: Vec3 = Vec3::new(0.0, 100.0, 0.0);
-const PLASTER: OcclusionParams = OcclusionParams {
+const PLASTER: AudioOcclusion = AudioOcclusion {
     occlusion: 0.5,
     obstruction: 0.0,
 };
-const BRICK: OcclusionParams = OcclusionParams {
+const BRICK: AudioOcclusion = AudioOcclusion {
     occlusion: 0.75,
     obstruction: 0.5,
 };
@@ -43,7 +43,7 @@ fn door(openness: f32) -> (AudioPortal, ZoneGeometry3D) {
     )
 }
 
-fn transmission(reference: &str) -> Option<OcclusionParams> {
+fn transmission(reference: &str) -> Option<AudioOcclusion> {
     match reference {
         "plaster" => Some(PLASTER),
         "brick" => Some(BRICK),
@@ -187,7 +187,7 @@ fn door_and_wall_compare_by_gain_times_filter_gain() {
     assert_eq!(through_door.gain, 0.75);
     assert_eq!(
         through_door.occlusion,
-        OcclusionParams {
+        AudioOcclusion {
             occlusion: 0.0,
             obstruction: 1.0,
         }

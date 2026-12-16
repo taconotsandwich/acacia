@@ -13,7 +13,7 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_device::{AudioBankLease, AudioBanks};
 use acacia_audio_spatial::{
-    schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial, spatial::occlusion::OcclusionParams,
+    schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial, spatial::occlusion::AudioOcclusion,
 };
 
 /// Each material reference the asset server answered so far, and each the scene
@@ -82,7 +82,7 @@ impl SurfaceMaterials {
         reference: &str,
         banks: &AudioBanks,
         assets: Option<&AssetServer>,
-    ) -> Option<OcclusionParams> {
+    ) -> Option<AudioOcclusion> {
         let material = self.material(reference, banks, assets)?;
         Some(material.transmission).filter(|value| value.validate().is_ok())
     }

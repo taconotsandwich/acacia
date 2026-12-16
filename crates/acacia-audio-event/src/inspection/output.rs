@@ -6,7 +6,7 @@ use crate::AudioEvents;
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::AudioSpatializer;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutputInspection {
@@ -30,7 +30,7 @@ pub struct HapticBusInspection {
 pub struct AudioObjectInspection {
     pub bus: String,
     pub max_objects: u32,
-    pub fallback: Spatializer,
+    pub fallback: AudioSpatializer,
     pub objects: Vec<VoiceId>,
     pub folded: Vec<VoiceId>,
     pub error: Option<String>,

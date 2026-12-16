@@ -1,6 +1,6 @@
 use acacia_audio_core::{AudioError, ChannelMixMatrix};
+use acacia_audio_spatial::AudioOcclusion;
 use acacia_audio_spatial::MAX_LISTENERS;
-use acacia_audio_spatial::OcclusionParams;
 use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 
 /// Preserve independent acoustic paths until their decoded contributions are
@@ -10,7 +10,7 @@ pub(super) struct SoundfieldPaths {
     pub identity: ChannelMixMatrix,
     pub enabled: bool,
     selected: u8,
-    params: [Option<OcclusionParams>; MAX_LISTENERS],
+    params: [Option<AudioOcclusion>; MAX_LISTENERS],
     filters: [OcclusionFilter; MAX_LISTENERS],
     matrices: [[f32; 18 * 4]; MAX_LISTENERS],
 }
@@ -33,7 +33,7 @@ impl SoundfieldPaths {
         })
     }
 
-    pub fn configure(&mut self, params: &[Option<OcclusionParams>; MAX_LISTENERS], rate: u32) {
+    pub fn configure(&mut self, params: &[Option<AudioOcclusion>; MAX_LISTENERS], rate: u32) {
         for (index, param) in params.iter().enumerate() {
             if self.params[index].is_some() && param.is_none() {
                 self.filters[index].reset();

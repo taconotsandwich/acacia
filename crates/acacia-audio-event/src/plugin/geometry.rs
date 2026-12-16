@@ -6,7 +6,7 @@ use acacia_app::Time;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::geometry::GeometryRay;
 use acacia_audio_spatial::spatial::paths::accumulate;
-use acacia_audio_spatial::{geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::OcclusionParams};
+use acacia_audio_spatial::{geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::AudioOcclusion};
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut};
 use acacia_loader::AssetServer;
@@ -26,7 +26,7 @@ pub(super) fn update(
     let banks = audio.banks().clone();
     // Built on the first surface lookup: most updates run no surface ray.
     let mut by_entity: Option<HashMap<Entity, &str>> = None;
-    let mut loss = |entity: Entity, blocked: OcclusionParams| {
+    let mut loss = |entity: Entity, blocked: AudioOcclusion| {
         let by_entity = by_entity.get_or_insert_with(|| {
             surfaces
                 .iter()
@@ -86,8 +86,8 @@ pub(super) fn update(
 fn through_surfaces(
     hits: Vec<Entity>,
     listener: Option<Entity>,
-    mut loss: impl FnMut(Entity) -> OcclusionParams,
-) -> Option<OcclusionParams> {
+    mut loss: impl FnMut(Entity) -> AudioOcclusion,
+) -> Option<AudioOcclusion> {
     let mut crossed: Vec<Entity> = Vec::new();
     let mut total = None;
     for entity in hits {

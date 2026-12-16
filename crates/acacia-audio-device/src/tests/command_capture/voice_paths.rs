@@ -3,7 +3,7 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_spatial::spatial::ListenerState;
-use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::occlusion::OcclusionParams};
+use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::occlusion::AudioOcclusion};
 
 use super::*;
 use acacia_audio_mixer::command::SpatialCommand;
@@ -45,7 +45,7 @@ fn bent() -> VoicePaths {
     let mut paths = paths(0.75);
     paths.0[0] = paths.0[0].map(|path| VoicePath {
         offset: Vec3::new(-3.0, 4.0, -2.0),
-        occlusion: OcclusionParams {
+        occlusion: AudioOcclusion {
             occlusion: 0.0,
             obstruction: 0.5,
         },
