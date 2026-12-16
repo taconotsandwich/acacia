@@ -4,7 +4,7 @@ using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Tilemap3D;
 
 public sealed partial class Tilemap3DPaintTool
 {

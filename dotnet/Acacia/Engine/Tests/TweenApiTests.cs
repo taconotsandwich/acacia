@@ -1,6 +1,7 @@
 // Pure facade checks complement the real native-bridge playback tests.
 
 using System.Numerics;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Tweening;
 using Xunit;
 

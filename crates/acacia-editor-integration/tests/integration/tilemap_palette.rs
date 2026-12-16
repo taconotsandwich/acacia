@@ -34,6 +34,7 @@ const BODY: &str = "tilemap-palette";
 const TOOL: &str = "acacia.tilemap3d.paint";
 const INITIALIZE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Tilemap3D;
 using Acacia.Engine.Tilemap3D;
 public static class PaletteFixture {
     [OnCodeInitializing] public static void Initialize() {

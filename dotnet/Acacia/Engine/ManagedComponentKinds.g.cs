@@ -326,7 +326,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        RegisterNativeKind<global::Acacia.Engine.TextRenderer>(ManagedComponentKind.TextRenderer);
+        RegisterNativeKind<global::Acacia.Engine.UI.TextRenderer>(ManagedComponentKind.TextRenderer);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
         RegisterNativeKind<global::Acacia.Engine.Particles3D.GpuParticleSystem3D>(ManagedComponentKind.GpuParticleSystem3D);
@@ -361,10 +361,10 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Terrain3D.TerrainStreamingSource>(ManagedComponentKind.TerrainStreamingSource);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
-        RegisterNativeKind<global::Acacia.Engine.WaterSurface>(ManagedComponentKind.WaterSurface);
+        RegisterNativeKind<global::Acacia.Engine.Water.WaterSurface>(ManagedComponentKind.WaterSurface);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
-        RegisterNativeKind<global::Acacia.Engine.Buoyancy>(ManagedComponentKind.Buoyancy);
+        RegisterNativeKind<global::Acacia.Engine.Water.Buoyancy>(ManagedComponentKind.Buoyancy);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
         RegisterNativeKind<global::Acacia.Engine.Terrain2D.Terrain2D>(ManagedComponentKind.Terrain2D);
@@ -630,7 +630,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.NavMeshObstacle2D => new global::Acacia.Engine.Navigation2D.NavMeshObstacle2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-            ManagedComponentKind.TextRenderer => new global::Acacia.Engine.TextRenderer(entityRef),
+            ManagedComponentKind.TextRenderer => new global::Acacia.Engine.UI.TextRenderer(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
             ManagedComponentKind.GpuParticleSystem3D => new global::Acacia.Engine.Particles3D.GpuParticleSystem3D(entityRef),
@@ -665,10 +665,10 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.TerrainStreamingSource => new global::Acacia.Engine.Terrain3D.TerrainStreamingSource(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
-            ManagedComponentKind.WaterSurface => new global::Acacia.Engine.WaterSurface(entityRef),
+            ManagedComponentKind.WaterSurface => new global::Acacia.Engine.Water.WaterSurface(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
-            ManagedComponentKind.Buoyancy => new global::Acacia.Engine.Buoyancy(entityRef),
+            ManagedComponentKind.Buoyancy => new global::Acacia.Engine.Water.Buoyancy(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
             ManagedComponentKind.Terrain2D => new global::Acacia.Engine.Terrain2D.Terrain2D(entityRef),

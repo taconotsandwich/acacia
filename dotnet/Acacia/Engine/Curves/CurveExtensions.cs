@@ -2,7 +2,7 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Curves;
 
 /// <summary>Closed-type sampling helpers for <see cref="Curve{T}"/> backing native evaluation.</summary>
 public static class CurveExtensions

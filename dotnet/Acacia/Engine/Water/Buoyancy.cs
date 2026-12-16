@@ -2,7 +2,7 @@
 
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Water;
 
 /// <summary>
 /// Floats the entity's rigid body on the world's water. The body displaces water as a box

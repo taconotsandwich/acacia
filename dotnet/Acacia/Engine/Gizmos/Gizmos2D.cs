@@ -3,7 +3,7 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Immediate and timed 2D debug/gameplay gizmo drawing API.</summary>
 public static class Gizmos2D

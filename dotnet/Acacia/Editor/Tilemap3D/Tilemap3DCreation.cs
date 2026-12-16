@@ -6,7 +6,7 @@ using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Tilemap3D;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Tilemap3D;
 
 internal static class Tilemap3DCreation
 {

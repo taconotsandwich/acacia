@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Logical visibility and styling group identifier for gizmos.</summary>
 public readonly record struct GizmoGroup(ushort Value)

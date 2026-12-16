@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.UI;
 
 /// <summary>A packaged OpenType or TrueType font shared by UI and world text.</summary>
 [AssetCatalogType("acacia.uitext.font")]

@@ -4,7 +4,7 @@ using System.Numerics;
 using Acacia.Engine.Mathematics;
 using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Immediate and timed 3D debug/gameplay gizmo drawing API.</summary>
 public static class Gizmos3D

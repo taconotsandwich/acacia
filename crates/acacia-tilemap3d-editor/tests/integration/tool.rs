@@ -53,6 +53,7 @@ fn compose_3d(chain: &[TransformData3D]) -> TransformData3D {
 }
 const RESET_BRUSH: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Tilemap3D;
 using Acacia.Engine.Tilemap3D;
 public static class TilemapToolFixture {
     [OnCodeInitializing] public static void Initialize() {

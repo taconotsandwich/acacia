@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Curves;
 
 /// <summary>One keyframe in a <see cref="Curve{T}"/>.</summary>
 public readonly struct CurveKey<T> : IEquatable<CurveKey<T>>

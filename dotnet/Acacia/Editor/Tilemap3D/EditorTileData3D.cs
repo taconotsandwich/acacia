@@ -3,7 +3,7 @@ using System.Text.Json;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Tilemap3D;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Tilemap3D;
 
 internal sealed class EditorTileData3D : ITileData3D
 {

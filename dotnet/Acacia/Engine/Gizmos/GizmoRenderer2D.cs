@@ -2,7 +2,7 @@
 
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>
 /// Managed renderer helper submitting a retained <see cref="GizmoAsset2D"/> with tint and group filtering.

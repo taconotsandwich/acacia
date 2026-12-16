@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Tilemap3D;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
 using Acacia.Engine;

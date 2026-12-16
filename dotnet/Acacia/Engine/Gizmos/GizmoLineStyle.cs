@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Stroke pattern applied to gizmo lines and wireframes.</summary>
 public enum GizmoLineStyle : byte

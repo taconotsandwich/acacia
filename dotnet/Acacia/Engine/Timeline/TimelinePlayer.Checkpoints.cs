@@ -1,3 +1,5 @@
+using Acacia.Engine.Curves;
+
 namespace Acacia.Engine.Timeline;
 
 public partial class TimelinePlayer

@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>RAII scope guard restoring style or transform state on <see cref="Gizmos2D"/>.</summary>
 public readonly struct GizmoScope2D : IDisposable

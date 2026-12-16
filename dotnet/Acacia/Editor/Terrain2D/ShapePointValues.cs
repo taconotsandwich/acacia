@@ -4,7 +4,7 @@ using Acacia.Editor.World;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Terrain2D;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Terrain2D;
 
 internal static class ShapePointValues
 {

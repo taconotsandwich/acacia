@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Tweening;
 using Xunit;
 

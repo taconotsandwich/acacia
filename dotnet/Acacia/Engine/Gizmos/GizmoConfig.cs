@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Global and per-group configuration for runtime gizmo visibility and style scaling.</summary>
 public static class GizmoConfig

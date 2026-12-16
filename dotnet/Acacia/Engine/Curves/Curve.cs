@@ -3,7 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Curves;
 
 /// <summary>
 /// Canonical keyed curve evaluated through the engine's native curve evaluator.

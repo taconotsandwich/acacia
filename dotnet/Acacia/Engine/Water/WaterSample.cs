@@ -2,7 +2,7 @@
 
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Water;
 
 /// <summary>The water surface over one point, as the last fixed step left it.</summary>
 public readonly struct WaterSample : IEquatable<WaterSample>

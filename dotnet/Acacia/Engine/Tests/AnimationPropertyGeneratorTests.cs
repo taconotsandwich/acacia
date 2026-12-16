@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Acacia.SourceGenerator;

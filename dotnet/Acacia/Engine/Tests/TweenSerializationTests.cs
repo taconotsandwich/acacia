@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Tweening;
 using Xunit;
 

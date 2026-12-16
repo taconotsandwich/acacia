@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Water;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -53,20 +54,20 @@ public class WaterApiValidationTests
     {
         var positions = new[] { Vector3.Zero, Vector3.One };
 
-        Assert.Throws<ArgumentException>(() => Water.SampleMany(positions, new WaterSample[1], new bool[2]));
-        Assert.Throws<ArgumentException>(() => Water.SampleMany(positions, new WaterSample[2], new bool[1]));
+        Assert.Throws<ArgumentException>(() => Water.Water.SampleMany(positions, new WaterSample[1], new bool[2]));
+        Assert.Throws<ArgumentException>(() => Water.Water.SampleMany(positions, new WaterSample[2], new bool[1]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Water.SampleMany(new[] { new Vector3(0f, float.NaN, 0f) }, new WaterSample[1], new bool[1])
+            Water.Water.SampleMany(new[] { new Vector3(0f, float.NaN, 0f) }, new WaterSample[1], new bool[1])
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Water.TrySample(new Vector3(float.PositiveInfinity, 0f, 0f), out _)
+            Water.Water.TrySample(new Vector3(float.PositiveInfinity, 0f, 0f), out _)
         );
     }
 
     [Fact]
     public void Water_SampleMany_OfNoPositionsFindsNoWater()
     {
-        Assert.Equal(0, Water.SampleMany(ReadOnlySpan<Vector3>.Empty, Span<WaterSample>.Empty, Span<bool>.Empty));
+        Assert.Equal(0, Water.Water.SampleMany(ReadOnlySpan<Vector3>.Empty, Span<WaterSample>.Empty, Span<bool>.Empty));
     }
 
     private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });

@@ -1215,9 +1215,9 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="Environments/Atmosphere.cs" />
-    <Compile Include="Environment/AtmosphereOverride.cs" />
-    <Compile Include="Environment/CloudCoverageOverride.cs" />
-    <Compile Include="Environment/ZoneOverrides.cs" />
+    <Compile Include="Environments/AtmosphereOverride.cs" />
+    <Compile Include="Environments/CloudCoverageOverride.cs" />
+    <Compile Include="Environments/ZoneOverrides.cs" />
     <Compile Include="Environments/AtmosphereMedium.cs" />
     <Compile Include="Environments/MediumSample.cs" />
     <Compile Include="Enablement/Atmosphere.g.cs" />

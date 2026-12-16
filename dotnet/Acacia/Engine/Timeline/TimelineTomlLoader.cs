@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 using static Acacia.Engine.Timeline.TimelineTomlReaders;

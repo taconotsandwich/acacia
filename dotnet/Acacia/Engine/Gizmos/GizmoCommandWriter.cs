@@ -6,7 +6,7 @@ using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Little-endian binary encoder matching crates/acacia-gizmos/src/codec.rs ("AGZM").</summary>
 internal sealed partial class GizmoCommandWriter

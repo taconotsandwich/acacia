@@ -4,7 +4,7 @@ using System.Numerics;
 using Acacia.Engine.Mathematics;
 using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 internal sealed partial class GizmoCommandWriter
 {

@@ -1,4 +1,4 @@
-namespace Acacia.Editor;
+namespace Acacia.Editor.Tilemap3D;
 
 public enum Tilemap3DPaintMode
 {

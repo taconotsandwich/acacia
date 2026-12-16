@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Depth testing mode for gizmo primitives.</summary>
 public enum GizmoDepthMode : byte

@@ -2,7 +2,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Curves;
 
 /// <summary>
 /// Canonical easing curve shared by scripts, tweening, timelines, cameras, animation blends, and UI.

@@ -2,7 +2,7 @@
 
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Hierarchical drawing style applied by <see cref="Gizmos2D"/> and <see cref="Gizmos3D"/>.</summary>
 public readonly record struct GizmoStyle

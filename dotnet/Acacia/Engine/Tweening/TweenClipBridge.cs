@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Numerics;
 using System.Text.Json;
+using Acacia.Engine.Curves;
 
 namespace Acacia.Engine.Tweening;
 

@@ -1,3 +1,5 @@
+using Acacia.Engine.Curves;
+
 namespace Acacia.Engine.Cameras;
 
 internal sealed class CameraBrainResolver<TCandidate, TState>

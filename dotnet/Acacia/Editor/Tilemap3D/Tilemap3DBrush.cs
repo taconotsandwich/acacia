@@ -1,7 +1,7 @@
 using Acacia.Engine;
 using Acacia.Engine.Tilemap3D;
 
-namespace Acacia.Editor;
+namespace Acacia.Editor.Tilemap3D;
 
 public sealed class Tilemap3DBrush
 {

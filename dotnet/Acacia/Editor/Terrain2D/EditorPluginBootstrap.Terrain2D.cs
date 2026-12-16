@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Acacia.Editor.Terrain2D;
 
 namespace Acacia.Editor;
 

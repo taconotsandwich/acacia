@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Editor.Terrain2D;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Terrain2D;
 
