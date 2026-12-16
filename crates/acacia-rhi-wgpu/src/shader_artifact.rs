@@ -3,11 +3,11 @@ use std::collections::BTreeMap;
 use acacia_rhi::{PipelineConstantType, RhiError, RhiResult, ShaderDescriptor, ShaderStage, ShaderStages};
 
 use crate::{
-    WgpuBackendAbi, decode_wgpu_backend_abi,
+    WgpuBackendAbi, WgpuShaderError, decode_wgpu_backend_abi,
     shader_reflection::{ShaderEntryInterface, reflect_entry_interfaces},
 };
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub(crate) struct ShaderMetadata {
     pub(crate) abi: WgpuBackendAbi,
     pub(crate) override_types: Vec<PipelineConstantType>,
@@ -19,27 +19,26 @@ pub(crate) fn validate_shader_artifact(
     source: &str,
     capabilities: naga::valid::Capabilities,
 ) -> RhiResult<ShaderMetadata> {
-    for (name, digest) in [
+    for (kind, digest) in [
         ("package", descriptor.package_digest),
         ("artifact", descriptor.artifact_digest),
         ("interface", descriptor.interface_digest),
     ] {
         if digest == [0; 32] {
-            return Err(rejected(format!("shader {name} digest is zero")));
+            return Err(rejected(WgpuShaderError::ZeroDigest { kind }));
         }
     }
-    let abi = decode_wgpu_backend_abi(&descriptor.artifact.backend_abi).map_err(|error| rejected(error.to_string()))?;
+    let abi = decode_wgpu_backend_abi(&descriptor.artifact.backend_abi)
+        .map_err(|error| rejected(WgpuShaderError::InvalidAbi(error)))?;
     if abi.shader.interface_digest != descriptor.interface_digest {
-        return Err(rejected(
-            "wgpu ABI interface digest does not match the shader descriptor",
-        ));
+        return Err(rejected(WgpuShaderError::InterfaceDigestMismatch));
     }
 
     let module =
-        naga::front::wgsl::parse_str(source).map_err(|error| rejected(format!("WGSL parsing failed: {error}")))?;
+        naga::front::wgsl::parse_str(source).map_err(|error| rejected(WgpuShaderError::WgslParse(Box::new(error))))?;
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), capabilities)
         .validate(&module)
-        .map_err(|error| rejected(format!("WGSL validation failed: {error}")))?;
+        .map_err(|error| rejected(WgpuShaderError::WgslValidation(Box::new(error))))?;
 
     validate_entry_points(&abi, &module)?;
     let override_types = validate_overrides(&abi, &module)?;
@@ -125,11 +124,10 @@ pub(crate) fn enabled_naga_capabilities(
 
 fn validate_entry_points(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResult<()> {
     if abi.shader.entry_points.len() != module.entry_points.len() {
-        return Err(rejected(format!(
-            "wgpu ABI declares {} entry points, but WGSL contains {}",
-            abi.shader.entry_points.len(),
-            module.entry_points.len()
-        )));
+        return Err(rejected(WgpuShaderError::EntryPointCountMismatch {
+            abi: abi.shader.entry_points.len(),
+            module: module.entry_points.len(),
+        }));
     }
     let module_entries: BTreeMap<_, _> = module
         .entry_points
@@ -138,16 +136,17 @@ fn validate_entry_points(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResu
         .collect();
     for entry in &abi.shader.entry_points {
         let Some(stage) = module_entries.get(entry.emitted_symbol.as_str()) else {
-            return Err(rejected(format!(
-                "wgpu ABI entry point '{}' is absent from WGSL",
-                entry.emitted_symbol
-            )));
+            return Err(rejected(WgpuShaderError::MissingEntryPoint {
+                symbol: entry.emitted_symbol.clone(),
+            }));
         };
-        if shader_stage(*stage)? != entry.stage {
-            return Err(rejected(format!(
-                "wgpu ABI stage for entry point '{}' does not match WGSL",
-                entry.emitted_symbol
-            )));
+        let actual = shader_stage(*stage)?;
+        if actual != entry.stage {
+            return Err(rejected(WgpuShaderError::EntryPointStageMismatch {
+                symbol: entry.emitted_symbol.clone(),
+                expected: entry.stage,
+                actual,
+            }));
         }
     }
     Ok(())
@@ -155,22 +154,23 @@ fn validate_entry_points(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResu
 
 fn validate_overrides(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResult<Vec<PipelineConstantType>> {
     if abi.overrides.len() != module.overrides.len() {
-        return Err(rejected(format!(
-            "wgpu ABI declares {} overrides, but WGSL contains {}",
-            abi.overrides.len(),
-            module.overrides.len()
-        )));
+        return Err(rejected(WgpuShaderError::OverrideCountMismatch {
+            abi: abi.overrides.len(),
+            module: module.overrides.len(),
+        }));
     }
     let mut module_overrides = BTreeMap::new();
     for (_, value) in module.overrides.iter() {
         let name = value
             .name
             .as_deref()
-            .ok_or_else(|| rejected("WGSL contains an unnamed override"))?;
+            .ok_or_else(|| rejected(WgpuShaderError::UnnamedOverride))?;
         let ty = override_type(&module.types[value.ty].inner)
-            .ok_or_else(|| rejected(format!("WGSL override '{name}' has an unsupported type")))?;
+            .ok_or_else(|| rejected(WgpuShaderError::UnsupportedOverrideType { name: name.to_owned() }))?;
         if module_overrides.insert(name, ty).is_some() {
-            return Err(rejected(format!("WGSL contains duplicate override name '{name}'")));
+            return Err(rejected(WgpuShaderError::DuplicateOverrideName {
+                name: name.to_owned(),
+            }));
         }
     }
 
@@ -181,10 +181,9 @@ fn validate_overrides(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResult<
                 .get(mapping.emitted_name.as_str())
                 .copied()
                 .ok_or_else(|| {
-                    rejected(format!(
-                        "wgpu ABI override '{}' is absent from WGSL",
-                        mapping.emitted_name
-                    ))
+                    rejected(WgpuShaderError::MissingOverride {
+                        name: mapping.emitted_name.clone(),
+                    })
                 })
         })
         .collect()
@@ -201,7 +200,7 @@ fn validate_immediate_data(
         .filter(|(_, variable)| variable.space == naga::AddressSpace::Immediate);
     let immediate = immediates.next();
     if immediates.next().is_some() {
-        return Err(rejected("WGSL contains more than one immediate-data declaration"));
+        return Err(rejected(WgpuShaderError::MultipleImmediateDataDeclarations));
     }
 
     let (size, stages) = match immediate {
@@ -210,7 +209,7 @@ fn validate_immediate_data(
             let mut layouter = naga::proc::Layouter::default();
             layouter
                 .update(module.to_ctx())
-                .map_err(|error| rejected(format!("WGSL layout failed: {error}")))?;
+                .map_err(|error| rejected(WgpuShaderError::TypeLayout(error)))?;
             let mut stages = ShaderStages::empty();
             for (index, entry) in module.entry_points.iter().enumerate() {
                 if !info.get_entry_point(index)[handle].is_empty() {
@@ -222,9 +221,12 @@ fn validate_immediate_data(
         }
     };
     if size != abi.immediate_data_size || stages != abi.immediate_stages {
-        return Err(rejected(format!(
-            "wgpu ABI immediate data ({size} bytes, stages {stages:?}) does not match WGSL"
-        )));
+        return Err(rejected(WgpuShaderError::ImmediateDataMismatch {
+            abi_size: abi.immediate_data_size,
+            abi_stages: abi.immediate_stages,
+            module_size: size,
+            module_stages: stages,
+        }));
     }
     Ok(())
 }
@@ -233,7 +235,7 @@ fn align_immediate_size(size: u32) -> RhiResult<u32> {
     let alignment = acacia_rhi::IMMEDIATE_DATA_ALIGNMENT;
     size.checked_add(alignment - 1)
         .map(|value| value / alignment * alignment)
-        .ok_or_else(|| rejected("WGSL immediate-data size overflows u32"))
+        .ok_or_else(|| rejected(WgpuShaderError::ImmediateDataSizeOverflow { size }))
 }
 
 fn override_type(value: &naga::TypeInner) -> Option<PipelineConstantType> {
@@ -255,7 +257,7 @@ fn shader_stage(value: naga::ShaderStage) -> RhiResult<ShaderStage> {
         naga::ShaderStage::Vertex => Ok(ShaderStage::Vertex),
         naga::ShaderStage::Fragment => Ok(ShaderStage::Fragment),
         naga::ShaderStage::Compute => Ok(ShaderStage::Compute),
-        _ => Err(rejected("WGSL contains a stage unsupported by acacia-rhi")),
+        _ => Err(rejected(WgpuShaderError::UnsupportedShaderStage)),
     }
 }
 
@@ -267,8 +269,8 @@ fn shader_stage_bits(value: naga::ShaderStage) -> RhiResult<ShaderStages> {
     })
 }
 
-fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected { reason: reason.into() }
+fn rejected(error: WgpuShaderError) -> RhiError {
+    error.into_rhi()
 }
 
 #[cfg(test)]

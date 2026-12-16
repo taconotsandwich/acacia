@@ -351,8 +351,8 @@ pub enum RhiError {
     Surface(SurfaceIssue),
     #[error("graphics device was lost: {reason}")]
     DeviceLost { reason: String },
-    #[error("shader artifact was rejected: {reason}")]
-    ShaderRejected { reason: String },
+    #[error("shader artifact was rejected: {0}")]
+    ShaderRejected(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("graphics operation is unsupported: {operation}")]
     Unsupported { operation: &'static str },
     #[error("graphics resource allocation failed: {reason}")]

@@ -1,8 +1,8 @@
 use std::{ffi::CString, sync::Arc};
 
 use acacia_rhi::{
-    BindGroupLayoutHandle, ComputePipelineDescriptor, ComputePipelineHandle, RenderPipelineDescriptor, RhiError,
-    RhiResult, ShaderStage, ShaderStages,
+    BindGroupLayoutHandle, ComputePipelineDescriptor, ComputePipelineHandle, RenderPipelineDescriptor, RhiResult,
+    ShaderStage, ShaderStages,
     validation::{ShaderBindingRequirement, validate_compute_workgroup, validate_pipeline_layouts},
 };
 use ash::vk;
@@ -93,8 +93,12 @@ impl VulkanDevice {
             0,
             &[(&entry, ShaderStages::COMPUTE)],
         )?;
-        let entry_name = CString::new(entry.abi.emitted_symbol.as_str()).map_err(|_| RhiError::ShaderRejected {
-            reason: "Vulkan entry point contains a NUL byte".to_string(),
+        let entry_name = CString::new(entry.abi.emitted_symbol.as_str()).map_err(|source| {
+            crate::AshShaderError::EntryPointContainsNul {
+                symbol: entry.abi.emitted_symbol.clone(),
+                source,
+            }
+            .into_rhi()
         })?;
         let stage = vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::COMPUTE)

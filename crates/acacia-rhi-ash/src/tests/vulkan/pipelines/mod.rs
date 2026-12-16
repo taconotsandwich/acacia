@@ -115,15 +115,25 @@ fn shader_stage_requires_exact_baked_constants_and_identity_bindings() {
     );
     let mut remapped = entry;
     remapped.abi.extension.bindings[0].descriptor_binding = 4;
+    let RhiError::ShaderRejected(source) = prepare_shader_stage(
+        "compute pipeline",
+        &[remapped.clone()],
+        remapped.abi.id,
+        ShaderStage::Compute,
+        &[constant],
+    )
+    .unwrap_err() else {
+        panic!("expected ShaderRejected");
+    };
     assert!(matches!(
-        prepare_shader_stage(
-            "compute pipeline",
-            &[remapped.clone()],
-            remapped.abi.id,
-            ShaderStage::Compute,
-            &[constant]
-        ),
-        Err(RhiError::ShaderRejected { .. })
+        source.downcast_ref::<crate::AshShaderError>(),
+        Some(crate::AshShaderError::NonIdentityDescriptorBindingMap {
+            group: 0,
+            binding: 2,
+            descriptor_set: 0,
+            descriptor_binding: 4,
+            ..
+        })
     ));
 }
 

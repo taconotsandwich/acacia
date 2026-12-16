@@ -3,7 +3,7 @@ use acacia_rhi::{
     StorageTextureAccess, TextureFormat, TextureViewDimension,
 };
 
-use crate::{WgpuBackendAbi, formats::texture_format};
+use crate::{WgpuBackendAbi, WgpuShaderError, formats::texture_format};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct ShaderBindingKey {
@@ -40,7 +40,7 @@ pub(crate) fn reflect_entry_interfaces(
     let mut layouter = naga::proc::Layouter::default();
     layouter
         .update(module.to_ctx())
-        .map_err(|error| rejected(format!("shader type layout failed: {error}")))?;
+        .map_err(|error| rejected(WgpuShaderError::TypeLayout(error)))?;
     abi.shader
         .entry_points
         .iter()
@@ -50,10 +50,9 @@ pub(crate) fn reflect_entry_interfaces(
                 .iter()
                 .position(|entry| entry.name == abi_entry.emitted_symbol)
                 .ok_or_else(|| {
-                    rejected(format!(
-                        "WGSL entry point '{}' disappeared during reflection",
-                        abi_entry.emitted_symbol
-                    ))
+                    rejected(WgpuShaderError::MissingEntryPoint {
+                        symbol: abi_entry.emitted_symbol.clone(),
+                    })
                 })?;
             let entry = &module.entry_points[entry_index];
             let entry_info = info.get_entry_point(entry_index);
@@ -110,9 +109,10 @@ fn reflect_binding(
                 naga::ArraySize::Constant(count) => ShaderBindingArray::Fixed(count.get()),
                 naga::ArraySize::Dynamic => ShaderBindingArray::Runtime,
                 naga::ArraySize::Pending(_) => {
-                    return Err(rejected(
-                        "WGSL resource binding array sizes cannot depend on pipeline overrides",
-                    ));
+                    return Err(rejected(WgpuShaderError::OverrideSizedBindingArray {
+                        group: binding.group,
+                        binding: binding.binding,
+                    }));
                 }
             },
         ),
@@ -129,10 +129,10 @@ fn reflect_binding(
                     read_only: access == naga::StorageAccess::LOAD,
                 },
                 _ => {
-                    return Err(rejected(format!(
-                        "WGSL binding {}:{} has an unsupported address space",
-                        binding.group, binding.binding
-                    )));
+                    return Err(rejected(WgpuShaderError::UnsupportedBindingAddressSpace {
+                        group: binding.group,
+                        binding: binding.binding,
+                    }));
                 }
             };
             ShaderBindingType::Buffer {
@@ -160,7 +160,7 @@ fn reflect_image(
                 naga::ScalarKind::Float => ShaderTextureClass::Float,
                 naga::ScalarKind::Sint => ShaderTextureClass::Sint,
                 naga::ScalarKind::Uint => ShaderTextureClass::Uint,
-                _ => return Err(rejected("WGSL sampled texture scalar kind is unsupported")),
+                _ => return Err(rejected(WgpuShaderError::UnsupportedSampledTextureScalarKind)),
             },
             view_dimension,
             multisampled: multi,
@@ -172,12 +172,11 @@ fn reflect_image(
         },
         naga::ImageClass::Storage { format, access } => ShaderBindingType::StorageTexture {
             access: storage_access(access)?,
-            format: storage_format(format)
-                .ok_or_else(|| rejected("WGSL storage texture format is unsupported by the RHI"))?,
+            format: storage_format(format).ok_or_else(|| rejected(WgpuShaderError::UnsupportedStorageTextureFormat))?,
             view_dimension,
         },
         naga::ImageClass::External => {
-            return Err(rejected("WGSL external textures are unsupported by the RHI"));
+            return Err(rejected(WgpuShaderError::UnsupportedExternalTexture));
         }
     })
 }
@@ -190,7 +189,7 @@ fn view_dimension(dimension: naga::ImageDimension, arrayed: bool) -> RhiResult<T
         (naga::ImageDimension::D3, false) => Ok(TextureViewDimension::D3),
         (naga::ImageDimension::Cube, false) => Ok(TextureViewDimension::Cube),
         (naga::ImageDimension::Cube, true) => Ok(TextureViewDimension::CubeArray),
-        _ => Err(rejected("WGSL texture view dimension is invalid")),
+        _ => Err(rejected(WgpuShaderError::UnsupportedTextureViewDimension)),
     }
 }
 
@@ -203,7 +202,7 @@ fn storage_access(access: naga::StorageAccess) -> RhiResult<StorageTextureAccess
             naga::StorageAccess::LOAD => Ok(StorageTextureAccess::ReadOnly),
             naga::StorageAccess::STORE => Ok(StorageTextureAccess::WriteOnly),
             LOAD_STORE => Ok(StorageTextureAccess::ReadWrite),
-            _ => Err(rejected("WGSL storage texture access is unsupported")),
+            _ => Err(rejected(WgpuShaderError::UnsupportedStorageTextureAccess)),
         }
     }
 }
@@ -270,13 +269,16 @@ const fn key(binding: naga::ResourceBinding) -> ShaderBindingKey {
 }
 
 fn add_workgroup_memory_size(total: u32, additional: u32) -> RhiResult<u32> {
-    total
-        .checked_add(additional)
-        .ok_or_else(|| rejected("workgroup memory size overflows u32"))
+    total.checked_add(additional).ok_or_else(|| {
+        rejected(WgpuShaderError::WorkgroupMemorySizeOverflow {
+            current: total,
+            additional,
+        })
+    })
 }
 
-fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected { reason: reason.into() }
+fn rejected(error: WgpuShaderError) -> RhiError {
+    error.into_rhi()
 }
 
 #[cfg(test)]

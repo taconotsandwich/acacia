@@ -18,6 +18,7 @@ use acacia_rhi::{
 };
 
 use crate::{
+    WgpuShaderError,
     binding_map::{address_mode, binding_type, border_color, filter_mode, mipmap_filter_mode},
     descriptor_map::{compare_function, extent, shader_stages},
     device::{
@@ -171,18 +172,19 @@ impl WgpuDevice {
     pub(crate) fn create_shader_impl(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
         self.check_lost()?;
         if descriptor.artifact.backend != BackendId::WGPU {
-            return Err(RhiError::ShaderRejected {
-                reason: format!("artifact targets backend {:?}, not wgpu", descriptor.artifact.backend),
-            });
+            return Err(WgpuShaderError::WrongBackend {
+                actual: descriptor.artifact.backend,
+            }
+            .into_rhi());
         }
         if descriptor.artifact.format != ArtifactFormatId::WGPU_WGSL {
-            return Err(RhiError::ShaderRejected {
-                reason: format!("unsupported wgpu artifact format {:?}", descriptor.artifact.format),
-            });
+            return Err(WgpuShaderError::UnsupportedFormat {
+                actual: descriptor.artifact.format,
+            }
+            .into_rhi());
         }
-        let source = std::str::from_utf8(&descriptor.artifact.payload).map_err(|error| RhiError::ShaderRejected {
-            reason: format!("WGSL payload is not UTF-8: {error}"),
-        })?;
+        let source = std::str::from_utf8(&descriptor.artifact.payload)
+            .map_err(|error| WgpuShaderError::InvalidUtf8(error).into_rhi())?;
         let metadata = validate_shader_artifact(
             descriptor,
             source,

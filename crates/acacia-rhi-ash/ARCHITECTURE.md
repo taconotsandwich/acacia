@@ -24,7 +24,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `abi` | `AshBackendAbi`, `VulkanTarget`, the per-entry `VulkanEntryPointExtension`; `src/abi/codec.rs` encodes and decodes the `ASHA` bytes, `src/abi/reflection.rs` holds `VulkanShaderReflection` |
+| `abi`, `error` | `AshBackendAbi`, `VulkanTarget`, the per-entry `VulkanEntryPointExtension`; `src/abi/codec.rs` encodes and decodes the `ASHA` bytes, `src/abi/reflection.rs` holds `VulkanShaderReflection`; `AshShaderError` |
 | `vulkan::factory`, `instance`, `adapter`, `features`, `limits`, `formats` | `AshBackendFactory`; the instance and its surface extensions; which physical devices are advertised and the `AdapterInfo` and capabilities projected from them; format probing |
 | `vulkan::device`, `device_setup`, `device_rhi` | `VulkanDevice` and its `DeviceOwner`: queue family, extensions, enabled features, object tables; the thin `RhiDevice` dispatch |
 | `vulkan::allocation`, `memory`, `resources`, `image`, `mappings` | VMA allocations placed by `MemoryIntent`, buffers, textures, views and samplers, RHI-to-Vulkan enum mappings |

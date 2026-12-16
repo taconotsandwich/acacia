@@ -13,7 +13,7 @@ use objc2_metal::{
     MTLFunctionConstantValues, MTLLibrary, MTLRenderPipelineDescriptor,
 };
 
-use crate::MetalEntryPointExtension;
+use crate::{MetalEntryPointExtension, MetalShaderError};
 
 use super::{
     device::MetalDevice,
@@ -143,13 +143,14 @@ impl MetalDevice {
                 code: "compute-pipeline".to_string(),
                 message: error.to_string(),
             })?;
-        if invocations as usize > state.maxTotalThreadsPerThreadgroup() {
-            return Err(RhiError::ShaderRejected {
-                reason: format!(
-                    "entry point '{}' workgroup exceeds its compiled Metal pipeline limit",
-                    abi.extension.logical_entry_point
-                ),
-            });
+        let max_threads_per_threadgroup = state.maxTotalThreadsPerThreadgroup();
+        if invocations as usize > max_threads_per_threadgroup {
+            return Err(MetalShaderError::WorkgroupExceedsPipelineLimit {
+                entry_point: abi.extension.logical_entry_point.clone(),
+                invocations,
+                max_threads_per_threadgroup,
+            }
+            .into_rhi());
         }
         let binding_requirements = pipeline_binding_requirements(&[&abi])?;
         Ok(self.compute_pipelines.lock().insert(NativeComputePipeline {
@@ -174,12 +175,10 @@ impl MetalDevice {
         }) || abi.extension.sizes_buffer_slot.is_some_and(|slot| slot >= 31)
             || abi.extension.immediates_buffer_slot.is_some_and(|slot| slot >= 31)
         {
-            return Err(RhiError::ShaderRejected {
-                reason: format!(
-                    "entry point '{}' uses a native Metal slot outside the backend limits",
-                    abi.extension.logical_entry_point
-                ),
-            });
+            return Err(MetalShaderError::NativeSlotOutOfBounds {
+                entry_point: abi.extension.logical_entry_point.clone(),
+            }
+            .into_rhi());
         }
         for mapping in &abi.extension.bindings {
             let layout_handle =
@@ -226,12 +225,12 @@ impl MetalDevice {
                 }
             };
             if !class_matches {
-                return Err(RhiError::ShaderRejected {
-                    reason: format!(
-                        "entry point '{}' native resource class disagrees with binding ({}, {})",
-                        abi.extension.logical_entry_point, mapping.group, mapping.binding
-                    ),
-                });
+                return Err(MetalShaderError::BindingResourceClassMismatch {
+                    entry_point: abi.extension.logical_entry_point.clone(),
+                    group: mapping.group,
+                    binding: mapping.binding,
+                }
+                .into_rhi());
             }
         }
         for sized in abi
@@ -243,11 +242,13 @@ impl MetalDevice {
             let layout = layout_handles
                 .get(sized.group as usize)
                 .and_then(|handle| layouts.get(*handle).ok())
-                .ok_or_else(|| RhiError::ShaderRejected {
-                    reason: format!(
-                        "entry point '{}' sizes an absent binding",
-                        abi.extension.logical_entry_point
-                    ),
+                .ok_or_else(|| {
+                    MetalShaderError::SizedBindingAbsent {
+                        entry_point: abi.extension.logical_entry_point.clone(),
+                        group: sized.group,
+                        binding: sized.binding,
+                    }
+                    .into_rhi()
                 })?;
             if !layout.descriptor.entries.iter().any(|entry| {
                 entry.binding == sized.binding
@@ -259,12 +260,12 @@ impl MetalDevice {
                         }
                     )
             }) {
-                return Err(RhiError::ShaderRejected {
-                    reason: format!(
-                        "entry point '{}' sizes a non-storage-buffer binding",
-                        abi.extension.logical_entry_point
-                    ),
-                });
+                return Err(MetalShaderError::SizedBindingNotStorageBuffer {
+                    entry_point: abi.extension.logical_entry_point.clone(),
+                    group: sized.group,
+                    binding: sized.binding,
+                }
+                .into_rhi());
             }
         }
         Ok(())
@@ -311,9 +312,7 @@ fn find_abi(
         .iter()
         .find(|entry| entry.stage == stage && entry.id == id)
         .cloned()
-        .ok_or_else(|| RhiError::ShaderRejected {
-            reason: format!("Metal library has no {stage:?} entry point with ID {id:?}"),
-        })
+        .ok_or_else(|| MetalShaderError::MissingEntryPoint { stage, id }.into_rhi())
 }
 
 fn load_function(
@@ -372,12 +371,12 @@ fn load_function(
         });
     }
     if live_constants.is_empty() {
-        return shader
-            .library
-            .newFunctionWithName(&name)
-            .ok_or_else(|| RhiError::ShaderRejected {
-                reason: format!("metallib symbol '{}' is missing", abi.emitted_symbol),
-            });
+        return shader.library.newFunctionWithName(&name).ok_or_else(|| {
+            MetalShaderError::MissingLibrarySymbol {
+                symbol: abi.emitted_symbol.clone(),
+            }
+            .into_rhi()
+        });
     }
     let values = MTLFunctionConstantValues::new();
     for constant in live_constants {
@@ -386,8 +385,12 @@ fn load_function(
     shader
         .library
         .newFunctionWithName_constantValues_error(&name, &values)
-        .map_err(|error| RhiError::ShaderRejected {
-            reason: error.to_string(),
+        .map_err(|error| {
+            MetalShaderError::SpecializeFunction {
+                symbol: abi.emitted_symbol.clone(),
+                driver_message: error.to_string(),
+            }
+            .into_rhi()
         })
 }
 

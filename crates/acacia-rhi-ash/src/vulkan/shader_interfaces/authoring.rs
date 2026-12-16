@@ -1,4 +1,5 @@
 use super::*;
+use crate::AshShaderError;
 use acacia_rhi::{RhiError, RhiResult};
 
 pub(crate) fn reject_component_decorations(payload: &[u8]) -> RhiResult<()> {
@@ -13,7 +14,7 @@ pub(crate) fn reject_component_decorations(payload: &[u8]) -> RhiResult<()> {
         let instruction = words[index];
         let word_count = usize::from((instruction >> 16) as u16);
         if word_count == 0 || index.saturating_add(word_count) > words.len() {
-            return Err(rejected("SPIR-V instruction stream is truncated"));
+            return Err(rejected(AshShaderError::TruncatedSpirvInstructionStream));
         }
         let decoration_index = match instruction & 0xffff {
             opcode if opcode == spirv::Op::Decorate as u32 && word_count >= 3 => Some(index + 2),
@@ -21,9 +22,7 @@ pub(crate) fn reject_component_decorations(payload: &[u8]) -> RhiResult<()> {
             _ => None,
         };
         if decoration_index.is_some_and(|index| words[index] == spirv::Decoration::Component as u32) {
-            return Err(rejected(
-                "SPIR-V Component decorations are unsupported by Vulkan reflection",
-            ));
+            return Err(rejected(AshShaderError::UnsupportedComponentDecoration));
         }
         index += word_count;
     }
@@ -87,7 +86,7 @@ fn reflect_stage_io(
             built_ins.push(*built_in);
             *built_in_components = built_in_components
                 .checked_add(type_component_count(module, ty)?)
-                .ok_or_else(|| rejected("SPIR-V built-in I/O component count overflows u32"))?;
+                .ok_or_else(component_overflow)?;
             Ok(())
         }
         Some(naga::Binding::Location {
@@ -100,7 +99,11 @@ fn reflect_stage_io(
             let (scalar, components) = match module.types[ty].inner {
                 naga::TypeInner::Scalar(scalar) => (scalar, 1),
                 naga::TypeInner::Vector { size, scalar } => (scalar, size as u8),
-                _ => return Err(rejected("SPIR-V location I/O is not a scalar or vector")),
+                _ => {
+                    return Err(rejected(AshShaderError::NonScalarOrVectorLocationIo {
+                        location: *location,
+                    }));
+                }
             };
             locations.push(ShaderLocationIo {
                 location: *location,
@@ -117,7 +120,7 @@ fn reflect_stage_io(
         }
         None => {
             let naga::TypeInner::Struct { ref members, .. } = module.types[ty].inner else {
-                return Err(rejected("SPIR-V stage I/O leaf has no binding"));
+                return Err(rejected(AshShaderError::UnboundStageIoLeaf));
             };
             for member in members {
                 reflect_stage_io(
@@ -146,7 +149,7 @@ fn type_component_count(module: &naga::Module, ty: naga::Handle<naga::Type>) -> 
             .ok_or_else(component_overflow)?,
         naga::TypeInner::Array { base, size, .. } => {
             let naga::ArraySize::Constant(size) = size else {
-                return Err(rejected("SPIR-V built-in I/O array size is unresolved"));
+                return Err(rejected(AshShaderError::UnresolvedBuiltInIoArraySize));
             };
             type_component_count(module, base)?
                 .checked_mul(size.get())
@@ -156,7 +159,7 @@ fn type_component_count(module: &naga::Module, ty: naga::Handle<naga::Type>) -> 
             sum.checked_add(type_component_count(module, member.ty)?)
                 .ok_or_else(component_overflow)
         })?,
-        _ => return Err(rejected("SPIR-V built-in I/O type is unsupported")),
+        _ => return Err(rejected(AshShaderError::UnsupportedBuiltInIoType)),
     };
     Ok(count)
 }
@@ -166,22 +169,25 @@ fn scalar_component_count(scalar: naga::Scalar) -> u32 {
 }
 
 fn reject_duplicate_locations(values: &[ShaderLocationIo]) -> RhiResult<()> {
-    if values
+    if let Some(pair) = values
         .windows(2)
-        .any(|pair| (pair[0].location, pair[0].blend_src) == (pair[1].location, pair[1].blend_src))
+        .find(|pair| (pair[0].location, pair[0].blend_src) == (pair[1].location, pair[1].blend_src))
     {
-        Err(rejected("SPIR-V stage I/O locations are duplicated"))
+        Err(rejected(AshShaderError::DuplicateStageIoLocation {
+            location: pair[0].location,
+            blend_src: pair[0].blend_src,
+        }))
     } else {
         Ok(())
     }
 }
 
 fn component_overflow() -> RhiError {
-    rejected("SPIR-V built-in I/O component count overflows u32")
+    rejected(AshShaderError::BuiltInIoComponentCountOverflow)
 }
 
-fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected { reason: reason.into() }
+fn rejected(error: AshShaderError) -> RhiError {
+    error.into_rhi()
 }
 
 #[cfg(test)]
@@ -193,7 +199,7 @@ fn reflect_scalar(value: naga::Scalar) -> RhiResult<ShaderScalar> {
         naga::ScalarKind::Float => ShaderScalarKind::Float,
         naga::ScalarKind::Sint => ShaderScalarKind::Sint,
         naga::ScalarKind::Uint => ShaderScalarKind::Uint,
-        _ => return Err(rejected("SPIR-V location scalar kind is unsupported")),
+        _ => return Err(rejected(AshShaderError::UnsupportedLocationScalarKind)),
     };
     Ok(ShaderScalar {
         kind,

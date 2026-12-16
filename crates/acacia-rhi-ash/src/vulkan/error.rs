@@ -1,6 +1,8 @@
 use acacia_rhi::{BackendId, RhiError, SurfaceIssue};
 use ash::vk;
 
+use crate::AshShaderError;
+
 pub(super) fn resource_error(operation: &'static str, error: vk::Result) -> RhiError {
     match error {
         vk::Result::ERROR_OUT_OF_HOST_MEMORY
@@ -16,9 +18,11 @@ pub(super) fn resource_error(operation: &'static str, error: vk::Result) -> RhiE
 
 pub(super) fn shader_error(operation: &'static str, error: vk::Result) -> RhiError {
     if error == vk::Result::ERROR_INVALID_SHADER_NV {
-        RhiError::ShaderRejected {
-            reason: format!("{operation}: {error}"),
+        AshShaderError::DriverRejected {
+            operation,
+            result: error,
         }
+        .into_rhi()
     } else {
         backend_error(operation, error)
     }

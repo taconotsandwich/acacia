@@ -8,6 +8,8 @@ use acacia_rhi::{
 };
 use ash::vk;
 
+use crate::AshShaderError;
+
 use super::shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingKey, ShaderSamplingPair};
 
 #[derive(Clone, Copy)]
@@ -65,12 +67,14 @@ pub(super) fn prepare_shader_stage(
     validate_pipeline_constants(object, entry, constants)?;
     for mapping in &entry.abi.extension.bindings {
         if mapping.group != mapping.descriptor_set || mapping.binding != mapping.descriptor_binding {
-            return Err(RhiError::ShaderRejected {
-                reason: format!(
-                    "Vulkan entry point '{}' uses a non-identity descriptor binding map",
-                    entry.abi.emitted_symbol
-                ),
-            });
+            return Err(AshShaderError::NonIdentityDescriptorBindingMap {
+                symbol: entry.abi.emitted_symbol.clone(),
+                group: mapping.group,
+                binding: mapping.binding,
+                descriptor_set: mapping.descriptor_set,
+                descriptor_binding: mapping.descriptor_binding,
+            }
+            .into_rhi());
         }
     }
     Ok(entry.clone())

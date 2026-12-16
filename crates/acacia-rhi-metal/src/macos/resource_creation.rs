@@ -20,7 +20,10 @@ use objc2_metal::{
     MTLTextureDescriptor,
 };
 
-use crate::{MetalBackendAbi, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform, decode_metal_backend_abi};
+use crate::{
+    MetalBackendAbi, MetalShaderError, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
+    decode_metal_backend_abi,
+};
 
 use super::{
     device::MetalDevice,
@@ -34,27 +37,24 @@ use super::{
 };
 
 fn validate_shader_identity(descriptor: &ShaderDescriptor, abi: &MetalBackendAbi) -> RhiResult<()> {
-    if descriptor.package_digest == [0; 32]
-        || descriptor.artifact_digest == [0; 32]
-        || descriptor.interface_digest == [0; 32]
-    {
-        return Err(RhiError::ShaderRejected {
-            reason: "shader package, artifact, and interface digests must be nonzero".to_string(),
-        });
+    for (kind, digest) in [
+        ("package", descriptor.package_digest),
+        ("artifact", descriptor.artifact_digest),
+        ("interface", descriptor.interface_digest),
+    ] {
+        if digest == [0; 32] {
+            return Err(MetalShaderError::ZeroDigest { kind }.into_rhi());
+        }
     }
     if descriptor.interface_digest != abi.shader.interface_digest {
-        return Err(RhiError::ShaderRejected {
-            reason: "Metal ABI was built for a different shader interface digest".to_string(),
-        });
+        return Err(MetalShaderError::InterfaceDigestMismatch.into_rhi());
     }
     Ok(())
 }
 
 fn validate_metal_target(target: MetalTarget) -> RhiResult<()> {
     if target.platform != MetalTargetPlatform::MacOs || target.environment != MetalTargetEnvironment::Native {
-        return Err(RhiError::ShaderRejected {
-            reason: "Metal artifact does not target native macOS".to_string(),
-        });
+        return Err(MetalShaderError::UnsupportedTarget { target }.into_rhi());
     }
     let [major, minor, patch] = target.minimum_os_version;
     let required = NSOperatingSystemVersion {
@@ -63,9 +63,10 @@ fn validate_metal_target(target: MetalTarget) -> RhiResult<()> {
         patchVersion: patch as isize,
     };
     if !NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(required) {
-        return Err(RhiError::ShaderRejected {
-            reason: format!("Metal artifact requires macOS {major}.{minor}.{patch} or newer"),
-        });
+        return Err(MetalShaderError::MinimumOsVersionNotMet {
+            required: target.minimum_os_version,
+        }
+        .into_rhi());
     }
     Ok(())
 }
@@ -205,31 +206,32 @@ impl MetalDevice {
     }
 
     pub(crate) fn create_shader_impl(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
-        if descriptor.artifact.backend != BackendId::METAL
-            || descriptor.artifact.format != ArtifactFormatId::METAL_LIBRARY
-        {
-            return Err(RhiError::ShaderRejected {
-                reason: "the direct Metal backend accepts only Metal metallib artifacts".to_string(),
-            });
+        if descriptor.artifact.backend != BackendId::METAL {
+            return Err(MetalShaderError::WrongBackend {
+                actual: descriptor.artifact.backend,
+            }
+            .into_rhi());
         }
-        let abi =
-            decode_metal_backend_abi(&descriptor.artifact.backend_abi).map_err(|error| RhiError::ShaderRejected {
-                reason: format!("invalid Metal backend ABI: {error}"),
-            })?;
+        if descriptor.artifact.format != ArtifactFormatId::METAL_LIBRARY {
+            return Err(MetalShaderError::UnsupportedFormat {
+                actual: descriptor.artifact.format,
+            }
+            .into_rhi());
+        }
+        let abi = decode_metal_backend_abi(&descriptor.artifact.backend_abi)
+            .map_err(|error| MetalShaderError::InvalidAbi(error).into_rhi())?;
         validate_shader_identity(descriptor, &abi)?;
         validate_metal_target(abi.target)?;
         if descriptor.artifact.payload.is_empty() {
-            return Err(RhiError::ShaderRejected {
-                reason: "the precompiled Metal library is empty".to_string(),
-            });
+            return Err(MetalShaderError::EmptyLibraryPayload.into_rhi());
         }
         let bytes = DispatchData::from_bytes(&descriptor.artifact.payload);
-        let library = self
-            .native
-            .newLibraryWithData_error(&bytes)
-            .map_err(|error| RhiError::ShaderRejected {
-                reason: error.to_string(),
-            })?;
+        let library = self.native.newLibraryWithData_error(&bytes).map_err(|error| {
+            MetalShaderError::LoadLibrary {
+                driver_message: error.to_string(),
+            }
+            .into_rhi()
+        })?;
         if let Some(label) = descriptor.label.as_deref() {
             library.setLabel(Some(&NSString::from_str(label)));
         }

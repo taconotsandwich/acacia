@@ -43,11 +43,19 @@ fn reflection_derives_checked_per_entry_workgroup_storage_size() {
     let interfaces = reflect_entry_interfaces(&abi, &module, &info).unwrap();
     assert_eq!(interfaces[0].workgroup_memory_size, 16);
     assert_eq!(interfaces[1].workgroup_memory_size, 32);
-    assert!(matches!(
-        add_workgroup_memory_size(u32::MAX, 1),
-        Err(RhiError::ShaderRejected { reason })
-            if reason == "workgroup memory size overflows u32"
-    ));
+    let error = add_workgroup_memory_size(u32::MAX, 1).unwrap_err();
+    match error {
+        RhiError::ShaderRejected(source) => {
+            assert!(matches!(
+                source.downcast_ref::<WgpuShaderError>(),
+                Some(WgpuShaderError::WorkgroupMemorySizeOverflow {
+                    current: u32::MAX,
+                    additional: 1,
+                })
+            ));
+        }
+        other => panic!("expected ShaderRejected, got {other:?}"),
+    }
 }
 
 #[test]

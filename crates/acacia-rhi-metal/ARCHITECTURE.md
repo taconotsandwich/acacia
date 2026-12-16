@@ -23,7 +23,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `abi` | `MetalBackendAbi`, `MetalTarget`, `MetalEntryPointExtension` and its slot maps; `src/abi/codec.rs` validates, encodes and decodes the `MTLA` bytes |
+| `abi`, `error` | `MetalBackendAbi`, `MetalTarget`, `MetalEntryPointExtension` and its slot maps; `src/abi/codec.rs` validates, encodes and decodes the `MTLA` bytes; `MetalShaderError` |
 | `acquisition` | `Acquisition`: one blocking drawable request at a time on a worker thread, with a latest-generation mailbox |
 | `macos::factory`, `capabilities`, `formats` | `MetalBackendFactory`; the `AdapterInfo`, limits and features projected from each `MTLDevice`; format mapping and per-format capabilities |
 | `macos::device` | `MetalDevice`: the object tables, submission state, staging pool and the thin `RhiDevice` dispatch under `api_gate` |
