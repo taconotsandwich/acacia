@@ -1636,7 +1636,7 @@ public enum UIEventPhase : uint
 }
 
 /// <summary>Which part of DOM dispatch delivered an action.</summary>
-public enum UIDispatchPhase : uint
+internal enum UIDispatchPhase : uint
 {
     Capture = 0,
     Target = 1,
@@ -1766,7 +1766,7 @@ public enum UIPointerButtons : uint
 }
 
 /// <summary>How a published UI event travels, from the engine's event table.</summary>
-public static class UIEventIdExtensions
+internal static class UIEventIdExtensions
 {
     /// <summary>Whether the published event at <paramref name="phase"/> bubbles.</summary>
     public static bool Bubbles(this UIEventId id, UIEventPhase phase) => (id, phase) switch

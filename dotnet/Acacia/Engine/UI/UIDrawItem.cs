@@ -18,7 +18,7 @@ namespace Acacia.Engine.UI;
 /// <param name="FontSize">The size text is set in.</param>
 /// <param name="Data">A path's SVG path data, or the text of a text item.</param>
 /// <param name="FillRule">How a path decides its inside.</param>
-public readonly record struct UIDrawItem(
+internal readonly record struct UIDrawItem(
     UIDrawKind Kind,
     Vector4 Bounds,
     Color Fill,

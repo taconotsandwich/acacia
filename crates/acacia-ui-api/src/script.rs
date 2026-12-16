@@ -1,14 +1,10 @@
 //! Script-facing API re-exports.
 
-pub use crate::UIActionBatch;
-pub use crate::UIActionCursor;
 pub use crate::UIActionEvent;
 pub use crate::UIActionId;
 pub use crate::UIActionModifiers;
 pub use crate::UIActionPayload;
 pub use crate::UIActionPayloadKind;
-pub use crate::UIActionReadError;
-pub use crate::UIActionReadErrorKind;
 pub use crate::UIBindingId;
 pub use crate::UICollectionChange;
 pub use crate::UICollectionFieldId;
@@ -16,10 +12,7 @@ pub use crate::UICollectionId;
 pub use crate::UICollectionKey;
 pub use crate::UICollectionRecord;
 pub use crate::UICommandError;
-pub use crate::UICursorIcon;
-pub use crate::UIDispatchPhase;
 pub use crate::UIDocumentInstanceId;
-pub use crate::UIDrawKind;
 pub use crate::UIElementId;
 pub use crate::UIElementRect;
 pub use crate::UIEventId;

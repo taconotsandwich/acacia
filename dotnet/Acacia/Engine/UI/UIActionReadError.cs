@@ -1,7 +1,7 @@
 namespace Acacia.Engine.UI;
 
 /// <summary>Why an action-stream read could not be served. The hierarchy is closed.</summary>
-public abstract record UIActionReadError
+internal abstract record UIActionReadError
 {
     private UIActionReadError() { }
 

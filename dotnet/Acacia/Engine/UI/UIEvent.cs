@@ -18,7 +18,7 @@ public sealed class UIEvent
 
     internal uint Outcome { get; private set; }
     public UIActionEvent Action { get; }
-    public UIDispatchPhase DispatchPhase => Action.DispatchPhase;
+    internal UIDispatchPhase DispatchPhase => Action.DispatchPhase;
     public UIElementId Target => Action.Origin;
     public UIElementId CurrentTarget => Action.Source;
     public bool Bubbles => Action.Event.Bubbles(Action.Phase);
