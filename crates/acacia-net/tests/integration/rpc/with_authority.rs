@@ -59,14 +59,14 @@ fn client_rpc_owner_target_routes_only_to_owner() {
     let mut client_a = make_client(&fabric, 9401);
     let mut client_b = make_client(&fabric, 9402);
 
-    client_a.world.resource::<NetworkSession>().connect(addr(9400)).unwrap();
-    client_b.world.resource::<NetworkSession>().connect(addr(9400)).unwrap();
+    client_a.world.resource::<NetSession>().connect(addr(9400)).unwrap();
+    client_b.world.resource::<NetSession>().connect(addr(9400)).unwrap();
     let mut connected = false;
     for _ in 0..100 {
         server.update();
         client_a.update();
         client_b.update();
-        if server.world.resource::<NetworkSession>().connections().len() == 2 {
+        if server.world.resource::<NetSession>().connections().len() == 2 {
             connected = true;
             break;
         }
@@ -75,7 +75,7 @@ fn client_rpc_owner_target_routes_only_to_owner() {
 
     // On the server, set up an entity owned by client_a.
     server.world.register_component::<NetworkOwner>("NetworkOwner");
-    let server_conns = server.world.resource::<NetworkSession>().connections();
+    let server_conns = server.world.resource::<NetSession>().connections();
     let owner_conn = server_conns[0]; // client_a accepted first.
     let entity = server.world.spawn();
     server.world.add_component(entity, NetworkOwner(owner_conn));
@@ -89,7 +89,7 @@ fn client_rpc_owner_target_routes_only_to_owner() {
     );
     sender
         .send_rpc(
-            &server.world.resource::<NetworkSession>(),
+            &server.world.resource::<NetSession>(),
             &server.world,
             Some(entity),
             RpcTarget::Owner,
@@ -129,16 +129,16 @@ fn client_rpc_others_target_routes_to_non_owners() {
     let mut client_b = make_client(&fabric, 9502);
     let mut client_c = make_client(&fabric, 9503);
 
-    client_a.world.resource::<NetworkSession>().connect(addr(9500)).unwrap();
-    client_b.world.resource::<NetworkSession>().connect(addr(9500)).unwrap();
-    client_c.world.resource::<NetworkSession>().connect(addr(9500)).unwrap();
+    client_a.world.resource::<NetSession>().connect(addr(9500)).unwrap();
+    client_b.world.resource::<NetSession>().connect(addr(9500)).unwrap();
+    client_c.world.resource::<NetSession>().connect(addr(9500)).unwrap();
     let mut connected = false;
     for _ in 0..150 {
         server.update();
         client_a.update();
         client_b.update();
         client_c.update();
-        if server.world.resource::<NetworkSession>().connections().len() == 3 {
+        if server.world.resource::<NetSession>().connections().len() == 3 {
             connected = true;
             break;
         }
@@ -146,7 +146,7 @@ fn client_rpc_others_target_routes_to_non_owners() {
     assert!(connected);
 
     server.world.register_component::<NetworkOwner>("NetworkOwner");
-    let server_conns = server.world.resource::<NetworkSession>().connections();
+    let server_conns = server.world.resource::<NetSession>().connections();
     let owner_conn = server_conns[0]; // client_a
     let entity = server.world.spawn();
     server.world.add_component(entity, NetworkOwner(owner_conn));
@@ -160,7 +160,7 @@ fn client_rpc_others_target_routes_to_non_owners() {
     );
     sender
         .send_rpc(
-            &server.world.resource::<NetworkSession>(),
+            &server.world.resource::<NetSession>(),
             &server.world,
             Some(entity),
             RpcTarget::Others,
@@ -269,14 +269,14 @@ fn unauthorized_server_rpc_is_dropped_and_warned() {
     let mut client_a = make_client(&fabric, 9601);
     let mut client_b = make_client(&fabric, 9602);
 
-    client_a.world.resource::<NetworkSession>().connect(addr(9600)).unwrap();
-    client_b.world.resource::<NetworkSession>().connect(addr(9600)).unwrap();
+    client_a.world.resource::<NetSession>().connect(addr(9600)).unwrap();
+    client_b.world.resource::<NetSession>().connect(addr(9600)).unwrap();
     let mut connected = false;
     for _ in 0..100 {
         server.update();
         client_a.update();
         client_b.update();
-        if server.world.resource::<NetworkSession>().connections().len() == 2 {
+        if server.world.resource::<NetSession>().connections().len() == 2 {
             connected = true;
             break;
         }
@@ -285,14 +285,14 @@ fn unauthorized_server_rpc_is_dropped_and_warned() {
 
     // Server: spawn an entity owned by client_a's connection.
     server.world.register_component::<NetworkOwner>("NetworkOwner");
-    let server_conns = server.world.resource::<NetworkSession>().connections();
+    let server_conns = server.world.resource::<NetSession>().connections();
     let owner_conn = server_conns[0]; // client_a
     let entity = server.world.spawn();
     server.world.add_component(entity, NetworkOwner(owner_conn));
     let target_entity_bits = (entity.index() as u64) | ((entity.generation() as u64) << 32);
 
     // Client_b (the cheater) sends a RequestFire claiming `entity`.
-    let server_conn_for_b = client_b.world.resource::<NetworkSession>().connections()[0];
+    let server_conn_for_b = client_b.world.resource::<NetSession>().connections()[0];
     let sender_b = client_b
         .world
         .get_resource::<acacia_net::Sender<RequestFire>>()

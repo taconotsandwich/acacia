@@ -4,7 +4,7 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 
 use crate::core::error::NetError;
-use crate::core::net::{ConnectionId, NetworkSession};
+use crate::core::net::{ConnectionId, NetSession};
 
 use super::net_status;
 
@@ -49,15 +49,15 @@ pub(super) fn reject_managed_play_service_start() -> Option<u32> {
     }
 }
 
-/// Internal: run a closure with an immutable borrow on `NetworkSession`. Returns
+/// Internal: run a closure with an immutable borrow on `NetSession`. Returns
 /// `net_status::NetMissing` if the resource is absent and
 /// `net_status::WorldUnavailable` if the world pointer is not set.
-pub(super) fn with_net<R>(f: impl FnOnce(&NetworkSession) -> Result<R, u32>) -> Result<R, u32> {
-    match with_world(|world| world.get_resource::<NetworkSession>().map(|session| f(&session))) {
+pub(super) fn with_net<R>(f: impl FnOnce(&NetSession) -> Result<R, u32>) -> Result<R, u32> {
+    match with_world(|world| world.get_resource::<NetSession>().map(|session| f(&session))) {
         Some(Some(Ok(r))) => Ok(r),
         Some(Some(Err(code))) => Err(code),
         Some(None) => {
-            set_last_error("NetworkSession resource not installed on World (call NetPlugin::build first)");
+            set_last_error("NetSession resource not installed on World (call NetPlugin::build first)");
             Err(net_status::NetMissing)
         }
         None => {
@@ -138,21 +138,21 @@ pub(super) fn push_replication_bridge_inbound(
 // ---------------------------------------------------------------------------
 //
 // The engine's existing convention is "the App / World owns the lifecycle".
-// `NetworkSession` is added to the world by `NetPlugin::build`. C# never directly
-// owns a `NetworkSession*` handle; it just accesses `NetworkSession` through the world-pointer
+// `NetSession` is added to the world by `NetPlugin::build`. C# never directly
+// owns a `NetSession*` handle; it just accesses `NetSession` through the world-pointer
 // machinery (`acacia_scripting_core::ffi::world_ptr`). All FFI calls
-// below resolve `NetworkSession` via `with_net` / `with_net_mut`.
+// below resolve `NetSession` via `with_net` / `with_net_mut`.
 //
 // Threading model: every call below is `Send + Sync`-safe inside the
 // world-borrow window. The world-pointer guard already serialises
-// reentrant FFI on the current thread; `NetworkSession` itself uses internal
+// reentrant FFI on the current thread; `NetSession` itself uses internal
 // `Arc<Mutex<>>`s so cross-thread access (background driver thread vs
 // engine thread) is sound.
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 pub(super) fn flush_net_events_to_engine_queue() -> Result<(), u32> {
     let events = match with_world(|world| {
-        world.get_resource::<NetworkSession>().map(|net| {
+        world.get_resource::<NetSession>().map(|net| {
             let events = net.runtime.drain_events();
             crate::core::plugin::dispatch_events_to_session_and_queue(Some(&net), &events, None);
             events

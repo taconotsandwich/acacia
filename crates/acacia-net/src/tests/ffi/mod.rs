@@ -178,7 +178,7 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
     let mut app = Box::new(App::new());
     app.add_plugin(crate::NetPlugin::new().same_thread());
     app.world
-        .resource::<crate::core::net::NetworkSession>()
+        .resource::<crate::core::net::NetSession>()
         .runtime
         .record_stats(|stats| *stats = expected_stats);
     let actual = enter_world(&mut app.world, |_| {

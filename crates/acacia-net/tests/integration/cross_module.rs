@@ -41,7 +41,7 @@ use acacia_net::replication::{
     ReplicationApplied, ReplicationClock, ReplicationPlugin,
 };
 use acacia_net::{
-    Interpolated, NetPlugin, NetworkSession, NetworkValidator, Replicated, ValidationBaseline, ValidationCtx,
+    Interpolated, NetPlugin, NetSession, NetworkValidator, Replicated, ValidationBaseline, ValidationCtx,
     ValidatorRegistry, ViolationKind,
 };
 use glam::Vec3;

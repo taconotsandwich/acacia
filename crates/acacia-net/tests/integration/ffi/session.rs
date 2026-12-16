@@ -9,10 +9,10 @@ fn local_client_id_server_returns_zero_sentinel() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2701, &fabric);
 
-    // Call listen so `NetworkSession::is_server()` flips to true.
+    // Call listen so `NetSession::is_server()` flips to true.
     server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .listen(addr(2701))
         .expect("listen");
 
@@ -37,7 +37,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
     // Server side listen so the upstream link can be observed.
     server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .listen(addr(2711))
         .expect("listen");
 
@@ -53,7 +53,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
     // Dial.
     let _conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2711))
         .expect("connect");
 
@@ -63,7 +63,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
         client.update();
         if client
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .authoritative_client_id()
             .is_some()
         {
@@ -83,7 +83,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
         assert!(
             server
                 .world
-                .resource::<NetworkSession>()
+                .resource::<NetSession>()
                 .connections()
                 .contains(&acacia_net::ConnectionId(id_post)),
             "client id must be in the server's connection-id namespace"
@@ -100,24 +100,19 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
     let mut second = boot_app(2723, &fabric);
     server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .listen(addr(2721))
         .expect("listen");
 
     let first_local_link = first
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2721))
         .expect("connect first client");
     for _ in 0..200 {
         server.update();
         first.update();
-        if first
-            .world
-            .resource::<NetworkSession>()
-            .authoritative_client_id()
-            .is_some()
-        {
+        if first.world.resource::<NetSession>().authoritative_client_id().is_some() {
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -125,7 +120,7 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
 
     let second_local_link = second
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2721))
         .expect("connect second client");
     for _ in 0..200 {
@@ -134,10 +129,10 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
         second.update();
         if second
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .authoritative_client_id()
             .is_some()
-            && server.world.resource::<NetworkSession>().connections().len() == 2
+            && server.world.resource::<NetSession>().connections().len() == 2
         {
             break;
         }
@@ -158,7 +153,7 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
     })
     .expect("no world is bound");
 
-    let server_connections = server.world.resource::<NetworkSession>().connections();
+    let server_connections = server.world.resource::<NetSession>().connections();
     assert_eq!(first_local_link, second_local_link);
     assert_ne!(first_id, 0);
     assert_ne!(second_id, 0);
@@ -181,7 +176,7 @@ fn connect_same_addr_returns_same_conn_id() {
     // First connect issues a dial.
     let first = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2801))
         .expect("first connect");
 
@@ -190,7 +185,7 @@ fn connect_same_addr_returns_same_conn_id() {
     for i in 1..10 {
         let id = client
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .connect(addr(2801))
             .expect("repeat connect");
         assert_eq!(
@@ -203,7 +198,7 @@ fn connect_same_addr_returns_same_conn_id() {
     // is cleared and a fresh connect to the same address dials again.
     for _ in 0..200 {
         client.update();
-        if !client.world.resource::<NetworkSession>().connections().is_empty() {
+        if !client.world.resource::<NetSession>().connections().is_empty() {
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -213,7 +208,7 @@ fn connect_same_addr_returns_same_conn_id() {
     // or (b) dedup-by-pending if a new pending entry was just installed.
     // Either way the contract is "in-flight dial is deduped"; once the dial
     // completes, the policy becomes the caller's problem.
-    let _ = client.world.resource::<NetworkSession>().connect(addr(2801));
+    let _ = client.world.resource::<NetSession>().connect(addr(2801));
 }
 
 #[test]

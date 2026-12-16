@@ -66,7 +66,7 @@ pub struct AllPlugins {
 impl acacia_app::PluginGroup for AllPlugins {
     fn build(self, app: &mut acacia_app::App) {
         // 1. Core first: net_drain (EarlyUpdate) + net_flush (LateUpdate)
-        //    marker sets and the NetworkSession resource.
+        //    marker sets and the NetSession resource.
         app.add_plugin(self.net);
 
         // 2-4. Authority -> Interest -> Replication. Each plugin also
@@ -94,7 +94,7 @@ impl acacia_app::PluginGroup for AllPlugins {
             app.add_plugin(p);
         }
         // 6. RPC last in the Update-phase chain: RPC dispatch runs in
-        // Update and uses `NetworkSession::send` / `NetInbox<T>` for typed RPC
+        // Update and uses `NetSession::send` / `NetInbox<T>` for typed RPC
         // messages. Putting it after interpolation means that any
         // RPC that calls into "the smoothed transform" sees the
         // post-interpolation value.

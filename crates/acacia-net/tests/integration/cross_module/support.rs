@@ -22,12 +22,7 @@ pub(super) fn pump_until(a: &mut App, b: &mut App, mut cond: impl FnMut(&App, &A
 
 pub(super) fn mapped_client_entity(server: &App, client: &App, server_entity: Entity) -> Option<Entity> {
     let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(server_entity)?;
-    let peer = client
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .into_iter()
-        .next()?;
+    let peer = client.world.resource::<NetSession>().connections().into_iter().next()?;
     client
         .world
         .resource::<NetworkEntityMappings>()
@@ -47,7 +42,7 @@ pub(super) fn build_server_rep_position(fabric: &LoopbackFabric, port: u16) -> A
     app.add_plugin(plugin);
     app.add_plugin(rep);
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();

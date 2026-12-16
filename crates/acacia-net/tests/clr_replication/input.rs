@@ -7,7 +7,7 @@ use acacia_ecs::WorldAccess;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityRegistry};
 use acacia_net::rpc::wire::EntityRef;
-use acacia_net::{NetPlugin, NetworkSession, TransportConfig};
+use acacia_net::{NetPlugin, NetSession, TransportConfig};
 use acacia_script_rs::rpc::ScriptRpcMethods;
 use acacia_script_rs::{NativeScriptRegistry, ScriptCtx, script};
 use std::sync::Arc;
@@ -26,8 +26,8 @@ struct ActorMirror {
 #[acacia_net::network_methods]
 impl ActorMirror {
     #[server_rpc(name = "ApplyInput", predict)]
-    fn apply_input(&mut self, _ctx: &mut ScriptCtx<'_>, context: acacia_net::rpc::ScriptRpcContext, health: i32) {
-        self.Health = if context.phase == acacia_net::rpc::ScriptRpcPhase::Authority {
+    fn apply_input(&mut self, _ctx: &mut ScriptCtx<'_>, context: acacia_net::rpc::RpcContext, health: i32) {
+        self.Health = if context.phase == acacia_net::rpc::RpcPhase::Authority {
             health.min(60)
         } else {
             health
@@ -59,7 +59,7 @@ fn rust_client() -> (App, Arc<NativeScriptRegistry>) {
     let mut client = App::new();
     let mut registry = NativeScriptRegistry::new();
     let mut resources = acacia_script_rs::access::ResourceAccessRegistry::new();
-    resources.register::<acacia_net::rpc::ScriptRpcContext>();
+    resources.register::<acacia_net::rpc::RpcContext>();
     resources.register::<NetworkEntityRegistry>();
     resources.register::<acacia_net::replication::NetworkEntityMappings>();
     registry.set_resource_access(resources);
@@ -122,12 +122,12 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         );
     }
     let address = ([127, 0, 0, 1], 7301).into();
-    server.world.resource::<NetworkSession>().start_server(address).unwrap();
+    server.world.resource::<NetSession>().start_server(address).unwrap();
     server.update();
-    client.world.resource::<NetworkSession>().start_client(address).unwrap();
+    client.world.resource::<NetSession>().start_client(address).unwrap();
     pump(&mut server, &mut client, &registry);
-    let peer = server.world.resource::<NetworkSession>().connections()[0];
-    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    let peer = server.world.resource::<NetSession>().connections()[0];
+    let upstream = client.world.resource::<NetSession>().connections()[0];
     for (app, peer) in [(&server, peer), (&client, upstream)] {
         let status = app.world.resource::<EcsIrReplicationStatus>();
         assert!(status.peer_ready(peer), "{status:?}");
@@ -184,7 +184,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     orders::managed_server(&mut server, &mut client, &registry, probe, replica, handle);
     for app in [&client, &server] {
         app.world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .stop_and_wait(Duration::from_secs(1))
             .unwrap();
     }
@@ -218,15 +218,15 @@ fn verify_compiled_client_prediction(
         ..Default::default()
     });
     let address = ([127, 0, 0, 1], 7302).into();
-    server.world.resource::<NetworkSession>().start_server(address).unwrap();
+    server.world.resource::<NetSession>().start_server(address).unwrap();
     server.update();
-    client.world.resource::<NetworkSession>().start_client(address).unwrap();
+    client.world.resource::<NetSession>().start_client(address).unwrap();
     for _ in 0..24 {
         server.update();
         client.update();
     }
-    let peer = server.world.resource::<NetworkSession>().connections()[0];
-    let upstream = client.world.resource::<NetworkSession>().connections()[0];
+    let peer = server.world.resource::<NetSession>().connections()[0];
+    let upstream = client.world.resource::<NetSession>().connections()[0];
     let method = ActorMirror::rpc_methods()[0];
     let entry = registry
         .get(ScriptTypeId::from_raw_unchecked(method.script_type))
@@ -298,7 +298,7 @@ fn verify_compiled_client_prediction(
     interpolation::managed_client(server, client, registry, probe, (entity, replica), handle);
     for app in [&*client, &*server] {
         app.world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .stop_and_wait(Duration::from_secs(1))
             .unwrap();
     }

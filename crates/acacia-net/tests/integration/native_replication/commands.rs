@@ -4,7 +4,7 @@ use acacia_net::authority::NetworkOwner;
 use acacia_net::replication::{
     NetworkEntityRegistryDomain, NetworkIdentityError, NetworkScriptCommands, NetworkScriptExt,
 };
-use acacia_net::{NetPlugin, NetworkSession};
+use acacia_net::{NetPlugin, NetSession};
 use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
 use acacia_script_rs::ctx::ScriptSeams;
 use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
@@ -48,7 +48,7 @@ fn queue_disconnect(world: &World, entity: Entity, seams: &ScriptSeams, peer: Co
 /// Disconnect commands the same-thread driver processed; counted even without a transport.
 fn session_disconnects(app: &mut App) -> u64 {
     app.update();
-    app.world.resource::<NetworkSession>().stats().disconnect_commands
+    app.world.resource::<NetSession>().stats().disconnect_commands
 }
 
 #[test]

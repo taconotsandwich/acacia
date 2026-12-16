@@ -9,11 +9,11 @@ use super::support::*;
 // gives back the (consistent) inner state and the runtime keeps running.
 //
 // This test:
-//   1. Builds a NetworkSession resource through the standard plugin path.
+//   1. Builds a NetSession resource through the standard plugin path.
 //   2. Deliberately poisons the internal state `Mutex` from a panicking
 //      thread (via the `__w10_poison_state_for_test` hidden affordance).
 //   3. Asserts that the lock is observably poisoned.
-//   4. Asserts that subsequent public `NetworkSession` operations (`connect`,
+//   4. Asserts that subsequent public `NetSession` operations (`connect`,
 //      `connections`, `is_server`, `open_sender`, `disconnect`) all still
 //      succeed and return sensible values.
 // ---------------------------------------------------------------------------
@@ -39,7 +39,7 @@ fn runtime_survives_panic_in_lock_holder() {
     assert_eq!(*recovered, 42, "inner value survives the panic intact");
     drop(recovered);
 
-    // Step (b): build a real NetworkSession resource. We do not need an actual peer;
+    // Step (b): build a real NetSession resource. We do not need an actual peer;
     // the loopback fabric is sufficient to wire the plugin all the way
     // through.
     let fabric = LoopbackFabric::new();
@@ -54,36 +54,36 @@ fn runtime_survives_panic_in_lock_holder() {
     app.add_plugin(plugin);
     app.run_once();
 
-    // Step (c): poison `NetworkSession::state` through the hidden affordance. After
+    // Step (c): poison `NetSession::state` through the hidden affordance. After
     // this the internal mutex is in the `Err(PoisonError)` state.
     {
-        let net = app.world.resource::<NetworkSession>();
+        let net = app.world.resource::<NetSession>();
         net.__w10_poison_state_for_test();
     }
 
-    // Step (d): every public NetworkSession call below internally takes
+    // Step (d): every public NetSession call below internally takes
     // `state.lock()`. Before the W10 fix these would `.expect("net state
     // poisoned")` and abort; after the fix they recover and proceed.
 
     // listen() flips `is_server` while holding the lock.
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .listen(addr(501))
         .expect("listen after poisoned state");
     assert!(
-        app.world.resource::<NetworkSession>().is_server(),
+        app.world.resource::<NetSession>().is_server(),
         "is_server should reflect listen()"
     );
 
     // connect() locks the state to check `pending_dials` and to insert.
     let conn = app
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(502))
         .expect("connect after poisoned state");
 
     // connections() locks state to clone the connection list.
-    let conns_before_pump = app.world.resource::<NetworkSession>().connections();
+    let conns_before_pump = app.world.resource::<NetSession>().connections();
     // The just-issued connect has not yet surfaced a Connected event, so
     // the connections() snapshot may not contain `conn` yet, but the call
     // must succeed.
@@ -92,14 +92,14 @@ fn runtime_survives_panic_in_lock_holder() {
     // open_sender() locks state in `register`.
     let _sender = app
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .open_sender::<SnapMsg>(ChannelKind::ReliableOrdered)
         .expect("open_sender after poisoned state");
 
     // disconnect() does not lock state directly, but it routes through
     // the runtime; we still call it to make sure nothing further wedges.
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .disconnect(conn)
         .expect("disconnect after poisoned state");
 
@@ -125,7 +125,7 @@ fn session_is_inert_and_restart_increments_generation() {
             .same_thread(),
     );
 
-    let initial = app.world.resource::<NetworkSession>().status();
+    let initial = app.world.resource::<NetSession>().status();
     assert_eq!(initial.role, SessionRole::Offline);
     assert_eq!(initial.state, SessionState::Stopped);
     assert_eq!(initial.generation.value(), 0);
@@ -134,38 +134,38 @@ fn session_is_inert_and_restart_increments_generation() {
     drop(probe);
 
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(addr(6100))
         .expect("schedule server start");
     assert_eq!(
-        app.world.resource::<NetworkSession>().status().state,
+        app.world.resource::<NetSession>().status().state,
         SessionState::Starting
     );
     app.run_once();
-    let first = app.world.resource::<NetworkSession>().status();
+    let first = app.world.resource::<NetSession>().status();
     assert_eq!(first.role, SessionRole::Server);
     assert_eq!(first.state, SessionState::Listening);
     assert_eq!(first.generation.value(), 1);
 
-    assert!(app.world.resource::<NetworkSession>().start_client(addr(6102)).is_err());
+    assert!(app.world.resource::<NetSession>().start_client(addr(6102)).is_err());
 
-    app.world.resource::<NetworkSession>().stop().expect("schedule stop");
+    app.world.resource::<NetSession>().stop().expect("schedule stop");
     assert_eq!(
-        app.world.resource::<NetworkSession>().status().state,
+        app.world.resource::<NetSession>().status().state,
         SessionState::Stopping
     );
     app.update();
-    let stopped = app.world.resource::<NetworkSession>().status();
+    let stopped = app.world.resource::<NetSession>().status();
     assert_eq!(stopped.role, SessionRole::Offline);
     assert_eq!(stopped.state, SessionState::Stopped);
     assert_eq!(stopped.generation, first.generation);
 
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_host(addr(6100))
         .expect("schedule host restart");
     app.update();
-    let second = app.world.resource::<NetworkSession>().status();
+    let second = app.world.resource::<NetSession>().status();
     assert_eq!(second.role, SessionRole::Host);
     assert_eq!(second.state, SessionState::Listening);
     assert_eq!(second.generation.value(), 2);
@@ -185,7 +185,7 @@ fn same_thread_stop_and_wait_accepts_an_already_stopped_session() {
             .same_thread(),
     );
 
-    let net = app.world.resource::<NetworkSession>();
+    let net = app.world.resource::<NetSession>();
     assert_eq!(net.status().state, SessionState::Stopped);
     net.stop_and_wait(Duration::ZERO)
         .expect("an already-stopped session is complete");
@@ -207,30 +207,27 @@ fn same_thread_stop_and_wait_allows_immediate_loopback_restart() {
     );
 
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(addr(6104))
         .expect("schedule server start");
     app.update();
     assert_eq!(
-        app.world.resource::<NetworkSession>().status().state,
+        app.world.resource::<NetSession>().status().state,
         SessionState::Listening
     );
 
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .stop_and_wait(Duration::ZERO)
         .expect("same-thread stop completes in one pump");
-    assert_eq!(
-        app.world.resource::<NetworkSession>().status().state,
-        SessionState::Stopped
-    );
+    assert_eq!(app.world.resource::<NetSession>().status().state, SessionState::Stopped);
 
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_host(addr(6104))
         .expect("immediate host restart");
     app.update();
-    let restarted = app.world.resource::<NetworkSession>().status();
+    let restarted = app.world.resource::<NetSession>().status();
     assert_eq!(restarted.role, SessionRole::Host);
     assert_eq!(restarted.state, SessionState::Listening);
     assert_eq!(restarted.generation.value(), 2);
@@ -245,7 +242,7 @@ fn blocking_stop_allows_immediate_background_driver_restart() {
         local: addr(6111),
     }));
 
-    let net = app.world.resource::<NetworkSession>();
+    let net = app.world.resource::<NetSession>();
     net.start_server(addr(6110)).expect("server start");
     let deadline = std::time::Instant::now() + Duration::from_secs(1);
     while net.status().state != SessionState::Listening {
@@ -276,11 +273,7 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
             })
             .same_thread(),
     );
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(6200))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(6200)).unwrap();
 
     let mut client = App::new();
     client.add_plugin(
@@ -291,46 +284,34 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
             })
             .same_thread(),
     );
-    client
-        .world
-        .resource::<NetworkSession>()
-        .start_client(addr(6200))
-        .unwrap();
+    client.world.resource::<NetSession>().start_client(addr(6200)).unwrap();
 
     for _ in 0..4 {
         server.update();
         client.update();
     }
     assert_eq!(
-        client.world.resource::<NetworkSession>().status().state,
+        client.world.resource::<NetSession>().status().state,
         SessionState::Running
     );
 
-    server.world.resource::<NetworkSession>().stop().unwrap();
+    server.world.resource::<NetSession>().stop().unwrap();
     for _ in 0..4 {
         server.update();
         client.update();
     }
-    let status = client.world.resource::<NetworkSession>().status();
+    let status = client.world.resource::<NetSession>().status();
     assert_eq!(status.role, SessionRole::Offline);
     assert_eq!(status.state, SessionState::Stopped);
-    assert!(client.world.resource::<NetworkSession>().connections().is_empty());
+    assert!(client.world.resource::<NetSession>().connections().is_empty());
 
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(6200))
-        .unwrap();
-    client
-        .world
-        .resource::<NetworkSession>()
-        .start_client(addr(6200))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(6200)).unwrap();
+    client.world.resource::<NetSession>().start_client(addr(6200)).unwrap();
     for _ in 0..4 {
         server.update();
         client.update();
     }
-    let restarted = client.world.resource::<NetworkSession>().status();
+    let restarted = client.world.resource::<NetSession>().status();
     assert_eq!(restarted.role, SessionRole::Client);
     assert_eq!(restarted.state, SessionState::Running);
     assert_eq!(restarted.generation.value(), 2);
@@ -344,18 +325,18 @@ fn app_shutdown_joins_background_network_driver() {
         fabric,
         local: addr(6300),
     }));
-    app.world.resource::<NetworkSession>().start_server(addr(6300)).unwrap();
+    app.world.resource::<NetSession>().start_server(addr(6300)).unwrap();
 
     app.shutdown().expect("network app shutdown");
     app.shutdown().expect("repeated network app shutdown");
 
-    let status = app.world.resource::<NetworkSession>().status();
+    let status = app.world.resource::<NetSession>().status();
     assert_eq!(status.role, SessionRole::Offline);
     assert_eq!(status.state, SessionState::Stopped);
 }
 
 #[test]
-#[should_panic(expected = "only one NetworkSession per World")]
+#[should_panic(expected = "only one NetSession per World")]
 fn world_rejects_a_second_network_session() {
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
@@ -374,14 +355,10 @@ fn failed_client_start_can_retry_after_server_starts() {
             })
             .same_thread(),
     );
-    client
-        .world
-        .resource::<NetworkSession>()
-        .start_client(addr(6400))
-        .unwrap();
+    client.world.resource::<NetSession>().start_client(addr(6400)).unwrap();
     client.update();
     assert_eq!(
-        client.world.resource::<NetworkSession>().status().state,
+        client.world.resource::<NetSession>().status().state,
         SessionState::Stopped
     );
 
@@ -394,23 +371,15 @@ fn failed_client_start_can_retry_after_server_starts() {
             })
             .same_thread(),
     );
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(6400))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(6400)).unwrap();
     server.update();
 
-    client
-        .world
-        .resource::<NetworkSession>()
-        .start_client(addr(6400))
-        .unwrap();
+    client.world.resource::<NetSession>().start_client(addr(6400)).unwrap();
     for _ in 0..4 {
         server.update();
         client.update();
     }
-    let status = client.world.resource::<NetworkSession>().status();
+    let status = client.world.resource::<NetSession>().status();
     assert_eq!(status.state, SessionState::Running);
     assert_eq!(status.generation.value(), 2);
 }

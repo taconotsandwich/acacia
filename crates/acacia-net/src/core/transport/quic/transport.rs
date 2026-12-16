@@ -58,7 +58,7 @@ impl QuicTransport {
     /// application authorization handler.
     pub fn listen_with_identity_and_auth(
         addr: SocketAddr,
-        identity: &QuicServerIdentity,
+        identity: &NetworkServerIdentity,
         auth: Arc<dyn AuthHandler>,
     ) -> Result<Self, TransportError> {
         Self::listen_with_config(addr, make_server_config(identity)?, auth)

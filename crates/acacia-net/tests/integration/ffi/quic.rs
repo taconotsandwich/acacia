@@ -44,7 +44,7 @@ fn quic_host_ffi_starts_host_without_self_dial() {
 
     let validator_lease = host(&mut app.world);
     app.run_once();
-    let session = app.world.resource::<NetworkSession>();
+    let session = app.world.resource::<NetSession>();
     let status = session.status();
     assert_eq!(status.role, SessionRole::Host);
     assert_eq!(status.state, SessionState::Listening);
@@ -53,14 +53,11 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     drop(session);
 
     stop(&mut app.world, validator_lease);
-    assert_eq!(
-        app.world.resource::<NetworkSession>().status().state,
-        SessionState::Stopped
-    );
+    assert_eq!(app.world.resource::<NetSession>().status().state, SessionState::Stopped);
 
     let validator_lease = host(&mut app.world);
     app.run_once();
-    let restarted = app.world.resource::<NetworkSession>().status();
+    let restarted = app.world.resource::<NetSession>().status();
     assert_eq!(restarted.role, SessionRole::Host);
     assert_eq!(restarted.state, SessionState::Listening);
     assert_ne!(restarted.generation, first_generation);
@@ -185,7 +182,7 @@ fn local_development_identity_ffi_is_bounded_and_persistable() {
     assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
     certificate.truncate(certificate_len as usize);
     private_key.truncate(private_key_len as usize);
-    acacia_net::QuicServerIdentity::from_der(vec![certificate.clone()], private_key)
+    acacia_net::NetworkServerIdentity::from_der(vec![certificate.clone()], private_key)
         .expect("exported DER identity must be reusable");
     acacia_net::QuicClientTrust::pinned_certificate("localhost", certificate)
         .expect("exported certificate must be pinnable");

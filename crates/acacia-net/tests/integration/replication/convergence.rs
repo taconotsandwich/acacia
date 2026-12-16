@@ -7,14 +7,14 @@ fn end_to_end_health_mirrors_within_one_tick_of_mutation() {
     let mut client = make_client(&fabric, 7101);
 
     // Connect client -> server.
-    client.world.resource::<NetworkSession>().connect(addr(7100)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7100)).unwrap();
 
     // Drive both apps until we see Connected on the server side.
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50,
         ),
         "server never saw client connection"
@@ -89,13 +89,13 @@ fn unacked_health_update_survives_unrelated_archetype_move() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7150);
     let mut client = make_client(&fabric, 7151);
-    client.world.resource::<NetworkSession>().connect(addr(7150)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7150)).unwrap();
 
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50,
         ),
         "server never observed client connection"
@@ -116,7 +116,7 @@ fn unacked_health_update_survives_unrelated_archetype_move() {
             &mut server,
             &mut client,
             |s, c| {
-                let connection = s.world.resource::<NetworkSession>().connections().first().copied();
+                let connection = s.world.resource::<NetSession>().connections().first().copied();
                 let acks = s.world.resource::<ReplicationAcks>();
                 let baseline_acked = connection
                     .and_then(|conn| acks.get(conn))
@@ -131,7 +131,7 @@ fn unacked_health_update_survives_unrelated_archetype_move() {
         "initial Health baseline was never acknowledged"
     );
 
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     server.world.get_component_mut::<Health>(server_entity).unwrap().current = 50.0;
     server.update();
 
@@ -165,12 +165,12 @@ fn value_reverted_before_ack_is_resent_against_promoted_baseline() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7152);
     let mut client = make_client(&fabric, 7153);
-    client.world.resource::<NetworkSession>().connect(addr(7152)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7152)).unwrap();
 
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
@@ -182,7 +182,7 @@ fn value_reverted_before_ack_is_resent_against_promoted_baseline() {
             max: 100.0,
         },
     );
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     let health_type = ComponentTypeId::of::<Health>();
 
     assert!(pump_until(

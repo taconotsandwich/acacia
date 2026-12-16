@@ -22,7 +22,7 @@ use acacia_net::replication::{
     ConnectionAckState, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
     ReplicationAcks, ReplicationApplied, ReplicationBudgets, ReplicationMessage, ReplicationPlugin, ReplicationTicks,
 };
-use acacia_net::{ConnectionId, NetPlugin, NetworkSession, Replicated};
+use acacia_net::{ConnectionId, NetPlugin, NetSession, Replicated};
 use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------------------
@@ -71,12 +71,12 @@ fn one_tick_loopback_replication_applies_single_delta_and_quiesces() {
     let mut client = make_client(&fabric, 7191);
     instrument_replication_traffic(&mut client);
 
-    client.world.resource::<NetworkSession>().connect(addr(7190)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7190)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50,
         ),
         "server never accepted client connection"

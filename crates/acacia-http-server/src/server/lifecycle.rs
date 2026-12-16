@@ -10,7 +10,7 @@ use http::Method;
 use tokio::sync::oneshot;
 
 use crate::route::{ExecutionKind, RouteId, RouteTable};
-use crate::{HttpError, HttpServerConfig};
+use crate::{HttpError, HttpServerOptions};
 
 use super::bridge::{Admission, BridgeState, IngressBudget, RunShared, StatsAtomic};
 use super::transport::server_thread_main;
@@ -109,7 +109,7 @@ impl HttpServer {
         Ok(())
     }
 
-    pub fn start(&self, config: HttpServerConfig) -> Result<HttpStartInfo, HttpError> {
+    pub fn start(&self, config: HttpServerOptions) -> Result<HttpStartInfo, HttpError> {
         config.validate()?;
         let _admission = START_ADMISSION.get().map(|admit| admit()).transpose()?;
         let _transition = lock(&self.inner.transition);

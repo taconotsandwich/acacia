@@ -1,6 +1,6 @@
 #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
 use acacia_net::EcsIrReplicationStatus;
-use acacia_net::NetworkSession;
+use acacia_net::NetSession;
 
 use super::*;
 
@@ -15,7 +15,7 @@ fn network_package_installs_an_inert_world_session() {
     add_domain_plugins(&mut app, &config);
 
     {
-        let session = app.world.resource::<NetworkSession>();
+        let session = app.world.resource::<NetSession>();
         assert_eq!(session.status(), acacia_net::SessionStatus::default());
     }
     #[cfg(any(feature = "scripting", feature = "scripting-rs"))]

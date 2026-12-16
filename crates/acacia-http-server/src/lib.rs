@@ -6,7 +6,7 @@ mod route;
 mod server;
 mod wire;
 
-pub use config::{HttpLimits, HttpServerConfig};
+pub use config::{HttpLimits, HttpServerOptions};
 pub use error::HttpError;
 pub use route::{ExecutionKind, RouteId, RouteParam};
 pub use server::{

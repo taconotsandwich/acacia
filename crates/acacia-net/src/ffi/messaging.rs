@@ -4,7 +4,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
-use crate::core::net::{ConnectionId, NetworkSession};
+use crate::core::net::{ConnectionId, NetSession};
 
 use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
 use super::{FfiChannelKind, FfiRawIncoming, net_status};
@@ -498,13 +498,13 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
 }
 
 // ---------------------------------------------------------------------------
-// Internal accessor: runtime handle on NetworkSession
+// Internal accessor: runtime handle on NetSession
 // ---------------------------------------------------------------------------
 //
 // The FFI inbox-drain path needs the runtime's raw-inbox map. We add a
-// pub(crate) accessor on `NetworkSession` rather than exposing `NetRuntimeHandle`
+// pub(crate) accessor on `NetSession` rather than exposing `NetRuntimeHandle`
 // from the public API.
-impl NetworkSession {
+impl NetSession {
     pub(crate) fn runtime(&self) -> &crate::core::runtime::NetRuntimeHandle {
         &self.runtime
     }

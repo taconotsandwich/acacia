@@ -8,7 +8,7 @@ use super::{
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
-use crate::core::net::{NetworkSession, SessionGeneration, SessionRole, SessionState};
+use crate::core::net::{NetSession, SessionGeneration, SessionRole, SessionState};
 use crate::core::runtime::{RawInboxEntry, RawInboxQueue};
 
 const RECEIVE_SET: &str = "net_replication_transport_receive";
@@ -48,7 +48,7 @@ pub(crate) fn attach(world: &mut World) {
     let Some(mut transport) = world.remove_resource::<NativeReplicationTransport>() else {
         return;
     };
-    if let Some(net) = world.get_resource::<NetworkSession>()
+    if let Some(net) = world.get_resource::<NetSession>()
         && transport.inbox.is_none()
     {
         let id = message_type_id();
@@ -68,7 +68,7 @@ fn run(world: &mut World, outbound: bool) {
         return;
     };
     let result = match (
-        world.get_resource::<NetworkSession>(),
+        world.get_resource::<NetSession>(),
         world.get_resource::<ReplicationBridgeSession>(),
     ) {
         (Some(net), Some(bridge)) => transport.step(&net, &bridge, outbound),
@@ -85,7 +85,7 @@ fn bridge_error(error: ReplicationBridgeError) -> NetError {
 }
 
 impl NativeReplicationTransport {
-    fn synchronize(&mut self, net: &NetworkSession, bridge: &ReplicationBridgeSession) -> Result<bool, NetError> {
+    fn synchronize(&mut self, net: &NetSession, bridge: &ReplicationBridgeSession) -> Result<bool, NetError> {
         let status = net.status();
         let current = bridge.status();
         if self
@@ -150,12 +150,7 @@ impl NativeReplicationTransport {
         Ok(true)
     }
 
-    fn step(
-        &mut self,
-        net: &NetworkSession,
-        bridge: &ReplicationBridgeSession,
-        outbound: bool,
-    ) -> Result<(), NetError> {
+    fn step(&mut self, net: &NetSession, bridge: &ReplicationBridgeSession, outbound: bool) -> Result<(), NetError> {
         if !self.synchronize(net, bridge)? {
             return Ok(());
         }
@@ -202,7 +197,7 @@ impl NativeReplicationTransport {
         Ok(())
     }
 
-    fn send(&mut self, net: &NetworkSession, bridge: &ReplicationBridgeSession) -> Result<(), NetError> {
+    fn send(&mut self, net: &NetSession, bridge: &ReplicationBridgeSession) -> Result<(), NetError> {
         for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES {
             let Some(lease) = bridge.lease_disconnect_request().map_err(bridge_error)? else {
                 break;

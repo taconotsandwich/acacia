@@ -1,4 +1,4 @@
-use super::ScriptRpcContext;
+use super::RpcContext;
 use super::{ScriptRpcInbox, ScriptRpcInvocation, take_script_rpc};
 use acacia_ecs::{Entity, World};
 use std::collections::HashSet;
@@ -168,7 +168,7 @@ fn invoke(world: &mut World, invocation: &ScriptRpcInvocation, target: Target) -
     #[cfg(any(feature = "native-script-replication", feature = "script-bridge"))]
     let _acknowledgment = super::input::InputAcknowledgmentScope::enter();
     let execution = super::ScriptRpcExecution::new(world, invocation);
-    let previous = world.remove_resource::<ScriptRpcContext>();
+    let previous = world.remove_resource::<RpcContext>();
     world.insert_resource(invocation.context);
     let previous_execution = {
         let previous = world.remove_resource::<super::ScriptRpcExecution>();
@@ -194,7 +194,7 @@ fn invoke(world: &mut World, invocation: &ScriptRpcInvocation, target: Target) -
         ),
         Target::Missing | Target::Pending => false,
     }));
-    world.remove_resource::<ScriptRpcContext>();
+    world.remove_resource::<RpcContext>();
     if let Some(previous) = previous {
         world.insert_resource(previous);
     }

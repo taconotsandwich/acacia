@@ -7,9 +7,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use super::{
-    ScriptRpcContext, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase, budget::RpcSendPermit,
-};
+use super::{RpcContext, RpcPhase, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod, budget::RpcSendPermit};
 use crate::core::net::ConnectionId;
 use crate::core::net::SessionRole;
 use crate::prediction::{InputBuffer, InputFrame, InputSeq};
@@ -157,8 +155,8 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
             input: Input {
                 invocation: ScriptRpcInvocation {
                     attachment_identity: Some(attachment),
-                    context: ScriptRpcContext {
-                        phase: ScriptRpcPhase::Prediction,
+                    context: RpcContext {
+                        phase: RpcPhase::Prediction,
                         sender: owner,
                         entity,
                         network_entity: identity.network_id,
@@ -258,9 +256,9 @@ pub(crate) fn run(world: &mut World) {
                 return false;
             }
             input.invocation.context.phase = if input.ever_applied {
-                ScriptRpcPhase::Replay
+                RpcPhase::Replay
             } else {
-                ScriptRpcPhase::Prediction
+                RpcPhase::Prediction
             };
             if let Err(error) = simulate(world, input) {
                 tracing::warn!(%error, "client script prediction failed");

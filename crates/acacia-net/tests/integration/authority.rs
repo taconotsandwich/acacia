@@ -26,7 +26,7 @@ use acacia_ecs::Transform3D;
 use acacia_ecs::World;
 #[cfg(feature = "quic")]
 use acacia_net::{
-    AuthHandler, AuthResult, ClientData, JoinTicketIdentity, NetEvent, NetPlugin, NetworkCredentials, NetworkSession,
+    AuthHandler, AuthResult, ClientData, JoinTicketIdentity, NetEvent, NetPlugin, NetSession, NetworkCredentials,
     QuicLocalDevelopmentIdentity, RejectReason, TransportConfig,
 };
 use acacia_net::{ConnectionId, Health, NetworkOwner, ValidationBaseline, ValidatorRegistry, Velocity};
@@ -317,7 +317,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     );
     server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(server_addr)
         .expect("start server");
     server.run_once();
@@ -334,7 +334,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     first.run_once();
     let first_local_link = first
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_client(server_addr)
         .expect("connect first client");
 
@@ -348,20 +348,12 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
             .is_some_and(|events| events.iter().any(|event| matches!(event, NetEvent::Connected { .. })))
         {
             assert!(
-                first
-                    .world
-                    .resource::<NetworkSession>()
-                    .authoritative_client_id()
-                    .is_some(),
+                first.world.resource::<NetSession>().authoritative_client_id().is_some(),
                 "client Connected must not publish before authoritative identity assignment"
             );
         }
-        if first
-            .world
-            .resource::<NetworkSession>()
-            .authoritative_client_id()
-            .is_some()
-            && server.world.resource::<NetworkSession>().connections().len() == 1
+        if first.world.resource::<NetSession>().authoritative_client_id().is_some()
+            && server.world.resource::<NetSession>().connections().len() == 1
         {
             break;
         }
@@ -369,7 +361,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     }
     let first_authoritative = first
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .authoritative_client_id()
         .expect("first client identity assignment");
 
@@ -385,7 +377,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     second.run_once();
     let second_local_link = second
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_client(server_addr)
         .expect("connect second client");
 
@@ -396,10 +388,10 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
         second.update();
         if second
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .authoritative_client_id()
             .is_some()
-            && server.world.resource::<NetworkSession>().connections().len() == 2
+            && server.world.resource::<NetSession>().connections().len() == 2
         {
             break;
         }
@@ -408,10 +400,10 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
 
     let second_authoritative = second
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .authoritative_client_id()
         .expect("second client identity assignment");
-    let server_connections = server.world.resource::<NetworkSession>().connections();
+    let server_connections = server.world.resource::<NetSession>().connections();
 
     assert_eq!(first_local_link, second_local_link);
     assert_ne!(first_authoritative, second_authoritative);
@@ -420,7 +412,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     for connection in [first_authoritative, second_authoritative] {
         let identity = server
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .authenticated_identity(connection)
             .and_then(|data| data.join_ticket)
             .expect("authenticated principal must precede Connected");
@@ -434,7 +426,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
 
     server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .disconnect(first_authoritative)
         .unwrap();
     let disconnect_deadline = Instant::now() + Duration::from_secs(5);
@@ -444,7 +436,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
         second.update();
         if server
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .authenticated_identity(first_authoritative)
             .is_none()
         {
@@ -455,7 +447,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     assert!(
         server
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .authenticated_identity(first_authoritative)
             .is_none(),
         "disconnected principals must be removed from the server map"
@@ -463,7 +455,7 @@ fn two_quic_clients_receive_distinct_authoritative_server_ids() {
     assert!(
         server
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .authenticated_identity(second_authoritative)
             .is_some(),
         "disconnecting one client must preserve every other principal"
@@ -486,7 +478,7 @@ fn auth_reject_closes_connection_before_connected_event() {
     server.add_plugin(server_plugin);
     server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(server_addr)
         .expect("start server");
     server.run_once();
@@ -503,7 +495,7 @@ fn auth_reject_closes_connection_before_connected_event() {
 
     let _conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(server_addr)
         .expect("client connect");
 

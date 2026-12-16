@@ -114,7 +114,7 @@ pub trait Transport: Send + 'static {
 }
 
 /// Restartable endpoint configuration for a
-/// [`crate::core::net::NetworkSession`].
+/// [`crate::core::net::NetSession`].
 pub enum TransportConfig {
     #[cfg(any(feature = "quic", feature = "websocket"))]
     Listeners(listeners::ServerListeners),
@@ -145,7 +145,7 @@ impl TransportConfig {
     /// Dedicated-server QUIC configuration with mandatory application
     /// authentication.
     pub fn quic_server_authenticated(
-        identity: quic::QuicServerIdentity,
+        identity: quic::NetworkServerIdentity,
         authenticator: std::sync::Arc<dyn AuthHandler>,
     ) -> Self {
         Self::Quic(quic::QuicEndpointConfig::server_authenticated(identity, authenticator))
@@ -317,7 +317,7 @@ enum EndpointChoice {
 #[cfg(feature = "quic")]
 struct QuicEndpointChoice {
     server: Option<quinn::ServerConfig>,
-    server_identity: Option<quic::QuicServerIdentity>,
+    server_identity: Option<quic::NetworkServerIdentity>,
     client: Option<quinn::ClientConfig>,
     client_trust: Option<quic::QuicClientTrust>,
     server_authenticator: Option<std::sync::Arc<dyn AuthHandler>>,

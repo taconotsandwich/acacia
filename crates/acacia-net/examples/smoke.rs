@@ -13,7 +13,7 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_net::{
     AuthHandler, AuthResult, ChannelKind, ClientData, NetEvent, NetInbox, NetMessage, NetPlugin, NetworkCredentials,
-    QuicClientTrust, QuicLocalDevelopmentIdentity, QuicServerIdentity, RejectReason, TransportConfig,
+    NetworkServerIdentity, QuicClientTrust, QuicLocalDevelopmentIdentity, RejectReason, TransportConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -41,7 +41,7 @@ impl AuthHandler for SmokeAuthenticator {
     }
 }
 
-fn server_app(addr: SocketAddr, identity: QuicServerIdentity) -> App {
+fn server_app(addr: SocketAddr, identity: NetworkServerIdentity) -> App {
     let mut app = App::new();
     let plugin = NetPlugin::new()
         .transport(TransportConfig::quic_server_authenticated(
@@ -61,7 +61,7 @@ fn server_app(addr: SocketAddr, identity: QuicServerIdentity) -> App {
     });
 
     app.world
-        .resource::<acacia_net::NetworkSession>()
+        .resource::<acacia_net::NetSession>()
         .start_server(addr)
         .expect("server start");
     // Tickle the schedule to install it.
@@ -85,7 +85,7 @@ fn client_app(server: SocketAddr, trust: QuicClientTrust) -> (App, acacia_net::S
     app.run_once();
 
     let _conn = {
-        let session = app.world.resource::<acacia_net::NetworkSession>();
+        let session = app.world.resource::<acacia_net::NetSession>();
         session.start_client(server).expect("client start")
     };
 

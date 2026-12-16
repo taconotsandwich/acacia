@@ -96,12 +96,12 @@ fn encode_full_cache_avoids_recompute_on_unchanged_entity() {
     // Establish the connection so the server-side delta build sees a
     // connection to ship to. Without a connection, `net_sync_server`
     // bails before reaching the cache path.
-    client.world.resource::<NetworkSession>().connect(addr(7300)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7300)).unwrap();
     assert!(
         pump_until(
             &mut server,
             &mut client,
-            |s, _c| !s.world.resource::<NetworkSession>().connections().is_empty(),
+            |s, _c| !s.world.resource::<NetSession>().connections().is_empty(),
             50,
         ),
         "server never observed client connection"

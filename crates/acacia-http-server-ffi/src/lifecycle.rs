@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use http::Method;
 
 use crate::HttpPumpCallback;
-use acacia_http_server::{ExecutionKind, HttpError, HttpLimits, HttpServer, HttpServerConfig, HttpServerState};
+use acacia_http_server::{ExecutionKind, HttpError, HttpLimits, HttpServer, HttpServerOptions, HttpServerState};
 
 use super::support::{bad_arg, invalid, ok, text_len, with_server};
 use super::{FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpStats, http_status};
@@ -340,11 +340,11 @@ pub extern "C" fn acacia_http_server_stats(out_stats: Out<'_, FfiHttpStats>) -> 
     )
 }
 
-fn ffi_config(config: &FfiHttpServerConfig, bind_addr: SocketAddr) -> Result<HttpServerConfig, String> {
+fn ffi_config(config: &FfiHttpServerConfig, bind_addr: SocketAddr) -> Result<HttpServerOptions, String> {
     let value = |name: &str, value: u64| {
         usize::try_from(value).map_err(|_| format!("{name} does not fit the current platform"))
     };
-    Ok(HttpServerConfig {
+    Ok(HttpServerOptions {
         bind_addr,
         limits: HttpLimits {
             max_request_target_bytes: value("max_request_target_bytes", config.limits.max_request_target_bytes)?,

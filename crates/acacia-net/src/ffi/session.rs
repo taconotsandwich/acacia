@@ -190,7 +190,7 @@ pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32
 /// connection-id namespace.
 ///
 /// Semantics:
-/// - On a **server** (i.e. `NetworkSession::listen` has been called on this app),
+/// - On a **server** (i.e. `NetSession::listen` has been called on this app),
 ///   the local app does not have a peer connection that refers back to
 ///   itself; this returns `0` (`ClientId::None` on the C# side). The C#
 ///   bridge treats `0` as "I am the server" and gates

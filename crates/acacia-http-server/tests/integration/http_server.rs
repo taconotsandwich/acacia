@@ -2,7 +2,7 @@ use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
-use acacia_http_server::{ExecutionKind, HttpError, HttpResponse, HttpServer, HttpServerConfig, Method, StatusCode};
+use acacia_http_server::{ExecutionKind, HttpError, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
 
 use crate::common;
 
@@ -44,8 +44,8 @@ async fn wait_for_stats(
     }
 }
 
-fn test_config() -> HttpServerConfig {
-    let mut config = HttpServerConfig::localhost(0);
+fn test_config() -> HttpServerOptions {
+    let mut config = HttpServerOptions::localhost(0);
     config.limits.request_timeout = Duration::from_secs(2);
     config.shutdown_grace = Duration::from_millis(500);
     config

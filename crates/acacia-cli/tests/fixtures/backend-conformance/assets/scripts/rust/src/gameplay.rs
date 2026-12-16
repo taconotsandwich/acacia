@@ -5,8 +5,8 @@ use acacia_net::{
     interest::{NetworkInterestExt, NetworkRelevancy},
     network_methods,
     replication::NetworkScriptExt,
-    rpc::{ScriptRpcContext, ScriptRpcPhase},
-    ConnectionId, NetworkSession,
+    rpc::{RpcContext, RpcPhase},
+    ConnectionId, NetSession,
 };
 use acacia_script_rs::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions};
 
@@ -31,8 +31,8 @@ struct ConformanceActor {
 #[network_methods]
 impl ConformanceActor {
     #[server_rpc(name = "Move", predict)]
-    fn move_to(&mut self, _cx: &mut ScriptCtx<'_>, context: ScriptRpcContext, position: f32) {
-        self.Position = if context.phase == ScriptRpcPhase::Authority {
+    fn move_to(&mut self, _cx: &mut ScriptCtx<'_>, context: RpcContext, position: f32) {
+        self.Position = if context.phase == RpcPhase::Authority {
             self.Moves += 1;
             position.clamp(-100.0, 100.0)
         } else {
@@ -71,11 +71,11 @@ impl ConformanceActor {
     }
 
     #[server_rpc(name = "HandOff")]
-    fn hand_off(&mut self, cx: &mut ScriptCtx<'_>, context: ScriptRpcContext, target: u64) {
+    fn hand_off(&mut self, cx: &mut ScriptCtx<'_>, context: RpcContext, target: u64) {
         let peer = ConnectionId(target);
         assert_ne!(peer, context.sender, "hand-off requires another client");
         assert!(
-            cx.resource::<NetworkSession>()
+            cx.resource::<NetSession>()
                 .expect("network session")
                 .connections()
                 .contains(&peer),
@@ -96,7 +96,7 @@ pub(super) struct Gameplay {
 impl Gameplay {
     pub(super) fn update(&mut self, cx: &mut ScriptCtx<'_>) {
         let peers = cx
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .expect("network session")
             .connections();
         let removed = self

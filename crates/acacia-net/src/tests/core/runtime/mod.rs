@@ -173,7 +173,7 @@ fn outbound_command_byte_pressure_returns_backpressure_and_is_counted() {
 fn engine_event_overflow_is_observable_without_ffi() {
     let factory = EndpointFactory::new(None, None);
     let (handle, owner) = create(factory, true);
-    let session = crate::core::net::NetworkSession::new(handle.clone(), owner);
+    let session = crate::core::net::NetSession::new(handle.clone(), owner);
     handle.inner.engine_events_dropped.store(3, Ordering::Relaxed);
     assert_eq!(session.engine_events_dropped(), 3);
 }

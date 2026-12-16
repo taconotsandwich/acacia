@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 
 use crate::authority::NetworkOwner;
-use crate::core::net::{ConnectionId, NetworkSession};
+use crate::core::net::{ConnectionId, NetSession};
 
 use super::{NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeSession};
 use crate::core::net::SessionRole;
@@ -184,7 +184,7 @@ pub fn disconnect_network_peer(world: &World, peer: ConnectionId) -> Result<(), 
     if !connected {
         return Ok(());
     }
-    let Some(net) = world.get_resource::<NetworkSession>() else {
+    let Some(net) = world.get_resource::<NetSession>() else {
         tracing::debug!(?peer, "skipped peer disconnect without a network session");
         return Ok(());
     };

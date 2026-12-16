@@ -1,13 +1,13 @@
 use std::{io::Read, net::SocketAddr, sync::Arc, time::Duration};
 
-use acacia_http_server::{ExecutionKind, HttpResponse, HttpServer, HttpServerConfig, Method, StatusCode};
+use acacia_http_server::{ExecutionKind, HttpResponse, HttpServer, HttpServerOptions, Method, StatusCode};
 use acacia_net::{
     core::transport::{
-        listeners::{ServerListener, ServerListeners},
+        listeners::{NetworkListener, ServerListeners},
         quic::QuicLocalDevelopmentIdentity,
         websocket::WebSocketServerConfig,
     },
-    JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetworkSession,
+    JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetSession,
     SessionRole,
 };
 use acacia_script_rs::{script, ScriptCtx, Start, Update};
@@ -42,7 +42,7 @@ impl Start for NativeServerProbe {
         if self.start_client
             && std::env::var("ACACIA_CONFORMANCE_ROLE").as_deref() == Ok("runtime-native-client")
         {
-            let session = cx.resource::<NetworkSession>().expect("networking package");
+            let session = cx.resource::<NetSession>().expect("networking package");
             self.client = Some(ClientProbe::start(&session));
             return;
         }
@@ -84,11 +84,11 @@ impl Start for NativeServerProbe {
         .expect("browser origin allowlist");
         let listeners = ServerListeners::new(
             vec![
-                ServerListener::Quic {
+                NetworkListener::Quic {
                     address,
                     identity: identity.server_identity(),
                 },
-                ServerListener::WebSocket {
+                NetworkListener::WebSocket {
                     address,
                     config: websocket,
                 },
@@ -96,7 +96,7 @@ impl Start for NativeServerProbe {
             Arc::new(auth),
         )
         .expect("shared server listeners");
-        let session = cx.resource::<NetworkSession>().expect("networking package");
+        let session = cx.resource::<NetSession>().expect("networking package");
         self.messages = Some(Messages::new(&session));
         session
             .start_server_listeners(listeners, Duration::from_secs(5))
@@ -112,12 +112,12 @@ impl Start for NativeServerProbe {
             .expect("ticket preflight route");
         http.register_route(Method::POST, "/ticket", ExecutionKind::World)
             .expect("ticket route");
-        http.start(HttpServerConfig {
+        http.start(HttpServerOptions {
             bind_addr: service_address(
                 "ACACIA_CONFORMANCE_HTTP_HOST",
                 "ACACIA_CONFORMANCE_HTTP_PORT",
             ),
-            ..HttpServerConfig::default()
+            ..HttpServerOptions::default()
         })
         .expect("HTTP listener");
         http.set_ready(false).expect("close admission");
@@ -127,7 +127,7 @@ impl Start for NativeServerProbe {
 impl Update for NativeServerProbe {
     fn update(&mut self, cx: &mut ScriptCtx) {
         if let Some(client) = &mut self.client {
-            let session = cx.resource::<NetworkSession>().expect("networking package");
+            let session = cx.resource::<NetSession>().expect("networking package");
             if client.update(&session) {
                 cx.resource::<acacia_app::AppExit>()
                     .expect("application exit resource")
@@ -136,7 +136,7 @@ impl Update for NativeServerProbe {
             return;
         }
         let role = cx
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .expect("networking package")
             .status()
             .role;
@@ -155,7 +155,7 @@ impl Update for NativeServerProbe {
         self.messages
             .as_ref()
             .expect("message service")
-            .update(&cx.resource::<NetworkSession>().expect("networking package"));
+            .update(&cx.resource::<NetSession>().expect("networking package"));
         let http = cx.resource::<HttpServer>().expect("HTTP package");
         for _ in 0..64 {
             let Some(request) = http.try_next_request().expect("HTTP request") else {

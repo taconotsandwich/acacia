@@ -5,15 +5,11 @@ fn drain_events_observes_connected_through_engine_queue() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2301, &fabric);
     let mut client = boot_app(2302, &fabric);
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(2301))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(2301)).unwrap();
 
     let _conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2301))
         .expect("connect");
 
@@ -56,17 +52,13 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
 
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2311, &fabric);
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(2311))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(2311)).unwrap();
 
     const BURST: usize = 24;
     for index in 0..BURST {
         let conn = server
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .connect(addr(32_000 + index as u16))
             .unwrap();
         assert_ne!(conn.0, 0);
@@ -107,17 +99,13 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
 fn large_burst_delivers_all_events_without_legacy_ffi_cap_and_restart_clears_state() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2321, &fabric);
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(2321))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(2321)).unwrap();
 
     const BURST: usize = 1_027;
     for index in 0..BURST {
         let conn = server
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .connect(addr(40_000 + index as u16))
             .unwrap();
         assert_ne!(conn.0, 0);
@@ -144,11 +132,7 @@ fn large_burst_delivers_all_events_without_legacy_ffi_cap_and_restart_clears_sta
     })
     .expect("no world is bound");
 
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(2321))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(2321)).unwrap();
     server.update();
     enter_world(&mut server.world, |_| {
         let mut restarted = FfiSessionStatus::default();
@@ -189,11 +173,7 @@ fn rpc_send_single_round_trip() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2511, &fabric);
     let mut client = boot_app(2512, &fabric);
-    server
-        .world
-        .resource::<NetworkSession>()
-        .start_server(addr(2511))
-        .unwrap();
+    server.world.resource::<NetSession>().start_server(addr(2511)).unwrap();
 
     let type_id = ProbeMsg::type_id().value();
     let channel = ChannelKind::ReliableOrdered as u8;
@@ -210,7 +190,7 @@ fn rpc_send_single_round_trip() {
 
     let _conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connect(addr(2511))
         .expect("connect");
 
@@ -220,7 +200,7 @@ fn rpc_send_single_round_trip() {
     }
     let conn = client
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connections()
         .first()
         .copied()

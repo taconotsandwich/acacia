@@ -4,7 +4,7 @@
 //! typed `Sender<T>`; inbound becomes a per-`T` `NetInbox<T>` resource.
 //!
 //! On `build`:
-//!   - install a stopped, world-owned `NetworkSession`
+//!   - install a stopped, world-owned `NetSession`
 //!   - retain endpoint configuration without opening a socket
 //!   - spawn the idle network driver (or install the same-thread pumper)
 //!   - register each declared `Sender<T>` as a resource
@@ -30,7 +30,7 @@ use crate::core::auth::AuthHandler;
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::{NetInbox, NetMessage};
-use crate::core::net::{NetEvent, NetworkSession, publish_net_event_to_queue};
+use crate::core::net::{NetEvent, NetSession, publish_net_event_to_queue};
 use crate::core::runtime::{self, NetRuntimeHandle};
 use crate::core::sender::Sender;
 use crate::core::transport::EndpointFactory;
@@ -109,7 +109,7 @@ impl<T: NetMessage> SenderHandle<T> {
 // Plugin
 // ---------------------------------------------------------------------------
 
-type Installer = Box<dyn FnOnce(&mut App, &NetRuntimeHandle, &NetworkSession) -> Result<(), NetError> + Send>;
+type Installer = Box<dyn FnOnce(&mut App, &NetRuntimeHandle, &NetSession) -> Result<(), NetError> + Send>;
 
 struct PluginState {
     transport: Option<TransportChoice>,
@@ -237,8 +237,8 @@ impl Plugin for NetPlugin {
 
 fn do_build(app: &mut App, state: PluginState) {
     assert!(
-        app.world.get_resource::<NetworkSession>().is_none(),
-        "NetPlugin can install only one NetworkSession per World"
+        app.world.get_resource::<NetSession>().is_none(),
+        "NetPlugin can install only one NetSession per World"
     );
     let factory = EndpointFactory::new(state.transport, state.auth);
     let (handle, owner) = runtime::create(factory, state.same_thread);
@@ -246,7 +246,7 @@ fn do_build(app: &mut App, state: PluginState) {
         &mut app.world,
         acacia_inspection::InspectionProviderFactory(crate::inspection::net_inspection_provider),
     );
-    let net = NetworkSession::new(handle.clone(), owner.clone());
+    let net = NetSession::new(handle.clone(), owner.clone());
 
     for installer in state.declarations {
         installer(app, &handle, &net).expect("network registration conflict");
@@ -294,7 +294,7 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::Ru
         let events = handle.drain_events();
         if !events.is_empty() {
             let mut queue = world.remove_resource::<acacia_events::EngineEventQueue>();
-            if let Some(net) = world.get_resource::<NetworkSession>() {
+            if let Some(net) = world.get_resource::<NetSession>() {
                 dispatch_events_to_session_and_queue(Some(&net), &events, queue.as_mut());
             } else {
                 dispatch_events_to_session_and_queue(None, &events, queue.as_mut());
@@ -327,11 +327,11 @@ fn install_flush(app: &mut App, _handle: NetRuntimeHandle, owner: Arc<runtime::R
 // A pair of named-set marker systems. The actual work happens in exclusive
 // systems in the same sets; markers let regular systems participate in the
 // same ordering graph.
-fn net_drain_marker(_: ResMut<NetworkSession>) {}
-fn net_flush_marker(_: ResMut<NetworkSession>) {}
+fn net_drain_marker(_: ResMut<NetSession>) {}
+fn net_flush_marker(_: ResMut<NetSession>) {}
 
 pub(crate) fn dispatch_events_to_session_and_queue(
-    net: Option<&NetworkSession>,
+    net: Option<&NetSession>,
     events: &[NetEvent],
     mut queue: Option<&mut acacia_events::EngineEventQueue>,
 ) {

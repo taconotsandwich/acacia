@@ -7,7 +7,7 @@ use acacia_net::replication::{
     AppliedMessage, ClientAckCursor, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait,
     ReplicationAcks, ReplicationApplied, ReplicationMessage, ReplicationPlugin,
 };
-use acacia_net::{ChannelKind, ConnectionId, NetMessage, NetPlugin, NetworkSession, Replicated, SessionState};
+use acacia_net::{ChannelKind, ConnectionId, NetMessage, NetPlugin, NetSession, Replicated, SessionState};
 use serde::{Deserialize, Serialize};
 
 use super::support::addr;
@@ -76,7 +76,7 @@ impl BoundaryPair {
         server.add_plugin(server_rep);
         server
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .start_server(addr(server_port))
             .expect("start loopback replication server");
         server.run_once();
@@ -104,7 +104,7 @@ impl BoundaryPair {
 
         let client_connection = client
             .world
-            .resource::<NetworkSession>()
+            .resource::<NetSession>()
             .connect(addr(server_port))
             .expect("dial loopback replication server");
 
@@ -140,7 +140,7 @@ impl BoundaryPair {
             .and_then(|entity| self.client.world.get_component::<BoundaryHealth>(entity))
             .map(|health| (*health).clone());
         let cursor = self.client.world.resource::<ClientAckCursor>();
-        let server_connections = self.server.world.resource::<NetworkSession>().connections();
+        let server_connections = self.server.world.resource::<NetSession>().connections();
         let acks = self.server.world.resource::<ReplicationAcks>();
         let server_pending_records = server_connections
             .first()
@@ -167,9 +167,9 @@ impl BoundaryPair {
         // Pair 1 processes the dial request; neither side is Connected yet.
         self.pump_ordered_pair();
         let projection = self.state_projection();
-        assert!(self.server.world.resource::<NetworkSession>().connections().is_empty());
+        assert!(self.server.world.resource::<NetSession>().connections().is_empty());
         {
-            let client_net = self.client.world.resource::<NetworkSession>();
+            let client_net = self.client.world.resource::<NetSession>();
             assert!(client_net.connections().is_empty());
             assert!(client_net.authoritative_client_id().is_none());
             assert_eq!(client_net.status().state, SessionState::Connecting);
@@ -322,23 +322,18 @@ fn malformed_replication_packet_counts_decode_error_without_mutation() {
     pair.establish_acknowledged_baseline(&initial);
 
     let before = pair.state_projection();
-    let decode_errors_before = pair
-        .client
-        .world
-        .resource::<NetworkSession>()
-        .stats()
-        .typed_decode_errors;
+    let decode_errors_before = pair.client.world.resource::<NetSession>().stats().typed_decode_errors;
     let server_conn = pair
         .server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .connections()
         .into_iter()
         .next()
         .expect("server connection for malformed injection");
     pair.server
         .world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .send_raw(
             server_conn,
             <ReplicationMessage as NetMessage>::type_id(),
@@ -350,12 +345,7 @@ fn malformed_replication_packet_counts_decode_error_without_mutation() {
     pair.pump_ordered_pair();
 
     let after = pair.state_projection();
-    let decode_errors_after = pair
-        .client
-        .world
-        .resource::<NetworkSession>()
-        .stats()
-        .typed_decode_errors;
+    let decode_errors_after = pair.client.world.resource::<NetSession>().stats().typed_decode_errors;
     assert_eq!(decode_errors_after, decode_errors_before + 1);
     assert_eq!(after, before);
     assert!(pair.applied_messages().is_empty());

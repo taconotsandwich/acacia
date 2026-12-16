@@ -10,7 +10,7 @@ use acacia_net::replication::{
     NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, Replicated as ReplicatedTrait, ReplicationAcks,
     ReplicationBudgets, ReplicationMessage, ReplicationPlugin,
 };
-use acacia_net::{NetPlugin, NetworkSession, Replicated};
+use acacia_net::{NetPlugin, NetSession, Replicated};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Component, Replicated, Serialize, Deserialize)]
@@ -35,7 +35,7 @@ fn make_server(fabric: &LoopbackFabric, port: u16) -> App {
     app.add_plugin(net);
     app.add_plugin(replication);
     app.world
-        .resource::<NetworkSession>()
+        .resource::<NetSession>()
         .start_server(addr(port))
         .expect("start server");
     app.run_once();
@@ -71,12 +71,7 @@ fn pump_until(server: &mut App, client: &mut App, mut condition: impl FnMut(&App
 
 fn mapped_client_entity(server: &App, client: &App, entity: Entity) -> Option<Entity> {
     let network_id = server.world.resource::<NetworkEntityRegistry>().id_for(entity)?;
-    let peer = client
-        .world
-        .resource::<NetworkSession>()
-        .connections()
-        .into_iter()
-        .next()?;
+    let peer = client.world.resource::<NetSession>().connections().into_iter().next()?;
     client
         .world
         .resource::<NetworkEntityMappings>()
@@ -88,11 +83,11 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     let fabric = LoopbackFabric::new();
     let mut server = make_server(&fabric, 7180);
     let mut client = make_client(&fabric, 7181);
-    client.world.resource::<NetworkSession>().connect(addr(7180)).unwrap();
+    client.world.resource::<NetSession>().connect(addr(7180)).unwrap();
     assert!(pump_until(
         &mut server,
         &mut client,
-        |server, _client| !server.world.resource::<NetworkSession>().connections().is_empty(),
+        |server, _client| !server.world.resource::<NetSession>().connections().is_empty(),
         50,
     ));
 
@@ -115,7 +110,7 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
         client.update();
     }
 
-    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    let connection = server.world.resource::<NetSession>().connections()[0];
     let acks = server.world.resource::<ReplicationAcks>();
     let state = acks.get(connection).unwrap();
     assert!(!state.is_oversized((entity, ComponentTypeId::of::<BudgetValue>())));

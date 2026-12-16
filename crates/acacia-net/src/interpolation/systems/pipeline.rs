@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 
 use crate::NetInbox;
-use crate::core::net::{ConnectionId, NetEvent, NetworkSession};
+use crate::core::net::{ConnectionId, NetEvent, NetSession};
 use crate::interpolation::config::{InterpolationConfig, RenderClock};
 use crate::interpolation::registry::InterpolationRegistry;
 use crate::replication::InboundEntityDomain;
@@ -155,7 +155,7 @@ pub fn net_interp_ingest(world: &mut World) {
                         inc.from,
                         error
                     );
-                    if let Some(net) = world.get_resource::<NetworkSession>()
+                    if let Some(net) = world.get_resource::<NetSession>()
                         && let Err(disconnect_error) = net.disconnect(inc.from)
                     {
                         tracing::warn!(

@@ -1,4 +1,4 @@
-use super::{ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod};
+use super::{RpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod};
 use crate::core::net::SessionRole;
 use crate::prediction::InputSeq;
 use crate::replication::ecs_ir_wire::EcsIrScriptKey;
@@ -32,7 +32,7 @@ impl Drop for InputAcknowledgmentScope {
 /// Host-owned context for acknowledging an input from the currently executing RPC.
 #[derive(Clone, Copy)]
 pub struct ScriptRpcExecution {
-    context: ScriptRpcContext,
+    context: RpcContext,
     method: ScriptRpcMethod,
     attachment: Option<u64>,
     generation: u64,
@@ -86,7 +86,7 @@ impl ScriptRpcExecution {
     }
 
     pub(crate) fn validate(self, world: &World) -> Result<(), ScriptRpcError> {
-        if self.context.phase != super::ScriptRpcPhase::Authority
+        if self.context.phase != super::RpcPhase::Authority
             || self.method.direction != ScriptRpcDirection::Server
             || !self.method.require_owner
         {

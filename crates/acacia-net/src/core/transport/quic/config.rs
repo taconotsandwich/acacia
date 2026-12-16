@@ -177,21 +177,21 @@ impl SecretPrivateKeyDer {
 /// allocation, which is zeroized when the final clone drops. The private key
 /// bytes are never included in `Debug` output.
 #[derive(Clone)]
-pub struct QuicServerIdentity {
+pub struct NetworkServerIdentity {
     pub(super) certificate_chain_der: Vec<Vec<u8>>,
     pub(super) private_key_der: Arc<SecretPrivateKeyDer>,
 }
 
-impl std::fmt::Debug for QuicServerIdentity {
+impl std::fmt::Debug for NetworkServerIdentity {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("QuicServerIdentity")
+        f.debug_struct("NetworkServerIdentity")
             .field("certificate_count", &self.certificate_chain_der.len())
             .field("private_key", &"<redacted>")
             .finish()
     }
 }
 
-impl QuicServerIdentity {
+impl NetworkServerIdentity {
     /// Construct a server identity from a leaf-first DER certificate chain
     /// and a PKCS#8, PKCS#1, or SEC1 DER private key.
     pub fn from_der(certificate_chain_der: Vec<Vec<u8>>, private_key_der: Vec<u8>) -> Result<Self, QuicConfigError> {
@@ -283,7 +283,7 @@ impl QuicClientTrust {
 /// Explicit QUIC endpoint TLS configuration.
 #[derive(Clone)]
 pub struct QuicEndpointConfig {
-    pub(in crate::core::transport) server_identity: Option<QuicServerIdentity>,
+    pub(in crate::core::transport) server_identity: Option<NetworkServerIdentity>,
     pub(in crate::core::transport) client_trust: Option<QuicClientTrust>,
     pub(in crate::core::transport) server_authenticator: Option<Arc<dyn AuthHandler>>,
     pub(in crate::core::transport) client_credentials: Option<NetworkCredentials>,
@@ -306,7 +306,7 @@ impl std::fmt::Debug for QuicEndpointConfig {
 impl QuicEndpointConfig {
     /// Configure an authoritative server with required application
     /// authentication.
-    pub fn server_authenticated(identity: QuicServerIdentity, authenticator: Arc<dyn AuthHandler>) -> Self {
+    pub fn server_authenticated(identity: NetworkServerIdentity, authenticator: Arc<dyn AuthHandler>) -> Self {
         Self {
             server_identity: Some(identity),
             client_trust: None,
@@ -326,7 +326,7 @@ impl QuicEndpointConfig {
     }
 
     /// Configure both endpoint roles for a restartable world session.
-    pub fn with_server_identity(mut self, identity: QuicServerIdentity) -> Self {
+    pub fn with_server_identity(mut self, identity: NetworkServerIdentity) -> Self {
         self.server_identity = Some(identity);
         self
     }
@@ -354,12 +354,12 @@ impl QuicEndpointConfig {
 /// transport. Persist [`Self::certificate_der`] and
 /// [`Self::private_key_der`] if the server and client run in separate
 /// processes; reconstruct the production-shaped contract with
-/// [`QuicServerIdentity::from_der`] and
+/// [`NetworkServerIdentity::from_der`] and
 /// [`QuicClientTrust::pinned_certificate`].
 #[derive(Clone, Debug)]
 pub struct QuicLocalDevelopmentIdentity {
     server_name: String,
-    identity: QuicServerIdentity,
+    identity: NetworkServerIdentity,
     trust: QuicClientTrust,
 }
 
@@ -372,7 +372,7 @@ impl QuicLocalDevelopmentIdentity {
             .map_err(QuicConfigError::DevelopmentIdentity)?;
         let certificate_der = certified.cert.der().to_vec();
         let private_key_der = certified.signing_key.serialize_der();
-        let identity = QuicServerIdentity::from_der(vec![certificate_der.clone()], private_key_der)?;
+        let identity = NetworkServerIdentity::from_der(vec![certificate_der.clone()], private_key_der)?;
         let trust = QuicClientTrust::pinned_certificate(server_name.clone(), certificate_der)?;
         Ok(Self {
             server_name,
@@ -385,7 +385,7 @@ impl QuicLocalDevelopmentIdentity {
         &self.server_name
     }
 
-    pub fn server_identity(&self) -> QuicServerIdentity {
+    pub fn server_identity(&self) -> NetworkServerIdentity {
         self.identity.clone()
     }
 

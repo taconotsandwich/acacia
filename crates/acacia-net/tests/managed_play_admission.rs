@@ -13,7 +13,7 @@ use acacia_net::ffi::{
     FfiByteSlice, FfiJoinTicketValidator, acacia_net_quic_host_authenticated, acacia_net_quic_listen_authenticated,
     net_status,
 };
-use acacia_net::{NetError, NetPlugin, NetworkSession, SessionState, TransportConfig};
+use acacia_net::{NetError, NetPlugin, NetSession, SessionState, TransportConfig};
 
 static TEST_GATE: Mutex<()> = Mutex::new(());
 
@@ -104,7 +104,7 @@ fn managed_play_blocks_every_session_start_path() {
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().transport(loopback(&fabric, 7600)).same_thread());
     let blocked = ServiceStartBlock::enter();
-    let net = app.world.resource::<NetworkSession>();
+    let net = app.world.resource::<NetSession>();
 
     assert_blocked("start_client", net.start_client(addr(7601)));
     assert_blocked(
