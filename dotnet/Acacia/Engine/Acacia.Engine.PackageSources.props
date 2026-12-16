@@ -1336,9 +1336,9 @@
     <Compile Include="InputDeviceLayout.cs" />
     <Compile Include="InputLayouts.cs" />
     <Compile Include="Input.DeviceReads.cs" />
-    <Compile Include="InputFixedStep.cs" />
+    <Compile Include="CompilerServices/InputFixedStep.cs" />
     <Compile Include="InputStepHandler.cs" />
-    <Compile Include="InputStepInvoker.cs" />
+    <Compile Include="CompilerServices/InputStepInvoker.cs" />
     <Compile Include="InputGuards.cs" />
     <Compile Include="InputHandlerInfo.cs" />
     <Compile Include="InputIntentReads.cs" />
@@ -1352,10 +1352,10 @@
     <Compile Include="InputDeviceProvider.cs" />
     <Compile Include="InputResolution.cs" />
     <Compile Include="RumbleEffect.cs" />
-    <Compile Include="InputProviderRegistration.cs" />
+    <Compile Include="CompilerServices/InputProviderRegistration.cs" />
     <Compile Include="InputProviderRuntime.cs" />
     <Compile Include="InputProviderRuntime.Actions.cs" />
-    <Compile Include="InputProviderRegistration.Layouts.cs" />
+    <Compile Include="CompilerServices/InputProviderRegistration.Layouts.cs" />
     <Compile Include="InputProviderContext.cs" />
     <Compile Include="InputProviderContext.Actions.cs" />
     <Compile Include="InputProviderContext.Display.cs" />
@@ -1378,7 +1378,7 @@
     <Compile Include="InputSession.InputRebind.cs" />
     <Compile Include="InputDevice.Display.cs" />
     <Compile Include="InputSettingsAsset.cs" />
-    <Compile Include="InputStepSamples.cs" />
+    <Compile Include="CompilerServices/InputStepSamples.cs" />
     <Compile Include="NativeMethods.InputTestHelpers.cs" />
     <Compile Include="InputUsage.cs" />
     <Compile Include="InputUsages.cs" />
@@ -1387,7 +1387,7 @@
     <Compile Include="Input.Users.cs" />
     <Compile Include="InputValue.cs" />
     <Compile Include="InputValueKind.cs" />
-    <Compile Include="InputTypes.cs" />
+    <Compile Include="CompilerServices/InputTypes.cs" />
     <Compile Include="InputValueReader.cs" />
     <Compile Include="InputValueType.cs" />
     <Compile Include="InputIntent.cs" />

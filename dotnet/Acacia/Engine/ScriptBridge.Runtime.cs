@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.CompilerServices;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using Acacia.Engine.Networking;
 #endif

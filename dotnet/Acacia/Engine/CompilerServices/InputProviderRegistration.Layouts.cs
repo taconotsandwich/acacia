@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 public static partial class InputProviderRegistration
 {

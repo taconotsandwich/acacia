@@ -1,10 +1,12 @@
+using System.ComponentModel;
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// Built-in input value schemas. Editor-generated schemas are emitted under generated action classes.
 /// </summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
 public static partial class InputTypes
 {
     public static InputValueType<InputValue> Value { get; } =

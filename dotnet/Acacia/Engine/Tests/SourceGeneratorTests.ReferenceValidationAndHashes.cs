@@ -479,7 +479,7 @@ type = "PassThrough"
 
         string Handle(string type, string path, string descriptor) =>
             $"HandleAccess<{type}>.Create(_user, 0x{XxHash64.Hash(Encoding.UTF8.GetBytes(path)):X16}UL, \"{path}\", "
-            + $"{descriptor});";
+            + $"global::Acacia.Engine.CompilerServices.{descriptor});";
         Assert.Contains("For(InputUser user) => new ", source);
         Assert.Contains("public GameplayActions Gameplay => new GameplayActions(_user);", source);
         Assert.Contains("public InputAction<bool> Jump =>", source);

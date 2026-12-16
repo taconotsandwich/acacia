@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// The subscriptions behind the generated per-map <c>FixedStep</c> events.

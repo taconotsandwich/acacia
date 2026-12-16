@@ -1,6 +1,6 @@
 using System.ComponentModel;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.CompilerServices;
 
 /// <summary>
 /// One fixed step of one map, as the generated <c>FixedStep</c> events read

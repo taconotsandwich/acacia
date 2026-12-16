@@ -44,27 +44,27 @@ namespace Demo
             internal GameplayActions(InputUser user) => _user = user;
 
             public InputAction<bool> Fixed =>
-                HandleAccess<bool>.Create(_user, 0x863E8B1D4941B120UL, "Gameplay/Fixed", InputTypes.Button);
+                HandleAccess<bool>.Create(_user, 0x863E8B1D4941B120UL, "Gameplay/Fixed", global::Acacia.Engine.CompilerServices.InputTypes.Button);
 
             public InputAction<bool> Jump =>
-                HandleAccess<bool>.Create(_user, 0x9CEE13F652F7AE8BUL, "Gameplay/Jump", InputTypes.Button);
+                HandleAccess<bool>.Create(_user, 0x9CEE13F652F7AE8BUL, "Gameplay/Jump", global::Acacia.Engine.CompilerServices.InputTypes.Button);
 
             public InputAction<Vector2> Move =>
-                HandleAccess<Vector2>.Create(_user, 0xC85CACFD31B55B30UL, "Gameplay/Move", InputTypes.Vector2);
+                HandleAccess<Vector2>.Create(_user, 0xC85CACFD31B55B30UL, "Gameplay/Move", global::Acacia.Engine.CompilerServices.InputTypes.Vector2);
 
             public InputAction<float> Throttle =>
-                HandleAccess<float>.Create(_user, 0x7C7B701784DEE9EFUL, "Gameplay/Throttle", InputTypes.Axis);
+                HandleAccess<float>.Create(_user, 0x7C7B701784DEE9EFUL, "Gameplay/Throttle", global::Acacia.Engine.CompilerServices.InputTypes.Axis);
 
             /// <summary>Once per fixed step, before IFixedUpdate, with everything since this handler's last step.</summary>
             public event GameplayFrameHandler FixedStep
             {
-                add => InputFixedStep.Add(_user, 0x7E8CD5CF705784BCUL, "Gameplay", value, _fixedStepInvoker);
-                remove => InputFixedStep.Remove(_user, 0x7E8CD5CF705784BCUL, value);
+                add => global::Acacia.Engine.CompilerServices.InputFixedStep.Add(_user, 0x7E8CD5CF705784BCUL, "Gameplay", value, _fixedStepInvoker);
+                remove => global::Acacia.Engine.CompilerServices.InputFixedStep.Remove(_user, 0x7E8CD5CF705784BCUL, value);
             }
 
-            private static readonly InputStepInvoker<GameplayFrameHandler> _fixedStepInvoker =
-                static (GameplayFrameHandler handler, in InputStepSamples samples) =>
-                    handler(new GameplayFrame(samples.Tick, samples.Button(0x863E8B1D4941B120UL), samples.Button(0x9CEE13F652F7AE8BUL), samples.Read(0xC85CACFD31B55B30UL, InputTypes.Vector2), samples.Read(0x7C7B701784DEE9EFUL, InputTypes.Axis)));
+            private static readonly global::Acacia.Engine.CompilerServices.InputStepInvoker<GameplayFrameHandler> _fixedStepInvoker =
+                static (GameplayFrameHandler handler, in global::Acacia.Engine.CompilerServices.InputStepSamples samples) =>
+                    handler(new GameplayFrame(samples.Tick, samples.Button(0x863E8B1D4941B120UL), samples.Button(0x9CEE13F652F7AE8BUL), samples.Read(0xC85CACFD31B55B30UL, global::Acacia.Engine.CompilerServices.InputTypes.Vector2), samples.Read(0x7C7B701784DEE9EFUL, global::Acacia.Engine.CompilerServices.InputTypes.Axis)));
         }
 
         /// <summary>Handles one fixed step of the Gameplay map.</summary>
