@@ -99,30 +99,31 @@ fn hand_written_binder(track_name: &str) -> bool {
 /// AnimationOverride are implemented by hand-written files and are only registered here.
 fn emit_binder_class(track: &TrackTypeDef) -> String {
     let class_name = &track.binder;
+    let visibility = if track.public { "public" } else { "internal" };
     match (
         track.name.as_str(),
         track.target_component.as_deref(),
         track.target_property.as_deref(),
     ) {
         ("Transform3DPosition", Some("Transform3D"), Some("translation")) => {
-            transform_value_binder(class_name, "Transform3D", "Vector3", "LocalPosition")
+            transform_value_binder(visibility, class_name, "Transform3D", "Vector3", "LocalPosition")
         }
         ("Transform3DRotation", Some("Transform3D"), Some("rotation")) => {
-            transform_value_binder(class_name, "Transform3D", "Quaternion", "LocalRotation")
+            transform_value_binder(visibility, class_name, "Transform3D", "Quaternion", "LocalRotation")
         }
         ("Transform3DScale", Some("Transform3D"), Some("scale")) => {
-            transform_value_binder(class_name, "Transform3D", "Vector3", "LocalScale")
+            transform_value_binder(visibility, class_name, "Transform3D", "Vector3", "LocalScale")
         }
         ("Transform2DPosition", Some("Transform2D"), Some("translation")) => {
-            transform_value_binder(class_name, "Transform2D", "Vector2", "LocalPosition")
+            transform_value_binder(visibility, class_name, "Transform2D", "Vector2", "LocalPosition")
         }
         ("Transform2DRotation", Some("Transform2D"), Some("rotation")) => {
-            transform_value_binder(class_name, "Transform2D", "float", "LocalRotation")
+            transform_value_binder(visibility, class_name, "Transform2D", "float", "LocalRotation")
         }
         ("Transform2DScale", Some("Transform2D"), Some("scale")) => {
-            transform_value_binder(class_name, "Transform2D", "Vector2", "LocalScale")
+            transform_value_binder(visibility, class_name, "Transform2D", "Vector2", "LocalScale")
         }
-        ("Activation", _, _) => activation_binder(class_name),
+        ("Activation", _, _) => activation_binder(visibility, class_name),
         _ => panic!(
             "unsupported timeline codegen template for track '{}' with binder '{}'",
             track.name, class_name
@@ -130,13 +131,19 @@ fn emit_binder_class(track: &TrackTypeDef) -> String {
     }
 }
 
-fn transform_value_binder(class_name: &str, component: &str, value_type: &str, property: &str) -> String {
+fn transform_value_binder(
+    visibility: &str,
+    class_name: &str,
+    component: &str,
+    value_type: &str,
+    property: &str,
+) -> String {
     format!(
         "/// <summary>\n\
          /// Drives <c>{component}.{property}</c> on the resolved target. Sampled from the\n\
          /// active clip's <c>TimelineCurveClip&lt;{value_type}&gt;</c> in <c>Evaluate</c>.\n\
          /// </summary>\n\
-         public sealed class {class_name} : ITrackBinder<{value_type}>, ITimelineCheckpointBinder\n\
+         {visibility} sealed class {class_name} : ITrackBinder<{value_type}>, ITimelineCheckpointBinder\n\
          {{\n\
          \x20   public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;\n\
          \x20   /// <summary>Blend pool key: any binder targeting <c>{component}.{property}</c>\n\
@@ -177,7 +184,7 @@ fn transform_value_binder(class_name: &str, component: &str, value_type: &str, p
     )
 }
 
-fn activation_binder(class_name: &str) -> String {
+fn activation_binder(visibility: &str, class_name: &str) -> String {
     format!(
         "/// <summary>\n\
          /// Sets <c>Node.Enabled</c> to <see cref=\"TimelineActivationClip.ActiveWhenInClip\"/> while a\n\
@@ -185,7 +192,7 @@ fn activation_binder(class_name: &str) -> String {
          /// \"disabled window\". The first clip entered on a target captures its enabled state and\n\
          /// the last exit restores it.\n\
          /// </summary>\n\
-         public sealed partial class {class_name} : ITrackBinder, ITimelineCheckpointBinder\n\
+         {visibility} sealed partial class {class_name} : ITrackBinder, ITimelineCheckpointBinder\n\
          {{\n\
          \x20   private readonly Dictionary<EntityRef, (bool Enabled, List<TimelineActivationClip> Clips)> _captures = new();\n\
          \x20   private readonly Func<EntityRef, bool> _getEnabled;\n\

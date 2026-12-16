@@ -1900,7 +1900,7 @@ internal struct InputTouch
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-public enum JointType3D : byte
+internal enum JointType3D : byte
 {
     Fixed = 0,
     Revolute = 1,
@@ -1941,7 +1941,7 @@ internal struct FfiJoint
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-public enum JointType2D : byte
+internal enum JointType2D : byte
 {
     Fixed = 0,
     Revolute = 1,

@@ -91,7 +91,7 @@ pub fn emit() -> String {
             "Which kind of device produced a pointer action.",
         ),
         ("public", "UIPointerButton", "The one button a pointer action is about."),
-        ("public", "UICursorIcon", "The shape a window's pointer takes."),
+        ("internal", "UICursorIcon", "The shape a window's pointer takes."),
     ] {
         emit_enum(&mut text, visibility, name, summary);
     }

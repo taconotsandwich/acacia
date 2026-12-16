@@ -1731,7 +1731,7 @@ public enum UIPointerButton : uint
 }
 
 /// <summary>The shape a window's pointer takes.</summary>
-public enum UICursorIcon : uint
+internal enum UICursorIcon : uint
 {
     Default = 0,
     Pointer = 1,

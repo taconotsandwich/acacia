@@ -19,6 +19,7 @@ target_component = "Transform3D"
 target_property = "translation"
 value_type = "Vec3"
 binder = "Transform3DPositionBinder"
+public = false
 
 [[track_types]]
 name = "Transform3DRotation"
@@ -26,6 +27,7 @@ target_component = "Transform3D"
 target_property = "rotation"
 value_type = "Quat"
 binder = "Transform3DRotationBinder"
+public = false
 
 [[track_types]]
 name = "Transform3DScale"
@@ -33,6 +35,7 @@ target_component = "Transform3D"
 target_property = "scale"
 value_type = "Vec3"
 binder = "Transform3DScaleBinder"
+public = false
 
 # -- Activation -------------------------------------------------------------
 
@@ -104,6 +107,7 @@ target_component = "Transform2D"
 target_property = "translation"
 value_type = "Vec2"
 binder = "Transform2DPositionBinder"
+public = false
 
 [[track_types]]
 name = "Transform2DRotation"
@@ -111,6 +115,7 @@ target_component = "Transform2D"
 target_property = "rotation"
 value_type = "f32"
 binder = "Transform2DRotationBinder"
+public = false
 
 [[track_types]]
 name = "Transform2DScale"
@@ -118,3 +123,4 @@ target_component = "Transform2D"
 target_property = "scale"
 value_type = "Vec2"
 binder = "Transform2DScaleBinder"
+public = false
