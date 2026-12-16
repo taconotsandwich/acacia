@@ -4,7 +4,7 @@ namespace Acacia.Engine.Animation3D;
 public sealed partial class Animator3D
 {
     /// <summary>Opt into runtime capture. Disabled animators incur no diagnostic capture work.</summary>
-    public void SetDiagnosticsEnabled(bool enabled, int candidateCount = 8)
+    internal void SetDiagnosticsEnabled(bool enabled, int candidateCount = 8)
     {
         if ((uint)candidateCount > 256)
             throw new ArgumentOutOfRangeException(nameof(candidateCount));
