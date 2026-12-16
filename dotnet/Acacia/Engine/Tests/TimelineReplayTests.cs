@@ -49,10 +49,11 @@ public sealed class TimelineReplayTests : IDisposable
     }
 
     [Theory]
-    [InlineData(TimelineReplayPolicy.SuppressEvents, 1)]
-    [InlineData(TimelineReplayPolicy.DispatchEvents, 2)]
-    public void ExplicitPolicyControlsCallsMarkersAndCompletion(TimelineReplayPolicy policy, int expected)
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void ExplicitPolicyControlsCallsMarkersAndCompletion(bool dispatchEvents, int expected)
     {
+        var policy = dispatchEvents ? TimelineReplayPolicy.DispatchEvents : TimelineReplayPolicy.SuppressEvents;
         var track = Track("calls", Calls);
         track.AddClip(Clip("call", 0.5f, 0));
         var player = Player(Asset(1, new[] { track }, new[] { Marker("mark", 0.5f) }));
