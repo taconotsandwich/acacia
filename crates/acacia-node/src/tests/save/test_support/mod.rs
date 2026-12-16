@@ -1,6 +1,7 @@
 use crate::NodeDimension;
 #[cfg(feature = "dimension-3d")]
 pub(super) use acacia_api_desc::FieldType;
+#[cfg(feature = "dimension-3d")]
 use acacia_ecs::Entity;
 pub(super) use acacia_ecs::World;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};

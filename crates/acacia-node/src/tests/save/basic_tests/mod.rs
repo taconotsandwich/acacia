@@ -1,4 +1,6 @@
-use crate::{NodeComponentRegistry, NodeDimension, NodeError, NodeFile};
+use crate::{NodeComponentRegistry, NodeError};
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::{NodeDimension, NodeFile};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::transform2d::Transform2D;
 use uuid::Uuid;

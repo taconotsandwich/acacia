@@ -1,4 +1,6 @@
-use crate::{NodeData, NodeError, NodeFile, TransformData3D};
+#[cfg(feature = "dimension-3d")]
+use crate::TransformData3D;
+use crate::{NodeData, NodeError, NodeFile};
 use acacia_core::__private::collections::HashMap;
 use uuid::Uuid;
 

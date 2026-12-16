@@ -1,5 +1,7 @@
 use super::output::clean_f32_floats_in_toml;
-use crate::{NodeComponentRegistry, NodeDimension, NodeError, NodeFile};
+#[cfg(feature = "dimension-3d")]
+use crate::NodeFile;
+use crate::{NodeComponentRegistry, NodeDimension, NodeError};
 #[cfg(feature = "dimension-3d")]
 use std::fs;
 use uuid::Uuid;

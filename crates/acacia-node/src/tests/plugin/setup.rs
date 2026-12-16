@@ -16,7 +16,7 @@ use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::layers::RenderLayers;
-#[cfg(feature = "dimension-2d")]
+#[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::transform2d::{WorldTransform2D, Transform2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::{WorldTransform3D, Transform3D};

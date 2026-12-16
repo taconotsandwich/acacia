@@ -1,5 +1,6 @@
 use crate::NodeFile;
 use acacia_core::__private::collections::{HashMap, HashSet};
+#[cfg(feature = "managed-scripting")]
 use uuid::Uuid;
 
 use super::test_support::*;
