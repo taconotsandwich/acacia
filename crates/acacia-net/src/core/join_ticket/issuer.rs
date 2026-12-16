@@ -95,7 +95,7 @@ impl IssuedJoinTicket {
         &self.identity
     }
 
-    pub fn credentials(&self) -> NetworkCredentials {
+    pub fn create_credentials(&self) -> NetworkCredentials {
         NetworkCredentials::join_ticket(self.bytes.to_vec()).expect("issued ticket has validated lengths")
     }
 }

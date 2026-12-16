@@ -151,8 +151,8 @@ public sealed partial class NetworkAuthenticationTests
             new JoinTicketValidationOptions
             {
                 Audience = Audience,
-                ClockSkew = TimeSpan.Zero,
-                MaxLifetime = TimeSpan.FromMinutes(5),
+                ClockSkewSeconds = TimeSpan.Zero,
+                MaxLifetimeSeconds = TimeSpan.FromMinutes(5),
                 ReplayCapacity = 1,
             },
             time

@@ -280,8 +280,8 @@ public sealed partial class NetworkAuthenticationTests
         new()
         {
             Audience = audience,
-            ClockSkew = TimeSpan.Zero,
-            MaxLifetime = TimeSpan.FromMinutes(5),
+            ClockSkewSeconds = TimeSpan.Zero,
+            MaxLifetimeSeconds = TimeSpan.FromMinutes(5),
             ReplayCapacity = 16,
         };
 

@@ -80,91 +80,91 @@ impl<'a> NetWriter<'a> {
         self.out.push(value as u8);
     }
 
-    pub fn bool(&mut self, value: bool) {
+    pub fn write_bool(&mut self, value: bool) {
         self.out.push(u8::from(value));
     }
 
-    pub fn u8(&mut self, value: u8) {
+    pub fn write_u8(&mut self, value: u8) {
         self.out.push(value);
     }
 
-    pub fn i8(&mut self, value: i8) {
+    pub fn write_i8(&mut self, value: i8) {
         self.out.push(value as u8);
     }
 
-    pub fn u16(&mut self, value: u16) {
+    pub fn write_u16(&mut self, value: u16) {
         self.varint(value.into());
     }
 
-    pub fn i16(&mut self, value: i16) {
-        self.u16(((value << 1) ^ (value >> 15)) as u16);
+    pub fn write_i16(&mut self, value: i16) {
+        self.write_u16(((value << 1) ^ (value >> 15)) as u16);
     }
 
-    pub fn u32(&mut self, value: u32) {
+    pub fn write_u32(&mut self, value: u32) {
         self.varint(value.into());
     }
 
-    pub fn i32(&mut self, value: i32) {
-        self.u32(((value << 1) ^ (value >> 31)) as u32);
+    pub fn write_i32(&mut self, value: i32) {
+        self.write_u32(((value << 1) ^ (value >> 31)) as u32);
     }
 
-    pub fn u64(&mut self, value: u64) {
+    pub fn write_u64(&mut self, value: u64) {
         self.varint(value);
     }
 
-    pub fn i64(&mut self, value: i64) {
-        self.u64(((value << 1) ^ (value >> 63)) as u64);
+    pub fn write_i64(&mut self, value: i64) {
+        self.write_u64(((value << 1) ^ (value >> 63)) as u64);
     }
 
-    pub fn f32(&mut self, value: f32) {
+    pub fn write_f32(&mut self, value: f32) {
         self.out.extend(value.to_le_bytes());
     }
 
-    pub fn f64(&mut self, value: f64) {
+    pub fn write_f64(&mut self, value: f64) {
         self.out.extend(value.to_le_bytes());
     }
 
     /// Writes UTF-8 bytes behind their varint length.
-    pub fn string(&mut self, value: &str) {
-        self.bytes(value.as_bytes());
+    pub fn write_string(&mut self, value: &str) {
+        self.write_bytes(value.as_bytes());
     }
 
     /// Writes bytes behind their varint length.
-    pub fn bytes(&mut self, bytes: &[u8]) {
-        self.seq_len(bytes.len());
+    pub fn write_bytes(&mut self, bytes: &[u8]) {
+        self.write_seq_len(bytes.len());
         self.out.extend_from_slice(bytes);
     }
 
     /// Writes the varint length of a sequence whose elements follow.
-    pub fn seq_len(&mut self, length: usize) {
+    pub fn write_seq_len(&mut self, length: usize) {
         self.varint(length as u64);
     }
 
     /// Writes the tag of an option: a present value follows it.
-    pub fn option_tag(&mut self, is_some: bool) {
-        self.bool(is_some);
+    pub fn write_option_tag(&mut self, is_some: bool) {
+        self.write_bool(is_some);
     }
 
     /// Writes an entity as the network id of its replicated identity, which
     /// only an RPC argument's encode pass knows.
-    pub fn entity_ref(&mut self, value: EntityRef) -> Result<(), NetCodecError> {
+    pub fn write_entity_ref(&mut self, value: EntityRef) -> Result<(), NetCodecError> {
         let id = value.send().map_err(NetCodecError::new)?;
-        self.option_tag(id.is_some());
+        self.write_option_tag(id.is_some());
         if let Some(id) = id {
-            self.u64(id.value());
+            self.write_u64(id.value());
         }
         Ok(())
     }
 
     /// Writes an asset id as its 16 big-endian UUID bytes behind their length.
-    pub fn asset_id(&mut self, value: AssetId) {
-        self.bytes(value.value().as_bytes());
+    pub fn write_asset_id(&mut self, value: AssetId) {
+        self.write_bytes(value.value().as_bytes());
     }
 
     /// Writes a color as four f32s, R, G, B then A.
-    pub fn color(&mut self, value: Color) {
+    pub fn write_color(&mut self, value: Color) {
         for channel in value.0 {
-            self.f32(channel);
+            self.write_f32(channel);
         }
     }
 }
@@ -220,69 +220,69 @@ impl<'a> NetReader<'a> {
 
     /// A tag byte that must be 0 or 1, or the error `invalid` names.
     fn tag(&mut self, invalid: &str) -> Result<bool, NetCodecError> {
-        match self.u8()? {
+        match self.read_u8()? {
             0 => Ok(false),
             1 => Ok(true),
             byte => Err(NetCodecError::new(format!("{invalid} {byte}"))),
         }
     }
 
-    pub fn bool(&mut self) -> Result<bool, NetCodecError> {
+    pub fn read_bool(&mut self) -> Result<bool, NetCodecError> {
         self.tag("invalid bool byte")
     }
 
-    pub fn u8(&mut self) -> Result<u8, NetCodecError> {
+    pub fn read_u8(&mut self) -> Result<u8, NetCodecError> {
         (self.pull)()
     }
 
-    pub fn i8(&mut self) -> Result<i8, NetCodecError> {
-        Ok(self.u8()? as i8)
+    pub fn read_i8(&mut self) -> Result<i8, NetCodecError> {
+        Ok(self.read_u8()? as i8)
     }
 
-    pub fn u16(&mut self) -> Result<u16, NetCodecError> {
+    pub fn read_u16(&mut self) -> Result<u16, NetCodecError> {
         Ok(self.varint(3, 0x03, "u16")? as u16)
     }
 
-    pub fn i16(&mut self) -> Result<i16, NetCodecError> {
-        let zigzag = self.u16()?;
+    pub fn read_i16(&mut self) -> Result<i16, NetCodecError> {
+        let zigzag = self.read_u16()?;
         Ok((zigzag >> 1) as i16 ^ -((zigzag & 1) as i16))
     }
 
-    pub fn u32(&mut self) -> Result<u32, NetCodecError> {
+    pub fn read_u32(&mut self) -> Result<u32, NetCodecError> {
         Ok(self.varint(5, 0x0F, "u32")? as u32)
     }
 
-    pub fn i32(&mut self) -> Result<i32, NetCodecError> {
-        let zigzag = self.u32()?;
+    pub fn read_i32(&mut self) -> Result<i32, NetCodecError> {
+        let zigzag = self.read_u32()?;
         Ok((zigzag >> 1) as i32 ^ -((zigzag & 1) as i32))
     }
 
-    pub fn u64(&mut self) -> Result<u64, NetCodecError> {
+    pub fn read_u64(&mut self) -> Result<u64, NetCodecError> {
         self.varint(10, 0x01, "u64")
     }
 
-    pub fn i64(&mut self) -> Result<i64, NetCodecError> {
-        let zigzag = self.u64()?;
+    pub fn read_i64(&mut self) -> Result<i64, NetCodecError> {
+        let zigzag = self.read_u64()?;
         Ok((zigzag >> 1) as i64 ^ -((zigzag & 1) as i64))
     }
 
-    pub fn f32(&mut self) -> Result<f32, NetCodecError> {
+    pub fn read_f32(&mut self) -> Result<f32, NetCodecError> {
         Ok(f32::from_le_bytes(self.array()?))
     }
 
-    pub fn f64(&mut self) -> Result<f64, NetCodecError> {
+    pub fn read_f64(&mut self) -> Result<f64, NetCodecError> {
         Ok(f64::from_le_bytes(self.array()?))
     }
 
     /// Reads UTF-8 bytes behind their varint length.
-    pub fn string(&mut self) -> Result<String, NetCodecError> {
-        String::from_utf8(self.bytes()?).map_err(|_| NetCodecError::new("string is not UTF-8"))
+    pub fn read_string(&mut self) -> Result<String, NetCodecError> {
+        String::from_utf8(self.read_bytes()?).map_err(|_| NetCodecError::new("string is not UTF-8"))
     }
 
     /// Reads bytes behind their varint length. Only the bytes that arrive
     /// are stored, so a hostile length cannot drive the allocation.
-    pub fn bytes(&mut self) -> Result<Vec<u8>, NetCodecError> {
-        let length = self.seq_len()?;
+    pub fn read_bytes(&mut self) -> Result<Vec<u8>, NetCodecError> {
+        let length = self.read_seq_len()?;
         let mut bytes = Vec::with_capacity(length.min(self.remaining()));
         for _ in 0..length {
             bytes.push((self.pull)()?);
@@ -292,30 +292,30 @@ impl<'a> NetReader<'a> {
 
     /// Reads the varint length of a sequence; check it against
     /// [`remaining`](Self::remaining) before allocating.
-    pub fn seq_len(&mut self) -> Result<usize, NetCodecError> {
-        usize::try_from(self.u64()?).map_err(NetCodecError::new)
+    pub fn read_seq_len(&mut self) -> Result<usize, NetCodecError> {
+        usize::try_from(self.read_u64()?).map_err(NetCodecError::new)
     }
 
     /// Reads the tag of an option: true when a value follows.
-    pub fn option_tag(&mut self) -> Result<bool, NetCodecError> {
+    pub fn read_option_tag(&mut self) -> Result<bool, NetCodecError> {
         self.tag("invalid Option tag")
     }
 
     /// Reads an entity by network id: the entity the RPC argument's decode
     /// pass maps it to, or none.
-    pub fn entity_ref(&mut self) -> Result<EntityRef, NetCodecError> {
-        let id = match self.option_tag()? {
+    pub fn read_entity_ref(&mut self) -> Result<EntityRef, NetCodecError> {
+        let id = match self.read_option_tag()? {
             false => None,
             true => Some(
-                NetworkEntityId::new(self.u64()?).ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?,
+                NetworkEntityId::new(self.read_u64()?).ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?,
             ),
         };
         EntityRef::receive(id).map_err(NetCodecError::new)
     }
 
     /// Reads an asset id from its 16 big-endian UUID bytes behind their length.
-    pub fn asset_id(&mut self) -> Result<AssetId, NetCodecError> {
-        let length = self.seq_len()?;
+    pub fn read_asset_id(&mut self) -> Result<AssetId, NetCodecError> {
+        let length = self.read_seq_len()?;
         if length != 16 {
             return Err(NetCodecError::new(format!("a UUID is 16 bytes, not {length}")));
         }
@@ -323,8 +323,8 @@ impl<'a> NetReader<'a> {
     }
 
     /// Reads a color from four f32s, R, G, B then A.
-    pub fn color(&mut self) -> Result<Color, NetCodecError> {
-        Ok(Color([self.f32()?, self.f32()?, self.f32()?, self.f32()?]))
+    pub fn read_color(&mut self) -> Result<Color, NetCodecError> {
+        Ok(Color([self.read_f32()?, self.read_f32()?, self.read_f32()?, self.read_f32()?]))
     }
 }
 
