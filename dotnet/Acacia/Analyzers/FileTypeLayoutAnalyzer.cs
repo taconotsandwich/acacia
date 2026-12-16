@@ -16,7 +16,8 @@ namespace Acacia.Analyzers
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ImmutableArray.Create(
                 DiagnosticDescriptors.OneTopLevelTypePerFile,
-                DiagnosticDescriptors.NonPublicNestedTypesOnly);
+                DiagnosticDescriptors.NonPublicNestedTypesOnly
+            );
 
         public override void Initialize(AnalysisContext context)
         {
@@ -56,8 +57,9 @@ namespace Acacia.Analyzers
 
             if (topLevelTypes.Count > 1)
             {
-                TopLevelDecl? primary = topLevelTypes.FirstOrDefault(
-                    decl => FileNameMatchesType(fileStem, decl.Name, decl.IsPartial));
+                TopLevelDecl? primary = topLevelTypes.FirstOrDefault(decl =>
+                    FileNameMatchesType(fileStem, decl.Name, decl.IsPartial)
+                );
 
                 for (int i = 0; i < topLevelTypes.Count; i++)
                 {
@@ -69,21 +71,38 @@ namespace Acacia.Analyzers
 
                     if (primary == null && i == 0)
                     {
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            DiagnosticDescriptors.OneTopLevelTypePerFile,
-                            decl.IdentifierLocation,
-                            decl.Name,
-                            "file '" + fileName + "' holds " + topLevelTypes.Count
-                                + " top-level types and does not match '" + decl.Name + ".cs'"));
+                        context.ReportDiagnostic(
+                            Diagnostic.Create(
+                                DiagnosticDescriptors.OneTopLevelTypePerFile,
+                                decl.IdentifierLocation,
+                                decl.Name,
+                                "file '"
+                                    + fileName
+                                    + "' holds "
+                                    + topLevelTypes.Count
+                                    + " top-level types and does not match '"
+                                    + decl.Name
+                                    + ".cs'"
+                            )
+                        );
                         continue;
                     }
 
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.OneTopLevelTypePerFile,
-                        decl.IdentifierLocation,
-                        decl.Name,
-                        "file '" + fileName + "' already holds another top-level type; "
-                            + "move '" + decl.Name + "' to '" + decl.Name + ".cs'"));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            DiagnosticDescriptors.OneTopLevelTypePerFile,
+                            decl.IdentifierLocation,
+                            decl.Name,
+                            "file '"
+                                + fileName
+                                + "' already holds another top-level type; "
+                                + "move '"
+                                + decl.Name
+                                + "' to '"
+                                + decl.Name
+                                + ".cs'"
+                        )
+                    );
                 }
 
                 return;
@@ -95,11 +114,14 @@ namespace Acacia.Analyzers
                 string expected = only.IsPartial
                     ? "'" + only.Name + ".cs' or '" + only.Name + ".<Part>.cs'"
                     : "'" + only.Name + ".cs'";
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.OneTopLevelTypePerFile,
-                    only.IdentifierLocation,
-                    only.Name,
-                    "file '" + fileName + "' should be named " + expected));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(
+                        DiagnosticDescriptors.OneTopLevelTypePerFile,
+                        only.IdentifierLocation,
+                        only.Name,
+                        "file '" + fileName + "' should be named " + expected
+                    )
+                );
             }
         }
 
@@ -114,14 +136,16 @@ namespace Acacia.Analyzers
             // variants nested directly inside their abstract record (data-enum form 2).
             if (symbol.ContainingType != null)
             {
-                bool isDataEnumRecordVariant = symbol.IsRecord
+                bool isDataEnumRecordVariant =
+                    symbol.IsRecord
                     && symbol.IsSealed
                     && symbol.ContainingType.IsRecord
                     && symbol.ContainingType.IsAbstract
                     && symbol.BaseType != null
                     && SymbolEqualityComparer.Default.Equals(
                         symbol.BaseType.OriginalDefinition,
-                        symbol.ContainingType.OriginalDefinition);
+                        symbol.ContainingType.OriginalDefinition
+                    );
 
                 if (symbol.DeclaredAccessibility == Accessibility.Public && !isDataEnumRecordVariant)
                 {
@@ -134,10 +158,9 @@ namespace Acacia.Analyzers
 
                         SyntaxNode node = syntaxRef.GetSyntax(context.CancellationToken);
                         Location loc = IdentifierLocation(node);
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            DiagnosticDescriptors.NonPublicNestedTypesOnly,
-                            loc,
-                            symbol.Name));
+                        context.ReportDiagnostic(
+                            Diagnostic.Create(DiagnosticDescriptors.NonPublicNestedTypesOnly, loc, symbol.Name)
+                        );
                     }
                 }
 
@@ -188,12 +211,14 @@ namespace Acacia.Analyzers
                 {
                     if (!string.Equals(folder, canonicalFolder, StringComparison.Ordinal))
                     {
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            DiagnosticDescriptors.OneTopLevelTypePerFile,
-                            loc,
-                            symbol.Name,
-                            "partial part '" + fileName + "' is in a different folder than '"
-                                + symbol.Name + ".cs'"));
+                        context.ReportDiagnostic(
+                            Diagnostic.Create(
+                                DiagnosticDescriptors.OneTopLevelTypePerFile,
+                                loc,
+                                symbol.Name,
+                                "partial part '" + fileName + "' is in a different folder than '" + symbol.Name + ".cs'"
+                            )
+                        );
                     }
                 }
             }
@@ -210,17 +235,19 @@ namespace Acacia.Analyzers
                 else if (child is BaseTypeDeclarationSyntax typeDecl)
                 {
                     bool isPartial = typeDecl.Modifiers.Any(token => token.IsKind(SyntaxKind.PartialKeyword));
-                    result.Add(new TopLevelDecl(
-                        typeDecl.Identifier.ValueText,
-                        isPartial,
-                        typeDecl.Identifier.GetLocation()));
+                    result.Add(
+                        new TopLevelDecl(typeDecl.Identifier.ValueText, isPartial, typeDecl.Identifier.GetLocation())
+                    );
                 }
                 else if (child is DelegateDeclarationSyntax delegateDecl)
                 {
-                    result.Add(new TopLevelDecl(
-                        delegateDecl.Identifier.ValueText,
-                        false,
-                        delegateDecl.Identifier.GetLocation()));
+                    result.Add(
+                        new TopLevelDecl(
+                            delegateDecl.Identifier.ValueText,
+                            false,
+                            delegateDecl.Identifier.GetLocation()
+                        )
+                    );
                 }
             }
         }
@@ -238,8 +265,7 @@ namespace Acacia.Analyzers
             }
 
             string prefix = typeName + ".";
-            return fileStem.StartsWith(prefix, StringComparison.Ordinal)
-                && fileStem.Length > prefix.Length;
+            return fileStem.StartsWith(prefix, StringComparison.Ordinal) && fileStem.Length > prefix.Length;
         }
 
         private static string FolderOf(string normalizedPath)

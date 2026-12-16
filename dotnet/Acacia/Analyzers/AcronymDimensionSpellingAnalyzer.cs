@@ -20,7 +20,8 @@ namespace Acacia.Analyzers
                 SymbolKind.Method,
                 SymbolKind.Property,
                 SymbolKind.Field,
-                SymbolKind.Event);
+                SymbolKind.Event
+            );
         }
 
         private static void AnalyzeSymbol(SymbolAnalysisContext context)
@@ -67,14 +68,19 @@ namespace Acacia.Analyzers
                 }
             }
 
-            string? reason = NameConventions.CheckUiAndDimensionSpelling(symbol.Name);
+            string? reason = NameConventions.CheckSpelling(
+                symbol is INamedTypeSymbol { TypeKind: TypeKind.Interface }
+                && symbol.Name.Length > 1
+                && symbol.Name[0] == 'I'
+                && char.IsUpper(symbol.Name[1])
+                    ? symbol.Name.Substring(1)
+                    : symbol.Name
+            );
             if (reason != null)
             {
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.AcronymAndDimensionSpelling,
-                    location,
-                    symbol.Name,
-                    reason));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(DiagnosticDescriptors.AcronymAndDimensionSpelling, location, symbol.Name, reason)
+                );
             }
         }
 

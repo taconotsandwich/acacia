@@ -1,0 +1,264 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Xunit;
+
+namespace Acacia.Analyzers.Tests;
+
+public sealed class TwinMismatchTests
+{
+    private static string Tsv(params string[] rows) =>
+        string.Join("\n", ["# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript", .. rows]);
+
+    private static Task<ImmutableArray<Diagnostic>> RunAsync(string rustApi, string source) =>
+        AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/Mismatch.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi
+        );
+
+    [Fact]
+    public async Task PluralAgainstSingularTypeIsOneMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-environment\tAcacia.Engine\tstruct\tContactShadow\t\t\tscript"),
+            """
+            namespace Acacia.Engine;
+            public struct ContactShadows { }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("'ContactShadows'", only.GetMessage());
+        Assert.Contains("'ContactShadow'", only.GetMessage());
+        Assert.Contains("acacia-environment", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task ExtraWordInOneNameIsOneMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-render\tAcacia.Engine\tstruct\tSkyboxRenderFeature\t\t\tscript"),
+            """
+            namespace Acacia.Engine;
+            public sealed class SkyboxFeature { }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+    }
+
+    [Fact]
+    public async Task OneDifferingWordIsOneMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-audio-mixer\tAcacia.Engine\tstruct\tAudioEffectConfig\t\t\tscript"),
+            """
+            namespace Acacia.Engine;
+            public sealed class AudioEffectPreset { }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("AudioEffectPreset", only.GetMessage());
+        Assert.Contains("AudioEffectConfig", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task UnrelatedNamesStayTwoMissingTwinWarnings()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-ecs\tAcacia.Engine\tstruct\tCompass\t\t\tscript"),
+            """
+            namespace Acacia.Engine;
+            public sealed class Lantern { }
+            """
+        );
+
+        Assert.Equal(2, diags.Length);
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("Lantern"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Compass"));
+    }
+
+    [Fact]
+    public async Task DifferentDimensionsDoNotPair()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-zone\tAcacia.Engine\tstruct\tZone2D\t\t\tscript"),
+            """
+            namespace Acacia.Engine;
+            public sealed class Zone3D { }
+            """
+        );
+
+        Assert.DoesNotContain(diags, d => d.Id == "ACAAPI010");
+        Assert.Equal(2, diags.Length);
+    }
+
+    [Fact]
+    public async Task MemberNamedDifferentlyInAMatchedTypeIsOneMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-tween\tAcacia.Engine\tstruct\tTimer\t\t\tscript",
+                "acacia-tween\tAcacia.Engine\tmethod\tTimer\tduration_seconds\tself\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public sealed class Timer { public float Duration() => 0f; }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("Timer.Duration", only.GetMessage());
+        Assert.Contains("Timer::duration_seconds", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task TryFindPathAgainstInfallibleFindPathStaysAMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-navigation3d\tAcacia.Engine\tstruct\tTiledNavMeshQuery\t\t\tscript",
+                "acacia-navigation3d\tAcacia.Engine\tmethod\tTiledNavMeshQuery\tfind_path\tself\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public sealed class TiledNavMeshQuery
+            {
+                public bool TryFindPath(float from, float to, out float[] path) { path = new float[0]; return true; }
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+    }
+
+    [Fact]
+    public async Task PlainMethodDoesNotHideTryMismatch()
+    {
+        var diags = await RunAsync(
+            Tsv(
+                "acacia-navigation3d\tAcacia.Engine\tstruct\tTiledNavMeshQuery\t\t\tscript",
+                "acacia-navigation3d\tAcacia.Engine\tmethod\tTiledNavMeshQuery\tfind_path\tself\tscript"
+            ),
+            """
+            public class TiledNavMeshQuery
+            {
+                public int FindPath() => 0;
+                public bool TryFindPath(out int path) { path = 0; return false; }
+            }
+            """
+        );
+        var mismatch = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", mismatch.Id);
+        Assert.Contains("TryFindPath", mismatch.GetMessage());
+    }
+
+    [Fact]
+    public async Task SharedWordsAndAmbiguousMatchesStayWarnings()
+    {
+        var diags = await RunAsync(
+            Tsv(
+                "acacia-ecs\tAcacia.Engine\tstruct\tWorld\t\t\tscript",
+                "acacia-ecs\tAcacia.Engine\tmethod\tWorld\tset_tags\tself\tscript",
+                "acacia-ecs\tAcacia.Engine\tmethod\tWorld\tclock\tself\tscript"
+            ),
+            """
+            public class World
+            {
+                public void FindTags() { }
+                public int GameClock => 0;
+                public int RealClock => 0;
+            }
+            """
+        );
+        Assert.Equal(5, diags.Length);
+        Assert.All(diags, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+    }
+
+    [Fact]
+    public async Task DifferentSubjectsWithSameVerbAndSuffixStayWarnings()
+    {
+        var diags = await RunAsync(
+            Tsv(
+                "acacia-audio\tAcacia.Engine\tstruct\tMixer\t\t\tscript",
+                "acacia-audio\tAcacia.Engine\tmethod\tMixer\tset_bus_paused\tself\tscript"
+            ),
+            "public class Mixer { public void SetCapturePaused() { } }"
+        );
+        Assert.Equal(2, diags.Length);
+        Assert.All(diags, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+    }
+
+    [Fact]
+    public async Task CommandsAndDataWithTheSameNounAreDifferentItems()
+    {
+        var diags = await RunAsync(
+            Tsv(
+                "acacia-net\tAcacia.Engine\tstruct\tServer\t\t\tscript",
+                "acacia-net\tAcacia.Engine\tmethod\tServer\tclear_routes\tself\tscript",
+                "acacia-net\tAcacia.Engine\tfield\tServer\tclient_list\t\tscript"
+            ),
+            "public class Server { public int Routes => 0; public void Client() { } }"
+        );
+        Assert.Equal(4, diags.Length);
+        Assert.All(diags, d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
+    }
+
+    [Fact]
+    public async Task StaticModuleMemberNamedDifferentlyIsOneMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv("acacia-curve\tAcacia.Engine\tfn\t\tsample_linear\tmods=curve\tscript"),
+            """
+            namespace Acacia.Engine;
+            public static class Curve
+            {
+                public static float SampleLinearly(float x) => x;
+            }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("Curve.SampleLinearly", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task EnumMemberNamedDifferentlyIsOneMismatch()
+    {
+        ImmutableArray<Diagnostic> diags = await RunAsync(
+            Tsv(
+                "acacia-audio\tAcacia.Engine\tenum\tFalloff\t\t\tscript",
+                "acacia-audio\tAcacia.Engine\tvariant\tFalloff\tLinear\tunit\tscript",
+                "acacia-audio\tAcacia.Engine\tvariant\tFalloff\tInverseSquare\tunit\tscript"
+            ),
+            """
+            namespace Acacia.Engine;
+            public enum Falloff { Linear, InverseSquareLaw }
+            """
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI010", only.Id);
+        Assert.Contains("Falloff.InverseSquareLaw", only.GetMessage());
+    }
+
+    [Fact]
+    public void MissingTwinsAreWarningsAndNameProblemsAreErrors()
+    {
+        Assert.Equal(DiagnosticSeverity.Warning, DiagnosticDescriptors.MissingRustTwin.DefaultSeverity);
+        Assert.Equal(DiagnosticSeverity.Warning, DiagnosticDescriptors.MissingCSharpTwin.DefaultSeverity);
+        Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.NameMismatch.DefaultSeverity);
+        Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.NonPublicNestedTypesOnly.DefaultSeverity);
+        Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.NamespaceEqualsFolder.DefaultSeverity);
+        Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.OneTopLevelTypePerFile.DefaultSeverity);
+        Assert.Equal(DiagnosticSeverity.Error, DiagnosticDescriptors.NoRustTwinNeedsReason.DefaultSeverity);
+    }
+}

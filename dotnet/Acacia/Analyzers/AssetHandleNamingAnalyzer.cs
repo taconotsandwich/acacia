@@ -17,8 +17,7 @@ namespace Acacia.Analyzers
             context.EnableConcurrentExecution();
             context.RegisterCompilationStartAction(startContext =>
             {
-                INamedTypeSymbol? assetType =
-                    startContext.Compilation.GetTypeByMetadataName("Acacia.Engine.Asset");
+                INamedTypeSymbol? assetType = startContext.Compilation.GetTypeByMetadataName("Acacia.Engine.Asset");
                 if (assetType == null)
                 {
                     return;
@@ -26,7 +25,8 @@ namespace Acacia.Analyzers
 
                 startContext.RegisterSymbolAction(
                     symbolContext => AnalyzeNamedType(symbolContext, assetType),
-                    SymbolKind.NamedType);
+                    SymbolKind.NamedType
+                );
             });
         }
 
@@ -37,10 +37,12 @@ namespace Acacia.Analyzers
                 return;
             }
 
-            if (typeSymbol.TypeKind != TypeKind.Class
+            if (
+                typeSymbol.TypeKind != TypeKind.Class
                 || typeSymbol.IsImplicitlyDeclared
                 || SymbolEqualityComparer.Default.Equals(typeSymbol, assetType)
-                || !DerivesFrom(typeSymbol, assetType))
+                || !DerivesFrom(typeSymbol, assetType)
+            )
             {
                 return;
             }
@@ -59,24 +61,30 @@ namespace Acacia.Analyzers
             if (!typeSymbol.Name.EndsWith("Asset", StringComparison.Ordinal))
             {
                 string reason;
-                if (typeSymbol.Name.EndsWith("Asset2D", StringComparison.Ordinal)
-                    || typeSymbol.Name.EndsWith("Asset3D", StringComparison.Ordinal))
+                if (
+                    typeSymbol.Name.EndsWith("Asset2D", StringComparison.Ordinal)
+                    || typeSymbol.Name.EndsWith("Asset3D", StringComparison.Ordinal)
+                )
                 {
                     string dim = typeSymbol.Name.Substring(typeSymbol.Name.Length - 2);
                     string stem = typeSymbol.Name.Substring(0, typeSymbol.Name.Length - 7);
-                    reason = "places dimension suffix '" + dim + "' after 'Asset'; move 'Asset' to the end "
-                        + "(for example, '" + stem + dim + "Asset')";
+                    reason =
+                        "places dimension suffix '"
+                        + dim
+                        + "' after 'Asset'; move 'Asset' to the end "
+                        + "(for example, '"
+                        + stem
+                        + dim
+                        + "Asset')";
                 }
                 else
                 {
                     reason = "must end in 'Asset' after any dimension suffix (for example, 'Tileset3DAsset')";
                 }
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.AssetHandleSuffix,
-                    location,
-                    typeSymbol.Name,
-                    reason));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(DiagnosticDescriptors.AssetHandleSuffix, location, typeSymbol.Name, reason)
+                );
             }
         }
 

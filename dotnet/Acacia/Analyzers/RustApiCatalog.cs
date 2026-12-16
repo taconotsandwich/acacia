@@ -17,6 +17,7 @@ namespace Acacia.Analyzers
                 Name = name;
                 Detail = detail;
                 Normalized = NameConventions.NormalizeIdentifierWords(name);
+                PairKey = kind is "method" or "fn" ? ParsePairKey(name) : null;
                 ModuleHomes = new HashSet<string>(StringComparer.Ordinal);
 
                 if (!string.IsNullOrEmpty(detail))
@@ -54,9 +55,44 @@ namespace Acacia.Analyzers
             public string Name { get; }
             public string Detail { get; }
             public string Normalized { get; }
+
+            /// <summary>
+            /// The normalized name of the member this one pairs with when it has no C# twin of its
+            /// own: <c>x_mut</c> pairs with <c>x</c>, and the builder <c>with_x</c> pairs with the
+            /// field <c>x</c>. Null when the member pairs with nothing.
+            /// </summary>
+            public string? PairKey { get; }
+
             public bool IsFallible { get; }
             public bool IsTraitMethod { get; }
             public HashSet<string> ModuleHomes { get; }
+
+            public bool Matches(HashSet<string> csKeys, bool fieldOrProperty = false)
+            {
+                return csKeys.Contains(Normalized)
+                    || (
+                        PairKey != null
+                        && (fieldOrProperty || !Name.StartsWith("with_", StringComparison.Ordinal))
+                        && csKeys.Contains(PairKey)
+                    );
+            }
+
+            private static string? ParsePairKey(string name)
+            {
+                const string mutSuffix = "_mut";
+                const string withPrefix = "with_";
+                if (name.Length > mutSuffix.Length && name.EndsWith(mutSuffix, StringComparison.Ordinal))
+                {
+                    return NameConventions.NormalizeIdentifierWords(name.Substring(0, name.Length - mutSuffix.Length));
+                }
+
+                if (name.Length > withPrefix.Length && name.StartsWith(withPrefix, StringComparison.Ordinal))
+                {
+                    return NameConventions.NormalizeIdentifierWords(name.Substring(withPrefix.Length));
+                }
+
+                return null;
+            }
         }
 
         internal sealed class RustTypeInfo
@@ -182,8 +218,14 @@ namespace Acacia.Analyzers
                     string memberName = parts[4];
                     string detail = parts[5];
 
-                    if (kind == "struct" || kind == "enum" || kind == "data_enum"
-                        || kind == "trait" || kind == "type_alias" || kind == "union")
+                    if (
+                        kind == "struct"
+                        || kind == "enum"
+                        || kind == "data_enum"
+                        || kind == "trait"
+                        || kind == "type_alias"
+                        || kind == "union"
+                    )
                     {
                         if (!catalog.TypesByName.TryGetValue(typeName, out RustTypeInfo? info))
                         {
@@ -278,7 +320,8 @@ namespace Acacia.Analyzers
             RustApiCatalog catalog,
             string crateName,
             string defaultKind,
-            string typeName)
+            string typeName
+        )
         {
             if (!catalog.TypesByName.TryGetValue(typeName, out RustTypeInfo? info))
             {

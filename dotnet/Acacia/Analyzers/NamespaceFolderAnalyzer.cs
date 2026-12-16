@@ -46,15 +46,19 @@ namespace Acacia.Analyzers
 
             if (namespaces.Count == 0)
             {
-                MemberDeclarationSyntax? firstTopType = unit.Members.FirstOrDefault(
-                    member => member is BaseTypeDeclarationSyntax || member is DelegateDeclarationSyntax);
+                MemberDeclarationSyntax? firstTopType = unit.Members.FirstOrDefault(member =>
+                    member is BaseTypeDeclarationSyntax || member is DelegateDeclarationSyntax
+                );
                 if (firstTopType != null)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.NamespaceEqualsFolder,
-                        firstTopType.GetLocation(),
-                        "<global>",
-                        expected));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            DiagnosticDescriptors.NamespaceEqualsFolder,
+                            firstTopType.GetLocation(),
+                            "<global>",
+                            expected
+                        )
+                    );
                 }
 
                 return;
@@ -71,18 +75,19 @@ namespace Acacia.Analyzers
                 string actual = FullNamespaceName(ns);
                 if (!string.Equals(actual, expected, StringComparison.Ordinal))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.NamespaceEqualsFolder,
-                        ns.Name.GetLocation(),
-                        actual,
-                        expected));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            DiagnosticDescriptors.NamespaceEqualsFolder,
+                            ns.Name.GetLocation(),
+                            actual,
+                            expected
+                        )
+                    );
                 }
             }
         }
 
-        private static void CollectNamespaces(
-            SyntaxNode container,
-            List<BaseNamespaceDeclarationSyntax> result)
+        private static void CollectNamespaces(SyntaxNode container, List<BaseNamespaceDeclarationSyntax> result)
         {
             foreach (SyntaxNode child in container.ChildNodes())
             {

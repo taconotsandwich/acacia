@@ -16,17 +16,22 @@ namespace Acacia.Analyzers
                 return true;
             }
 
-            if (path.IndexOf("/obj/", StringComparison.OrdinalIgnoreCase) >= 0
-                || path.IndexOf("/bin/", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (
+                path.IndexOf("/obj/", StringComparison.OrdinalIgnoreCase) >= 0
+                || path.IndexOf("/bin/", StringComparison.OrdinalIgnoreCase) >= 0
+                || path.IndexOf("/dotnet/Acacia/Analyzers/Markers/", StringComparison.OrdinalIgnoreCase) >= 0
+            )
             {
                 return true;
             }
 
             string fileName = Path.GetFileName(path);
-            if (fileName.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
+            if (
+                fileName.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
                 || fileName.EndsWith(".generated.cs", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(fileName, "AssemblyInfo.cs", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(fileName, "GlobalUsings.cs", StringComparison.OrdinalIgnoreCase))
+                || string.Equals(fileName, "GlobalUsings.cs", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 return true;
             }
@@ -34,8 +39,7 @@ namespace Acacia.Analyzers
             if (string.Equals(fileName, "Program.cs", StringComparison.OrdinalIgnoreCase))
             {
                 SyntaxNode root = tree.GetRoot();
-                if (root is CompilationUnitSyntax unit
-                    && unit.Members.OfType<GlobalStatementSyntax>().Any())
+                if (root is CompilationUnitSyntax unit && unit.Members.OfType<GlobalStatementSyntax>().Any())
                 {
                     return true;
                 }
@@ -59,8 +63,10 @@ namespace Acacia.Analyzers
             }
 
             string slashed = path.Replace('\\', '/');
-            if (slashed.IndexOf("/./", StringComparison.Ordinal) < 0
-                && slashed.IndexOf("/../", StringComparison.Ordinal) < 0)
+            if (
+                slashed.IndexOf("/./", StringComparison.Ordinal) < 0
+                && slashed.IndexOf("/../", StringComparison.Ordinal) < 0
+            )
             {
                 return slashed;
             }
@@ -123,16 +129,11 @@ namespace Acacia.Analyzers
             return folder.Replace('/', '.');
         }
 
-        public static string? CheckUiAndDimensionSpelling(string name)
+        public static string? CheckSpelling(string name)
         {
             if (string.IsNullOrEmpty(name))
             {
                 return null;
-            }
-
-            if (ContainsBadUiToken(name))
-            {
-                return "use 'UI' instead of 'Ui'";
             }
 
             if (ContainsSeparatedDimension(name))
@@ -145,38 +146,70 @@ namespace Acacia.Analyzers
                 return "spell dimension suffixes uppercase as '2D'/'3D'";
             }
 
-            return null;
-        }
-
-        public static bool ContainsBadUiToken(string name)
-        {
-            for (int i = 0; i + 1 < name.Length; i++)
+            int i = 0;
+            while (i < name.Length)
             {
-                if (name[i] == 'U' && name[i + 1] == 'i')
+                if (!char.IsUpper(name[i]) || (i > 0 && name[i] == 'D' && (name[i - 1] == '2' || name[i - 1] == '3')))
                 {
-                    bool startBoundary = i == 0
-                        || char.IsLower(name[i - 1])
-                        || char.IsDigit(name[i - 1])
-                        || name[i - 1] == '_';
-                    bool endBoundary = i + 2 == name.Length
-                        || !char.IsLower(name[i + 2]);
-                    if (startBoundary && endBoundary)
+                    i++;
+                    continue;
+                }
+
+                int start = i;
+                while (i < name.Length && char.IsUpper(name[i]))
+                {
+                    i++;
+                }
+                int end = i;
+                while (i < name.Length && char.IsLower(name[i]))
+                {
+                    i++;
+                }
+
+                // GPUReadback splits before R, but the s in VCAs is a plural suffix.
+                if (i > end && !(i == end + 1 && name[end] == 's'))
+                {
+                    end--;
+                    string word = name.Substring(end, i - end);
+                    if (
+                        word
+                        is "Ui"
+                            or "Ik"
+                            or "Gc"
+                            or "Io"
+                            or "Ai"
+                            or "Ar"
+                            or "Vr"
+                            or "Xr"
+                            or "Uv"
+                            or "Ip"
+                            or "Os"
+                            or "Fk"
+                    )
                     {
-                        return true;
+                        return $"use '{word.ToUpperInvariant()}' instead of '{word}'";
                     }
+                }
+
+                if (end - start >= 3)
+                {
+                    string acronym = name.Substring(start, end - start);
+                    return $"use '{acronym[0] + acronym.Substring(1).ToLowerInvariant()}' instead of '{acronym}'";
                 }
             }
 
-            return false;
+            return null;
         }
 
         public static bool ContainsSeparatedDimension(string name)
         {
             for (int i = 0; i + 2 < name.Length; i++)
             {
-                if (name[i] == '_'
+                if (
+                    name[i] == '_'
                     && (name[i + 1] == '2' || name[i + 1] == '3')
-                    && (name[i + 2] == 'D' || name[i + 2] == 'd'))
+                    && (name[i + 2] == 'D' || name[i + 2] == 'd')
+                )
                 {
                     bool endBoundary = i + 3 == name.Length || !char.IsLower(name[i + 3]);
                     if (endBoundary)
@@ -261,9 +294,13 @@ namespace Acacia.Analyzers
                     {
                         sb.Append('_');
                     }
-                    else if (isDigit && !prevDigit && (ch == '2' || ch == '3')
+                    else if (
+                        isDigit
+                        && !prevDigit
+                        && (ch == '2' || ch == '3')
                         && i + 1 < pascalName.Length
-                        && (pascalName[i + 1] == 'D' || pascalName[i + 1] == 'd'))
+                        && (pascalName[i + 1] == 'D' || pascalName[i + 1] == 'd')
+                    )
                     {
                         sb.Append('_');
                     }

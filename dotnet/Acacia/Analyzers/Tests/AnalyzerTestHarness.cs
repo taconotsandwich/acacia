@@ -14,19 +14,19 @@ internal static class AnalyzerTestHarness
         IEnumerable<(string Path, string Source)> files,
         string assemblyName = "Acacia.Engine",
         string? rustPublicApiTsv = null,
-        IReadOnlyDictionary<string, string>? globalOptions = null)
+        IReadOnlyDictionary<string, string>? globalOptions = null
+    )
     {
         var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
-        SyntaxTree[] trees = files
-            .Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path))
-            .ToArray();
+        SyntaxTree[] trees = files.Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path)).ToArray();
 
         var refs = new List<MetadataReference>
         {
             MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Enumerable).Assembly.Location),
             MetadataReference.CreateFromFile(
-                typeof(System.Runtime.AssemblyTargetedPatchBandAttribute).Assembly.Location),
+                typeof(System.Runtime.AssemblyTargetedPatchBandAttribute).Assembly.Location
+            ),
         };
         string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
         string systemRuntime = Path.Combine(runtimeDir, "System.Runtime.dll");
@@ -43,30 +43,28 @@ internal static class AnalyzerTestHarness
 
         var specificOptions = analyzer.SupportedDiagnostics.ToDictionary(
             d => d.Id,
-            _ => ReportDiagnostic.Warn);
+            d => d.DefaultSeverity == DiagnosticSeverity.Error ? ReportDiagnostic.Error : ReportDiagnostic.Warn
+        );
 
-        var compilationOptions = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
-            .WithSpecificDiagnosticOptions(specificOptions);
+        var compilationOptions = new CSharpCompilationOptions(
+            OutputKind.DynamicallyLinkedLibrary
+        ).WithSpecificDiagnosticOptions(specificOptions);
 
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            assemblyName,
-            trees,
-            refs,
-            compilationOptions);
+        CSharpCompilation compilation = CSharpCompilation.Create(assemblyName, trees, refs, compilationOptions);
 
         var additionalFiles = ImmutableArray<AdditionalText>.Empty;
         if (rustPublicApiTsv != null)
         {
             additionalFiles = ImmutableArray.Create<AdditionalText>(
-                new InMemoryAdditionalText("/repo/.config/rust-public-api.tsv", rustPublicApiTsv));
+                new InMemoryAdditionalText("/repo/.config/rust-public-api.tsv", rustPublicApiTsv)
+            );
         }
 
-        var options = globalOptions != null
-            ? new AnalyzerOptions(additionalFiles, new InMemoryConfigOptionsProvider(globalOptions))
-            : new AnalyzerOptions(additionalFiles);
-        CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers(
-            ImmutableArray.Create(analyzer),
-            options);
+        var options =
+            globalOptions != null
+                ? new AnalyzerOptions(additionalFiles, new InMemoryConfigOptionsProvider(globalOptions))
+                : new AnalyzerOptions(additionalFiles);
+        CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers(ImmutableArray.Create(analyzer), options);
 
         return await withAnalyzers.GetAnalyzerDiagnosticsAsync().ConfigureAwait(false);
     }
@@ -104,8 +102,9 @@ internal static class AnalyzerTestHarness
 
     private sealed class InMemoryConfigOptions : AnalyzerConfigOptions
     {
-        public static readonly InMemoryConfigOptions Empty =
-            new InMemoryConfigOptions(new Dictionary<string, string>());
+        public static readonly InMemoryConfigOptions Empty = new InMemoryConfigOptions(
+            new Dictionary<string, string>()
+        );
 
         private readonly IReadOnlyDictionary<string, string> values;
 

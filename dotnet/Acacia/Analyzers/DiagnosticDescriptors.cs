@@ -15,49 +15,54 @@ namespace Acacia.Analyzers
             isEnabledByDefault: false,
             description: "Every C# class deriving from Acacia.Engine.Asset (data assets included) "
                 + "stands for one Rust asset type and must end in 'Asset', placed after any 2D/3D "
-                + "dimension suffix.");
+                + "dimension suffix."
+        );
 
         public static readonly DiagnosticDescriptor AcronymAndDimensionSpelling = new DiagnosticDescriptor(
             id: "ACAAPI002",
-            title: "Spell UI uppercase and attach 2D/3D to the word",
-            messageFormat: "Identifier '{0}' has invalid UI/2D/3D spelling: {1}",
+            title: "Use word case for long acronyms and uppercase for two-letter acronyms and dimensions",
+            messageFormat: "Identifier '{0}' has invalid spelling: {1}",
             category: Category,
-            defaultSeverity: DiagnosticSeverity.Warning,
+            defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: false,
-            description: "Externally visible type and member names must spell UI as 'UI' (never 'Ui') and "
-                + "attach '2D'/'3D' directly to the word in uppercase with no underscore separator.");
+            description: "Spell acronyms such as Gpu and Http as words, keep two-letter acronyms uppercase "
+                + "and attach 2D or 3D directly to the word."
+        );
 
         public static readonly DiagnosticDescriptor NamespaceEqualsFolder = new DiagnosticDescriptor(
             id: "ACAAPI003",
             title: "Namespace must match the folder path under dotnet/",
             messageFormat: "Namespace '{0}' does not match expected folder namespace '{1}'",
             category: Category,
-            defaultSeverity: DiagnosticSeverity.Warning,
+            defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: false,
             description: "Authored C# files under dotnet/ must declare the namespace matching their folder "
-                + "path under dotnet/ with '/' replaced by '.'.");
+                + "path under dotnet/ with '/' replaced by '.'."
+        );
 
         public static readonly DiagnosticDescriptor OneTopLevelTypePerFile = new DiagnosticDescriptor(
             id: "ACAAPI004",
             title: "Authored file must hold one top-level type matching the file name",
             messageFormat: "Type '{0}' breaks the file-layout rule: {1}",
             category: Category,
-            defaultSeverity: DiagnosticSeverity.Warning,
+            defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: false,
             description: "Each authored C# file must hold one top-level type named after the file "
                 + "(generic Foo<T> in Foo.cs). Partial parts use Type.<Part>.cs in the same folder, "
-                + "each holding only that type.");
+                + "each holding only that type."
+        );
 
         public static readonly DiagnosticDescriptor NonPublicNestedTypesOnly = new DiagnosticDescriptor(
             id: "ACAAPI005",
             title: "Nested types must be non-public",
             messageFormat: "Nested type '{0}' must be non-public; move public types to top-level files",
             category: Category,
-            defaultSeverity: DiagnosticSeverity.Warning,
+            defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: false,
             description: "Nested types are allowed only when non-public, except public sealed record "
                 + "variants nested inside their abstract record (data-enum form 2). Other public types "
-                + "must live in their own top-level file.");
+                + "must live in their own top-level file."
+        );
 
         public static readonly DiagnosticDescriptor NoObsoleteAttribute = new DiagnosticDescriptor(
             id: "ACAAPI006",
@@ -67,7 +72,8 @@ namespace Acacia.Analyzers
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: false,
             description: "Public API renames are outright with no compatibility layer or [Obsolete] "
-                + "migration attributes.");
+                + "migration attributes."
+        );
 
         public static readonly DiagnosticDescriptor MissingRustTwin = new DiagnosticDescriptor(
             id: "ACAAPI007",
@@ -79,7 +85,8 @@ namespace Acacia.Analyzers
             description: "Every public C# type and member in a script-facing assembly must have a matching "
                 + "Rust twin exported through its crate's pub mod script under the Acacia naming and "
                 + "overload-mapping rules.",
-            customTags: WellKnownDiagnosticTags.CompilationEnd);
+            customTags: WellKnownDiagnosticTags.CompilationEnd
+        );
 
         public static readonly DiagnosticDescriptor MissingCSharpTwin = new DiagnosticDescriptor(
             id: "ACAAPI008",
@@ -91,7 +98,8 @@ namespace Acacia.Analyzers
             description: "Every Rust item exported through a crate's pub mod script (and every public "
                 + "member of an exported type) must have a matching C# twin in its target script-facing "
                 + "assembly under the Acacia naming and mapping rules.",
-            customTags: WellKnownDiagnosticTags.CompilationEnd);
+            customTags: WellKnownDiagnosticTags.CompilationEnd
+        );
 
         public static readonly DiagnosticDescriptor TwinSeedMatch = new DiagnosticDescriptor(
             id: "ACAAPI009",
@@ -102,6 +110,32 @@ namespace Acacia.Analyzers
             isEnabledByDefault: false,
             description: "Emits matched Rust item and C# twin pairs when AcaciaEmitTwinSeed=true is "
                 + "passed to generate the per-crate pub mod script seed list.",
-            customTags: WellKnownDiagnosticTags.CompilationEnd);
+            customTags: WellKnownDiagnosticTags.CompilationEnd
+        );
+
+        public static readonly DiagnosticDescriptor NameMismatch = new DiagnosticDescriptor(
+            id: "ACAAPI010",
+            title: "Rust and C# name the same item differently",
+            messageFormat: "C# {0} '{1}' and Rust {2} '{3}' (crate '{4}') name the same item differently; "
+                + "use one name in both languages",
+            category: Category,
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: false,
+            description: "A public C# item and a public Rust item that have no twin by name, sit in the same "
+                + "scope and share most of their words are one concept under two names. Rename one side so "
+                + "that both use the same words in the same order.",
+            customTags: WellKnownDiagnosticTags.CompilationEnd
+        );
+
+        public static readonly DiagnosticDescriptor NoRustTwinNeedsReason = new DiagnosticDescriptor(
+            id: "ACAAPI011",
+            title: "NoRustTwin needs a reason",
+            messageFormat: "[NoRustTwin] on '{0}' needs a non-empty reason that says why the item has no Rust twin",
+            category: Category,
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: false,
+            description: "An item marked [NoRustTwin(\"reason\")] is left out of the Rust twin check, so the "
+                + "reason must say why the difference is deliberate."
+        );
     }
 }

@@ -20,7 +20,8 @@ public sealed class ObsoleteUsageTests
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new ObsoleteUsageAnalyzer(),
-            [("/repo/dotnet/Acacia/Engine/CleanType.cs", source)]);
+            [("/repo/dotnet/Acacia/Engine/CleanType.cs", source)]
+        );
 
         Assert.Empty(diags);
     }
@@ -41,7 +42,8 @@ public sealed class ObsoleteUsageTests
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new ObsoleteUsageAnalyzer(),
-            [("/repo/dotnet/Acacia/Engine/OldType.cs", source)]);
+            [("/repo/dotnet/Acacia/Engine/OldType.cs", source)]
+        );
 
         Assert.Equal(2, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI006", d.Id));

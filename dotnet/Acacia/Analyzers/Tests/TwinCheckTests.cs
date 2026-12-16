@@ -29,7 +29,8 @@ public sealed class TwinCheckTests
             "acacia-audio\tAcacia.Engine\tvariant_field\tAudioPlacement::At2D\tposition\t\tscript",
             "acacia-vfx\tAcacia.Engine\tdata_enum\tTagPayload\t\t\tscript",
             "acacia-vfx\tAcacia.Engine\tvariant\tTagPayload\tFloat\tdata\tscript",
-            "acacia-vfx\tAcacia.Engine\tvariant\tTagPayload\tInt\tdata\tscript");
+            "acacia-vfx\tAcacia.Engine\tvariant\tTagPayload\tInt\tdata\tscript"
+        );
 
         string source = """
             using System;
@@ -85,7 +86,8 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/TwinGood.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
         Assert.Empty(diags);
     }
@@ -98,8 +100,9 @@ public sealed class TwinCheckTests
             "# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript",
             "acacia-ecs\tAcacia.Engine\tstruct\tTransform2D\t\t\tscript",
             "acacia-ecs\tAcacia.Engine\tfield\tTransform2D\tposition\t\tscript",
-            "acacia-ecs\tAcacia.Engine\tmethod\tTransform2D\trust_only_method\tself\tscript",
-            "acacia-ecs\tAcacia.Engine\tstruct\tRustOnlyType\t\t\tscript");
+            "acacia-ecs\tAcacia.Engine\tmethod\tTransform2D\tbounce\tself\tscript",
+            "acacia-ecs\tAcacia.Engine\tstruct\tCompass\t\t\tscript"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -107,22 +110,23 @@ public sealed class TwinCheckTests
             public struct Transform2D
             {
                 public float Position;
-                public void CSharpOnlyMethod() { }
+                public void Spin() { }
             }
 
-            public sealed class CSharpOnlyType { }
+            public sealed class Lantern { }
             """;
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/TwinBad.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("CSharpOnlyType"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("Transform2D.CSharpOnlyMethod"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("RustOnlyType"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Transform2D::rust_only_method"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("Lantern"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("Transform2D.Spin"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Compass"));
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Transform2D::bounce"));
         Assert.Equal(4, diags.Length);
     }
 
@@ -136,7 +140,8 @@ public sealed class TwinCheckTests
             "acacia-physics2d\tAcacia.Engine\tstruct\tUnexportedInternal\t\t\t",
             "acacia-physics2d\tAcacia.Engine\tstruct\tExportedMatched\t\t\tscript",
             "acacia-physics2d\tAcacia.Engine\tmethod\tExportedMatched\tmissing_member\tself\tscript",
-            "acacia-physics2d\tAcacia.Engine\tstruct\tUnexportedRustTwin\t\t\t");
+            "acacia-physics2d\tAcacia.Engine\tstruct\tUnexportedRustTwin\t\t\t"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -149,7 +154,8 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/ScriptBoundary.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
         // 1. Exported through `script` and missing a C# twin -> flagged (ACAAPI008).
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ExportedMissing"));
@@ -169,7 +175,8 @@ public sealed class TwinCheckTests
             "\n",
             "acacia-script-rs\tAcacia.Engine\tmethod\tUpdate\tupdate\ttrait\tscript",
             "acacia-script-rs\tAcacia.Engine\ttrait\tUpdate\t\t\tscript",
-            "acacia-core\tAcacia.Engine\tstruct\tNotATrait\t\t\tscript");
+            "acacia-core\tAcacia.Engine\tstruct\tNotATrait\t\t\tscript"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -181,11 +188,14 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/TraitMap.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
         Assert.DoesNotContain(diags, d => d.GetMessage().Contains("IUpdate") || d.GetMessage().Contains("'Update'"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("INotATrait"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("NotATrait"));
+        Assert.DoesNotContain(diags, d => d.Id == "ACAAPI007" || d.Id == "ACAAPI008");
+        Assert.Contains(diags, d =>
+            d.Id == "ACAAPI010" && d.GetMessage().Contains("INotATrait") && d.GetMessage().Contains("'NotATrait'")
+        );
     }
 
     [Fact]
@@ -195,7 +205,8 @@ public sealed class TwinCheckTests
             "\n",
             "acacia-curve\tAcacia.Engine\tstruct\tEase\t\t\tscript",
             "acacia-curve\tAcacia.Engine\tmethod\tEase\tfrom_name\tassoc|fallible\tscript",
-            "acacia-curve\tAcacia.Engine\tmethod\tEase\tevaluate\tself\tscript");
+            "acacia-curve\tAcacia.Engine\tmethod\tEase\tevaluate\tself\tscript"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -210,12 +221,16 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/TryOut.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
         Assert.DoesNotContain(diags, d => d.GetMessage().Contains("TryFromName"));
         Assert.DoesNotContain(diags, d => d.GetMessage().Contains("from_name"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("Ease.TryEvaluate"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("Ease::evaluate"));
+        Assert.Contains(diags, d =>
+            d.Id == "ACAAPI010"
+            && d.GetMessage().Contains("Ease.TryEvaluate")
+            && d.GetMessage().Contains("Ease::evaluate")
+        );
     }
 
     [Fact]
@@ -229,7 +244,8 @@ public sealed class TwinCheckTests
             "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tdepth\t\tscript",
             "acacia-physics3d\tAcacia.Engine\tstruct\tSwappedPoint\t\tpub_fields=point,normal\tscript",
             "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tpoint\t\tscript",
-            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tnormal\t\tscript");
+            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tnormal\t\tscript"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -255,7 +271,8 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/StructLiteral.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
         Assert.DoesNotContain(diags, d => d.GetMessage().Contains("ContactPoint3D"));
         Assert.Single(diags);
@@ -269,7 +286,8 @@ public sealed class TwinCheckTests
         string rustApi = string.Join(
             "\n",
             "acacia-tree\tAcacia.Engine\tstruct\tTreeError\t\t\tscript",
-            "acacia-net\tAcacia.Engine\tstruct\tNetError\t\t\tscript");
+            "acacia-net\tAcacia.Engine\tstruct\tNetError\t\t\tscript"
+        );
 
         string source = """
             using System;
@@ -282,11 +300,12 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/ExceptionMap.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
-        Assert.DoesNotContain(
-            diags,
-            d => d.GetMessage().Contains("NetException") || d.GetMessage().Contains("NetError"));
+        Assert.DoesNotContain(diags, d =>
+            d.GetMessage().Contains("NetException") || d.GetMessage().Contains("NetError")
+        );
         Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("TreeValueException"));
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("TreeError"));
     }
@@ -298,7 +317,8 @@ public sealed class TwinCheckTests
             "\n",
             "acacia-physics2d\tAcacia.Engine\tfn\t\traycast\tmods=physics2d|fallible\tscript",
             "acacia-physics2d\tAcacia.Engine\tconst\t\tMAX_HITS\tmods=physics2d\tscript",
-            "acacia-curve\tAcacia.Engine\tfn\t\tsample_linear\tmods=curve\tscript");
+            "acacia-curve\tAcacia.Engine\tfn\t\tsample_linear\tmods=curve\tscript"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -317,13 +337,14 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/ModuleStatic.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
-        Assert.DoesNotContain(
-            diags,
-            d => d.GetMessage().Contains("Physics2D")
-                || d.GetMessage().Contains("raycast")
-                || d.GetMessage().Contains("MAX_HITS"));
+        Assert.DoesNotContain(diags, d =>
+            d.GetMessage().Contains("Physics2D")
+            || d.GetMessage().Contains("raycast")
+            || d.GetMessage().Contains("MAX_HITS")
+        );
         Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("WrongClass"));
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("sample_linear"));
     }
@@ -335,7 +356,8 @@ public sealed class TwinCheckTests
             "\n",
             "acacia-script-rs-derive\tAcacia.Engine\tattribute\t\tscript\tproc_macro_attribute\tscript",
             "acacia-derive\tAcacia.Engine\tattribute\t\tcomponent\tderive_helper\tscript",
-            "acacia-derive\tAcacia.Engine\tattribute\t\torphan_attr\tderive_helper\tscript");
+            "acacia-derive\tAcacia.Engine\tattribute\t\torphan_attr\tderive_helper\tscript"
+        );
 
         string source = """
             using System;
@@ -349,11 +371,12 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/AttributeMap.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
-        Assert.DoesNotContain(
-            diags,
-            d => d.GetMessage().Contains("ScriptAttribute") || d.GetMessage().Contains("ComponentAttribute"));
+        Assert.DoesNotContain(diags, d =>
+            d.GetMessage().Contains("ScriptAttribute") || d.GetMessage().Contains("ComponentAttribute")
+        );
         Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("MissingRustAttribute"));
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("orphan_attr"));
     }
@@ -365,7 +388,8 @@ public sealed class TwinCheckTests
             "\n",
             "acacia-vfx\tAcacia.Engine\tstruct\tParticleParameters\t\t\tscript",
             "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tget\tself|fallible\tscript",
-            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tset\tself\tscript");
+            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tset\tself\tscript"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -380,12 +404,17 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/ParticlesCheck.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("ParticleParameters.GetFloat"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("ParticleParameters.SetFloat"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ParticleParameters::get"));
-        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ParticleParameters::set"));
+        Assert.Equal(2, diags.Count(d => d.Id == "ACAAPI010"));
+        Assert.Contains(diags, d =>
+            d.GetMessage().Contains("ParticleParameters.GetFloat") && d.GetMessage().Contains("ParticleParameters::get")
+        );
+        Assert.Contains(diags, d =>
+            d.GetMessage().Contains("ParticleParameters.SetFloat") && d.GetMessage().Contains("ParticleParameters::set")
+        );
+        Assert.DoesNotContain(diags, d => d.Id == "ACAAPI007" || d.Id == "ACAAPI008");
     }
 
     [Fact]
@@ -396,7 +425,8 @@ public sealed class TwinCheckTests
             "acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\t\t\tscript",
             "acacia-physics2d\tAcacia.Engine\tfn\t\traycast\tmods=physics2d|fallible\tscript",
             "acacia-physics2d\tAcacia.Engine\tconst\t\tMAX_HITS\tmods=physics2d\tscript",
-            "acacia-script-rs-derive\tAcacia.Engine\tattribute\t\tscript\tproc_macro_attribute\tscript");
+            "acacia-script-rs-derive\tAcacia.Engine\tattribute\t\tscript\tproc_macro_attribute\tscript"
+        );
 
         string source = """
             using System;
@@ -410,16 +440,14 @@ public sealed class TwinCheckTests
             }
             """;
 
-        var opts = new Dictionary<string, string>
-        {
-            ["build_property.AcaciaEmitTwinSeed"] = "true",
-        };
+        var opts = new Dictionary<string, string> { ["build_property.AcaciaEmitTwinSeed"] = "true" };
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/SeedSample.cs", source)],
             assemblyName: "Acacia.Engine",
             rustPublicApiTsv: rustApi,
-            globalOptions: opts);
+            globalOptions: opts
+        );
 
         string[] seedLines = diags
             .Where(d => d.Id == "ACAAPI009")
@@ -435,7 +463,8 @@ public sealed class TwinCheckTests
                 "acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\tContactPoint2D",
                 "acacia-script-rs-derive\tAcacia.Engine\tattribute\tscript\tScriptAttribute",
             },
-            seedLines);
+            seedLines
+        );
     }
 
     [Fact]
@@ -449,7 +478,8 @@ public sealed class TwinCheckTests
             "acacia-physics2d\tAcacia.Engine\ttype_alias\tJoint2D\t\t"
                 + "alias_of=acacia-physics-core::Joint|alias_kind=struct|pub_fields=body_a,body_b\tscript",
             "acacia-navigation2d\tAcacia.Engine\ttype_alias\tUnmatchedAlias2D\t\t"
-                + "alias_of=acacia-navigation::NavPath|alias_kind=struct\tscript");
+                + "alias_of=acacia-navigation::NavPath|alias_kind=struct\tscript"
+        );
 
         string source = """
             namespace Acacia.Engine;
@@ -466,7 +496,8 @@ public sealed class TwinCheckTests
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/JointAlias.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi);
+            rustPublicApiTsv: rustApi
+        );
 
         Assert.Single(diags);
         Assert.Equal("ACAAPI008", diags[0].Id);

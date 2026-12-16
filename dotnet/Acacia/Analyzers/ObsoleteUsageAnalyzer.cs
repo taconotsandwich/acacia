@@ -16,8 +16,9 @@ namespace Acacia.Analyzers
             context.EnableConcurrentExecution();
             context.RegisterCompilationStartAction(startContext =>
             {
-                INamedTypeSymbol? obsoleteType =
-                    startContext.Compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
+                INamedTypeSymbol? obsoleteType = startContext.Compilation.GetTypeByMetadataName(
+                    "System.ObsoleteAttribute"
+                );
                 if (obsoleteType == null)
                 {
                     return;
@@ -29,7 +30,8 @@ namespace Acacia.Analyzers
                     SymbolKind.Method,
                     SymbolKind.Property,
                     SymbolKind.Field,
-                    SymbolKind.Event);
+                    SymbolKind.Event
+                );
             });
         }
 
@@ -56,18 +58,16 @@ namespace Acacia.Analyzers
                         continue;
                     }
 
-                    location = attribute.ApplicationSyntaxReference.GetSyntax(context.CancellationToken)
-                        .GetLocation();
+                    location = attribute.ApplicationSyntaxReference.GetSyntax(context.CancellationToken).GetLocation();
                 }
                 else if (location.SourceTree != null && NameConventions.IsExemptSourceFile(location.SourceTree))
                 {
                     continue;
                 }
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.NoObsoleteAttribute,
-                    location,
-                    symbol.Name));
+                context.ReportDiagnostic(
+                    Diagnostic.Create(DiagnosticDescriptors.NoObsoleteAttribute, location, symbol.Name)
+                );
             }
         }
     }

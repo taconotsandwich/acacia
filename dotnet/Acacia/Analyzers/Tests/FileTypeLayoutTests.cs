@@ -37,7 +37,8 @@ public sealed class FileTypeLayoutTests
                 ("/repo/dotnet/Acacia/Engine/Widget.cs", partialMain),
                 ("/repo/dotnet/Acacia/Engine/Widget.Layout.cs", partialPart),
                 ("/repo/dotnet/Acacia/Engine/AssemblyInfo.cs", exemptAssemblyInfo),
-            ]);
+            ]
+        );
 
         Assert.Empty(diags);
     }
@@ -73,7 +74,8 @@ public sealed class FileTypeLayoutTests
                 ("/repo/dotnet/Acacia/Engine/OtherName.cs", wrongName),
                 ("/repo/dotnet/Acacia/Engine/SplitType.cs", partA),
                 ("/repo/dotnet/Acacia/Engine/Subfolder/SplitType.Extra.cs", partB),
-            ]);
+            ]
+        );
 
         Assert.Contains(diags, d => d.Id == "ACAAPI004" && d.GetMessage().Contains("Second"));
         Assert.Contains(diags, d => d.Id == "ACAAPI004" && d.GetMessage().Contains("ActualName"));
@@ -106,7 +108,8 @@ public sealed class FileTypeLayoutTests
             [
                 ("/repo/dotnet/Acacia/Engine/TagPayload.cs", goodDataEnum),
                 ("/repo/dotnet/Acacia/Engine/BadOuter.cs", badNested),
-            ]);
+            ]
+        );
 
         Assert.Equal(2, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI005", d.Id));

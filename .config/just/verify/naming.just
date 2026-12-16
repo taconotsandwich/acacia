@@ -1,6 +1,7 @@
-# Naming and twin-check verifier steps. Import this file from mod.just and set
-# ACAAPI* severities to `error` in `.config/acacia-naming-lint.globalconfig`
-# when turning the gates on.
+# Naming and twin-check verifier steps: the C# naming and twin analyzers, their
+# unit tests, the Rust naming policy and the freshness of the Rust public API
+# list. Severities of the ACAAPI rules are in
+# `.config/acacia-naming-lint.globalconfig`.
 
 # C# naming, layout, obsolete and Rust/C# twin checks
 [private, group("quality")]
@@ -22,7 +23,7 @@ quality-dotnet-naming-lint:
 fast-dotnet-analyzer-tests:
     dotnet test dotnet/Acacia/Analyzers/Tests/Acacia.Analyzers.Tests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
-# Rust C ABI spelling, 2D/3D crate/module names and #[deprecated] ban
+# Rust acronym, C ABI, dimension, deprecation and error variant checks
 [private, group("quality")]
 [metadata("id=quality.rust-naming-lint", "timeout=300", "host=any-dev-only-host")]
 quality-rust-naming-lint:
@@ -32,4 +33,4 @@ quality-rust-naming-lint:
 [private, group("quality")]
 [metadata("id=quality.rust-twin-list", "timeout=900", "host=dev-only-host")]
 quality-rust-twin-list:
-    just lint twin-list
+    cargo run --locked --quiet -p acacia-dev-policy --bin naming-policy -- rust-public-api --check

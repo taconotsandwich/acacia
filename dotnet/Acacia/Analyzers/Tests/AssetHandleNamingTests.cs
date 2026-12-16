@@ -23,10 +23,8 @@ public sealed class AssetHandleNamingTests
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new AssetHandleNamingAnalyzer(),
-            [
-                ("/repo/dotnet/Acacia/Engine/Asset.cs", AssetBase),
-                ("/repo/dotnet/Acacia/Engine/GoodAssets.cs", source),
-            ]);
+            [("/repo/dotnet/Acacia/Engine/Asset.cs", AssetBase), ("/repo/dotnet/Acacia/Engine/GoodAssets.cs", source)]
+        );
 
         Assert.Empty(diags);
     }
@@ -42,19 +40,17 @@ public sealed class AssetHandleNamingTests
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new AssetHandleNamingAnalyzer(),
-            [
-                ("/repo/dotnet/Acacia/Engine/Asset.cs", AssetBase),
-                ("/repo/dotnet/Acacia/Engine/BadAssets.cs", source),
-            ]);
+            [("/repo/dotnet/Acacia/Engine/Asset.cs", AssetBase), ("/repo/dotnet/Acacia/Engine/BadAssets.cs", source)]
+        );
 
         Assert.Equal(2, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI001", d.Id));
-        Assert.Contains(
-            diags,
-            d => d.GetMessage().Contains("Sprite") && d.GetMessage().Contains("must end in 'Asset'"));
-        Assert.Contains(
-            diags,
-            d => d.GetMessage().Contains("TilesetAsset3D")
-                && d.GetMessage().Contains("places dimension suffix '3D' after 'Asset'"));
+        Assert.Contains(diags, d =>
+            d.GetMessage().Contains("Sprite") && d.GetMessage().Contains("must end in 'Asset'")
+        );
+        Assert.Contains(diags, d =>
+            d.GetMessage().Contains("TilesetAsset3D")
+            && d.GetMessage().Contains("places dimension suffix '3D' after 'Asset'")
+        );
     }
 }

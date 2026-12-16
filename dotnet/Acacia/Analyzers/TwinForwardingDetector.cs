@@ -43,15 +43,15 @@ namespace Acacia.Analyzers
                 return false;
             }
 
-            if (!string.Equals(target.Name, method.Name, StringComparison.Ordinal)
-                || !SymbolEqualityComparer.Default.Equals(target.ContainingType, method.ContainingType))
+            if (
+                !string.Equals(target.Name, method.Name, StringComparison.Ordinal)
+                || !SymbolEqualityComparer.Default.Equals(target.ContainingType, method.ContainingType)
+            )
             {
                 return false;
             }
 
-            var paramNames = new HashSet<string>(
-                method.Parameters.Select(p => p.Name),
-                StringComparer.Ordinal);
+            var paramNames = new HashSet<string>(method.Parameters.Select(p => p.Name), StringComparer.Ordinal);
 
             foreach (ArgumentSyntax arg in invocation.ArgumentList.Arguments)
             {
@@ -79,24 +79,23 @@ namespace Acacia.Analyzers
                 return false;
             }
 
-            if (ctorDecl.Initializer == null
-                || !ctorDecl.Initializer.ThisOrBaseKeyword.IsKind(
-                    Microsoft.CodeAnalysis.CSharp.SyntaxKind.ThisKeyword))
+            if (
+                ctorDecl.Initializer == null
+                || !ctorDecl.Initializer.ThisOrBaseKeyword.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.ThisKeyword)
+            )
             {
                 return false;
             }
 
-            bool emptyBody = (ctorDecl.Body != null && ctorDecl.Body.Statements.Count == 0)
-                && ctorDecl.ExpressionBody == null;
+            bool emptyBody =
+                (ctorDecl.Body != null && ctorDecl.Body.Statements.Count == 0) && ctorDecl.ExpressionBody == null;
             if (!emptyBody)
             {
                 return false;
             }
 
             SemanticModel model = compilation.GetSemanticModel(syntax.SyntaxTree);
-            var paramNames = new HashSet<string>(
-                ctor.Parameters.Select(p => p.Name),
-                StringComparer.Ordinal);
+            var paramNames = new HashSet<string>(ctor.Parameters.Select(p => p.Name), StringComparer.Ordinal);
 
             foreach (ArgumentSyntax arg in ctorDecl.Initializer.ArgumentList.Arguments)
             {
@@ -138,7 +137,8 @@ namespace Acacia.Analyzers
         private static bool IsDefaultOrUnpackedArgument(
             ExpressionSyntax expr,
             HashSet<string> paramNames,
-            SemanticModel model)
+            SemanticModel model
+        )
         {
             while (expr is ParenthesizedExpressionSyntax paren)
             {
@@ -164,12 +164,14 @@ namespace Acacia.Analyzers
             }
 
             // Literals and `default` / `default(T)` / `new T()` / `null`
-            if (expr is LiteralExpressionSyntax
+            if (
+                expr is LiteralExpressionSyntax
                 || expr is DefaultExpressionSyntax
                 || expr is PrefixUnaryExpressionSyntax { Operand: LiteralExpressionSyntax }
                 || expr is ObjectCreationExpressionSyntax { ArgumentList: null }
                 || expr is ObjectCreationExpressionSyntax { ArgumentList: { Arguments: { Count: 0 } } }
-                || expr is ImplicitObjectCreationExpressionSyntax { ArgumentList: { Arguments: { Count: 0 } } })
+                || expr is ImplicitObjectCreationExpressionSyntax { ArgumentList: { Arguments: { Count: 0 } } }
+            )
             {
                 return true;
             }
@@ -203,9 +205,7 @@ namespace Acacia.Analyzers
             return false;
         }
 
-        private static bool IsParameterRootedChain(
-            MemberAccessExpressionSyntax access,
-            HashSet<string> paramNames)
+        private static bool IsParameterRootedChain(MemberAccessExpressionSyntax access, HashSet<string> paramNames)
         {
             ExpressionSyntax current = access.Expression;
             while (current is MemberAccessExpressionSyntax inner)
@@ -213,8 +213,7 @@ namespace Acacia.Analyzers
                 current = inner.Expression;
             }
 
-            return current is IdentifierNameSyntax ident
-                && paramNames.Contains(ident.Identifier.ValueText);
+            return current is IdentifierNameSyntax ident && paramNames.Contains(ident.Identifier.ValueText);
         }
     }
 }

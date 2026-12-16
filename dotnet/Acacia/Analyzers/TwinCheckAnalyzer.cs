@@ -14,9 +14,21 @@ namespace Acacia.Analyzers
     {
         private const string RustApiFileName = "rust-public-api.tsv";
 
+        /// <summary>
+        /// C# types that pair with a Rust derive helper attribute instead of a Rust type: the
+        /// Rust helper's normalized name against the C# type name.
+        /// </summary>
+        private static readonly Dictionary<string, string> AttributeHelperTypeTwins = new Dictionary<string, string>(
+            StringComparer.Ordinal
+        )
+        {
+            { "INetSerializable", "netserializable" },
+        };
+
         private static readonly HashSet<string> ScriptFacingAssemblies = new HashSet<string>(
             new[] { "Acacia.Engine", "Acacia.Editor", "Acacia.Testing" },
-            StringComparer.Ordinal);
+            StringComparer.Ordinal
+        );
 
         private static readonly HashSet<string> LanguageObjectMethods = new HashSet<string>(
             new[]
@@ -32,17 +44,21 @@ namespace Acacia.Analyzers
                 "PrintMembers",
                 "<Clone>$",
             },
-            StringComparer.Ordinal);
+            StringComparer.Ordinal
+        );
 
         private static readonly HashSet<string> LanguageObjectProperties = new HashSet<string>(
             new[] { "EqualityContract" },
-            StringComparer.Ordinal);
+            StringComparer.Ordinal
+        );
 
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
             ImmutableArray.Create(
                 DiagnosticDescriptors.MissingRustTwin,
                 DiagnosticDescriptors.MissingCSharpTwin,
-                DiagnosticDescriptors.TwinSeedMatch);
+                DiagnosticDescriptors.NameMismatch,
+                DiagnosticDescriptors.TwinSeedMatch
+            );
 
         public override void Initialize(AnalysisContext context)
         {
@@ -61,7 +77,8 @@ namespace Acacia.Analyzers
             }
 
             AdditionalText? apiFile = context.Options.AdditionalFiles.FirstOrDefault(file =>
-                string.Equals(Path.GetFileName(file.Path), RustApiFileName, StringComparison.OrdinalIgnoreCase));
+                string.Equals(Path.GetFileName(file.Path), RustApiFileName, StringComparison.OrdinalIgnoreCase)
+            );
             if (apiFile == null)
             {
                 return;
@@ -74,10 +91,12 @@ namespace Acacia.Analyzers
             }
 
             RustApiCatalog catalog = RustApiCatalog.ParseForAssembly(text.ToString(), assemblyName!);
-            bool emitSeed = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(
-                "build_property.AcaciaEmitTwinSeed",
-                out string? emitSeedRaw)
-                && string.Equals(emitSeedRaw, "true", StringComparison.OrdinalIgnoreCase);
+            var report = new TwinReport();
+            bool emitSeed =
+                context.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(
+                    "build_property.AcaciaEmitTwinSeed",
+                    out string? emitSeedRaw
+                ) && string.Equals(emitSeedRaw, "true", StringComparison.OrdinalIgnoreCase);
             var seedMatches = emitSeed ? new HashSet<string>(StringComparer.Ordinal) : null;
             var matchedFreeItemTwins = emitSeed ? new Dictionary<RustApiCatalog.RustMember, string>() : null;
             INamedTypeSymbol? assetBaseType = compilation.GetTypeByMetadataName("Acacia.Engine.Asset");
@@ -109,21 +128,26 @@ namespace Acacia.Analyzers
             // 2. abstract record E + sealed record subtypes V : E
             var kindEnumOwners = new Dictionary<INamedTypeSymbol, INamedTypeSymbol>(SymbolEqualityComparer.Default);
             var recordVariantOwners = new Dictionary<INamedTypeSymbol, INamedTypeSymbol>(
-                SymbolEqualityComparer.Default);
+                SymbolEqualityComparer.Default
+            );
             var recordVariantsByOwner = new Dictionary<INamedTypeSymbol, List<INamedTypeSymbol>>(
-                SymbolEqualityComparer.Default);
+                SymbolEqualityComparer.Default
+            );
 
             foreach (INamedTypeSymbol type in publicTypes)
             {
                 if (type.TypeKind == TypeKind.Enum && type.Name.EndsWith("Kind", StringComparison.Ordinal))
                 {
                     string ownerName = type.Name.Substring(0, type.Name.Length - "Kind".Length);
-                    if (catalog.TypesByName.TryGetValue(ownerName, out RustApiCatalog.RustTypeInfo? rustInfo)
+                    if (
+                        catalog.TypesByName.TryGetValue(ownerName, out RustApiCatalog.RustTypeInfo? rustInfo)
                         && rustInfo.EffectiveKind == "data_enum"
-                        && typesByName.TryGetValue(ownerName, out List<INamedTypeSymbol>? owners))
+                        && typesByName.TryGetValue(ownerName, out List<INamedTypeSymbol>? owners)
+                    )
                     {
-                        INamedTypeSymbol? readonlyStruct = owners.FirstOrDefault(
-                            o => o.TypeKind == TypeKind.Struct && o.IsReadOnly);
+                        INamedTypeSymbol? readonlyStruct = owners.FirstOrDefault(o =>
+                            o.TypeKind == TypeKind.Struct && o.IsReadOnly
+                        );
                         if (readonlyStruct != null)
                         {
                             kindEnumOwners[type] = readonlyStruct;
@@ -131,12 +155,19 @@ namespace Acacia.Analyzers
                     }
                 }
 
-                if (type.IsRecord && type.IsSealed && type.BaseType != null
-                    && type.BaseType.IsRecord && type.BaseType.IsAbstract)
+                if (
+                    type.IsRecord
+                    && type.IsSealed
+                    && type.BaseType != null
+                    && type.BaseType.IsRecord
+                    && type.BaseType.IsAbstract
+                )
                 {
                     INamedTypeSymbol owner = type.BaseType;
-                    if (catalog.TypesByName.TryGetValue(owner.Name, out RustApiCatalog.RustTypeInfo? rustInfo)
-                        && rustInfo.EffectiveKind == "data_enum")
+                    if (
+                        catalog.TypesByName.TryGetValue(owner.Name, out RustApiCatalog.RustTypeInfo? rustInfo)
+                        && rustInfo.EffectiveKind == "data_enum"
+                    )
                     {
                         recordVariantOwners[type] = owner;
                         if (!recordVariantsByOwner.TryGetValue(owner, out List<INamedTypeSymbol>? variants))
@@ -155,6 +186,7 @@ namespace Acacia.Analyzers
             var rustMatchedVariants = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             var matchedFreeItems = new HashSet<RustApiCatalog.RustMember>();
             var matchedAttributes = new HashSet<string>(StringComparer.Ordinal);
+            var staticScopeByHome = new Dictionary<string, string>(StringComparer.Ordinal);
 
             foreach (INamedTypeSymbol csType in publicTypes)
             {
@@ -167,22 +199,44 @@ namespace Acacia.Analyzers
                 if (kindEnumOwners.TryGetValue(csType, out INamedTypeSymbol? structOwner))
                 {
                     RustApiCatalog.RustTypeInfo rustEnum = catalog.TypesByName[structOwner.Name];
-                    MatchKindEnumVariants(context, csType, rustEnum, rustMatchedVariants);
+                    MatchKindEnumVariants(report, csType, rustEnum, rustMatchedVariants);
                     continue;
                 }
 
                 if (recordVariantOwners.TryGetValue(csType, out INamedTypeSymbol? recordOwner))
                 {
                     RustApiCatalog.RustTypeInfo rustEnum = catalog.TypesByName[recordOwner.Name];
-                    MatchRecordVariantType(context, csType, rustEnum, rustMatchedVariants);
+                    MatchRecordVariantType(report, csType, rustEnum, rustMatchedVariants);
+                    continue;
+                }
+
+                // C# interface mapped to a Rust derive helper attribute.
+                if (
+                    csType.TypeKind == TypeKind.Interface
+                    && AttributeHelperTypeTwins.TryGetValue(csType.Name, out string? helperKey)
+                    && catalog.AttributesByNormalized.TryGetValue(helperKey, out RustApiCatalog.RustMember? helper)
+                    && helper.Detail == "derive_helper"
+                )
+                {
+                    matchedAttributes.Add(helperKey);
+                    RecordSeedMatch(
+                        seedMatches,
+                        helper.CrateName,
+                        assemblyName!,
+                        "attribute",
+                        helper.Name,
+                        csType.Name
+                    );
                     continue;
                 }
 
                 // C# <X>Attribute <-> Rust helper attribute `x`.
-                if (attributeBaseType != null
+                bool isAttributeType =
+                    attributeBaseType != null
                     && DerivesFrom(csType, attributeBaseType)
                     && csType.Name.EndsWith("Attribute", StringComparison.Ordinal)
-                    && csType.Name.Length > "Attribute".Length)
+                    && csType.Name.Length > "Attribute".Length;
+                if (isAttributeType)
                 {
                     string subject = csType.Name.Substring(0, csType.Name.Length - "Attribute".Length);
                     string normAttr = NameConventions.NormalizeIdentifierWords(subject);
@@ -195,7 +249,8 @@ namespace Acacia.Analyzers
                             assemblyName!,
                             "attribute",
                             attr.Name,
-                            csType.Name);
+                            csType.Name
+                        );
                         continue;
                     }
                 }
@@ -204,7 +259,8 @@ namespace Acacia.Analyzers
                     csType,
                     assetBaseType,
                     exceptionBaseType,
-                    catalog);
+                    catalog
+                );
 
                 List<RustApiCatalog.RustMember>? moduleFreeItems = null;
                 if (csType.IsStatic)
@@ -217,22 +273,33 @@ namespace Acacia.Analyzers
                 if (rustType == null && moduleFreeItems != null && moduleFreeItems.Count > 0)
                 {
                     MatchStaticModuleMembers(
-                        context,
+                        report,
                         compilation,
                         csType,
                         moduleFreeItems,
                         matchedFreeItems,
-                        matchedFreeItemTwins);
+                        matchedFreeItemTwins
+                    );
+                    staticScopeByHome[NameConventions.NormalizeIdentifierWords(csType.Name)] = TwinReport.StaticScope(
+                        NameConventions.NormalizeIdentifierWords(csType.Name)
+                    );
                     continue;
                 }
 
                 if (rustType == null)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.MissingRustTwin,
+                    string pairName =
+                        isAttributeType ? csType.Name.Substring(0, csType.Name.Length - "Attribute".Length)
+                        : csType.TypeKind == TypeKind.Interface && IsInterfacePrefixed(csType.Name)
+                            ? csType.Name.Substring(1)
+                        : csType.Name;
+                    report.CsMissing(
+                        isAttributeType ? TwinReport.AttributeScope : TwinReport.TypeScope,
                         PrimaryLocation(csType),
                         TypeKindLabel(csType),
-                        csType.Name));
+                        csType.Name,
+                        pairName
+                    );
                     continue;
                 }
 
@@ -243,7 +310,8 @@ namespace Acacia.Analyzers
                     assemblyName!,
                     rustType.Kind,
                     rustType.Name,
-                    csType.Name);
+                    csType.Name
+                );
                 if (!rustMatchedMembers.TryGetValue(rustType.Name, out HashSet<string>? matchedMembers))
                 {
                     matchedMembers = new HashSet<string>(StringComparer.Ordinal);
@@ -256,12 +324,13 @@ namespace Acacia.Analyzers
                     rustMatchedVariants[rustType.Name] = matchedVariants;
                 }
 
-                bool hasKindEnum = kindEnumOwners.Values.Any(
-                    owner => SymbolEqualityComparer.Default.Equals(owner, csType));
+                bool hasKindEnum = kindEnumOwners.Values.Any(owner =>
+                    SymbolEqualityComparer.Default.Equals(owner, csType)
+                );
                 bool hasRecordVariants = recordVariantsByOwner.ContainsKey(csType);
 
                 MatchTypeMembers(
-                    context,
+                    report,
                     compilation,
                     csType,
                     rustType,
@@ -271,7 +340,8 @@ namespace Acacia.Analyzers
                     matchedMembers,
                     matchedVariants,
                     matchedFreeItems,
-                    matchedFreeItemTwins);
+                    matchedFreeItemTwins
+                );
             }
 
             if (seedMatches != null && matchedFreeItemTwins != null)
@@ -285,14 +355,17 @@ namespace Acacia.Analyzers
                 foreach (string row in seedMatches)
                 {
                     string[] cols = row.Split('\t');
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.TwinSeedMatch,
-                        Location.None,
-                        cols[0],
-                        cols[1],
-                        cols[2],
-                        cols[3],
-                        cols[4]));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            DiagnosticDescriptors.TwinSeedMatch,
+                            Location.None,
+                            cols[0],
+                            cols[1],
+                            cols[2],
+                            cols[3],
+                            cols[4]
+                        )
+                    );
                 }
             }
 
@@ -307,51 +380,54 @@ namespace Acacia.Analyzers
 
                 if (!matchedRustTypes.Contains(rustType.Name))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.MissingCSharpTwin,
-                        Location.None,
+                    report.RustMissing(
+                        TwinReport.TypeScope,
                         rustType.Kind,
                         rustType.Name,
                         rustType.CrateName,
-                        assemblyName!));
+                        rustType.Name
+                    );
                     continue;
                 }
 
                 HashSet<string> matchedMembers = rustMatchedMembers.TryGetValue(rustType.Name, out HashSet<string>? mm)
                     ? mm
                     : new HashSet<string>(StringComparer.Ordinal);
-                HashSet<string> matchedVariants =
-                    rustMatchedVariants.TryGetValue(rustType.Name, out HashSet<string>? mv)
-                        ? mv
-                        : new HashSet<string>(StringComparer.Ordinal);
+                HashSet<string> matchedVariants = rustMatchedVariants.TryGetValue(
+                    rustType.Name,
+                    out HashSet<string>? mv
+                )
+                    ? mv
+                    : new HashSet<string>(StringComparer.Ordinal);
 
                 foreach (RustApiCatalog.RustMember variant in rustType.Variants)
                 {
                     if (!matchedVariants.Contains(variant.Name))
                     {
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            DiagnosticDescriptors.MissingCSharpTwin,
-                            Location.None,
+                        report.RustMissing(
+                            TwinReport.VariantsScope(rustType.Name),
                             "variant",
                             rustType.Name + "::" + variant.Name,
                             variant.CrateName,
-                            assemblyName!));
+                            variant.Name
+                        );
                     }
                 }
 
                 foreach (RustApiCatalog.RustMember member in rustType.Members)
                 {
-                    if (!matchedMembers.Contains(member.Name))
+                    if (matchedMembers.Contains(member.Name) || IsEnumAllConstant(rustType, member))
                     {
-                        string kindLabel = member.IsTraitMethod ? "trait method" : member.Kind;
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            DiagnosticDescriptors.MissingCSharpTwin,
-                            Location.None,
-                            kindLabel,
-                            rustType.Name + "::" + member.Name,
-                            member.CrateName,
-                            assemblyName!));
+                        continue;
                     }
+
+                    report.RustMissing(
+                        TwinReport.MembersScope(rustType.Name),
+                        member.IsTraitMethod ? "trait method" : member.Kind,
+                        rustType.Name + "::" + member.Name,
+                        member.CrateName,
+                        member.Name
+                    );
                 }
             }
 
@@ -362,13 +438,17 @@ namespace Acacia.Analyzers
                     continue;
                 }
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.MissingCSharpTwin,
-                    Location.None,
-                    freeItem.Kind,
-                    freeItem.Name,
-                    freeItem.CrateName,
-                    assemblyName!));
+                string freeScope = TwinReport.FreeScope;
+                foreach (string home in freeItem.ModuleHomes)
+                {
+                    if (staticScopeByHome.TryGetValue(home, out string? staticScope))
+                    {
+                        freeScope = staticScope;
+                        break;
+                    }
+                }
+
+                report.RustMissing(freeScope, freeItem.Kind, freeItem.Name, freeItem.CrateName, freeItem.Name);
             }
 
             foreach (KeyValuePair<string, RustApiCatalog.RustMember> kvp in catalog.AttributesByNormalized)
@@ -379,21 +459,25 @@ namespace Acacia.Analyzers
                 }
 
                 RustApiCatalog.RustMember attr = kvp.Value;
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.MissingCSharpTwin,
-                    Location.None,
-                    "attribute",
-                    attr.Name,
-                    attr.CrateName,
-                    assemblyName!));
+                report.RustMissing(TwinReport.AttributeScope, "attribute", attr.Name, attr.CrateName, attr.Name);
             }
+
+            report.Flush(context, assemblyName!);
+        }
+
+        private static bool IsEnumAllConstant(RustApiCatalog.RustTypeInfo rustType, RustApiCatalog.RustMember member)
+        {
+            return string.Equals(member.Kind, "const", StringComparison.Ordinal)
+                && string.Equals(member.Name, "ALL", StringComparison.Ordinal)
+                && (rustType.EffectiveKind == "enum" || rustType.EffectiveKind == "data_enum");
         }
 
         private static void MatchKindEnumVariants(
-            CompilationAnalysisContext context,
+            TwinReport report,
             INamedTypeSymbol kindEnum,
             RustApiCatalog.RustTypeInfo rustEnum,
-            Dictionary<string, HashSet<string>> rustMatchedVariants)
+            Dictionary<string, HashSet<string>> rustMatchedVariants
+        )
         {
             if (!rustMatchedVariants.TryGetValue(rustEnum.Name, out HashSet<string>? matched))
             {
@@ -403,33 +487,41 @@ namespace Acacia.Analyzers
 
             foreach (IFieldSymbol member in kindEnum.GetMembers().OfType<IFieldSymbol>())
             {
-                if (member.IsImplicitlyDeclared || member.DeclaredAccessibility != Accessibility.Public)
+                if (
+                    member.IsImplicitlyDeclared
+                    || member.DeclaredAccessibility != Accessibility.Public
+                    || HasNoRustTwin(member)
+                )
                 {
                     continue;
                 }
 
-                RustApiCatalog.RustMember? rustVariant = rustEnum.Variants.FirstOrDefault(
-                    v => string.Equals(v.Name, member.Name, StringComparison.Ordinal));
+                RustApiCatalog.RustMember? rustVariant = rustEnum.Variants.FirstOrDefault(v =>
+                    string.Equals(v.Name, member.Name, StringComparison.Ordinal)
+                );
                 if (rustVariant != null)
                 {
                     matched.Add(rustVariant.Name);
                 }
                 else
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.MissingRustTwin,
+                    report.CsMissing(
+                        TwinReport.VariantsScope(rustEnum.Name),
                         PrimaryLocation(member),
                         "enum member",
-                        kindEnum.Name + "." + member.Name));
+                        kindEnum.Name + "." + member.Name,
+                        member.Name
+                    );
                 }
             }
         }
 
         private static void MatchRecordVariantType(
-            CompilationAnalysisContext context,
+            TwinReport report,
             INamedTypeSymbol variantRecord,
             RustApiCatalog.RustTypeInfo rustEnum,
-            Dictionary<string, HashSet<string>> rustMatchedVariants)
+            Dictionary<string, HashSet<string>> rustMatchedVariants
+        )
         {
             if (!rustMatchedVariants.TryGetValue(rustEnum.Name, out HashSet<string>? matched))
             {
@@ -437,19 +529,22 @@ namespace Acacia.Analyzers
                 rustMatchedVariants[rustEnum.Name] = matched;
             }
 
-            RustApiCatalog.RustMember? rustVariant = rustEnum.Variants.FirstOrDefault(
-                v => string.Equals(v.Name, variantRecord.Name, StringComparison.Ordinal));
+            RustApiCatalog.RustMember? rustVariant = rustEnum.Variants.FirstOrDefault(v =>
+                string.Equals(v.Name, variantRecord.Name, StringComparison.Ordinal)
+            );
             if (rustVariant != null)
             {
                 matched.Add(rustVariant.Name);
             }
             else
             {
-                context.ReportDiagnostic(Diagnostic.Create(
-                    DiagnosticDescriptors.MissingRustTwin,
+                report.CsMissing(
+                    TwinReport.VariantsScope(rustEnum.Name),
                     PrimaryLocation(variantRecord),
                     "record variant",
-                    variantRecord.Name));
+                    variantRecord.Name,
+                    variantRecord.Name
+                );
             }
         }
 
@@ -459,28 +554,34 @@ namespace Acacia.Analyzers
             string assemblyName,
             string rustKind,
             string rustName,
-            string csTwin)
+            string csTwin
+        )
         {
             if (seedMatches != null)
             {
-                seedMatches.Add(
-                    crateName + "\t" + assemblyName + "\t" + rustKind + "\t" + rustName + "\t" + csTwin);
+                seedMatches.Add(crateName + "\t" + assemblyName + "\t" + rustKind + "\t" + rustName + "\t" + csTwin);
             }
         }
 
         private static void MatchStaticModuleMembers(
-            CompilationAnalysisContext context,
+            TwinReport report,
             Compilation compilation,
             INamedTypeSymbol csType,
             List<RustApiCatalog.RustMember> moduleFreeItems,
             HashSet<RustApiCatalog.RustMember> matchedFreeItems,
-            Dictionary<RustApiCatalog.RustMember, string>? matchedFreeItemTwins)
+            Dictionary<RustApiCatalog.RustMember, string>? matchedFreeItemTwins
+        )
         {
+            string scope = TwinReport.StaticScope(NameConventions.NormalizeIdentifierWords(csType.Name));
             var methodFamilies = new Dictionary<string, List<IMethodSymbol>>(StringComparer.Ordinal);
 
             foreach (ISymbol member in csType.GetMembers())
             {
-                if (member.IsImplicitlyDeclared || member.DeclaredAccessibility != Accessibility.Public)
+                if (
+                    member.IsImplicitlyDeclared
+                    || member.DeclaredAccessibility != Accessibility.Public
+                    || HasNoRustTwin(member)
+                )
                 {
                     continue;
                 }
@@ -519,18 +620,23 @@ namespace Acacia.Analyzers
                         continue;
                     }
 
-                    if (!MatchPropertyToFreeItems(
-                        csType.Name,
-                        prop,
-                        moduleFreeItems,
-                        matchedFreeItems,
-                        matchedFreeItemTwins))
+                    if (
+                        !MatchPropertyToFreeItems(
+                            csType.Name,
+                            prop,
+                            moduleFreeItems,
+                            matchedFreeItems,
+                            matchedFreeItemTwins
+                        )
+                    )
                     {
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            DiagnosticDescriptors.MissingRustTwin,
+                        report.CsMissing(
+                            scope,
                             PrimaryLocation(prop),
                             "property",
-                            csType.Name + "." + prop.Name));
+                            csType.Name + "." + prop.Name,
+                            prop.Name
+                        );
                     }
 
                     continue;
@@ -538,18 +644,23 @@ namespace Acacia.Analyzers
 
                 if (member is IFieldSymbol field)
                 {
-                    if (!MatchConstToFreeItems(
-                        csType.Name,
-                        field.Name,
-                        moduleFreeItems,
-                        matchedFreeItems,
-                        matchedFreeItemTwins))
+                    if (
+                        !MatchConstToFreeItems(
+                            csType.Name,
+                            field.Name,
+                            moduleFreeItems,
+                            matchedFreeItems,
+                            matchedFreeItemTwins
+                        )
+                    )
                     {
-                        context.ReportDiagnostic(Diagnostic.Create(
-                            DiagnosticDescriptors.MissingRustTwin,
+                        report.CsMissing(
+                            scope,
                             PrimaryLocation(field),
                             field.IsConst ? "constant" : "field",
-                            csType.Name + "." + field.Name));
+                            csType.Name + "." + field.Name,
+                            field.Name
+                        );
                     }
 
                     continue;
@@ -557,29 +668,30 @@ namespace Acacia.Analyzers
 
                 if (member is IEventSymbol evt)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.MissingRustTwin,
-                        PrimaryLocation(evt),
-                        "event",
-                        csType.Name + "." + evt.Name));
+                    report.CsMissing(scope, PrimaryLocation(evt), "event", csType.Name + "." + evt.Name, evt.Name);
                 }
             }
 
             foreach (KeyValuePair<string, List<IMethodSymbol>> kvp in methodFamilies)
             {
-                if (!MatchMethodFamilyToFreeItems(
-                    csType.Name,
-                    kvp.Key,
-                    kvp.Value,
-                    moduleFreeItems,
-                    matchedFreeItems,
-                    matchedFreeItemTwins))
+                if (
+                    !MatchMethodFamilyToFreeItems(
+                        csType.Name,
+                        kvp.Key,
+                        kvp.Value,
+                        moduleFreeItems,
+                        matchedFreeItems,
+                        matchedFreeItemTwins
+                    )
+                )
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DiagnosticDescriptors.MissingRustTwin,
+                    report.CsMissing(
+                        scope,
                         PrimaryLocation(kvp.Value[0]),
                         "method",
-                        csType.Name + "." + kvp.Key));
+                        csType.Name + "." + kvp.Key,
+                        kvp.Key
+                    );
                 }
             }
         }

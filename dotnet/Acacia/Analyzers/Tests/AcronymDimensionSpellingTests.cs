@@ -23,9 +23,45 @@ public sealed class AcronymDimensionSpellingTests
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new AcronymDimensionSpellingAnalyzer(),
-            [("/repo/dotnet/Acacia/Engine/UICanvas.cs", source)]);
+            [("/repo/dotnet/Acacia/Engine/UICanvas.cs", source)]
+        );
 
         Assert.Empty(diags);
+    }
+
+    [Fact]
+    public async Task SplitsAcronymsAtWordBoundariesAndPreservesPlurals()
+    {
+        const string source = """
+            public interface IUIElement { }
+            public class GpuVcaHttpUrlHdrRgba
+            {
+                public void UICanvas2D() { }
+                public void IK() { }
+                public void GC() { }
+                public void IO() { }
+                public void AudioVCA() { }
+                public void GetVCA() { }
+                public void GetAllVCAs() { }
+                public void AsyncGPUReadback() { }
+                public void HelpURLAttribute() { }
+                public void HTTP() { }
+                public void HDR() { }
+                public void RGBA8() { }
+                public void Ik() { }
+                public void GcHandle() { }
+                public void ReadIo() { }
+            }
+            """;
+        var diagnostics = await AnalyzerTestHarness.RunAsync(
+            new AcronymDimensionSpellingAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/Names.cs", source)]
+        );
+        Assert.Equal(11, diagnostics.Length);
+        Assert.All(diagnostics, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+        Assert.Contains(diagnostics, d =>
+            d.GetMessage().Contains("use 'Vca'") && d.GetMessage().Contains("GetAllVCAs")
+        );
     }
 
     [Fact]
@@ -44,7 +80,8 @@ public sealed class AcronymDimensionSpellingTests
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new AcronymDimensionSpellingAnalyzer(),
-            [("/repo/dotnet/Acacia/Engine/UiCanvas.cs", source)]);
+            [("/repo/dotnet/Acacia/Engine/UiCanvas.cs", source)]
+        );
 
         Assert.Equal(5, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI002", d.Id));
@@ -72,7 +109,8 @@ public sealed class AcronymDimensionSpellingTests
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new AcronymDimensionSpellingAnalyzer(),
-            [("/repo/dotnet/Acacia/Engine/PipelineSettings.cs", source)]);
+            [("/repo/dotnet/Acacia/Engine/PipelineSettings.cs", source)]
+        );
 
         Assert.Equal(3, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI002", d.Id));
