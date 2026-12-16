@@ -26,7 +26,7 @@ namespace Acacia.Engine.Serialization;
 /// </para>
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
-public static class BinaryValueReader
+internal static class BinaryValueReader
 {
     internal static ReadOnlySpan<byte> Magic => "AVAL"u8;
     internal const ushort Format = 0;
