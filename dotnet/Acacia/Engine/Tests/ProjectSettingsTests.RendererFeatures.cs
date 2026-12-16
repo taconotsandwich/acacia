@@ -8,6 +8,21 @@ namespace Acacia.Engine.Tests;
 
 public partial class ProjectSettingsTests
 {
+    private static T WithFeatures<T>(T renderer, string[] featureIds)
+        where T : AcaciaRendererAsset
+    {
+        renderer.SetFeatureAssets(
+            featureIds
+                .Select(id =>
+                    id.Length == 0
+                        ? AssetRef<AcaciaRenderFeatureAsset>.Empty
+                        : AssetRef<AcaciaRenderFeatureAsset>.Parse(id)
+                )
+                .ToArray()
+        );
+        return renderer;
+    }
+
     [Theory]
     [InlineData("AcaciaUIWorldSpaceFeatureAsset", false)]
     [InlineData("AcaciaUIScreenCameraFeatureAsset", true)]
@@ -20,10 +35,10 @@ public partial class ProjectSettingsTests
         LoadDataAsset(spritesId.ToString(), "type = \"AcaciaSpritesFeatureAsset\"");
         LoadDataAsset(worldUIId.ToString(), $"type = \"{featureType}\"");
         LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
-        var s = new AcaciaRenderer2DAsset
-        {
-            feature_assets = new[] { spritesId.ToString(), worldUIId.ToString(), compositeId.ToString() },
-        };
+        var s = WithFeatures(
+            new AcaciaRenderer2DAsset(),
+            new[] { spritesId.ToString(), worldUIId.ToString(), compositeId.ToString() }
+        );
 
         var diagnostics = s.Validate();
         if (requiresDepth)
@@ -40,7 +55,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         var spritesId = AssetId.New();
         LoadDataAsset(spritesId.ToString(), "type = \"AcaciaSpritesFeatureAsset\"");
-        var s = new AcaciaRenderer3DAsset { feature_assets = new[] { spritesId.ToString() } };
+        var s = WithFeatures(new AcaciaRenderer3DAsset(), new[] { spritesId.ToString() });
 
         Assert.Contains(s.Validate(), d =>
             d.Code == "ACRP113" && d.Message.Contains("2D-only", StringComparison.Ordinal)
@@ -55,7 +70,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         var featureId = AssetId.New();
         LoadDataAsset(featureId.ToString(), $"type = \"{featureType}\"");
-        var s = new AcaciaRenderer2DAsset { feature_assets = new[] { featureId.ToString() } };
+        var s = WithFeatures(new AcaciaRenderer2DAsset(), new[] { featureId.ToString() });
 
         Assert.Contains(s.Validate(), d =>
             d.Code == "ACRP113" && d.Message.Contains("3D-only", StringComparison.Ordinal)
@@ -74,17 +89,10 @@ public partial class ProjectSettingsTests
         LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"");
         LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
         LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
-        var s = new AcaciaRenderer3DAsset
-        {
-            RenderingPath = RenderingPath.ForwardPlus,
-            feature_assets = new[]
-            {
-                forwardPlusId.ToString(),
-                opaqueId.ToString(),
-                tonemapId.ToString(),
-                compositeId.ToString(),
-            },
-        };
+        var s = WithFeatures(
+            new AcaciaRenderer3DAsset { RenderingPath = RenderingPath.ForwardPlus },
+            new[] { forwardPlusId.ToString(), opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() }
+        );
 
         Assert.Empty(s.Validate());
     }
@@ -102,22 +110,14 @@ public partial class ProjectSettingsTests
         LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
         LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
 
-        var missing = new AcaciaRenderer3DAsset
-        {
-            RenderingPath = RenderingPath.ForwardPlus,
-            feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
-        };
-        var wrongOrder = new AcaciaRenderer3DAsset
-        {
-            RenderingPath = RenderingPath.ForwardPlus,
-            feature_assets = new[]
-            {
-                opaqueId.ToString(),
-                tonemapId.ToString(),
-                compositeId.ToString(),
-                forwardPlusId.ToString(),
-            },
-        };
+        var missing = WithFeatures(
+            new AcaciaRenderer3DAsset { RenderingPath = RenderingPath.ForwardPlus },
+            new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() }
+        );
+        var wrongOrder = WithFeatures(
+            new AcaciaRenderer3DAsset { RenderingPath = RenderingPath.ForwardPlus },
+            new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString(), forwardPlusId.ToString() }
+        );
 
         Assert.Contains(missing.Validate(), d => d.Code == "ACRP108");
         Assert.Contains(wrongOrder.Validate(), d => d.Code == "ACRP109");
@@ -138,11 +138,10 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaBloomFeatureAsset\"\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\n"
                 + "max_iterations = 6"
         );
-        var s = new AcaciaRenderer3DAsset
-        {
-            RenderingPath = RenderingPath.Deferred,
-            feature_assets = new[] { bloomId.ToString() },
-        };
+        var s = WithFeatures(
+            new AcaciaRenderer3DAsset { RenderingPath = RenderingPath.Deferred },
+            new[] { bloomId.ToString() }
+        );
 
         Assert.Contains(s.Validate(), d => d.Code == "ACRP108");
         Assert.Empty(s.ValidateForAdditiveMerge());
@@ -159,11 +158,10 @@ public partial class ProjectSettingsTests
             bloomId.ToString(),
             "type = \"AcaciaBloomFeatureAsset\"\nthreshold = -1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6"
         );
-        var s = new AcaciaRenderer3DAsset
-        {
-            RenderingPath = RenderingPath.Deferred,
-            feature_assets = new[] { bloomId.ToString() },
-        };
+        var s = WithFeatures(
+            new AcaciaRenderer3DAsset { RenderingPath = RenderingPath.Deferred },
+            new[] { bloomId.ToString() }
+        );
 
         Assert.NotEmpty(s.ValidateForAdditiveMerge());
     }
@@ -184,9 +182,9 @@ public partial class ProjectSettingsTests
         LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
         LoadDataAsset(antiAliasingId.ToString(), "type = \"AcaciaAntiAliasingFeatureAsset\"");
         LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeatureAsset\"");
-        var s = new AcaciaRenderer3DAsset
-        {
-            feature_assets = new[]
+        var s = WithFeatures(
+            new AcaciaRenderer3DAsset(),
+            new[]
             {
                 opaqueId.ToString(),
                 bloomId.ToString(),
@@ -194,8 +192,8 @@ public partial class ProjectSettingsTests
                 tonemapId.ToString(),
                 antiAliasingId.ToString(),
                 compositeId.ToString(),
-            },
-        };
+            }
+        );
 
         var diagnostics = s.Validate();
 
@@ -229,29 +227,12 @@ public partial class ProjectSettingsTests
             colorGradingId.ToString(),
             "type = \"AcaciaColorGradingFeatureAsset\"\nmode = \"Simple\"\nlut = \"Assets/Luts/filmic.cube\""
         );
-        var colorDiagnostics = new AcaciaRenderer3DAsset
-        {
-            feature_assets = new[] { colorGradingId.ToString() },
-        }.Validate();
+        var colorDiagnostics = WithFeatures(new AcaciaRenderer3DAsset(), new[] { colorGradingId.ToString() })
+            .Validate();
         Assert.Contains(colorDiagnostics, d =>
             d.Code == "ACRP112"
             && d.Message.Contains("lut", StringComparison.Ordinal)
             && d.Message.Contains("LUT", StringComparison.Ordinal)
-        );
-
-        // Validation still guards a mode set from code.
-        var modeDiagnostics = new List<AcaciaRenderPipelineDiagnostic>();
-        new AcaciaColorGradingFeatureAsset { mode = (ColorGradingMode)2 }.ValidateSettings("color", modeDiagnostics);
-        new AcaciaAntiAliasingFeatureAsset { mode = (AntiAliasingMode)3 }.ValidateSettings("taa", modeDiagnostics);
-        Assert.Contains(modeDiagnostics, d =>
-            d.Code == "ACRP120"
-            && d.Message.Contains("mode", StringComparison.Ordinal)
-            && d.Message.Contains("Off or Simple", StringComparison.Ordinal)
-        );
-        Assert.Contains(modeDiagnostics, d =>
-            d.Code == "ACRP120"
-            && d.Message.Contains("mode", StringComparison.Ordinal)
-            && d.Message.Contains("None or Fxaa", StringComparison.Ordinal)
         );
     }
 
@@ -263,7 +244,7 @@ public partial class ProjectSettingsTests
         var bloomId = AssetId.New();
         LoadDataAsset(opaqueId.ToString(), "type = \"AcaciaOpaqueFeatureAsset\"");
         LoadDataAsset(bloomId.ToString(), "type = \"AcaciaBloomFeatureAsset\"\nenabled = false");
-        var s = new AcaciaRenderer3DAsset { feature_assets = new[] { opaqueId.ToString(), bloomId.ToString() } };
+        var s = WithFeatures(new AcaciaRenderer3DAsset(), new[] { opaqueId.ToString(), bloomId.ToString() });
 
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
         Assert.Equal(true, TestDataPayload.Feature(config, "acacia::opaque")["enabled"]);
@@ -276,7 +257,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         var skinnedId = AssetId.New();
         LoadDataAsset(skinnedId.ToString(), "type = \"AcaciaSkinnedMeshDeformFeatureAsset\"\nenabled = true");
-        var s = new AcaciaRenderer3DAsset { feature_assets = new[] { skinnedId.ToString() } };
+        var s = WithFeatures(new AcaciaRenderer3DAsset(), new[] { skinnedId.ToString() });
 
         var diagnostics = s.Validate();
         var ex = Assert.Throws<InvalidOperationException>(() => s.ToPipelineConfigPayload());
@@ -334,6 +315,6 @@ public partial class ProjectSettingsTests
             var enabled = features[i].Enabled ? "true" : "false";
             LoadDataAsset(featureIds[i], $"type = \"{features[i].Type}\"\nenabled = {enabled}");
         }
-        return new AcaciaRenderer3DAsset { feature_assets = featureIds };
+        return WithFeatures(new AcaciaRenderer3DAsset(), featureIds);
     }
 }

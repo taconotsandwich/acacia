@@ -15,7 +15,7 @@ public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRenderFeature3DAsset
     [InspectorOrder(10)]
     [Range(0.0f, 0.1f)]
     [EndGroup]
-    internal float max_blur_radius = 0.015f;
+    private float _maxBlurRadius = 0.015f;
 
     /// <summary>
     /// The largest blur drawn, as a radius over the view height. A lens that would blur
@@ -23,19 +23,19 @@ public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRenderFeature3DAsset
     /// </summary>
     public float MaxBlurRadius
     {
-        get => max_blur_radius;
-        set => max_blur_radius = value;
+        get => _maxBlurRadius;
+        set => _maxBlurRadius = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthOfField;
     public override string DisplayName => "Depth of Field";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[] { Setting(nameof(max_blur_radius), MaxBlurRadius) };
+        new[] { Setting(nameof(_maxBlurRadius), MaxBlurRadius) };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(MaxBlurRadius) || MaxBlurRadius < 0.0f || MaxBlurRadius > 0.1f)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_blur_radius), "must be finite and between 0 and 0.1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxBlurRadius), "must be finite and between 0 and 0.1.");
     }
 }

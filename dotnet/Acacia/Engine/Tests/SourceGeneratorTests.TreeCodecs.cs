@@ -117,7 +117,7 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
-    public void TreeCodecs_StoreEachFieldUnderItsNameInSnakeCase()
+    public void TreeCodecs_StoreEachFieldUnderItsNameInSnakeCaseWithoutALeadingUnderscore()
     {
         const string source = """
             using System;
@@ -133,7 +133,8 @@ public partial class SourceGeneratorTests
                 public float MaxHP;
                 public string HTTPServer = "";
                 [SerializeField] private bool _hidden;
-                [FormerlyNamed("OldPower")] public int Damage;
+                [SerializeField] private int _sampleCount;
+                [FormerlyNamed("_oldPower")] public int Damage;
             }
             """;
 
@@ -145,7 +146,7 @@ public partial class SourceGeneratorTests
 
         AssertNoErrors(diagnostics, output);
         string generated = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        string[] keys = ["level", "max_health", "max_hp", "http_server", "_hidden", "damage"];
+        string[] keys = ["level", "max_health", "max_hp", "http_server", "hidden", "sample_count", "damage"];
         foreach (string key in keys)
         {
             Assert.Contains($"t.Add(\"{key}\", ", generated, StringComparison.Ordinal);
@@ -156,8 +157,26 @@ public partial class SourceGeneratorTests
             generated,
             StringComparison.Ordinal
         );
-        foreach (string name in new[] { "MaxHealth", "MaxHP", "HTTPServer", "OldPower" })
-            Assert.DoesNotContain($"\"{name}\"", generated, StringComparison.Ordinal);
+        foreach (string name in new[] { "MaxHealth", "MaxHP", "HTTPServer", "OldPower", "_hidden", "_sampleCount" })
+            Assert.DoesNotContain($"t.Add(\"{name}\"", generated, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("_level", "level")]
+    [InlineData("Level", "_level")]
+    public void TreeCodecs_RefuseTwoFieldsThatShareAKey(string first, string second)
+    {
+        GeneratorRunResult result = RunTreeCodecGenerator(
+            "using System; using Acacia.Engine; namespace Dup; [Serializable] public sealed class Twin { "
+                + $"[SerializeField] private int {first}; [SerializeField] private int {second}; }}",
+            out _,
+            out _
+        );
+
+        Assert.DoesNotContain(
+            result.GeneratedSources,
+            source => source.SourceText.ToString().Contains("Register<global::Dup.Twin>", StringComparison.Ordinal)
+        );
     }
 
     [Fact]

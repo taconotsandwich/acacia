@@ -8,23 +8,23 @@ public sealed class AcaciaTonemapFeatureAsset : AcaciaRenderFeatureAsset
     [InspectorName("Contrast")]
     [InspectorOrder(10)]
     [EndGroup]
-    internal float contrast = 1.0f;
+    private float _contrast = 1.0f;
 
     public float Contrast
     {
-        get => contrast;
-        set => contrast = value;
+        get => _contrast;
+        set => _contrast = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Tonemap;
     public override string DisplayName => "Tonemap";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[] { Setting(nameof(contrast), Contrast) };
+        new[] { Setting(nameof(_contrast), Contrast) };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(Contrast) || Contrast < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(contrast), "must be finite and non-negative.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_contrast), "must be finite and non-negative.");
     }
 }

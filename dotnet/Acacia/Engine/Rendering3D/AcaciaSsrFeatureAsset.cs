@@ -9,33 +9,33 @@ internal sealed class AcaciaSsrFeatureAsset : AcaciaRenderFeature3DAsset
     [Group("SSR")]
     [InspectorName("Max Steps")]
     [InspectorOrder(10)]
-    internal int max_steps = 64;
+    private int _maxSteps = 64;
 
     [SerializeField]
     [InspectorName("Thickness")]
     [InspectorOrder(11)]
-    internal float thickness = 0.1f;
+    private float _thickness = 0.1f;
 
     [SerializeField]
     [InspectorName("Max Distance")]
     [InspectorOrder(12)]
     [EndGroup]
-    internal float max_distance = 100.0f;
+    private float _maxDistance = 100.0f;
 
     public int MaxSteps
     {
-        get => max_steps;
-        set => max_steps = value;
+        get => _maxSteps;
+        set => _maxSteps = value;
     }
     public float Thickness
     {
-        get => thickness;
-        set => thickness = value;
+        get => _thickness;
+        set => _thickness = value;
     }
     public float MaxDistance
     {
-        get => max_distance;
-        set => max_distance = value;
+        get => _maxDistance;
+        set => _maxDistance = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssr;
@@ -44,18 +44,18 @@ internal sealed class AcaciaSsrFeatureAsset : AcaciaRenderFeature3DAsset
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(max_steps), MaxSteps),
-            Setting(nameof(thickness), Thickness),
-            Setting(nameof(max_distance), MaxDistance),
+            Setting(nameof(_maxSteps), MaxSteps),
+            Setting(nameof(_thickness), Thickness),
+            Setting(nameof(_maxDistance), MaxDistance),
         };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxSteps < 0)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_steps), "must be non-negative.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxSteps), "must be non-negative.");
         if (!IsFinite(Thickness) || Thickness < 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(thickness), "must be finite and non-negative.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_thickness), "must be finite and non-negative.");
         if (!IsFinite(MaxDistance) || MaxDistance <= 0.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_distance), "must be finite and greater than zero.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxDistance), "must be finite and greater than zero.");
     }
 }

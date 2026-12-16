@@ -11,50 +11,50 @@ public sealed class AcaciaSkyFeatureAsset : AcaciaRenderFeature3DAsset
     [InspectorOrder(10)]
     [Range(1.0f, 128.0f)]
     [EndGroup]
-    internal int aerial_slices = 32;
+    private int _aerialSlices = 32;
 
     [SerializeField]
     [Group("Environment")]
     [InspectorName("Update")]
     [InspectorOrder(20)]
     [EndGroup]
-    internal SkyEnvironmentUpdate environment_update = SkyEnvironmentUpdate.OnChange;
+    private SkyEnvironmentUpdate _environmentUpdate = SkyEnvironmentUpdate.OnChange;
 
     [SerializeField]
     [Group("Clouds")]
     [InspectorName("Quality")]
     [InspectorOrder(30)]
     [EndGroup]
-    internal CloudQuality clouds_quality = CloudQuality.Reference;
+    private CloudQuality _cloudsQuality = CloudQuality.Reference;
 
     public int AerialSlices
     {
-        get => aerial_slices;
+        get => _aerialSlices;
         set
         {
             if (value < 1 || value > 128)
                 throw new ArgumentOutOfRangeException(nameof(value));
-            aerial_slices = value;
+            _aerialSlices = value;
         }
     }
 
     public SkyEnvironmentUpdate EnvironmentUpdate
     {
-        get => environment_update;
+        get => _environmentUpdate;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            environment_update = value;
+            _environmentUpdate = value;
         }
     }
 
     public CloudQuality CloudsQuality
     {
-        get => clouds_quality;
+        get => _cloudsQuality;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            clouds_quality = value;
+            _cloudsQuality = value;
         }
     }
 
@@ -64,18 +64,14 @@ public sealed class AcaciaSkyFeatureAsset : AcaciaRenderFeature3DAsset
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(aerial_slices), AerialSlices),
-            Setting(nameof(environment_update), (int)EnvironmentUpdate),
-            Setting(nameof(clouds_quality), (int)CloudsQuality),
+            Setting(nameof(_aerialSlices), AerialSlices),
+            Setting(nameof(_environmentUpdate), (int)EnvironmentUpdate),
+            Setting(nameof(_cloudsQuality), (int)CloudsQuality),
         };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (AerialSlices < 1 || AerialSlices > 128)
-            AddInvalidSetting(assetId, diagnostics, nameof(aerial_slices), "must be between 1 and 128.");
-        if (!EnumGuards.IsDefined(EnvironmentUpdate))
-            AddInvalidSetting(assetId, diagnostics, nameof(environment_update), "must be OnChange or EveryFrame.");
-        if (!EnumGuards.IsDefined(CloudsQuality))
-            AddInvalidSetting(assetId, diagnostics, nameof(clouds_quality), "must be Reference, Low, Medium, or High.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_aerialSlices), "must be between 1 and 128.");
     }
 }

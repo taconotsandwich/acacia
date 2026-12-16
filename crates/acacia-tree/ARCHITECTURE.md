@@ -60,8 +60,9 @@ Package: none. Zone: runtime.
 
 `write` calls `write_fields` on the root: each field's `TreeCodec`
 writes its value under the snake_case form of the field's name (the key
-the managed codec writes for the C# field), object fields land in UTF-8 key
-order, `$version` is
+the managed codec writes for the C# field, which drops one leading
+underscore, so `_sampleCount` and `SampleCount` both store as
+`sample_count`), object fields land in UTF-8 key order, `$version` is
 added for a nondefault version, and a reference object is written in
 full with `$id` and `$type` the first time and as `$ref` after. `read`
 decodes the table and calls `read_fields` on a default value: the version

@@ -1,5 +1,6 @@
 #nullable enable
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Engine.Rendering;
 
@@ -12,12 +13,12 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     [InspectorName("Enabled")]
     [InspectorOrder(0)]
     [EndGroup]
-    internal bool enabled = true;
+    private bool _enabled = true;
 
     public bool Enabled
     {
-        get => enabled;
-        set => enabled = value;
+        get => _enabled;
+        set => _enabled = value;
     }
 
     internal abstract AcaciaRenderFeatureId FeatureId { get; }
@@ -31,26 +32,31 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
 
     internal virtual void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics) { }
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, bool value) => new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string field, bool value) =>
+        new(AcaciaNaming.StoredKey(field), value);
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, int value) => new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string field, int value) =>
+        new(AcaciaNaming.StoredKey(field), value);
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, float value) => new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string field, float value) =>
+        new(AcaciaNaming.StoredKey(field), value);
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, string value) => new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string field, string value) =>
+        new(AcaciaNaming.StoredKey(field), value);
 
     internal static void AddInvalidSetting(
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics,
-        string setting,
+        string field,
         string message
     )
     {
+        string key = AcaciaNaming.StoredKey(field);
         diagnostics.Add(
             new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP120",
-                $"Renderer feature asset '{assetId}' has invalid setting '{setting}': {message}"
+                $"Renderer feature asset '{assetId}' has invalid setting '{key}': {message}"
             )
         );
     }
@@ -58,15 +64,16 @@ public abstract class AcaciaRenderFeatureAsset : AcaciaDataAsset
     internal static void AddUnsupportedSetting(
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics,
-        string setting,
+        string field,
         string message
     )
     {
+        string key = AcaciaNaming.StoredKey(field);
         diagnostics.Add(
             new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP112",
-                $"Renderer feature asset '{assetId}' uses unsupported setting '{setting}': {message}"
+                $"Renderer feature asset '{assetId}' uses unsupported setting '{key}': {message}"
             )
         );
     }

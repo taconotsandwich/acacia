@@ -10,12 +10,11 @@ public partial class ProjectSettingsTests
     {
         var renderer = new AcaciaRenderer2DAsset();
 
-        Assert.Equal(45.0f, renderer.isometric_angle);
         Assert.Equal(45.0f, renderer.IsometricAngle);
 
         renderer.IsometricAngle = 30.0f;
 
-        Assert.Equal(30.0f, renderer.isometric_angle);
+        Assert.Equal(30.0f, renderer.IsometricAngle);
     }
 
     [Fact]
@@ -59,7 +58,7 @@ public partial class ProjectSettingsTests
             featureIds[i] = AssetId.New().ToString();
             LoadDataAsset(featureIds[i], $"type = \"{featureTypes[i]}\"");
         }
-        var renderer = new AcaciaRenderer2DAsset { feature_assets = featureIds };
+        var renderer = WithFeatures(new AcaciaRenderer2DAsset(), featureIds);
 
         Assert.Empty(renderer.Validate());
         Assert.Equal(AcaciaRenderer2DAsset.CreateDefaultConfigPayload(), renderer.ToPipelineConfigPayload());

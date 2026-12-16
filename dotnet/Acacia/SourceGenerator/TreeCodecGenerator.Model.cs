@@ -269,7 +269,7 @@ namespace Acacia.SourceGenerator
             public string[] FormerKeys => GeneratorTypes.FormerNames(Symbol).Select(KeyOf).ToArray();
 
             /// <summary>The key a field called <paramref name="name"/> is stored under.</summary>
-            public static string KeyOf(string name) => GeneratorNaming.StoredKey(name);
+            public static string KeyOf(string name) => Acacia.Shared.AcaciaNaming.StoredKey(name);
 
             public Shape Shape { get; }
 

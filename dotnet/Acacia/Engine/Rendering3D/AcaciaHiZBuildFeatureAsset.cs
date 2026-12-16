@@ -10,23 +10,23 @@ internal sealed class AcaciaHiZBuildFeatureAsset : AcaciaRenderFeature3DAsset
     [InspectorName("Max Mip Levels")]
     [InspectorOrder(10)]
     [EndGroup]
-    internal int max_mip_levels = 10;
+    private int _maxMipLevels = 10;
 
     public int MaxMipLevels
     {
-        get => max_mip_levels;
-        set => max_mip_levels = value;
+        get => _maxMipLevels;
+        set => _maxMipLevels = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.HiZBuild;
     public override string DisplayName => "Hi-Z Build";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[] { Setting(nameof(max_mip_levels), MaxMipLevels) };
+        new[] { Setting(nameof(_maxMipLevels), MaxMipLevels) };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxMipLevels < 1)
-            AddInvalidSetting(assetId, diagnostics, nameof(max_mip_levels), "must be at least 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_maxMipLevels), "must be at least 1.");
     }
 }

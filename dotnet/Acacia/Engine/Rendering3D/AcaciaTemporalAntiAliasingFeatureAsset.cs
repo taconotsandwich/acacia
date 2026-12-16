@@ -14,42 +14,42 @@ public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature
     [Group("Temporal Anti-Aliasing")]
     [InspectorName("Quality")]
     [InspectorOrder(10)]
-    internal TemporalAntiAliasingQuality quality = TemporalAntiAliasingQuality.Medium;
+    private TemporalAntiAliasingQuality _quality = TemporalAntiAliasingQuality.Medium;
 
     [SerializeField]
     [InspectorName("Sharpness")]
     [InspectorOrder(11)]
     [Range(0.0f, 1.0f)]
-    internal float sharpness = 0.0f;
+    private float _sharpness = 0.0f;
 
     [SerializeField]
     [InspectorName("Current Frame Weight")]
     [InspectorOrder(12)]
     [Range(0.01f, 1.0f)]
-    internal float current_frame_weight = 0.1f;
+    private float _currentFrameWeight = 0.1f;
 
     [SerializeField]
     [InspectorName("Anti-Flicker")]
     [InspectorOrder(13)]
     [Range(0.0f, 1.0f)]
     [EndGroup]
-    internal float anti_flicker = 0.5f;
+    private float _antiFlicker = 0.5f;
 
     public TemporalAntiAliasingQuality Quality
     {
-        get => quality;
+        get => _quality;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            quality = value;
+            _quality = value;
         }
     }
 
     /// <summary>How much the resolve sharpens the colour it rebuilds each frame. Between 0 and 1.</summary>
     public float Sharpness
     {
-        get => sharpness;
-        set => sharpness = value;
+        get => _sharpness;
+        set => _sharpness = value;
     }
 
     /// <summary>
@@ -58,15 +58,15 @@ public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature
     /// </summary>
     public float CurrentFrameWeight
     {
-        get => current_frame_weight;
-        set => current_frame_weight = value;
+        get => _currentFrameWeight;
+        set => _currentFrameWeight = value;
     }
 
     /// <summary>How much bright samples are weighed down so they do not flicker. Between 0 and 1.</summary>
     public float AntiFlicker
     {
-        get => anti_flicker;
-        set => anti_flicker = value;
+        get => _antiFlicker;
+        set => _antiFlicker = value;
     }
 
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.TemporalAntiAliasing;
@@ -75,26 +75,24 @@ public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         new[]
         {
-            Setting(nameof(quality), (int)Quality),
-            Setting(nameof(sharpness), Sharpness),
-            Setting(nameof(current_frame_weight), CurrentFrameWeight),
-            Setting(nameof(anti_flicker), AntiFlicker),
+            Setting(nameof(_quality), (int)Quality),
+            Setting(nameof(_sharpness), Sharpness),
+            Setting(nameof(_currentFrameWeight), CurrentFrameWeight),
+            Setting(nameof(_antiFlicker), AntiFlicker),
         };
 
     internal override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        if (!EnumGuards.IsDefined(Quality))
-            AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be Low, Medium, or High.");
         if (!IsFinite(Sharpness) || Sharpness < 0.0f || Sharpness > 1.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(sharpness), "must be finite and between 0 and 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_sharpness), "must be finite and between 0 and 1.");
         if (!IsFinite(CurrentFrameWeight) || CurrentFrameWeight < 0.01f || CurrentFrameWeight > 1.0f)
             AddInvalidSetting(
                 assetId,
                 diagnostics,
-                nameof(current_frame_weight),
+                nameof(_currentFrameWeight),
                 "must be finite and between 0.01 and 1."
             );
         if (!IsFinite(AntiFlicker) || AntiFlicker < 0.0f || AntiFlicker > 1.0f)
-            AddInvalidSetting(assetId, diagnostics, nameof(anti_flicker), "must be finite and between 0 and 1.");
+            AddInvalidSetting(assetId, diagnostics, nameof(_antiFlicker), "must be finite and between 0 and 1.");
     }
 }
