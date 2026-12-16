@@ -12,8 +12,8 @@ use crate::ParameterDefinition;
 use crate::ParameterFlags;
 use crate::ParameterKind;
 use crate::config::{
-    AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioVcaConfig, SendTap,
-    SidechainConfig,
+    AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioSidechainConfig, AudioVcaConfig,
+    SendTap,
 };
 use acacia_audio_effects::AudioEffectConfig;
 
@@ -125,7 +125,7 @@ fn the_schema_declares_every_field_a_mixer_stores() {
             name: "Music".to_string(),
             id: Some(1),
             vca: Some("Group".to_string()),
-            sidechain: Some(SidechainConfig {
+            sidechain: Some(AudioSidechainConfig {
                 key_bus: "Stems".to_string(),
                 ..Default::default()
             }),

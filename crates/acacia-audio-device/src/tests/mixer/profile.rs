@@ -5,7 +5,7 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioSendConfig;
-use acacia_audio_mixer::config::SidechainConfig;
+use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_audio_mixer::mixer::BusCpuCost;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -36,7 +36,7 @@ fn inclusive_cost_counts_shared_audio_and_sidechain_dependencies_once_without_al
         bus("Return"),
         bus("Key"),
         AudioBusConfig {
-            sidechain: Some(SidechainConfig {
+            sidechain: Some(AudioSidechainConfig {
                 key_bus: "Key".into(),
                 ..Default::default()
             }),

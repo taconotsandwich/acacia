@@ -75,8 +75,8 @@ pub mod table;
 #[cfg(not(feature = "test-support"))]
 mod table;
 pub use mixer::{
-    AudioBusConfig, AudioMasterConfig, AudioRetiredBusConfig, AudioSendConfig, AudioVcaConfig, ConcurrencyGroupConfig,
-    SidechainConfig,
+    AudioBusConfig, AudioMasterConfig, AudioRetiredBusConfig, AudioSendConfig, AudioSidechainConfig, AudioVcaConfig,
+    ConcurrencyGroupConfig,
 };
 use table::AudioConfigTable;
 

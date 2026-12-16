@@ -5,8 +5,8 @@
 use acacia_audio::{AudioMixerSettings, SendTap};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer::{
-    config::AudioBusConfig, config::AudioRetiredBusConfig, config::AudioSendConfig, config::AudioVcaConfig,
-    config::SidechainConfig,
+    config::AudioBusConfig, config::AudioRetiredBusConfig, config::AudioSendConfig, config::AudioSidechainConfig,
+    config::AudioVcaConfig,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use serde::Deserialize;
@@ -124,7 +124,7 @@ fn tap_text(tap: SendTap) -> &'static str {
 pub fn plan_set_sidechain(
     text: &str,
     bus: &str,
-    sidechain: &SidechainConfig,
+    sidechain: &AudioSidechainConfig,
 ) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;

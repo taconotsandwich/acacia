@@ -9,7 +9,7 @@ use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_mixer::{
     config::AudioBusConfig, config::AudioMasterConfig, config::AudioMixerSettings, config::AudioSendConfig,
-    config::AudioVcaConfig, config::SidechainConfig,
+    config::AudioSidechainConfig, config::AudioVcaConfig,
 };
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -214,7 +214,7 @@ fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
 fn sidechain_reads_key_post_fader_rms_before_processing_ducked_bus() {
     let config = config(vec![
         AudioBusConfig {
-            sidechain: Some(SidechainConfig {
+            sidechain: Some(AudioSidechainConfig {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
                 ratio: 2.0,

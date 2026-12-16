@@ -49,7 +49,7 @@ pub struct AudioBusConfig {
     pub volume_db: f32,
     pub vca: Option<String>,
     pub effects: Vec<AudioEffectConfig>,
-    pub sidechain: Option<SidechainConfig>,
+    pub sidechain: Option<AudioSidechainConfig>,
     /// The bus's HDR window, in force from the first sample.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hdr: Option<HdrConfig>,
@@ -84,7 +84,7 @@ pub struct AudioSendConfig {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct SidechainConfig {
+pub struct AudioSidechainConfig {
     pub key_bus: String,
     pub threshold_db: f32,
     pub ratio: f32,
@@ -92,7 +92,7 @@ pub struct SidechainConfig {
     pub release_ms: f32,
 }
 
-impl Default for SidechainConfig {
+impl Default for AudioSidechainConfig {
     fn default() -> Self {
         Self {
             key_bus: String::new(),

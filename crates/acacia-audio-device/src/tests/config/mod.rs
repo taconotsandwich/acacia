@@ -3,8 +3,8 @@ use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{
-    config::AudioBusConfig, config::AudioMixerSettings, config::AudioSendConfig, config::AudioVcaConfig,
-    config::SidechainConfig, config::db_to_linear,
+    config::AudioBusConfig, config::AudioMixerSettings, config::AudioSendConfig, config::AudioSidechainConfig,
+    config::AudioVcaConfig, config::db_to_linear,
 };
 use acacia_binary::{Table, Value};
 
@@ -193,7 +193,7 @@ fn settings_round_trip_routing_effects_and_sidechains() {
     config.buses[0]
         .effects
         .push(acacia_audio_effects::effects::AudioEffectConfig::Gain { gain_db: -3.0 });
-    config.buses[0].sidechain = Some(SidechainConfig {
+    config.buses[0].sidechain = Some(AudioSidechainConfig {
         key_bus: "Voice".into(),
         ..Default::default()
     });
@@ -210,7 +210,7 @@ fn settings_round_trip_routing_effects_and_sidechains() {
     config.master.volume_db = -1.0;
     let table = config.to_value_table().unwrap();
     assert_eq!(AudioMixerSettings::from_value_table(&table).unwrap(), config);
-    config.buses[2].sidechain = Some(SidechainConfig {
+    config.buses[2].sidechain = Some(AudioSidechainConfig {
         key_bus: "Music".into(),
         ..Default::default()
     });

@@ -5,7 +5,7 @@ use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::config::AudioSendConfig;
-use acacia_audio_mixer::config::SidechainConfig;
+use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -150,7 +150,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
 fn unsoloed_sidechain_keys_keep_processing_and_solo_does_not_pause_sources() {
     let config = config(vec![
         AudioBusConfig {
-            sidechain: Some(SidechainConfig {
+            sidechain: Some(AudioSidechainConfig {
                 key_bus: "Key".into(),
                 threshold_db: -20.0,
                 ratio: 2.0,

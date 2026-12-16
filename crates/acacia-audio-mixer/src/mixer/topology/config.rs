@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::config::{AudioMixerSettings, SidechainConfig};
+use crate::config::{AudioMixerSettings, AudioSidechainConfig};
 
 use acacia_audio_effects::MAX_EFFECTS;
 
@@ -102,7 +102,7 @@ impl GraphLayoutInternal for GraphLayout {
             };
         }
         for (i, bus) in config.buses.iter().enumerate() {
-            if let Some(SidechainConfig {
+            if let Some(AudioSidechainConfig {
                 key_bus,
                 threshold_db,
                 ratio,
