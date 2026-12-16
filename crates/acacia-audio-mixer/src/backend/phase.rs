@@ -45,7 +45,12 @@ pub fn load() -> Result<(), PhaseLoadError> {
             let path = Path::new("/System/Library/Frameworks/PHASE.framework/PHASE");
             // SAFETY: the system PHASE framework only registers Objective-C
             // classes when loaded; it runs no initializers that need setup here.
-            unsafe { DynamicLibrary::load(path) }.map_err(|error| PhaseLoadError::FrameworkUnavailable(Arc::new(error)))
+            unsafe { DynamicLibrary::load(path) }.map_err(|source| {
+                PhaseLoadError::from(DylibError::LoadFailed {
+                    path: path.to_path_buf(),
+                    source,
+                })
+            })
         })
         .as_ref()
         .map(|_| ())
