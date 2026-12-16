@@ -177,13 +177,13 @@ double_sided = false
     assert!(!mat.double_sided);
     assert_eq!(ctx.dependencies.len(), 8);
     assert!(mat.albedo_texture.is_some());
-    assert!(mat.normal_texture.is_some());
-    assert!(mat.shade_texture.is_some());
-    assert!(mat.shade_mask_texture.is_some());
-    assert!(mat.matcap_texture.is_some());
-    assert!(mat.matcap_mask_texture.is_some());
-    assert!(mat.rim_mask_texture.is_some());
-    assert!(mat.outline_mask_texture.is_some());
+    assert!(mat.normal_texture_asset.is_some());
+    assert!(mat.shade_texture_asset.is_some());
+    assert!(mat.shade_mask_texture_asset.is_some());
+    assert!(mat.matcap_texture_asset.is_some());
+    assert!(mat.matcap_mask_texture_asset.is_some());
+    assert!(mat.rim_mask_texture_asset.is_some());
+    assert!(mat.outline_mask_texture_asset.is_some());
 }
 
 #[test]

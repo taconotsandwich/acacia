@@ -2617,21 +2617,21 @@ acacia-material	Acacia.Engine	field	StylizedMaterial	albedo_texture		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	alpha_mode		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	base_color		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	double_sided		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_mask_texture		script
+acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_mask_texture_asset		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_strength		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_texture		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	normal_texture		script
+acacia-material	Acacia.Engine	field	StylizedMaterial	matcap_texture_asset		script
+acacia-material	Acacia.Engine	field	StylizedMaterial	normal_texture_asset		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	offset		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	outline_color		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	outline_mask_texture		script
+acacia-material	Acacia.Engine	field	StylizedMaterial	outline_mask_texture_asset		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	outline_width		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	rim_color		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	rim_mask_texture		script
+acacia-material	Acacia.Engine	field	StylizedMaterial	rim_mask_texture_asset		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	rim_strength		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	rim_width		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	shade_color		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shade_mask_texture		script
-acacia-material	Acacia.Engine	field	StylizedMaterial	shade_texture		script
+acacia-material	Acacia.Engine	field	StylizedMaterial	shade_mask_texture_asset		script
+acacia-material	Acacia.Engine	field	StylizedMaterial	shade_texture_asset		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	shadow_softness		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	shadow_strength		script
 acacia-material	Acacia.Engine	field	StylizedMaterial	shadow_threshold		script
@@ -2722,7 +2722,7 @@ acacia-material	Acacia.Engine	struct	LitMaterial		pub_fields=base_color,albedo_t
 acacia-material	Acacia.Engine	struct	PbrMaterial		pub_fields=base_color,metallic,roughness,albedo_texture,albedo_runtime_texture,normal_texture,metallic_roughness_texture,emissive_color,emissive_texture,normal_scale,occlusion_strength,emissive_strength,alpha_mode,tiling,offset,uv_rotation,double_sided,clearcoat,clearcoat_roughness,clearcoat_texture,clearcoat_normal_texture,sheen_color,sheen_roughness,sheen_color_texture,ior,specular,specular_color,specular_texture,transmission,transmission_texture,thickness,attenuation_color,attenuation_distance,anisotropy_strength,anisotropy_rotation,anisotropy_texture,shading_model,hair_specular,hair_shift,hair_scatter,cornea_ior,iris_depth,diffusion_profile,subsurface_mask,subsurface_thickness,lobe_flags,samplers	script
 acacia-material	Acacia.Engine	struct	Sheen			script
 acacia-material	Acacia.Engine	struct	Specular			script
-acacia-material	Acacia.Engine	struct	StylizedMaterial		pub_fields=base_color,shade_color,rim_color,outline_color,albedo_texture,albedo_runtime_texture,normal_texture,shade_texture,shade_mask_texture,matcap_texture,matcap_mask_texture,rim_mask_texture,outline_mask_texture,alpha_mode,tiling,offset,shadow_strength,shadow_threshold,shadow_softness,matcap_strength,rim_strength,rim_width,outline_width,double_sided	script
+acacia-material	Acacia.Engine	struct	StylizedMaterial		pub_fields=base_color,shade_color,rim_color,outline_color,albedo_texture,albedo_runtime_texture,normal_texture_asset,shade_texture_asset,shade_mask_texture_asset,matcap_texture_asset,matcap_mask_texture_asset,rim_mask_texture_asset,outline_mask_texture_asset,alpha_mode,tiling,offset,shadow_strength,shadow_threshold,shadow_softness,matcap_strength,rim_strength,rim_width,outline_width,double_sided	script
 acacia-material	Acacia.Engine	struct	Subsurface			script
 acacia-material	Acacia.Engine	struct	Transmission			script
 acacia-material	Acacia.Engine	struct	UnlitMaterial		pub_fields=base_color,albedo_texture,albedo_runtime_texture,alpha_mode,tiling,offset,uv_rotation,double_sided,base_color_sampler	script

@@ -157,13 +157,13 @@ pub(super) fn stylized_texture_slot(
 ) -> Option<AssetId> {
     let mat = store.get::<StylizedMaterial>(mat_id)?;
     match slot {
-        StylizedTextureSlot::Normal => mat.normal_texture.as_ref().map(Handle::id),
-        StylizedTextureSlot::Shade => mat.shade_texture.as_ref().map(Handle::id),
-        StylizedTextureSlot::ShadeMask => mat.shade_mask_texture.as_ref().map(Handle::id),
-        StylizedTextureSlot::Matcap => mat.matcap_texture.as_ref().map(Handle::id),
-        StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture.as_ref().map(Handle::id),
-        StylizedTextureSlot::RimMask => mat.rim_mask_texture.as_ref().map(Handle::id),
-        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture.as_ref().map(Handle::id),
+        StylizedTextureSlot::Normal => mat.normal_texture_asset.as_ref().map(Handle::id),
+        StylizedTextureSlot::Shade => mat.shade_texture_asset.as_ref().map(Handle::id),
+        StylizedTextureSlot::ShadeMask => mat.shade_mask_texture_asset.as_ref().map(Handle::id),
+        StylizedTextureSlot::Matcap => mat.matcap_texture_asset.as_ref().map(Handle::id),
+        StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture_asset.as_ref().map(Handle::id),
+        StylizedTextureSlot::RimMask => mat.rim_mask_texture_asset.as_ref().map(Handle::id),
+        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture_asset.as_ref().map(Handle::id),
     }
 }
 
@@ -178,13 +178,13 @@ pub(super) fn set_stylized_texture_slot(
     };
     let texture = texture.map(Handle::<Texture>::new);
     match slot {
-        StylizedTextureSlot::Normal => mat.normal_texture = texture,
-        StylizedTextureSlot::Shade => mat.shade_texture = texture,
-        StylizedTextureSlot::ShadeMask => mat.shade_mask_texture = texture,
-        StylizedTextureSlot::Matcap => mat.matcap_texture = texture,
-        StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture = texture,
-        StylizedTextureSlot::RimMask => mat.rim_mask_texture = texture,
-        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture = texture,
+        StylizedTextureSlot::Normal => mat.normal_texture_asset = texture,
+        StylizedTextureSlot::Shade => mat.shade_texture_asset = texture,
+        StylizedTextureSlot::ShadeMask => mat.shade_mask_texture_asset = texture,
+        StylizedTextureSlot::Matcap => mat.matcap_texture_asset = texture,
+        StylizedTextureSlot::MatcapMask => mat.matcap_mask_texture_asset = texture,
+        StylizedTextureSlot::RimMask => mat.rim_mask_texture_asset = texture,
+        StylizedTextureSlot::OutlineMask => mat.outline_mask_texture_asset = texture,
     }
     true
 }
