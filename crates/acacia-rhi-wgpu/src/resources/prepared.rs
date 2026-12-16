@@ -1,7 +1,8 @@
 use std::num::NonZeroU64;
 
 use acacia_rhi::{
-    BindingType, BufferBindingType, GraphicsCapabilities, RhiError, RhiResult, validation::DynamicBinding,
+    BindingType, BufferBindingType, DescriptorValidationError, GraphicsCapabilities, RhiError, RhiResult,
+    validation::DynamicBinding,
 };
 
 use crate::device::{NativeBuffer, NativeSampler, NativeTextureView};
@@ -46,10 +47,20 @@ impl PreparedResource {
         capabilities: &GraphicsCapabilities,
     ) -> RhiResult<DynamicBinding> {
         let Self::Buffer(value) = self else {
-            return Err(invalid("bind group", "dynamic buffer binding must be singular"));
+            return Err(invalid(
+                "bind group",
+                DescriptorValidationError::DynamicBufferBindingMustBeSingular {
+                    binding: layout.binding,
+                },
+            ));
         };
         let BindingType::Buffer { ty, .. } = layout.ty else {
-            return Err(invalid("bind group", "dynamic binding is not a buffer"));
+            return Err(invalid(
+                "bind group",
+                DescriptorValidationError::BindGroupResourceKindMismatch {
+                    binding: layout.binding,
+                },
+            ));
         };
         let alignment = match ty {
             BufferBindingType::Uniform => u64::from(capabilities.limits.min_uniform_buffer_offset_alignment),
@@ -93,17 +104,20 @@ impl PreparedResource {
     ) -> RhiResult<wgpu::BindingResource<'a>> {
         Ok(match self {
             Self::Buffer(value) => wgpu::BindingResource::Buffer(value.binding()),
-            Self::BufferArray(_) => wgpu::BindingResource::BufferArray(
-                buffers.ok_or_else(|| invalid("bind group", "buffer array was not prepared"))?,
-            ),
+            Self::BufferArray(_) => wgpu::BindingResource::BufferArray(buffers.ok_or(invalid(
+                "bind group",
+                DescriptorValidationError::UnpreparedBindingArray { kind: "buffer" },
+            ))?),
             Self::Sampler(value) => wgpu::BindingResource::Sampler(&value.value),
-            Self::SamplerArray(_) => wgpu::BindingResource::SamplerArray(
-                samplers.ok_or_else(|| invalid("bind group", "sampler array was not prepared"))?,
-            ),
+            Self::SamplerArray(_) => wgpu::BindingResource::SamplerArray(samplers.ok_or(invalid(
+                "bind group",
+                DescriptorValidationError::UnpreparedBindingArray { kind: "sampler" },
+            ))?),
             Self::TextureView(value) => wgpu::BindingResource::TextureView(&value.value),
-            Self::TextureViewArray(_) => wgpu::BindingResource::TextureViewArray(
-                views.ok_or_else(|| invalid("bind group", "texture array was not prepared"))?,
-            ),
+            Self::TextureViewArray(_) => wgpu::BindingResource::TextureViewArray(views.ok_or(invalid(
+                "bind group",
+                DescriptorValidationError::UnpreparedBindingArray { kind: "texture" },
+            ))?),
         })
     }
 }
@@ -118,9 +132,6 @@ impl PreparedBuffer {
     }
 }
 
-pub(super) fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
-    }
+pub(super) fn invalid(object: &'static str, reason: DescriptorValidationError) -> RhiError {
+    RhiError::InvalidDescriptor { object, reason }
 }

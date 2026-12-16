@@ -74,14 +74,14 @@ impl MetalDevice {
                 if present_frames[..index].contains(token) {
                     return Err(RhiError::InvalidDescriptor {
                         object: "surface presentation",
-                        reason: "a surface frame was scheduled more than once".to_string(),
+                        reason: acacia_rhi::DescriptorValidationError::DuplicateSurfaceFramePresentation,
                     });
                 }
                 let frame = frames.get(*token)?;
                 if frame.presentation_scheduled {
                     return Err(RhiError::InvalidDescriptor {
                         object: "surface presentation",
-                        reason: "surface frame presentation was already scheduled".to_string(),
+                        reason: acacia_rhi::DescriptorValidationError::SurfaceFramePresentationAlreadyScheduled,
                     });
                 }
             }

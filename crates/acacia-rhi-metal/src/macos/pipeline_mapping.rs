@@ -192,9 +192,9 @@ pub(super) fn make_vertex_descriptor(
     let mut available = (0u16..31).rev().filter(|slot| !unavailable.contains(slot));
     let slots: Vec<u16> = (0..layouts.len())
         .map(|_| {
-            available.next().ok_or_else(|| RhiError::InvalidDescriptor {
+            available.next().ok_or(RhiError::InvalidDescriptor {
                 object: "render pipeline",
-                reason: "vertex and shader buffers exhaust Metal's 31 slots".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::VertexBufferSlotsExhausted { limit: 31 },
             })
         })
         .collect::<RhiResult<_>>()?;
@@ -206,7 +206,10 @@ pub(super) fn make_vertex_descriptor(
         if layout.array_stride > u32::MAX as u64 {
             return Err(RhiError::InvalidDescriptor {
                 object: "render pipeline",
-                reason: "vertex stride exceeds Metal's supported range".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::VertexBufferStrideExceedsBackendRange {
+                    stride: layout.array_stride,
+                    max: u64::from(u32::MAX),
+                },
             });
         }
         // SAFETY: the slot was drawn from Metal's 31 buffer slots above.
@@ -222,10 +225,21 @@ pub(super) fn make_vertex_descriptor(
             VertexStepMode::Instance => MTLVertexStepFunction::PerInstance,
         });
         for attribute in &layout.attributes {
-            if !locations.insert(attribute.shader_location) || attribute.shader_location >= 31 {
+            if !locations.insert(attribute.shader_location) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "render pipeline",
-                    reason: "vertex shader locations must be unique and below 31".to_string(),
+                    reason: acacia_rhi::DescriptorValidationError::DuplicateVertexAttributeLocation {
+                        location: attribute.shader_location,
+                    },
+                });
+            }
+            if attribute.shader_location >= 31 {
+                return Err(RhiError::InvalidDescriptor {
+                    object: "render pipeline",
+                    reason: acacia_rhi::DescriptorValidationError::VertexAttributeLocationExceedsLimit {
+                        location: attribute.shader_location,
+                        limit: 30,
+                    },
                 });
             }
             // SAFETY: the location was checked to be below 31 just above, the length of Metal's

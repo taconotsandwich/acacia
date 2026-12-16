@@ -1,6 +1,8 @@
 use std::ops::Range;
 
-use crate::{QuerySetDescriptor, QuerySetHandle, QueryType, RhiError, RhiResult, SubmissionId};
+use crate::{
+    DescriptorValidationError, QuerySetDescriptor, QuerySetHandle, QueryType, RhiError, RhiResult, SubmissionId,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimestampReadback {
@@ -20,18 +22,25 @@ impl TimestampReadback {
     #[doc(hidden)]
     pub fn validate(&self, descriptor: &QuerySetDescriptor, latest_submitted: Option<SubmissionId>) -> RhiResult<()> {
         let reason = if descriptor.ty != QueryType::Timestamp {
-            Some("query set must contain timestamps")
+            Some(DescriptorValidationError::QuerySetNotTimestamps { actual: descriptor.ty })
         } else if self.range.start >= self.range.end || self.range.end > descriptor.count {
-            Some("range must be nonempty and inside the query set")
+            Some(DescriptorValidationError::QueryRangeOutOfBounds {
+                start: self.range.start,
+                end: self.range.end,
+                count: descriptor.count,
+            })
         } else if latest_submitted.is_none_or(|latest| self.after > latest) {
-            Some("the requested submission has not been submitted")
+            Some(DescriptorValidationError::SubmissionNotSubmitted {
+                requested: self.after,
+                latest: latest_submitted,
+            })
         } else {
             None
         };
         match reason {
             Some(reason) => Err(RhiError::InvalidDescriptor {
                 object: "timestamp readback",
-                reason: reason.into(),
+                reason,
             }),
             None => Ok(()),
         }

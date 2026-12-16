@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities, PipelineConstant,
-    PipelineConstantValue, RhiError, RhiResult, SamplerBindingType, ShaderBindingArray, ShaderBindingType,
-    ShaderEntryPointId, ShaderStage, ShaderStages, ShaderTextureClass, TextureSampleType,
+    BindGroupLayoutDescriptor, BindingType, BufferBindingType, DescriptorValidationError, GraphicsCapabilities,
+    PipelineConstant, PipelineConstantValue, RhiError, RhiResult, SamplerBindingType, ShaderBindingArray,
+    ShaderBindingType, ShaderEntryPointId, ShaderStage, ShaderStages, ShaderTextureClass, TextureSampleType,
     validation::ShaderBindingRequirement,
 };
 use ash::vk;
@@ -43,25 +43,18 @@ pub(super) fn prepare_shader_stage(
         .binary_search_by_key(&id, |entry| entry.abi.id)
         .ok()
         .map(|index| &entries[index])
-        .ok_or_else(|| {
-            invalid(
-                object,
-                format!(
-                    "logical shader entry point ({}, {}) is absent from the Vulkan artifact ABI",
-                    id.namespace(),
-                    id.local()
-                ),
-            )
-        })?;
+        .ok_or(invalid(
+            object,
+            DescriptorValidationError::ShaderEntryPointAbsentFromAbi { entry_point: id },
+        ))?;
     if entry.abi.stage != expected_stage {
         return Err(invalid(
             object,
-            format!(
-                "logical shader entry point ({}, {}) is {:?}, not {expected_stage:?}",
-                id.namespace(),
-                id.local(),
-                entry.abi.stage
-            ),
+            DescriptorValidationError::ShaderEntryPointStageMismatch {
+                entry_point: id,
+                actual: entry.abi.stage,
+                expected: expected_stage,
+            },
         ));
     }
     validate_pipeline_constants(object, entry, constants)?;
@@ -90,7 +83,7 @@ fn validate_pipeline_constants(
         if !seen.insert(constant.id) {
             return Err(invalid(
                 object,
-                format!("pipeline constant ID {} is duplicated", constant.id),
+                DescriptorValidationError::DuplicatePipelineConstant { id: constant.id },
             ));
         }
         let baked = entry
@@ -100,22 +93,14 @@ fn validate_pipeline_constants(
             .binary_search_by_key(&constant.id, |baked| baked.id)
             .ok()
             .map(|index| entry.abi.extension.baked_constants[index])
-            .ok_or_else(|| {
-                invalid(
-                    object,
-                    format!(
-                        "pipeline constant ID {} is absent from the Vulkan artifact ABI",
-                        constant.id
-                    ),
-                )
-            })?;
+            .ok_or(invalid(
+                object,
+                DescriptorValidationError::PipelineConstantAbsentFromAbi { id: constant.id },
+            ))?;
         if !constant_values_match(constant.value, baked.value) {
             return Err(invalid(
                 object,
-                format!(
-                    "pipeline constant ID {} differs from its baked Vulkan value",
-                    constant.id
-                ),
+                DescriptorValidationError::BakedPipelineConstantValueMismatch { id: constant.id },
             ));
         }
     }
@@ -128,7 +113,7 @@ fn validate_pipeline_constants(
     {
         return Err(invalid(
             object,
-            format!("Vulkan artifact requires baked pipeline constant ID {}", missing.id),
+            DescriptorValidationError::MissingBakedPipelineConstant { id: missing.id },
         ));
     }
     Ok(())
@@ -154,10 +139,10 @@ pub(super) fn validate_shader_bindings(
                     if entry.get().binding.array != binding.array || entry.get().binding.ty != binding.ty {
                         return Err(invalid(
                             object,
-                            format!(
-                                "shader stages disagree about descriptor binding {}:{}",
-                                binding.key.descriptor_set, binding.key.binding
-                            ),
+                            DescriptorValidationError::ShaderStagesDisagreeOnBinding {
+                                group: binding.key.descriptor_set,
+                                binding: binding.key.binding,
+                            },
                         ));
                     }
                     entry.get_mut().visibility |= *visibility;
@@ -174,31 +159,31 @@ pub(super) fn validate_shader_bindings(
     if usize::try_from(expected_sets).map_or(true, |required| required > layouts.len()) {
         return Err(invalid(
             object,
-            format!(
-                "pipeline has {} bind groups, but the Vulkan shader ABI references {expected_sets}",
-                layouts.len()
-            ),
+            DescriptorValidationError::PipelineBindGroupCountTooSmall {
+                actual: layouts.len(),
+                required: expected_sets,
+            },
         ));
     }
 
     let mut requirements = Vec::with_capacity(expected.len());
     for (key, expected) in &expected {
-        let entry = layout_entry(layouts, *key).ok_or_else(|| {
-            invalid(
-                object,
-                format!(
-                    "Vulkan descriptor binding {}:{} is absent from the pipeline layout",
-                    key.descriptor_set, key.binding
-                ),
-            )
-        })?;
+        let entry = layout_entry(layouts, *key).ok_or(invalid(
+            object,
+            DescriptorValidationError::ShaderBindingAbsentFromLayout {
+                group: key.descriptor_set,
+                binding: key.binding,
+            },
+        ))?;
         if !entry.visibility.contains(expected.visibility) {
             return Err(invalid(
                 object,
-                format!(
-                    "descriptor binding {}:{} visibility {:?} does not include {:?}",
-                    key.descriptor_set, key.binding, entry.visibility, expected.visibility
-                ),
+                DescriptorValidationError::ShaderBindingVisibilityMismatch {
+                    group: key.descriptor_set,
+                    binding: key.binding,
+                    actual: entry.visibility,
+                    required: expected.visibility,
+                },
             ));
         }
         let array_matches = match expected.binding.array {
@@ -209,10 +194,12 @@ pub(super) fn validate_shader_bindings(
         if !array_matches {
             return Err(invalid(
                 object,
-                format!(
-                    "descriptor binding {}:{} array count does not match the shader ABI",
-                    key.descriptor_set, key.binding
-                ),
+                DescriptorValidationError::ShaderBindingArrayCountMismatch {
+                    group: key.descriptor_set,
+                    binding: key.binding,
+                    layout_count: entry.count,
+                    shader_array: expected.binding.array,
+                },
             ));
         }
         let minimum_buffer_size = validate_binding_type(object, *key, expected.binding.ty, entry.ty)?;
@@ -233,7 +220,13 @@ pub(super) fn validate_immediate_size(
     stages: &[(&NativeShaderEntry, ShaderStages)],
 ) -> RhiResult<ShaderStages> {
     if !requested.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
-        return Err(invalid(object, "immediate data size is not four-byte aligned"));
+        return Err(invalid(
+            object,
+            DescriptorValidationError::ImmediateDataSizeMisaligned {
+                size: requested,
+                alignment: acacia_rhi::IMMEDIATE_DATA_ALIGNMENT,
+            },
+        ));
     }
     let mut expected = None;
     let mut visibility = ShaderStages::empty();
@@ -241,10 +234,15 @@ pub(super) fn validate_immediate_size(
         let Some(required) = entry.abi.extension.push_constant_size else {
             continue;
         };
-        if expected.is_some_and(|expected| expected != required) {
+        if let Some(first) = expected
+            && first != required
+        {
             return Err(invalid(
                 object,
-                "selected shader stages require incompatible immediate-data sizes",
+                DescriptorValidationError::IncompatibleStageImmediateDataSizes {
+                    first,
+                    second: required,
+                },
             ));
         }
         expected = Some(required);
@@ -254,7 +252,10 @@ pub(super) fn validate_immediate_size(
     if requested != expected {
         return Err(invalid(
             object,
-            format!("immediate data size is {requested}, but selected shader stages require {expected}"),
+            DescriptorValidationError::ImmediateDataSizeMismatch {
+                actual: requested as usize,
+                expected,
+            },
         ));
     }
     if requested > capabilities.limits.max_immediate_data_size {
@@ -367,10 +368,10 @@ fn validate_binding_type(
     let mismatch = || {
         invalid(
             object,
-            format!(
-                "descriptor binding {}:{} type does not match the shader ABI",
-                key.descriptor_set, key.binding
-            ),
+            DescriptorValidationError::ShaderBindingTypeMismatch {
+                group: key.descriptor_set,
+                binding: key.binding,
+            },
         )
     };
     match (shader, layout) {
@@ -382,13 +383,17 @@ fn validate_binding_type(
                 ..
             },
         ) if ty == layout_ty => {
-            if min_binding_size.is_some_and(|size| size < minimum_size) {
+            if let Some(layout_minimum) = min_binding_size
+                && layout_minimum < minimum_size
+            {
                 return Err(invalid(
                     object,
-                    format!(
-                        "descriptor binding {}:{} minimum size is smaller than the shader ABI requires",
-                        key.descriptor_set, key.binding
-                    ),
+                    DescriptorValidationError::ShaderBindingMinimumSizeTooSmall {
+                        group: key.descriptor_set,
+                        binding: key.binding,
+                        layout_minimum,
+                        shader_minimum: minimum_size,
+                    },
                 ));
             }
             Ok(Some(minimum_size))
@@ -454,13 +459,12 @@ fn validate_sampling_pairs(
         {
             return Err(invalid(
                 object,
-                format!(
-                    "filtering sampler {}:{} is paired with an unfilterable texture {}:{}",
-                    pair.sampler.descriptor_set,
-                    pair.sampler.binding,
-                    pair.texture.descriptor_set,
-                    pair.texture.binding
-                ),
+                DescriptorValidationError::FilteringSamplerPairedWithUnfilterableTexture {
+                    sampler_group: pair.sampler.descriptor_set,
+                    sampler_binding: pair.sampler.binding,
+                    texture_group: pair.texture.descriptor_set,
+                    texture_binding: pair.texture.binding,
+                },
             ));
         }
     }
@@ -526,9 +530,6 @@ fn constant_values_match(left: PipelineConstantValue, right: PipelineConstantVal
     }
 }
 
-fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
-    }
+fn invalid(object: &'static str, reason: DescriptorValidationError) -> RhiError {
+    RhiError::InvalidDescriptor { object, reason }
 }

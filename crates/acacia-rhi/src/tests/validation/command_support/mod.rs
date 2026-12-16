@@ -6,7 +6,8 @@ use crate::{
     GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent, RenderCommand, RenderPassDescriptor,
     RenderPassPacket, RenderPipelineDescriptor, RhiError, RhiResult, ShaderEntryPointId, ShaderHandle, StoreOp,
     TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
-    TextureFormatFeatures, TextureUsages, TextureViewDescriptor, TextureViewDimension, TimestampWrites, VertexState,
+    TextureFormatFeatures, TextureUsages, TextureViewDescriptor, TextureViewDimension, TimestampWrites,
+    UsageMismatchError, VertexState,
 };
 
 use super::{ResolvedTextureView, TextureSubresourceRange, test_support::TestResolver};
@@ -189,7 +190,7 @@ pub(crate) fn assert_invalid(result: RhiResult<()>, expected: CommandValidationE
     }
 }
 
-pub(crate) fn assert_usage(result: RhiResult<()>, expected: &str) {
+pub(crate) fn assert_usage(result: RhiResult<()>, expected: UsageMismatchError) {
     match result {
         Err(RhiError::UsageMismatch { reason }) => assert_eq!(reason, expected),
         Err(other) => panic!("expected usage mismatch, got {other:?}"),

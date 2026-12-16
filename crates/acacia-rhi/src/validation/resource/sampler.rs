@@ -1,7 +1,8 @@
 use acacia_core::FilterMode;
 
 use crate::{
-    AddressMode, GraphicsCapabilities, GraphicsFeatures, RhiError, RhiResult, SamplerBorderColor, SamplerDescriptor,
+    AddressMode, DescriptorValidationError, GraphicsCapabilities, GraphicsFeatures, RhiError, RhiResult,
+    SamplerBorderColor, SamplerDescriptor,
 };
 
 use super::super::common::invalid_descriptor;
@@ -14,9 +15,20 @@ pub fn validate_sampler_descriptor(
         || !descriptor.lod_max_clamp.is_finite()
         || descriptor.lod_min_clamp < 0.0
         || descriptor.lod_min_clamp > descriptor.lod_max_clamp
-        || descriptor.max_anisotropy == 0
     {
-        return Err(invalid_descriptor("sampler", "LOD range or anisotropy is invalid"));
+        return Err(invalid_descriptor(
+            "sampler",
+            DescriptorValidationError::InvalidSamplerLodRange {
+                lod_min_clamp: descriptor.lod_min_clamp,
+                lod_max_clamp: descriptor.lod_max_clamp,
+            },
+        ));
+    }
+    if descriptor.max_anisotropy == 0 {
+        return Err(invalid_descriptor(
+            "sampler",
+            DescriptorValidationError::ZeroSamplerAnisotropy,
+        ));
     }
     if descriptor.max_anisotropy != 1
         && (descriptor.mag_filter != FilterMode::Linear
@@ -25,7 +37,9 @@ pub fn validate_sampler_descriptor(
     {
         return Err(invalid_descriptor(
             "sampler",
-            "anisotropic sampling requires every filter to be linear",
+            DescriptorValidationError::AnisotropicSamplerRequiresLinearFiltering {
+                max_anisotropy: descriptor.max_anisotropy,
+            },
         ));
     }
     let uses_border = [
@@ -37,7 +51,10 @@ pub fn validate_sampler_descriptor(
     if uses_border != descriptor.border_color.is_some() {
         return Err(invalid_descriptor(
             "sampler",
-            "border color must be present exactly when clamp-to-border is used",
+            DescriptorValidationError::SamplerBorderColorMismatch {
+                uses_border_address_mode: uses_border,
+                has_border_color: descriptor.border_color.is_some(),
+            },
         ));
     }
     if uses_border

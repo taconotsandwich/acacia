@@ -30,7 +30,7 @@ Package: none. Zone: runtime.
 | `access` | `collect_access_plan` (an `AccessPlan` of buffer and texture uses in command order) and `take_direct_writes` |
 | `shader`, `shader_reflection` | `ShaderDescriptor`, `ShaderArtifact` tagged by `BackendId` and `ArtifactFormatId`, `ShaderAbi`; reflected binding types |
 | `sharing` | `SharedTextureMemory`, `SharedMemoryHandle`, `MachSendRight` (macOS), `validate_shared_texture_descriptor` |
-| `transfers`, `timestamps`, `error` | `TransferStatistics` and the hidden `TransferCounters`; `TimestampReadback`; `RhiError`, `CommandValidationError` and `SurfaceIssue` |
+| `transfers`, `timestamps`, `error` | `TransferStatistics` and the hidden `TransferCounters`; `TimestampReadback`; `RhiError`, `CommandValidationError`, `DescriptorValidationError`, `UsageMismatchError` and `SurfaceIssue` |
 
 ## Key types
 

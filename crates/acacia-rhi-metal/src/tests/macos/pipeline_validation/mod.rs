@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, ShaderAbiEntry, ShaderEntryPointId,
-    ShaderStage,
+    DescriptorValidationError, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, ShaderAbiEntry,
+    ShaderEntryPointId, ShaderStage,
 };
 
 use super::validate_immediate_size;
@@ -18,7 +18,7 @@ fn capabilities(max_immediate_data_size: u32) -> GraphicsCapabilities {
     }
 }
 
-fn assert_invalid(error: RhiError, expected_reason: &str) {
+fn assert_invalid(error: RhiError, expected_reason: DescriptorValidationError) {
     match error {
         RhiError::InvalidDescriptor { object, reason } => {
             assert_eq!(object, "pipeline");
@@ -79,7 +79,10 @@ fn misaligned_immediate_size_is_reported_before_the_abi_requirement() {
     let abi = immediate_abi(Some(16));
 
     let error = validate_immediate_size(6, &capabilities, &[&abi]).unwrap_err();
-    assert_invalid(error, "pipeline immediate-data size 6 is not aligned to 4 bytes");
+    assert_invalid(
+        error,
+        DescriptorValidationError::ImmediateDataSizeMisaligned { size: 6, alignment: 4 },
+    );
 }
 
 #[test]
@@ -101,7 +104,7 @@ fn declaring_entries_with_different_immediate_sizes_are_rejected() {
     let error = validate_immediate_size(16, &capabilities, &[&first, &second]).unwrap_err();
     assert_invalid(
         error,
-        "selected entry-point ABIs require incompatible immediate-data sizes",
+        DescriptorValidationError::IncompatibleStageImmediateDataSizes { first: 16, second: 32 },
     );
 }
 
@@ -115,6 +118,9 @@ fn pipeline_immediate_size_must_be_zero_when_no_entry_declares_it() {
     let error = validate_immediate_size(16, &capabilities, &[&first, &second]).unwrap_err();
     assert_invalid(
         error,
-        "pipeline immediate-data size 16 does not match selected entry-point ABI requirement 0",
+        DescriptorValidationError::ImmediateDataSizeMismatch {
+            actual: 16,
+            expected: 0,
+        },
     );
 }

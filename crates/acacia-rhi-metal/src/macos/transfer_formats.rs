@@ -48,15 +48,13 @@ pub(super) fn copy_block_info(format: TextureFormat, aspect: TextureAspect) -> R
     if !copy_aspect_is_compatible(format, aspect) {
         return Err(RhiError::InvalidDescriptor {
             object: "texture copy",
-            reason: "copy aspect is incompatible with the texture format".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::InvalidAspectForFormat { format, aspect },
         });
     }
-    let bytes_per_block = format
-        .block_copy_size(aspect)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
-            object: "texture copy",
-            reason: "texture format aspect has no portable copy footprint".to_string(),
-        })?;
+    let bytes_per_block = format.block_copy_size(aspect).ok_or(RhiError::InvalidDescriptor {
+        object: "texture copy",
+        reason: acacia_rhi::DescriptorValidationError::TextureFormatMissingCopyFootprint { format, aspect },
+    })?;
     let (block_width, block_height, _) = block_info(format);
     Ok((block_width, block_height, bytes_per_block))
 }

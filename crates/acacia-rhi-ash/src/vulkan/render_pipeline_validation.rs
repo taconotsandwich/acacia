@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use acacia_rhi::{
-    BlendFactor, BlendOperation, BlendState, BufferBindingType, PrimitiveTopology, RenderPipelineDescriptor, RhiError,
-    RhiResult, ShaderBindingType, TextureAspect, TextureFormat, TextureSampleClass, VertexFormat,
+    BlendFactor, BlendOperation, BlendState, BufferBindingType, DescriptorValidationError, PrimitiveTopology,
+    RenderPipelineDescriptor, RhiError, RhiResult, ShaderBindingType, TextureAspect, TextureFormat, TextureSampleClass,
+    VertexFormat,
 };
 use ash::vk;
 
@@ -28,9 +29,7 @@ pub(super) fn validate_render_shader_interfaces(
         "maxVertexOutputComponents",
     )?;
     if descriptor.primitive.topology == PrimitiveTopology::PointList && !vertex.interface.writes_point_size {
-        return Err(invalid(
-            "point-list pipelines require the vertex entry point to write PointSize",
-        ));
+        return Err(invalid(DescriptorValidationError::PointListRequiresPointSizeOutput));
     }
     validate_native_fixed_state(descriptor, independent_blend, depth_bias_clamp)?;
 
@@ -49,26 +48,24 @@ pub(super) fn validate_render_shader_interfaces(
             .outputs
             .iter()
             .find(|output| output.location == input.location && output.blend_src.is_none())
-            .ok_or_else(|| {
-                invalid(format!(
-                    "fragment input location {} is absent from the vertex outputs",
-                    input.location
-                ))
-            })?;
+            .ok_or(invalid(DescriptorValidationError::FragmentInputMissingVertexOutput {
+                location: input.location,
+            }))?;
         if input.ty != output.ty
             || input.interpolation != output.interpolation
             || input.sampling != output.sampling
             || input.per_primitive != output.per_primitive
         {
-            return Err(invalid(format!(
-                "fragment input location {} is incompatible with the vertex output",
-                input.location
-            )));
+            return Err(invalid(
+                DescriptorValidationError::FragmentInputIncompatibleWithVertexOutput {
+                    location: input.location,
+                },
+            ));
         }
     }
     if fragment.interface.writes_frag_depth && descriptor.depth_stencil.is_none() {
         return Err(invalid(
-            "a fragment entry point that writes FragDepth requires a depth attachment",
+            DescriptorValidationError::FragDepthOutputRequiresDepthAttachment,
         ));
     }
     let output_locations = validate_fragment_outputs(descriptor, fragment, limits)?;
@@ -130,17 +127,16 @@ fn validate_vertex_inputs(
             .iter()
             .flat_map(|buffer| &buffer.attributes)
             .find(|attribute| attribute.shader_location == input.location)
-            .ok_or_else(|| {
-                invalid(format!(
-                    "vertex input location {} has no vertex attribute",
-                    input.location
-                ))
-            })?;
+            .ok_or(invalid(DescriptorValidationError::VertexInputMissingAttribute {
+                location: input.location,
+            }))?;
         if input.ty.scalar != vertex_format_scalar(attribute.format) {
-            return Err(invalid(format!(
-                "vertex attribute location {} has an incompatible scalar type",
-                input.location
-            )));
+            return Err(invalid(
+                DescriptorValidationError::VertexAttributeIncompatibleScalarType {
+                    location: input.location,
+                    format: attribute.format,
+                },
+            ));
         }
     }
     for attribute in descriptor.vertex.buffers.iter().flat_map(|buffer| &buffer.attributes) {
@@ -172,10 +168,9 @@ pub(super) fn validate_vertex_format_features(
             .buffer_features
             .contains(vk::FormatFeatureFlags::VERTEX_BUFFER)
         {
-            return Err(invalid(format!(
-                "vertex attribute format {:?} is unsupported by Vulkan",
-                attribute.format
-            )));
+            return Err(invalid(DescriptorValidationError::VertexAttributeFormatUnsupported {
+                format: attribute.format,
+            }));
         }
     }
     Ok(())
@@ -215,10 +210,12 @@ fn validate_fragment_outputs(
             || expected.scalar.width > output.ty.scalar.width
             || expected.components > output.ty.components
         {
-            return Err(invalid(format!(
-                "fragment output location {} is incompatible with color format {:?}",
-                output.location, target.format
-            )));
+            return Err(invalid(
+                DescriptorValidationError::FragmentOutputIncompatibleWithColorTarget {
+                    location: output.location,
+                    format: target.format,
+                },
+            ));
         }
     }
 
@@ -227,9 +224,10 @@ fn validate_fragment_outputs(
         .flatten()
         .any(|target| target.blend.is_some_and(uses_dual_source));
     if dual_source && (targets.len() != 1 || !fragment.interface.dual_source_blending) {
-        return Err(invalid(
-            "dual-source blending requires one color target and two fragment outputs",
-        ));
+        return Err(invalid(DescriptorValidationError::DualSourceBlendingMismatch {
+            target_count: targets.len(),
+            shader_dual_source: fragment.interface.dual_source_blending,
+        }));
     }
     if descriptor.multisample.alpha_to_coverage_enabled
         && !fragment.interface.outputs.iter().any(|output| {
@@ -239,9 +237,7 @@ fn validate_fragment_outputs(
                 && output.ty.components == 4
         })
     {
-        return Err(invalid(
-            "alpha-to-coverage requires a vec4<f32> fragment output at location 0",
-        ));
+        return Err(invalid(DescriptorValidationError::AlphaToCoverageRequiresVec4F32Output));
     }
     Ok(output_locations)
 }
@@ -295,9 +291,7 @@ fn validate_native_fixed_state(
         if matches!(component.operation, BlendOperation::Min | BlendOperation::Max)
             && (component.src_factor != BlendFactor::One || component.dst_factor != BlendFactor::One)
         {
-            return Err(invalid(
-                "Vulkan min/max blend operations require One source and destination factors",
-            ));
+            return Err(invalid(DescriptorValidationError::MinMaxBlendRequiresOneFactors));
         }
     }
     if !independent_blend {
@@ -309,15 +303,11 @@ fn validate_native_fixed_state(
         if let Some(first) = active.next()
             && active.any(|target| target.blend != first.blend || target.write_mask != first.write_mask)
         {
-            return Err(invalid(
-                "Vulkan independentBlend is unavailable and color target states differ",
-            ));
+            return Err(invalid(DescriptorValidationError::IndependentBlendUnavailable));
         }
     }
     if descriptor.depth_stencil.is_some_and(|depth| depth.bias.clamp != 0.0) && !depth_bias_clamp {
-        return Err(invalid(
-            "Vulkan depthBiasClamp is unavailable for the requested depth bias",
-        ));
+        return Err(invalid(DescriptorValidationError::DepthBiasClampUnsupported));
     }
     Ok(())
 }
@@ -328,7 +318,9 @@ fn color_target_type(format: TextureFormat) -> RhiResult<ShaderNumericType> {
         Some(TextureSampleClass::Sint) => super::shader_interfaces::ShaderScalar::I32,
         Some(TextureSampleClass::Uint) => super::shader_interfaces::ShaderScalar::U32,
         Some(TextureSampleClass::Depth) | None => {
-            return Err(invalid("depth/stencil format cannot be a color target"));
+            return Err(invalid(DescriptorValidationError::ColorTargetFormatNotRenderable {
+                format,
+            }));
         }
     };
     let components = match format {
@@ -400,9 +392,9 @@ fn uses_dual_source(blend: BlendState) -> bool {
     })
 }
 
-fn invalid(reason: impl Into<String>) -> RhiError {
+fn invalid(reason: DescriptorValidationError) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "render pipeline",
-        reason: reason.into(),
+        reason,
     }
 }

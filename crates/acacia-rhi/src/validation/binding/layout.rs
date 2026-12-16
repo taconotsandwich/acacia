@@ -1,7 +1,7 @@
 use crate::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, GraphicsCapabilities,
-    GraphicsFeatures, RhiError, RhiResult, SamplerBindingType, ShaderStages, StorageTextureAccess,
-    TextureFormatFeatures, TextureUsages,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, DescriptorValidationError,
+    GraphicsCapabilities, GraphicsFeatures, RhiError, RhiResult, SamplerBindingType, ShaderStages,
+    StorageTextureAccess, TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::common::limit;
@@ -34,13 +34,16 @@ pub fn validate_bind_group_layout(
         if entry.visibility.is_empty() {
             return Err(invalid_descriptor(
                 "bind group layout",
-                "binding visibility must not be empty",
+                DescriptorValidationError::EmptyBindingVisibility { binding: entry.binding },
             ));
         }
         if !ShaderStages::all().contains(entry.visibility) {
             return Err(invalid_descriptor(
                 "bind group layout",
-                "binding numbers must be unique and visibility nonempty",
+                DescriptorValidationError::UnknownBindingVisibilityBits {
+                    binding: entry.binding,
+                    bits: entry.visibility.bits(),
+                },
             ));
         }
         validate_layout_entry(entry, capabilities)?;
@@ -58,7 +61,7 @@ pub fn validate_bind_group_layout(
     if has_binding_array && has_dynamic_buffer {
         return Err(invalid_descriptor(
             "bind group layout",
-            "a layout cannot mix binding arrays with dynamic buffer offsets",
+            DescriptorValidationError::BindingArrayMixedWithDynamicBuffer,
         ));
     }
     let dynamic_uniforms = descriptor
@@ -109,7 +112,10 @@ pub fn validate_bind_group_layout(
 pub fn validate_layout_entry(entry: &BindGroupLayoutEntry, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
     if let Some(count) = entry.count {
         if count == 0 {
-            return Err(invalid_descriptor("bind group layout", "binding array count is zero"));
+            return Err(invalid_descriptor(
+                "bind group layout",
+                DescriptorValidationError::ZeroBindingArrayCount { binding: entry.binding },
+            ));
         }
         let (feature, supported, limit_name, limit_value) = match entry.ty {
             BindingType::Sampler(_) => (
@@ -169,7 +175,7 @@ pub fn validate_layout_entry(entry: &BindGroupLayoutEntry, capabilities: &Graphi
         ) {
             return Err(invalid_descriptor(
                 "bind group layout",
-                "binding arrays cannot use dynamic buffer offsets",
+                DescriptorValidationError::BindingArrayWithDynamicOffset { binding: entry.binding },
             ));
         }
     }
@@ -185,7 +191,7 @@ pub fn validate_layout_entry(entry: &BindGroupLayoutEntry, capabilities: &Graphi
             if min_binding_size == Some(0) {
                 return Err(invalid_descriptor(
                     "bind group layout",
-                    "minimum buffer binding size is zero or exceeds the device limit",
+                    DescriptorValidationError::ZeroMinBindingSize { binding: entry.binding },
                 ));
             }
             if let Some(required) = min_binding_size.filter(|size| *size > maximum) {
@@ -204,17 +210,24 @@ pub fn validate_layout_entry(entry: &BindGroupLayoutEntry, capabilities: &Graphi
             });
         }
         BindingType::StorageTexture { access, format, .. } => {
-            let format = capabilities
+            let format_caps = capabilities
                 .formats
                 .iter()
                 .find(|candidate| candidate.format == format)
-                .ok_or_else(|| invalid_descriptor("bind group layout", "texture format is unavailable"))?;
-            if !format.allowed_usages.contains(TextureUsages::STORAGE_BINDING)
-                || !format.features.contains(storage_feature(access))
+                .ok_or(invalid_descriptor(
+                    "bind group layout",
+                    DescriptorValidationError::FormatUnavailable { format },
+                ))?;
+            if !format_caps.allowed_usages.contains(TextureUsages::STORAGE_BINDING)
+                || !format_caps.features.contains(storage_feature(access))
             {
                 return Err(invalid_descriptor(
                     "bind group layout",
-                    "storage texture format does not support the declared access",
+                    DescriptorValidationError::StorageTextureUnsupportedAccess {
+                        binding: entry.binding,
+                        format,
+                        access,
+                    },
                 ));
             }
         }

@@ -92,35 +92,44 @@ pub(super) fn stage_texture_upload(data_len: usize, copy: TextureBufferCopy) -> 
             repacked: false,
         });
     }
-    let bytes_per_row = copy
-        .minimum_row
-        .checked_add(255)
-        .map(|value| value & !255)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
-            object: "write texture",
-            reason: "aligned upload row size overflowed".to_string(),
-        })?;
+    let bytes_per_row =
+        copy.minimum_row
+            .checked_add(255)
+            .map(|value| value & !255)
+            .ok_or(RhiError::InvalidDescriptor {
+                object: "write texture",
+                reason: acacia_rhi::DescriptorValidationError::TransferLayoutArithmeticOverflow {
+                    field: "aligned upload row size",
+                },
+            })?;
     let bytes_per_image = bytes_per_row
         .checked_mul(copy.height_blocks)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+        .ok_or(RhiError::InvalidDescriptor {
             object: "write texture",
-            reason: "aligned upload image size overflowed".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::TransferLayoutArithmeticOverflow {
+                field: "aligned upload image size",
+            },
         })?;
     let layers = u64::from(copy.size.depth_or_array_layers);
     let packed_end = (layers - 1)
         .checked_mul(bytes_per_image)
         .and_then(|value| value.checked_add((copy.height_blocks - 1) * bytes_per_row))
         .and_then(|value| value.checked_add(copy.minimum_row))
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+        .ok_or(RhiError::InvalidDescriptor {
             object: "write texture",
-            reason: "aligned upload byte range overflowed".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::TransferLayoutArithmeticOverflow {
+                field: "aligned upload byte range",
+            },
         })?;
     let len = usize::try_from(packed_end).map_err(|_| RhiError::ResourceExhausted {
         reason: "aligned texture upload exceeds addressable memory".to_string(),
     })?;
     let bytes_per_row_u32 = u32::try_from(bytes_per_row).map_err(|_| RhiError::InvalidDescriptor {
         object: "write texture",
-        reason: "aligned upload row exceeds the RHI layout range".to_string(),
+        reason: acacia_rhi::DescriptorValidationError::TransferLayoutExceedsRange {
+            field: "aligned upload row",
+            value: bytes_per_row,
+        },
     })?;
     let height_blocks_u32 = u32::try_from(copy.height_blocks).expect("texture extent uses u32");
     Ok(StagedTextureUpload {

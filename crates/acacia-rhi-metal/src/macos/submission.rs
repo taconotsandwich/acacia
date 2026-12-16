@@ -22,7 +22,10 @@ impl MetalDevice {
         if submissions.latest_submitted.is_none_or(|latest| target > latest) {
             return Err(RhiError::InvalidDescriptor {
                 object: "submission wait",
-                reason: format!("submission {} was not submitted by this device", target.value()),
+                reason: acacia_rhi::DescriptorValidationError::SubmissionNotSubmitted {
+                    requested: target,
+                    latest: submissions.latest_submitted,
+                },
             });
         }
         Ok(submissions
@@ -67,21 +70,30 @@ impl MetalDevice {
             .intersects(BufferUsages::MAP_READ | BufferUsages::COPY_SRC)
         {
             return Err(RhiError::UsageMismatch {
-                reason: "buffer readback requires MAP_READ or COPY_SRC usage".to_string(),
+                reason: acacia_rhi::UsageMismatchError::ReadbackBufferMissingUsage {
+                    required: BufferUsages::MAP_READ | BufferUsages::COPY_SRC,
+                    actual: source.descriptor.usage,
+                },
             });
         }
         let size = request
             .range
             .end
             .checked_sub(request.range.start)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
+            .ok_or(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "range is reversed".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeEmptyOrReversed {
+                    start: request.range.start,
+                    end: request.range.end,
+                },
             })?;
         if request.range.end > source.descriptor.size {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "range exceeds the buffer".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeExceedsBuffer {
+                    end: request.range.end,
+                    buffer_size: source.descriptor.size,
+                },
             });
         }
         if size == 0 {
@@ -96,7 +108,9 @@ impl MetalDevice {
         }
         if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
             return Err(RhiError::UsageMismatch {
-                reason: "private Metal buffers require COPY_SRC for readback".to_string(),
+                reason: acacia_rhi::UsageMismatchError::PrivateReadbackBufferMissingCopySrc {
+                    actual: source.descriptor.usage,
+                },
             });
         }
         let value = self
@@ -298,9 +312,12 @@ fn visit_bytes(buffer: &NativeBuffer, range: Range<u64>, visit: &mut dyn FnMut(&
     let bytes = buffer
         .value
         .bytes(range.start as usize..range.end as usize)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+        .ok_or(RhiError::InvalidDescriptor {
             object: "buffer readback",
-            reason: "range exceeds the buffer".to_string(),
+            reason: acacia_rhi::DescriptorValidationError::BufferReadbackRangeExceedsBuffer {
+                end: range.end,
+                buffer_size: buffer.descriptor.size,
+            },
         })?;
     // SAFETY: the bytes lie inside the buffer, and nothing writes them while `visit` borrows
     // them. Either the caller holds api_gate and saw every submission that used the buffer

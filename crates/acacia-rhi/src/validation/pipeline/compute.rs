@@ -1,4 +1,4 @@
-use crate::{GraphicsCapabilities, RhiResult};
+use crate::{DescriptorValidationError, GraphicsCapabilities, RhiResult};
 
 use super::super::common::{invalid_descriptor, limit};
 
@@ -22,7 +22,10 @@ pub fn validate_compute_workgroup(
     let invocations = workgroup_size
         .into_iter()
         .try_fold(1u32, u32::checked_mul)
-        .ok_or_else(|| invalid_descriptor("compute pipeline", "shader workgroup size overflows"))?;
+        .ok_or(invalid_descriptor(
+            "compute pipeline",
+            DescriptorValidationError::ComputeWorkgroupSizeOverflow { workgroup_size },
+        ))?;
     if invocations > capabilities.limits.max_compute_invocations_per_workgroup {
         return Err(limit(
             "max_compute_invocations_per_workgroup",

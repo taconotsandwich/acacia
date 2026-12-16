@@ -139,7 +139,7 @@ pub(super) fn select_surface_format(
     if requested.has_depth_aspect() || requested.has_stencil_aspect() {
         return Err(RhiError::InvalidDescriptor {
             object: "surface configuration",
-            reason: format!("format {requested:?} is not a color format"),
+            reason: acacia_rhi::DescriptorValidationError::SurfaceFormatNotColor { format: requested },
         });
     }
     let native = native_surface_format(requested);
@@ -156,9 +156,9 @@ pub(super) fn select_surface_format(
                     color_space: offered.color_space,
                 })
         })
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+        .ok_or(RhiError::InvalidDescriptor {
             object: "surface configuration",
-            reason: format!("format {requested:?} is not offered by the surface"),
+            reason: acacia_rhi::DescriptorValidationError::SurfaceFormatUnsupported { format: requested },
         })
 }
 

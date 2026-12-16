@@ -201,12 +201,12 @@ impl VulkanDevice {
     }
 
     fn pipeline_format(&self, format: acacia_rhi::TextureFormat) -> RhiResult<vk::Format> {
-        native_texture_format(format, |candidate| self.owner.format_properties(candidate)).ok_or_else(|| {
+        native_texture_format(format, |candidate| self.owner.format_properties(candidate)).ok_or(
             RhiError::InvalidDescriptor {
                 object: "render pipeline",
-                reason: format!("format {format:?} has no Vulkan representation on this device"),
-            }
-        })
+                reason: acacia_rhi::DescriptorValidationError::FormatUnavailable { format },
+            },
+        )
     }
 }
 

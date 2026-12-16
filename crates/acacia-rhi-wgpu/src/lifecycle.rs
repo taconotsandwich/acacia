@@ -8,8 +8,8 @@ use std::{
 use parking_lot::Mutex;
 
 use acacia_rhi::{
-    BufferReadback, BufferUsages, BufferVisit, ObjectHandle, PollMode, RhiError, RhiFuture, RhiResult, SubmissionId,
-    SubmissionProgress,
+    BufferReadback, BufferUsages, BufferVisit, DescriptorValidationError, ObjectHandle, PollMode, RhiError, RhiFuture,
+    RhiResult, SubmissionId, SubmissionProgress,
 };
 
 use crate::device::{DeferredObject, DeferredResource, WgpuDevice};
@@ -25,7 +25,7 @@ impl WgpuDevice {
                 if self.active_readbacks.lock().contains(&handle.value()) {
                     return Err(RhiError::InvalidDescriptor {
                         object: "buffer",
-                        reason: "cannot destroy a buffer reserved for readback".into(),
+                        reason: DescriptorValidationError::ReadbackBufferDestroyedWhileReserved,
                     });
                 }
                 resources.push(DeferredResource::Buffer(self.buffers.lock().remove(handle)?));
@@ -75,7 +75,7 @@ impl WgpuDevice {
                 if self.surface_frames.lock().any(|frame| frame.surface == handle) {
                     return Err(RhiError::InvalidDescriptor {
                         object: "surface",
-                        reason: "cannot destroy a surface with an acquired frame".into(),
+                        reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
                     });
                 }
                 resources.push(DeferredResource::Surface(self.surfaces.lock().remove(handle)?));
@@ -105,7 +105,10 @@ impl WgpuDevice {
                 if requested.value() > latest {
                     return Err(RhiError::InvalidDescriptor {
                         object: "submission wait",
-                        reason: format!("submission {} has not been submitted", requested.value()),
+                        reason: DescriptorValidationError::SubmissionNotSubmitted {
+                            requested,
+                            latest: submissions.latest_submitted,
+                        },
                     });
                 }
                 #[cfg(target_arch = "wasm32")]
@@ -247,26 +250,44 @@ impl WgpuDevice {
         ReadbackLease<'_>,
     )> {
         self.check_lost()?;
-        if request.range.start >= request.range.end
-            || request.range.end.checked_sub(request.range.start).is_none()
-            || !request.range.start.is_multiple_of(wgpu::MAP_ALIGNMENT)
+        if request.range.start >= request.range.end || request.range.end.checked_sub(request.range.start).is_none() {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: DescriptorValidationError::BufferReadbackRangeEmptyOrReversed {
+                    start: request.range.start,
+                    end: request.range.end,
+                },
+            });
+        }
+        if !request.range.start.is_multiple_of(wgpu::MAP_ALIGNMENT)
             || !request.range.end.is_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT)
         {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "range must be nonempty and satisfy wgpu mapping alignment".into(),
+                reason: DescriptorValidationError::BufferReadbackRangeMisaligned {
+                    start: request.range.start,
+                    end: request.range.end,
+                    start_alignment: wgpu::MAP_ALIGNMENT,
+                    end_alignment: wgpu::COPY_BUFFER_ALIGNMENT,
+                },
             });
         }
         let buffer = self.buffers.lock().get_cloned(request.buffer)?;
         if request.range.end > buffer.descriptor.size {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "range exceeds the buffer".into(),
+                reason: DescriptorValidationError::BufferReadbackRangeExceedsBuffer {
+                    end: request.range.end,
+                    buffer_size: buffer.descriptor.size,
+                },
             });
         }
         if !buffer.descriptor.usage.contains(BufferUsages::MAP_READ) {
             return Err(RhiError::UsageMismatch {
-                reason: "readback buffer lacks MAP_READ usage".into(),
+                reason: acacia_rhi::UsageMismatchError::ReadbackBufferMissingUsage {
+                    required: BufferUsages::MAP_READ,
+                    actual: buffer.descriptor.usage,
+                },
             });
         }
         let completed = self.completed_submission.load(Ordering::Acquire);
@@ -275,7 +296,10 @@ impl WgpuDevice {
         if request.after.value() > latest {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "the requested submission has not been submitted".into(),
+                reason: DescriptorValidationError::SubmissionNotSubmitted {
+                    requested: request.after,
+                    latest: submissions.latest_submitted,
+                },
             });
         }
         let wait_for = submissions.latest_submitted;
@@ -303,7 +327,7 @@ impl WgpuDevice {
         if !reserve_readback_handle(&self.active_readbacks, request.buffer.value()) {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
-                reason: "the buffer already has an active readback".into(),
+                reason: DescriptorValidationError::BufferAlreadyHasActiveReadback,
             });
         }
         let lease = ReadbackLease {

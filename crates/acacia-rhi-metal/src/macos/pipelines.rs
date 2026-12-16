@@ -181,36 +181,37 @@ impl MetalDevice {
             .into_rhi());
         }
         for mapping in &abi.extension.bindings {
-            let layout_handle =
-                layout_handles
-                    .get(mapping.group as usize)
-                    .ok_or_else(|| RhiError::InvalidDescriptor {
-                        object: "pipeline",
-                        reason: format!(
-                            "entry point '{}' uses absent bind group {}",
-                            abi.extension.logical_entry_point, mapping.group
-                        ),
-                    })?;
+            let layout_handle = layout_handles
+                .get(mapping.group as usize)
+                .ok_or(RhiError::InvalidDescriptor {
+                    object: "pipeline",
+                    reason: acacia_rhi::DescriptorValidationError::PipelineBindGroupCountTooSmall {
+                        actual: layout_handles.len(),
+                        required: mapping.group.saturating_add(1),
+                    },
+                })?;
             let layout = layouts.get(*layout_handle)?;
             let entry = layout
                 .descriptor
                 .entries
                 .iter()
                 .find(|entry| entry.binding == mapping.binding)
-                .ok_or_else(|| RhiError::InvalidDescriptor {
+                .ok_or(RhiError::InvalidDescriptor {
                     object: "pipeline",
-                    reason: format!(
-                        "entry point '{}' uses absent binding ({}, {})",
-                        abi.extension.logical_entry_point, mapping.group, mapping.binding
-                    ),
+                    reason: acacia_rhi::DescriptorValidationError::ShaderBindingAbsentFromLayout {
+                        group: mapping.group,
+                        binding: mapping.binding,
+                    },
                 })?;
             if !entry.visibility.contains(stage) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "pipeline",
-                    reason: format!(
-                        "binding ({}, {}) is not visible to {:?}",
-                        mapping.group, mapping.binding, stage
-                    ),
+                    reason: acacia_rhi::DescriptorValidationError::ShaderBindingVisibilityMismatch {
+                        group: mapping.group,
+                        binding: mapping.binding,
+                        actual: entry.visibility,
+                        required: stage,
+                    },
                 });
             }
             let class_matches = match entry.ty {
@@ -322,11 +323,13 @@ fn load_function(
 ) -> RhiResult<Retained<ProtocolObject<dyn MTLFunction>>> {
     let name = NSString::from_str(&abi.emitted_symbol);
     let mut ids = HashSet::with_capacity(constants.len());
-    if constants.iter().any(|constant| !ids.insert(constant.id)) {
-        return Err(RhiError::InvalidDescriptor {
-            object: "pipeline",
-            reason: "specialization constant IDs must be unique".to_string(),
-        });
+    for constant in constants {
+        if !ids.insert(constant.id) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "pipeline",
+                reason: acacia_rhi::DescriptorValidationError::DuplicatePipelineConstant { id: constant.id },
+            });
+        }
     }
     let mut live_constants = Vec::new();
     for constant in constants {
@@ -338,10 +341,9 @@ fn load_function(
             if !constant_values_match(constant.value, abi.extension.baked_constants[index].value) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "pipeline",
-                    reason: format!(
-                        "entry point '{}' was compiled with a different value for specialization constant {}",
-                        abi.extension.logical_entry_point, constant.id
-                    ),
+                    reason: acacia_rhi::DescriptorValidationError::BakedPipelineConstantValueMismatch {
+                        id: constant.id,
+                    },
                 });
             }
         } else if abi.extension.function_constant_ids.binary_search(&constant.id).is_ok() {
@@ -349,10 +351,7 @@ fn load_function(
         } else {
             return Err(RhiError::InvalidDescriptor {
                 object: "pipeline",
-                reason: format!(
-                    "entry point '{}' does not declare specialization constant {}",
-                    abi.extension.logical_entry_point, constant.id
-                ),
+                reason: acacia_rhi::DescriptorValidationError::PipelineConstantAbsentFromAbi { id: constant.id },
             });
         }
     }
@@ -364,10 +363,7 @@ fn load_function(
     {
         return Err(RhiError::InvalidDescriptor {
             object: "pipeline",
-            reason: format!(
-                "entry point '{}' requires baked specialization constant {}",
-                abi.extension.logical_entry_point, missing.id
-            ),
+            reason: acacia_rhi::DescriptorValidationError::MissingBakedPipelineConstant { id: missing.id },
         });
     }
     if live_constants.is_empty() {

@@ -89,7 +89,9 @@ mod opaque_fd {
         pub fn decode(bytes: &[u8]) -> RhiResult<Self> {
             match postcard::from_bytes::<Self>(bytes) {
                 Ok(layout) if layout.tag == LAYOUT_TAG => Ok(layout),
-                _ => Err(invalid("the shared memory layout was not exported by a Vulkan device")),
+                _ => Err(invalid(
+                    acacia_rhi::DescriptorValidationError::SharedMemoryLayoutNotFromBackend { backend: "Vulkan" },
+                )),
             }
         }
 
@@ -106,7 +108,7 @@ mod opaque_fd {
                 || self.usage != descriptor.usage.bits()
             {
                 return Err(invalid(
-                    "the descriptor differs from the one the memory was exported with",
+                    acacia_rhi::DescriptorValidationError::SharedTextureDescriptorMismatch,
                 ));
             }
             Ok(())
@@ -139,10 +141,10 @@ mod opaque_fd {
         }
     }
 
-    fn invalid(reason: &str) -> RhiError {
+    fn invalid(reason: acacia_rhi::DescriptorValidationError) -> RhiError {
         RhiError::InvalidDescriptor {
             object: "shared texture",
-            reason: reason.to_string(),
+            reason,
         }
     }
 
@@ -183,8 +185,9 @@ mod opaque_fd {
             let mut native = self.create_external_image(descriptor, vk::ExternalMemoryFeatureFlags::EXPORTABLE)?;
             // SAFETY: the image was created by this logical device and is alive in native.
             let requirements = unsafe { self.owner.raw().get_image_memory_requirements(native.value) };
-            let memory_type_index = memory_type(self.owner.memory_properties(), requirements.memory_type_bits)
-                .ok_or_else(|| invalid("no memory type can hold the shared image"))?;
+            let memory_type_index = memory_type(self.owner.memory_properties(), requirements.memory_type_bits).ok_or(
+                invalid(acacia_rhi::DescriptorValidationError::SharedTextureNoCompatibleMemoryType),
+            )?;
             let mut export = vk::ExportMemoryAllocateInfo::default().handle_types(HANDLE_TYPE);
             let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(native.value);
             let allocate_info = vk::MemoryAllocateInfo::default()
@@ -237,17 +240,23 @@ mod opaque_fd {
             self.external_memory_fd()?;
             let layout = ExportedLayout::decode(&memory.layout)?;
             layout.check(&DeviceIdentity::of(&self.owner), descriptor)?;
-            let fd = memory
-                .handle
-                .into_fd()
-                .map_err(|_| invalid("a Vulkan device imports shared memory only as a file descriptor"))?;
+            let fd = memory.handle.into_fd().map_err(|_| {
+                invalid(acacia_rhi::DescriptorValidationError::SharedMemoryHandleWrongKind {
+                    expected: "file descriptor",
+                })
+            })?;
             let mut native = self.create_external_image(descriptor, vk::ExternalMemoryFeatureFlags::IMPORTABLE)?;
             // SAFETY: the image was created by this logical device and is alive in native.
             let requirements = unsafe { self.owner.raw().get_image_memory_requirements(native.value) };
             let type_allowed =
                 layout.memory_type_index < 32 && requirements.memory_type_bits & (1 << layout.memory_type_index) != 0;
             if requirements.size > layout.allocation_size || !type_allowed {
-                return Err(invalid("the exported memory cannot hold this image"));
+                return Err(invalid(
+                    acacia_rhi::DescriptorValidationError::SharedMemoryAllocationIncompatible {
+                        required_size: requirements.size,
+                        exported_size: layout.allocation_size,
+                    },
+                ));
             }
             let mut import = vk::ImportMemoryFdInfoKHR::default()
                 .handle_type(HANDLE_TYPE)

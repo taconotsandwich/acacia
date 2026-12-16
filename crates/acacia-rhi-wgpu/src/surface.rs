@@ -1,9 +1,9 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use acacia_rhi::{
-    CompositeAlphaMode, Extent3d, MemoryIntent, PresentMode, RhiError, RhiResult, SharedSurfaceTarget,
-    SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo, SurfaceHandle,
-    SurfaceIssue, TextureDescriptor, TextureDimension,
+    CompositeAlphaMode, DescriptorValidationError, Extent3d, MemoryIntent, PresentMode, RhiError, RhiResult,
+    SharedSurfaceTarget, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor, SurfaceFrame, SurfaceFrameInfo,
+    SurfaceHandle, SurfaceIssue, TextureDescriptor, TextureDimension,
 };
 use parking_lot::Mutex;
 
@@ -41,7 +41,7 @@ impl WgpuDevice {
         if !self.adapter.is_surface_supported(&surface) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "the selected adapter cannot present to this target".into(),
+                reason: DescriptorValidationError::SurfacePresentationUnsupported,
             });
         }
         Ok(self.surfaces.lock().insert(Arc::new(NativeSurface {
@@ -77,22 +77,31 @@ impl WgpuDevice {
         configuration: &SurfaceConfiguration,
     ) -> RhiResult<()> {
         self.check_lost()?;
-        if configuration.width == 0 || configuration.height == 0 || configuration.usage.is_empty() {
+        if configuration.width == 0 || configuration.height == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "width, height, and usage must be nonzero".into(),
+                reason: DescriptorValidationError::ZeroSurfaceExtent {
+                    width: configuration.width,
+                    height: configuration.height,
+                },
+            });
+        }
+        if configuration.usage.is_empty() {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::EmptySurfaceUsage,
             });
         }
         if configuration.desired_maximum_frame_latency == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "desired maximum frame latency must be nonzero".into(),
+                reason: DescriptorValidationError::ZeroSurfaceFrameLatency,
             });
         }
         if self.surface_frames.lock().any(|frame| frame.surface == handle) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "cannot reconfigure a surface with an acquired frame".into(),
+                reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
         let surface = self.surfaces.lock().get_cloned(handle)?;
@@ -101,25 +110,47 @@ impl WgpuDevice {
         let present_mode = present_mode(configuration.present_mode);
         let alpha_mode = alpha_mode(configuration.alpha_mode);
         let usages = texture_usages(configuration.usage);
-        if configuration
-            .view_formats
-            .iter()
-            .copied()
-            .any(|view| texture_format(view).remove_srgb_suffix() != format.remove_srgb_suffix())
-        {
+        for &view in &configuration.view_formats {
+            if texture_format(view).remove_srgb_suffix() != format.remove_srgb_suffix() {
+                return Err(RhiError::InvalidDescriptor {
+                    object: "surface configuration",
+                    reason: DescriptorValidationError::IncompatibleViewFormat {
+                        texture_format: configuration.format,
+                        view_format: view,
+                    },
+                });
+            }
+        }
+        if !capabilities.formats.contains(&format) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "view formats must be sRGB variants of the surface format".into(),
+                reason: DescriptorValidationError::SurfaceFormatUnsupported {
+                    format: configuration.format,
+                },
             });
         }
-        if !capabilities.formats.contains(&format)
-            || !capabilities.present_modes.contains(&present_mode)
-            || !capabilities.alpha_modes.contains(&alpha_mode)
-            || !capabilities.usages.contains(usages)
-        {
+        if !capabilities.present_modes.contains(&present_mode) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
-                reason: "format, mode, alpha mode, or usage is unsupported".into(),
+                reason: DescriptorValidationError::SurfacePresentModeUnsupported {
+                    mode: configuration.present_mode,
+                },
+            });
+        }
+        if !capabilities.alpha_modes.contains(&alpha_mode) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::SurfaceAlphaModeUnsupported {
+                    mode: configuration.alpha_mode,
+                },
+            });
+        }
+        if !capabilities.usages.contains(usages) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "surface configuration",
+                reason: DescriptorValidationError::SurfaceUsageUnsupported {
+                    usage: configuration.usage,
+                },
             });
         }
         let native = wgpu::SurfaceConfiguration {
@@ -143,7 +174,7 @@ impl WgpuDevice {
         if self.surface_frames.lock().any(|frame| frame.surface == surface_handle) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "the surface already has an acquired frame".into(),
+                reason: DescriptorValidationError::SurfaceHasAcquiredFrame,
             });
         }
         let surface = self.surfaces.lock().get_cloned(surface_handle)?;
@@ -151,9 +182,9 @@ impl WgpuDevice {
             .configuration
             .lock()
             .clone()
-            .ok_or_else(|| RhiError::InvalidDescriptor {
+            .ok_or(RhiError::InvalidDescriptor {
                 object: "surface",
-                reason: "surface must be configured before frame acquisition".into(),
+                reason: DescriptorValidationError::SurfaceNotConfigured,
             })?;
         let (native_frame, suboptimal) = current_surface_texture(surface.surface.get_current_texture())?;
         let texture = self.textures.lock().insert(NativeTexture {
@@ -203,7 +234,7 @@ impl WgpuDevice {
             if native.surface != frame.surface || native.texture != frame.texture {
                 return Err(RhiError::InvalidDescriptor {
                     object: "surface frame",
-                    reason: "surface, token, and texture do not identify the same frame".into(),
+                    reason: DescriptorValidationError::SurfaceFrameIdentityMismatch,
                 });
             }
         }
@@ -212,7 +243,7 @@ impl WgpuDevice {
         if texture.surface_frame != Some(frame.token) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface frame",
-                reason: "transient texture ownership is inconsistent".into(),
+                reason: DescriptorValidationError::SurfaceFrameTextureOwnershipMismatch,
             });
         }
         let retired_views = self

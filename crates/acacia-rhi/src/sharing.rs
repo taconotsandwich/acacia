@@ -4,7 +4,7 @@
 //! imports that memory and draws into or samples the same pixels. Only the memory crosses:
 //! each process orders its own use of the texture, so no fence, semaphore or event is shared.
 
-use crate::{MemoryIntent, RhiError, RhiResult, TextureDescriptor, TextureDimension};
+use crate::{DescriptorValidationError, MemoryIntent, RhiError, RhiResult, TextureDescriptor, TextureDimension};
 
 /// The memory of one shared texture, as its creator exported it.
 ///
@@ -143,26 +143,36 @@ impl Drop for MachSendRight {
 /// that outlives a pass.
 pub fn validate_shared_texture_descriptor(descriptor: &TextureDescriptor) -> RhiResult<()> {
     let reason = if descriptor.dimension != TextureDimension::D2 {
-        Some("a shared texture must be 2D")
+        Some(DescriptorValidationError::SharedTextureMustBe2d {
+            dimension: descriptor.dimension,
+        })
     } else if descriptor.size.depth_or_array_layers != 1 {
-        Some("a shared texture has exactly one layer")
+        Some(DescriptorValidationError::SharedTextureMustBeSingleLayer {
+            layers: descriptor.size.depth_or_array_layers,
+        })
     } else if descriptor.mip_level_count != 1 {
-        Some("a shared texture has exactly one mip level")
+        Some(DescriptorValidationError::SharedTextureMustBeSingleMip {
+            mip_level_count: descriptor.mip_level_count,
+        })
     } else if descriptor.sample_count != 1 {
-        Some("a shared texture has exactly one sample")
+        Some(DescriptorValidationError::SharedTextureMustBeSingleSample {
+            sample_count: descriptor.sample_count,
+        })
     } else if descriptor.format.is_depth_stencil() || descriptor.format.is_compressed() {
-        Some("a shared texture must have an uncompressed colour format")
+        Some(DescriptorValidationError::SharedTextureFormatUnsupported {
+            format: descriptor.format,
+        })
     } else if !descriptor.view_formats.is_empty() {
-        Some("a shared texture is viewed only in its own format")
+        Some(DescriptorValidationError::SharedTextureViewFormatsNotAllowed)
     } else if descriptor.memory == MemoryIntent::TransientAttachment {
-        Some("a shared texture cannot be a transient attachment")
+        Some(DescriptorValidationError::SharedTextureCannotBeTransient)
     } else {
         None
     };
     match reason {
         Some(reason) => Err(RhiError::InvalidDescriptor {
             object: "shared texture",
-            reason: reason.to_string(),
+            reason,
         }),
         None => Ok(()),
     }

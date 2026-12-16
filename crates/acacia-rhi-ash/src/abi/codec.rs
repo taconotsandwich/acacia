@@ -39,8 +39,7 @@ pub fn encode_ash_backend_abi(abi: &AshBackendAbi) -> Result<Vec<u8>, AshAbiErro
     for entry in &abi.shader.entry_points {
         encode_entry(&mut writer, entry)?;
     }
-    let reflection = postcard::to_stdvec(&abi.reflection)
-        .map_err(|error| AshAbiError::new(format!("Vulkan reflection encoding failed: {error}")))?;
+    let reflection = postcard::to_stdvec(&abi.reflection).map_err(AshAbiError::ReflectionEncode)?;
     writer.count(reflection.len(), "reflection length")?;
     writer.bytes(&reflection);
     Ok(writer.finish())
@@ -48,14 +47,19 @@ pub fn encode_ash_backend_abi(abi: &AshBackendAbi) -> Result<Vec<u8>, AshAbiErro
 
 pub fn decode_ash_backend_abi(bytes: &[u8]) -> Result<AshBackendAbi, AshAbiError> {
     let mut reader = Reader::new(bytes);
-    if reader.array::<4>("magic")? != *MAGIC {
-        return Err(AshAbiError::new("Vulkan ABI magic is not ASHA"));
+    let magic = reader.array::<4>("magic")?;
+    if magic != *MAGIC {
+        return Err(AshAbiError::InvalidMagic {
+            actual: magic,
+            expected: *MAGIC,
+        });
     }
     let version = reader.u32("version")?;
     if version != VERSION {
-        return Err(AshAbiError::new(format!(
-            "Vulkan shader ABI: unsupported version {version}; expected {VERSION}"
-        )));
+        return Err(AshAbiError::UnsupportedVersion {
+            actual: version,
+            expected: VERSION,
+        });
     }
     let api_version = [
         reader.u16("Vulkan API major")?,
@@ -72,12 +76,16 @@ pub fn decode_ash_backend_abi(bytes: &[u8]) -> Result<AshBackendAbi, AshAbiError
     }
     let reflection_length = reader.count("reflection length")?;
     let (reflection, trailing) = postcard::take_from_bytes(reader.take(reflection_length, "reflection")?)
-        .map_err(|error| AshAbiError::new(format!("invalid Vulkan reflection: {error}")))?;
+        .map_err(AshAbiError::ReflectionDecode)?;
     if !trailing.is_empty() {
-        return Err(AshAbiError::new("trailing bytes inside Vulkan reflection"));
+        return Err(AshAbiError::TrailingReflectionBytes {
+            remaining: trailing.len(),
+        });
     }
     if !reader.is_empty() {
-        return Err(AshAbiError::new("trailing bytes after Vulkan ABI"));
+        return Err(AshAbiError::TrailingBytes {
+            remaining: reader.remaining_len(),
+        });
     }
     let abi = AshBackendAbi {
         reflection,
@@ -139,11 +147,11 @@ fn encode_entry(writer: &mut Writer, entry: &ShaderAbiEntry<VulkanEntryPointExte
 fn decode_entry(reader: &mut Reader<'_>) -> Result<ShaderAbiEntry<VulkanEntryPointExtension>, AshAbiError> {
     let namespace = reader.u64("entry namespace")?;
     let local = reader.u64("entry local ID")?;
-    let id = ShaderEntryPointId::new(namespace, local)
-        .ok_or_else(|| AshAbiError::new("Vulkan ABI entry point ID is zero"))?;
+    let id = ShaderEntryPointId::new(namespace, local).ok_or(AshAbiError::ZeroEntryPointId { namespace, local })?;
     let stage = decode_stage(reader.u8("shader stage")?)?;
-    if reader.u8("entry flags")? != 0 {
-        return Err(AshAbiError::new("unknown Vulkan ABI entry flags"));
+    let flags = reader.u8("entry flags")?;
+    if flags != 0 {
+        return Err(AshAbiError::UnknownEntryFlags { flags });
     }
     reader.zero_u16("entry reserved field")?;
     let raw_workgroup_size = [
@@ -230,10 +238,10 @@ fn decode_baked_constant(reader: &mut Reader<'_>) -> Result<PipelineConstant, As
         4 if bits <= u32::from(u16::MAX) => PipelineConstantValue::F16(bits as u16),
         5 => PipelineConstantValue::F32(f32::from_bits(bits)),
         1 | 4 => {
-            return Err(AshAbiError::new("Vulkan ABI baked constant has a noncanonical value"));
+            return Err(AshAbiError::NonCanonicalBakedConstant { id, tag, bits });
         }
         _ => {
-            return Err(AshAbiError::new(format!("unknown Vulkan baked constant type {tag}")));
+            return Err(AshAbiError::UnknownBakedConstantType { id, tag });
         }
     };
     Ok(PipelineConstant { id, value })
@@ -242,12 +250,17 @@ fn decode_baked_constant(reader: &mut Reader<'_>) -> Result<PipelineConstant, As
 fn validate(abi: &AshBackendAbi) -> Result<(), AshAbiError> {
     // Neither version has a zero major: Vulkan starts at 1.0 and SPIR-V at 1.0. A runtime with no
     // reflector has to trust this header, so a target it cannot act on must fail loudly here.
-    if abi.target.api_version[0] == 0 || abi.target.spirv_version[0] == 0 {
-        return Err(AshAbiError::new("Vulkan ABI target names no API or SPIR-V version"));
+    if abi.target.api_version[0] == 0 {
+        return Err(AshAbiError::ZeroTargetApiVersion {
+            api_version: abi.target.api_version,
+        });
     }
-    abi.shader
-        .validate_common()
-        .map_err(|error| AshAbiError::new(error.to_string()))?;
+    if abi.target.spirv_version[0] == 0 {
+        return Err(AshAbiError::ZeroTargetSpirvVersion {
+            spirv_version: abi.target.spirv_version,
+        });
+    }
+    abi.shader.validate_common().map_err(AshAbiError::InvalidShaderAbi)?;
     for entry in &abi.shader.entry_points {
         validate_encoded_name_length(&entry.emitted_symbol, "emitted entry point name")?;
         validate_entry(entry)?;
@@ -261,66 +274,108 @@ fn validate_entry(entry: &ShaderAbiEntry<VulkanEntryPointExtension>) -> Result<(
     match entry.stage {
         ShaderStage::Compute => {
             if extension.workgroup_size.is_none_or(|size| size.contains(&0)) {
-                return Err(AshAbiError::new("Vulkan compute entry has no valid workgroup size"));
+                return Err(AshAbiError::ComputeWorkgroupSizeMissingOrZero {
+                    entry: entry.id,
+                    workgroup_size: extension.workgroup_size,
+                });
             }
         }
         ShaderStage::Vertex | ShaderStage::Fragment => {
             if extension.workgroup_size.is_some() || extension.workgroup_memory_size != 0 {
-                return Err(AshAbiError::new(
-                    "Vulkan render entry contains compute workgroup metadata",
-                ));
+                return Err(AshAbiError::RenderEntryHasWorkgroupMetadata {
+                    entry: entry.id,
+                    stage: entry.stage,
+                    workgroup_size: extension.workgroup_size,
+                    workgroup_memory_size: extension.workgroup_memory_size,
+                });
             }
         }
     }
-    if extension
-        .push_constant_size
-        .is_some_and(|size| size == 0 || !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT))
+    if let Some(size) = extension.push_constant_size
+        && (size == 0 || !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT))
     {
-        return Err(AshAbiError::new("Vulkan push-constant size is zero or misaligned"));
+        return Err(AshAbiError::InvalidPushConstantSize {
+            entry: entry.id,
+            size,
+            alignment: acacia_rhi::IMMEDIATE_DATA_ALIGNMENT,
+        });
     }
-    if !strictly_sorted_by(&extension.bindings, |mapping| (mapping.group, mapping.binding)) {
-        return Err(AshAbiError::new(
-            "Vulkan binding maps are not in canonical logical order",
-        ));
+    for pair in extension.bindings.windows(2) {
+        let previous = (pair[0].group, pair[0].binding);
+        let current = (pair[1].group, pair[1].binding);
+        if previous >= current {
+            return Err(AshAbiError::BindingMapsNotCanonicalOrder {
+                entry: entry.id,
+                previous,
+                current,
+            });
+        }
     }
     let mut descriptor_bindings = BTreeSet::new();
-    if extension
-        .bindings
-        .iter()
-        .any(|mapping| !descriptor_bindings.insert((mapping.descriptor_set, mapping.descriptor_binding)))
-    {
-        return Err(AshAbiError::new(
-            "Vulkan binding maps contain colliding descriptor bindings",
-        ));
+    for mapping in &extension.bindings {
+        if !descriptor_bindings.insert((mapping.descriptor_set, mapping.descriptor_binding)) {
+            return Err(AshAbiError::DuplicateDescriptorBinding {
+                entry: entry.id,
+                descriptor_set: mapping.descriptor_set,
+                descriptor_binding: mapping.descriptor_binding,
+            });
+        }
     }
-    if !strictly_sorted_by(&extension.sized_bindings, |binding| (binding.group, binding.binding)) {
-        return Err(AshAbiError::new(
-            "Vulkan sized bindings are not in canonical logical order",
-        ));
+    for pair in extension.sized_bindings.windows(2) {
+        let previous = (pair[0].group, pair[0].binding);
+        let current = (pair[1].group, pair[1].binding);
+        if previous >= current {
+            return Err(AshAbiError::SizedBindingsNotCanonicalOrder {
+                entry: entry.id,
+                previous,
+                current,
+            });
+        }
     }
-    if !strictly_sorted_by(&extension.buffer_binding_requirements, |requirement| {
-        (requirement.group, requirement.binding)
-    }) || extension
-        .buffer_binding_requirements
-        .iter()
-        .any(|requirement| requirement.minimum_size == 0)
-    {
-        return Err(AshAbiError::new("Vulkan buffer binding requirements are not canonical"));
+    for pair in extension.buffer_binding_requirements.windows(2) {
+        let previous = (pair[0].group, pair[0].binding);
+        let current = (pair[1].group, pair[1].binding);
+        if previous >= current {
+            return Err(AshAbiError::BufferBindingRequirementsNotCanonicalOrder {
+                entry: entry.id,
+                previous,
+                current,
+            });
+        }
     }
-    if !strictly_sorted_by(&extension.baked_constants, |constant| constant.id)
-        || extension
-            .baked_constants
-            .iter()
-            .any(|constant| !constant_is_finite(constant.value))
-    {
-        return Err(AshAbiError::new(
-            "Vulkan baked constants are not in canonical ID order or are non-finite",
-        ));
+    for requirement in &extension.buffer_binding_requirements {
+        if requirement.minimum_size == 0 {
+            return Err(AshAbiError::ZeroBufferBindingRequirementSize {
+                entry: entry.id,
+                group: requirement.group,
+                binding: requirement.binding,
+            });
+        }
     }
-    validate_binding_references(extension)
+    for pair in extension.baked_constants.windows(2) {
+        if pair[0].id >= pair[1].id {
+            return Err(AshAbiError::BakedConstantsNotCanonicalOrder {
+                entry: entry.id,
+                previous: pair[0].id,
+                current: pair[1].id,
+            });
+        }
+    }
+    for constant in &extension.baked_constants {
+        if !constant_is_finite(constant.value) {
+            return Err(AshAbiError::NonFiniteBakedConstant {
+                entry: entry.id,
+                id: constant.id,
+            });
+        }
+    }
+    validate_binding_references(entry.id, extension)
 }
 
-fn validate_binding_references(extension: &VulkanEntryPointExtension) -> Result<(), AshAbiError> {
+fn validate_binding_references(
+    entry: ShaderEntryPointId,
+    extension: &VulkanEntryPointExtension,
+) -> Result<(), AshAbiError> {
     let mapped_bindings = extension
         .bindings
         .iter()
@@ -331,19 +386,19 @@ fn validate_binding_references(extension: &VulkanEntryPointExtension) -> Result<
         .iter()
         .map(|requirement| (requirement.group, requirement.binding))
         .collect::<BTreeSet<_>>();
-    if !required_bindings.is_subset(&mapped_bindings) {
-        return Err(AshAbiError::new(
-            "Vulkan buffer binding requirement does not reference a mapped binding",
-        ));
+    for &(group, binding) in &required_bindings {
+        if !mapped_bindings.contains(&(group, binding)) {
+            return Err(AshAbiError::UnmappedBufferBindingRequirement { entry, group, binding });
+        }
     }
-    if extension
-        .sized_bindings
-        .iter()
-        .any(|binding| !required_bindings.contains(&(binding.group, binding.binding)))
-    {
-        return Err(AshAbiError::new(
-            "Vulkan sized binding does not reference a required buffer binding",
-        ));
+    for binding in &extension.sized_bindings {
+        if !required_bindings.contains(&(binding.group, binding.binding)) {
+            return Err(AshAbiError::SizedBindingMissingBufferRequirement {
+                entry,
+                group: binding.group,
+                binding: binding.binding,
+            });
+        }
     }
     Ok(())
 }
@@ -356,16 +411,9 @@ fn constant_is_finite(value: PipelineConstantValue) -> bool {
     }
 }
 
-fn validate_encoded_name_length(value: &str, field: &str) -> Result<(), AshAbiError> {
-    if value.len() > u16::MAX as usize {
-        Err(AshAbiError::new(format!("Vulkan ABI {field} is too long to encode")))
-    } else {
-        Ok(())
-    }
-}
-
-fn strictly_sorted_by<T, K: Ord>(values: &[T], key: impl Fn(&T) -> K) -> bool {
-    values.windows(2).all(|pair| key(&pair[0]) < key(&pair[1]))
+fn validate_encoded_name_length(value: &str, field: &'static str) -> Result<(), AshAbiError> {
+    u16::try_from(value.len()).map_err(|source| AshAbiError::FieldExceedsU16 { field, source })?;
+    Ok(())
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -382,7 +430,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, AshAbiError> {
         1 => Ok(ShaderStage::Vertex),
         2 => Ok(ShaderStage::Fragment),
         3 => Ok(ShaderStage::Compute),
-        _ => Err(AshAbiError::new(format!("unknown Vulkan shader stage {value}"))),
+        _ => Err(AshAbiError::UnknownShaderStage { value }),
     }
 }
 

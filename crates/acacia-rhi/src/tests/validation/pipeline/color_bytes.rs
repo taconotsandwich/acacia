@@ -1,6 +1,6 @@
 use crate::{
-    ColorTargetState, ColorWrites, GraphicsCapabilities, RenderPipelineDescriptor, TextureFormat,
-    validation::add_color_attachment_bytes,
+    ColorTargetState, ColorWrites, DescriptorValidationError, GraphicsCapabilities, RenderPipelineDescriptor,
+    TextureFormat, validation::add_color_attachment_bytes,
 };
 
 use super::{
@@ -44,10 +44,22 @@ fn color_attachment_byte_limit_is_typed() {
 #[test]
 fn color_attachment_byte_cost_overflow_is_rejected() {
     let error = add_color_attachment_bytes(u32::MAX, TextureFormat::R8Unorm).unwrap_err();
-    assert_invalid(error, "color attachment byte cost overflows");
+    assert_invalid(
+        error,
+        DescriptorValidationError::ColorAttachmentByteCostOverflow {
+            total: u32::MAX,
+            format: TextureFormat::R8Unorm,
+        },
+    );
     // Padding to the next target's alignment can overflow on its own.
     let error = add_color_attachment_bytes(u32::MAX - 1, TextureFormat::R32Float).unwrap_err();
-    assert_invalid(error, "color attachment byte cost overflows");
+    assert_invalid(
+        error,
+        DescriptorValidationError::ColorAttachmentByteCostOverflow {
+            total: u32::MAX - 1,
+            format: TextureFormat::R32Float,
+        },
+    );
 }
 
 #[test]

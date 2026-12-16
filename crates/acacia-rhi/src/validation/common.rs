@@ -1,6 +1,7 @@
 use crate::{
-    BufferHandle, BufferSlice, BufferUsages, CommandValidationError, GraphicsCapabilities, GraphicsFeatures,
-    IMMEDIATE_DATA_ALIGNMENT, ObjectKind, QueryType, RhiError, RhiResult, TimestampWrites,
+    BufferHandle, BufferSlice, BufferUsages, CommandValidationError, DescriptorValidationError, GraphicsCapabilities,
+    GraphicsFeatures, IMMEDIATE_DATA_ALIGNMENT, ObjectKind, QueryType, RhiError, RhiResult, TextureUsages,
+    TimestampWrites, UsageMismatchError,
 };
 
 use super::resolver::{ResolvedBuffer, ValidationResolver};
@@ -14,11 +15,8 @@ pub(super) fn invalid(operation: usize, command: Option<usize>, reason: CommandV
     }
 }
 
-pub(super) fn invalid_descriptor(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
-    }
+pub(super) fn invalid_descriptor(object: &'static str, reason: DescriptorValidationError) -> RhiError {
+    RhiError::InvalidDescriptor { object, reason }
 }
 
 pub(super) fn limit(name: &'static str, required: u64, supported: u64) -> RhiError {
@@ -82,19 +80,38 @@ pub(super) fn require_feature(
     }
 }
 
-/// Checks that a resource was created with every usage bit a command needs.
-///
-/// Generic over the two usage bitflags so buffers and textures share one rule
-/// and one error shape.
-pub(super) fn require_usage<T>(actual: T, required: T, operation: &'static str) -> RhiResult<()>
-where
-    T: Copy + std::ops::BitAnd<Output = T> + PartialEq,
-{
-    if actual & required == required {
+pub(super) fn require_buffer_usage(
+    actual: BufferUsages,
+    required: BufferUsages,
+    operation: &'static str,
+) -> RhiResult<()> {
+    if actual.contains(required) {
         Ok(())
     } else {
         Err(RhiError::UsageMismatch {
-            reason: format!("{operation} lacks its required usage"),
+            reason: UsageMismatchError::MissingBufferUsage {
+                operation,
+                required,
+                actual,
+            },
+        })
+    }
+}
+
+pub(super) fn require_texture_usage(
+    actual: TextureUsages,
+    required: TextureUsages,
+    operation: &'static str,
+) -> RhiResult<()> {
+    if actual.contains(required) {
+        Ok(())
+    } else {
+        Err(RhiError::UsageMismatch {
+            reason: UsageMismatchError::MissingTextureUsage {
+                operation,
+                required,
+                actual,
+            },
         })
     }
 }
@@ -134,7 +151,7 @@ pub(super) fn validate_buffer_slice(
     require_live(operation, command, ObjectKind::Buffer, slice.buffer)?;
     let buffer = resolver.resolve_buffer(slice.buffer)?;
     require_buffer_not_mapped(operation, command, &buffer)?;
-    require_usage(buffer.descriptor.usage, usage, "buffer slice")?;
+    require_buffer_usage(buffer.descriptor.usage, usage, "buffer slice")?;
     let size = slice
         .size
         .unwrap_or(buffer.descriptor.size.saturating_sub(slice.offset));
@@ -248,7 +265,7 @@ pub(super) fn validate_indirect_buffer_range(
     validate_indirect_offset(operation, command, buffer, offset)?;
     let buffer = resolver.resolve_buffer(buffer)?;
     require_buffer_not_mapped(operation, command, &buffer)?;
-    require_usage(buffer.descriptor.usage, BufferUsages::INDIRECT, "buffer operation")?;
+    require_buffer_usage(buffer.descriptor.usage, BufferUsages::INDIRECT, "buffer operation")?;
     if size == 0 || offset.checked_add(size).is_none_or(|end| end > buffer.descriptor.size) {
         return Err(invalid(
             operation,

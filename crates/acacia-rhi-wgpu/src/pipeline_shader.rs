@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use acacia_rhi::{
-    GraphicsCapabilities, PipelineConstant, PipelineConstantValue, RhiError, RhiResult, ShaderEntryPointId,
-    ShaderStage, ShaderStages,
+    DescriptorValidationError, GraphicsCapabilities, PipelineConstant, PipelineConstantValue, RhiError, RhiResult,
+    ShaderEntryPointId, ShaderStage, ShaderStages,
 };
 
 use crate::{shader_artifact::ShaderMetadata, shader_reflection::ShaderEntryInterface};
@@ -49,23 +49,18 @@ pub(crate) fn prepare_shader_stage(
         .map_err(|_| {
             invalid(
                 object,
-                format!(
-                    "logical shader entry point ({}, {}) is absent from the artifact ABI",
-                    entry_point.namespace(),
-                    entry_point.local()
-                ),
+                DescriptorValidationError::ShaderEntryPointAbsentFromAbi { entry_point },
             )
         })?;
     let entry = &metadata.abi.shader.entry_points[entry_index];
     if entry.stage != expected_stage {
         return Err(invalid(
             object,
-            format!(
-                "logical shader entry point ({}, {}) is {:?}, not {expected_stage:?}",
-                entry_point.namespace(),
-                entry_point.local(),
-                entry.stage
-            ),
+            DescriptorValidationError::ShaderEntryPointStageMismatch {
+                entry_point,
+                actual: entry.stage,
+                expected: expected_stage,
+            },
         ));
     }
 
@@ -76,7 +71,7 @@ pub(crate) fn prepare_shader_stage(
         if !seen.insert(constant.id) {
             return Err(invalid(
                 object,
-                format!("pipeline constant ID {} is duplicated", constant.id),
+                DescriptorValidationError::DuplicatePipelineConstant { id: constant.id },
             ));
         }
         let mapping_index = metadata
@@ -86,18 +81,18 @@ pub(crate) fn prepare_shader_stage(
             .map_err(|_| {
                 invalid(
                     object,
-                    format!("pipeline constant ID {} is absent from the artifact ABI", constant.id),
+                    DescriptorValidationError::PipelineConstantAbsentFromAbi { id: constant.id },
                 )
             })?;
         let expected_type = metadata.override_types[mapping_index];
         if constant.value.ty() != expected_type {
             return Err(invalid(
                 object,
-                format!(
-                    "pipeline constant ID {} is {:?}, expected {expected_type:?}",
-                    constant.id,
-                    constant.value.ty()
-                ),
+                DescriptorValidationError::PipelineConstantTypeMismatch {
+                    id: constant.id,
+                    actual: constant.value.ty(),
+                    expected: expected_type,
+                },
             ));
         }
         constant_names.push(metadata.abi.overrides[mapping_index].emitted_name.clone());
@@ -118,7 +113,13 @@ pub(crate) fn validate_immediate_size(
     stages: &[(&ShaderMetadata, ShaderStage)],
 ) -> RhiResult<u32> {
     if !requested.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
-        return Err(invalid(object, "immediate data size is not four-byte aligned"));
+        return Err(invalid(
+            object,
+            DescriptorValidationError::ImmediateDataSizeMisaligned {
+                size: requested,
+                alignment: acacia_rhi::IMMEDIATE_DATA_ALIGNMENT,
+            },
+        ));
     }
     let mut expected = 0;
     for (metadata, stage) in stages {
@@ -127,7 +128,10 @@ pub(crate) fn validate_immediate_size(
             if expected != 0 && expected != size {
                 return Err(invalid(
                     object,
-                    "selected shader stages require incompatible immediate-data sizes",
+                    DescriptorValidationError::IncompatibleStageImmediateDataSizes {
+                        first: expected,
+                        second: size,
+                    },
                 ));
             }
             expected = size;
@@ -136,7 +140,10 @@ pub(crate) fn validate_immediate_size(
     if requested != expected {
         return Err(invalid(
             object,
-            format!("immediate data size is {requested}, but selected shader stages require {expected}"),
+            DescriptorValidationError::ImmediateDataSizeMismatch {
+                actual: requested as usize,
+                expected,
+            },
         ));
     }
     if requested > capabilities.limits.max_immediate_data_size {
@@ -180,11 +187,8 @@ fn binary16_to_f64(bits: u16) -> f64 {
     }
 }
 
-fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object,
-        reason: reason.into(),
-    }
+fn invalid(object: &'static str, reason: DescriptorValidationError) -> RhiError {
+    RhiError::InvalidDescriptor { object, reason }
 }
 
 #[cfg(test)]

@@ -119,7 +119,7 @@ impl TextureStore {
     pub fn view(&self, handle: GpuTextureId) -> Result<&TextureView, GpuError> {
         self.slots.get(handle)?.view.as_ref().ok_or_else(|| {
             acacia_rhi::RhiError::UsageMismatch {
-                reason: "texture views require sampling, storage, or render-attachment usage".to_string(),
+                reason: acacia_rhi::UsageMismatchError::TextureViewRequiresViewableUsage,
             }
             .into()
         })

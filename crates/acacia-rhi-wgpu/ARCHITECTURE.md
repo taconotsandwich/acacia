@@ -26,7 +26,7 @@ Package: none. Zone: runtime.
 | `device`, `lifecycle` | `WgpuDevice`: a `Table` per object kind, the API gate, deferred destruction, `poll`, `map_buffer`; `graphics_api` |
 | `capabilities`, `formats`, `binding_map`, `descriptor_map` | wgpu features, limits, formats and descriptors to and from the RHI; `requested_limits` |
 | `resources`, `pipelines`, `pipeline_shader`, `pipeline_bindings` | Object creation after the RHI validators; pipelines check reflected shader bindings against their layouts |
-| `shader_artifact`, `shader_reflection`, `abi`, `error` | WGSL artifact checks, entry interfaces and overrides from `naga`; `decode_wgpu_backend_abi`, `encode_wgpu_backend_abi` and `WgpuShaderError` |
+| `shader_artifact`, `shader_reflection`, `abi`, `error` | WGSL artifact checks, entry interfaces and overrides from `naga`; `decode_wgpu_backend_abi`, `encode_wgpu_backend_abi`, `WgpuAbiError` and `WgpuShaderError` |
 | `commands`, `passes`, `pass_commands` | `submit`: validation, transfers as queue writes, render and compute passes |
 | `resolver` | `ValidationResolver` and `SubmissionCatalog` over the tables |
 | `surface`, `timestamps` | Surfaces with synchronous frame acquisition; timestamp resolve and readback |

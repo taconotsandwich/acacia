@@ -145,16 +145,23 @@ fn codec_rejects_reflection_that_disagrees_with_the_shader_abi() {
     let valid = fixture();
     let encoded = encode_ash_backend_abi(&valid).unwrap();
     let reflection_offset = encoded.len() - postcard::to_stdvec(&valid.reflection).unwrap().len() - 4;
+    let entry = valid.shader.entry_points[0].id;
     let mut cases = Vec::new();
     let mut missing_digest = valid.clone();
     missing_digest.reflection.payload_digest = [0; 32];
-    cases.push(missing_digest);
+    cases.push((missing_digest, AshAbiError::ZeroReflectionPayloadDigest));
     let mut missing_entry = valid.clone();
     missing_entry.reflection.entries.clear();
-    cases.push(missing_entry);
+    cases.push((
+        missing_entry,
+        AshAbiError::ReflectionEntryCountMismatch {
+            reflection_entries: 0,
+            shader_entries: 1,
+        },
+    ));
     let mut wrong_binding = valid.clone();
     wrong_binding.reflection.entries[0].bindings[0].key.binding = 9;
-    cases.push(wrong_binding);
+    cases.push((wrong_binding, AshAbiError::ReflectionBindingsMismatch { entry }));
     let mut wrong_size = valid;
     if let acacia_rhi::ShaderBindingType::Buffer {
         ref mut minimum_size, ..
@@ -162,14 +169,25 @@ fn codec_rejects_reflection_that_disagrees_with_the_shader_abi() {
     {
         *minimum_size += 4;
     }
-    cases.push(wrong_size);
-    for invalid in cases {
-        assert_encoder_rejects(&invalid);
+    cases.push((
+        wrong_size,
+        AshAbiError::ReflectionBufferRequirementMismatch {
+            entry,
+            key: crate::ShaderBindingKey {
+                descriptor_set: 0,
+                binding: 0,
+            },
+            reflected_minimum_size: Some(68),
+            abi_minimum_size: Some(64),
+        },
+    ));
+    for (invalid, expected) in cases {
+        assert_eq!(encode_ash_backend_abi(&invalid).unwrap_err(), expected);
         let metadata = postcard::to_stdvec(&invalid.reflection).unwrap();
         let mut bytes = encoded[..reflection_offset].to_vec();
         bytes.extend_from_slice(&(metadata.len() as u32).to_le_bytes());
         bytes.extend_from_slice(&metadata);
-        assert_decoder_rejects(&bytes);
+        assert_eq!(decode_ash_backend_abi(&bytes).unwrap_err(), expected);
     }
 }
 
@@ -196,22 +214,37 @@ fn codec_round_trips_absent_optionals_and_empty_collections() {
 fn codec_rejects_a_target_without_a_version() {
     let mut no_api = fixture();
     no_api.target.api_version = [0, 1, 0];
-    assert_encoder_rejects(&no_api);
+    assert_eq!(
+        encode_ash_backend_abi(&no_api).unwrap_err(),
+        AshAbiError::ZeroTargetApiVersion { api_version: [0, 1, 0] }
+    );
 
     let mut no_spirv = fixture();
     no_spirv.target.spirv_version = [0, 3];
-    assert_encoder_rejects(&no_spirv);
+    assert_eq!(
+        encode_ash_backend_abi(&no_spirv).unwrap_err(),
+        AshAbiError::ZeroTargetSpirvVersion { spirv_version: [0, 3] }
+    );
 
     let mut encoded = encode_ash_backend_abi(&fixture()).unwrap();
     encoded[8..10].copy_from_slice(&0u16.to_le_bytes());
-    assert_decoder_rejects(&encoded);
+    assert_eq!(
+        decode_ash_backend_abi(&encoded).unwrap_err(),
+        AshAbiError::ZeroTargetApiVersion { api_version: [0, 1, 0] }
+    );
 }
 
 #[test]
 fn decoder_rejects_wrong_magic() {
     let mut encoded = encode_ash_backend_abi(&fixture()).unwrap();
     encoded[0] = b'V';
-    assert_decoder_rejects(&encoded);
+    assert_eq!(
+        decode_ash_backend_abi(&encoded).unwrap_err(),
+        AshAbiError::InvalidMagic {
+            actual: *b"VSHA",
+            expected: *MAGIC,
+        }
+    );
 }
 
 #[test]
@@ -220,8 +253,11 @@ fn decoder_rejects_unsupported_version() {
     let unsupported = VERSION + 1;
     encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
-        decode_ash_backend_abi(&encoded).unwrap_err().to_string(),
-        format!("Vulkan shader ABI: unsupported version {unsupported}; expected {VERSION}")
+        decode_ash_backend_abi(&encoded).unwrap_err(),
+        AshAbiError::UnsupportedVersion {
+            actual: unsupported,
+            expected: VERSION,
+        }
     );
 }
 
@@ -229,14 +265,22 @@ fn decoder_rejects_unsupported_version() {
 fn decoder_rejects_nonzero_header_reserved_field() {
     let mut encoded = encode_ash_backend_abi(&fixture()).unwrap();
     encoded[HEADER_RESERVED_OFFSET] = 1;
-    assert_decoder_rejects(&encoded);
+    assert_eq!(
+        decode_ash_backend_abi(&encoded).unwrap_err(),
+        AshAbiError::NonZeroReservedField {
+            field: "header reserved field",
+        }
+    );
 }
 
 #[test]
 fn decoder_rejects_trailing_bytes() {
     let mut encoded = encode_ash_backend_abi(&fixture()).unwrap();
     encoded.push(0);
-    assert_decoder_rejects(&encoded);
+    assert_eq!(
+        decode_ash_backend_abi(&encoded).unwrap_err(),
+        AshAbiError::TrailingBytes { remaining: 1 }
+    );
 }
 
 #[test]
@@ -244,11 +288,17 @@ fn decoder_rejects_zero_entry_point_id() {
     let encoded = encode_ash_backend_abi(&fixture()).unwrap();
     let mut zero_namespace = encoded.clone();
     zero_namespace[FIRST_ENTRY_OFFSET..FIRST_ENTRY_OFFSET + 8].fill(0);
-    assert_decoder_rejects(&zero_namespace);
+    assert_eq!(
+        decode_ash_backend_abi(&zero_namespace).unwrap_err(),
+        AshAbiError::ZeroEntryPointId { namespace: 0, local: 2 }
+    );
 
     let mut zero_local = encoded;
     zero_local[FIRST_ENTRY_OFFSET + 8..FIRST_ENTRY_OFFSET + 16].fill(0);
-    assert_decoder_rejects(&zero_local);
+    assert_eq!(
+        decode_ash_backend_abi(&zero_local).unwrap_err(),
+        AshAbiError::ZeroEntryPointId { namespace: 1, local: 0 }
+    );
 }
 
 #[test]
@@ -455,20 +505,75 @@ fn encoder_rejects_noncanonical_push_constant_sizes() {
 }
 
 #[test]
+fn decoder_rejects_corrupt_reflection_preserving_postcard_source() {
+    use std::error::Error;
+
+    let valid = fixture();
+    let encoded = encode_ash_backend_abi(&valid).unwrap();
+    let reflection_offset = encoded.len() - postcard::to_stdvec(&valid.reflection).unwrap().len() - 4;
+    let mut bytes = encoded[..reflection_offset].to_vec();
+    bytes.extend_from_slice(&1u32.to_le_bytes());
+    bytes.push(0xff);
+    let error = decode_ash_backend_abi(&bytes).unwrap_err();
+    assert!(matches!(error, AshAbiError::ReflectionDecode(_)));
+    assert!(
+        error
+            .source()
+            .and_then(|source| source.downcast_ref::<postcard::Error>())
+            .is_some()
+    );
+}
+
+#[test]
 fn encoder_rejects_invalid_emitted_symbols() {
+    use std::error::Error;
+
     let mut empty = fixture();
     empty.shader.entry_points[0].emitted_symbol.clear();
-    assert_encoder_rejects(&empty);
+    let err = encode_ash_backend_abi(&empty).unwrap_err();
+    assert_eq!(
+        err,
+        AshAbiError::InvalidShaderAbi(acacia_rhi::ShaderAbiValidationError::EmptyEmittedSymbol {
+            id: ShaderEntryPointId::new(1, 2).unwrap(),
+        })
+    );
+    assert!(
+        err.source()
+            .and_then(|source| source.downcast_ref::<acacia_rhi::ShaderAbiValidationError>())
+            .is_some()
+    );
 
     let mut nul = fixture();
     nul.shader.entry_points[0].emitted_symbol = "contains\0nul".to_string();
-    assert_encoder_rejects(&nul);
+    assert_eq!(
+        encode_ash_backend_abi(&nul).unwrap_err(),
+        AshAbiError::InvalidShaderAbi(acacia_rhi::ShaderAbiValidationError::EmittedSymbolContainsNul {
+            id: ShaderEntryPointId::new(1, 2).unwrap(),
+        })
+    );
 
     let mut duplicate = two_entry_fixture();
     duplicate.shader.entry_points[1].emitted_symbol = "main".to_string();
-    assert_encoder_rejects(&duplicate);
+    assert_eq!(
+        encode_ash_backend_abi(&duplicate).unwrap_err(),
+        AshAbiError::InvalidShaderAbi(acacia_rhi::ShaderAbiValidationError::DuplicateEmittedSymbol {
+            symbol: "main".to_string(),
+        })
+    );
 
     let mut too_long = fixture();
     too_long.shader.entry_points[0].emitted_symbol = "x".repeat(usize::from(u16::MAX) + 1);
-    assert_encoder_rejects(&too_long);
+    let err = encode_ash_backend_abi(&too_long).unwrap_err();
+    assert!(matches!(
+        err,
+        AshAbiError::FieldExceedsU16 {
+            field: "emitted entry point name",
+            ..
+        }
+    ));
+    assert!(
+        err.source()
+            .and_then(|source| source.downcast_ref::<std::num::TryFromIntError>())
+            .is_some()
+    );
 }

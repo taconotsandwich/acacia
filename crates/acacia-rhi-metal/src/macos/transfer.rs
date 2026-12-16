@@ -253,19 +253,53 @@ impl MetalDevice {
                 let query = self.query_sets.lock().get(*query_set)?.clone();
                 let destination = self.buffers.lock().get(*destination)?.clone();
                 let bytes = u64::from(*query_count) * 8;
-                if *query_count == 0
-                    || first_query
-                        .checked_add(*query_count)
-                        .is_none_or(|end| end > query.descriptor.count)
-                    || *destination_offset % acacia_rhi::QUERY_RESOLVE_BUFFER_ALIGNMENT != 0
-                    || destination_offset
-                        .checked_add(bytes)
-                        .is_none_or(|end| end > destination.descriptor.size)
-                    || !destination.descriptor.usage.contains(BufferUsages::QUERY_RESOLVE)
+                if *query_count == 0 {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "query resolve",
+                        reason: acacia_rhi::DescriptorValidationError::ZeroQueryCount,
+                    });
+                }
+                if first_query
+                    .checked_add(*query_count)
+                    .is_none_or(|end| end > query.descriptor.count)
                 {
                     return Err(RhiError::InvalidDescriptor {
                         object: "query resolve",
-                        reason: "query range, destination span, usage or alignment is invalid".into(),
+                        reason: acacia_rhi::DescriptorValidationError::QueryRangeOutOfBounds {
+                            start: *first_query,
+                            end: first_query.saturating_add(*query_count),
+                            count: query.descriptor.count,
+                        },
+                    });
+                }
+                if !destination_offset.is_multiple_of(acacia_rhi::QUERY_RESOLVE_BUFFER_ALIGNMENT) {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "query resolve",
+                        reason: acacia_rhi::DescriptorValidationError::QueryResolveOffsetMisaligned {
+                            offset: *destination_offset,
+                            alignment: acacia_rhi::QUERY_RESOLVE_BUFFER_ALIGNMENT,
+                        },
+                    });
+                }
+                if destination_offset
+                    .checked_add(bytes)
+                    .is_none_or(|end| end > destination.descriptor.size)
+                {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "query resolve",
+                        reason: acacia_rhi::DescriptorValidationError::QueryResolveDestinationOutOfBounds {
+                            offset: *destination_offset,
+                            size: bytes,
+                            buffer_size: destination.descriptor.size,
+                        },
+                    });
+                }
+                if !destination.descriptor.usage.contains(BufferUsages::QUERY_RESOLVE) {
+                    return Err(RhiError::InvalidDescriptor {
+                        object: "query resolve",
+                        reason: acacia_rhi::DescriptorValidationError::QueryResolveMissingUsage {
+                            usage: destination.descriptor.usage,
+                        },
                     });
                 }
                 // SAFETY: the guard above bounded the nonempty query range,
@@ -304,7 +338,7 @@ impl MetalDevice {
         if len == 0 {
             return Err(RhiError::InvalidDescriptor {
                 object: "staging buffer",
-                reason: "staging data must not be empty".to_string(),
+                reason: acacia_rhi::DescriptorValidationError::ZeroStagingBufferSize,
             });
         }
         let buffer = self.acquire_staging_buffer(len, label)?;

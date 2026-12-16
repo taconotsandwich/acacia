@@ -40,20 +40,26 @@ pub fn encode_wgpu_backend_abi(abi: &WgpuBackendAbi) -> Result<Vec<u8>, WgpuAbiE
 
 pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiError> {
     let mut reader = Reader::new(bytes);
-    if reader.array::<4>("magic")? != *MAGIC {
-        return Err(WgpuAbiError::new("wgpu ABI magic is not WGPA"));
+    let magic = reader.array::<4>("magic")?;
+    if magic != *MAGIC {
+        return Err(WgpuAbiError::InvalidMagic {
+            actual: magic,
+            expected: *MAGIC,
+        });
     }
     let version = reader.u32("version")?;
     if version != WGPU_SHADER_ABI_VERSION {
-        return Err(WgpuAbiError::new(format!(
-            "wgpu shader ABI: unsupported version {version}; expected {WGPU_SHADER_ABI_VERSION}"
-        )));
+        return Err(WgpuAbiError::UnsupportedVersion {
+            actual: version,
+            expected: WGPU_SHADER_ABI_VERSION,
+        });
     }
     let api = reader.u16("wgpu API major")?;
     if api != WGPU_API_MAJOR {
-        return Err(WgpuAbiError::new(format!(
-            "wgpu ABI targets API {api}, expected {WGPU_API_MAJOR}"
-        )));
+        return Err(WgpuAbiError::UnsupportedApiMajor {
+            actual: api,
+            expected: WGPU_API_MAJOR,
+        });
     }
     reader.zero(2, "header reserved field")?;
     let interface_digest = reader.array::<32>("interface digest")?;
@@ -62,8 +68,8 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
     for _ in 0..entry_count {
         let namespace = reader.u64("entry namespace")?;
         let local = reader.u64("entry local ID")?;
-        let id = ShaderEntryPointId::new(namespace, local)
-            .ok_or_else(|| WgpuAbiError::new("wgpu ABI entry point ID is zero"))?;
+        let id =
+            ShaderEntryPointId::new(namespace, local).ok_or(WgpuAbiError::ZeroEntryPointId { namespace, local })?;
         let stage = decode_stage(reader.u8("entry stage")?)?;
         reader.zero(3, "entry reserved field")?;
         let emitted_symbol = reader.string("entry point emitted name")?;
@@ -83,11 +89,14 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
         });
     }
     let immediate_data_size = reader.u32("immediate data size")?;
-    let immediate_stages = ShaderStages::from_bits(reader.u8("immediate stage bits")?)
-        .ok_or_else(|| WgpuAbiError::new("wgpu ABI has unknown immediate stage bits"))?;
+    let stage_bits_raw = reader.u8("immediate stage bits")?;
+    let immediate_stages = ShaderStages::from_bits(stage_bits_raw)
+        .ok_or(WgpuAbiError::UnknownImmediateStageBits { bits: stage_bits_raw })?;
     reader.zero(3, "tail reserved field")?;
     if !reader.is_empty() {
-        return Err(WgpuAbiError::new("trailing bytes after wgpu ABI"));
+        return Err(WgpuAbiError::TrailingBytes {
+            remaining: reader.remaining.len(),
+        });
     }
     let abi = WgpuBackendAbi {
         shader: ShaderAbiCore {
@@ -103,13 +112,14 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
 }
 
 fn validate(abi: &WgpuBackendAbi) -> Result<(), WgpuAbiError> {
-    abi.shader
-        .validate_common()
-        .map_err(|error| WgpuAbiError::new(error.to_string()))?;
-    if !strictly_sorted_by(&abi.overrides, |mapping| mapping.logical_id) {
-        return Err(WgpuAbiError::new(
-            "wgpu ABI overrides are not in canonical logical ID order",
-        ));
+    abi.shader.validate_common().map_err(WgpuAbiError::InvalidShaderAbi)?;
+    for pair in abi.overrides.windows(2) {
+        if pair[0].logical_id >= pair[1].logical_id {
+            return Err(WgpuAbiError::OverridesNotCanonicalOrder {
+                previous: pair[0].logical_id,
+                current: pair[1].logical_id,
+            });
+        }
     }
     let mut emitted_names = BTreeSet::new();
     let mut present_stages = ShaderStages::empty();
@@ -123,27 +133,42 @@ fn validate(abi: &WgpuBackendAbi) -> Result<(), WgpuAbiError> {
     for mapping in &abi.overrides {
         validate_name(&mapping.emitted_name, "override emitted name")?;
         if !emitted_names.insert(mapping.emitted_name.as_str()) {
-            return Err(WgpuAbiError::new("wgpu ABI contains a duplicate emitted name"));
+            return Err(WgpuAbiError::DuplicateEmittedName {
+                name: mapping.emitted_name.clone(),
+            });
         }
     }
     if !abi
         .immediate_data_size
         .is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT)
-        || (abi.immediate_data_size == 0) != abi.immediate_stages.is_empty()
-        || !present_stages.contains(abi.immediate_stages)
     {
-        return Err(WgpuAbiError::new(
-            "wgpu ABI immediate-data size or stage mask is invalid",
-        ));
+        return Err(WgpuAbiError::ImmediateDataMisaligned {
+            size: abi.immediate_data_size,
+            alignment: acacia_rhi::IMMEDIATE_DATA_ALIGNMENT,
+        });
+    }
+    if (abi.immediate_data_size == 0) != abi.immediate_stages.is_empty() {
+        return Err(WgpuAbiError::ImmediateDataPresenceMismatch {
+            size: abi.immediate_data_size,
+            stages: abi.immediate_stages,
+        });
+    }
+    if !present_stages.contains(abi.immediate_stages) {
+        return Err(WgpuAbiError::ImmediateDataStageNotPresent {
+            immediate_stages: abi.immediate_stages,
+            present_stages,
+        });
     }
     Ok(())
 }
 
-fn validate_name(value: &str, field: &str) -> Result<(), WgpuAbiError> {
-    if value.len() > u32::MAX as usize || !is_wgsl_identifier(value) {
-        Err(WgpuAbiError::new(format!(
-            "wgpu ABI {field} is not a valid WGSL identifier"
-        )))
+fn validate_name(value: &str, field: &'static str) -> Result<(), WgpuAbiError> {
+    u32::try_from(value.len()).map_err(|source| WgpuAbiError::FieldExceedsU32 { field, source })?;
+    if !is_wgsl_identifier(value) {
+        Err(WgpuAbiError::InvalidWgslIdentifier {
+            field,
+            name: value.to_string(),
+        })
     } else {
         Ok(())
     }
@@ -162,10 +187,6 @@ fn is_wgsl_identifier(value: &str) -> bool {
         return false;
     }
     naga::front::wgsl::parse_str(&format!("@compute @workgroup_size(1) fn {value}() {{}}")).is_ok()
-}
-
-fn strictly_sorted_by<T, K: Ord>(values: &[T], key: impl Fn(&T) -> K) -> bool {
-    values.windows(2).all(|pair| key(&pair[0]) < key(&pair[1]))
 }
 
 #[cfg(any(feature = "authoring", test))]
@@ -190,7 +211,7 @@ fn decode_stage(value: u8) -> Result<ShaderStage, WgpuAbiError> {
         1 => Ok(ShaderStage::Vertex),
         2 => Ok(ShaderStage::Fragment),
         4 => Ok(ShaderStage::Compute),
-        _ => Err(WgpuAbiError::new(format!("unknown wgpu shader stage {value}"))),
+        _ => Err(WgpuAbiError::UnknownShaderStage { value }),
     }
 }
 
@@ -218,15 +239,14 @@ impl Writer {
         self.bytes(&value.to_le_bytes());
     }
 
-    fn count(&mut self, value: usize, field: &str) -> Result<(), WgpuAbiError> {
-        let value = u32::try_from(value).map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds u32")))?;
+    fn count(&mut self, value: usize, field: &'static str) -> Result<(), WgpuAbiError> {
+        let value = u32::try_from(value).map_err(|source| WgpuAbiError::FieldExceedsU32 { field, source })?;
         self.u32(value);
         Ok(())
     }
 
-    fn string(&mut self, value: &str, field: &str) -> Result<(), WgpuAbiError> {
-        let length =
-            u32::try_from(value.len()).map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds u32")))?;
+    fn string(&mut self, value: &str, field: &'static str) -> Result<(), WgpuAbiError> {
+        let length = u32::try_from(value.len()).map_err(|source| WgpuAbiError::FieldExceedsU32 { field, source })?;
         self.u32(length);
         self.bytes(value.as_bytes());
         Ok(())
@@ -245,52 +265,58 @@ impl<'a> Reader<'a> {
         self.remaining.is_empty()
     }
 
-    fn take(&mut self, count: usize, field: &str) -> Result<&'a [u8], WgpuAbiError> {
+    fn take(&mut self, count: usize, field: &'static str) -> Result<&'a [u8], WgpuAbiError> {
         if count > self.remaining.len() {
-            return Err(WgpuAbiError::new(format!("truncated wgpu ABI {field}")));
+            return Err(WgpuAbiError::TruncatedField {
+                field,
+                needed: count,
+                remaining: self.remaining.len(),
+            });
         }
         let (value, rest) = self.remaining.split_at(count);
         self.remaining = rest;
         Ok(value)
     }
 
-    fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], WgpuAbiError> {
-        self.take(N, field)?
-            .try_into()
-            .map_err(|_| WgpuAbiError::new(format!("invalid wgpu ABI {field}")))
+    fn array<const N: usize>(&mut self, field: &'static str) -> Result<[u8; N], WgpuAbiError> {
+        Ok(self.take(N, field)?.try_into().expect("take returns exactly N bytes"))
     }
 
-    fn u8(&mut self, field: &str) -> Result<u8, WgpuAbiError> {
+    fn u8(&mut self, field: &'static str) -> Result<u8, WgpuAbiError> {
         Ok(self.take(1, field)?[0])
     }
-    fn u16(&mut self, field: &str) -> Result<u16, WgpuAbiError> {
+    fn u16(&mut self, field: &'static str) -> Result<u16, WgpuAbiError> {
         Ok(u16::from_le_bytes(self.array(field)?))
     }
-    fn u32(&mut self, field: &str) -> Result<u32, WgpuAbiError> {
+    fn u32(&mut self, field: &'static str) -> Result<u32, WgpuAbiError> {
         Ok(u32::from_le_bytes(self.array(field)?))
     }
-    fn u64(&mut self, field: &str) -> Result<u64, WgpuAbiError> {
+    fn u64(&mut self, field: &'static str) -> Result<u64, WgpuAbiError> {
         Ok(u64::from_le_bytes(self.array(field)?))
     }
-    fn count(&mut self, field: &str) -> Result<usize, WgpuAbiError> {
-        usize::try_from(self.u32(field)?).map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} exceeds usize")))
+    fn count(&mut self, field: &'static str) -> Result<usize, WgpuAbiError> {
+        usize::try_from(self.u32(field)?).map_err(|source| WgpuAbiError::FieldExceedsUsize { field, source })
     }
-    fn zero(&mut self, count: usize, field: &str) -> Result<(), WgpuAbiError> {
+    fn zero(&mut self, count: usize, field: &'static str) -> Result<(), WgpuAbiError> {
         if self.take(count, field)?.iter().all(|byte| *byte == 0) {
             Ok(())
         } else {
-            Err(WgpuAbiError::new(format!("nonzero wgpu ABI {field}")))
+            Err(WgpuAbiError::NonZeroReservedField { field })
         }
     }
-    fn string(&mut self, field: &str) -> Result<String, WgpuAbiError> {
-        let length = usize::try_from(self.u32(field)?)
-            .map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} length exceeds usize")))?;
+    fn string(&mut self, field: &'static str) -> Result<String, WgpuAbiError> {
+        let length =
+            usize::try_from(self.u32(field)?).map_err(|source| WgpuAbiError::FieldExceedsUsize { field, source })?;
         String::from_utf8(self.take(length, field)?.to_vec())
-            .map_err(|_| WgpuAbiError::new(format!("wgpu ABI {field} is not UTF-8")))
+            .map_err(|source| WgpuAbiError::InvalidUtf8 { field, source })
     }
     fn bounded_capacity(&self, count: usize, minimum_bytes: usize) -> Result<usize, WgpuAbiError> {
         if count > self.remaining.len() / minimum_bytes {
-            Err(WgpuAbiError::new("wgpu ABI collection count exceeds remaining bytes"))
+            Err(WgpuAbiError::CollectionCountExceedsRemainingBytes {
+                count,
+                minimum_entry_bytes: minimum_bytes,
+                remaining: self.remaining.len(),
+            })
         } else {
             Ok(count)
         }

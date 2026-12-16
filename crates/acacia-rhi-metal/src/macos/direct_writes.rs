@@ -1,6 +1,8 @@
 use std::ptr;
 
-use acacia_rhi::{AccessPlan, DirectWrite, OrderedSubmission, RhiError, RhiResult, take_direct_writes};
+use acacia_rhi::{
+    AccessPlan, DescriptorValidationError, DirectWrite, OrderedSubmission, RhiError, RhiResult, take_direct_writes,
+};
 use objc2_metal::MTLStorageMode;
 
 use super::{device::MetalDevice, submission::submission_completed};
@@ -34,7 +36,11 @@ impl MetalDevice {
             let buffer = buffers.get(write.buffer)?;
             let past_end = || RhiError::InvalidDescriptor {
                 object: "buffer write",
-                reason: "the write runs past the end of its buffer".to_string(),
+                reason: DescriptorValidationError::BufferWriteOutOfBounds {
+                    offset: write.offset,
+                    length: write.data.len(),
+                    buffer_size: buffer.descriptor.size,
+                },
             };
             let start = usize::try_from(write.offset).map_err(|_| past_end())?;
             let end = start.checked_add(write.data.len()).ok_or_else(past_end)?;
