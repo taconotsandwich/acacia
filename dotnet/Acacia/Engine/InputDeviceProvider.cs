@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public abstract class InputDeviceProvider
+internal abstract class InputDeviceProvider
 {
     protected internal abstract void Start(InputProviderContext context);
 

@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed partial class InputProviderContext
+internal sealed partial class InputProviderContext
 {
     private sealed class DeviceState
     {

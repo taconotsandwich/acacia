@@ -60,7 +60,9 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
                 typeof(InputProviderRegistration).GetMethod("ApplyLayouts")!.Invoke(null, null);
                 facade.GetMethod("RegisterInputLayouts")!.Invoke(null, null);
                 InputProviderRegistration.ApplyLayouts();
-                facade.GetMethod("RegisterInputProviders")!.Invoke(null, null);
+                InputProviderRegistration.Register(() =>
+                    new LayoutTestProvider((InputDeviceLayout)controls.GetProperty("Layout")!.GetValue(null)!)
+                );
                 InputProviderRuntime.BeginGeneration();
                 ScriptBridge.InvokeInputProviders();
                 world.PollProviders();
@@ -158,11 +160,15 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
                 InputProviderRuntime.BeginGeneration();
             }
             var assembly = load.LoadFromStream(image);
+            var controls = assembly.GetType("Demo.SpecialPadControls")!;
             var bootstrap = assembly.GetType("Acacia.Engine.GeneratedRuntimeBootstrap")!;
             bootstrap.GetMethod("Initialize")!.Invoke(null, null);
             world ??= NativeInputWorld.Install();
             try
             {
+                InputProviderRegistration.Register(() =>
+                    new LayoutTestProvider((InputDeviceLayout)controls.GetProperty("Layout")!.GetValue(null)!)
+                );
                 InputProviderRuntime.BeginGeneration();
                 ScriptBridge.InvokeInputProviders();
                 world.PollProviders();
@@ -185,13 +191,8 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
     private static Compilation GenerateProviderLayoutAssembly(out GeneratorDriver driver, bool entry = false)
     {
         const string code = """
-using Acacia.Engine;
 namespace Demo;
-public class Pad : InputDeviceProvider
-{
-    protected override void Start(InputProviderContext context) =>
-        context.AddDevice(new(SpecialPadControls.Layout, "Layout provider"));
-}
+public sealed class LayoutConsumer { }
 """;
         var compilation = CSharpCompilation.Create(
             "ProviderLayoutAssembly",
@@ -231,5 +232,11 @@ public class Pad : InputDeviceProvider
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         return output;
+    }
+
+    private sealed class LayoutTestProvider(InputDeviceLayout layout) : InputDeviceProvider
+    {
+        protected internal override void Start(InputProviderContext context) =>
+            context.AddDevice(new(layout, "Layout provider"));
     }
 }
