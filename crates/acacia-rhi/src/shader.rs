@@ -94,7 +94,7 @@ pub struct ShaderAbiEntry<E = ()> {
 
 pub type ShaderAbiCore = ShaderAbi<()>;
 
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, Clone, Error, PartialEq, Eq)]
 pub enum ShaderAbiValidationError {
     #[error("shader ABI interface digest must not be all zero")]
     ZeroInterfaceDigest,

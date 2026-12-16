@@ -48,8 +48,11 @@ fn decoder_rejects_unsupported_version() {
     let unsupported = WGPU_SHADER_ABI_VERSION + 1;
     encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
-        decode_wgpu_backend_abi(&encoded).unwrap_err().to_string(),
-        format!("wgpu shader ABI: unsupported version {unsupported}; expected {WGPU_SHADER_ABI_VERSION}")
+        decode_wgpu_backend_abi(&encoded).unwrap_err(),
+        WgpuAbiError::UnsupportedVersion {
+            actual: unsupported,
+            expected: WGPU_SHADER_ABI_VERSION,
+        }
     );
 }
 
@@ -58,26 +61,61 @@ fn decoder_rejects_wrong_api_reserved_and_trailing_bytes() {
     let encoded = encode_wgpu_backend_abi(&fixture()).unwrap();
     let mut wrong_api = encoded.clone();
     wrong_api[8..10].copy_from_slice(&u16::MAX.to_le_bytes());
-    assert!(decode_wgpu_backend_abi(&wrong_api).is_err());
+    assert_eq!(
+        decode_wgpu_backend_abi(&wrong_api).unwrap_err(),
+        WgpuAbiError::UnsupportedApiMajor {
+            actual: u16::MAX,
+            expected: WGPU_API_MAJOR,
+        }
+    );
     let mut reserved = encoded.clone();
     reserved[10] = 1;
-    assert!(decode_wgpu_backend_abi(&reserved).is_err());
+    assert_eq!(
+        decode_wgpu_backend_abi(&reserved).unwrap_err(),
+        WgpuAbiError::NonZeroReservedField {
+            field: "header reserved field",
+        }
+    );
     let mut trailing = encoded;
     trailing.push(0);
-    assert!(decode_wgpu_backend_abi(&trailing).is_err());
+    assert_eq!(
+        decode_wgpu_backend_abi(&trailing).unwrap_err(),
+        WgpuAbiError::TrailingBytes { remaining: 1 }
+    );
 }
 
 #[test]
 fn encoder_rejects_noncanonical_and_inconsistent_abi() {
+    use std::error::Error;
+
     let mut abi = fixture();
     abi.shader.entry_points.reverse();
-    assert!(encode_wgpu_backend_abi(&abi).is_err());
+    let order_err = encode_wgpu_backend_abi(&abi).unwrap_err();
+    assert!(matches!(
+        order_err,
+        WgpuAbiError::InvalidShaderAbi(acacia_rhi::ShaderAbiValidationError::EntryPointIdsNotStrictlyIncreasing { .. })
+    ));
+    assert!(
+        order_err
+            .source()
+            .and_then(|source| source.downcast_ref::<acacia_rhi::ShaderAbiValidationError>())
+            .is_some()
+    );
     let mut abi = fixture();
     abi.immediate_stages = ShaderStages::FRAGMENT;
-    assert!(encode_wgpu_backend_abi(&abi).is_err());
+    assert_eq!(
+        encode_wgpu_backend_abi(&abi).unwrap_err(),
+        WgpuAbiError::ImmediateDataStageNotPresent {
+            immediate_stages: ShaderStages::FRAGMENT,
+            present_stages: ShaderStages::VERTEX | ShaderStages::COMPUTE,
+        }
+    );
     let mut abi = fixture();
     abi.shader.entry_points.clear();
-    assert!(encode_wgpu_backend_abi(&abi).is_err());
+    assert_eq!(
+        encode_wgpu_backend_abi(&abi).unwrap_err(),
+        WgpuAbiError::InvalidShaderAbi(acacia_rhi::ShaderAbiValidationError::NoEntryPoints)
+    );
 }
 
 #[test]
@@ -85,6 +123,22 @@ fn encoder_rejects_invalid_and_reserved_wgsl_names() {
     for name in ["", "has space", "fn", "_", "__reserved", "9starts_with_digit"] {
         let mut abi = fixture();
         abi.shader.entry_points[0].emitted_symbol = name.to_string();
-        assert!(encode_wgpu_backend_abi(&abi).is_err(), "accepted {name:?}");
+        let error = encode_wgpu_backend_abi(&abi).unwrap_err();
+        if name.is_empty() {
+            assert_eq!(
+                error,
+                WgpuAbiError::InvalidShaderAbi(acacia_rhi::ShaderAbiValidationError::EmptyEmittedSymbol {
+                    id: ShaderEntryPointId::new(1, 2).unwrap(),
+                })
+            );
+        } else {
+            assert_eq!(
+                error,
+                WgpuAbiError::InvalidWgslIdentifier {
+                    field: "entry point emitted name",
+                    name: name.to_string(),
+                }
+            );
+        }
     }
 }
