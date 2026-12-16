@@ -15,7 +15,7 @@ internal sealed class LiveFixture
     public LiveFixture()
     {
         string backend = Output.Split(':', 2)[0];
-        Expect.True(Input.StartsWith(backend + ":", StringComparison.Ordinal));
+        Expect.IsTrue(Input.StartsWith(backend + ":", StringComparison.Ordinal));
         Backend = backend switch {
             "jack" => AudioBackend.Jack,
             "pipewire" => AudioBackend.PipeWire,
@@ -51,7 +51,7 @@ internal sealed class LiveFixture
             response.WriteByte((byte)value);
         }
         using JsonDocument document = JsonDocument.Parse(response.ToArray());
-        Expect.True(document.RootElement.GetProperty("ok").GetBoolean(), document.RootElement.ToString());
+        Expect.IsTrue(document.RootElement.GetProperty("ok").GetBoolean(), document.RootElement.ToString());
         return document.RootElement.Clone();
     }
 
@@ -121,7 +121,7 @@ internal sealed class LiveInputProbe(AudioInputSession capture)
             Expect.Equal(48_000u, read.DspSampleRate);
             if (last is { } previous) {
                 ulong sourceFrames = (ulong)previous.Frames * format.CaptureSampleRate / format.SampleRate;
-                Expect.True(read.SourceFrame >= previous.SourceFrame + sourceFrames);
+                Expect.IsTrue(read.SourceFrame >= previous.SourceFrame + sourceFrames);
                 // Capture DSP positions are callback-relative estimates. A new
                 // input block can correct the preceding block's extrapolation.
                 if (read.DspSample < previous.DspSample) {
@@ -129,7 +129,7 @@ internal sealed class LiveInputProbe(AudioInputSession capture)
                     maximumDspEstimateCorrection = Math.Max(maximumDspEstimateCorrection,
                         previous.DspSample - read.DspSample);
                 }
-                Expect.True(read.HostTimeNanos >= previous.HostTimeNanos,
+                Expect.IsTrue(read.HostTimeNanos >= previous.HostTimeNanos,
                     $"Capture host time regressed: previous={previous}; current={read}");
             }
             first ??= read;
@@ -141,7 +141,7 @@ internal sealed class LiveInputProbe(AudioInputSession capture)
                 ulong sourceOffset = (ulong)frame * format.CaptureSampleRate / format.SampleRate;
                 if (read.SourceFrame + sourceOffset < after) continue;
                 float left = pcm[frame * 2], right = pcm[frame * 2 + 1];
-                Expect.True(float.IsFinite(left) && float.IsFinite(right));
+                Expect.IsTrue(float.IsFinite(left) && float.IsFinite(right));
                 matching = Math.Abs(left - 0.125f) < 0.001f && Math.Abs(right + 0.25f) < 0.001f
                     ? matching + 1 : 0;
             }

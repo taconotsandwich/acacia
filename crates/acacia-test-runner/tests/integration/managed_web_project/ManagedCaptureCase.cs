@@ -21,7 +21,7 @@ public sealed class ManagedCaptureCase
         Expect.Equal(new Vector4(0, 0, 1, 1), camera.ClearColor);
         await EngineClock.NextFrame();
         await EngineClock.NextFrame();
-        Expect.True(GameplayCounter.Updates > 0, "Packed gameplay must run beside the camera test.");
+        Expect.IsTrue(GameplayCounter.Updates > 0, "Packed gameplay must run beside the camera test.");
     }
 
     [AcaciaTest(Fixture = "assets/worlds/counter.acacia", Host = TestHost.Player,

@@ -29,11 +29,11 @@ internal sealed class AppleCapture : IDisposable
             AudioPcmRead read = Session.Read(pcm);
             if (read.Frames == 0) break;
             Expect.Equal(48_000u, read.DspSampleRate);
-            for (int frame = 0; frame < read.Frames; frame++) Expect.True(float.IsFinite(pcm[frame]));
+            for (int frame = 0; frame < read.Frames; frame++) Expect.IsTrue(float.IsFinite(pcm[frame]));
             if (last is { } previous) {
                 ulong sourceFrames = (ulong)previous.Frames * format.CaptureSampleRate / format.SampleRate;
-                Expect.True(read.SourceFrame >= previous.SourceFrame + sourceFrames);
-                Expect.True(read.HostTimeNanos >= previous.HostTimeNanos);
+                Expect.IsTrue(read.SourceFrame >= previous.SourceFrame + sourceFrames);
+                Expect.IsTrue(read.HostTimeNanos >= previous.HostTimeNanos);
             }
             frames += read.Frames;
             if (read.Discontinuous) discontinuities++;
@@ -52,7 +52,7 @@ internal sealed class AppleCapture : IDisposable
         recording.Dispose();
         recording = null;
         using (take.Clip) {
-            Expect.True(take.Status.Finished && take.Status.Frames >= 2048);
+            Expect.IsTrue(take.Status.Finished && take.Status.Frames >= 2048);
             Expect.Equal(0ul, take.Status.DroppedFrames);
             Expect.Equal(take.Status.Frames * format.CaptureChannels * 4, take.Clip.Asset.SampleBytes);
             test.Observe("input_recording", new Dictionary<string, object?> {
@@ -86,8 +86,8 @@ internal sealed class AppleCapture : IDisposable
         recording?.Dispose();
         recording = null;
         Session.Stop();
-        Expect.False(Session.IsCapturing);
-        Expect.True(Session.Format is null);
+        Expect.IsFalse(Session.IsCapturing);
+        Expect.IsTrue(Session.Format is null);
     }
 
     public void Dispose()

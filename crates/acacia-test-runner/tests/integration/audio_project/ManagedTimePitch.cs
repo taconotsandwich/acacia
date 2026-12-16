@@ -28,8 +28,8 @@ internal static class ManagedTimePitch
             AudioVoice voice = Audio.Play(clip.Asset, Options(new(0.75f, 12, quality)));
             try {
                 uint lookahead = voice.TimeStretchLookaheadFrames;
-                Expect.True(lookahead > 0);
-                if (lookaheads.Count > 0) Expect.True(lookahead > lookaheads[^1]);
+                Expect.IsTrue(lookahead > 0);
+                if (lookaheads.Count > 0) Expect.IsTrue(lookahead > lookaheads[^1]);
                 lookaheads.Add(lookahead);
                 Audio.Render(16384);
                 Measure(voice, 0.75, 440);
@@ -48,7 +48,7 @@ internal static class ManagedTimePitch
             effect.SetParameter((int)AudioPitchShiftParam.Semitones, 12);
             effect.SetParameter((int)AudioPitchShiftParam.Mix, 1);
             int latency = checked((int)effect.LatencyFrames);
-            Expect.True(latency > 0);
+            Expect.IsTrue(latency > 0);
             Audio.Render(latency + 16384);
             Measure(effectVoice, 1, 440);
             effect.SetParameter((int)AudioPitchShiftParam.Semitones, -12);
@@ -83,7 +83,7 @@ internal static class ManagedTimePitch
         double real = 0, imaginary = 0;
         for (int frame = 0; frame < Frames; frame++) {
             float left = samples[frame * 2], right = samples[frame * 2 + 1];
-            Expect.True(float.IsFinite(left) && float.IsFinite(right));
+            Expect.IsTrue(float.IsFinite(left) && float.IsFinite(right));
             Expect.Near(left * -0.4, right, 0.001);
             double phase = Math.Tau * frequency * frame / Rate;
             real += left * Math.Cos(phase);

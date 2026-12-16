@@ -11,14 +11,14 @@ internal static class ManagedPcmBuffer
             Expect.Equal(48ul, stream.Status.CapacityFrames);
             Expect.Equal(40, stream.WriteInterleaved(Samples(0, 40)));
             Signal(Audio.Render(17), 0, 17);
-            Expect.True(stream.TryResizeBuffer(96));
-            Expect.False(stream.TryResizeBuffer(192));
+            Expect.IsTrue(stream.TryResizeBuffer(96));
+            Expect.IsFalse(stream.TryResizeBuffer(192));
             Expect.Equal(96ul, stream.Status.CapacityFrames);
             Expect.Equal(56, stream.WriteInterleaved(Samples(40, 96)));
             Signal(Audio.Render(40), 17, 57);
-            Expect.False(stream.TryResizeBuffer(16));
+            Expect.IsFalse(stream.TryResizeBuffer(16));
             Signal(Audio.Render(31), 57, 88);
-            Expect.True(stream.TryResizeBuffer(16));
+            Expect.IsTrue(stream.TryResizeBuffer(16));
             Expect.Equal(8, stream.WriteInterleaved(Samples(96, 104)));
             stream.Finish();
             float[] ending = Audio.Render(32);
@@ -29,7 +29,7 @@ internal static class ManagedPcmBuffer
             Expect.Equal(1ul, status.Generation);
             Expect.Equal(104ul, status.Cursor!.Value.ConsumedFrames);
             Expect.Equal(0ul, status.UnderrunFrames);
-            Expect.True(status.Finished && status.VoiceFinished);
+            Expect.IsTrue(status.Finished && status.VoiceFinished);
             test.Observe("pcm_buffer_resize", new Dictionary<string, object?> {
                 ["frames"] = 104, ["initial_capacity"] = 48,
                 ["grown_capacity"] = 96, ["final_capacity"] = 16,

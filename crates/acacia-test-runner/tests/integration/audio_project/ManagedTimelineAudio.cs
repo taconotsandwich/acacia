@@ -36,7 +36,7 @@ public sealed class ManagedTimelineAudio
         // A wait resumes before that frame's Update, so the first tick has run only after two.
         await test.Wait.Frames(2);
         Expect.Equal<AudioOutputMode?>(AudioOutputMode.Manual, Audio.OutputMode);
-        Expect.True(Time.DeltaTime > 0f, "the engine ticks the player");
+        Expect.IsTrue(Time.DeltaTime > 0f, "the engine ticks the player");
         // The fixture's node carries the engine's own player, not a game subclass of it.
         TimelinePlayer player = World.FindByName("Timeline player")?.Get<TimelinePlayer>()
             ?? throw new InvalidOperationException("The fixture's node has no engine TimelinePlayer.");
@@ -74,7 +74,7 @@ public sealed class ManagedTimelineAudio
         Audio.Render(Block);
         float[] held = RenderMono(Block);
         double gain = held[Block - 1] / Level;
-        Expect.True(gain > 0.1 && gain < 2.0, $"source gain {gain}");
+        Expect.IsTrue(gain > 0.1 && gain < 2.0, $"source gain {gain}");
         foreach (float sample in held)
             Expect.Near(gain * Level, sample, Tolerance * gain, "a looped constant renders constant");
         direct.Stop();
@@ -148,7 +148,7 @@ public sealed class ManagedTimelineAudio
             // that rendered while the pause took hold.
             double least = (2 * Block - 1) / (double)SampleRate;
             double most = (3 * Block - 1) / (double)SampleRate;
-            Expect.True(advanced >= least - 0.001 && advanced <= most + 0.001,
+            Expect.IsTrue(advanced >= least - 0.001 && advanced <= most + 0.001,
                 $"resume read {read}s, {advanced}s past the pause at {position}s");
 
             await Stop("pause");
@@ -161,12 +161,12 @@ public sealed class ManagedTimelineAudio
             player.Play();
             float before = await SeekAndTick(1.97f);
             ExpectRamp(before, "the last tick before the wrap");
-            Expect.True(before < 2f && before + Time.DeltaTime > 2f,
+            Expect.IsTrue(before < 2f && before + Time.DeltaTime > 2f,
                 $"head {before} one tick short of the wrap");
 
             await test.Wait.Frames(1);
             float after = player.CurrentTime;
-            Expect.True(after < before && after < Time.DeltaTime, $"head {after} wrapped");
+            Expect.IsTrue(after < before && after < Time.DeltaTime, $"head {after} wrapped");
             double position = ExpectRamp(after, "the wrap restarts the one voice at the new head");
 
             await test.Wait.Frames(1);
@@ -201,7 +201,7 @@ public sealed class ManagedTimelineAudio
             double position = ExpectRamp(await SeekAndTick(1.97f), "both clips inside", Level);
 
             await test.Wait.Frames(2);
-            Expect.True(player.CurrentTime > 2f, $"head {player.CurrentTime} left the shorter clip");
+            Expect.IsTrue(player.CurrentTime > 2f, $"head {player.CurrentTime} left the shorter clip");
             ExpectRamp(position, "the ramp alone after the other clip ended");
 
             await Stop("clip exit");
@@ -251,7 +251,7 @@ public sealed class ManagedTimelineAudio
             Node playerNode = player.Node;
             playerNode.Destroy();
             await test.Wait.Frames(3);
-            Expect.False(playerNode.IsAlive, "the player's node was destroyed");
+            Expect.IsFalse(playerNode.IsAlive, "the player's node was destroyed");
             Audio.Render(Block);
             ExpectSilent("after the player's node was destroyed");
         }
@@ -300,11 +300,11 @@ public sealed class ManagedTimelineAudio
             player.WrapMode = wrap;
             player.SetTimeline(asset, new TimelineBindingSet().BindEntity(Target, target.Entity));
             foreach (TimelineValidationDiagnostic diagnostic in player.Validate())
-                Expect.True(diagnostic.Severity != TimelineDiagnosticSeverity.Error, diagnostic.Message);
+                Expect.IsTrue(diagnostic.Severity != TimelineDiagnosticSeverity.Error, diagnostic.Message);
             // The player keeps its binders to itself; the registry it builds them from is public.
             foreach (TimelineTrack track in tracks)
             {
-                Expect.True(TimelineRegistry.TryCreate(track.TypeId, out ITrackBinder? binder) && binder is AudioTrackBinder,
+                Expect.IsTrue(TimelineRegistry.TryCreate(track.TypeId, out ITrackBinder? binder) && binder is AudioTrackBinder,
                     "the registry supplies the real binder");
             }
         }

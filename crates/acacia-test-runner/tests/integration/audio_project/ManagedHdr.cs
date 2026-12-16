@@ -27,7 +27,7 @@ public sealed class ManagedHdr
             bool refused = false;
             try { Audio.SetBusHdr(master, new AudioHdrConfig { Ratio = 0.5f }); }
             catch (InvalidOperationException) { refused = true; }
-            Expect.True(refused);
+            Expect.IsTrue(refused);
             Signal(Audio.Render(64), held);
             Audio.SetBusHdr(master, null);
             Audio.Render(64);
@@ -45,7 +45,7 @@ public sealed class ManagedHdr
 
     private static void Signal(float[] samples, float expected)
     {
-        Expect.True(samples.Length > 0);
+        Expect.IsTrue(samples.Length > 0);
         foreach (float sample in samples) Expect.Near(expected, sample, 0.00001);
     }
 }

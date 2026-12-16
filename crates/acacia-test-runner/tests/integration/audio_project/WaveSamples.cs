@@ -13,13 +13,13 @@ internal static class WaveSamples
         bool formatSeen = false;
         float[]? samples = null;
         while (stream.Position < stream.Length) {
-            Expect.True(stream.Length - stream.Position >= 8, "Truncated WAV chunk header");
+            Expect.IsTrue(stream.Length - stream.Position >= 8, "Truncated WAV chunk header");
             string tag = Tag(reader);
             uint length = reader.ReadUInt32();
             long end = checked(stream.Position + length);
-            Expect.True(end <= stream.Length, "Truncated WAV chunk");
+            Expect.IsTrue(end <= stream.Length, "Truncated WAV chunk");
             if (tag == "fmt ") {
-                Expect.True(!formatSeen && length >= 16);
+                Expect.IsTrue(!formatSeen && length >= 16);
                 ushort format = reader.ReadUInt16();
                 Expect.Equal((ushort)2, reader.ReadUInt16());
                 Expect.Equal(sampleRate, reader.ReadUInt32());
@@ -27,7 +27,7 @@ internal static class WaveSamples
                 Expect.Equal((ushort)8, reader.ReadUInt16());
                 Expect.Equal((ushort)32, reader.ReadUInt16());
                 if (format == 0xfffe) {
-                    Expect.True(length >= 40);
+                    Expect.IsTrue(length >= 40);
                     Expect.Equal((ushort)22, reader.ReadUInt16());
                     Expect.Equal((ushort)32, reader.ReadUInt16());
                     Expect.Equal(3u, reader.ReadUInt32());
@@ -38,15 +38,15 @@ internal static class WaveSamples
                 }
                 formatSeen = true;
             } else if (tag == "data") {
-                Expect.True(formatSeen && samples is null);
+                Expect.IsTrue(formatSeen && samples is null);
                 Expect.Equal(0u, length % 8);
                 samples = new float[checked((int)(length / 4))];
                 for (int index = 0; index < samples.Length; index++) samples[index] = reader.ReadSingle();
             }
             stream.Position = checked(end + (length & 1));
-            Expect.True(stream.Position <= stream.Length, "Missing WAV chunk padding");
+            Expect.IsTrue(stream.Position <= stream.Length, "Missing WAV chunk padding");
         }
-        Expect.True(formatSeen && samples is not null, "Missing WAV format or PCM data");
+        Expect.IsTrue(formatSeen && samples is not null, "Missing WAV format or PCM data");
         return samples!;
     }
 

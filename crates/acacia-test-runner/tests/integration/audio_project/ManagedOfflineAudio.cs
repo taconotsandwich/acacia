@@ -48,7 +48,7 @@ public sealed class ManagedOfflineAudio
             ["hardware_coverage"] = "untested", ["hardware_reason"] = "offline scenario",
         });
         Expect.Equal<AudioOutputMode?>(AudioOutputMode.Manual, Audio.OutputMode);
-        Expect.True(Audio.OutputFormat is null);
+        Expect.IsTrue(Audio.OutputFormat is null);
         Expect.Equal(48_000u, format.SampleRate);
         Expect.Equal((ushort)2, format.Channels);
         float[] samples = new float[96_000];
@@ -77,10 +77,10 @@ public sealed class ManagedOfflineAudio
                 Expect.Equal(start, Audio.DspTime);
                 Expect.Equal(format, Audio.MixFormat);
                 Expect.Equal<AudioOutputMode?>(AudioOutputMode.Manual, Audio.OutputMode);
-                Expect.True(Audio.OutputFormat is null);
+                Expect.IsTrue(Audio.OutputFormat is null);
             }
             Audio.OutputFallbackBackend = null;
-            Expect.True(Audio.OutputFallbackBackend is null);
+            Expect.IsTrue(Audio.OutputFallbackBackend is null);
         }
         finally {
             Audio.OutputFallbackBackend = priorFallback;
@@ -144,7 +144,7 @@ public sealed class ManagedOfflineAudio
         });
         Expect.Equal((ulong)expected.Count / 2, status.Frames);
         Expect.Equal(0ul, status.DroppedFrames);
-        Expect.True(status.Finished && status.Error is null);
+        Expect.IsTrue(status.Finished && status.Error is null);
         Signal(CollectionsMarshal.AsSpan(expected));
         Expect.SequenceEqual(expected, WaveSamples.ReadFloatStereo(path, 48_000));
         test.Artifacts.AttachFile("capture.wav", path);
@@ -189,7 +189,7 @@ public sealed class ManagedOfflineAudio
                     Mode = AudioAttenuationMode.Custom,
                     Curve = new AudioAttenuationPoint[] { new(1f, 1f), new(11f, 0.25f) },
                 });
-                Expect.True(reference.Any(value => Math.Abs(value) > 0.01f));
+                Expect.IsTrue(reference.Any(value => Math.Abs(value) > 0.01f));
                 for (int index = 0; index < reference.Length; index++)
                     Expect.Near(reference[index] * (0.625 / (14.0 / 19.0)), custom[index], 0.00001);
                 var spawn = new AudioSpawnOptions { AutoPlay = false };
@@ -233,11 +233,11 @@ public sealed class ManagedOfflineAudio
             if (read().Curve is AudioAttenuationPoint[] copy) Array.Fill(copy, new(1f, 0f));
             Expect.Equal(new AudioAttenuationPoint(1f, 0.5f), read().Curve![0]);
             float[] custom = Render();
-            Expect.True(reference.Any(value => Math.Abs(value) > 0.01f));
+            Expect.IsTrue(reference.Any(value => Math.Abs(value) > 0.01f));
             for (int index = 0; index < reference.Length; index++)
                 Expect.Near(reference[index] * 0.5, custom[index], 0.00001);
             write(AudioAttenuation.Default);
-            Expect.True(read().Curve is null);
+            Expect.IsTrue(read().Curve is null);
         }
     }
 
@@ -258,19 +258,19 @@ public sealed class ManagedOfflineAudio
             bool removalRejected = false;
             try { bank.RemoveAsset("tone"); }
             catch (InvalidOperationException) { removalRejected = true; }
-            Expect.True(removalRejected);
+            Expect.IsTrue(removalRejected);
             bank.Unload();
             unloaded = true;
-            Expect.True(bank.Unloading);
+            Expect.IsTrue(bank.Unloading);
             bool retainRejected = false;
             try { using var unexpected = bank.Retain(); }
             catch (InvalidOperationException) { retainRejected = true; }
-            Expect.True(retainRejected);
+            Expect.IsTrue(retainRejected);
             using var retained = bank.Asset<AudioClipAsset>("tone");
             first.Dispose();
             Expect.Equal(1u, bank.ResidencyLeases);
             second.Dispose();
-            Expect.False(AudioBanks.List().Contains(bank));
+            Expect.IsFalse(AudioBanks.List().Contains(bank));
             Expect.Equal(8ul, retained.Asset.SampleBytes);
             test.Observe("bank_residency", new Dictionary<string, object?> {
                 ["lease_count"] = 2, ["trim_protected"] = true,
@@ -294,9 +294,9 @@ public sealed class ManagedOfflineAudio
             if (voice is { } active) {
                 active.Stop();
                 Audio.Render(256);
-                Expect.True(monitor!.Read().IsTerminal);
+                Expect.IsTrue(monitor!.Read().IsTerminal);
             }
-            Expect.True(status is null || (status.Value.Finished && status.Value.Error is null));
+            Expect.IsTrue(status is null || (status.Value.Finished && status.Value.Error is null));
         }
         finally {
             voice = null;
@@ -308,11 +308,11 @@ public sealed class ManagedOfflineAudio
             await test.Wait.Frames(2);
             if (directory is { } path) {
                 Directory.Delete(path, true);
-                Expect.False(Directory.Exists(path));
+                Expect.IsFalse(Directory.Exists(path));
                 directory = null;
             }
         }
-        if (stopped is { } retired) Expect.False(retired.IsValid);
+        if (stopped is { } retired) Expect.IsFalse(retired.IsValid);
         test.Observe("cleanup", new Dictionary<string, object?> {
             ["voice_released"] = true, ["device_open"] = Audio.OutputFormat is not null,
             ["capture_closed"] = !AudioMixer.IsCaptureRunning(AudioBusId.Master), ["capture_error"] = null,
@@ -322,7 +322,7 @@ public sealed class ManagedOfflineAudio
 
     private static void Signal(ReadOnlySpan<float> samples)
     {
-        Expect.True(!samples.IsEmpty && samples.Length % 2 == 0);
+        Expect.IsTrue(!samples.IsEmpty && samples.Length % 2 == 0);
         for (int index = 0; index < samples.Length; index++)
             Expect.Near(index % 2 == 0 ? 0.125 : -0.25, samples[index], 0.00001);
     }

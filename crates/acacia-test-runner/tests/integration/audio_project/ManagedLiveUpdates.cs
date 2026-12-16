@@ -36,7 +36,7 @@ internal static class ManagedLiveUpdates
             Expect.Equal("new", asset.Name);
             var replacement = new AudioLiveEdit.GraphDefinition(voice.Id, graph,
                 Definition(asset.Reference), snapshot.DspSample + 4, options: options);
-            Expect.True(AudioInspection.Apply(replacement) is null);
+            Expect.IsTrue(AudioInspection.Apply(replacement) is null);
             float[] changed = Audio.Render(8);
             Signal(changed.AsSpan(0, 8), 0.125f);
             Signal(changed.AsSpan(8), 0.5f);
@@ -47,8 +47,8 @@ internal static class ManagedLiveUpdates
             var replaced = after.Voices.SingleOrDefault(item => item.Id == voice.Id)
                 ?? throw new InvalidOperationException($"Replaced graph voice {voice.Id} missing from inspection: {string.Join(',', after.Voices.Select(item => item.Id))}");
             ulong current = replaced.GraphId!.Value;
-            Expect.True(current != graph);
-            Expect.True(AudioInspection.Apply(
+            Expect.IsTrue(current != graph);
+            Expect.IsTrue(AudioInspection.Apply(
                 new AudioLiveEdit.GraphValue(voice.Id, current, "gain", new AudioGraphValue(0.5f), 0)) is null);
             bank.Unload();
             unloaded = true;
@@ -77,7 +77,7 @@ internal static class ManagedLiveUpdates
 
     private static void Signal(ReadOnlySpan<float> samples, float expected)
     {
-        Expect.True(!samples.IsEmpty);
+        Expect.IsTrue(!samples.IsEmpty);
         foreach (float sample in samples) Expect.Near(expected, sample, 0.00001);
     }
 }

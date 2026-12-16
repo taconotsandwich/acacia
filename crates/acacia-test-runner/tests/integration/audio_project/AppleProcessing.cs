@@ -9,7 +9,7 @@ internal static class AppleProcessing
     internal static async Task Check(TestContext test)
     {
         AudioInputProcessingCapabilities capabilities = AudioInput.ProcessingCapabilities;
-        Expect.True(capabilities.EchoCancellation && capabilities.NoiseSuppression && capabilities.AutomaticGainControl);
+        Expect.IsTrue(capabilities.EchoCancellation && capabilities.NoiseSuppression && capabilities.AutomaticGainControl);
         using (AudioInputSession raw = Open(All(Mode.RequireDisabled))) {
             await Read(test, raw, "strict_raw", State.Disabled, State.Disabled);
             using (AudioInputSession preferred = Open(All(Mode.Preferred))) {
@@ -17,13 +17,13 @@ internal static class AppleProcessing
                 bool rejected = false;
                 try { using AudioInputSession conflict = Open(All(Mode.Required)); }
                 catch (InvalidOperationException error) {
-                    Expect.True(error.Message.Contains("another input requires the opposite session-wide setting", StringComparison.Ordinal));
+                    Expect.IsTrue(error.Message.Contains("another input requires the opposite session-wide setting", StringComparison.Ordinal));
                     rejected = true;
                     test.Observe("processing_conflict", new Dictionary<string, object?> {
                         ["rejected"] = true, ["error"] = error.Message,
                     });
                 }
-                Expect.True(rejected, "Conflicting required processing must reject the new session");
+                Expect.IsTrue(rejected, "Conflicting required processing must reject the new session");
             }
             await Read(test, raw, "raw_survives_conflict", State.Disabled, State.Disabled);
         }
@@ -62,14 +62,14 @@ internal static class AppleProcessing
         bool rejected = false;
         try { using AudioInputSession voice = Open(new(Mode.Required, Mode.Required, gain)); }
         catch (InvalidOperationException error) {
-            Expect.True(error.Message.Contains(
+            Expect.IsTrue(error.Message.Contains(
                 "automatic_gain_control: the device did not confirm the required processing setting", StringComparison.Ordinal));
             rejected = true;
             test.Observe("processing_requirement", new Dictionary<string, object?> {
                 ["requested"] = requested, ["rejected"] = true, ["error"] = error.Message,
             });
         }
-        Expect.True(rejected, "Unverified required AGC settings must reject the new session");
+        Expect.IsTrue(rejected, "Unverified required AGC settings must reject the new session");
     }
 
     private static async Task<State> Read(TestContext test, AudioInputSession session, string phase, State echo, State? gain)
@@ -79,9 +79,9 @@ internal static class AppleProcessing
         ulong after = session.Position.Captured;
         int frames = 0;
         while (frames < 2048) {
-            Expect.True(session.IsCapturing && session.Error is null, session.Error ?? "Capture stopped");
+            Expect.IsTrue(session.IsCapturing && session.Error is null, session.Error ?? "Capture stopped");
             AudioPcmRead read = session.Read(samples);
-            for (int frame = 0; frame < read.Frames; frame++) Expect.True(float.IsFinite(samples[frame]));
+            for (int frame = 0; frame < read.Frames; frame++) Expect.IsTrue(float.IsFinite(samples[frame]));
             if (read.SourceFrame >= after) frames += read.Frames;
             if (timer.Elapsed > TimeSpan.FromSeconds(8))
                 throw new InvalidOperationException($"Processing capture timed out: {phase}, {session.Error}");
@@ -93,7 +93,7 @@ internal static class AppleProcessing
         Expect.Equal(echo, actual.EchoCancellation);
         Expect.Equal(echo, actual.NoiseSuppression);
         if (gain is { } expectedGain) Expect.Equal(expectedGain, actual.AutomaticGainControl);
-        Expect.False(session.IsSuspended);
+        Expect.IsFalse(session.IsSuspended);
         test.Observe("processing", new Dictionary<string, object?> {
             ["phase"] = phase, ["frames"] = frames,
             ["echo_cancellation"] = actual.EchoCancellation.ToString().ToLowerInvariant(),

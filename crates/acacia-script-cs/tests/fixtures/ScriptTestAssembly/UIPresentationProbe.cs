@@ -14,8 +14,8 @@ public static class UIPresentationProbe
     private static UIElementId _view;
     private static UIElementId _focused;
     private static UIElementId _replacement;
-    private static readonly UIBindingId Caption = UIBindingId.From("caption");
-    private static readonly UICollectionId Rows = UICollectionId.From("rows");
+    private static readonly UIBindingId Caption = UIBindingId.FromName("caption");
+    private static readonly UICollectionId Rows = UICollectionId.FromName("rows");
 
     [UnmanagedCallersOnly]
     public static int Step(uint stage, ulong primaryBits, ulong secondaryBits)
@@ -47,7 +47,7 @@ public static class UIPresentationProbe
     private static UICollectionKey Key(long value) => new(UICollectionKeyKind.Integer, value, string.Empty);
 
     private static UICollectionRecord Row(long value) => new(Key(value),
-        [new UICollectionField(UICollectionFieldId.From("label"), new UIValue.Text($"row {value}"))]);
+        [new UICollectionField(UICollectionFieldId.FromName("label"), new UIValue.Text($"row {value}"))]);
 
     private static void MountAndWrite(ulong primaryBits, ulong secondaryBits)
     {

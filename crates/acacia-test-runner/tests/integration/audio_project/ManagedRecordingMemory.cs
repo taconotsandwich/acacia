@@ -23,13 +23,13 @@ internal static class ManagedRecordingMemory
                     bool refused = false;
                     try { using var rejected = Create(); }
                     catch (InvalidOperationException) { refused = true; }
-                    Expect.True(refused);
+                    Expect.IsTrue(refused);
                     Expect.Equal(before.ReservedBytes, memory.Usage().ReservedBytes);
                     memory.SetLimit(categoryBefore.LimitBytes, category);
                 }
                 recording = Create();
                 ulong admittedBuffers = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
-                Expect.True(admittedBuffers > buffers.ReservedBytes);
+                Expect.IsTrue(admittedBuffers > buffers.ReservedBytes);
                 Expect.Equal(samples.ReservedBytes + 16ul * 2 * 2 * sizeof(float),
                     memory.Usage(AudioMemoryCategory.Samples).ReservedBytes);
                 memory.SetLimit(memory.Usage().ReservedBytes);

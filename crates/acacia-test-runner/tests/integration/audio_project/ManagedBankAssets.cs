@@ -55,7 +55,7 @@ internal static class ManagedBankAssets
             bool wrongTypeRejected = false;
             try { using var wrong = bank.Asset<AudioClipAsset>("event"); }
             catch (InvalidOperationException) { wrongTypeRejected = true; }
-            Expect.True(wrongTypeRejected);
+            Expect.IsTrue(wrongTypeRejected);
             using var program = bankGraph.Asset.Definition.Prepare(48_000,
                 new AudioSourceGraphOptions { TailSeconds = 0 });
             clip.Dispose();
@@ -67,18 +67,18 @@ internal static class ManagedBankAssets
             Expect.Equal(1u, bank.ResidencyLeases);
             bank.Unload();
             unloading = true;
-            Expect.True(bank.Unloading);
+            Expect.IsTrue(bank.Unloading);
             using var rejected = Audio.CreateEvent(bankEvent.Asset);
             bool newStartRejected = false;
             try { rejected.Start(); }
             catch (InvalidOperationException) { newStartRejected = true; }
-            Expect.True(newStartRejected);
+            Expect.IsTrue(newStartRejected);
             await test.Wait.Frames(2);
             Signal(Audio.Render(64));
             Audio.Render(1024);
             await test.Wait.Frames(2);
             Expect.Equal(EventState.Stopped, playing.State);
-            Expect.False(AudioBanks.List().Contains(bank));
+            Expect.IsFalse(AudioBanks.List().Contains(bank));
             Expect.Equal("managed-processor-snapshot", bankSnapshot.Asset.Name);
             graphVoice = Audio.Play(program);
             Signal(Audio.Render(64));
@@ -100,7 +100,7 @@ internal static class ManagedBankAssets
 
     private static void Signal(float[] samples)
     {
-        Expect.True(samples.Length > 0);
+        Expect.IsTrue(samples.Length > 0);
         foreach (float sample in samples)
             Expect.Near(0.25 * Math.Sqrt(0.5), sample, 0.00001);
     }

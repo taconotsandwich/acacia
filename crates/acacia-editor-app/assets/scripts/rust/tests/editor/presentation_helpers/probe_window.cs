@@ -6,11 +6,11 @@ using Acacia.Engine.UI;
 [EditorWindow("fixture.presentation-probe", Title = "Probe", Category = "Tools", Dock = DockArea.Right, Instances = EditorWindowInstances.Multiple)]
 public sealed class PresentationProbeWindow : EditorWindow
 {
-    private static readonly UICollectionId Rows = UICollectionId.From("rows");
+    private static readonly UICollectionId Rows = UICollectionId.FromName("rows");
 
     private static UICollectionKey Key(long value) => new(UICollectionKeyKind.Integer, value, string.Empty);
     private static UICollectionKey Key(string value) => new(UICollectionKeyKind.Text, 0, value);
-    private static UICollectionField Label(string value) => new(UICollectionFieldId.From("label"), new UIValue.Text(value));
+    private static UICollectionField Label(string value) => new(UICollectionFieldId.FromName("label"), new UIValue.Text(value));
     private static UICollectionRecord Row(UICollectionKey key, string value) => new(key, [Label(value)]);
 
     protected override void CreateGui(EditorGui gui)
@@ -24,11 +24,11 @@ public sealed class PresentationProbeWindow : EditorWindow
             ui.TryFindElement("probe-gain", out var gain);
             ui.TryFindElement("probe-mute", out var mute);
             ui.TryFindElement("probe-status", out var status);
-            var took = ui.TrySetBinding(UIBindingId.From("note-width"), new UIValue.Number(137));
+            var took = ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(137));
             took &= ui.TrySetClass(note, "tall", true);
             took &= ui.TrySetState(note, ui.ResolveState("armed"), true);
-            took &= ui.TrySetBinding(UIBindingId.From("caption"), new UIValue.Text("managed title"));
-            took &= ui.ApplyBindings([new UIBindingWrite(UIBindingId.From("detail"), new UIValue.Text("managed detail"))]);
+            took &= ui.TrySetBinding(UIBindingId.FromName("caption"), new UIValue.Text("managed title"));
+            took &= ui.ApplyBindings([new UIBindingWrite(UIBindingId.FromName("detail"), new UIValue.Text("managed detail"))]);
             took &= ui.ReplaceCollection(Rows, [Row(Key(1), "row 1"), Row(Key(2), "row 2"), Row(Key(3), "row 3")]);
             took &= ui.ApplyCollectionDiff(Rows, [
                 UICollectionChange.Insert(Row(Key("inserted"), "row inserted"), Key(1)),
@@ -47,7 +47,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             var ui = gui.Presentation;
             ui.TryFindElement("probe-note", out var note);
             ui.TryFindElement("probe-gain", out var gain);
-            ui.TrySetBinding(UIBindingId.From("note-width"), new UIValue.Number(180));
+            ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Number(180));
             ui.TrySetClass(note, "tall", false);
             ui.TrySetState(note, ui.ResolveState("armed"), false);
             ui.TrySetVisible(gain, false);
@@ -57,7 +57,7 @@ public sealed class PresentationProbeWindow : EditorWindow
         {
             if (!action.Is(UIEventId.Click)) return;
             var ui = gui.Presentation;
-            ui.TrySetBinding(UIBindingId.From("note-width"), new UIValue.Text("not-a-number"));
+            ui.TrySetBinding(UIBindingId.FromName("note-width"), new UIValue.Text("not-a-number"));
             ui.ReplaceCollection(Rows, [Row(Key(1), "kept")]);
             ui.ApplyCollectionDiff(Rows, [
                 UICollectionChange.Update(Key(1), [Label("lost")]),

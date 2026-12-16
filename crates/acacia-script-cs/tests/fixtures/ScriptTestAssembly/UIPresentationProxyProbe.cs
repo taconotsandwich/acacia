@@ -12,7 +12,7 @@ public static class UIPresentationProxyProbe
 {
     private static UIPresentation? _presented;
     private static UIElementId _note;
-    private static readonly UIBindingId Caption = UIBindingId.From("caption");
+    private static readonly UIBindingId Caption = UIBindingId.FromName("caption");
 
     [UnmanagedCallersOnly]
     public static int Step(uint stage, ulong unpresentedBits, ulong presentedBits)

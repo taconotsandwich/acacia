@@ -24,7 +24,7 @@ public sealed class ManagedCases
         // NextFrame resumes in EarlyUpdate, before this frame's gameplay Update.
         await EngineClock.NextFrame();
         await EngineClock.NextFrame();
-        Expect.True(GameplayCounter.Updates > previous, "The test and gameplay script must share the loaded assembly and frame loop.");
+        Expect.IsTrue(GameplayCounter.Updates > previous, "The test and gameplay script must share the loaded assembly and frame loop.");
         counter.Name = "Prepared";
     }
 
@@ -33,11 +33,11 @@ public sealed class ManagedCases
     [Covers("async.next_frame")]
     public async Task RunsAgainstGameplay(TestContext test)
     {
-        Expect.True(World.TryGetNode(counter.Id, out Node? resolved));
+        Expect.IsTrue(World.TryGetNode(counter.Id, out Node? resolved));
         Expect.Equal(counter, resolved);
         Expect.Equal("Prepared", resolved!.Name);
-        Expect.True(test.Frame > 0);
-        Expect.True(test.FixedTick > 0);
+        Expect.IsTrue(test.Frame > 0);
+        Expect.IsTrue(test.FixedTick > 0);
         Expect.Equal(Time.FrameCount, test.Frame);
         Expect.Equal(Time.FixedTickCount, test.FixedTick);
         Expect.Equal(1, GameplayCounter.AwakeCalls);
@@ -45,20 +45,20 @@ public sealed class ManagedCases
         test.Input.BeginRecord();
         test.Input.PressMouse(MouseButton.Left);
         await EngineClock.NextFrame();
-        Expect.True(Mouse.Current.IsPressed(MouseButton.Left));
+        Expect.IsTrue(Mouse.Current.IsPressed(MouseButton.Left));
         test.Input.ReleaseMouse(MouseButton.Left);
         await EngineClock.NextFrame();
-        Expect.False(Mouse.Current.IsPressed(MouseButton.Left));
+        Expect.IsFalse(Mouse.Current.IsPressed(MouseButton.Left));
         var recording = test.Input.EndRecord();
         test.Artifacts.AttachText("input.json", recording.ToJson());
         int pressedUpdates = GameplayCounter.PressedUpdates;
         await test.Input.Replay(InputRecording.FromJson(recording.ToJson()));
-        Expect.True(GameplayCounter.PressedUpdates > pressedUpdates, "Ordinary gameplay must observe replayed input.");
-        Expect.False(Mouse.Current.IsPressed(MouseButton.Left));
+        Expect.IsTrue(GameplayCounter.PressedUpdates > pressedUpdates, "Ordinary gameplay must observe replayed input.");
+        Expect.IsFalse(Mouse.Current.IsPressed(MouseButton.Left));
         int previous = GameplayCounter.Updates;
         await test.Wait.Frames(2);
-        Expect.True(GameplayCounter.Updates >= previous + 2);
-        Expect.True(events.Count >= 2);
+        Expect.IsTrue(GameplayCounter.Updates >= previous + 2);
+        Expect.IsTrue(events.Count >= 2);
         Expect.Equal(GameplayCounter.Updates, events.Values[^1].Updates);
         Expect.Equal(test.Frame, events.Entries[^1].Frame);
         test.Observe("gameplay_events", events.Count);
@@ -82,7 +82,7 @@ public sealed class ManagedCases
         await test.Wait.Frames(1);
         transient.Destroy();
         await test.Wait.Frames(2);
-        Expect.False(World.TryGetNode(transientId, out _));
+        Expect.IsFalse(World.TryGetNode(transientId, out _));
         test.Artifacts.AttachText("teardown.txt", "completed");
         test.Observe("teardown_completed", true);
     }

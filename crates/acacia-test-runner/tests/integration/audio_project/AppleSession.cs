@@ -7,7 +7,7 @@ internal static class AppleSession
 {
     internal static async Task Check(TestContext test, AppleCapture capture, AudioVoiceMonitor voice)
     {
-        Expect.True(OperatingSystem.IsIOS());
+        Expect.IsTrue(OperatingSystem.IsIOS());
         int transitions = 0;
         string phase = "interruption";
         var losses = new List<(string Phase, string? Error, AudioSessionState State)>();
@@ -68,7 +68,7 @@ internal static class AppleSession
             await Frozen(test, capture);
             await Resume(test, capture, false);
             await VerifyRecovery(phase, 2);
-            Expect.True(voice.Read().PlayedSeconds >= started);
+            Expect.IsTrue(voice.Read().PlayedSeconds >= started);
             Expect.Equal(AudioRenderState.Playing, voice.Read().State);
             capture.Observe(test, "after_session_recovery");
             test.Observe("session_recovery", new Dictionary<string, object?> {
@@ -98,7 +98,7 @@ internal static class AppleSession
             Expect.Equal(expectedPhase, loss.Phase);
             Expect.Equal("audio output stopped; attempting device recovery", loss.Error);
             Expect.Equal(AudioSessionState.Active, loss.State);
-            Expect.True(Audio.OutputError is null && Audio.SessionError is null);
+            Expect.IsTrue(Audio.OutputError is null && Audio.SessionError is null);
             Expect.Equal(AudioBackend.Phase, Audio.OutputFormat!.Value.Backend);
             test.Observe("output_recovery", new Dictionary<string, object?> {
                 ["phase"] = expectedPhase, ["loss_notices"] = 1, ["replacement_observed"] = true,
@@ -113,7 +113,7 @@ internal static class AppleSession
         bool rejected = false;
         try { Audio.ResumeSession(); }
         catch (InvalidOperationException) { rejected = true; }
-        Expect.True(rejected, "An active OS interruption must reject application resume");
+        Expect.IsTrue(rejected, "An active OS interruption must reject application resume");
     }
 
     private static async Task Frozen(TestContext test, AppleCapture capture)

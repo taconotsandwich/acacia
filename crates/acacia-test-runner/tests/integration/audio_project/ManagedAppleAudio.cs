@@ -26,7 +26,7 @@ public sealed class ManagedAppleAudio
             ["compiled"] = capability.Compiled, ["available"] = capability.Available,
             ["input"] = capability.Input, ["output"] = capability.Output,
         });
-        Expect.True(capability.Compiled && capability.Available && capability.Output && !capability.Input);
+        Expect.IsTrue(capability.Compiled && capability.Available && capability.Output && !capability.Input);
         AudioDevices.Refresh();
         test.Observe("environment", new Dictionary<string, object?> {
             ["os"] = RuntimeInformation.OSDescription, ["arch"] = RuntimeInformation.ProcessArchitecture.ToString(),
@@ -90,7 +90,7 @@ public sealed class ManagedAppleAudio
         recording.Dispose();
         recording = null;
         take = recorded.Clip;
-        Expect.True(recorded.Status.Finished && recorded.Status.Frames >= 2048);
+        Expect.IsTrue(recorded.Status.Finished && recorded.Status.Frames >= 2048);
         Expect.Equal(0ul, recorded.Status.DroppedFrames);
         Expect.Equal(recorded.Status.Frames * 8, take.Asset.SampleBytes);
 
@@ -98,9 +98,9 @@ public sealed class ManagedAppleAudio
         Audio.SetOutputMode(AudioOutputMode.Manual);
         await Until(test, "manual", Manual);
         AudioInputPosition? inputPosition = capture?.Session.Position;
-        if (capture is not null) Expect.True(capture.Session.IsSuspended);
+        if (capture is not null) Expect.IsTrue(capture.Session.IsSuspended);
         double manualBefore = Audio.DspTime;
-        Expect.True(Audio.Render(137).All(sample => sample == 0));
+        Expect.IsTrue(Audio.Render(137).All(sample => sample == 0));
         Expect.Near(manualBefore + 137.0 / 48_000, Audio.DspTime, 1e-12);
         test.Observe("switch", new Dictionary<string, object?> {
             ["manual_frames"] = 137, ["clock_preserved"] = manualBefore >= dspBefore,
@@ -146,7 +146,7 @@ public sealed class ManagedAppleAudio
         await Until(test, "coreaudio", () => Ready(AudioBackend.CoreAudio, voiceBefore));
         ObserveOutput(test, dspBefore, voiceBefore);
         capture?.Observe(test, "after_coreaudio");
-        Expect.False(recordedVoice.Value.IsValid);
+        Expect.IsFalse(recordedVoice.Value.IsValid);
         recordedVoice = null;
         take.Dispose();
         take = null;
@@ -184,8 +184,8 @@ public sealed class ManagedAppleAudio
             return monitor.Read().IsTerminal;
         });
         await test.Wait.Frames(2);
-        Expect.False(voice.Value.IsValid);
-        Expect.True(Audio.OutputFormat is null);
+        Expect.IsFalse(voice.Value.IsValid);
+        Expect.IsTrue(Audio.OutputFormat is null);
         voice = null;
         Audio.MasterVolume = previousVolume;
         test.Observe("cleanup", new Dictionary<string, object?> {
@@ -203,7 +203,7 @@ public sealed class ManagedAppleAudio
     private void ObserveOutput(TestContext test, double dspBefore, double voiceBefore)
     {
         AudioOutputFormat format = Audio.OutputFormat ?? throw new InvalidOperationException("Output format is missing");
-        Expect.True(Audio.DspTime >= dspBefore && monitor!.Read().PlayedSeconds >= voiceBefore);
+        Expect.IsTrue(Audio.DspTime >= dspBefore && monitor!.Read().PlayedSeconds >= voiceBefore);
         Expect.Equal(AudioRenderState.Playing, monitor!.Read().State);
         test.Observe("output", new Dictionary<string, object?> {
             ["backend"] = format.Backend.Id(), ["device"] = format.DeviceId, ["device_name"] = format.DeviceName,

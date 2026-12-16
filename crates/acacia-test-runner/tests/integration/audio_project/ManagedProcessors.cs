@@ -23,7 +23,7 @@ internal static class ManagedProcessors
         Expect.SequenceEqual(registrations, AudioProcessors.List().Select(item => item.Id).Order().ToArray());
         CheckCounts(dsp, Cycles * 2);
         CheckCounts(spatial, Cycles * Audio.MaxListeners);
-        Expect.True(spatial.DirectionCalls > 0);
+        Expect.IsTrue(spatial.DirectionCalls > 0);
         test.Observe("managed_processors", new Dictionary<string, object?> {
             ["cycles"] = Cycles, ["dsp_instances"] = dsp.Created,
             ["spatializer_instances"] = spatial.Created,
@@ -76,14 +76,14 @@ internal static class ManagedProcessors
             processor.Unregister();
             registered = false;
             Collect();
-            Expect.True(root.IsAlive);
+            Expect.IsTrue(root.IsAlive);
             voice = Audio.Play(program);
             program.Dispose();
             program = null;
             float panGain = MathF.Sqrt(0.5f);
             RenderSignal(0.375f * panGain, -0.75f * panGain);
             Collect();
-            Expect.True(root.IsAlive);
+            Expect.IsTrue(root.IsAlive);
         }
         finally {
             voice?.Stop();
@@ -94,7 +94,7 @@ internal static class ManagedProcessors
             source.Resume();
         }
         Collect();
-        Expect.False(root.IsAlive);
+        Expect.IsFalse(root.IsAlive);
         CheckCounts(counts, 1);
     }
 
@@ -107,13 +107,13 @@ internal static class ManagedProcessors
         bool registered = true;
         try {
             Collect();
-            Expect.True(root.IsAlive);
+            Expect.IsTrue(root.IsAlive);
             Expect.Equal(name, processor.Name);
             Expect.Equal<AudioProcessor?>(processor, AudioProcessors.Find(name));
             Expect.Equal(new AudioProcessorStatus(AudioProcessorKind.Effect, 0, 0, 4), processor.Status);
             WeakReference rejected = ProcessorFactory.RejectDuplicate(name, counts);
             Collect();
-            Expect.False(rejected.IsAlive);
+            Expect.IsFalse(rejected.IsAlive);
             Expect.Equal(
                 new AudioEffectParameterInfo("steps", new AudioEffectParameterShape.Integer(1, 4, 1)),
                 processor.GetParameterInfo(1));
@@ -145,7 +145,7 @@ internal static class ManagedProcessors
             bool wrongType = false;
             try { bus.Value.SetIntegerParameter(0, 2); }
             catch (InvalidOperationException) { wrongType = true; }
-            Expect.True(wrongType);
+            Expect.IsTrue(wrongType);
             RenderSignal(0.375f, -0.75f);
             bus.Value.SetBooleanParameter(2, false);
             RenderSignal(0, 0);
@@ -168,9 +168,9 @@ internal static class ManagedProcessors
             }
             processor.Unregister();
             registered = false;
-            Expect.True(AudioProcessors.Find(name) is null);
+            Expect.IsTrue(AudioProcessors.Find(name) is null);
             Collect();
-            Expect.True(root.IsAlive);
+            Expect.IsTrue(root.IsAlive);
             RenderSignal(counts.Fail ? 0 : 0.375f, counts.Fail ? 0 : -0.75f);
         }
         finally {
@@ -182,7 +182,7 @@ internal static class ManagedProcessors
             await test.Wait.Frames(2);
         }
         Collect();
-        Expect.False(root.IsAlive);
+        Expect.IsFalse(root.IsAlive);
         Expect.Equal((cycle + 1) * 2, counts.Disposed);
     }
 
@@ -196,7 +196,7 @@ internal static class ManagedProcessors
         source.Pause();
         try {
             Collect();
-            Expect.True(root.IsAlive);
+            Expect.IsTrue(root.IsAlive);
             Expect.Equal(new AudioProcessorStatus(AudioProcessorKind.Spatializer, 0, 0, 0), processor.Status);
             voice = Audio.Play(clip.Asset, new AudioPlayOptions {
                 Looping = true, Spatializer = new AudioSpatializer(name),
@@ -213,7 +213,7 @@ internal static class ManagedProcessors
             processor.Unregister();
             registered = false;
             Collect();
-            Expect.True(root.IsAlive);
+            Expect.IsTrue(root.IsAlive);
             RenderSignal(0.25f, -0.1f);
         }
         finally {
@@ -224,7 +224,7 @@ internal static class ManagedProcessors
             source.Resume();
         }
         Collect();
-        Expect.False(root.IsAlive);
+        Expect.IsFalse(root.IsAlive);
     }
 
     private static async Task Snapshot(TestContext test, AudioSnapshotAsset snapshot, AudioEffect effect)
@@ -235,7 +235,7 @@ internal static class ManagedProcessors
             // The continuation pump precedes LateUpdate's snapshot evaluation.
             // Cross a complete update before inspecting rendered overrides.
             await test.Wait.Frames(2);
-            Expect.True(AudioMixer.IsSnapshotActive(snapshot.Name));
+            Expect.IsTrue(AudioMixer.IsSnapshotActive(snapshot.Name));
             RenderSignal(0.1875f, -0.375f);
             effect.SetParameter(0, 0.125f);
             RenderSignal(0.1875f, -0.375f);
@@ -248,7 +248,7 @@ internal static class ManagedProcessors
             AudioMixer.DeactivateSnapshot(snapshot.Name, AudioFade.Immediate);
             await test.Wait.Frames(2);
         }
-        Expect.False(AudioMixer.IsSnapshotActive(snapshot.Name));
+        Expect.IsFalse(AudioMixer.IsSnapshotActive(snapshot.Name));
         Expect.Equal(0.125f, effect.GetParameter(0));
         RenderSignal(0.09375f, -0.1875f);
         effect.SetParameter(0, 0.5f);
@@ -265,7 +265,7 @@ internal static class ManagedProcessors
         data[0] = 0;
         Expect.Equal(gain, effect.GetParameter(0));
         Expect.Equal(steps, effect.GetIntegerParameter(1));
-        Expect.True(effect.GetBooleanParameter(2));
+        Expect.IsTrue(effect.GetBooleanParameter(2));
         Expect.SequenceEqual(new byte[] { factor }, effect.GetDataParameter(3));
     }
 
@@ -307,7 +307,7 @@ internal static class ManagedProcessors
             Volatile.Write(ref stop, 1);
             pressure.Join();
         }
-        Expect.True(allocated > 0 && allocated <= 16 * 1024 * 1024 && collections > 0);
+        Expect.IsTrue(allocated > 0 && allocated <= 16 * 1024 * 1024 && collections > 0);
         test.Observe("managed_processor_gc_pressure", new Dictionary<string, object?> {
             ["blocks"] = blocks, ["frames_per_block"] = 512,
             ["allocated_bytes"] = allocated, ["forced_collections"] = collections,
@@ -323,8 +323,8 @@ internal static class ManagedProcessors
         Expect.Equal(0, counts.InvalidFormat);
         Expect.Equal(0, counts.DisposedWhileProcessing);
         Expect.Equal(0L, counts.CallbackAllocatedBytes);
-        Expect.True(counts.ProcessCalls > 0);
-        foreach (WeakReference instance in counts.Instances) Expect.False(instance.IsAlive);
+        Expect.IsTrue(counts.ProcessCalls > 0);
+        foreach (WeakReference instance in counts.Instances) Expect.IsFalse(instance.IsAlive);
     }
 
     private static void Collect() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }

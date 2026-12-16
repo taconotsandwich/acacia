@@ -14,14 +14,14 @@ public sealed class ManagedEditorCases
     [AcaciaTest(Host = TestHost.Editor, Fixture = "tests/fixtures/editor-project", MaxFrames = 20, TimeoutMilliseconds = 120000, Tags = new[] { "managed", "editor" })]
     public async Task EditsAndUndoesThroughTheAuthoringHost(TestContext test)
     {
-        Expect.False(EditorApplication.IsPlaying);
+        Expect.IsFalse(EditorApplication.IsPlaying);
         string project = EditorApplication.Session.ProjectPath;
         var roots = WorldNodes.GetRootNodes();
         Expect.Equal(1, roots.Count);
         var root = roots[0];
         Expect.Equal("Authoring root", root.Name);
         WorldNodes.Rename(root.Node, "Edited through CSharp");
-        Expect.True(EditorUndo.CanUndo);
+        Expect.IsTrue(EditorUndo.CanUndo);
         await EngineClock.NextFrame();
         Expect.Equal(project, EditorApplication.Session.ProjectPath);
         Expect.Equal("Edited through CSharp", WorldNodes.GetNode(root.Node).Name);
@@ -35,7 +35,7 @@ public sealed class ManagedEditorCases
     public async Task Teardown(TestContext test)
     {
         await EngineClock.NextFrame();
-        Expect.False(EditorApplication.IsPlaying);
+        Expect.IsFalse(EditorApplication.IsPlaying);
         Expect.Equal("Authoring root", WorldNodes.GetRootNodes()[0].Name);
         EditorApplication.SaveAll();
         test.Observe("editor_teardown_completed", true);
@@ -77,7 +77,7 @@ public sealed class ManagedStartupCleanupCases
         await EngineClock.NextFrame();
         if (_editor)
         {
-            Expect.False(EditorApplication.IsPlaying);
+            Expect.IsFalse(EditorApplication.IsPlaying);
             Expect.Equal("Authoring root", WorldNodes.GetRootNodes()[0].Name);
             EditorApplication.SaveAll();
         }

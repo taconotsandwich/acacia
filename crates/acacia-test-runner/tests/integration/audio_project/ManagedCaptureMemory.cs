@@ -18,23 +18,23 @@ internal static class ManagedCaptureMemory
             bool refused = false;
             try { AudioMixer.StartCapture(AudioBusId.Master, path, options); capturing = true; }
             catch (InvalidOperationException) { refused = true; }
-            Expect.True(refused);
+            Expect.IsTrue(refused);
             Expect.Equal("preserve this file", File.ReadAllText(path));
             Expect.Equal(before.ReservedBytes, memory.Usage(AudioMemoryCategory.Recording).ReservedBytes);
             memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Recording);
             AudioMixer.StartCapture(AudioBusId.Master, path, options);
             capturing = true;
             ulong admitted = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
-            Expect.True(admitted > before.ReservedBytes);
+            Expect.IsTrue(admitted > before.ReservedBytes);
             float[] expected = Audio.Render(8);
             AudioCaptureStatus status = AudioMixer.StopCapture(AudioBusId.Master)
                 ?? throw new InvalidOperationException("Capture disappeared");
             capturing = false;
             Expect.Equal(8ul, status.Frames);
-            Expect.True(status.Finished && status.Error is null);
+            Expect.IsTrue(status.Finished && status.Error is null);
             Expect.SequenceEqual(expected, WaveSamples.ReadFloatStereo(path, 48_000));
             ulong retained = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
-            Expect.True(retained > before.ReservedBytes && retained < admitted);
+            Expect.IsTrue(retained > before.ReservedBytes && retained < admitted);
             await test.Wait.Frames(2);
             Audio.Render(8);
             await test.Wait.Frames(2);

@@ -10,7 +10,7 @@ internal static class ManagedAudioMemory
         AudioMemoryUsage samples = memory.Usage(AudioMemoryCategory.Samples);
         AudioBank bank = AudioBanks.Create("managed-memory-budget");
         ulong bankBytes = checked(memory.Usage().ReservedBytes - before.ReservedBytes);
-        Expect.True(bankBytes > 0);
+        Expect.IsTrue(bankBytes > 0);
         using var clip = AudioClipAsset.Buffered([0.25f, 0.25f, 0.25f, 0.25f], 48_000, 1);
         try {
             memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Samples);
@@ -19,11 +19,11 @@ internal static class ManagedAudioMemory
             using (var probe = AudioClipAsset.Buffered([0.25f, 0.25f, 0.25f, 0.25f], 48_000, 1)) {
                 bank.Insert("tone", probe.Asset);
                 retainedBytes = checked(memory.Usage().ReservedBytes - before.ReservedBytes);
-                Expect.True(retainedBytes > 16);
+                Expect.IsTrue(retainedBytes > 16);
                 Expect.Equal(samples.ReservedBytes + 16, memory.Usage(AudioMemoryCategory.Samples).ReservedBytes);
                 bank.RemoveAsset("tone");
                 externalBytes = checked(memory.Usage().ReservedBytes - before.ReservedBytes - bankBytes);
-                Expect.True(externalBytes > 16 && externalBytes < retainedBytes - bankBytes);
+                Expect.IsTrue(externalBytes > 16 && externalBytes < retainedBytes - bankBytes);
                 Expect.Equal(samples.ReservedBytes + 16, memory.Usage(AudioMemoryCategory.Samples).ReservedBytes);
             }
             Expect.Equal(before.ReservedBytes + bankBytes, memory.Usage().ReservedBytes);
@@ -31,7 +31,7 @@ internal static class ManagedAudioMemory
             bool refused = false;
             try { bank.Insert("tone", clip.Asset); }
             catch (InvalidOperationException) { refused = true; }
-            Expect.True(refused);
+            Expect.IsTrue(refused);
             Expect.Equal(0u, bank.AssetCount);
             Expect.Equal(before.ReservedBytes + bankBytes, memory.Usage().ReservedBytes);
             Expect.Equal(before.RejectedAllocations + 1, memory.Usage().RejectedAllocations);
@@ -40,7 +40,7 @@ internal static class ManagedAudioMemory
             bool samplesRefused = false;
             try { bank.Insert("tone", clip.Asset); }
             catch (InvalidOperationException) { samplesRefused = true; }
-            Expect.True(samplesRefused);
+            Expect.IsTrue(samplesRefused);
             Expect.Equal(0u, bank.AssetCount);
             Expect.Equal(before.ReservedBytes + bankBytes, memory.Usage().ReservedBytes);
             memory.SetLimit(checked(samples.ReservedBytes + 16), AudioMemoryCategory.Samples);
@@ -50,7 +50,7 @@ internal static class ManagedAudioMemory
             bool loweringRefused = false;
             try { memory.SetLimit(before.ReservedBytes); }
             catch (InvalidOperationException) { loweringRefused = true; }
-            Expect.True(loweringRefused);
+            Expect.IsTrue(loweringRefused);
             Expect.Equal(before.ReservedBytes + retainedBytes, memory.Usage().LimitBytes);
             bank.Unload();
             Expect.Equal(before.ReservedBytes + externalBytes, memory.Usage().ReservedBytes);
@@ -89,7 +89,7 @@ internal static class ManagedAudioMemory
             bool refused = false;
             try { using var rejected = Audio.PlayPcmStream(options); }
             catch (InvalidOperationException) { refused = true; }
-            Expect.True(refused);
+            Expect.IsTrue(refused);
             Expect.Equal(before.ReservedBytes, memory.Usage(AudioMemoryCategory.Streams).ReservedBytes);
             memory.SetLimit(before.ReservedBytes + initialBytes, AudioMemoryCategory.Streams);
             stream = Audio.PlayPcmStream(options);
@@ -99,16 +99,16 @@ internal static class ManagedAudioMemory
             bool resizeRefused = false;
             try { stream.TryResizeBuffer(96); }
             catch (InvalidOperationException) { resizeRefused = true; }
-            Expect.True(resizeRefused);
+            Expect.IsTrue(resizeRefused);
             Expect.Equal(48ul, stream.Status.CapacityFrames);
             Expect.Equal(4ul, stream.Status.BufferedFrames);
             Expect.Equal(before.ReservedBytes + initialBytes, memory.Usage(AudioMemoryCategory.Streams).ReservedBytes);
             memory.SetLimit(before.ReservedBytes + initialBytes + replacementBytes, AudioMemoryCategory.Streams);
-            Expect.True(stream.TryResizeBuffer(96));
+            Expect.IsTrue(stream.TryResizeBuffer(96));
             Expect.Equal(before.ReservedBytes + initialBytes + replacementBytes, memory.Usage(AudioMemoryCategory.Streams).ReservedBytes);
             stream.Finish();
             Audio.Render(64);
-            Expect.True(memory.Usage(AudioMemoryCategory.Streams).ReservedBytes > before.ReservedBytes);
+            Expect.IsTrue(memory.Usage(AudioMemoryCategory.Streams).ReservedBytes > before.ReservedBytes);
             stream.Dispose();
             stream = null;
             Audio.Render(64);
@@ -142,20 +142,20 @@ internal static class ManagedAudioMemory
                 bool refused = false;
                 try { using var rejected = Create(); }
                 catch (InvalidOperationException) { refused = true; }
-                Expect.True(refused);
+                Expect.IsTrue(refused);
                 Expect.Equal(before.ReservedBytes, memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes);
                 memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Analysis);
                 subscription = Create();
-                Expect.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > before.ReservedBytes);
+                Expect.IsTrue(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > before.ReservedBytes);
                 Audio.Render(8);
                 Expect.Equal(8ul, subscription.Status.AvailableFrames);
                 subscription.Stop();
                 await test.Wait.Frames(2);
                 Audio.Render(8);
-                Expect.True(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > before.ReservedBytes);
+                Expect.IsTrue(memory.Usage(AudioMemoryCategory.Analysis).ReservedBytes > before.ReservedBytes);
                 float[] samples = new float[16];
                 Expect.Equal(8, subscription.Read(samples).Frames);
-                Expect.True(samples.Any(sample => sample != 0));
+                Expect.IsTrue(samples.Any(sample => sample != 0));
                 subscription.Dispose();
                 subscription = null;
                 await test.Wait.Frames(2);
@@ -187,14 +187,14 @@ internal static class ManagedAudioMemory
             bool refused = false;
             try { using var rejected = AudioClipAnalysis.Create(clip.Asset, memory); }
             catch (InvalidOperationException) { refused = true; }
-            Expect.True(refused);
+            Expect.IsTrue(refused);
             Expect.Equal(before.ReservedBytes, memory.Usage().ReservedBytes);
             memory.SetLimit(analysisBefore.LimitBytes, AudioMemoryCategory.Analysis);
             var preparing = Task.Run(() => AudioClipAnalysis.Create(clip.Asset, memory));
             while (!preparing.IsCompleted) await test.Wait.Frames(1);
             var prepared = preparing.GetAwaiter().GetResult();
             job = prepared;
-            Expect.True(observer.Usage(AudioMemoryCategory.Analysis).ReservedBytes > analysisBefore.ReservedBytes);
+            Expect.IsTrue(observer.Usage(AudioMemoryCategory.Analysis).ReservedBytes > analysisBefore.ReservedBytes);
             clip.Dispose();
             memory.Dispose();
             var processing = Task.Run(() => prepared.Step(2));

@@ -63,7 +63,7 @@ public sealed class ManagedLiveAudio
         recording.Dispose();
         recording = null;
         take = recorded.Clip;
-        Expect.True(recorded.Status.Finished && recorded.Status.Frames >= 2048);
+        Expect.IsTrue(recorded.Status.Finished && recorded.Status.Frames >= 2048);
         Expect.Equal(0ul, recorded.Status.DroppedFrames);
         Expect.Equal(recorded.Status.Frames * 8, take.Asset.SampleBytes);
         test.Observe("recording", recorded.Status, LiveEvidenceJson.Default.AudioRecordingStatus);
@@ -71,7 +71,7 @@ public sealed class ManagedLiveAudio
         double dspBefore = Audio.DspTime, voiceBefore = monitor!.Read().PlayedSeconds;
         Audio.SetOutputMode(AudioOutputMode.Manual);
         await Until(test, "manual", () => Audio.OutputMode == AudioOutputMode.Manual && !Audio.OutputModePending);
-        Expect.True(capture.IsSuspended);
+        Expect.IsTrue(capture.IsSuspended);
         AudioInputPosition position = capture.Position;
         double manualBefore = Audio.DspTime;
         voice!.Value.Pause();
@@ -118,7 +118,7 @@ public sealed class ManagedLiveAudio
         fixture.Control("connect");
         await Signal(test, "after_switch");
         Preserved(dspBefore, voiceBefore);
-        Expect.False(recordedVoice.Value.IsValid);
+        Expect.IsFalse(recordedVoice.Value.IsValid);
         recordedVoice = null;
         take.Dispose();
         take = null;
@@ -139,7 +139,7 @@ public sealed class ManagedLiveAudio
         Preserved(dspBefore, voiceBefore);
 
         capture.Stop();
-        Expect.False(capture.IsCapturing);
+        Expect.IsFalse(capture.IsCapturing);
         capture.Dispose();
         capture = null;
         voice.Value.Stop();
@@ -152,10 +152,10 @@ public sealed class ManagedLiveAudio
             return monitor.Read().IsTerminal;
         });
         await test.Wait.Frames(2);
-        Expect.False(voice.Value.IsValid);
+        Expect.IsFalse(voice.Value.IsValid);
         voice = null;
         await Until(test, "server_cleanup", () => fixture.Released().Released);
-        Expect.True(Audio.OutputFormat is null);
+        Expect.IsTrue(Audio.OutputFormat is null);
         test.Observe("cleanup", new Dictionary<string, object?> {
             ["voice_released"] = true, ["capture_closed"] = true, ["device_open"] = false,
             ["stop_drain_frames"] = drainedFrames,
@@ -176,8 +176,8 @@ public sealed class ManagedLiveAudio
 
     private void Preserved(double dspBefore, double voiceBefore)
     {
-        Expect.True(Audio.DspTime >= dspBefore);
-        Expect.True(monitor!.Read().PlayedSeconds >= voiceBefore);
+        Expect.IsTrue(Audio.DspTime >= dspBefore);
+        Expect.IsTrue(monitor!.Read().PlayedSeconds >= voiceBefore);
         Expect.Equal(AudioRenderState.Playing, monitor.Read().State);
     }
 

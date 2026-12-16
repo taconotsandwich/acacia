@@ -20,7 +20,7 @@ internal static class ManagedPresets
             Signal(Audio.Render(64), 0.5);
             await FinishLoading(test, voice);
             Expect.Equal(AudioEffectLoadState.Failed, voice.PresetLoadState);
-            Expect.True(voice.PresetLoadError.Length > 0);
+            Expect.IsTrue(voice.PresetLoadError.Length > 0);
             Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
             Signal(Audio.Render(64), 0.5);
 
@@ -36,7 +36,7 @@ internal static class ManagedPresets
             bool oldHandleRejected = false;
             try { old.GetParameter(0); }
             catch (InvalidOperationException) { oldHandleRejected = true; }
-            Expect.True(oldHandleRejected);
+            Expect.IsTrue(oldHandleRejected);
             await InitialPlayback(test, voice, bank.AssetReference("room"));
             await BusPlayback(test, voice, bank.AssetReference("room"));
             test.Observe("managed_presets", new Dictionary<string, object?> {
@@ -80,7 +80,7 @@ internal static class ManagedPresets
             Expect.Equal(AudioEffectLoadState.Ready, voice.Value.PresetLoadState);
             Audio.Render(4096);
             Signal(Audio.Render(64), 0.25);
-            Expect.True(monitor.Read().PlayedSeconds > 0);
+            Expect.IsTrue(monitor.Read().PlayedSeconds > 0);
         }
         finally {
             voice?.Stop();
@@ -114,7 +114,7 @@ internal static class ManagedPresets
             Signal(Audio.Render(64), 0.5);
             await FinishLoading(test, bus);
             Expect.Equal(AudioEffectLoadState.Failed, bus.PresetLoadState);
-            Expect.True(bus.PresetLoadError.Length > 0);
+            Expect.IsTrue(bus.PresetLoadError.Length > 0);
             Expect.Near(-6.0206, old.GetParameter(0), 0.00001);
             Signal(Audio.Render(64), 0.5);
             bus.ApplyPreset(Convolution(key));
@@ -127,7 +127,7 @@ internal static class ManagedPresets
             bool retired = false;
             try { old.GetParameter(0); }
             catch (InvalidOperationException) { retired = true; }
-            Expect.True(retired);
+            Expect.IsTrue(retired);
         }
         finally {
             bus.ApplyPreset(new AudioPreset());
@@ -139,14 +139,14 @@ internal static class ManagedPresets
     {
         for (int frame = 0; frame < 16 && bus.PresetLoadState == AudioEffectLoadState.Loading; frame++)
             await test.Wait.Frames(1);
-        Expect.True(bus.PresetLoadState != AudioEffectLoadState.Loading);
+        Expect.IsTrue(bus.PresetLoadState != AudioEffectLoadState.Loading);
     }
 
     private static async Task FinishLoading(TestContext test, AudioVoice voice)
     {
         for (int frame = 0; frame < 16 && voice.PresetLoadState == AudioEffectLoadState.Loading; frame++)
             await test.Wait.Frames(1);
-        Expect.True(voice.PresetLoadState != AudioEffectLoadState.Loading);
+        Expect.IsTrue(voice.PresetLoadState != AudioEffectLoadState.Loading);
     }
 
     private static void Signal(float[] samples, double gain)

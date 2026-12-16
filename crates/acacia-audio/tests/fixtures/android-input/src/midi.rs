@@ -103,7 +103,7 @@ fn message(input: &mut MidiInput, expected: &[u8]) -> Result<(), String> {
     until(|| Ok(input.next_message_bytes() > 0))?;
     let event = input.poll().ok_or("MIDI message disappeared")?;
     require(
-        event.message.as_bytes() == expected,
+        event.message.bytes() == expected,
         "MIDI message mismatch",
     )?;
     require(

@@ -22,10 +22,10 @@ internal static class StreamProfile
             AudioDiagnostics beforeFile = Audio.Diagnostics;
             Drain(bank, "file");
             AudioDiagnostics file = Audio.Diagnostics;
-            Expect.True(file.StreamIoCalls > beforeFile.StreamIoCalls);
-            Expect.True(file.StreamIoBytes > beforeFile.StreamIoBytes);
-            Expect.True(file.StreamMaxMicros >= file.StreamIoMaxMicros);
-            Expect.True(file.StreamMaxMicros >= file.StreamProcessingMaxMicros);
+            Expect.IsTrue(file.StreamIoCalls > beforeFile.StreamIoCalls);
+            Expect.IsTrue(file.StreamIoBytes > beforeFile.StreamIoBytes);
+            Expect.IsTrue(file.StreamMaxMicros >= file.StreamIoMaxMicros);
+            Expect.IsTrue(file.StreamMaxMicros >= file.StreamProcessingMaxMicros);
 
             bank.LoadClip("memory", File.ReadAllBytes(path), options);
             AudioDiagnostics beforeMemory = Audio.Diagnostics;
@@ -63,7 +63,7 @@ internal static class StreamProfile
         double start = Audio.DspTime;
         Expect.SequenceEqual(new float[] { 0.125f, -0.25f }, Audio.Render(1));
         AudioCpuCost beforeEffect = effect.Cost;
-        Expect.True(beforeEffect.Measurements > 0);
+        Expect.IsTrue(beforeEffect.Measurements > 0);
         effect.ResetCost();
         Expect.Equal(new AudioCpuCost(0, 0, beforeEffect.Window + 1, 0), effect.Cost);
         Expect.SequenceEqual(new float[] { 0.125f, -0.25f }, Audio.Render(1));
@@ -107,7 +107,7 @@ internal static class StreamProfile
             bool rejected = false;
             try { Audio.StreamBuffers = original with { DecodeFrames = original.DecodeFrames + 128 }; }
             catch (InvalidOperationException) { rejected = true; }
-            Expect.True(rejected);
+            Expect.IsTrue(rejected);
             Expect.Equal(original, Audio.StreamBuffers);
             Expect.Equal(retained.CapacityFrames, Audio.StreamBufferStatus.CapacityFrames);
             Expect.Equal(retained.RequestedCapacityFrames, Audio.StreamBufferStatus.RequestedCapacityFrames);
@@ -115,9 +115,9 @@ internal static class StreamProfile
             memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Streams);
             Audio.StreamBuffers = original with { RingMs = 4, DecodeFrames = 256, ReadChunkBytes = 256 };
             AudioStreamBufferStatus grown = Audio.StreamBufferStatus;
-            Expect.True(grown.ActiveDecoders > 0);
+            Expect.IsTrue(grown.ActiveDecoders > 0);
             Expect.Equal(grown.CapacityFrames, grown.RequestedCapacityFrames);
-            Expect.True(grown.CapacityFrames >= 192);
+            Expect.IsTrue(grown.CapacityFrames >= 192);
             Audio.Render(1);
             Audio.StreamBuffers = original;
             for (int block = 0; block < 256 && Audio.StreamBufferStatus.PendingDecoders > 0; block++)
@@ -125,8 +125,8 @@ internal static class StreamProfile
             AudioStreamBufferStatus applied = Audio.StreamBufferStatus;
             Expect.Equal(0u, applied.PendingDecoders);
             Expect.Equal(applied.CapacityFrames, applied.RequestedCapacityFrames);
-            Expect.True(applied.DecodedFrames >= grown.DecodedFrames);
-            Expect.True(applied.RefillCount >= grown.RefillCount);
+            Expect.IsTrue(applied.DecodedFrames >= grown.DecodedFrames);
+            Expect.IsTrue(applied.RefillCount >= grown.RefillCount);
         }
         finally {
             memory.SetLimit(before.LimitBytes, AudioMemoryCategory.Streams);

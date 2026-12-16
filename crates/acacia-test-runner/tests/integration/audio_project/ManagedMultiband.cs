@@ -21,7 +21,7 @@ internal static class ManagedMultiband
                 float[] reference = Render(clip.Asset, bus, 0f);
                 float[] delayed = Render(clip.Asset, bus, 5f);
                 for (int i = 0; i < 480; i++) Expect.Equal(0f, delayed[i]);
-                Expect.True(reference.Any(value => Math.Abs(value) > 0.01f));
+                Expect.IsTrue(reference.Any(value => Math.Abs(value) > 0.01f));
                 for (int i = 480; i < delayed.Length; i++)
                     Expect.Near(reference[i - 480], delayed[i], 0.00001);
             }
@@ -79,14 +79,14 @@ internal static class ManagedMultiband
             key.Volume = 0f;
             Audio.Render(4096);
             double silentKey = ProgramEnergy(programBus.Id);
-            Expect.True(silentKey > 0.01 && compressed < silentKey * 0.1);
+            Expect.IsTrue(silentKey > 0.01 && compressed < silentKey * 0.1);
             var inspection = AudioInspection.Capture();
             var inspected = inspection.Buses.SelectMany(bus => bus.Effects)
                 .Concat(inspection.Voices.SelectMany(voice => voice.Effects))
                 .Single(value => value.Handle == effect);
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, inspected.Sidechain);
             effect.Sidechain = null;
-            Expect.True(effect.Sidechain is null);
+            Expect.IsTrue(effect.Sidechain is null);
             Audio.Render(256);
             Expect.Equal(48ul, effect.LatencyFrames);
             effect.Sidechain = AudioBusId.Sfx;
@@ -95,7 +95,7 @@ internal static class ManagedMultiband
             bool rejected = false;
             try { effect.Sidechain = new AudioBusId(uint.MaxValue); }
             catch (InvalidOperationException) { rejected = true; }
-            Expect.True(rejected);
+            Expect.IsTrue(rejected);
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);
             test.Observe("multiband_external_detector", new Dictionary<string, object?> {
                 ["bus_effect"] = onBus, ["compensated"] = compensated, ["compressed_energy"] = compressed,
@@ -119,7 +119,7 @@ internal static class ManagedMultiband
         try {
             AudioEffect probe = bus is { } target ? target.AddEffect(processor) : voice.AddEffect(processor);
             probe.Remove();
-            Expect.True(counts.LastDspFrames > 0);
+            Expect.IsTrue(counts.LastDspFrames > 0);
             Expect.Equal(0, counts.InvalidFormat);
             return counts.LastDspFrames;
         }
@@ -134,7 +134,7 @@ internal static class ManagedMultiband
         int frames = 0;
         while (frames < 512) {
             int count = pcm.Read(samples.AsSpan(frames * 2)).Frames;
-            Expect.True(count > 0);
+            Expect.IsTrue(count > 0);
             frames += count;
         }
         return samples.Sum(value => (double)value * value);
