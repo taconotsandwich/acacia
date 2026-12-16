@@ -42,41 +42,24 @@
       Roslyn-supported: a project reference can be both an analyzer
       (compile-time generator) and a regular library reference.
     -->
-    <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj" OutputItemType="Analyzer" />
+    <ProjectReference Include="../../SourceGenerator/Acacia.SourceGenerator.csproj"
+                      OutputItemType="Analyzer" />
   </ItemGroup>
   <ItemGroup>
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/*.acaciadata" CopyToOutputDirectory="PreserveNewest" />
-    <None
-      Include="../../../../crates/acacia-tween/tests/fixtures/clip.json"
-      Link="Fixtures/tween-clip.json"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <None
-      Include="../../../../crates/acacia-ui-api/abi/manifest.txt"
-      Link="Fixtures/ui-abi-manifest.txt"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <None
-      Include="../../../../crates/acacia-tilemap/src/tests/fixtures/cell_orientations.txt"
-      Link="Fixtures/cell_orientations.txt"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <None
-      Include="../../../../crates/acacia-animation3d/tests/fixtures/animation-graph-motion-match.bin"
-      Link="Fixtures/animation-graph-motion-match.bin"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <None
-      Include="../../../../crates/acacia-animation3d/tests/fixtures/animation-graph-ik.bin"
-      Link="Fixtures/animation-graph-ik.bin"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <None
-      Include="../Timeline/*.cs"
-      Link="Fixtures/TimelineSources/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
+    <None Include="../../../../crates/acacia-tween/tests/fixtures/clip.json"
+          Link="Fixtures/tween-clip.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-ui-api/abi/manifest.txt"
+          Link="Fixtures/ui-abi-manifest.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-tilemap/src/tests/fixtures/cell_orientations.txt"
+          Link="Fixtures/cell_orientations.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-animation3d/tests/fixtures/animation-graph-motion-match.bin"
+          Link="Fixtures/animation-graph-motion-match.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-animation3d/tests/fixtures/animation-graph-ik.bin"
+          Link="Fixtures/animation-graph-ik.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Timeline/*.cs"
+          Link="Fixtures/TimelineSources/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="StageInputOnlyEngineReference" AfterTargets="CopyFilesToOutputDirectory">
@@ -85,25 +68,14 @@
       <InputOnlyEngineProperties>AcaciaEditor=false;AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;AcaciaDotnetOutputRoot=$(InputOnlyEngineOutput)</InputOnlyEngineProperties>
       <InputOnlyEngineRemoveProperties>AcaciaBrowser;ArtifactsPath;UseArtifactsOutput</InputOnlyEngineRemoveProperties>
     </PropertyGroup>
-    <MSBuild
-      Projects="../Acacia.Engine.csproj"
-      Targets="Restore"
-      Properties="$(InputOnlyEngineProperties)"
-      RemoveProperties="$(InputOnlyEngineRemoveProperties)"
-    />
-    <MSBuild
-      Projects="../Acacia.Engine.csproj"
-      Targets="Build"
-      Properties="$(InputOnlyEngineProperties)"
-      RemoveProperties="$(InputOnlyEngineRemoveProperties)"
-    >
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Restore"
+             Properties="$(InputOnlyEngineProperties)" RemoveProperties="$(InputOnlyEngineRemoveProperties)" />
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Build"
+             Properties="$(InputOnlyEngineProperties)" RemoveProperties="$(InputOnlyEngineRemoveProperties)">
       <Output TaskParameter="TargetOutputs" ItemName="InputOnlyEngineReference" />
     </MSBuild>
-    <Copy
-      SourceFiles="@(InputOnlyEngineReference)"
-      DestinationFolder="$(TargetDir)Fixtures/InputOnly"
-      SkipUnchangedFiles="true"
-    />
+    <Copy SourceFiles="@(InputOnlyEngineReference)" DestinationFolder="$(TargetDir)Fixtures/InputOnly"
+          SkipUnchangedFiles="true" />
   </Target>
 
   <!-- The engine a dedicated server build of a networked game compiles against: no acacia-input. -->
@@ -114,25 +86,14 @@
       <ServerEngineProperties>AcaciaEditor=false;AcaciaEnginePackageDefines=$(ServerEngineDefines);AcaciaDotnetOutputRoot=$(ServerEngineOutput)</ServerEngineProperties>
       <ServerEngineRemoveProperties>AcaciaBrowser;ArtifactsPath;UseArtifactsOutput</ServerEngineRemoveProperties>
     </PropertyGroup>
-    <MSBuild
-      Projects="../Acacia.Engine.csproj"
-      Targets="Restore"
-      Properties="$(ServerEngineProperties)"
-      RemoveProperties="$(ServerEngineRemoveProperties)"
-    />
-    <MSBuild
-      Projects="../Acacia.Engine.csproj"
-      Targets="Build"
-      Properties="$(ServerEngineProperties)"
-      RemoveProperties="$(ServerEngineRemoveProperties)"
-    >
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Restore"
+             Properties="$(ServerEngineProperties)" RemoveProperties="$(ServerEngineRemoveProperties)" />
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Build"
+             Properties="$(ServerEngineProperties)" RemoveProperties="$(ServerEngineRemoveProperties)">
       <Output TaskParameter="TargetOutputs" ItemName="ServerEngineReference" />
     </MSBuild>
-    <Copy
-      SourceFiles="@(ServerEngineReference)"
-      DestinationFolder="$(TargetDir)Fixtures/Server"
-      SkipUnchangedFiles="true"
-    />
+    <Copy SourceFiles="@(ServerEngineReference)" DestinationFolder="$(TargetDir)Fixtures/Server"
+          SkipUnchangedFiles="true" />
   </Target>
 
   <!--
@@ -147,52 +108,36 @@
     target/acacia-dev/managed-native-ffi.
   -->
   <PropertyGroup>
-    <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''"
-      >$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../target/acacia-dev/managed-native-ffi'))</AcaciaWorkspaceTargetDir>
+    <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../target/acacia-dev/managed-native-ffi'))</AcaciaWorkspaceTargetDir>
     <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_net.dll</AcaciaNetCdylibName>
     <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_net.dylib</AcaciaNetCdylibName>
     <AcaciaNetCdylibName Condition="'$(AcaciaNetCdylibName)' == ''">libacacia_net.so</AcaciaNetCdylibName>
-    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))"
-      >acacia_http_server.dll</AcaciaHttpCdylibName>
-    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))"
-      >libacacia_http_server.dylib</AcaciaHttpCdylibName>
+    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_http_server.dll</AcaciaHttpCdylibName>
+    <AcaciaHttpCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_http_server.dylib</AcaciaHttpCdylibName>
     <AcaciaHttpCdylibName Condition="'$(AcaciaHttpCdylibName)' == ''">libacacia_http_server.so</AcaciaHttpCdylibName>
-    <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))"
-      >acacia_runtime.dll</AcaciaRuntimeCdylibName>
-    <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))"
-      >libacacia_runtime.dylib</AcaciaRuntimeCdylibName>
-    <AcaciaRuntimeCdylibName Condition="'$(AcaciaRuntimeCdylibName)' == ''"
-      >libacacia_runtime.so</AcaciaRuntimeCdylibName>
+    <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_runtime.dll</AcaciaRuntimeCdylibName>
+    <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_runtime.dylib</AcaciaRuntimeCdylibName>
+    <AcaciaRuntimeCdylibName Condition="'$(AcaciaRuntimeCdylibName)' == ''">libacacia_runtime.so</AcaciaRuntimeCdylibName>
     <AcaciaNativeStagingHint>Run `.config/just/managed-native-ffi` first (or the verifier step fast.managed-native-ffi) to stage the native libraries into target/acacia-dev/managed-native-ffi.</AcaciaNativeStagingHint>
     <AcaciaNetCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaNetCdylibName)</AcaciaNetCdylib>
     <AcaciaHttpCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaHttpCdylibName)</AcaciaHttpCdylib>
     <AcaciaRuntimeCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaRuntimeCdylibName)</AcaciaRuntimeCdylib>
   </PropertyGroup>
   <ItemGroup>
-    <RuntimeHostConfigurationOption
-      Include="Acacia.Engine.Tests.NativePluginDirectory"
-      Value="$(AcaciaWorkspaceTargetDir)"
-    />
+    <RuntimeHostConfigurationOption Include="Acacia.Engine.Tests.NativePluginDirectory"
+                                    Value="$(AcaciaWorkspaceTargetDir)" />
   </ItemGroup>
   <Target Name="CheckStagedNativeLibraries" BeforeTargets="PrepareForBuild">
-    <Error
-      Condition="!Exists('$(AcaciaRuntimeCdylib)')"
-      Text="Required acacia-runtime cdylib was not found at $(AcaciaRuntimeCdylib). $(AcaciaNativeStagingHint)"
-    />
-    <Error
-      Condition="!Exists('$(AcaciaNetCdylib)')"
-      Text="Required acacia-net cdylib was not found at $(AcaciaNetCdylib). $(AcaciaNativeStagingHint)"
-    />
-    <Error
-      Condition="!Exists('$(AcaciaHttpCdylib)')"
-      Text="Required acacia-http-server cdylib was not found at $(AcaciaHttpCdylib). $(AcaciaNativeStagingHint)"
-    />
+    <Error Condition="!Exists('$(AcaciaRuntimeCdylib)')"
+           Text="Required acacia-runtime cdylib was not found at $(AcaciaRuntimeCdylib). $(AcaciaNativeStagingHint)" />
+    <Error Condition="!Exists('$(AcaciaNetCdylib)')"
+           Text="Required acacia-net cdylib was not found at $(AcaciaNetCdylib). $(AcaciaNativeStagingHint)" />
+    <Error Condition="!Exists('$(AcaciaHttpCdylib)')"
+           Text="Required acacia-http-server cdylib was not found at $(AcaciaHttpCdylib). $(AcaciaNativeStagingHint)" />
   </Target>
   <Target Name="StageAcaciaNativeCdylibs" AfterTargets="CopyFilesToOutputDirectory">
-    <Copy
-      SourceFiles="$(AcaciaNetCdylib);$(AcaciaHttpCdylib);$(AcaciaRuntimeCdylib)"
-      DestinationFolder="$(OutputPath)"
-      SkipUnchangedFiles="true"
-    />
+    <Copy SourceFiles="$(AcaciaNetCdylib);$(AcaciaHttpCdylib);$(AcaciaRuntimeCdylib)"
+          DestinationFolder="$(OutputPath)"
+          SkipUnchangedFiles="true" />
   </Target>
 </Project>

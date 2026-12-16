@@ -1,1 +1,4 @@
 *.PackageSources.props
+*.csproj
+*.props
+*.targets

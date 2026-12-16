@@ -33,65 +33,50 @@
       <_AcaciaToolRemoveProperties>TargetFramework;RuntimeIdentifier;PublishAot;PublishTrimmed;AcaciaNativeAot;AcaciaBrowser;AcaciaEditor;AcaciaEnginePackageDefines;AcaciaDotnetOutputRoot;BaseOutputPath;BaseIntermediateOutputPath;NoBuild;PackageOutputPath</_AcaciaToolRemoveProperties>
     </PropertyGroup>
 
-    <MSBuild
-      Condition="'$(AcaciaSdkSkipToolBuild)' != 'true'"
-      Projects="../SourceGenerator/Acacia.SourceGenerator.csproj;../Weaver/Acacia.Weaver.csproj"
-      Targets="Restore"
-      Properties="Configuration=$(AcaciaSdkToolConfiguration)"
-      RemoveProperties="$(_AcaciaToolRemoveProperties)"
-    />
-    <MSBuild
-      Condition="'$(AcaciaSdkSkipToolBuild)' != 'true'"
-      Projects="../SourceGenerator/Acacia.SourceGenerator.csproj"
-      Targets="Build"
-      Properties="Configuration=$(AcaciaSdkToolConfiguration);_AcaciaSdkPostRestore=true"
-      RemoveProperties="$(_AcaciaToolRemoveProperties)"
-    >
+    <MSBuild Condition="'$(AcaciaSdkSkipToolBuild)' != 'true'"
+             Projects="../SourceGenerator/Acacia.SourceGenerator.csproj;../Weaver/Acacia.Weaver.csproj"
+             Targets="Restore"
+             Properties="Configuration=$(AcaciaSdkToolConfiguration)"
+             RemoveProperties="$(_AcaciaToolRemoveProperties)" />
+    <MSBuild Condition="'$(AcaciaSdkSkipToolBuild)' != 'true'"
+             Projects="../SourceGenerator/Acacia.SourceGenerator.csproj"
+             Targets="Build"
+             Properties="Configuration=$(AcaciaSdkToolConfiguration);_AcaciaSdkPostRestore=true"
+             RemoveProperties="$(_AcaciaToolRemoveProperties)">
       <Output TaskParameter="TargetOutputs" ItemName="_AcaciaBuiltSourceGenerator" />
     </MSBuild>
-    <MSBuild
-      Condition="'$(AcaciaSdkSkipToolBuild)' != 'true'"
-      Projects="../Weaver/Acacia.Weaver.csproj"
-      Targets="Build"
-      Properties="Configuration=$(AcaciaSdkToolConfiguration);_AcaciaSdkPostRestore=true"
-      RemoveProperties="$(_AcaciaToolRemoveProperties)"
-    >
+    <MSBuild Condition="'$(AcaciaSdkSkipToolBuild)' != 'true'"
+             Projects="../Weaver/Acacia.Weaver.csproj"
+             Targets="Build"
+             Properties="Configuration=$(AcaciaSdkToolConfiguration);_AcaciaSdkPostRestore=true"
+             RemoveProperties="$(_AcaciaToolRemoveProperties)">
       <Output TaskParameter="TargetOutputs" ItemName="_AcaciaBuiltWeaver" />
     </MSBuild>
 
     <PropertyGroup>
-      <_AcaciaSourceGeneratorDll Condition="'$(AcaciaSdkSourceGeneratorDir)' != ''"
-        >$([MSBuild]::NormalizePath('$(AcaciaSdkSourceGeneratorDir)', 'Acacia.SourceGenerator.dll'))</_AcaciaSourceGeneratorDll>
-      <_AcaciaSourceGeneratorDll
-        Condition="'$(_AcaciaSourceGeneratorDll)' == '' And '@(_AcaciaBuiltSourceGenerator)' != ''"
-        >@(_AcaciaBuiltSourceGenerator)</_AcaciaSourceGeneratorDll>
-      <_AcaciaSourceGeneratorDll Condition="'$(_AcaciaSourceGeneratorDll)' == ''"
-        >$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', '..', 'target', 'dotnet', 'bin', 'Acacia.SourceGenerator', '$(AcaciaSdkToolConfiguration)', 'netstandard2.0', 'Acacia.SourceGenerator.dll'))</_AcaciaSourceGeneratorDll>
+      <_AcaciaSourceGeneratorDll Condition="'$(AcaciaSdkSourceGeneratorDir)' != ''">$([MSBuild]::NormalizePath('$(AcaciaSdkSourceGeneratorDir)', 'Acacia.SourceGenerator.dll'))</_AcaciaSourceGeneratorDll>
+      <_AcaciaSourceGeneratorDll Condition="'$(_AcaciaSourceGeneratorDll)' == '' And '@(_AcaciaBuiltSourceGenerator)' != ''">@(_AcaciaBuiltSourceGenerator)</_AcaciaSourceGeneratorDll>
+      <_AcaciaSourceGeneratorDll Condition="'$(_AcaciaSourceGeneratorDll)' == ''">$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', '..', 'target', 'dotnet', 'bin', 'Acacia.SourceGenerator', '$(AcaciaSdkToolConfiguration)', 'netstandard2.0', 'Acacia.SourceGenerator.dll'))</_AcaciaSourceGeneratorDll>
 
-      <_AcaciaWeaverDir Condition="'$(AcaciaSdkWeaverDir)' != ''"
-        >$([MSBuild]::EnsureTrailingSlash('$(AcaciaSdkWeaverDir)'))</_AcaciaWeaverDir>
-      <_AcaciaWeaverDir Condition="'$(_AcaciaWeaverDir)' == '' And '@(_AcaciaBuiltWeaver)' != ''"
-        >@(_AcaciaBuiltWeaver->'%(RootDir)%(Directory)')</_AcaciaWeaverDir>
-      <_AcaciaWeaverDir Condition="'$(_AcaciaWeaverDir)' == ''"
-        >$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', 'target', 'dotnet', 'bin', 'Acacia.Weaver', '$(AcaciaSdkToolConfiguration)', 'net10.0'))</_AcaciaWeaverDir>
+      <_AcaciaWeaverDir Condition="'$(AcaciaSdkWeaverDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(AcaciaSdkWeaverDir)'))</_AcaciaWeaverDir>
+      <_AcaciaWeaverDir Condition="'$(_AcaciaWeaverDir)' == '' And '@(_AcaciaBuiltWeaver)' != ''">@(_AcaciaBuiltWeaver->'%(RootDir)%(Directory)')</_AcaciaWeaverDir>
+      <_AcaciaWeaverDir Condition="'$(_AcaciaWeaverDir)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', 'target', 'dotnet', 'bin', 'Acacia.Weaver', '$(AcaciaSdkToolConfiguration)', 'net10.0'))</_AcaciaWeaverDir>
     </PropertyGroup>
 
-    <Error
-      Condition="!Exists('$(_AcaciaSourceGeneratorDll)')"
-      Text="Acacia.Sdk pack requires Acacia.SourceGenerator.dll at '$(_AcaciaSourceGeneratorDll)'."
-    />
-    <Error
-      Condition="!Exists('$(_AcaciaWeaverDir)Acacia.Weaver.dll')"
-      Text="Acacia.Sdk pack requires Acacia.Weaver.dll in '$(_AcaciaWeaverDir)'."
-    />
+    <Error Condition="!Exists('$(_AcaciaSourceGeneratorDll)')"
+           Text="Acacia.Sdk pack requires Acacia.SourceGenerator.dll at '$(_AcaciaSourceGeneratorDll)'." />
+    <Error Condition="!Exists('$(_AcaciaWeaverDir)Acacia.Weaver.dll')"
+           Text="Acacia.Sdk pack requires Acacia.Weaver.dll in '$(_AcaciaWeaverDir)'." />
 
     <ItemGroup>
-      <_AcaciaWeaverFiles
-        Include="$(_AcaciaWeaverDir)*"
-        Exclude="$(_AcaciaWeaverDir)*.pdb;$(_AcaciaWeaverDir)*.xml;$(_AcaciaWeaverDir)Acacia.Weaver;$(_AcaciaWeaverDir)Acacia.Weaver.exe"
-      />
-      <None Include="$(_AcaciaSourceGeneratorDll)" Pack="true" PackagePath="analyzers/Acacia.SourceGenerator.dll" />
-      <None Include="@(_AcaciaWeaverFiles)" Pack="true" PackagePath="tools/weaver/%(Filename)%(Extension)" />
+      <_AcaciaWeaverFiles Include="$(_AcaciaWeaverDir)*"
+                          Exclude="$(_AcaciaWeaverDir)*.pdb;$(_AcaciaWeaverDir)*.xml;$(_AcaciaWeaverDir)Acacia.Weaver;$(_AcaciaWeaverDir)Acacia.Weaver.exe" />
+      <None Include="$(_AcaciaSourceGeneratorDll)"
+            Pack="true"
+            PackagePath="analyzers/Acacia.SourceGenerator.dll" />
+      <None Include="@(_AcaciaWeaverFiles)"
+            Pack="true"
+            PackagePath="tools/weaver/%(Filename)%(Extension)" />
     </ItemGroup>
   </Target>
 </Project>
