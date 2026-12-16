@@ -5,7 +5,7 @@ using System.Collections.ObjectModel;
 namespace Acacia.Engine.Behavior;
 
 /// <summary>Records behavior-graph state-change history. Mirrors the v1 <c>StateMachineHistoryRecorder</c>.</summary>
-public sealed class BehaviorGraphHistoryRecorder
+internal sealed class BehaviorGraphHistoryRecorder
 {
     private readonly List<BehaviorStateChangeRecord> _records = new();
     private readonly int _capacity;

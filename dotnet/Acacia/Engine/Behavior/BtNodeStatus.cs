@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>The runtime status of a single behavior-tree node instance, captured for debugging.</summary>
-public readonly struct BtNodeStatus
+internal readonly struct BtNodeStatus
 {
     /// <summary>Initializes a new instance of the <see cref="BtNodeStatus"/> struct.</summary>
     public BtNodeStatus(string path, BtNodeKind kind, LayerStatus status)

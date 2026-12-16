@@ -4,7 +4,7 @@ using System.Runtime.ExceptionServices;
 
 namespace Acacia.Engine.Behavior;
 
-public sealed partial class BehaviorRunner
+internal sealed partial class BehaviorRunner
 {
     private const byte YieldLeaf = 0;
     private const byte YieldStateChanged = 1;

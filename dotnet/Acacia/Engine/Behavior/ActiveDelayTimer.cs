@@ -3,7 +3,7 @@
 namespace Acacia.Engine.Behavior;
 
 /// <summary>An active FSM transition delay timer, captured for debugging.</summary>
-public readonly struct ActiveDelayTimer
+internal readonly struct ActiveDelayTimer
 {
     /// <summary>Initializes a new instance of the <see cref="ActiveDelayTimer"/> struct.</summary>
     public ActiveDelayTimer(string region, string fromState, string toState, float elapsed, float delay)

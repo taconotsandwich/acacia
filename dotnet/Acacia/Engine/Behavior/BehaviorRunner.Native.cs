@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Behavior;
 
-public sealed partial class BehaviorRunner
+internal sealed partial class BehaviorRunner
 {
     private static unsafe ulong CreateNative(BehaviorOwnerIdentity owner, byte[] graphBytes)
     {

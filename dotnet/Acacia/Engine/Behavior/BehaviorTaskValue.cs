@@ -18,7 +18,7 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
     }
 
     /// <summary>Gets the kind of this value.</summary>
-    public BehaviorTaskFieldKind Kind { get; }
+    internal BehaviorTaskFieldKind Kind { get; }
 
     internal bool AsBool => _scalar != 0;
 
