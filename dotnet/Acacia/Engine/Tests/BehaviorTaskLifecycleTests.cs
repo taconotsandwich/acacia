@@ -265,9 +265,9 @@ public class BehaviorTaskLifecycleTests
 
         oracle.Tick(0.1f);
 
-        RecordingTask.Config config = oracle.Blackboard.GetOrDefault<RecordingTask.Config>(RecordingTask.ConfigKey);
+        RecordingTaskConfig config = oracle.Blackboard.GetOrDefault<RecordingTaskConfig>(RecordingTask.ConfigKey);
         Assert.Equal(
-            new RecordingTask.Config(
+            new RecordingTaskConfig(
                 5,
                 "custom",
                 1.5f,
@@ -288,8 +288,8 @@ public class BehaviorTaskLifecycleTests
         oracle.Tick(0.1f);
 
         Assert.Equal(
-            new RecordingTask.Config(1),
-            oracle.Blackboard.GetOrDefault<RecordingTask.Config>(RecordingTask.ConfigKey)
+            new RecordingTaskConfig(1),
+            oracle.Blackboard.GetOrDefault<RecordingTaskConfig>(RecordingTask.ConfigKey)
         );
     }
 

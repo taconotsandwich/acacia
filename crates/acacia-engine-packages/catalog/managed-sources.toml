@@ -3259,7 +3259,9 @@ files = [
   "BehaviorTaskConfigTests.cs",
   "BareTask.cs",
   "RecordingTask.cs",
+  "RecordingTaskConfig.cs",
   "RequiredValuesTask.cs",
+  "RequiredValuesTaskConfig.cs",
   "TaskFixtureEvent.cs",
   "TaskFixtureLog.cs",
   "TaskFixtureMode.cs",
@@ -3939,6 +3941,7 @@ files = [
 requirements = [["acacia-ui"]]
 files = [
   "AgenticToolTests.cs",
+  "DiagnosticEventSubscriber.cs",
   "DiagnosticEventTests.cs",
   "EditorActionReadCallersTests.cs",
   "EditorActionReadsTests.cs",
@@ -3998,8 +4001,12 @@ files = [
   "EditorWindowStateProvidersTests.cs",
   "EditorWindowStateStoreTests.cs",
   "EditorWindowTreeStateTests.cs",
+  "IStateWindowShape.cs",
   "SplitWindow.cs",
   "StateWindow.cs",
+  "StateWindowCircle.cs",
+  "StateWindowLayout.cs",
+  "StateWindowMode.cs",
 ]
 
 [[projects]]

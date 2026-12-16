@@ -37,6 +37,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="AgenticToolTests.cs" />
+    <Compile Include="DiagnosticEventSubscriber.cs" />
     <Compile Include="DiagnosticEventTests.cs" />
     <Compile Include="EditorActionReadCallersTests.cs" />
     <Compile Include="EditorActionReadsTests.cs" />
@@ -96,7 +97,11 @@
     <Compile Include="EditorWindowStateProvidersTests.cs" />
     <Compile Include="EditorWindowStateStoreTests.cs" />
     <Compile Include="EditorWindowTreeStateTests.cs" />
+    <Compile Include="IStateWindowShape.cs" />
     <Compile Include="SplitWindow.cs" />
     <Compile Include="StateWindow.cs" />
+    <Compile Include="StateWindowCircle.cs" />
+    <Compile Include="StateWindowLayout.cs" />
+    <Compile Include="StateWindowMode.cs" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,7 @@ namespace Acacia.Editor.Tests;
 
 public sealed class DiagnosticEventTests
 {
-    private const string Gate = "acacia.tests.diagnostic-events";
+    internal const string Gate = "acacia.tests.diagnostic-events";
     private const string Entry = """
         {
           "kind": "consoleEntryReceived",
@@ -56,7 +56,7 @@ public sealed class DiagnosticEventTests
           }
         }
         """;
-    private static readonly string[] Paths = { typeof(Subscriber).Assembly.Location };
+    private static readonly string[] Paths = { typeof(DiagnosticEventSubscriber).Assembly.Location };
 
     [Fact]
     public void Diagnostics_use_session_handlers_and_drop_them_before_reload()
@@ -142,36 +142,6 @@ public sealed class DiagnosticEventTests
             {
                 Loads.Add(new(load));
             }
-        }
-    }
-
-    public static class Subscriber
-    {
-        private static void Hear(string line)
-        {
-            if (
-                AppDomain.CurrentDomain.GetData(Gate) is ValueTuple<int, Action<string, AssemblyLoadContext>> gate
-                && gate.Item1 == Environment.CurrentManagedThreadId
-            )
-            {
-                gate.Item2(line, AssemblyLoadContext.GetLoadContext(typeof(Subscriber).Assembly)!);
-            }
-        }
-
-        [OnCodeInitializing]
-        private static void Subscribe()
-        {
-            if (
-                AppDomain.CurrentDomain.GetData(Gate) is not ValueTuple<int, Action<string, AssemblyLoadContext>> gate
-                || gate.Item1 != Environment.CurrentManagedThreadId
-            )
-            {
-                return;
-            }
-            Hear("ready");
-            EditorEvents.ConsoleEntryReceived += entry => Hear($"entry {entry.Id} {entry.Level} {entry.Message}");
-            EditorEvents.ProfilerFrameReceived += frame =>
-                Hear(FormattableString.Invariant($"frame {frame.FrameNumber} {frame.TotalUs} {frame.Systems[0].Name}"));
         }
     }
 }

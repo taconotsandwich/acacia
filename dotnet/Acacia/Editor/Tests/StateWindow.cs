@@ -10,31 +10,31 @@ public sealed class StateWindow : EditorWindow
 {
     public const string Id = "acacia.tests.tree-state.window";
 
-    public EditorWindowTreeStateTests.Layout Layout = new() { Columns = 2, Label = "grid" };
+    public StateWindowLayout Layout = new() { Columns = 2, Label = "grid" };
     public List<string> Recent = new() { "default" };
     public Dictionary<string, int> Widths = new(StringComparer.OrdinalIgnoreCase);
-    public EditorWindowTreeStateTests.Mode Mode = EditorWindowTreeStateTests.Mode.Edit;
+    public StateWindowMode Mode = StateWindowMode.Edit;
 
     [SerializeField]
     private string note = "default";
 
     [Reference]
-    public EditorWindowTreeStateTests.IShape? First;
+    public IStateWindowShape? First;
 
     [Reference]
-    public EditorWindowTreeStateTests.IShape? Second;
+    public IStateWindowShape? Second;
 
     [NonSerialized]
     public int Transient;
 
     public void Fill()
     {
-        Layout = new EditorWindowTreeStateTests.Layout { Columns = 3, Label = "wide" };
+        Layout = new StateWindowLayout { Columns = 3, Label = "wide" };
         Recent = new List<string> { "b", "a" };
         Widths["Name"] = 120;
-        Mode = EditorWindowTreeStateTests.Mode.Play;
+        Mode = StateWindowMode.Play;
         note = "kept";
-        var shared = new EditorWindowTreeStateTests.Circle { Radius = 2.5f };
+        var shared = new StateWindowCircle { Radius = 2.5f };
         First = shared;
         Second = shared;
         Transient = 9;
@@ -49,7 +49,7 @@ public sealed class StateWindow : EditorWindow
             string.Join(",", Widths.Select(pair => pair.Key + "=" + pair.Value)),
             Mode,
             note,
-            First is EditorWindowTreeStateTests.Circle circle && ReferenceEquals(First, Second)
+            First is StateWindowCircle circle && ReferenceEquals(First, Second)
                     ? "shared:" + circle.Radius.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 : First is null ? "none"
                 : "apart",
