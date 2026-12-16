@@ -10,7 +10,7 @@
 mod contributor;
 pub mod feature;
 pub(crate) mod motion;
-mod sprite_batch;
+pub(crate) mod sprite_batch;
 #[cfg(feature = "lighting-2d")]
 pub(crate) mod world_lighting;
 

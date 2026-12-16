@@ -129,14 +129,17 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules. `tests/integration/`:
+- `src/tests/` mirrors the modules, with `src/tests/gpu/mod.rs`
+  exercising the GPU culler, sprite table upload, fallback batching,
+  motion pass and pipeline cache on a live device. `tests/integration/`:
   `pipeline_registration`, `light2d_mrt` (`lighting-2d`), `shader_parse`
   (`shader-authoring`).
 - `benches/sprite_prep.rs` (`shader-authoring`) measures sprite frame
   preparation (`render2d-sprite-prep` in `benchmarks.toml`).
 - Steps: `breadth.acacia-render2d`, `breadth.acacia-render2d.lighting`,
-  `breadth.acacia-render2d.shader`; `gpu.runtime-camera2d-jobs` renders
-  every `Camera2D` through `acacia-runtime`.
+  `breadth.acacia-render2d.shader`, `gpu.render2d-resources`;
+  `gpu.runtime-camera2d-jobs` renders every `Camera2D` through
+  `acacia-runtime`.
 
 ## Entry points
 

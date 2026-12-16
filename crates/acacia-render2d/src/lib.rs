@@ -153,3 +153,7 @@ pub mod script;
 #[cfg(all(test, feature = "render"))]
 #[path = "tests/camera_selection_regression/mod.rs"]
 mod camera_selection_regression;
+
+#[cfg(all(test, feature = "shader-authoring"))]
+#[path = "tests/gpu/mod.rs"]
+mod gpu_tests;
