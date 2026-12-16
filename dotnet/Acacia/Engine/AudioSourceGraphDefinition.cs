@@ -66,7 +66,7 @@ public sealed partial class AudioSourceGraphDefinition
         return new(BinaryValueReader.DecodeTable(bytes));
     }
 
-    public unsafe AssetHandle<AudioSourceGraphAsset> ToAsset()
+    public unsafe AssetHandle<AudioSourceGraphDefinitionAsset> ToAsset()
     {
         byte[] bytes = ToRuntimeBytes();
         byte* idBytes = stackalloc byte[16];
@@ -84,10 +84,10 @@ public sealed partial class AudioSourceGraphDefinition
         try
         {
             var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
-            return new AssetHandle<AudioSourceGraphAsset>(
-                AssetRef<AudioSourceGraphAsset>.From(id),
+            return new AssetHandle<AudioSourceGraphDefinitionAsset>(
+                AssetRef<AudioSourceGraphDefinitionAsset>.From(id),
                 handle,
-                new AudioSourceGraphAsset(id, handle)
+                new AudioSourceGraphDefinitionAsset(id, handle)
             );
         }
         catch

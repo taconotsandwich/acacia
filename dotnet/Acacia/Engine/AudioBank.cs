@@ -79,7 +79,7 @@ public readonly record struct AudioBank(ulong Value)
         {
             AudioClipAsset clip => clip.Handle,
             AudioEventAsset audioEvent => audioEvent.Handle,
-            AudioSourceGraphAsset graph => graph.Handle,
+            AudioSourceGraphDefinitionAsset graph => graph.Handle,
             AudioSnapshotAsset snapshot => snapshot.Handle,
             AudioLanguageVariantsAsset language => language.Handle,
             AudioSurfaceMaterialAsset material => material.Handle,
@@ -101,7 +101,7 @@ public readonly record struct AudioBank(ulong Value)
         AudioBankAssetKind kind =
             typeof(T) == typeof(AudioClipAsset) ? AudioBankAssetKind.Clip
             : typeof(T) == typeof(AudioEventAsset) ? AudioBankAssetKind.Event
-            : typeof(T) == typeof(AudioSourceGraphAsset) ? AudioBankAssetKind.SourceGraph
+            : typeof(T) == typeof(AudioSourceGraphDefinitionAsset) ? AudioBankAssetKind.SourceGraph
             : typeof(T) == typeof(AudioSnapshotAsset) ? AudioBankAssetKind.Snapshot
             : typeof(T) == typeof(AudioLanguageVariantsAsset) ? AudioBankAssetKind.LanguageVariants
             : typeof(T) == typeof(AudioSurfaceMaterialAsset) ? AudioBankAssetKind.SurfaceMaterial
@@ -128,7 +128,7 @@ public readonly record struct AudioBank(ulong Value)
             {
                 AudioBankAssetKind.Clip => new AudioClipAsset(id, handle),
                 AudioBankAssetKind.Event => new AudioEventAsset(id, handle),
-                AudioBankAssetKind.SourceGraph => new AudioSourceGraphAsset(id, handle),
+                AudioBankAssetKind.SourceGraph => new AudioSourceGraphDefinitionAsset(id, handle),
                 AudioBankAssetKind.Snapshot => new AudioSnapshotAsset(id, handle),
                 AudioBankAssetKind.LanguageVariants => new AudioLanguageVariantsAsset(id, handle),
                 AudioBankAssetKind.SurfaceMaterial => new AudioSurfaceMaterialAsset(id, handle),

@@ -71,8 +71,8 @@ public static partial class Assets
         RegisterAssetServerAsset<AudioEventAsset>("acacia.audio.audioevent", static (id, handle) =>
             new AudioEventAsset(id, handle)
         );
-        RegisterAssetServerAsset<AudioSourceGraphAsset>("acacia.audio.sourcegraph", static (id, handle) =>
-            new AudioSourceGraphAsset(id, handle)
+        RegisterAssetServerAsset<AudioSourceGraphDefinitionAsset>("acacia.audio.sourcegraph", static (id, handle) =>
+            new AudioSourceGraphDefinitionAsset(id, handle)
         );
         RegisterAssetServerAsset<AudioSnapshotAsset>("acacia.audio.audiosnapshot", static (id, handle) =>
             new AudioSnapshotAsset(id, handle)

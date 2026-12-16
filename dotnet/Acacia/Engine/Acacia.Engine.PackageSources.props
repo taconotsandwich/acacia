@@ -947,7 +947,7 @@
     <Compile Include="AudioAmbisonicSpace.cs" />
     <Compile Include="AudioAmbisonics.cs" />
     <Compile Include="AudioVoice.Ambisonics.cs" />
-    <Compile Include="AudioSourceGraphAsset.cs" />
+    <Compile Include="AudioSourceGraphDefinitionAsset.cs" />
     <Compile Include="AudioSourceGraphDefinition.cs" />
     <Compile Include="Audio.SourceGraphPlayback.cs" />
     <Compile Include="AudioGraphClipScope.cs" />
