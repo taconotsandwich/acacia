@@ -168,7 +168,7 @@ impl Residency {
         Ok(())
     }
 
-    pub fn trim(&self, target_bytes: u64) -> AudioSampleMemory {
+    pub fn trim(&self, target_bytes: u64) -> u64 {
         self.banks.trim(target_bytes)
     }
 

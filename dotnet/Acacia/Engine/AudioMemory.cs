@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed class AudioMemory : IDisposable
+internal sealed class AudioMemory : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
@@ -30,7 +30,7 @@ public sealed class AudioMemory : IDisposable
         return _handle;
     }
 
-    public unsafe AudioSampleMemory Samples
+    internal unsafe AudioSampleMemory Samples
     {
         get
         {
@@ -44,7 +44,7 @@ public sealed class AudioMemory : IDisposable
     }
 
     /// <summary>A null category selects the total across all engine categories.</summary>
-    public unsafe AudioMemoryUsage Usage(AudioMemoryCategory? category = null)
+    internal unsafe AudioMemoryUsage Usage(AudioMemoryCategory? category = null)
     {
         int nativeCategory = Category(category);
         FfiAudioMemoryUsage value;
@@ -57,7 +57,7 @@ public sealed class AudioMemory : IDisposable
 
     /// <summary>Defaults to ulong.MaxValue. Lowering below retained storage
     /// fails without changing the limit or evicting banks.</summary>
-    public void SetLimit(ulong bytes, AudioMemoryCategory? category = null) =>
+    internal void SetLimit(ulong bytes, AudioMemoryCategory? category = null) =>
         AudioInterop.Check(
             NativeMethods.acacia_audio_set_memory_limit(RequireHandle(), Category(category), bytes),
             "Audio memory limit change failed"

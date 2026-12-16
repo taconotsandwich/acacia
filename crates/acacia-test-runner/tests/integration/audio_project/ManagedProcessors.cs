@@ -52,7 +52,6 @@ internal static class ManagedProcessors
         AudioSourceGraph? program = null;
         AudioVoice? voice = null;
         using var clip = AudioClipAsset.Buffered(new float[] { 0.125f, -0.25f }, channels: 2);
-        using var memory = AudioMemory.FromRuntime();
         source.Pause();
         try {
             byte[] payload = [2];
@@ -69,7 +68,7 @@ internal static class ManagedProcessors
                 .Connect(new(4, "out"), new(2, "param_1"))
                 .Connect(new(5, "out"), new(2, "param_2"))
                 .Output("audio", new(2, "audio"));
-            program = definition.Prepare(memory, 48_000,
+            program = definition.Prepare(48_000,
                 new AudioSourceGraphOptions { TailSeconds = 0 },
                 new Dictionary<string, AudioClipAsset> { ["input"] = clip.Asset });
             payload[0] = 0;

@@ -6,7 +6,13 @@ public sealed unsafe class MidiFile : IDisposable
 
     private MidiFile(ulong id) => _handle = new(id);
 
-    public static MidiFile Parse(AudioMemory memory, ReadOnlySpan<byte> bytes, MidiFileOptions? options = null)
+    public static MidiFile Parse(ReadOnlySpan<byte> bytes, MidiFileOptions? options = null)
+    {
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return Parse(memory, bytes, options);
+    }
+
+    internal static MidiFile Parse(AudioMemory memory, ReadOnlySpan<byte> bytes, MidiFileOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(memory);
         MidiFileOptions resolved = options ?? new MidiFileOptions();

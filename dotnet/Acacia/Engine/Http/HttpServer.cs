@@ -47,7 +47,7 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
         }
     }
 
-    public HttpServerStats Stats
+    internal HttpServerStats Stats
     {
         get
         {

@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioBeatInspection(
+internal sealed record AudioBeatInspection(
     double Bpm,
     double Beat,
     byte Numerator,

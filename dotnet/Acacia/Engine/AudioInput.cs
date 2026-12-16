@@ -35,7 +35,13 @@ public static unsafe partial class AudioInput
         );
 
     /// <summary>Open an independently owned capture session. Anything but a granted permission throws.</summary>
-    public static AudioInputSession Open(AudioInputOptions options, AudioMemory memory)
+    public static AudioInputSession Open(AudioInputOptions options)
+    {
+        using AudioMemory memory = AudioMemory.FromRuntime();
+        return Open(options, memory);
+    }
+
+    internal static AudioInputSession Open(AudioInputOptions options, AudioMemory memory)
     {
         if (options.Channels > MaxChannels)
             throw new ArgumentOutOfRangeException(

@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioLiveTarget
+internal readonly record struct AudioLiveTarget
 {
     public AudioEffectTargetKind Kind { get; }
     internal uint NativeId { get; }

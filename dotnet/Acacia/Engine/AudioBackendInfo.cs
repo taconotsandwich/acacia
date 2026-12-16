@@ -4,7 +4,7 @@ namespace Acacia.Engine;
 /// Build support and current host availability. Opening a device can still fail because of permissions, server state or
 /// device ownership.
 /// </summary>
-public readonly record struct AudioBackendInfo(
+internal readonly record struct AudioBackendInfo(
     AudioBackend Backend,
     bool Compiled,
     bool Available,

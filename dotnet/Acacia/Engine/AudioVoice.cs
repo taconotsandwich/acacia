@@ -219,7 +219,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return new AudioEffect(handle);
     }
 
-    public unsafe AudioEffect AddEffect(AudioProcessor processor)
+    internal unsafe AudioEffect AddEffect(AudioProcessor processor)
     {
         ThrowIfInvalid();
         FfiAudioEffectHandle handle;
@@ -322,7 +322,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         );
     }
 
-    public unsafe AudioVoiceMonitor GetMonitor()
+    internal unsafe AudioVoiceMonitor GetMonitor()
     {
         if (Id.IsEmpty)
             throw new InvalidOperationException("Audio voice handle is empty.");

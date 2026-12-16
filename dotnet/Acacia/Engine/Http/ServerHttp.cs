@@ -7,7 +7,7 @@ public static class ServerHttp
 
     public static HttpRouteGroup Routes => Default.Routes;
     public static HttpServerStatus Status => Default.Status;
-    public static HttpServerStats Stats => Default.Stats;
+    internal static HttpServerStats Stats => Default.Stats;
     public static HttpServerState State => Default.State;
     public static bool IsRunning => Default.IsRunning;
     public static bool IsReady => Default.IsReady;

@@ -126,4 +126,4 @@ first until the target residency is met.
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting audio bank registry, lease and inspection types.
+- `script`: opt-in script surface re-exporting audio bank registry, lease and load option types.

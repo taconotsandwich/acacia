@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum AudioLatencyCompensationState : byte
+internal enum AudioLatencyCompensationState : byte
 {
     Disabled,
     Pending,

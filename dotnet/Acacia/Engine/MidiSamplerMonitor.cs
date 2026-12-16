@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed unsafe class MidiSamplerMonitor : IDisposable
+internal sealed unsafe class MidiSamplerMonitor : IDisposable
 {
     private readonly MidiHandle _handle;
 

@@ -15,7 +15,6 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
 use acacia_audio_clock::ports::ControlHost;
-use acacia_audio_core::AudioSampleMemory;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
     Arc, Mutex, MutexGuard,
@@ -179,14 +178,14 @@ impl<H: ControlHost> AudioBanks<H> {
     }
 
     /// Unload unpinned banks in least-recently-used order until the target is
-    /// met or there are no candidates. Returns actual remaining residency;
+    /// met or there are no candidates. Returns resident sample bytes remaining;
     /// retained voices, clips and pinned banks may keep it above the target.
-    pub fn trim(&self, target_bytes: u64) -> AudioSampleMemory {
+    pub fn trim(&self, target_bytes: u64) -> u64 {
         let mut registry = self.lock();
         loop {
-            let memory = registry.memory.samples();
-            if memory.resident_bytes() <= target_bytes {
-                return memory;
+            let resident = registry.memory.samples().resident_bytes();
+            if resident <= target_bytes {
+                return resident;
             }
             let candidate = registry
                 .banks
@@ -195,7 +194,7 @@ impl<H: ControlHost> AudioBanks<H> {
                 .min_by_key(|(id, bank)| (bank.last_used, **id))
                 .map(|(&id, _)| id);
             let Some(id) = candidate else {
-                return memory;
+                return resident;
             };
             registry.remove_bank(id);
         }

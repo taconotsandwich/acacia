@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum AudioCheckpointStatus
+internal enum AudioCheckpointStatus
 {
     Pending,
     Ready,

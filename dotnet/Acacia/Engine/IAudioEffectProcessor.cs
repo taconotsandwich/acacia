@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public interface IAudioEffectProcessor : IAudioProcessor
+internal interface IAudioEffectProcessor : IAudioProcessor
 {
     /// <summary>Data is borrowed for this call only. Defaults are applied before processing.</summary>
     void SetParameter(int index, AudioEffectParameterValueView value);

@@ -72,6 +72,16 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Create("music"));
         Assert.Throws<InvalidOperationException>(() => AudioBanks.List());
         Assert.Throws<InvalidOperationException>(() => AudioBanks.Trim(0));
+        using var clip = AudioClipAsset.Buffered([0.25f], 48_000, 1);
+        Assert.Throws<ArgumentNullException>(() => AudioClipAnalysis.Create(null!));
+        Assert.Throws<InvalidOperationException>(() => AudioClipAnalysis.Create(clip.Asset));
+        Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions()));
+        Assert.Throws<InvalidOperationException>(() => new AudioSourceGraphDefinition().Prepare(48_000));
+        Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(ReadOnlySpan<byte>.Empty));
+        Assert.Throws<InvalidOperationException>(() => MidiSampleBank.FromDls(ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentNullException>(() => MidiSampleBank.Create(null!, []));
+        Assert.Throws<ArgumentNullException>(() => MidiSampleBank.Create([], null!));
+        Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create([], []));
         var bank = new AudioBank(1);
         Assert.Throws<InvalidOperationException>(() => bank.Name);
         Assert.Throws<InvalidOperationException>(() => bank.AssetCount);
@@ -85,7 +95,6 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => bank.RemoveAsset("tone"));
         Assert.Throws<InvalidOperationException>(() => bank.AssetReference("tone"));
         Assert.Throws<InvalidOperationException>(() => bank.Unload());
-        using var clip = AudioClipAsset.Buffered([0.25f], 48_000, 1);
         Assert.Throws<InvalidOperationException>(() => bank.Insert("tone", clip.Asset));
         Assert.Throws<InvalidOperationException>(() =>
             bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 4))

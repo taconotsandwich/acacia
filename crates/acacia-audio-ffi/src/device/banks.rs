@@ -333,7 +333,13 @@ pub extern "C" fn acacia_audio_bank_trim(target_bytes: u64, out: Out<'_, FfiAudi
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
-        value::write(out, read(|banks| Ok(banks.trim(target_bytes).into_ffi())))
+        value::write(
+            out,
+            read(|banks| {
+                banks.trim(target_bytes);
+                Ok(banks.memory().samples().into_ffi())
+            }),
+        )
     })
 }
 

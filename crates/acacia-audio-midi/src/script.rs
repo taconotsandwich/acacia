@@ -22,6 +22,4 @@ pub use crate::MidiRegion;
 pub use crate::MidiSampleBank;
 pub use crate::MidiSampleLoop;
 pub use crate::MidiSampleOptions;
-pub use crate::MidiSamplerMonitor;
 pub use crate::MidiSamplerOptions;
-pub use crate::MidiSamplerStatus;

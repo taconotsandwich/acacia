@@ -250,7 +250,7 @@ fn trim_keeps_what_is_pinned_or_referenced() {
     residency.retain("held").unwrap();
 
     let left = residency.trim(0);
-    assert_eq!(left.pcm_bytes, 2 * CLIP_BYTES);
+    assert_eq!(left, 2 * CLIP_BYTES);
     assert_eq!(
         residency_lines(&residency.banks()),
         "held: 1 assets, 1 references\npinned: 1 assets, pinned"
@@ -258,7 +258,7 @@ fn trim_keeps_what_is_pinned_or_referenced() {
 
     residency.set_pinned("pinned", false).unwrap();
     residency.release("held").unwrap();
-    assert_eq!(residency.trim(0).resident_bytes(), 0);
+    assert_eq!(residency.trim(0), 0);
     assert!(residency.banks().is_empty());
 }
 

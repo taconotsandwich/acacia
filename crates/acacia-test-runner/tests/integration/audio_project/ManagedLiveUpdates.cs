@@ -7,7 +7,6 @@ internal static class ManagedLiveUpdates
     {
         background.Pause();
         Audio.Render(256);
-        using var memory = AudioMemory.FromRuntime();
         using var oldClip = AudioClipAsset.Buffered(Enumerable.Repeat(0.125f, 16).ToArray(), channels: 1);
         using var newClip = AudioClipAsset.Buffered(Enumerable.Repeat(0.5f, 16).ToArray(), channels: 1);
         var bank = AudioBanks.Create("managed-live-update");
@@ -18,7 +17,7 @@ internal static class ManagedLiveUpdates
             bank.Insert("old", oldClip.Asset);
             bank.Insert("new", newClip.Asset);
             var options = new AudioSourceGraphOptions { TailSeconds = 0 };
-            using var original = Definition(bank.AssetReference("old")).Prepare(memory, 48_000, options);
+            using var original = Definition(bank.AssetReference("old")).Prepare(48_000, options);
             var voice = Audio.Play(original, new AudioPlayOptions {
                 MixMatrix = new AudioChannelMixMatrix(1, 2, [1f, 1f]),
             });

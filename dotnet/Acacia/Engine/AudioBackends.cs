@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public static unsafe class AudioBackends
+internal static unsafe class AudioBackends
 {
     public static string Id(this AudioBackend backend) =>
         backend switch

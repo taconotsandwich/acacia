@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed class AudioVoiceMonitor : IDisposable
+internal sealed class AudioVoiceMonitor : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;

@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum AudioRenderState : byte
+internal enum AudioRenderState : byte
 {
     Pending,
     Scheduled,

@@ -2,7 +2,7 @@ using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine;
 
-public static class AudioProcessors
+internal static class AudioProcessors
 {
     /// <summary>The factory runs on the control thread and must return a fresh instance.
     /// Registrations live until explicit unregister or world shutdown; live instances

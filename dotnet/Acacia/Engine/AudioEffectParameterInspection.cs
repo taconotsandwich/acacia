@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioEffectParameterInspection(
+internal sealed record AudioEffectParameterInspection(
     AudioEffectParameterInfo Descriptor,
     AudioEffectParameterValue Value
 );

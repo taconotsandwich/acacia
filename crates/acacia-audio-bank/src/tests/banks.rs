@@ -27,7 +27,7 @@ fn clip(frames: usize) -> AudioClip {
 /// Trim to `target` once an idle bank's unload is seen to free it. Trim
 /// removes banks until the target is met, so a registry that kept the banks
 /// it removes would trim forever instead of failing.
-fn trim_after_an_unload(banks: &AudioBanks, target: u64) -> acacia_audio_core::AudioSampleMemory {
+fn trim_after_an_unload(banks: &AudioBanks, target: u64) -> u64 {
     let idle = banks.create("idle before a trim").unwrap();
     banks.unload(idle).unwrap();
     assert!(banks.info(idle).is_err(), "an idle bank's unload frees it at once");
@@ -182,10 +182,10 @@ fn banks_trim_unpinned_banks_in_access_order_and_report_external_retention() {
     banks.set_pinned(a, false).unwrap();
     banks.set_pinned(b, false).unwrap();
     let retained = banks.asset::<AudioClip>(a, "tone").unwrap();
-    assert_eq!(trim_after_an_unload(&banks, 128).resident_bytes(), 128);
+    assert_eq!(trim_after_an_unload(&banks, 128), 128);
     assert!(banks.info(b).is_err());
     assert!(banks.info(a).is_ok());
-    assert_eq!(banks.trim(0).resident_bytes(), 128);
+    assert_eq!(banks.trim(0), 128);
     assert!(banks.info(a).is_err());
     assert!(banks.info(pinned).is_ok());
     drop(retained);

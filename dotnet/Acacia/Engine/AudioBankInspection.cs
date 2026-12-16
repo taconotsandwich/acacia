@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioBankInspection(
+internal sealed record AudioBankInspection(
     ulong Id,
     string Name,
     bool Pinned,

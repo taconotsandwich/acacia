@@ -2,7 +2,7 @@
 
 namespace Acacia.Engine.Http;
 
-public sealed record HttpServerStats(
+internal sealed record HttpServerStats(
     ulong Generation,
     ulong AcceptedConnections,
     ulong ActiveConnections,

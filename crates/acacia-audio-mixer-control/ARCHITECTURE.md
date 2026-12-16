@@ -130,4 +130,4 @@ runtime calls `update_snapshots` and drives snapshot events through
 
 ## Entry points
 
-- `script`: opt-in script surface re-exporting `AudioMixer` and mixer inspection types.
+- `script`: opt-in script surface re-exporting `AudioMixer`.

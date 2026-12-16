@@ -7,10 +7,10 @@ public static partial class Audio
         AudioInterop.ReadBool(NativeMethods.acacia_audio_get_web_autoplay_resumed(), "Audio activation status failed");
 
     /// <summary>Reset render, stream and voice-effect costs while preserving lifetime counters and DSP state.</summary>
-    public static void ResetCosts() =>
+    internal static void ResetCosts() =>
         AudioInterop.Check(NativeMethods.acacia_audio_reset_costs(), "Audio cost reset failed");
 
-    public static unsafe AudioDiagnostics Diagnostics
+    internal static unsafe AudioDiagnostics Diagnostics
     {
         get
         {

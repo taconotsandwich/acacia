@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioEffectInspection(
+internal sealed record AudioEffectInspection(
     AudioEffect Handle,
     AudioEffectKind Kind,
     bool Bypass,

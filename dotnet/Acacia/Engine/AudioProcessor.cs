@@ -2,7 +2,7 @@ namespace Acacia.Engine;
 
 /// <summary>A registered factory. Unregister prevents future use; existing effects
 /// and voices retain their instances until reclamation completes.</summary>
-public readonly record struct AudioProcessor
+internal readonly record struct AudioProcessor
 {
     internal AudioProcessor(ulong id) => Id = id;
 

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Acacia.Engine;
 
-public sealed record AudioCommandCaptureStatus
+internal sealed record AudioCommandCaptureStatus
 {
     public AudioCheckpointStatus Checkpoint { get; init; }
     public ulong CheckpointBytes { get; init; }

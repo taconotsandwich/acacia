@@ -4,4 +4,4 @@ namespace Acacia.Engine;
 /// Bus processing cost; inclusive cost adds upstream voices, buses and sidechains, counting each shared dependency
 /// once.
 /// </summary>
-public readonly record struct AudioBusCpuCost(AudioCpuCost Exclusive, AudioCpuCost Inclusive);
+internal readonly record struct AudioBusCpuCost(AudioCpuCost Exclusive, AudioCpuCost Inclusive);

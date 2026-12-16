@@ -2,7 +2,7 @@ namespace Acacia.Engine;
 
 public static unsafe partial class Audio
 {
-    public static AudioBackend? OutputFallbackBackend
+    internal static AudioBackend? OutputFallbackBackend
     {
         get
         {

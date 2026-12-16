@@ -18,7 +18,7 @@ fn leases_protect_entries_and_defer_unload_until_the_last_release() {
     let second = banks.retain(id).unwrap();
     assert_eq!(first.bank(), id);
     assert_eq!(banks.info(id).unwrap().residency_leases, 2);
-    assert_eq!(banks.trim(0).pcm_bytes, 64);
+    assert_eq!(banks.trim(0), 64);
     assert!(banks.remove_asset(id, "tone").is_err());
     banks.unload(id).unwrap();
     banks.unload(id).unwrap();
@@ -37,7 +37,7 @@ fn leases_protect_entries_and_defer_unload_until_the_last_release() {
     let external = banks.asset::<AudioClip>(id, "tone").unwrap();
     drop(first);
     assert_eq!(banks.info(id).unwrap().residency_leases, 1);
-    assert_eq!(banks.trim(0).pcm_bytes, 64);
+    assert_eq!(banks.trim(0), 64);
     drop(second);
     assert!(banks.info(id).is_err());
     assert_eq!(banks.memory().samples().pcm_bytes, 64);

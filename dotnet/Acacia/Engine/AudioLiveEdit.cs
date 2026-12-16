@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Acacia.Engine;
 
-public abstract record AudioLiveEdit
+internal abstract record AudioLiveEdit
 {
     public const int MaximumEditBytes = 256 * 1024;
 

@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioPlugin
+internal readonly record struct AudioPlugin
 {
     internal AudioPlugin(ulong id) => Id = id;
 

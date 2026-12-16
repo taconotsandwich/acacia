@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public sealed record AudioEventInspection(
+internal sealed record AudioEventInspection(
     uint Id,
     string Name,
     string? AssetReference,

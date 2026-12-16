@@ -5,7 +5,7 @@ public static partial class Audio
     public static IDisposable OnConcurrencyDecision(Action<AudioConcurrencyDecision> callback) =>
         AudioEventDispatcher.OnConcurrencyDecision(callback);
 
-    public static unsafe AudioConcurrencyDiagnostics ConcurrencyDiagnostics
+    internal static unsafe AudioConcurrencyDiagnostics ConcurrencyDiagnostics
     {
         get
         {
