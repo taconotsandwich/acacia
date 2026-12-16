@@ -7,7 +7,7 @@ namespace Acacia.Testing.Tests;
 public sealed class InputRecordingTests
 {
     private const string Portable =
-        """{"frame_delta_secs":0.016666668,"fixed_delta_secs":0.02,"duration_frames":3"""
+        """{"frame_delta":0.016666668,"fixed_delta":0.02,"duration_frames":3"""
         + ""","commands":[{"frame":0,"command":{"op":"press","key":"Space"}},"""
         + """{"frame":2,"command":{"op":"release_all"}}]}""";
 
@@ -16,7 +16,7 @@ public sealed class InputRecordingTests
     {
         var recording = InputRecording.FromJson(Portable);
         Assert.Equal(3UL, recording.DurationFrames);
-        Assert.Equal(0.02f, recording.FixedDeltaSecs);
+        Assert.Equal(0.02f, recording.FixedDelta);
         Assert.Equal(recording.ToJson(), InputRecording.FromJson(recording.ToJson()).ToJson());
         Assert.Throws<ArgumentException>(() => InputRecording.FromJson(Portable.Replace("\"frame\":2", "\"frame\":3")));
         Assert.Throws<ArgumentException>(() =>

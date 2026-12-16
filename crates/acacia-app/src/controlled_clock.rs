@@ -15,19 +15,19 @@ pub enum ControlledClockError {
 #[serde(deny_unknown_fields)]
 pub struct ControlledClock {
     /// Variable delta consumed by `Time` and the fixed-update accumulator.
-    pub frame_delta_secs: f32,
+    pub frame_delta: f32,
     /// Override the authored fixed interval. `None` retains the project rate.
-    pub fixed_delta_secs: Option<f32>,
+    pub fixed_delta: Option<f32>,
 }
 
 impl ControlledClock {
     pub fn validate(self) -> Result<(), ControlledClockError> {
-        if !self.frame_delta_secs.is_finite() || !(1.0e-5..=0.1).contains(&self.frame_delta_secs) {
+        if !self.frame_delta.is_finite() || !(1.0e-5..=0.1).contains(&self.frame_delta) {
             return Err(ControlledClockError::InvalidFrameDelta {
-                value: self.frame_delta_secs,
+                value: self.frame_delta,
             });
         }
-        if let Some(value) = self.fixed_delta_secs
+        if let Some(value) = self.fixed_delta
             && (!value.is_finite() || !(1.0e-5..=0.1).contains(&value))
         {
             return Err(ControlledClockError::InvalidFixedDelta { value });
@@ -46,7 +46,7 @@ impl ControlledClock {
             app.world.insert_resource(FixedTimestep::new());
         }
         let fixed = app.world.resource_mut::<FixedTimestep>();
-        if let Some(delta) = self.fixed_delta_secs {
+        if let Some(delta) = self.fixed_delta {
             fixed.fixed_delta_secs = delta;
         }
         fixed.delta_secs = 0.0;
@@ -57,7 +57,7 @@ impl ControlledClock {
     pub fn advance(self, app: &mut App) {
         app.world
             .resource_mut::<Time>()
-            .advance_seconds_before_schedule(self.frame_delta_secs);
+            .advance_seconds_before_schedule(self.frame_delta);
         let game_delta_secs = app.world.resource::<Time>().delta_secs();
         app.world.resource_mut::<FixedTimestep>().delta_secs = game_delta_secs;
     }

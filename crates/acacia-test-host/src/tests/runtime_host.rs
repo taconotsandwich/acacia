@@ -8,8 +8,8 @@ impl Resource for Ticks {}
 
 fn clock(frame: f32, fixed: f32) -> ControlledClock {
     ControlledClock {
-        frame_delta_secs: frame,
-        fixed_delta_secs: Some(fixed),
+        frame_delta: frame,
+        fixed_delta: Some(fixed),
     }
 }
 

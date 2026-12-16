@@ -79,16 +79,16 @@ pub fn apply_controlled_clock(
     clock: acacia_app::ControlledClock,
 ) -> Result<(), acacia_app::ControlledClockError> {
     clock.validate()?;
-    if let Some(fixed_delta_secs) = clock.fixed_delta_secs {
+    if let Some(fixed_delta) = clock.fixed_delta {
         #[cfg(feature = "acacia-physics3d")]
         if let Some(config) = app.world.get_resource_mut::<acacia_physics3d::PhysicsSettings3D>() {
-            config.fixed_timestep = fixed_delta_secs;
+            config.fixed_timestep = fixed_delta;
         }
         #[cfg(feature = "acacia-physics2d")]
         if let Some(config) = app.world.get_resource_mut::<acacia_physics2d::PhysicsSettings2D>() {
-            config.fixed_timestep = fixed_delta_secs;
+            config.fixed_timestep = fixed_delta;
         }
-        let _ = fixed_delta_secs;
+        let _ = fixed_delta;
     }
     clock.install(app)
 }

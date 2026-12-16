@@ -92,8 +92,8 @@ pub struct TestOptions {
     pub presentation: TestPresentation,
     pub gpu_adapter: Option<TestGpuAdapter>,
     pub requires: Vec<String>,
-    pub frame_delta_secs: f32,
-    pub fixed_delta_secs: Option<f32>,
+    pub frame_delta: f32,
+    pub fixed_delta: Option<f32>,
     pub max_frames: u64,
     pub timeout_ms: u64,
     pub tags: Vec<String>,
@@ -107,8 +107,8 @@ impl Default for TestOptions {
             presentation: TestPresentation::Headless,
             gpu_adapter: None,
             requires: Vec::new(),
-            frame_delta_secs: 1.0 / 60.0,
-            fixed_delta_secs: None,
+            frame_delta: 1.0 / 60.0,
+            fixed_delta: None,
             max_frames: 600,
             timeout_ms: 30_000,
             tags: Vec::new(),
@@ -119,8 +119,8 @@ impl Default for TestOptions {
 impl TestOptions {
     pub fn validate(&self) -> Result<(), TestOptionsError> {
         for (field, delta) in [
-            ("frame_delta_secs", Some(self.frame_delta_secs)),
-            ("fixed_delta_secs", self.fixed_delta_secs),
+            ("frame_delta", Some(self.frame_delta)),
+            ("fixed_delta", self.fixed_delta),
         ] {
             if let Some(delta) = delta
                 && (!delta.is_finite() || !(1.0e-5..=0.1).contains(&delta))

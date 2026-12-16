@@ -28,12 +28,12 @@ fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), LINKED, "");
     let world = falling_body_world(10.0);
-    for (frame_delta_secs, expected_ticks) in [(0.0078125, 0), (0.03125, 1), (0.09375, 3)] {
+    for (frame_delta, expected_ticks) in [(0.0078125, 0), (0.03125, 1), (0.09375, 3)] {
         let mut backend = RuntimePlayBackend::new(LINKED);
         backend
             .set_controlled_clock(ControlledClock {
-                frame_delta_secs,
-                fixed_delta_secs: Some(0.03125),
+                frame_delta,
+                fixed_delta: Some(0.03125),
             })
             .unwrap();
         backend.enter(&world, project.path()).unwrap();
@@ -42,8 +42,8 @@ fn controlled_frames_execute_zero_one_or_multiple_fixed_ticks() {
         assert_eq!(backend.step(1).unwrap().frame, 1);
         assert_eq!(ticks(&backend), expected_ticks);
         let world = backend.play_session().unwrap().world();
-        assert_eq!(world.resource::<Time>().delta_secs(), frame_delta_secs);
-        assert_eq!(world.resource::<Time>().total_secs(), f64::from(frame_delta_secs));
+        assert_eq!(world.resource::<Time>().delta_secs(), frame_delta);
+        assert_eq!(world.resource::<Time>().total_secs(), f64::from(frame_delta));
         assert_eq!(world.resource::<Time>().frame_count(), 1);
         assert_eq!(world.resource::<FixedTimestep>().fixed_delta_secs, 0.03125);
         if expected_ticks == 0 {
@@ -68,8 +68,8 @@ fn controlled_clock_preserves_authored_physics_rate_without_override() {
     let mut backend = RuntimePlayBackend::new(LINKED);
     backend
         .set_controlled_clock(ControlledClock {
-            frame_delta_secs: 0.015625,
-            fixed_delta_secs: None,
+            frame_delta: 0.015625,
+            fixed_delta: None,
         })
         .unwrap();
     backend.enter(&falling_body_world(10.0), project.path()).unwrap();
@@ -102,8 +102,8 @@ fn controlled_clock_override_replaces_authored_fixed_rate_only() {
     );
     let mut backend = RuntimePlayBackend::new(LINKED);
     let clock = ControlledClock {
-        frame_delta_secs: 0.0625,
-        fixed_delta_secs: Some(0.015625),
+        frame_delta: 0.0625,
+        fixed_delta: Some(0.015625),
     };
     backend.set_controlled_clock(clock).unwrap();
     backend.enter(&falling_body_world(10.0), project.path()).unwrap();
@@ -134,8 +134,8 @@ fn segmented_controlled_steps_preserve_remainder_and_observable_state() {
         let mut backend = RuntimePlayBackend::new(LINKED);
         backend
             .set_controlled_clock(ControlledClock {
-                frame_delta_secs: 0.0078125,
-                fixed_delta_secs: Some(0.03125),
+                frame_delta: 0.0078125,
+                fixed_delta: Some(0.03125),
             })
             .unwrap();
         backend.enter(&world, project.path()).unwrap();
@@ -183,8 +183,8 @@ fn conflicting_authored_fixed_rates_fail_entry_and_release_the_session() {
     let mut backend = RuntimePlayBackend::new(&["acacia-physics3d", "acacia-physics2d"]);
     backend
         .set_controlled_clock(ControlledClock {
-            frame_delta_secs: 0.015625,
-            fixed_delta_secs: None,
+            frame_delta: 0.015625,
+            fixed_delta: None,
         })
         .unwrap();
     let world = falling_body_world(10.0);

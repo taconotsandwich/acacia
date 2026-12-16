@@ -70,7 +70,7 @@ pub fn run_cases(runner: &TestRunner, project: &Path, host: TestHost, runtime: T
     let recording = acacia_test::InputRecording::from_json(&std::fs::read_to_string(recording_path).unwrap()).unwrap();
     assert_eq!(recording.duration_frames, 2);
     assert_eq!(recording.commands.len(), 2);
-    assert_eq!(recording.frame_delta_secs, 1.0 / 60.0);
+    assert_eq!(recording.frame_delta, 1.0 / 60.0);
     let mut compare = TestRunRequest::new(project);
     compare.host = Some(host);
     compare.runtime = runtime;

@@ -5,16 +5,16 @@ namespace Acacia.Testing;
 
 public sealed class InputRecording
 {
-    public float FrameDeltaSecs { get; }
-    public float FixedDeltaSecs { get; }
+    public float FrameDelta { get; }
+    public float FixedDelta { get; }
     public ulong DurationFrames { get; }
     public IReadOnlyList<RecordedInput> Commands { get; }
 
     public InputRecording(float frameDelta, float fixedDelta, ulong durationFrames, IEnumerable<RecordedInput> commands)
     {
         ArgumentNullException.ThrowIfNull(commands);
-        FrameDeltaSecs = frameDelta;
-        FixedDeltaSecs = fixedDelta;
+        FrameDelta = frameDelta;
+        FixedDelta = fixedDelta;
         DurationFrames = durationFrames;
         Commands = Array.AsReadOnly(
             commands.Select(entry => new RecordedInput(entry.Frame, entry.Command.Clone())).ToArray()
@@ -28,8 +28,8 @@ public sealed class InputRecording
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("frame_delta_secs", FrameDeltaSecs);
-            writer.WriteNumber("fixed_delta_secs", FixedDeltaSecs);
+            writer.WriteNumber("frame_delta", FrameDelta);
+            writer.WriteNumber("fixed_delta", FixedDelta);
             writer.WriteNumber("duration_frames", DurationFrames);
             writer.WriteStartArray("commands");
             foreach (RecordedInput entry in Commands)
@@ -50,7 +50,7 @@ public sealed class InputRecording
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
-        RequireFields(root, ["frame_delta_secs", "fixed_delta_secs", "duration_frames", "commands"]);
+        RequireFields(root, ["frame_delta", "fixed_delta", "duration_frames", "commands"]);
         var commands = new List<RecordedInput>();
         foreach (JsonElement entry in root.GetProperty("commands").EnumerateArray())
         {
@@ -60,8 +60,8 @@ public sealed class InputRecording
             );
         }
         return new InputRecording(
-            root.GetProperty("frame_delta_secs").GetSingle(),
-            root.GetProperty("fixed_delta_secs").GetSingle(),
+            root.GetProperty("frame_delta").GetSingle(),
+            root.GetProperty("fixed_delta").GetSingle(),
             root.GetProperty("duration_frames").GetUInt64(),
             commands
         );
@@ -70,7 +70,7 @@ public sealed class InputRecording
     internal void RequireClock((float FrameDelta, float FixedDelta) clock)
     {
         ValidateClock(clock);
-        if (FrameDeltaSecs != clock.FrameDelta || FixedDeltaSecs != clock.FixedDelta)
+        if (FrameDelta != clock.FrameDelta || FixedDelta != clock.FixedDelta)
             throw new InvalidOperationException("Input recording clock does not match the live frame/fixed clock.");
     }
 
@@ -89,7 +89,7 @@ public sealed class InputRecording
 
     private void Validate()
     {
-        ValidateClock((FrameDeltaSecs, FixedDeltaSecs));
+        ValidateClock((FrameDelta, FixedDelta));
         if (DurationFrames == 0)
             throw new ArgumentException("Input recording duration must be positive.");
         ulong previous = 0;

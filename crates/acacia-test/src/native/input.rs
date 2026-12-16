@@ -67,8 +67,8 @@ impl TestInput {
             );
         }
         let recording = InputRecording {
-            frame_delta_secs: clock.0,
-            fixed_delta_secs: clock.1,
+            frame_delta: clock.0,
+            fixed_delta: clock.1,
             duration_frames: duration,
             commands: recording.commands,
         };

@@ -368,8 +368,8 @@ fn canceling_a_running_rust_session_cancels_native_driver() {
         let mut host = crate::runtime_host::ApplicationHost::new(
             app,
             acacia_app::ControlledClock {
-                frame_delta_secs: descriptor.options.frame_delta_secs,
-                fixed_delta_secs: descriptor.options.fixed_delta_secs,
+                frame_delta: descriptor.options.frame_delta,
+                fixed_delta: descriptor.options.fixed_delta,
             },
             descriptor.options.presentation,
         )

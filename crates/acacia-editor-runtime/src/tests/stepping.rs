@@ -21,8 +21,8 @@ fn controlled_timestep_rejects_non_physical_values_exactly() {
     let mut backend = RuntimePlayBackend::new(&[]);
     let PlayError::Backend(message) = backend
         .set_controlled_clock(ControlledClock {
-            frame_delta_secs: 0.0,
-            fixed_delta_secs: Some(0.0),
+            frame_delta: 0.0,
+            fixed_delta: Some(0.0),
         })
         .expect_err("a zero runtime timestep must be rejected")
     else {

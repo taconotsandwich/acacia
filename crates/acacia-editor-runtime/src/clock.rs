@@ -5,7 +5,7 @@ use std::path::Path;
 
 pub(super) fn install(app: &mut App, clock: ControlledClock, project_root: &Path) -> Result<(), PlayError> {
     acacia_runtime::apply_controlled_clock(app, clock).map_err(|error| PlayError::backend(error.to_string()))?;
-    if clock.fixed_delta_secs.is_none() {
+    if clock.fixed_delta.is_none() {
         super::project_config::configure_fixed_timestep(app, project_root)?;
     }
     Ok(())

@@ -106,8 +106,8 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
 
     app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
     let clock = ControlledClock {
-        frame_delta_secs: 0.05,
-        fixed_delta_secs: None,
+        frame_delta: 0.05,
+        fixed_delta: None,
     };
     clock.advance(&mut app);
     app.update();

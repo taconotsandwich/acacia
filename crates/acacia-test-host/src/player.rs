@@ -217,8 +217,8 @@ impl PlayerWorker {
             (Evidence::new(artifacts, project, id, update).map_err(setup)?, user_root)
         };
         let clock = acacia_app::ControlledClock {
-            frame_delta_secs: options.frame_delta_secs,
-            fixed_delta_secs: options.fixed_delta_secs,
+            frame_delta: options.frame_delta,
+            fixed_delta: options.fixed_delta,
         };
         let mut rejected = None;
         let app = acacia_runtime::build_test_app(

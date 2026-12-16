@@ -34,7 +34,7 @@ mod tests {
     use acacia_test::native::{Expect, ScriptTest, TestContext, TestStep};
     use acacia_test::{acacia_test, TestFailure, TestHost};
 
-    #[acacia_test(host = TestHost::Player, fixture = "assets/worlds/startup.acacia", frame_delta_secs = 0.02, fixed_delta_secs = Some(0.01))]
+    #[acacia_test(host = TestHost::Player, fixture = "assets/worlds/startup.acacia", frame_delta = 0.02, fixed_delta = Some(0.01))]
     struct PackedWorld {
         stage: u8,
     }

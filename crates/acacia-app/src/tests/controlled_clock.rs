@@ -4,8 +4,8 @@ use super::*;
 fn install_refuses_an_invalid_clock_before_touching_the_app() {
     let mut app = App::new();
     let too_long = ControlledClock {
-        frame_delta_secs: 0.5,
-        fixed_delta_secs: None,
+        frame_delta: 0.5,
+        fixed_delta: None,
     };
 
     let error = too_long.install(&mut app).unwrap_err();
@@ -22,8 +22,8 @@ fn install_refuses_an_invalid_clock_before_touching_the_app() {
 fn install_adds_the_clocks_and_restarts_the_fixed_step() {
     let mut app = App::new();
     let clock = ControlledClock {
-        frame_delta_secs: 0.05,
-        fixed_delta_secs: Some(0.02),
+        frame_delta: 0.05,
+        fixed_delta: Some(0.02),
     };
     clock.install(&mut app).unwrap();
     assert_eq!(app.world.resource::<Time>().frame_count(), 0);
@@ -35,7 +35,7 @@ fn install_adds_the_clocks_and_restarts_the_fixed_step() {
         fixed.accumulator = 0.5;
     }
     let keep_rate = ControlledClock {
-        fixed_delta_secs: None,
+        fixed_delta: None,
         ..clock
     };
     keep_rate.install(&mut app).unwrap();

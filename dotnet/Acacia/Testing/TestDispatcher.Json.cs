@@ -82,11 +82,11 @@ public sealed partial class TestDispatcher
         writer.WriteString("presentation", options.Presentation.ToString().ToLowerInvariant());
         WriteStrings(writer, "requires", options.Requires);
         WriteStrings(writer, "tags", options.Tags);
-        writer.WriteNumber("frame_delta_secs", options.FrameDeltaSecs);
-        if (options.FixedDeltaSecs is { } fixedDelta)
-            writer.WriteNumber("fixed_delta_secs", fixedDelta);
+        writer.WriteNumber("frame_delta", options.FrameDelta);
+        if (options.FixedDelta is { } fixedDelta)
+            writer.WriteNumber("fixed_delta", fixedDelta);
         else
-            writer.WriteNull("fixed_delta_secs");
+            writer.WriteNull("fixed_delta");
         writer.WriteNumber("max_frames", options.MaxFrames);
         writer.WriteNumber("timeout_ms", options.TimeoutMilliseconds);
         writer.WriteEndObject();

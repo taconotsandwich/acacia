@@ -5,7 +5,7 @@ use acacia_test::native::{Expect, ScriptTest, TestContext, TestPhase, TestStep};
 use acacia_test::{acacia_test, FailureKind, TestFailure};
 
 #[acacia_test(fixture = "world.acacia", tags = ["conformance"], requires = ["input"],
-    frame_delta_secs = 0.03125, fixed_delta_secs = Some(0.015625))]
+    frame_delta = 0.03125, fixed_delta = Some(0.015625))]
 #[test_case("two fixed ticks", ticks = 2)]
 #[test_case("three fixed ticks", ticks = 3)]
 #[covers("node.destroy")]
