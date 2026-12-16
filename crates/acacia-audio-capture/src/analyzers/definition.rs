@@ -3,7 +3,7 @@ use acacia_audio_analysis::*;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum RecordedAnalyzerDefinition<L = acacia_audio_core::SpeakerLayout> {
+pub enum RecordedAnalyzerDefinition<L = acacia_audio_core::AudioSpeakerLayout> {
     #[cfg(feature = "wav")]
     FileCapture {
         layout: L,
@@ -67,7 +67,7 @@ impl RecordedAnalyzerDefinition {
             _ => None,
         };
         layout
-            .and_then(acacia_audio_core::SpeakerLayout::speakers)
+            .and_then(acacia_audio_core::AudioSpeakerLayout::speakers)
             .map_or(0, |speakers| std::mem::size_of_val(speakers) as u64)
     }
     pub(super) fn validate(&self) -> Result<(), AudioError> {

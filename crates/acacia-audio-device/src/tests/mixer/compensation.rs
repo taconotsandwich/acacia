@@ -1,11 +1,11 @@
 use crate::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::Speaker;
-use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, BusId, VoiceId, channels::AudioSpeakerLayout, clip::AudioClip};
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::RenderLimits;
@@ -25,7 +25,7 @@ use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAud
 use acacia_audio_spatial::{MAX_REVERB_BUSES, PreparedAudioReverbZones, RecordedAudioReverbZones};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::monitor::VoiceStatus, voice::source::VoiceState,
+    voice::monitor::VoiceStatus, voice::source::AudioPlaybackState,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 #[cfg(feature = "dimension-3d")]
@@ -38,7 +38,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
         buffer_size: 16,
         physical_voices: 4,
         virtual_voices: 8,
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let requested = AudioMixerSettings {
@@ -95,10 +95,10 @@ fn limiter(frames: f32) -> AudioEffectConfig {
 
 impl Harness {
     fn new() -> Self {
-        Self::with_layout(SpeakerLayout::mono())
+        Self::with_layout(AudioSpeakerLayout::mono())
     }
 
-    fn with_layout(layout: SpeakerLayout) -> Self {
+    fn with_layout(layout: AudioSpeakerLayout) -> Self {
         let config = AudioMixerSettings {
             mix_layout: Some(layout.clone()),
             sample_rate: 1_000,
@@ -221,7 +221,7 @@ fn reverb_zone_routes_deliver_delayed_samples_after_the_zone_is_removed() {
 
 #[test]
 fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
-    for tap in [SendTap::PreFader, SendTap::PostFader] {
+    for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let mut h = Harness::new();
         h.mixer.set_latency_compensation(8).unwrap();
         h.mixer.add_effect(BusId(0), &limiter(1.0)).unwrap();
@@ -285,14 +285,14 @@ fn compensation_tracks_physical_slots_when_retained_voice_indices_exceed_the_bud
         );
     }
     assert_eq!(h.render::<8>(), [0.0; 8]);
-    assert_eq!(h.audio.voice_state(low), VoiceState::Virtualized);
+    assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Virtualized);
     assert_eq!(h.mixer.latency_compensation().state, LatencyCompensationState::Active);
     for voice in high {
         h.audio.stop(voice, Fade::NONE).unwrap();
     }
     assert_eq!(h.render::<8>(), [0.0; 8]);
     assert_eq!(h.render::<1>(), [0.25]);
-    assert_eq!(h.audio.voice_state(low), VoiceState::Playing);
+    assert_eq!(h.audio.voice_state(low), AudioPlaybackState::Playing);
 }
 
 #[test]
@@ -406,14 +406,16 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
     h.mixer.set_latency_compensation(8).unwrap();
     h.mixer.set_bus_volume(BusId(11), 0.0, Fade::NONE).unwrap();
     let voice = h.play(&[0.25; 16], 11, false);
-    h.audio.set_send(voice, BusId(29), 1.0, SendTap::PostFader).unwrap();
+    h.audio
+        .set_send(voice, BusId(29), 1.0, AudioSendTap::PostFader)
+        .unwrap();
     h.audio
         .set_modulator(
             voice,
             0,
             Some(Modulator::send(
                 BusId(29),
-                SendTap::PostFader,
+                AudioSendTap::PostFader,
                 ModulatorSource::Lfo {
                     waveform: LfoWaveform::Saw,
                     frequency_hz: 250.0,
@@ -438,10 +440,10 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
     use acacia_benchmark_support::audio_processor_fixture::{Counters, spatial_factory};
     use std::sync::Arc;
     for layout in [
-        SpeakerLayout::mono(),
-        SpeakerLayout::surround_7_1_4(),
-        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-        SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::mono(),
+        AudioSpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap(),
     ] {
         let channels = layout.channels();
         let mut h = Harness::with_layout(layout);
@@ -502,7 +504,7 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
 fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     use acacia_benchmark_support::audio_processor_fixture::{Counters, spatial_factory};
     use std::sync::Arc;
-    let mut h = Harness::with_layout(SpeakerLayout::stereo());
+    let mut h = Harness::with_layout(AudioSpeakerLayout::stereo());
     assert_eq!(h.mixer.render_resources().limits, RenderLimits::new(4, 2));
     h.engine.prepare_render(RenderLimits::new(4, 2), 1_000).unwrap();
     h.mixer.set_latency_compensation(8).unwrap();

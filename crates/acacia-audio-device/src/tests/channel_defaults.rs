@@ -2,9 +2,9 @@ use crate::AudioState;
 use crate::source_graph::AudioSourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::VoiceId;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::channels::Speaker;
-use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -23,7 +23,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 #[test]
 fn graph_clip_nodes_normalize_speaker_order_before_graph_processing() {
     let source = AudioClip::buffered([0.2, 0.4].repeat(128).into(), 48_000, 2, 128, 0.0)
-        .with_speaker_layout(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
+        .with_speaker_layout(AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
         .unwrap();
     let run = |inside_graph: bool| {
         let (mut audio, mut mixer, rx) = engine(8);
@@ -68,7 +68,7 @@ fn clearing_a_custom_matrix_restores_the_layout_captured_at_start() {
     let (mut audio, mut mixer, rx) = engine(8);
     let input = [0.1, 0.2, 0.05, 0.8, 0.03, 0.07];
     let mut source = AudioClip::buffered(input.repeat(256).into(), 48_000, 6, 256, 0.0)
-        .with_speaker_layout(SpeakerLayout::surround_5_1())
+        .with_speaker_layout(AudioSpeakerLayout::surround_5_1())
         .unwrap();
     let voice = audio.play(&source, &AudioPlayOptions::default()).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
@@ -106,9 +106,9 @@ fn reordered_clip_layouts_survive_resampling_and_time_stretch() {
                 let (mut audio, mut mixer, rx) = engine(8);
                 let source = clip(2, rate)
                     .with_speaker_layout(if reordered {
-                        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap()
+                        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap()
                     } else {
-                        SpeakerLayout::stereo()
+                        AudioSpeakerLayout::stereo()
                     })
                     .unwrap();
                 audio
@@ -147,7 +147,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
     for kind in 0..4 {
         let config = AudioMixerSettings {
             buffer_size: 32,
-            mix_layout: Some(SpeakerLayout::surround_5_1()),
+            mix_layout: Some(AudioSpeakerLayout::surround_5_1()),
             ..Default::default()
         };
         let (tx, rx) = crossbeam_channel::bounded(8);
@@ -253,7 +253,7 @@ fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
     assert!(mixer.drain_reclaims() > 0);
     let (mut audio, _, rx) = engine(8);
     let mut source = clip(2, 48_000);
-    std::sync::Arc::make_mut(&mut source.metadata).speaker_layout = Some(SpeakerLayout::mono());
+    std::sync::Arc::make_mut(&mut source.metadata).speaker_layout = Some(AudioSpeakerLayout::mono());
     assert!(audio.play(&source, &AudioPlayOptions::default()).is_err());
     assert!(rx.is_empty());
 }

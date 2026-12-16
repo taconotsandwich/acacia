@@ -4,7 +4,7 @@ use acacia_audio_effects::{
     AudioEffectConfigInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue,
     AudioEffectProcessor,
 };
-use acacia_audio_voice::voice::preset::{EffectDefinition, EffectPreset};
+use acacia_audio_voice::voice::preset::{AudioEffectPreset, EffectDefinition};
 
 #[derive(Clone)]
 pub enum PresetParameters {
@@ -59,7 +59,7 @@ pub trait EffectPresetDefinitionInternal: Sized {
     ) -> Result<Box<dyn AudioEffectProcessor>, AudioError>;
 }
 
-impl EffectPresetDefinitionInternal for EffectPreset {
+impl EffectPresetDefinitionInternal for AudioEffectPreset {
     fn initial_value<'a>(
         &'a self,
         index: usize,

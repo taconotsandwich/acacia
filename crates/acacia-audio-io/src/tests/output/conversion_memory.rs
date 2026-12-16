@@ -48,7 +48,7 @@ fn output_history_rejects_invalid_width_without_allocating() {
 
 #[test]
 fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adapter() {
-    let layout = acacia_audio_core::SpeakerLayout::surround_7_1_4();
+    let layout = acacia_audio_core::AudioSpeakerLayout::surround_7_1_4();
     let source = AudioPcmFormat {
         channels: 12,
         sample_rate: 48_000,
@@ -110,7 +110,7 @@ fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adap
 
 #[test]
 fn identity_output_conversion_releases_preparation_only_storage() {
-    let layout = acacia_audio_core::SpeakerLayout::stereo();
+    let layout = acacia_audio_core::AudioSpeakerLayout::stereo();
     let format = AudioPcmFormat {
         channels: 2,
         sample_rate: 48_000,
@@ -142,7 +142,7 @@ fn identity_output_conversion_releases_preparation_only_storage() {
 
 #[test]
 fn invalid_output_conversion_refuses_without_allocating() {
-    let layout = acacia_audio_core::SpeakerLayout::stereo();
+    let layout = acacia_audio_core::AudioSpeakerLayout::stereo();
     let format = AudioPcmFormat {
         channels: 2,
         sample_rate: 48_000,

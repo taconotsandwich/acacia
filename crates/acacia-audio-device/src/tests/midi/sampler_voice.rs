@@ -19,7 +19,7 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, stat
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         buffer_size: 32,
         ..Default::default()
     };

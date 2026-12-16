@@ -12,7 +12,7 @@ fn routing(
 ) -> [f32; 2] {
     let mut prepared = PreparedAmbisonic::new(
         options,
-        &SpeakerLayout::stereo(),
+        &AudioSpeakerLayout::stereo(),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

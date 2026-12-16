@@ -6,7 +6,7 @@ use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::state::scratch::RenderScratch;
 use acacia_audio_spatial::PreparedSpatialParams as SpatialParams;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_voice::voice::source::{VoiceSource, VoiceState};
+use acacia_audio_voice::voice::source::{AudioPlaybackState, VoiceSource};
 use acacia_audio_voice::voice::stream::StreamingVoiceProducerInternal;
 use std::sync::Arc;
 

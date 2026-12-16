@@ -15,7 +15,7 @@ use std::time::Instant;
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
-    AudioState, TimeStretchOptions, VoiceId, VoiceState,
+    AudioPlaybackState, AudioState, TimeStretchOptions, VoiceId,
 };
 
 /// The most frames to scan for the length of a stream that does not say.
@@ -316,7 +316,7 @@ impl Engine {
             drop(state);
         }
         self.app.update();
-        self.app.world.resource::<AudioState>().voice_state(self.voice) != VoiceState::Inactive
+        self.app.world.resource::<AudioState>().voice_state(self.voice) != AudioPlaybackState::Inactive
     }
 
     pub(super) fn holds(&self) -> Held {
@@ -333,8 +333,8 @@ impl Engine {
 
     pub(super) fn transport(&self) -> Transport {
         match self.app.world.resource::<AudioState>().voice_state(self.voice) {
-            VoiceState::Paused => Transport::Paused,
-            VoiceState::Inactive => Transport::Stopped,
+            AudioPlaybackState::Paused => Transport::Paused,
+            AudioPlaybackState::Inactive => Transport::Stopped,
             _ => Transport::Playing,
         }
     }

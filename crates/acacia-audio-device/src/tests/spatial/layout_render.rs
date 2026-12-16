@@ -1,6 +1,6 @@
 use crate::AudioState;
 use acacia_audio_core::{
-    VoiceId, channels::ChannelMixMatrix, channels::Speaker, channels::SpeakerLayout, clip::AudioClip,
+    VoiceId, channels::AudioSpeakerLayout, channels::ChannelMixMatrix, channels::Speaker, clip::AudioClip,
 };
 use acacia_audio_spatial::SpatialParams;
 
@@ -19,7 +19,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(layout: SpeakerLayout, kind: Spatializer, spatial: bool, explicit: bool) -> Self {
+    fn new(layout: AudioSpeakerLayout, kind: Spatializer, spatial: bool, explicit: bool) -> Self {
         let config = AudioMixerSettings {
             buffer_size: 16,
             physical_voices: 1,
@@ -45,7 +45,7 @@ impl Harness {
             .play(
                 &source,
                 &AudioPlayOptions {
-                    mix_matrix: explicit.then(|| ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &layout)),
+                    mix_matrix: explicit.then(|| ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &layout)),
                     ..Default::default()
                 },
             )
@@ -84,8 +84,8 @@ impl Harness {
 }
 
 fn compare_layouts(kind: Spatializer, spatial: bool, explicit: bool) {
-    let mut canonical = Harness::new(SpeakerLayout::stereo(), kind, spatial, explicit);
-    let reversed = SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
+    let mut canonical = Harness::new(AudioSpeakerLayout::stereo(), kind, spatial, explicit);
+    let reversed = AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap();
     let mut reordered = Harness::new(reversed, kind, spatial, explicit);
     let mut energy = 0.0;
     for pan in [-1.0, 0.0, 0.5, 1.0] {
@@ -130,7 +130,7 @@ fn hrtf_ears_and_tails_follow_the_declared_stereo_order() {
 
 #[test]
 fn two_channels_with_other_roles_are_not_assumed_to_be_front_stereo() {
-    let layout = SpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap();
+    let layout = AudioSpeakerLayout::new(vec![Speaker::FrontCenter, Speaker::LowFrequency]).unwrap();
     let config = AudioMixerSettings {
         mix_layout: Some(layout.clone()),
         ..Default::default()

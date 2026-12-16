@@ -13,7 +13,7 @@ use super::topology::GraphLayout;
 use acacia_audio_voice::voice::modulation::ModulationTarget;
 
 use crate::config::{AudioMixerSettings, db_to_linear};
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 
 use crate::effects::chain::EffectChain;
 
@@ -292,7 +292,7 @@ impl BusGraph {
                 samples,
                 channels,
                 start_sample,
-                SendTap::PreFader,
+                AudioSendTap::PreFader,
                 compensation.as_deref_mut(),
             );
             {
@@ -334,7 +334,7 @@ impl BusGraph {
                 samples,
                 channels,
                 start_sample,
-                SendTap::PostFader,
+                AudioSendTap::PostFader,
                 compensation.as_deref_mut(),
             );
             if let Some(parent) = route.parent {
@@ -372,7 +372,7 @@ impl BusGraph {
         samples: usize,
         channels: usize,
         start_sample: u64,
-        tap: SendTap,
+        tap: AudioSendTap,
         mut compensation: Option<&mut LatencyCompensation>,
     ) {
         for (slot, send) in self.layout.sends.iter().enumerate() {
@@ -401,7 +401,7 @@ impl BusGraph {
                         start_sample,
                         gain: send.level,
                         route: self.layout.routes.len() + slot,
-                        tap: if tap == SendTap::PreFader { 1 } else { 2 },
+                        tap: if tap == AudioSendTap::PreFader { 1 } else { 2 },
                     },
                     (self.send_automation[slot].bounds().is_some() || modulated).then_some(SendControl {
                         curve: &self.send_automation[slot],

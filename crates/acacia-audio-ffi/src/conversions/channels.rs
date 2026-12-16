@@ -5,7 +5,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::report;
 
 use crate::value::status_from_audio_error;
-use acacia_audio_core::{ChannelMixMatrix, Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioSpeakerLayout, ChannelMixMatrix, Speaker};
 
 /// Copies the mix matrix a script passed, or `None` for a null matrix.
 ///
@@ -28,7 +28,7 @@ pub unsafe fn resolve_matrix(
     ChannelMixMatrix::new(matrix.input_channels, matrix.output_channels, gains.to_vec()).map(Some)
 }
 
-impl FromFfi<FfiAudioSpeakerLayout> for SpeakerLayout {
+impl FromFfi<FfiAudioSpeakerLayout> for AudioSpeakerLayout {
     fn from_ffi(value: FfiAudioSpeakerLayout) -> Result<Self, acacia_audio_core::AudioError> {
         if value.speaker_count == 0 {
             return Self::discrete(value.channels);
@@ -47,7 +47,7 @@ impl FromFfi<FfiAudioSpeakerLayout> for SpeakerLayout {
     }
 }
 
-impl IntoFfi<FfiAudioSpeakerLayout> for &SpeakerLayout {
+impl IntoFfi<FfiAudioSpeakerLayout> for &AudioSpeakerLayout {
     fn into_ffi(self) -> FfiAudioSpeakerLayout {
         let layout = self;
         let mut value = FfiAudioSpeakerLayout {
@@ -65,7 +65,7 @@ impl IntoFfi<FfiAudioSpeakerLayout> for &SpeakerLayout {
     }
 }
 
-pub fn layout(arg: &'static str, value: In<'_, FfiAudioSpeakerLayout>) -> Result<SpeakerLayout, StatusCode> {
+pub fn layout(arg: &'static str, value: In<'_, FfiAudioSpeakerLayout>) -> Result<AudioSpeakerLayout, StatusCode> {
     let value = abi::required(value).map_err(|err| report(arg, err))?;
-    SpeakerLayout::from_ffi(*value).map_err(status_from_audio_error)
+    AudioSpeakerLayout::from_ffi(*value).map_err(status_from_audio_error)
 }

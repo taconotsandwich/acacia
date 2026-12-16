@@ -375,7 +375,7 @@ fn impulse_conversion_admits_pcm_before_resampling_and_releases_preparation() {
             &clip,
             RenderLimits::new(8, 2),
             48_000,
-            &acacia_audio_core::SpeakerLayout::stereo(),
+            &acacia_audio_core::AudioSpeakerLayout::stereo(),
             &memory,
         )
     };
@@ -402,9 +402,9 @@ fn impulse_conversion_admits_pcm_before_resampling_and_releases_preparation() {
 
 #[test]
 fn impulse_conversion_matrix_is_reserved_during_pcm_admission_and_rolls_back() {
-    let source = acacia_audio_core::SpeakerLayout::stereo();
+    let source = acacia_audio_core::AudioSpeakerLayout::stereo();
     let destination =
-        acacia_audio_core::SpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
+        acacia_audio_core::AudioSpeakerLayout::new(source.speakers().unwrap().iter().rev().copied().collect()).unwrap();
     let clip = AudioClip::buffered(std::sync::Arc::from([0.25; 4]), 24_000, 2, 2, 2.0 / 24_000.0)
         .with_speaker_layout(source)
         .unwrap();

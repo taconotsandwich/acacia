@@ -46,7 +46,7 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
             assert!(!h.mixer.scheduled_voices.iter().any(|entry| entry.voice.id == old));
             assert_eq!(h.mixer.active_voices.len() + h.mixer.scheduled_voices.len(), 1);
             h.render(2100);
-            assert_eq!(h.audio.voice_state(new), VoiceState::Playing);
+            assert_eq!(h.audio.voice_state(new), AudioPlaybackState::Playing);
             assert_eq!(monitor.read().state, AudioRenderState::Evicted);
             assert_eq!(h.mixer.active_voices.len(), 1);
         }

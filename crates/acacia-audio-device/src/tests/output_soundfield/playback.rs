@@ -1,4 +1,4 @@
-use acacia_audio_core::{channels::Speaker, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip};
 use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
 use crossbeam_channel::Receiver;
 
@@ -19,7 +19,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(layout: SpeakerLayout) -> Self {
+    fn new(layout: AudioSpeakerLayout) -> Self {
         let channels = layout.channels();
         let config = AudioMixerSettings {
             buffer_size: 128,
@@ -94,7 +94,7 @@ fn looping() -> AudioPlayOptions {
 /// any block size, ends on the speaker its direction names at the matrix's gain.
 #[test]
 fn a_higher_order_clip_renders_on_the_speaker_of_its_direction_at_any_block_size() {
-    let layout = SpeakerLayout::surround_5_1();
+    let layout = AudioSpeakerLayout::surround_5_1();
     let speakers = layout.speakers().unwrap();
     let left = speakers
         .iter()
@@ -143,7 +143,7 @@ fn a_higher_order_clip_renders_on_the_speaker_of_its_direction_at_any_block_size
     }
 }
 
-fn decoded_gains(value: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3) -> Vec<f32> {
+fn decoded_gains(value: AmbisonicOrder, layout: &AudioSpeakerLayout, direction: Vec3) -> Vec<f32> {
     let encoded = value.encoding_matrix(direction).unwrap();
     let decoder = value.decoding_matrix(layout).unwrap();
     (0..decoder.output_channels())
@@ -159,7 +159,7 @@ fn decoded_gains(value: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3)
 /// the layouts where they share a decoder.
 #[test]
 fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
-    for layout in [SpeakerLayout::stereo(), SpeakerLayout::surround_5_1()] {
+    for layout in [AudioSpeakerLayout::stereo(), AudioSpeakerLayout::surround_5_1()] {
         let (clip, _) = encoded_clip(AmbisonicOrder(1), Vec3::new(0.4, 0.8, 0.1));
         let mut native = Harness::new(layout.clone());
         native
@@ -188,7 +188,7 @@ fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
 
 #[test]
 fn rotating_a_playing_soundfield_moves_its_output() {
-    let layout = SpeakerLayout::surround_7_1();
+    let layout = AudioSpeakerLayout::surround_7_1();
     let side = layout
         .speakers()
         .unwrap()
@@ -226,7 +226,7 @@ fn rotating_a_playing_soundfield_moves_its_output() {
 
 #[test]
 fn soundfield_playback_refuses_what_it_cannot_decode() {
-    let mut harness = Harness::new(SpeakerLayout::stereo());
+    let mut harness = Harness::new(AudioSpeakerLayout::stereo());
     let (clip, _) = encoded_clip(AmbisonicOrder(3), Vec3::X);
     assert!(
         harness
@@ -240,7 +240,9 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .play_soundfield(&clip, AmbisonicOrder(6), &looping())
             .is_err()
     );
-    let matrix = AmbisonicOrder(3).decoding_matrix(&SpeakerLayout::stereo()).unwrap();
+    let matrix = AmbisonicOrder(3)
+        .decoding_matrix(&AudioSpeakerLayout::stereo())
+        .unwrap();
     assert!(
         harness
             .audio

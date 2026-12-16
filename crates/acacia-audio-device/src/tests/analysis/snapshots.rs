@@ -6,7 +6,7 @@ use acacia_audio_analysis::{
     ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot, OnsetAnalyzer, OnsetOptions, SpectrumAnalyzer,
     SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
 };
-use acacia_audio_core::SpeakerLayout;
+use acacia_audio_core::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -100,9 +100,9 @@ fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets()
 #[test]
 fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peaks() {
     for (rate, layout, frames) in [
-        (48000, SpeakerLayout::stereo(), 163117),
-        (96000, SpeakerLayout::surround_5_1(), 13117),
-        (192000, SpeakerLayout::mono(), 3117),
+        (48000, AudioSpeakerLayout::stereo(), 163117),
+        (96000, AudioSpeakerLayout::surround_5_1(), 13117),
+        (192000, AudioSpeakerLayout::mono(), 3117),
     ] {
         for warm in [0, frames] {
             let channels = layout.channels();
@@ -138,8 +138,12 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
             }
             assert_eq!(save(&restored), save(&original));
             reject_corrupt(&mut restored);
-            let mut wrong =
-                LoudnessAnalyzer::new(rate, &SpeakerLayout::discrete((channels + 1) as u16).unwrap(), None).unwrap();
+            let mut wrong = LoudnessAnalyzer::new(
+                rate,
+                &AudioSpeakerLayout::discrete((channels + 1) as u16).unwrap(),
+                None,
+            )
+            .unwrap();
             assert_eq!(
                 wrong.restore_snapshot(&bytes),
                 Err(AudioProcessorSnapshotError::InvalidState)

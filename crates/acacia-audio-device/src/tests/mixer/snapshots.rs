@@ -23,7 +23,7 @@ struct Harness {
 impl Harness {
     fn new(capacity: usize) -> Self {
         let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1_000,
             ..Default::default()
         };

@@ -9,8 +9,8 @@ use acacia_audio_capture::RecordedGraphClipSource;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedStreamEvent;
 use acacia_audio_capture_api::RecordedStreamReadStatus;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::Speaker;
-use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_mixer::config::AudioMixerSettings;
@@ -161,7 +161,7 @@ fn command_capture_graph_streams_replay_live_decoder_reads_restarts_pauses_and_r
         let source = graph(
             &definition(2, looping),
             clip(6000, 24000, 2)
-                .with_speaker_layout(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
+                .with_speaker_layout(AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
                 .unwrap(),
         );
         let voice = run

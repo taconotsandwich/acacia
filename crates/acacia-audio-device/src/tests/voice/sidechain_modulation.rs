@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
@@ -37,7 +37,7 @@ struct Harness {
 impl Harness {
     fn new(mut options: AudioPlayOptions, signal: &[f32]) -> Self {
         let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1000,
             buffer_size: 64,
             buses: vec![
@@ -211,7 +211,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
             let target = if send {
                 ModulationTarget::SendLevel {
                     bus: BusId(0),
-                    tap: SendTap::PreFader,
+                    tap: AudioSendTap::PreFader,
                 }
             } else {
                 ModulationTarget::EffectParameter {
@@ -226,7 +226,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
                 options.bus = BusId(41);
                 options.preset.as_mut().unwrap().sends = vec![VoiceSend {
                     bus: BusId(0),
-                    tap: SendTap::PreFader,
+                    tap: AudioSendTap::PreFader,
                     level: 0.5,
                 }];
             } else {

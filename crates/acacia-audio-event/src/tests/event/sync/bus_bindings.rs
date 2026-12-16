@@ -14,7 +14,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use super::*;
 use crate::live_update::AudioLiveEdit;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -304,7 +304,7 @@ fn send_level_follows_and_keeps_its_tap_through_zero() {
     let mut h = Harness::new();
     let sfx = h.mixer.find_bus("SFX").unwrap();
     let music = h.mixer.find_bus("Music").unwrap();
-    h.mixer.set_send(sfx, music, 1.0, SendTap::PreFader).unwrap();
+    h.mixer.set_send(sfx, music, 1.0, AudioSendTap::PreFader).unwrap();
     play_on(&mut h, "SFX");
     h.events
         .set_audio_bus_bindings(table(vec![unit_curve(AutomationTarget::BusSendLevel {
@@ -320,7 +320,7 @@ fn send_level_follows_and_keeps_its_tap_through_zero() {
 
     h.events.set_global_parameter("level", 0.5).unwrap();
     h.tick();
-    assert_eq!(h.mixer.get_send(sfx, music), Some((0.5, SendTap::PreFader)));
+    assert_eq!(h.mixer.get_send(sfx, music), Some((0.5, AudioSendTap::PreFader)));
     assert!(close(settled(&mut h) / dry, 1.5));
 }
 

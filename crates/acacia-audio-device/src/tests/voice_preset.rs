@@ -1,19 +1,19 @@
 use crate::*;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 
-use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, BusId, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioPreset,
-    voice::preset::EffectPreset, voice::routing::VoiceSend,
+    voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioEffectPreset,
+    voice::preset::AudioPreset, voice::routing::VoiceSend,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn preset(gain: f32) -> AudioPreset {
     AudioPreset {
         modulators: Vec::new(),
-        effects: vec![EffectPreset {
+        effects: vec![AudioEffectPreset {
             effect: AudioEffectConfig::Gain { gain_db: 0.0 }.into(),
             parameters: vec![(0, gain.into())],
             bypass: false,
@@ -21,7 +21,7 @@ fn preset(gain: f32) -> AudioPreset {
         sends: vec![VoiceSend {
             bus: BusId(0),
             level: 0.5,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         }],
     }
 }
@@ -33,7 +33,7 @@ fn clip() -> AudioClip {
 #[test]
 fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomically() {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         sample_rate: 1000,
         ..Default::default()
     };
@@ -142,7 +142,7 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
 #[test]
 fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically() {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         sample_rate: 1_000,
         ..Default::default()
     };
@@ -202,7 +202,7 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [1.0; 4]);
     assert_eq!(audio.effect_count(voice).unwrap(), 0);
-    assert_eq!(audio.send_level(voice, BusId(0), SendTap::PostFader).unwrap(), 0.0);
+    assert_eq!(audio.send_level(voice, BusId(0), AudioSendTap::PostFader).unwrap(), 0.0);
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
             ..Default::default()
         },
         AudioPreset {
-            effects: vec![EffectPreset {
+            effects: vec![AudioEffectPreset {
                 effect: AudioEffectConfig::Gain { gain_db: 0.0 }.into(),
                 parameters: vec![(999, 0.0.into())],
                 bypass: false,
@@ -238,7 +238,7 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
             sends: vec![VoiceSend {
                 bus: BusId(999),
                 level: 1.0,
-                tap: SendTap::PreFader,
+                tap: AudioSendTap::PreFader,
             }],
             ..Default::default()
         },
@@ -273,7 +273,7 @@ fn serialized_presets_create_independently_controlled_effect_chains() {
     let restored: AudioPreset = serde_json::from_str(&serialized).unwrap();
     let config = AudioMixerSettings {
         sample_rate: 1_000,
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (sender, commands) = crossbeam_channel::bounded(8);

@@ -7,7 +7,7 @@ use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 use acacia_audio_mixer::mixer::state::{ActiveVoice, VoiceSampleSource};
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 use acacia_audio_capture_api::{BorrowedSampleBits, RecordedFade};
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
@@ -28,7 +28,7 @@ pub struct RecordedPreparedVoice<
     pub source_snapshot: Option<S>,
     pub release_snapshot: Option<S>,
     pub stream_routes: [Option<RecordedStreamRoute>; 2],
-    pub state: VoiceState,
+    pub state: AudioPlaybackState,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub virtual_away: bool,
     pub transport: RecordedVoiceTransport<S, M>,
@@ -147,7 +147,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
             }
             _ => None,
         };
-        if voice.clip_channels == 0 || voice.state == VoiceState::Inactive {
+        if voice.clip_channels == 0 || voice.state == AudioPlaybackState::Inactive {
             return None;
         }
         let modulators = voice.modulators.map(|state| state.map(|state| state.snapshot()));
@@ -308,7 +308,7 @@ impl RecordedPreparedVoice {
         for modulator in self.modulators.iter().flatten() {
             modulator.validate()?;
         }
-        if self.state == VoiceState::Inactive {
+        if self.state == AudioPlaybackState::Inactive {
             return Err(super::replay::invalid("inactive recorded voice"));
         }
         self.transport.validate()?;
@@ -336,7 +336,7 @@ impl RecordedPreparedVoice {
 
     pub fn prepare(
         self,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         rate: u32,
         context: &mut super::graph_replay::ReplayContext,
     ) -> Result<ActiveVoice, AudioError> {

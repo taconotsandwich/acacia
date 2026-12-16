@@ -7,7 +7,7 @@ use acacia_audio_mixer_control::test_effect::TypedEffect;
 
 #[test]
 fn typed_updates_render_without_allocation_and_reclaim_data_off_thread() {
-    let (mut h, _audio) = harness(SpeakerLayout::mono());
+    let (mut h, _audio) = harness(AudioSpeakerLayout::mono());
     let effect = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
@@ -41,7 +41,7 @@ fn typed_updates_render_without_allocation_and_reclaim_data_off_thread() {
 
 #[test]
 fn types_bounds_and_queue_failure_preserve_the_last_accepted_value() {
-    let (mut h, _audio) = harness(SpeakerLayout::mono());
+    let (mut h, _audio) = harness(AudioSpeakerLayout::mono());
     let effect = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
@@ -73,7 +73,7 @@ fn types_bounds_and_queue_failure_preserve_the_last_accepted_value() {
 
 #[test]
 fn snapshots_touch_float_parameters_only_and_restore_their_base() {
-    let (mut h, _audio) = harness(SpeakerLayout::mono());
+    let (mut h, _audio) = harness(AudioSpeakerLayout::mono());
     let effect = h
         .mixer
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
@@ -97,7 +97,7 @@ fn snapshots_touch_float_parameters_only_and_restore_their_base() {
 
 #[test]
 fn malformed_descriptors_and_mismatched_initial_values_fail_before_installation() {
-    let (mut h, _audio) = harness(SpeakerLayout::mono());
+    let (mut h, _audio) = harness(AudioSpeakerLayout::mono());
     for index in 0..5 {
         let mut effect = TypedEffect::new();
         match index {

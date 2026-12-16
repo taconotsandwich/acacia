@@ -4,10 +4,10 @@ use acacia_loader::{AssetLoader, LoadContext};
 
 #[test]
 fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
-    use acacia_audio_core::{Speaker, SpeakerLayout};
+    use acacia_audio_core::{AudioSpeakerLayout, Speaker};
     for (channels, mask) in [(6, 0), (6, 0x3f), (6, 0x60f), (12, 0x2d63f), (18, 0x3ffff), (64, 0)] {
         let source = extensible_wav(mask, channels);
-        let expected = SpeakerLayout::from_wave_mask(mask, channels).unwrap();
+        let expected = AudioSpeakerLayout::from_wave_mask(mask, channels).unwrap();
         let metadata = AudioClipMetadata::from_wav(&source, 16).unwrap();
         assert_eq!(metadata.speaker_layout.is_some(), mask != 0);
         let mut ctx = LoadContext::new(acacia_core::AssetId::new());

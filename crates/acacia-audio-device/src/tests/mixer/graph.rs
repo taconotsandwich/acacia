@@ -1,6 +1,6 @@
 use crate::{AudioMixer, AudioState};
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, RenderLimits, VoiceId};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
@@ -127,7 +127,7 @@ fn graph_rejects_bad_parents_ids_effect_capacity_and_cycles() {
 
 #[test]
 fn sends_tap_after_effects_and_on_the_requested_side_of_fader() {
-    for (tap, expected) in [(SendTap::PreFader, 1.0), (SendTap::PostFader, 0.5)] {
+    for (tap, expected) in [(AudioSendTap::PreFader, 1.0), (AudioSendTap::PostFader, 0.5)] {
         let mut config = config(vec![
             AudioBusConfig {
                 volume_db: -6.0206,
@@ -193,10 +193,10 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
 #[test]
 fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
     let mut graph = graph(&config(vec![bus("A"), bus("B")]));
-    assert!(graph.layout.set_send(BusId(1), BusId(2), 1.0, SendTap::PostFader));
+    assert!(graph.layout.set_send(BusId(1), BusId(2), 1.0, AudioSendTap::PostFader));
     let order = graph.layout.order;
     let sends = graph.layout.sends.to_vec();
-    assert!(!graph.layout.set_send(BusId(2), BusId(1), 1.0, SendTap::PostFader));
+    assert!(!graph.layout.set_send(BusId(2), BusId(1), 1.0, AudioSendTap::PostFader));
     assert_eq!(graph.layout.order, order);
     assert_eq!(&*graph.layout.sends, sends.as_slice());
     let duck = acacia_audio_mixer::config::SidechainDuck {
@@ -282,11 +282,17 @@ fn control_mirror_changes_only_after_queue_accepts_command() {
     let mut mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
     mixer.set_bus_volume(BusId(1), 0.5, Fade::NONE).unwrap();
     assert!(mixer.set_bus_volume(BusId(1), 0.25, Fade::NONE).is_err());
-    assert!(mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader).is_err());
+    assert!(
+        mixer
+            .set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PostFader)
+            .is_err()
+    );
     assert_eq!(mixer.bus(BusId(1)).unwrap().volume, 0.5);
     assert_eq!(mixer.sends().count(), 0);
     rx.try_recv().unwrap();
-    mixer.set_send(BusId(1), BusId(2), 0.5, SendTap::PostFader).unwrap();
+    mixer
+        .set_send(BusId(1), BusId(2), 0.5, AudioSendTap::PostFader)
+        .unwrap();
     assert_eq!(mixer.sends().count(), 1);
 }
 
@@ -327,7 +333,7 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
                 source: BusId(1),
                 target: BusId(2),
                 level: 0.5,
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             })
             .unwrap();
         engine.render(&mut output, 4, 2, 1000);

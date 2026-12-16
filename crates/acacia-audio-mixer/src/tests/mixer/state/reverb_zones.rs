@@ -1,7 +1,7 @@
 use crate::config::{AudioBusConfig, AudioMixerSettings};
 use crate::mixer::MixerEngine;
 use crate::{AudioCommand, VoiceStart};
-use acacia_audio_core::{BusId, SpeakerLayout, VoiceId};
+use acacia_audio_core::{AudioSpeakerLayout, BusId, VoiceId};
 use acacia_audio_spatial::reverb_snapshot::{RecordedAudioRoomSend3D, RecordedAudioSendPayload};
 use acacia_audio_spatial::{MAX_REVERB_BUSES, RecordedAudioReverbZones, SpatialParams};
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -13,7 +13,7 @@ use std::sync::Arc;
 #[test]
 fn a_room_send_fades_in_on_the_dsp_clock() {
     let mut engine = MixerEngine::new_from_config(&AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         sample_rate: 1_000,
         buffer_size: 8,
         physical_voices: 2,

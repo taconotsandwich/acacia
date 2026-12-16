@@ -73,7 +73,7 @@ impl EventVoiceOptions {
             for (index, value) in effect.values.iter().enumerate() {
                 parameters.push((index, value.borrowed().into_owned()));
             }
-            effects.push(acacia_audio_voice::voice::preset::EffectPreset {
+            effects.push(acacia_audio_voice::voice::preset::AudioEffectPreset {
                 effect: definition.effect.clone(),
                 parameters,
                 bypass: effect.bypass,
@@ -163,7 +163,7 @@ impl EventVoiceOptions {
 }
 
 fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioError> {
-    let mut bytes = instance.effects.len() * size_of::<acacia_audio_voice::voice::preset::EffectPreset>()
+    let mut bytes = instance.effects.len() * size_of::<acacia_audio_voice::voice::preset::AudioEffectPreset>()
         + instance.sends.iter().flatten().count() * size_of::<acacia_audio_voice::voice::routing::VoiceSend>()
         + acacia_audio_voice::voice::modulation::MAX_MODULATORS
             * size_of::<Option<acacia_audio_voice::voice::modulation::Modulator>>()

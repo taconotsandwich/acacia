@@ -16,8 +16,8 @@ use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
+use acacia_audio_voice::voice::preset::AudioEffectPreset;
 use acacia_audio_voice::voice::preset::EffectDefinition;
-use acacia_audio_voice::voice::preset::EffectPreset;
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use std::sync::Arc;
 
@@ -39,7 +39,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
 
 fn event() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
-    definition.effects = vec![EffectPreset {
+    definition.effects = vec![AudioEffectPreset {
         effect: EffectDefinition::Registered {
             processor: "event gain".into(),
         },

@@ -335,7 +335,7 @@ pub unsafe extern "C" fn audio_probe_alive(probe: *mut Probe) -> i32 {
         );
         return 0;
     }
-    i32::from(state.voice_state(probe.voice) == acacia_audio::VoiceState::Playing)
+    i32::from(state.voice_state(probe.voice) == acacia_audio::AudioPlaybackState::Playing)
 }
 
 #[no_mangle]

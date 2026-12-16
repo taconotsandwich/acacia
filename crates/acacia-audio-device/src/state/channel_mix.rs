@@ -2,12 +2,12 @@ use super::AudioState;
 use acacia_audio_core::{AudioError, ChannelMixMatrix, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 impl AudioState {
     pub(crate) fn default_mix_matrix(
         &self,
-        input: &acacia_audio_core::SpeakerLayout,
+        input: &acacia_audio_core::AudioSpeakerLayout,
     ) -> Result<acacia_audio_core::PreparedMixMatrix, AudioError> {
         let output = self
             .mix_layout()
@@ -36,7 +36,7 @@ impl AudioState {
     }
 
     pub fn voice_mix_matrix(&self, voice: VoiceId) -> Result<Option<&ChannelMixMatrix>, AudioError> {
-        if self.voice_state(voice) == VoiceState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(AudioError::InvalidParameter {
                 name: "voice",
                 reason: "is not playing",

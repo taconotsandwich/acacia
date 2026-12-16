@@ -59,7 +59,7 @@ use acacia_audio_core::resample;
 use resample::{ResampleSpec, convert_source_format_into, streaming_input_frames};
 
 fn source_frame_limit(voice: &ActiveVoice, frames: usize) -> usize {
-    let stop = (voice.state == VoiceState::Stopping).then_some(voice.fade.remaining_samples() as usize);
+    let stop = (voice.state == AudioPlaybackState::Stopping).then_some(voice.fade.remaining_samples() as usize);
     let transition = voice
         .transition_out
         .then_some(voice.seek_ramp.remaining_samples() as usize);

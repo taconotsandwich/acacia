@@ -1,6 +1,6 @@
 use super::*;
 use crate::command_capture::RecordedAudioCommand;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_spatial::{SpatialParams, spatial::attenuation::AttenuationModel};
 
 fn spatial() -> SpatialParams {
@@ -19,7 +19,7 @@ fn replay_spatial_commands_admit_curves_and_release_their_last_owner() {
     let mut context = voice_history::context(&run);
     let memory = context.graphs.memory.clone();
     let before = memory.usage(None).reserved_bytes;
-    let layout = SpeakerLayout::stereo();
+    let layout = AudioSpeakerLayout::stereo();
     for update in [false, true] {
         let make = || {
             if update {

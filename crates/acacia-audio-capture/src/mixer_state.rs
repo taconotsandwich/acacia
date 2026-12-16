@@ -4,7 +4,7 @@ use crate::{
     RecordedBusGraph, RecordedPreparedVoice, graph_replay::ReplayContext, transition_voice::BorrowedPreparedVoice,
 };
 use acacia_audio_capture_api::AudioCommandApplication;
-use acacia_audio_core::{AudioError, BusId, RenderLimits, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioSpeakerLayout, BusId, RenderLimits};
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::{ActiveVoice, RecordedReflections, ReflectionStorage};
 use acacia_audio_mixer::spatial::voice::SpatialVoiceState;
@@ -29,7 +29,7 @@ pub struct RecordedMixerState<
     V = Vec<Option<RecordedMixerVoice>>,
     S = Vec<Option<RecordedSpatialVoice>>,
     R = RecordedAudioReverbZones,
-    L = SpeakerLayout,
+    L = AudioSpeakerLayout,
     C = Vec<u8>,
     Q = Vec<crate::RecordedGroupCheckpoint>,
     T = Vec<Option<crate::RecordedTransition>>,

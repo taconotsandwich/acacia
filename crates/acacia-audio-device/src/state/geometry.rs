@@ -11,7 +11,7 @@ use acacia_audio_spatial::{
 };
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use acacia_audio_spatial::{geometry::GeometryOcclusionStatus, spatial::listeners::ListenerSelection};
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use std::sync::atomic::Ordering;
@@ -55,7 +55,7 @@ pub(super) fn position_update(command: &AudioCommand) -> Option<(VoiceId, Option
 
 impl AudioState {
     pub fn voice_geometry_occlusion(&self, voice: VoiceId) -> Result<Option<GeometryOcclusionState>, AudioError> {
-        if self.voice_state(voice) == VoiceState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self.tracked(voice)?.geometry.as_ref().map(|value| value.state))

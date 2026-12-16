@@ -1,11 +1,11 @@
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::SendTap;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
-use acacia_audio_clock::{AudioEffect, EffectTarget, Quantization};
+use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -91,7 +91,7 @@ pub enum AudioLiveEdit {
         source: BusId,
         target: BusId,
         level: f32,
-        tap: SendTap,
+        tap: AudioSendTap,
     },
     VcaVolume {
         vca: VcaId,
@@ -115,7 +115,7 @@ pub enum AudioLiveEdit {
         effect: AudioEffect,
     },
     EffectAdd {
-        target: EffectTarget,
+        target: AudioEffectTargetKind,
         config: AudioEffectConfig,
     },
     EventStart {
@@ -400,25 +400,25 @@ impl AudioLiveEdit {
     fn apply_effect(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
             Self::EffectParameter { effect, index, value } => match effect.target {
-                EffectTarget::Voice(_) => context.audio.set_effect_param(*effect, *index, value.borrowed())?,
-                EffectTarget::Bus(_) => context.mixer.set_effect_param(*effect, *index, value.borrowed())?,
+                AudioEffectTargetKind::Voice(_) => context.audio.set_effect_param(*effect, *index, value.borrowed())?,
+                AudioEffectTargetKind::Bus(_) => context.mixer.set_effect_param(*effect, *index, value.borrowed())?,
             },
             Self::EffectBypass { effect, bypass } => match effect.target {
-                EffectTarget::Voice(_) => context.audio.set_effect_bypass(*effect, *bypass)?,
-                EffectTarget::Bus(_) => context.mixer.set_effect_bypass(*effect, *bypass)?,
+                AudioEffectTargetKind::Voice(_) => context.audio.set_effect_bypass(*effect, *bypass)?,
+                AudioEffectTargetKind::Bus(_) => context.mixer.set_effect_bypass(*effect, *bypass)?,
             },
             Self::EffectMove { effect, position } => match effect.target {
-                EffectTarget::Voice(_) => context.audio.move_effect(*effect, *position)?,
-                EffectTarget::Bus(_) => context.mixer.move_effect(*effect, *position)?,
+                AudioEffectTargetKind::Voice(_) => context.audio.move_effect(*effect, *position)?,
+                AudioEffectTargetKind::Bus(_) => context.mixer.move_effect(*effect, *position)?,
             },
             Self::EffectRemove { effect } => match effect.target {
-                EffectTarget::Voice(_) => context.audio.remove_effect(*effect)?,
-                EffectTarget::Bus(_) => context.mixer.remove_effect(*effect)?,
+                AudioEffectTargetKind::Voice(_) => context.audio.remove_effect(*effect)?,
+                AudioEffectTargetKind::Bus(_) => context.mixer.remove_effect(*effect)?,
             },
             Self::EffectAdd { target, config } => {
                 let handle = match *target {
-                    EffectTarget::Voice(voice) => context.audio.add_effect(voice, config)?,
-                    EffectTarget::Bus(bus) => context.mixer.add_effect(bus, config)?,
+                    AudioEffectTargetKind::Voice(voice) => context.audio.add_effect(voice, config)?,
+                    AudioEffectTargetKind::Bus(bus) => context.mixer.add_effect(bus, config)?,
                 };
                 return Ok(AudioLiveEditResult::Effect { handle });
             }

@@ -8,7 +8,7 @@ fn playing(
 ) -> (
     Harness,
     AudioEventId,
-    acacia_audio_voice::voice::modulation::ModulatorHandle,
+    acacia_audio_voice::voice::modulation::AudioModulation,
 ) {
     let mut h = Harness::new(capacity);
     h.clip("tone", 48_000);

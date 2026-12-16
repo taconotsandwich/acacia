@@ -4,7 +4,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 use super::status_from_audio_error;
 
@@ -100,7 +100,7 @@ pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
             let voice_id = VoiceId(voice_id);
             if !state.has_voice(voice_id) {
                 2
-            } else if state.voice_state(voice_id) == VoiceState::Inactive {
+            } else if state.voice_state(voice_id) == AudioPlaybackState::Inactive {
                 1
             } else {
                 0
@@ -157,11 +157,11 @@ pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
                 return 0;
             }
             match state.voice_state(voice_id) {
-                VoiceState::Playing => 1,
-                VoiceState::Paused => 2,
-                VoiceState::Stopping => 3,
-                VoiceState::Virtualized => 4,
-                VoiceState::Inactive => 5,
+                AudioPlaybackState::Playing => 1,
+                AudioPlaybackState::Paused => 2,
+                AudioPlaybackState::Stopping => 3,
+                AudioPlaybackState::Virtualized => 4,
+                AudioPlaybackState::Inactive => 5,
             }
         })
         .unwrap_or(0)

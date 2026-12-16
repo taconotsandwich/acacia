@@ -1,4 +1,4 @@
-use acacia_audio::SendTap;
+use acacia_audio::AudioSendTap;
 use acacia_audio_mixer::config::AudioSidechainConfig;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
@@ -43,7 +43,7 @@ fn set(path: &str, value: &str) -> FieldEdit {
     FieldEdit::set(path, value)
 }
 
-fn send(source: &str, target: &str, level: f32, tap: SendTap) -> SendChoice {
+fn send(source: &str, target: &str, level: f32, tap: AudioSendTap) -> SendChoice {
     SendChoice {
         source: source.to_string(),
         target: target.to_string(),
@@ -100,7 +100,7 @@ fn a_parent_must_exist_and_may_not_close_a_cycle() {
 #[test]
 fn a_new_send_writes_every_field_and_the_mixer_refuses_a_bad_one() {
     assert_eq!(
-        plan_add_send(MIXER, &send("Music", "Return", 0.25, SendTap::PreFader)).unwrap(),
+        plan_add_send(MIXER, &send("Music", "Return", 0.25, AudioSendTap::PreFader)).unwrap(),
         vec![
             FieldEdit::Add { path: "sends".into() },
             set("sends[1].source", "Music"),
@@ -110,19 +110,19 @@ fn a_new_send_writes_every_field_and_the_mixer_refuses_a_bad_one() {
         ]
     );
     assert!(
-        plan_add_send(MIXER, &send("Stems", "Return", 1.0, SendTap::PostFader))
+        plan_add_send(MIXER, &send("Stems", "Return", 1.0, AudioSendTap::PostFader))
             .unwrap_err()
             .to_string()
             .contains("duplicate send")
     );
     assert!(
-        plan_add_send(MIXER, &send("Music", "Nowhere", 1.0, SendTap::PostFader))
+        plan_add_send(MIXER, &send("Music", "Nowhere", 1.0, AudioSendTap::PostFader))
             .unwrap_err()
             .to_string()
             .contains("Nowhere")
     );
     assert!(
-        plan_add_send(MIXER, &send("Music", "Return", -1.0, SendTap::PostFader))
+        plan_add_send(MIXER, &send("Music", "Return", -1.0, AudioSendTap::PostFader))
             .unwrap_err()
             .to_string()
             .contains("send level")
@@ -132,15 +132,15 @@ fn a_new_send_writes_every_field_and_the_mixer_refuses_a_bad_one() {
 #[test]
 fn editing_a_send_touches_only_what_differs() {
     assert_eq!(
-        plan_set_send(MIXER, 0, &send("Stems", "Return", 0.5, SendTap::PreFader)).unwrap(),
+        plan_set_send(MIXER, 0, &send("Stems", "Return", 0.5, AudioSendTap::PreFader)).unwrap(),
         vec![set("sends[0].tap", "PreFader")]
     );
     assert_eq!(
-        plan_set_send(MIXER, 0, &send("Stems", "Return", 0.75, SendTap::PostFader)).unwrap(),
+        plan_set_send(MIXER, 0, &send("Stems", "Return", 0.75, AudioSendTap::PostFader)).unwrap(),
         vec![set("sends[0].level", "0.75")]
     );
     assert!(matches!(
-        plan_set_send(MIXER, 4, &send("Stems", "Return", 0.5, SendTap::PostFader)),
+        plan_set_send(MIXER, 4, &send("Stems", "Return", 0.5, AudioSendTap::PostFader)),
         Err(MixerPlanError::MissingSend { index: 4 })
     ));
     assert_eq!(
@@ -158,8 +158,8 @@ fn editing_a_send_touches_only_what_differs() {
 
 #[test]
 fn a_tap_is_one_of_two_names_and_blank_is_the_default() {
-    assert_eq!(parse_tap("").unwrap(), SendTap::PostFader);
-    assert_eq!(parse_tap("PreFader").unwrap(), SendTap::PreFader);
+    assert_eq!(parse_tap("").unwrap(), AudioSendTap::PostFader);
+    assert_eq!(parse_tap("PreFader").unwrap(), AudioSendTap::PreFader);
     assert!(matches!(
         parse_tap("Sideways"),
         Err(MixerPlanError::InvalidSendTap { ref value }) if value == "Sideways"

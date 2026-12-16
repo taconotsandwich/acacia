@@ -9,7 +9,7 @@ use std::path::Path;
 use acacia_app::App;
 use acacia_audio::{
     AmbisonicOrder, AudioClip, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlacement, AudioPlayOptions,
-    AudioPlugin, AudioState, HapticMotors, HrtfSpatializer, SpeakerLayout, VoiceId,
+    AudioPlugin, AudioSpeakerLayout, AudioState, HapticMotors, HrtfSpatializer, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
 use glam::Vec3;
@@ -272,7 +272,7 @@ fn direction() -> Vec3 {
 /// The left channel's share of a third-order field under the decoder of `order`.
 fn expected_share(order: AmbisonicOrder) -> f32 {
     let encoded = order.encoding_matrix(direction()).unwrap();
-    let decoder = order.decoding_matrix(&SpeakerLayout::stereo()).unwrap();
+    let decoder = order.decoding_matrix(&AudioSpeakerLayout::stereo()).unwrap();
     let energy = |output| {
         let gain: f32 = (0..decoder.input_channels())
             .map(|input| decoder.gain(output, input).unwrap() * encoded.gain(input, 0).unwrap())

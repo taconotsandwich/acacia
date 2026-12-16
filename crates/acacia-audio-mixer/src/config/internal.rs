@@ -1,15 +1,15 @@
 use super::*;
 
 pub trait AudioConfigInternal: Sized {
-    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::SpeakerLayout;
+    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::AudioSpeakerLayout;
 
     fn validate(&self) -> Result<(), SettingsError>;
 }
 
 impl AudioConfigInternal for AudioMixerSettings {
-    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::SpeakerLayout {
+    fn resolved_mix_layout(&self, default_channels: usize) -> acacia_audio_core::AudioSpeakerLayout {
         self.mix_layout.clone().unwrap_or_else(|| {
-            acacia_audio_core::SpeakerLayout::for_channels(
+            acacia_audio_core::AudioSpeakerLayout::for_channels(
                 default_channels.clamp(1, acacia_audio_core::MAX_AUDIO_CHANNELS) as u16,
             )
             .expect("bounded mixer channels")

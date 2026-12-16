@@ -14,7 +14,7 @@ impl MixerEngine {
                 continue;
             }
             let volume = voice.audibility(&self.listeners, sample);
-            let paused = voice.state == VoiceState::Paused || self.graph.paused(voice.bus);
+            let paused = voice.state == AudioPlaybackState::Paused || self.graph.paused(voice.bus);
             // Truncation below keeps low scores when slots are spare, so a
             // voice under its threshold has to leave before the ranking.
             if !paused && voice.below_virtual_threshold(volume) {
@@ -75,7 +75,7 @@ impl MixerEngine {
             };
             if voice.virtualization.behavior == VirtualBehavior::Continue
                 || voice.preset_pending
-                || voice.state == VoiceState::Paused
+                || voice.state == AudioPlaybackState::Paused
                 || self.graph.paused(voice.bus)
                 || voice.group_start.as_ref().is_some_and(|group| group.sample().is_none())
             {
@@ -110,7 +110,7 @@ impl ActiveVoice {
     /// A voice on its way out plays out from where it is.
     fn rewinds_on_return(&self) -> bool {
         self.virtualization.behavior == VirtualBehavior::PlayFromBeginning
-            && self.state != VoiceState::Stopping
+            && self.state != AudioPlaybackState::Stopping
             && !self.transition_out
     }
 

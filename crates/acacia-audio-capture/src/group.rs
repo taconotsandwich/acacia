@@ -2,7 +2,7 @@ use super::RecordedPlayback;
 use super::graph_replay::ReplayContext;
 use super::source::BorrowedPlayback;
 use acacia_audio_capture_api::RecordedGroupGate;
-use acacia_audio_core::{AudioError, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioSpeakerLayout};
 use acacia_audio_mixer::AudioCommand;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
@@ -65,7 +65,7 @@ impl RecordedVoiceGroup {
 
     pub(super) fn prepare(
         self,
-        layout: &SpeakerLayout,
+        layout: &AudioSpeakerLayout,
         rate: u32,
         context: &mut ReplayContext,
     ) -> Result<AudioCommand, AudioError> {

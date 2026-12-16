@@ -12,8 +12,8 @@ use crate::ParameterDefinition;
 use crate::ParameterFlags;
 use crate::ParameterKind;
 use crate::config::{
-    AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioSidechainConfig, AudioVcaConfig,
-    SendTap,
+    AudioBusConfig, AudioMixerSettings, AudioRetiredBusConfig, AudioSendConfig, AudioSendTap, AudioSidechainConfig,
+    AudioVcaConfig,
 };
 use acacia_audio_effects::AudioEffectConfig;
 
@@ -166,7 +166,7 @@ fn the_schema_declares_every_field_a_mixer_stores() {
             source: "Stems".to_string(),
             target: "Music".to_string(),
             level: 0.5,
-            tap: SendTap::PreFader,
+            tap: AudioSendTap::PreFader,
         }],
         vcas: vec![AudioVcaConfig {
             name: "Group".to_string(),

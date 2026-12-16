@@ -280,11 +280,11 @@ impl MixerEngine {
                 .active_voices
                 .get_mut(&old)
                 .or_else(|| self.scheduled_voices.get_mut(&old).map(|entry| &mut entry.voice));
-            if let Some(voice) = voice.filter(|voice| voice.state != VoiceState::Stopping) {
+            if let Some(voice) = voice.filter(|voice| voice.state != AudioPlaybackState::Stopping) {
                 voice.state = if paused {
-                    VoiceState::Paused
+                    AudioPlaybackState::Paused
                 } else {
-                    VoiceState::Playing
+                    AudioPlaybackState::Playing
                 };
                 voice.report(
                     if paused {

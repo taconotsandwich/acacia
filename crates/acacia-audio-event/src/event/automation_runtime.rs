@@ -1,6 +1,6 @@
 use super::instance::EventInstance;
 use super::runtime::AudioEvents;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -50,7 +50,12 @@ impl AudioEvents {
                         .ok_or_else(|| AudioError::InvalidBus(target_bus.clone()))?;
                     let send = mixer.get_send(source, target);
                     if send.is_none_or(|(level, _)| level != value) {
-                        mixer.set_send(source, target, value, send.map_or(SendTap::PostFader, |(_, tap)| tap))?;
+                        mixer.set_send(
+                            source,
+                            target,
+                            value,
+                            send.map_or(AudioSendTap::PostFader, |(_, tap)| tap),
+                        )?;
                     }
                 }
                 AutomationTarget::LayerVolume { .. }

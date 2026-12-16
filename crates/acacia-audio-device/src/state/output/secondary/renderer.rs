@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, ChannelMixMatrix, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioSpeakerLayout, ChannelMixMatrix};
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_audio_pcm::AudioPcmFormat;
 use acacia_audio_pcm::AudioPcmStatus;
@@ -124,7 +124,12 @@ impl SecondaryRenderer {
         self.sample_rate
     }
     /// Convert to a device that has another channel count than the mix.
-    pub fn convert_to(&mut self, mix: &SpeakerLayout, channels: u16, memory: &AudioMemory) -> Result<(), AudioError> {
+    pub fn convert_to(
+        &mut self,
+        mix: &AudioSpeakerLayout,
+        channels: u16,
+        memory: &AudioMemory,
+    ) -> Result<(), AudioError> {
         self.device_channels = usize::from(channels);
         if self.device_channels == self.mix_channels {
             return Ok(());
@@ -135,7 +140,7 @@ impl SecondaryRenderer {
         self.scratch = vec![0.0; samples];
         self.matrix = Some(ChannelMixMatrix::for_layouts(
             mix,
-            &SpeakerLayout::for_channels(channels)?,
+            &AudioSpeakerLayout::for_channels(channels)?,
         ));
         Ok(())
     }

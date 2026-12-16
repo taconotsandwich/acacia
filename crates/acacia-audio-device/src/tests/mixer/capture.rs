@@ -21,15 +21,15 @@ mod manual;
 
 #[test]
 fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
-    use acacia_audio_core::{AudioClipMetadata, Speaker, SpeakerLayout};
+    use acacia_audio_core::{AudioClipMetadata, AudioSpeakerLayout, Speaker};
     let file = Scratch::new("speaker-layout");
     let layouts = [
-        SpeakerLayout::mono(),
-        SpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap(),
-        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-        SpeakerLayout::surround_5_1(),
-        SpeakerLayout::surround_7_1_4(),
-        SpeakerLayout::discrete(64).unwrap(),
+        AudioSpeakerLayout::mono(),
+        AudioSpeakerLayout::new(vec![Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::surround_5_1(),
+        AudioSpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
     ];
     for layout in layouts {
         for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
@@ -68,7 +68,7 @@ fn captured_wave_speakers_and_samples_survive_wide_and_reordered_layouts() {
             let mut order: Vec<usize> = (0..channels).collect();
             let expected_layout = if let Some(speakers) = layout.speakers() {
                 order.sort_unstable_by_key(|index| speakers[*index] as u8);
-                SpeakerLayout::new(order.iter().map(|index| speakers[*index]).collect()).unwrap()
+                AudioSpeakerLayout::new(order.iter().map(|index| speakers[*index]).collect()).unwrap()
             } else {
                 layout.clone()
             };
@@ -314,7 +314,7 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
     let file = Scratch::new("pause-callback");
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
-        &acacia_audio_core::SpeakerLayout::stereo(),
+        &acacia_audio_core::AudioSpeakerLayout::stereo(),
         Arc::new(acacia_audio_clock::DspClock::new(RATE)),
         &float_options(),
         None,
@@ -384,7 +384,7 @@ fn the_tap_never_allocates_on_the_callback() {
     };
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
-        &acacia_audio_core::SpeakerLayout::stereo(),
+        &acacia_audio_core::AudioSpeakerLayout::stereo(),
         Arc::new(acacia_audio_clock::DspClock::new(RATE)),
         &options,
         None,
@@ -408,7 +408,7 @@ fn a_block_of_another_shape_is_dropped() {
     let file = Scratch::new("shape");
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
-        &acacia_audio_core::SpeakerLayout::stereo(),
+        &acacia_audio_core::AudioSpeakerLayout::stereo(),
         Arc::new(acacia_audio_clock::DspClock::new(RATE)),
         &float_options(),
         None,

@@ -38,7 +38,7 @@ impl From<AudioEffectConfig> for EffectDefinition {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct EffectPreset {
+pub struct AudioEffectPreset {
     pub effect: EffectDefinition,
     #[serde(default)]
     pub parameters: Vec<(usize, AudioEffectParameterValue<'static>)>,
@@ -46,7 +46,7 @@ pub struct EffectPreset {
     pub bypass: bool,
 }
 
-impl From<AudioEffectConfig> for EffectPreset {
+impl From<AudioEffectConfig> for AudioEffectPreset {
     fn from(effect: AudioEffectConfig) -> Self {
         Self {
             effect: effect.into(),
@@ -56,7 +56,7 @@ impl From<AudioEffectConfig> for EffectPreset {
     }
 }
 
-impl EffectPreset {
+impl AudioEffectPreset {
     pub fn validate(&self) -> Result<(), AudioError> {
         if self.parameters.len() > MAX_AUDIO_EFFECT_PARAMETERS {
             return Err(invalid("at most 64 parameter edits are supported"));
@@ -110,7 +110,7 @@ fn invalid(reason: &'static str) -> AudioError {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AudioPreset {
-    pub effects: Vec<EffectPreset>,
+    pub effects: Vec<AudioEffectPreset>,
     pub sends: Vec<VoiceSend>,
     /// Slots in order; `None` preserves an empty slot without shifting later slots.
     pub modulators: Vec<Option<crate::voice::modulation::Modulator>>,

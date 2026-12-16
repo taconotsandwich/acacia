@@ -43,7 +43,7 @@ impl PreparedPreset {
         preset: &AudioPreset,
         mut prepare_effect: impl FnMut(
             usize,
-            &acacia_audio_voice::voice::preset::EffectPreset,
+            &acacia_audio_voice::voice::preset::AudioEffectPreset,
         ) -> Result<acacia_audio_mixer::effects::chain::PreparedEffect, AudioError>,
         memory: &AudioMemory,
         mut validate_modulator: impl FnMut(&Modulator) -> Result<(), AudioError>,

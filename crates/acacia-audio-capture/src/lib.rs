@@ -144,7 +144,7 @@ pub(crate) type MixerCheckpoint<GraphDefinition> = RecordedMixerState<
     Vec<Option<RecordedMixerVoice<MixerCheckpointVoice<GraphDefinition>>>>,
     Vec<Option<RecordedSpatialVoice>>,
     acacia_audio_spatial::RecordedAudioReverbZones,
-    acacia_audio_core::SpeakerLayout,
+    acacia_audio_core::AudioSpeakerLayout,
     Vec<u8>,
     Vec<RecordedGroupCheckpoint>,
     Vec<Option<RecordedTransition<Vec<MixerCheckpointVoice<GraphDefinition>>>>>,

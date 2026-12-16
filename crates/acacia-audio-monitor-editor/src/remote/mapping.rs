@@ -4,8 +4,8 @@
 
 use acacia_audio::HdrConfig;
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEventId, AudioEventInspection, AudioInspection,
-    AudioLiveEdit, BusId, EffectTarget, ParameterKind, SendTap,
+    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEventId, AudioEventInspection,
+    AudioInspection, AudioLiveEdit, AudioSendTap, BusId, ParameterKind,
 };
 use serde_json::Value;
 
@@ -34,7 +34,7 @@ pub enum RemoteTarget {
     Send {
         source: String,
         target: String,
-        tap: SendTap,
+        tap: AudioSendTap,
     },
     /// A value of the effect at `position` in the chain of `bus`, which `chain`
     /// spells out: a position means nothing in a chain of another shape.
@@ -237,7 +237,7 @@ fn map_effect(
     index: usize,
     value: &AudioEffectParameterValue<'static>,
 ) -> Mapped {
-    let EffectTarget::Bus(id) = handle.target else {
+    let AudioEffectTargetKind::Bus(id) = handle.target else {
         return transient(VOICE);
     };
     let Some(bus) = mix.buses.iter().find(|held| held.id == id) else {

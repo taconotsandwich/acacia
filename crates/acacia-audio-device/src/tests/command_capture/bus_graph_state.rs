@@ -3,9 +3,9 @@ use acacia_audio_capture::RecordedBusGraph;
 use acacia_audio_capture::analyzers::replay::AnalyzerReplayRegistry;
 use acacia_audio_capture::bus_graph::recorded::BorrowedBusGraph;
 use acacia_audio_capture_api::FadeState;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -62,9 +62,13 @@ fn graph() -> Box<BusGraph> {
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.25, SendTap::PreFader));
-    assert!(graph.layout.set_send(BusId(41), BusId(9), 0.47, SendTap::PostFader));
-    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.0, SendTap::PreFader));
+    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.25, AudioSendTap::PreFader));
+    assert!(
+        graph
+            .layout
+            .set_send(BusId(41), BusId(9), 0.47, AudioSendTap::PostFader)
+    );
+    assert!(graph.layout.set_send(BusId(41), BusId(0), 0.0, AudioSendTap::PreFader));
     assert!(graph.layout.set_sidechain(
         BusId(41),
         Some(SidechainDuck {
@@ -243,7 +247,7 @@ fn command_capture_bus_checkpoint_rejects_malformed_histories_and_routing() {
                     source: 2,
                     target: 1,
                     level: 0.1,
-                    tap: SendTap::PreFader,
+                    tap: AudioSendTap::PreFader,
                 })
             }
             3 => broken.sidechains[1].as_mut().unwrap().key_bus = BusId(999),

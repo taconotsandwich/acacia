@@ -2,7 +2,7 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_core::{BusId, SpeakerLayout};
+use acacia_audio_core::{AudioSpeakerLayout, BusId};
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::mixer::capture::CaptureShared;
@@ -32,7 +32,7 @@ fn options() -> AudioCaptureOptions {
 fn capture_budget_rejection_precedes_allocation_and_preserves_destination() {
     let memory = AudioMemory::default();
     let path = FilePath::new("rejected");
-    let layout = SpeakerLayout::stereo();
+    let layout = AudioSpeakerLayout::stereo();
     let clock = Arc::new(DspClock::new(48_000));
     let (tap, handle) =
         acacia_audio_mixer::mixer::capture::start(&path.0, &layout, clock.clone(), &options(), Some(&memory)).unwrap();
@@ -63,9 +63,14 @@ fn capture_budget_rejection_precedes_allocation_and_preserves_destination() {
 fn capture_ring_budget_follows_both_endpoints_and_retained_status() {
     for reader_first in [false, true] {
         let memory = AudioMemory::default();
-        let (mut tap, mut consumer) =
-            acacia_audio_mixer::mixer::capture::pair(&SpeakerLayout::stereo(), 48_000, &options(), 8, Some(&memory))
-                .unwrap();
+        let (mut tap, mut consumer) = acacia_audio_mixer::mixer::capture::pair(
+            &AudioSpeakerLayout::stereo(),
+            48_000,
+            &options(),
+            8,
+            Some(&memory),
+        )
+        .unwrap();
         let shared = tap.shared.clone();
         let live = memory.usage(None).reserved_bytes;
         let operations = measure_memory_operations(|| tap.analyze(&[0.25; 8], 2, 48_000, 0));
@@ -93,7 +98,7 @@ fn capture_ring_budget_follows_both_endpoints_and_retained_status() {
 fn capture_worker_buffers_release_before_a_retained_tap() {
     let memory = AudioMemory::default();
     let path = FilePath::new("writer-release");
-    let layout = SpeakerLayout::stereo();
+    let layout = AudioSpeakerLayout::stereo();
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &path.0,
         &layout,

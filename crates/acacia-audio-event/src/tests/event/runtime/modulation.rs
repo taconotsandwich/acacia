@@ -119,7 +119,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         gain(0.5),
         Modulator::send(
             acacia_audio_core::BusId(42),
-            acacia_audio_clock::SendTap::PreFader,
+            acacia_audio_clock::AudioSendTap::PreFader,
             gain(0.25).source,
         ),
         Modulator::playback_rate(envelope(0.01, 0.2).source),
@@ -137,7 +137,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
     definition.sends = vec![acacia_audio_voice::voice::routing::VoiceSend {
         bus: acacia_audio_core::BusId(42),
         level: 0.5,
-        tap: acacia_audio_clock::SendTap::PreFader,
+        tap: acacia_audio_clock::AudioSendTap::PreFader,
     }];
     let decoded: AudioEvent = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);

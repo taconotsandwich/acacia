@@ -4,8 +4,8 @@ use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::AudioCommandDisposition;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::Speaker;
-use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::Waveform;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -429,7 +429,9 @@ fn command_capture_replay_preserves_seeded_graph_generators_dsp_and_ir_channel_m
             |name| {
                 Some(Arc::new(if name == "ir" {
                     AudioClip::buffered(vec![0.3, 0.8, -0.1, 0.2].into(), 48000, 2, 2, 2.0 / 48000.0)
-                        .with_speaker_layout(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap())
+                        .with_speaker_layout(
+                            AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+                        )
                         .unwrap()
                 } else {
                     clip()

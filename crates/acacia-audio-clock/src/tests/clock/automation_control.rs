@@ -53,12 +53,12 @@ fn each_target_admits_its_own_value_range() {
         ClockAutomationTarget::VoiceSend {
             voice,
             bus,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         },
         ClockAutomationTarget::BusSend {
             source: bus,
             destination: BusId(3),
-            tap: SendTap::PreFader,
+            tap: AudioSendTap::PreFader,
         },
     ];
     for target in gains {
@@ -71,7 +71,7 @@ fn each_target_admits_its_own_value_range() {
         &[-24.5, 24.5],
     );
     let effect = AudioEffect {
-        target: EffectTarget::Bus(bus),
+        target: AudioEffectTargetKind::Bus(bus),
         slot: 0,
         generation: 1,
     };

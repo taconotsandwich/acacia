@@ -15,7 +15,7 @@ use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::{state::options::AudioPlacement, state::options::AudioPlayOptions};
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_voice::voice::scoring::VirtualVoice;
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 #[cfg(feature = "test-support")]
 pub mod command;
@@ -121,9 +121,9 @@ impl AudioState {
         self.send_control(AudioCommand::StopVoice { voice_id, fade })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
             voice.state = if fade.seconds > 0.0 {
-                VoiceState::Stopping
+                AudioPlaybackState::Stopping
             } else {
-                VoiceState::Inactive
+                AudioPlaybackState::Inactive
             };
         }
         Ok(())
@@ -146,7 +146,7 @@ impl AudioState {
     pub fn pause(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::PauseVoice { voice_id })?;
         if let Some(voice) = self.find_voice_mut(voice_id) {
-            voice.state = VoiceState::Paused;
+            voice.state = AudioPlaybackState::Paused;
         }
         Ok(())
     }
@@ -154,9 +154,9 @@ impl AudioState {
     pub fn resume(&mut self, voice_id: VoiceId) -> Result<(), AudioError> {
         self.send_control(AudioCommand::ResumeVoice { voice_id })?;
         if let Some(voice) = self.find_voice_mut(voice_id)
-            && voice.state == VoiceState::Paused
+            && voice.state == AudioPlaybackState::Paused
         {
-            voice.state = VoiceState::Playing;
+            voice.state = AudioPlaybackState::Playing;
         }
         Ok(())
     }
@@ -199,22 +199,22 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn voice_state(&self, voice_id: VoiceId) -> VoiceState {
+    pub fn voice_state(&self, voice_id: VoiceId) -> AudioPlaybackState {
         if let Some(tracked) = self.tracked_voices.get(&voice_id) {
             let state = tracked.monitor.read().state;
             if state.is_terminal() {
-                return VoiceState::Inactive;
+                return AudioPlaybackState::Inactive;
             }
             if state == acacia_audio_core::AudioRenderState::Virtualized
                 && self
                     .find_voice(voice_id)
-                    .is_some_and(|voice| voice.state == VoiceState::Playing)
+                    .is_some_and(|voice| voice.state == AudioPlaybackState::Playing)
             {
-                return VoiceState::Virtualized;
+                return AudioPlaybackState::Virtualized;
             }
         }
         self.find_voice(voice_id)
-            .map_or(VoiceState::Inactive, |voice| voice.state)
+            .map_or(AudioPlaybackState::Inactive, |voice| voice.state)
     }
 
     pub fn set_placement(&mut self, voice_id: VoiceId, placement: AudioPlacement) -> Result<(), AudioError> {
@@ -268,7 +268,7 @@ impl AudioState {
 
     #[cfg(feature = "script-bridge")]
     pub fn has_voice(&self, voice_id: VoiceId) -> bool {
-        self.voice_state(voice_id) != VoiceState::Inactive
+        self.voice_state(voice_id) != AudioPlaybackState::Inactive
     }
 
     pub fn voice_volume(&self, voice_id: VoiceId) -> Option<f32> {

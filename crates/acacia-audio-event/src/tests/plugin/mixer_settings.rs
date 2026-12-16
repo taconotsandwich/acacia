@@ -5,7 +5,7 @@ use crate::AudioEvents;
 use crate::plugin::AudioPlugin;
 use acacia_audio_analysis::{EnvelopeMode, EnvelopeOptions};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::{AudioClip, AudioMemory, ConcurrencyOptions, SpeakerLayout};
+use acacia_audio_core::{AudioClip, AudioMemory, AudioSpeakerLayout, ConcurrencyOptions};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::{
@@ -38,7 +38,7 @@ const REDUCTION_DB: f32 = 9.0;
 
 fn mixer(music: Option<HdrConfig>, master: Option<HdrConfig>) -> AudioMixerSettings {
     AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         sample_rate: 48_000,
         buffer_size: BLOCK as u32,
         master: AudioMasterConfig {

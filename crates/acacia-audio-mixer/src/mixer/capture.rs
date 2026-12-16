@@ -98,7 +98,7 @@ impl CaptureShared {
 /// What a replay needs to rebuild a file capture tap.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordedFileCaptureDefinition {
-    pub layout: acacia_audio_core::SpeakerLayout,
+    pub layout: acacia_audio_core::AudioSpeakerLayout,
     pub sample_rate: u32,
     pub options: AudioCaptureOptions,
 }
@@ -243,7 +243,7 @@ impl Drop for CaptureHandle {
 /// writer, and return the tap to install on the bus with the game's handle.
 pub fn start(
     path: &Path,
-    layout: &acacia_audio_core::SpeakerLayout,
+    layout: &acacia_audio_core::AudioSpeakerLayout,
     clock: Arc<acacia_audio_clock::DspClock>,
     options: &AudioCaptureOptions,
     memory: Option<&acacia_audio_core::AudioMemory>,
@@ -290,7 +290,7 @@ pub fn start(
     ))
 }
 pub fn pair(
-    layout: &acacia_audio_core::SpeakerLayout,
+    layout: &acacia_audio_core::AudioSpeakerLayout,
     sample_rate: u32,
     options: &AudioCaptureOptions,
     capacity: usize,

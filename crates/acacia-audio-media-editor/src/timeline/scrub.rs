@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioClipLoadType, AudioInspection, AudioMixer, AudioMixerSettings, AudioOutputMode, AudioPlayOptions,
-    AudioState, Fade, VoiceId, VoiceState,
+    AudioPlaybackState, AudioState, Fade, VoiceId,
 };
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
@@ -421,7 +421,7 @@ impl OpenSound {
         };
         let now = Instant::now();
         let state = self.app.world.resource_mut::<AudioState>();
-        if state.voice_state(voice) == VoiceState::Inactive {
+        if state.voice_state(voice) == AudioPlaybackState::Inactive {
             return false;
         }
         if !self.sounded
@@ -455,8 +455,9 @@ impl OpenSound {
     /// Whether the voice has reached its end, for a test.
     #[cfg(test)]
     pub(super) fn voice_ended(&self) -> bool {
-        self.voice
-            .is_none_or(|voice| self.app.world.resource::<AudioState>().voice_state(voice) == VoiceState::Inactive)
+        self.voice.is_none_or(|voice| {
+            self.app.world.resource::<AudioState>().voice_state(voice) == AudioPlaybackState::Inactive
+        })
     }
 
     fn hold(&self, status: &mut ScrubStatus) {

@@ -10,7 +10,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn setup(capacity: usize, channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap()),
         sample_rate: 48_000,
         buffer_size: 32,
         ..Default::default()

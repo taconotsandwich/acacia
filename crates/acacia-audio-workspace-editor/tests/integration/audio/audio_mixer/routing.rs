@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_audio::{AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState, SpeakerLayout};
+use acacia_audio::{AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, AudioState};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 use super::{DIAGNOSTICS, MIXER_PATH, MIXER_WINDOW, REDO, UNDO};
@@ -50,7 +50,7 @@ fn rendered(text: &str) -> f32 {
     const AMPLITUDE: f32 = 0.25;
     const FRAMES: usize = 4_096;
     let mut config = load_mixer(text).unwrap();
-    config.mix_layout = Some(SpeakerLayout::mono());
+    config.mix_layout = Some(AudioSpeakerLayout::mono());
     config.sample_rate = 1_000;
     config.buffer_size = 4;
     let mut app = acacia_app::App::new();

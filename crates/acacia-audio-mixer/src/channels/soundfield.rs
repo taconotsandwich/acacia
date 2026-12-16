@@ -1,6 +1,6 @@
 use acacia_audio_core::AmbisonicFormatInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::{AmbisonicFormat, AudioError, ChannelMixMatrix, SpeakerLayout};
+use acacia_audio_core::{AmbisonicFormat, AudioError, AudioSpeakerLayout, ChannelMixMatrix};
 use acacia_audio_spatial::{AmbisonicOptions, AmbisonicSpace, ListenerSelection, ListenerSet, PreparedSpatialParams};
 use glam::{Mat3, Quat, Vec3};
 
@@ -26,7 +26,7 @@ pub struct PreparedAmbisonic {
 impl PreparedAmbisonic {
     pub fn new(
         options: AmbisonicOptions,
-        output: &SpeakerLayout,
+        output: &AudioSpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<Self>, AudioError> {
         let options = options.validate()?;

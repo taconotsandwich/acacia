@@ -68,7 +68,7 @@ impl AudioState {
         self.validate_mix_matrix(source.mix_channels(), options.mix_matrix.as_ref())?;
         let input_layout = match source {
             StartSource::Clip(clip) => clip.speaker_layout()?,
-            _ => acacia_audio_core::SpeakerLayout::for_channels(source.mix_channels())?,
+            _ => acacia_audio_core::AudioSpeakerLayout::for_channels(source.mix_channels())?,
         };
         let (mut position, tracked_source) = placement_details(options.placement);
         let pose = tracked_source.and_then(|key| self.source_poses.get(&key).copied());
@@ -208,7 +208,7 @@ impl AudioState {
             min_distance,
             max_distance,
             attenuation_model,
-            state: VoiceState::Playing,
+            state: AudioPlaybackState::Playing,
             bus: options.bus,
             playback_position: start_frame,
         };

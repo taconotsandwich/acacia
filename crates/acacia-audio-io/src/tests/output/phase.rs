@@ -138,7 +138,7 @@ fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
     let config = AudioMixerSettings {
         output_backend: Some(acacia_audio_mixer::backend::AudioBackend::Phase),
         output_device: Some("phase:not-a-hal-device".into()),
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::surround_5_1()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::surround_5_1()),
         ..Default::default()
     };
     assert!(DeviceSpec::select(&config, None).is_err());

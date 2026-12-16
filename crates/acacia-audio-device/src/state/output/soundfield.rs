@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_core::{AudioClip, AudioError, ChannelMixMatrix, SpeakerLayout, VoiceId};
+use acacia_audio_core::{AudioClip, AudioError, AudioSpeakerLayout, ChannelMixMatrix, VoiceId};
 use acacia_audio_mixer::channels::soundfield_order::invalid;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
@@ -68,7 +68,7 @@ impl AudioState {
         ChannelMixMatrix::new(order.channel_count(), decoder.output_channels() as u16, gains)
     }
 
-    fn soundfield_layout(&self) -> SpeakerLayout {
+    fn soundfield_layout(&self) -> AudioSpeakerLayout {
         self.mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2))
     }

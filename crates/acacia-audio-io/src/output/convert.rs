@@ -78,7 +78,7 @@ impl FormatAdapter {
     pub(super) fn new(
         source: AudioPcmFormat,
         destination: AudioPcmFormat,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         Self::prepare(source, destination, layout, None, memory)
@@ -88,8 +88,8 @@ impl FormatAdapter {
     pub fn with_layout(
         source: AudioPcmFormat,
         destination: AudioPcmFormat,
-        layout: &acacia_audio_core::SpeakerLayout,
-        destination_layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
+        destination_layout: &acacia_audio_core::AudioSpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         Self::prepare(source, destination, layout, Some(destination_layout), memory)
@@ -98,8 +98,8 @@ impl FormatAdapter {
     fn prepare(
         source: AudioPcmFormat,
         destination: AudioPcmFormat,
-        layout: &acacia_audio_core::SpeakerLayout,
-        destination_layout: Option<&acacia_audio_core::SpeakerLayout>,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
+        destination_layout: Option<&acacia_audio_core::AudioSpeakerLayout>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let invalid = |reason| acacia_audio_core::AudioError::InvalidParameter {
@@ -133,7 +133,9 @@ impl FormatAdapter {
         )?;
         let mut scratch = ResampleScratch::new(memory)?;
         let generated_layout = if destination_layout.is_none() {
-            Some(acacia_audio_core::SpeakerLayout::for_channels(destination.channels)?)
+            Some(acacia_audio_core::AudioSpeakerLayout::for_channels(
+                destination.channels,
+            )?)
         } else {
             None
         };

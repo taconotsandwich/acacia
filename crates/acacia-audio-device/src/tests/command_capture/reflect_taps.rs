@@ -1,5 +1,5 @@
 use crate::AudioState;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use acacia_audio_spatial::spatial::ListenerState;
@@ -7,7 +7,7 @@ use acacia_audio_spatial::spatial::listeners::AudioListener;
 use acacia_audio_spatial::{
     spatial::hrtf::Spatializer, spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
 };
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -25,11 +25,11 @@ fn a_tap_outlasts_the_source_and_then_the_voice_ends() {
     prepare(&scene.run, storage(limits()));
     set_taps(&scene.run, voice, &[tap(1_000)]);
     scene.run.render(990);
-    assert!(scene.run.audio.voice_state(voice) != VoiceState::Inactive);
+    assert!(scene.run.audio.voice_state(voice) != AudioPlaybackState::Inactive);
     scene.run.render(200);
     assert!(magnitude(at(&scene.run.samples, 1_000)) > 0.0);
     scene.run.render(256);
-    assert_eq!(scene.run.audio.voice_state(voice), VoiceState::Inactive);
+    assert_eq!(scene.run.audio.voice_state(voice), AudioPlaybackState::Inactive);
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn each_listener_hears_the_reflections_of_its_own_place() {
 
 #[test]
 fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
-    let layout = SpeakerLayout::surround_7_1_4();
+    let layout = AudioSpeakerLayout::surround_7_1_4();
     let channels = layout.channels();
     let config = AudioMixerSettings {
         mix_layout: Some(layout),
@@ -318,7 +318,7 @@ fn a_full_voice_table_makes_room_when_a_voice_has_gone() {
     let first = scene.play(&impulse(), SOURCE, false);
     set_taps(&scene.run, first, &[tap(16)]);
     scene.run.render(256);
-    assert_eq!(scene.run.audio.voice_state(first), VoiceState::Inactive);
+    assert_eq!(scene.run.audio.voice_state(first), AudioPlaybackState::Inactive);
 
     let second = scene.play(&impulse(), SOURCE, false);
     set_taps(&scene.run, second, &[tap(16)]);

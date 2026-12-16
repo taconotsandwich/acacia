@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::SecondaryOutputRow;
 
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_effects::effects::AudioEffectConfig;
 
 use crate::{AudioBackend, AudioBackendError, HdrConfig, SecondaryOutputConfig};
@@ -79,7 +79,7 @@ pub struct AudioSendConfig {
     pub target: String,
     pub level: f32,
     #[serde(default)]
-    pub tap: SendTap,
+    pub tap: AudioSendTap,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

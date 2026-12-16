@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEvent, AudioEventInspection, AudioInspection,
-    AudioLiveEdit, BusId, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap, VoiceId,
+    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEffectTargetKind, AudioEvent, AudioEventInspection,
+    AudioInspection, AudioLiveEdit, AudioSendTap, BusId, Fade, HdrConfig, ParameterKind, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -106,12 +106,12 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
                 source: music.id,
                 target: bus(&mix, "Return"),
                 level: 0.1,
-                tap: SendTap::PreFader,
+                tap: AudioSendTap::PreFader,
             },
             RemoteTarget::Send {
                 source: "Music".to_owned(),
                 target: "Return".to_owned(),
-                tap: SendTap::PreFader,
+                tap: AudioSendTap::PreFader,
             },
             number(0.1),
         ),
@@ -193,7 +193,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
     let mix = audio.snapshot();
     let music = bus(&mix, "Music");
     let on_voice = AudioEffect {
-        target: EffectTarget::Voice(VoiceId(1)),
+        target: AudioEffectTargetKind::Voice(VoiceId(1)),
         slot: 0,
         generation: 1,
     };
@@ -340,15 +340,18 @@ fn each_place_reads_and_writes_through_the_plans() {
         target: "Return".to_owned(),
         tap,
     };
-    assert_eq!(authored(&send(SendTap::PostFader), &mix).unwrap(), Some(number(0.5)));
+    assert_eq!(
+        authored(&send(AudioSendTap::PostFader), &mix).unwrap(),
+        Some(number(0.5))
+    );
     assert!(
-        plan_mixer(&send(SendTap::PostFader), &number(0.25), &mix)
+        plan_mixer(&send(AudioSendTap::PostFader), &number(0.25), &mix)
             .unwrap()
             .contains(&set("sends[0].level", "0.25"))
     );
-    assert_eq!(authored(&send(SendTap::PreFader), &mix).unwrap(), None);
+    assert_eq!(authored(&send(AudioSendTap::PreFader), &mix).unwrap(), None);
     assert!(
-        plan_mixer(&send(SendTap::PreFader), &number(0.25), &mix)
+        plan_mixer(&send(AudioSendTap::PreFader), &number(0.25), &mix)
             .unwrap()
             .contains(&FieldEdit::Add {
                 path: "sends".to_owned()

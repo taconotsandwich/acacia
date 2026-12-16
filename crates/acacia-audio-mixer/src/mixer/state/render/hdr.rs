@@ -12,7 +12,7 @@ impl MixerEngine {
         self.graph.hdr.begin_chunk(frames);
         for voice in self.active_voices.slots().iter().flatten() {
             if voice.physical_slot.is_some()
-                && !matches!(voice.state, VoiceState::Paused | VoiceState::Inactive)
+                && !matches!(voice.state, AudioPlaybackState::Paused | AudioPlaybackState::Inactive)
                 && !self.graph.paused(voice.bus)
             {
                 let bus = self.graph.layout.index(voice.bus).unwrap_or(0);

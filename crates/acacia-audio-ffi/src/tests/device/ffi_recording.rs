@@ -28,7 +28,7 @@ fn setup(config: AudioMixerSettings) -> (acacia_ecs::World, crossbeam_channel::R
 
 #[test]
 fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
-    let layout = acacia_audio_core::SpeakerLayout::new(vec![
+    let layout = acacia_audio_core::AudioSpeakerLayout::new(vec![
         acacia_audio_core::Speaker::TopBackRight,
         acacia_audio_core::Speaker::SideLeft,
     ])
@@ -87,7 +87,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
         StatusCode::Ok
     );
     assert_eq!(
-        acacia_audio_core::SpeakerLayout::from_ffi(native_layout).unwrap(),
+        acacia_audio_core::AudioSpeakerLayout::from_ffi(native_layout).unwrap(),
         layout
     );
     assert_eq!(clip.speaker_layout().unwrap(), layout);

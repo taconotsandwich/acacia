@@ -11,7 +11,7 @@ use crossbeam_channel::Receiver;
 use glam::Vec3;
 
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, MixerEngine};
-use acacia_audio_core::{AudioClip, SpeakerLayout};
+use acacia_audio_core::{AudioClip, AudioSpeakerLayout};
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_mixer::{
     config::AudioMixerSettings, state::options::AudioPlacement, state::options::AudioPlayOptions,
@@ -49,7 +49,7 @@ impl Engine {
     fn new(default: Option<&str>) -> Self {
         let config = AudioMixerSettings {
             buffer_size: 128,
-            mix_layout: Some(SpeakerLayout::stereo()),
+            mix_layout: Some(AudioSpeakerLayout::stereo()),
             physical_voices: 8,
             virtual_voices: 16,
             ..Default::default()

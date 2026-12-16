@@ -344,7 +344,7 @@ pub(super) fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity)
 
 pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
-    should_update: impl Fn(acacia_audio_voice::voice::source::VoiceState) -> bool,
+    should_update: impl Fn(acacia_audio_voice::voice::source::AudioPlaybackState) -> bool,
     update: impl Fn(&mut AudioState, VoiceId) -> Result<(), acacia_audio_core::AudioError>,
 ) -> StatusCode {
     match with_world_mut(|world| {

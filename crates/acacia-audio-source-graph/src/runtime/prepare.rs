@@ -304,7 +304,7 @@ fn node_state(
                     &clips[ir],
                     acacia_audio_core::RenderLimits::new(1, channels),
                     rate,
-                    &acacia_audio_core::SpeakerLayout::for_channels(channels as u16)?,
+                    &acacia_audio_core::AudioSpeakerLayout::for_channels(channels as u16)?,
                     memory,
                 )
                 .map_err(|error| match error {

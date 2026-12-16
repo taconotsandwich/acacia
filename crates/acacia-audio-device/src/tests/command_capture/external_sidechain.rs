@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioMixer;
 use acacia_audio_clock::AudioEffect;
-use acacia_audio_clock::EffectTarget;
+use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -217,7 +217,7 @@ fn external_sidechain_controls_reject_invalid_keys_stale_handles_and_queue_press
         run.render(1);
         change(&mut run, &mut mixer, handle, None).unwrap();
         run.render(1);
-        if let EffectTarget::Voice(voice) = handle.target {
+        if let AudioEffectTargetKind::Voice(voice) = handle.target {
             assert_eq!(run.audio.effect_latency_frames(handle), Some(48));
             run.audio.remove_effect(handle).unwrap();
             let gain = run

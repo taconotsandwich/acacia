@@ -10,7 +10,7 @@ use acacia_audio_mixer::processor::registry::AudioProcessorId;
 use acacia_audio_voice::voice::modulation::ModulationTarget;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
-use acacia_audio_voice::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
+use acacia_audio_voice::{voice::preset::AudioEffectPreset, voice::preset::EffectDefinition};
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::{borrow::Cow, sync::atomic::Ordering};
@@ -33,7 +33,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
 
 fn event() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
-    definition.effects = vec![EffectPreset {
+    definition.effects = vec![AudioEffectPreset {
         effect: EffectDefinition::Registered {
             processor: "event gain".into(),
         },

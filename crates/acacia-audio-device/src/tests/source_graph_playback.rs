@@ -91,7 +91,7 @@ fn engine() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioComman
 
 fn engine_channels(channels: u16) -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap()),
         buffer_size: 64,
         ..Default::default()
     };

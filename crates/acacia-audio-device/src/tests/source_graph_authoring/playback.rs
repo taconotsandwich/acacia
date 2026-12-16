@@ -50,7 +50,7 @@ fn render(
         )
         .unwrap();
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(1).unwrap()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(1).unwrap()),
         buffer_size: 64,
         ..Default::default()
     };

@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioMixerSettings, event::TransitionLatePolicy, state::options::AudioPlayOptions,
@@ -16,7 +16,7 @@ fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioComma
     let config = AudioMixerSettings {
         sample_rate: 1_000,
         buffer_size: 64,
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (sender, commands) = crossbeam_channel::bounded(1);
@@ -314,7 +314,7 @@ fn invalid_initial_impulse_references_restore_the_previous_voice_allocation() {
         sample_rate: 1_000,
         buffer_size: 64,
         virtual_voices: 1,
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (sender, commands) = crossbeam_channel::bounded(1);

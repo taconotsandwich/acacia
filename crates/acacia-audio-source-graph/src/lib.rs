@@ -135,7 +135,7 @@ pub trait GraphTag {
 }
 
 impl<H> GraphTag for H {
-    type Effect = acacia_audio_voice::voice::preset::EffectPreset;
+    type Effect = acacia_audio_voice::voice::preset::AudioEffectPreset;
 }
 
 pub mod capture;

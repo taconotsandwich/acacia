@@ -1,6 +1,6 @@
 use acacia_app::SettingsError;
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{
     config::AudioBusConfig, config::AudioMixerSettings, config::AudioSendConfig, config::AudioSidechainConfig,
@@ -13,9 +13,9 @@ mod concurrency;
 #[test]
 fn mixer_layout_round_trips_and_rejects_invalid_speaker_definitions() {
     for layout in [
-        acacia_audio_core::SpeakerLayout::surround_7_1_4(),
-        acacia_audio_core::SpeakerLayout::discrete(64).unwrap(),
-        acacia_audio_core::SpeakerLayout::new(vec![
+        acacia_audio_core::AudioSpeakerLayout::surround_7_1_4(),
+        acacia_audio_core::AudioSpeakerLayout::discrete(64).unwrap(),
+        acacia_audio_core::AudioSpeakerLayout::new(vec![
             acacia_audio_core::Speaker::FrontRight,
             acacia_audio_core::Speaker::FrontLeft,
         ])
@@ -205,7 +205,7 @@ fn settings_round_trip_routing_effects_and_sidechains() {
         source: "SFX".into(),
         target: "Music".into(),
         level: 0.2,
-        tap: SendTap::PreFader,
+        tap: AudioSendTap::PreFader,
     });
     config.master.volume_db = -1.0;
     let table = config.to_value_table().unwrap();

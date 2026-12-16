@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioNotice;
@@ -200,7 +200,7 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     let child = h.events.child(root).unwrap().unwrap();
     assert_eq!(h.events.parameter(child, "gain"), Some(0.25));
     level(&h.render(8), 10.0_f32.powf(-6.0 / 20.0));
-    assert!(h.events.set_send(root, BusId(0), 1.0, SendTap::PostFader).is_err());
+    assert!(h.events.set_send(root, BusId(0), 1.0, AudioSendTap::PostFader).is_err());
     assert!(h.events.set_modulator(root, 0, None).is_err());
     h.events.set_effect_bypass(child, 0, true).unwrap();
     h.tick();

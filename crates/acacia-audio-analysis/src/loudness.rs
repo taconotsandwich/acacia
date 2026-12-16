@@ -231,7 +231,7 @@ impl LoudnessShared {
 /// BS.1770-5 Annex 3: horizontal side speakers receive +1.5 dB;
 /// front, rear (beyond 120 degrees), and height speakers receive unity.
 /// Discrete channels have no declared position or LFE role.
-fn channel_weights(layout: &acacia_audio_core::SpeakerLayout) -> [f64; MAX_CHANNELS] {
+fn channel_weights(layout: &acacia_audio_core::AudioSpeakerLayout) -> [f64; MAX_CHANNELS] {
     std::array::from_fn(|index| {
         if index >= layout.channels() {
             return 0.0;
@@ -274,7 +274,7 @@ impl LoudnessAnalyzer {
     /// the audio arrives at another rate.
     pub fn new(
         sample_rate: u32,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let reservation = crate::memory::AnalysisReservation::new(

@@ -30,7 +30,7 @@ impl Prepared {
         memory: Option<&acacia_audio_core::AudioMemory>,
     ) -> Result<Self, AudioError> {
         let channels = usize::from(format.channels);
-        let layout = acacia_audio_core::SpeakerLayout::for_channels(format.channels)?;
+        let layout = acacia_audio_core::AudioSpeakerLayout::for_channels(format.channels)?;
         wave::byte_rate(&layout, format.sample_rate, options.format)?;
         let bytes =
             channels * (CHUNK_FRAMES * size_of::<f32>() + size_of::<usize>()) + wave::BUFFER_BYTES + JOURNAL_BUFFER;

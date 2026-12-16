@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget, FadeShape, SendTap};
+use acacia_audio_clock::{AudioSendTap, AutomationPoint, ClockAutomationTarget, FadeShape};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_source_graph::MixerHost;
@@ -120,12 +120,12 @@ fn a_preset_keeps_the_automation_of_sends_it_leaves_in_place() {
     let dry = mixer.find_bus("dry").unwrap();
     let wet = mixer.find_bus("wet").unwrap();
     let other = mixer.find_bus("other").unwrap();
-    mixer.set_send(dry, wet, 0.25, SendTap::PostFader).unwrap();
-    mixer.set_send(other, wet, 0.5, SendTap::PostFader).unwrap();
+    mixer.set_send(dry, wet, 0.25, AudioSendTap::PostFader).unwrap();
+    mixer.set_send(other, wet, 0.5, AudioSendTap::PostFader).unwrap();
     let into_wet = |source| ClockAutomationTarget::BusSend {
         source,
         destination: wet,
-        tap: SendTap::PostFader,
+        tap: AudioSendTap::PostFader,
     };
     let dry_send = mixer.schedule_automation(into_wet(dry), &[point(0, 0.5)]).unwrap();
     let other_send = mixer.schedule_automation(into_wet(other), &[point(0, 0.75)]).unwrap();
@@ -133,17 +133,17 @@ fn a_preset_keeps_the_automation_of_sends_it_leaves_in_place() {
         sends: vec![VoiceSend {
             bus: wet,
             level: 0.5,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         }],
         ..Default::default()
     };
     mixer.apply_preset(dry, &preset).unwrap();
-    assert_eq!(mixer.send_level(dry, wet, SendTap::PostFader), Some(0.5));
+    assert_eq!(mixer.send_level(dry, wet, AudioSendTap::PostFader), Some(0.5));
     assert_eq!(mixer.automation_points(dry_send).unwrap(), [point(0, 0.5)]);
     assert_eq!(mixer.automation_points(other_send).unwrap(), [point(0, 0.75)]);
-    preset.sends[0].tap = SendTap::PreFader;
+    preset.sends[0].tap = AudioSendTap::PreFader;
     mixer.apply_preset(dry, &preset).unwrap();
-    assert_eq!(mixer.send_level(dry, wet, SendTap::PreFader), Some(0.5));
+    assert_eq!(mixer.send_level(dry, wet, AudioSendTap::PreFader), Some(0.5));
     assert!(mixer.automation_points(dry_send).is_err());
     assert_eq!(mixer.automation_points(other_send).unwrap(), [point(0, 0.75)]);
     assert_eq!(receiver.try_iter().count(), 6);

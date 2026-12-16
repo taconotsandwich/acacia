@@ -378,7 +378,7 @@ fn stop_active_audio_voices_stops_and_resets_playback_state() {
             min_distance: 1.0,
             max_distance: 100.0,
             attenuation_model: linear_attenuation(),
-            state: acacia_audio_voice::voice::source::VoiceState::Playing,
+            state: acacia_audio_voice::voice::source::AudioPlaybackState::Playing,
             bus: acacia_audio_core::BusId(1),
             playback_position: 0,
         };

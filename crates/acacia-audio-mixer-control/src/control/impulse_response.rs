@@ -211,7 +211,7 @@ impl PendingImpulse {
         &mut self,
         limits: RenderLimits,
         rate: u32,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<Option<PreparedEffect>, AudioError> {

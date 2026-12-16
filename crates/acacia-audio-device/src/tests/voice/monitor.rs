@@ -16,7 +16,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
-use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceState};
+use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::AudioPlaybackState};
 
 fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> VoiceMonitor {
     let monitor = VoiceMonitor::default();
@@ -74,7 +74,7 @@ fn completion_frees_game_side_capacity_and_retained_monitor_survives() {
     assert_eq!(monitor.read().state, AudioRenderState::Pending);
     engine.apply_command(receiver.recv().unwrap()).unwrap();
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
-    assert_eq!(state.voice_state(first), VoiceState::Inactive);
+    assert_eq!(state.voice_state(first), AudioPlaybackState::Inactive);
     state.reconcile_voices();
     assert_eq!(state.voice_pool.virtual_count(), 0);
     assert!(state.voice_monitor(first).is_none());

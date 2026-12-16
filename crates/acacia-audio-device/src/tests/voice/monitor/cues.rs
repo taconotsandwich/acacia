@@ -41,7 +41,7 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
         ),
     ] {
         let config = AudioMixerSettings {
-            mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+            mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             ..Default::default()
         };
         let (sender, receiver) = crossbeam_channel::bounded(8);

@@ -20,7 +20,7 @@ impl Taps {
     pub(super) fn new(
         options: &AudioClipAnalysisOptions,
         rate: u32,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         Ok(Self {

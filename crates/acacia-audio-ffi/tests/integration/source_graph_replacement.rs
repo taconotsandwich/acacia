@@ -30,7 +30,7 @@ fn play(handle: u64, out: Out<'_, u32>) -> StatusCode {
 #[test]
 fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
     let config = acacia_audio::AudioMixerSettings {
-        mix_layout: Some(acacia_audio::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio::AudioSpeakerLayout::mono()),
         command_queue_capacity: 16,
         ..Default::default()
     };

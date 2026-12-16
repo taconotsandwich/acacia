@@ -7,7 +7,7 @@ use std::{
 };
 
 use acacia_app::App;
-use acacia_audio::{AudioClock, AudioCommand, AudioMixerSettings, AudioState, VoiceState};
+use acacia_audio::{AudioClock, AudioCommand, AudioMixerSettings, AudioPlaybackState, AudioState};
 use acacia_core::Asset;
 use acacia_core::PackCompression;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, LocalProvider};
@@ -117,7 +117,7 @@ fn packed_catalog_player_lifecycle_child() {
         audio_cursor > 0,
         "mixer voice was active but its sample cursor did not advance"
     );
-    assert_eq!(audio_state, VoiceState::Playing);
+    assert_eq!(audio_state, AudioPlaybackState::Playing);
 
     player.pause();
     player.pump(false);
@@ -125,7 +125,7 @@ fn packed_catalog_player_lifecycle_child() {
     let (paused_cursor, paused_voice_state) = player
         .mixer_voice()
         .expect("pause removed the mixer voice instead of pausing it");
-    assert_eq!(paused_voice_state, VoiceState::Paused);
+    assert_eq!(paused_voice_state, AudioPlaybackState::Paused);
     for _ in 0..8 {
         player.pump(true);
     }
@@ -146,7 +146,7 @@ fn packed_catalog_player_lifecycle_child() {
         snapshot.position > paused_position
             && player
                 .mixer_voice()
-                .is_some_and(|(cursor, state)| cursor > paused_cursor && state == VoiceState::Playing)
+                .is_some_and(|(cursor, state)| cursor > paused_cursor && state == AudioPlaybackState::Playing)
     });
 
     let duration = player.snapshot().duration;
@@ -219,7 +219,7 @@ fn packed_catalog_player_lifecycle_child() {
             && !player.app.world.resource::<VideoState>().sessions.is_empty()
             && player
                 .mixer_voice()
-                .is_some_and(|(_, state)| state == VoiceState::Playing)
+                .is_some_and(|(_, state)| state == AudioPlaybackState::Playing)
     });
     player.shutdown_app();
     idle_baseline.assert_restored(&data_dir, "App::shutdown");
@@ -388,7 +388,7 @@ impl PlayerHarness {
         self.events.iter().filter(|event| predicate(&event.kind)).count()
     }
 
-    fn mixer_voice(&self) -> Option<(u64, VoiceState)> {
+    fn mixer_voice(&self) -> Option<(u64, AudioPlaybackState)> {
         let voice = self.mixer.active_voices.iter().next()?;
         Some((voice.playback_position, voice.state))
     }

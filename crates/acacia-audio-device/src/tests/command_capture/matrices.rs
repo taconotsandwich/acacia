@@ -1,7 +1,7 @@
 use super::*;
 use crate::command_capture::RecordedAudioCommand;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::ChannelMixMatrix;
-use acacia_audio_core::channels::SpeakerLayout;
 
 #[test]
 fn command_capture_replays_live_matrix_replacements_with_unchanged_recorded_values() {
@@ -44,7 +44,7 @@ fn replay_matrix_commands_admit_transferred_storage_and_release_on_drop() {
         voice_id: VoiceId(7),
         matrix: Some(ChannelMixMatrix::new(2, 2, vec![1.0, 0.0, 0.0, 1.0]).unwrap()),
     };
-    let layout = SpeakerLayout::stereo();
+    let layout = AudioSpeakerLayout::stereo();
     assert!(matches!(
         make().rehost::<MixerHost>().prepare(&layout, 48000, &mut context),
         Err(AudioError::MemoryBudget { .. })

@@ -31,7 +31,7 @@ pub(super) fn kind(command: &SpatialCommand) -> &'static str {
 impl Recorded {
     pub(super) fn prepare(
         self,
-        _layout: &acacia_audio_core::SpeakerLayout,
+        _layout: &acacia_audio_core::AudioSpeakerLayout,
         _rate: u32,
         _context: &mut ReplayContext,
     ) -> Result<AudioCommand, AudioError> {

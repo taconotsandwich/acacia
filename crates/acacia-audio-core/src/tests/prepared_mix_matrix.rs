@@ -44,7 +44,7 @@ fn prepared_matrix_refuses_before_copying_and_shares_one_reservation_until_final
 #[test]
 fn prepared_default_matrix_admits_before_building_gains_and_transfers_retained_capacity() {
     let memory = AudioMemory::default();
-    let layout = SpeakerLayout::stereo();
+    let layout = AudioSpeakerLayout::stereo();
     memory.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(

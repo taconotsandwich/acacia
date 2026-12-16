@@ -1,9 +1,9 @@
 use crate::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 
-use acacia_audio_clock::{AudioEffect, EffectTarget, Quantization};
+use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind, Quantization};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
     AudioMixer, AudioState, source_graph::AudioSourceGraphDefinition, source_graph::SourceGraphNodeKind,
@@ -16,7 +16,7 @@ use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
     use AudioLiveEdit::*;
     let effect = AudioEffect {
-        target: EffectTarget::Voice(VoiceId(7)),
+        target: AudioEffectTargetKind::Voice(VoiceId(7)),
         slot: 1,
         generation: u64::MAX,
     };
@@ -87,7 +87,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
             source: BusId(0),
             target: BusId(1),
             level: 0.5,
-            tap: SendTap::PreFader,
+            tap: AudioSendTap::PreFader,
         },
         VcaVolume {
             vca: VcaId(2),
@@ -118,7 +118,7 @@ fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
         EffectMove { effect, position: 2 },
         EffectRemove { effect },
         EffectAdd {
-            target: EffectTarget::Bus(BusId(0)),
+            target: AudioEffectTargetKind::Bus(BusId(0)),
             config: AudioEffectConfig::Gain { gain_db: -6.0 },
         },
         EventStart {

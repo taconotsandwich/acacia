@@ -207,5 +207,5 @@ fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
         }
         _ => panic!("expected a scheduled stop"),
     }
-    assert_eq!(state.voice_state(voice), VoiceState::Playing);
+    assert_eq!(state.voice_state(voice), AudioPlaybackState::Playing);
 }

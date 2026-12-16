@@ -3,10 +3,10 @@ use crate::{AudioMixer, AudioState};
 use acacia_audio_analysis::{
     AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, LoudnessAnalyzer, LoudnessSnapshot,
 };
-use acacia_audio_core::{AudioClip, BusId, Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioClip, AudioSpeakerLayout, BusId, Speaker};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings};
 
-fn measure(layout: &SpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
+fn measure(layout: &AudioSpeakerLayout, samples: &[f32]) -> LoudnessSnapshot {
     let mut analyzer = LoudnessAnalyzer::new(RATE, layout, None).unwrap();
     feed(&mut analyzer, samples, layout.channels(), RATE, 0);
     read(&analyzer.shared())
@@ -26,7 +26,7 @@ fn named_speakers_keep_their_weights_when_reordered() {
         if reverse {
             order.reverse();
         }
-        let layout = SpeakerLayout::new(order.clone()).unwrap();
+        let layout = AudioSpeakerLayout::new(order.clone()).unwrap();
         for (channel, speaker) in order.into_iter().enumerate() {
             let samples = tone(HZ, -23.0, 0.5, layout.channels(), &[channel], RATE);
             let snapshot = measure(&layout, &samples);
@@ -49,9 +49,9 @@ fn named_speakers_keep_their_weights_when_reordered() {
 
 #[test]
 fn wide_channels_and_reset_match_mono_without_render_allocations() {
-    let mono = measure(&SpeakerLayout::mono(), &tone(HZ, -23.0, 0.5, 1, &[0], RATE));
+    let mono = measure(&AudioSpeakerLayout::mono(), &tone(HZ, -23.0, 0.5, 1, &[0], RATE));
     for channels in [12, 64] {
-        let layout = SpeakerLayout::discrete(channels).unwrap();
+        let layout = AudioSpeakerLayout::discrete(channels).unwrap();
         let mut analyzer = LoudnessAnalyzer::new(RATE, &layout, None).unwrap();
         let shared = analyzer.shared();
         let channels = usize::from(channels);
@@ -72,7 +72,7 @@ fn wide_channels_and_reset_match_mono_without_render_allocations() {
 
 #[test]
 fn mismatched_callback_width_cannot_change_a_prepared_measurement() {
-    let mut analyzer = LoudnessAnalyzer::new(RATE, &SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(RATE, &AudioSpeakerLayout::stereo(), None).unwrap();
     let shared = analyzer.shared();
     feed(&mut analyzer, &stereo(-23.0, 0.5), 2, RATE, 0);
     let before = read(&shared);
@@ -85,9 +85,9 @@ fn mismatched_callback_width_cannot_change_a_prepared_measurement() {
 #[test]
 fn offline_clips_and_live_bus_taps_use_their_declared_layout() {
     let layouts = [
-        SpeakerLayout::new(vec![Speaker::LowFrequency, Speaker::SideRight]).unwrap(),
-        SpeakerLayout::surround_7_1_4(),
-        SpeakerLayout::discrete(64).unwrap(),
+        AudioSpeakerLayout::new(vec![Speaker::LowFrequency, Speaker::SideRight]).unwrap(),
+        AudioSpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
     ];
     for layout in layouts {
         let channels = layout.channels();

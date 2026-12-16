@@ -37,7 +37,7 @@ pub enum ModulatorOwner {
 /// retirement invalidates it, even when a replacement has the same definition.
 /// Event handles survive stop/start while the instance retains its slots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ModulatorHandle {
+pub struct AudioModulation {
     pub id: u64,
     pub owner: ModulatorOwner,
     pub slot: usize,
@@ -92,8 +92,8 @@ impl ModulatorSlot {
         })
     }
 
-    pub fn handle(self, owner: ModulatorOwner, slot: usize) -> ModulatorHandle {
-        ModulatorHandle {
+    pub fn handle(self, owner: ModulatorOwner, slot: usize) -> AudioModulation {
+        AudioModulation {
             id: self.id,
             owner,
             slot,
@@ -123,7 +123,7 @@ pub trait ModulatorHandleInternal: Sized {
     fn resolve(self, value: Option<ModulatorSlot>) -> Result<Modulator, AudioError>;
 }
 
-impl ModulatorHandleInternal for ModulatorHandle {
+impl ModulatorHandleInternal for AudioModulation {
     fn resolve(self, value: Option<ModulatorSlot>) -> Result<Modulator, AudioError> {
         value
             .filter(|value| value.id == self.id)

@@ -117,7 +117,7 @@ fn wav_import_retains_soundfield_format_for_buffered_and_encoded_streaming_clips
             assert_eq!(clip.load_type, load_type);
             assert_eq!(
                 clip.speaker_layout().unwrap(),
-                acacia_audio_core::SpeakerLayout::discrete(4).unwrap()
+                acacia_audio_core::AudioSpeakerLayout::discrete(4).unwrap()
             );
         }
     }

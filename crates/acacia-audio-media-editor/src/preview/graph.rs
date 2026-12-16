@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioSourceGraph,
-    AudioSourceGraphDefinition, AudioState, Fade, GraphError, GraphReplacementState, SourceGraphOptions, VoiceId,
-    VoiceState, switch_audio_output_mode,
+    AudioClip, AudioClipLoadType, AudioMixerSettings, AudioOutputMode, AudioPlayOptions, AudioPlaybackState,
+    AudioSourceGraph, AudioSourceGraphDefinition, AudioState, Fade, GraphError, GraphReplacementState,
+    SourceGraphOptions, VoiceId, switch_audio_output_mode,
 };
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
@@ -172,9 +172,9 @@ impl AuditionEngine {
             return Ok(());
         }
         let graph = self.prepare(&program)?;
-        let playing = self
-            .voice
-            .filter(|voice| self.app.world.resource::<AudioState>().voice_state(*voice) != VoiceState::Inactive);
+        let playing = self.voice.filter(|voice| {
+            self.app.world.resource::<AudioState>().voice_state(*voice) != AudioPlaybackState::Inactive
+        });
         let state = self.app.world.resource_mut::<AudioState>();
         match playing {
             Some(voice) => {
@@ -248,7 +248,7 @@ impl AuditionEngine {
             return;
         };
         let state = self.app.world.resource::<AudioState>();
-        if state.voice_state(voice) == VoiceState::Inactive {
+        if state.voice_state(voice) == AudioPlaybackState::Inactive {
             self.voice = None;
             self.replacing = false;
         } else if self.replacing {

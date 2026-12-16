@@ -2,7 +2,7 @@ use crate::command_capture::RecordedPreparedVoice;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
@@ -153,7 +153,7 @@ fn compare(channels: u16, history: usize, stretch: bool) {
     let mut restored = Run::new();
     let voice = recorded
         .rehost::<MixerHost>()
-        .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&restored))
+        .prepare(&AudioSpeakerLayout::stereo(), 48000, &mut context(&restored))
         .unwrap();
     restored.mixer.active_voices.insert(voice);
     restored.mixer.clock.advance(history as u64);
@@ -194,7 +194,7 @@ fn command_capture_voice_history_rejects_invalid_samples_phase_and_modulator_def
         assert!(
             broken
                 .rehost::<MixerHost>()
-                .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&run))
+                .prepare(&AudioSpeakerLayout::stereo(), 48000, &mut context(&run))
                 .is_err(),
             "fault {fault}"
         );

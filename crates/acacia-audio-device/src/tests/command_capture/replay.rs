@@ -8,7 +8,7 @@ use crate::{
     AudioState, command_capture::AudioCommandCaptureLog, command_capture::AudioCommandReplay,
     command_capture::RecordedAudioCommand, command_capture::RecordedSource,
 };
-use acacia_audio_clock::EffectTarget;
+use acacia_audio_clock::AudioEffectTargetKind;
 use acacia_audio_effects::effects::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -466,7 +466,7 @@ fn command_capture_replay_validates_imported_boundaries_and_resource_shapes() {
     assert!(AudioCommandReplay::new(altered, &acacia_audio_core::AudioMemory::default()).is_err());
     let mut altered = log.clone();
     altered.commands[0].command = RecordedAudioCommand::MoveEffect {
-        target: EffectTarget::Bus(BusId(0)),
+        target: AudioEffectTargetKind::Bus(BusId(0)),
         slot: usize::MAX,
         position: 0,
     };

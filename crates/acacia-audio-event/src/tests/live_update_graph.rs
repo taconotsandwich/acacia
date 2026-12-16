@@ -1,6 +1,6 @@
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::AudioRenderState;
-use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioMixer;
@@ -100,7 +100,7 @@ fn set_gain(
 #[test]
 fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_controls() {
     let config = AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
@@ -163,7 +163,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
 #[test]
 fn graph_definition_edit_prepares_bank_assets_and_preserves_audio_on_refusal() {
     let config = AudioMixerSettings {
-        mix_layout: Some(SpeakerLayout::mono()),
+        mix_layout: Some(AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (tx, rx) = crossbeam_channel::bounded(1);

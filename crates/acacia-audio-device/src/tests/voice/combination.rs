@@ -1,9 +1,9 @@
 use super::*;
 use ModulationCombination::{Add, Multiply, Replace};
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -103,7 +103,7 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
 
 #[test]
 fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base() {
-    for tap in [SendTap::PreFader, SendTap::PostFader] {
+    for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         let mut h = Harness::new(
             &[0.1; 4],
             true,

@@ -3,7 +3,7 @@ use super::*;
 pub struct ReplayCapture {
     consumer: memory::Consumer,
     shared: Arc<CaptureShared>,
-    layout: acacia_audio_core::SpeakerLayout,
+    layout: acacia_audio_core::AudioSpeakerLayout,
     sample_rate: u32,
     format: AudioCaptureFormat,
     memory: acacia_audio_core::AudioMemory,
@@ -11,7 +11,7 @@ pub struct ReplayCapture {
 
 impl ReplayCapture {
     pub fn new(
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         sample_rate: u32,
         options: &AudioCaptureOptions,
         capacity: usize,

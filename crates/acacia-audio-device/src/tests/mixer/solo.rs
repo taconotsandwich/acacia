@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
@@ -54,13 +54,13 @@ fn additive_solo_keeps_subtrees_sends_and_return_inputs_without_leaking_shared_p
             source: "A/Child".into(),
             target: "Return".into(),
             level: 0.5,
-            tap: SendTap::PreFader,
+            tap: AudioSendTap::PreFader,
         },
         AudioSendConfig {
             source: "B".into(),
             target: "Return".into(),
             level: 0.25,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         },
     ];
     let mut engine = MixerEngine::new_from_config(&config);
@@ -111,7 +111,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
                 send: acacia_audio_voice::voice::routing::VoiceSend {
                     bus: BusId(3),
                     level: 0.5,
-                    tap: SendTap::PostFader,
+                    tap: AudioSendTap::PostFader,
                 },
             })
             .unwrap();
@@ -127,7 +127,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
             send: acacia_audio_voice::voice::routing::VoiceSend {
                 bus: BusId(3),
                 level: 0.0,
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             },
         })
         .unwrap();
@@ -139,7 +139,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
             source: BusId(1),
             target: BusId(2),
             level: 0.5,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         })
         .unwrap();
     // B is now a return for A; B's own voice must not leak into the selected mix.
@@ -195,7 +195,7 @@ fn solo_discards_excluded_delay_history_and_callback_changes_do_not_allocate() {
     engine.prepare_render(RenderLimits::new(4, 1), 1000).unwrap();
     let compensation = acacia_audio_mixer::mixer::compensation::LatencyCompensation::new(
         8,
-        &acacia_audio_core::SpeakerLayout::mono(),
+        &acacia_audio_core::AudioSpeakerLayout::mono(),
         engine.graph.limits.max_frames,
         1000,
         config.physical_voices as usize,

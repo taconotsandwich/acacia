@@ -3,7 +3,7 @@ use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_spatial::{PreparedAudioReverbZones, PreparedAudioReverbZonesInternal};
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 /// Control-side state of the active and pending compiled reverb send snapshots.
 #[derive(Default)]
@@ -84,7 +84,7 @@ impl AudioState {
     }
 
     pub fn voice_reverb_level(&self, voice: VoiceId) -> Result<f32, AudioError> {
-        if self.voice_state(voice) == VoiceState::Inactive {
+        if self.voice_state(voice) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self.tracked(voice)?.reverb_level)

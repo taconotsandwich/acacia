@@ -1,5 +1,5 @@
 use acacia_audio_core::channels::SpeakerInternal;
-use acacia_audio_core::{AudioError, AudioMemory, Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioMemory, AudioSpeakerLayout, Speaker};
 
 mod storage;
 use glam::{Mat3, Vec3};
@@ -27,7 +27,7 @@ pub struct SpeakerPanner {
 }
 
 impl SpeakerPanner {
-    pub fn new(layout: &SpeakerLayout, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub fn new(layout: &AudioSpeakerLayout, memory: &AudioMemory) -> Result<Self, AudioError> {
         let mut storage = storage::Storage::new(memory)?;
         let speakers = layout.speakers().unwrap_or_default();
         let mut ordered = storage.vector(speakers.len())?;

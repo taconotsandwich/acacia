@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{
-    BusId, VoiceId, channels::Speaker, channels::SpeakerLayout, clip::AudioClip, clip::AudioClipData,
+    BusId, VoiceId, channels::AudioSpeakerLayout, channels::Speaker, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -20,9 +20,9 @@ struct Harness {
 #[test]
 fn voice_and_bus_takes_preserve_the_mix_layout_and_channel_order() {
     for layout in [
-        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-        SpeakerLayout::surround_7_1_4(),
-        SpeakerLayout::discrete(64).unwrap(),
+        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
     ] {
         let channels = layout.channels();
         let config = AudioMixerSettings {

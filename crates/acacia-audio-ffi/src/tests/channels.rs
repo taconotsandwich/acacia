@@ -54,8 +54,8 @@ fn layout_conversion_validates_counts_order_and_null_outputs() {
 
 #[test]
 fn default_matrix_routes_center_and_surround_without_lfe() {
-    let input = IntoFfi::into_ffi(&SpeakerLayout::surround_5_1());
-    let output = IntoFfi::into_ffi(&SpeakerLayout::stereo());
+    let input = IntoFfi::into_ffi(&AudioSpeakerLayout::surround_5_1());
+    let output = IntoFfi::into_ffi(&AudioSpeakerLayout::stereo());
     let mut gains = [99.0; 12];
     // SAFETY: `gains` holds 12 writable floats, more than the 11 claimed.
     let status = unsafe { acacia_audio_mix_matrix_default(Some(&input), Some(&output), gains.as_mut_ptr(), 11) };

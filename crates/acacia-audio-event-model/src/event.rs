@@ -54,7 +54,7 @@ pub struct AudioEvent {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sends: Vec<acacia_audio_voice::voice::routing::VoiceSend>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<acacia_audio_voice::voice::preset::EffectPreset>,
+    pub effects: Vec<acacia_audio_voice::voice::preset::AudioEffectPreset>,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]

@@ -2,9 +2,9 @@ use crate::AudioMixer;
 use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedPreparedCommand;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -14,7 +14,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
-use acacia_audio_voice::{voice::preset::AudioPreset, voice::preset::EffectPreset, voice::routing::VoiceSend};
+use acacia_audio_voice::{voice::preset::AudioEffectPreset, voice::preset::AudioPreset, voice::routing::VoiceSend};
 
 use super::*;
 use acacia_audio_mixer::effects::chain::EffectChainInternal;
@@ -59,7 +59,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
                 sends: vec![VoiceSend {
                     bus: wet,
                     level: 0.25,
-                    tap: SendTap::PostFader,
+                    tap: AudioSendTap::PostFader,
                 }],
                 modulators: vec![Some(Modulator::volume(ModulatorSource::Random {
                     seed: 913,
@@ -244,7 +244,7 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
     let voice = run.audio.play(&clip(), &looping()).unwrap();
     run.render(128);
     let preset = AudioPreset {
-        effects: configs.iter().cloned().map(EffectPreset::from).collect(),
+        effects: configs.iter().cloned().map(AudioEffectPreset::from).collect(),
         ..Default::default()
     };
     run.audio.apply_preset(voice, &preset).unwrap();

@@ -1,7 +1,7 @@
 use super::*;
 use crate::fixture::MixerFixture;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
-use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioMixerSettings;
 use acacia_audio_mixer::config::{AudioBusConfig, AudioSendConfig, AudioVcaConfig};
@@ -28,7 +28,7 @@ fn config() -> AudioMixerSettings {
             source: "Singing".into(),
             target: "Room".into(),
             level: 0.5,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         }],
         ..Default::default()
     }
@@ -58,7 +58,12 @@ fn mixer_control_tables_and_owned_names_account_for_retained_allocations() {
     assert_eq!(mixer.vcas().len(), 1);
     assert_eq!(mixer.bus(singing).unwrap().vca, Some(performers));
     assert_eq!(mixer.vca(performers).unwrap().name, "Performers");
-    assert!(mixer.layout.send_index(singing, room, SendTap::PostFader).is_some());
+    assert!(
+        mixer
+            .layout
+            .send_index(singing, room, AudioSendTap::PostFader)
+            .is_some()
+    );
     drop(config);
     assert_eq!(mixer.bus(singing).unwrap().path, "Singing");
     mixer.set_vca_volume(performers, 0.25, Fade::default()).unwrap();

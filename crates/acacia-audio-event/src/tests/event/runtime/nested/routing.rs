@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Quantization;
-use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_effects::effects::AudioEffectConfig;
@@ -213,7 +213,10 @@ fn nested_bus_inheritance_applies_effect_and_send_automation_to_the_effective_bu
     asset(&mut h, "leaf", child);
     let root = begin(&mut h, parent("leaf"));
     h.tick();
-    assert_eq!(h.mixer.get_send(BusId(1), BusId(3)), Some((0.5, SendTap::PostFader)));
+    assert_eq!(
+        h.mixer.get_send(BusId(1), BusId(3)),
+        Some((0.5, AudioSendTap::PostFader))
+    );
     assert!(h.mixer.get_send(BusId(2), BusId(3)).is_none());
     level(&h.render(16), 0.375); // 0.5 effect * 0.5 parent bus * (dry + 0.5 return).
     let child = h.events.child(root).unwrap().unwrap();

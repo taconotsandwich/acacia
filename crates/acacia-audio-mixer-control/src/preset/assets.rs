@@ -59,7 +59,7 @@ impl PendingAssets {
         prepared: &mut PreparedPreset,
         limits: acacia_audio_core::RenderLimits,
         rate: u32,
-        layout: &acacia_audio_core::SpeakerLayout,
+        layout: &acacia_audio_core::AudioSpeakerLayout,
         memory: &AudioMemory,
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<bool, AudioError> {

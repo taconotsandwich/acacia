@@ -116,7 +116,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
 
 fn controls() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         buffer_size: 16,
         ..Default::default()
     };

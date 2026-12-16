@@ -106,7 +106,7 @@ impl ActiveVoice {
             pan: sanitize_pan(start.pan),
             looping: start.looping,
             loop_region: start.loop_region,
-            state: VoiceState::Playing,
+            state: AudioPlaybackState::Playing,
             fade: FadeState::new_fade_in(start.fade_in.duration_samples(output_sample_rate), start.fade_in.shape),
             seek_ramp: FadeState::new_instant(1.0),
             transition_out: false,
@@ -148,7 +148,7 @@ impl MixerEngine {
             at.trigger();
         }
         voice.report(
-            if voice.state == VoiceState::Paused {
+            if voice.state == AudioPlaybackState::Paused {
                 AudioRenderState::Paused
             } else if voice.preset_pending {
                 AudioRenderState::Scheduled

@@ -13,14 +13,14 @@ fn native_tags_preserve_the_selected_format_and_speaker_count() {
             assert_eq!(format.channelLayout().unwrap().layoutTag(), tag);
         }
     }
-    assert!(output_layout(&SpeakerLayout::discrete(6).unwrap()).is_err());
+    assert!(output_layout(&AudioSpeakerLayout::discrete(6).unwrap()).is_err());
 }
 
 #[test]
 fn channel_identity_survives_expansion_and_atmos_reordering() {
     for source in [
-        SpeakerLayout::new(vec![Speaker::SideRight, Speaker::FrontLeft, Speaker::LowFrequency]).unwrap(),
-        SpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::new(vec![Speaker::SideRight, Speaker::FrontLeft, Speaker::LowFrequency]).unwrap(),
+        AudioSpeakerLayout::surround_7_1_4(),
     ] {
         let destination = output_layout(&source).unwrap();
         let matrix = acacia_audio_core::ChannelMixMatrix::for_layouts(&source, &destination);

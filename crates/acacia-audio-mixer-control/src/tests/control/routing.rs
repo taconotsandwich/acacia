@@ -45,18 +45,18 @@ fn a_send_is_installed_unless_it_closes_a_routing_cycle() {
         music,
         reverb,
     } = controls();
-    mixer.set_send(music, reverb, 0.5, SendTap::PostFader).unwrap();
-    assert_eq!(mixer.send_level(music, reverb, SendTap::PostFader), Some(0.5));
+    mixer.set_send(music, reverb, 0.5, AudioSendTap::PostFader).unwrap();
+    assert_eq!(mixer.send_level(music, reverb, AudioSendTap::PostFader), Some(0.5));
     assert!(matches!(
         receiver.try_recv(),
-        Ok(AudioCommand::SetBusSend { source, target, level, tap: SendTap::PostFader })
+        Ok(AudioCommand::SetBusSend { source, target, level, tap: AudioSendTap::PostFader })
             if source == music && target == reverb && level == 0.5
     ));
     assert!(matches!(
-        mixer.set_send(reverb, music, 0.5, SendTap::PostFader),
+        mixer.set_send(reverb, music, 0.5, AudioSendTap::PostFader),
         Err(AudioError::InvalidParameter { name: "send", .. })
     ));
-    assert_eq!(mixer.send_level(reverb, music, SendTap::PostFader), None);
+    assert_eq!(mixer.send_level(reverb, music, AudioSendTap::PostFader), None);
     assert!(receiver.is_empty());
 }
 
@@ -69,14 +69,14 @@ fn engine_send_lookup_reports_the_level_and_tap_of_a_live_send() {
         reverb,
     } = controls();
     assert_eq!(mixer.get_send(music, reverb), None);
-    mixer.set_send(music, reverb, 0.25, SendTap::PreFader).unwrap();
+    mixer.set_send(music, reverb, 0.25, AudioSendTap::PreFader).unwrap();
     assert_eq!(
         AudioMixerInternal::get_send(&mixer, music, reverb),
-        Some((0.25, SendTap::PreFader))
+        Some((0.25, AudioSendTap::PreFader))
     );
     assert_eq!(AudioMixerInternal::get_send(&mixer, reverb, music), None);
     assert_eq!(AudioMixerInternal::get_send(&mixer, music, BusId(99)), None);
-    mixer.remove_send(music, reverb, SendTap::PreFader).unwrap();
+    mixer.remove_send(music, reverb, AudioSendTap::PreFader).unwrap();
     assert_eq!(AudioMixerInternal::get_send(&mixer, music, reverb), None);
     assert_eq!(receiver.len(), 2);
 }

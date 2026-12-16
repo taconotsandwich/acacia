@@ -69,7 +69,7 @@ pub enum RecordedAnalysisDefinition {
         sample_rate: u32,
     },
     Loudness {
-        layout: acacia_audio_core::SpeakerLayout,
+        layout: acacia_audio_core::AudioSpeakerLayout,
         sample_rate: u32,
     },
     #[cfg(feature = "analysis")]

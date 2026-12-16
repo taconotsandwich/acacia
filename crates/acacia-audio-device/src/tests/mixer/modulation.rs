@@ -1,7 +1,7 @@
 use crate::*;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_clock::SendTap;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
@@ -12,8 +12,8 @@ use acacia_audio_mixer::{
     state::options::AudioPlayOptions,
 };
 use acacia_audio_voice::{
-    voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS, voice::modulation::ModulationCombination,
-    voice::modulation::Modulator, voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
+    voice::modulation::AudioModulation, voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
+    voice::modulation::ModulationCombination, voice::modulation::Modulator, voice::modulation::ModulatorOwner,
     voice::modulation::ModulatorSource,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -31,7 +31,7 @@ struct Harness {
 
 fn config() -> AudioMixerSettings {
     AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         sample_rate: 1000,
         buffer_size: 4,
         buses: vec![
@@ -105,7 +105,7 @@ impl Harness {
             self.engine.apply_command(command).unwrap();
         }
     }
-    fn install(&mut self, slot: usize, modulator: Modulator) -> ModulatorHandle {
+    fn install(&mut self, slot: usize, modulator: Modulator) -> AudioModulation {
         self.mixer
             .set_modulator(BusId(1), slot, Some(modulator))
             .unwrap()
@@ -330,16 +330,17 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
 fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
     let mut h = Harness::new(config(), 64);
     h.mixer.set_bus_volume(BusId(1), 0.5, Fade::NONE).unwrap();
-    for tap in [SendTap::PreFader, SendTap::PostFader] {
+    for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
         h.mixer.set_send(BusId(1), BusId(2), 0.5, tap).unwrap();
     }
     h.install(
         0,
-        Modulator::send(BusId(2), SendTap::PreFader, constant(0.2)).with_combination(ModulationCombination::Replace),
+        Modulator::send(BusId(2), AudioSendTap::PreFader, constant(0.2))
+            .with_combination(ModulationCombination::Replace),
     );
     h.install(
         1,
-        Modulator::send(BusId(2), SendTap::PostFader, constant(0.3)).with_combination(ModulationCombination::Add),
+        Modulator::send(BusId(2), AudioSendTap::PostFader, constant(0.3)).with_combination(ModulationCombination::Add),
     );
     let curve = h
         .mixer
@@ -347,7 +348,7 @@ fn bus_modulation_sends_use_their_own_taps_and_clock_curve() {
             ClockAutomationTarget::BusSend {
                 source: BusId(1),
                 destination: BusId(2),
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             },
             &[point(0.4)],
         )
@@ -362,9 +363,11 @@ fn bus_modulation_absent_sends_keep_advancing_without_creating_routes() {
     for chunk in [1, 3, 4, 64] {
         let mut h = Harness::new(config(), 64);
         h.mixer.set_bus_muted(BusId(1), true).unwrap();
-        h.install(0, Modulator::send(BusId(2), SendTap::PreFader, saw()));
+        h.install(0, Modulator::send(BusId(2), AudioSendTap::PreFader, saw()));
         assert_eq!(h.samples::<3>(), [0.0; 3]);
-        h.mixer.set_send(BusId(1), BusId(2), 1.0, SendTap::PreFader).unwrap();
+        h.mixer
+            .set_send(BusId(1), BusId(2), 1.0, AudioSendTap::PreFader)
+            .unwrap();
         let mut output = [0.0; 9];
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -372,9 +375,11 @@ fn bus_modulation_absent_sends_keep_advancing_without_creating_routes() {
         for (i, value) in output.iter().enumerate() {
             close(*value, ((i + 3) % 4) as f32 / 4.0);
         }
-        h.mixer.remove_send(BusId(1), BusId(2), SendTap::PreFader).unwrap();
+        h.mixer.remove_send(BusId(1), BusId(2), AudioSendTap::PreFader).unwrap();
         assert_eq!(h.samples::<5>(), [0.0; 5]);
-        h.mixer.set_send(BusId(1), BusId(2), 1.0, SendTap::PreFader).unwrap();
+        h.mixer
+            .set_send(BusId(1), BusId(2), 1.0, AudioSendTap::PreFader)
+            .unwrap();
         assert_eq!(h.samples::<1>(), [0.25]);
     }
 }
@@ -398,8 +403,8 @@ fn bus_modulation_queue_failure_stale_handles_and_unsupported_targets_are_reject
         Modulator::pan(saw()),
         Modulator::playback_rate(saw()),
         Modulator::transposition(1.0, saw()),
-        Modulator::send(BusId(1), SendTap::PreFader, saw()),
-        Modulator::send(BusId(999), SendTap::PreFader, saw()),
+        Modulator::send(BusId(1), AudioSendTap::PreFader, saw()),
+        Modulator::send(BusId(999), AudioSendTap::PreFader, saw()),
     ] {
         assert!(h.mixer.set_modulator(BusId(1), 0, Some(definition)).is_err());
     }

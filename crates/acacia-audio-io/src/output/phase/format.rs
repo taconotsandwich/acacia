@@ -2,19 +2,19 @@ use objc2::{AllocAnyThread, rc::Retained};
 use objc2_avf_audio::{AVAudioChannelLayout, AVAudioFormat};
 use objc2_core_audio_types::*;
 
-use acacia_audio_core::{Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioSpeakerLayout, Speaker};
 
-fn layouts() -> [(AudioChannelLayoutTag, SpeakerLayout); 6] {
+fn layouts() -> [(AudioChannelLayoutTag, AudioSpeakerLayout); 6] {
     use Speaker::*;
     [
-        (kAudioChannelLayoutTag_Mono, SpeakerLayout::mono()),
-        (kAudioChannelLayoutTag_Stereo, SpeakerLayout::stereo()),
-        (kAudioChannelLayoutTag_WAVE_4_0_B, SpeakerLayout::quad()),
-        (kAudioChannelLayoutTag_MPEG_5_1_A, SpeakerLayout::surround_5_1()),
-        (kAudioChannelLayoutTag_WAVE_7_1, SpeakerLayout::surround_7_1()),
+        (kAudioChannelLayoutTag_Mono, AudioSpeakerLayout::mono()),
+        (kAudioChannelLayoutTag_Stereo, AudioSpeakerLayout::stereo()),
+        (kAudioChannelLayoutTag_WAVE_4_0_B, AudioSpeakerLayout::quad()),
+        (kAudioChannelLayoutTag_MPEG_5_1_A, AudioSpeakerLayout::surround_5_1()),
+        (kAudioChannelLayoutTag_WAVE_7_1, AudioSpeakerLayout::surround_7_1()),
         (
             kAudioChannelLayoutTag_Atmos_7_1_4,
-            SpeakerLayout::new(vec![
+            AudioSpeakerLayout::new(vec![
                 FrontLeft,
                 FrontRight,
                 FrontCenter,
@@ -33,7 +33,7 @@ fn layouts() -> [(AudioChannelLayoutTag, SpeakerLayout); 6] {
     ]
 }
 
-pub(crate) fn output_layout(source: &SpeakerLayout) -> Result<SpeakerLayout, String> {
+pub(crate) fn output_layout(source: &AudioSpeakerLayout) -> Result<AudioSpeakerLayout, String> {
     let speakers = source
         .speakers()
         .ok_or("PHASE requires named speakers; discrete channel layouts are unsupported")?;
@@ -51,7 +51,7 @@ pub(crate) fn output_layout(source: &SpeakerLayout) -> Result<SpeakerLayout, Str
         .ok_or_else(|| "PHASE output supports mono, stereo, quad, 5.1, 7.1 and 7.1.4 speaker layouts".into())
 }
 
-pub(crate) fn audio_format(sample_rate: u32, speakers: &SpeakerLayout) -> Result<Retained<AVAudioFormat>, String> {
+pub(crate) fn audio_format(sample_rate: u32, speakers: &AudioSpeakerLayout) -> Result<Retained<AVAudioFormat>, String> {
     if sample_rate == 0 {
         return Err("PHASE requires a nonzero sample rate".into());
     }

@@ -7,8 +7,8 @@ use acacia_audio_capture::RecordedAnalyzerDefinition;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_capture_api::RecordedAnalyzerEvent;
+use acacia_audio_core::channels::AudioSpeakerLayout;
 use acacia_audio_core::channels::Speaker;
-use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_mixer::config::AudioMixerSettings;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
@@ -81,8 +81,8 @@ fn replay_finished(
 fn command_capture_replays_file_pcm_pauses_drops_encoding_and_speaker_order() {
     for format in [AudioCaptureFormat::Int16, AudioCaptureFormat::Float32] {
         for layout in [
-            SpeakerLayout::stereo(),
-            SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+            AudioSpeakerLayout::stereo(),
+            AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
         ] {
             let scratch = Scratch::new();
             let config = AudioMixerSettings {
@@ -155,9 +155,9 @@ fn command_capture_replays_empty_stopped_paused_and_mismatched_file_taps() {
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let layout = if mode == 2 {
-            SpeakerLayout::mono()
+            AudioSpeakerLayout::mono()
         } else {
-            SpeakerLayout::stereo()
+            AudioSpeakerLayout::stereo()
         };
         let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
             &scratch.path("original.wav"),
@@ -206,7 +206,7 @@ fn command_capture_rejects_invalid_file_recipes_and_incomplete_write_decisions()
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let (tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &scratch.path("original.wav"),
-        &SpeakerLayout::stereo(),
+        &AudioSpeakerLayout::stereo(),
         run.audio.clock_handle(),
         &AudioCaptureOptions::default(),
         None,
@@ -301,7 +301,7 @@ fn command_capture_file_observation_exhaustion_preserves_native_writing() {
         .unwrap();
     let (tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &scratch.path("original.wav"),
-        &SpeakerLayout::stereo(),
+        &AudioSpeakerLayout::stereo(),
         run.audio.clock_handle(),
         &AudioCaptureOptions {
             buffer_ms: 1,
@@ -336,7 +336,7 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
         assert!(matches!(
             acacia_audio_mixer::mixer::capture::start(
                 &scratch.path("invalid.wav"),
-                &SpeakerLayout::stereo(),
+                &AudioSpeakerLayout::stereo(),
                 std::sync::Arc::new(acacia_audio_clock::DspClock::new(u32::MAX)),
                 &AudioCaptureOptions {
                     format,
@@ -361,7 +361,7 @@ fn command_capture_checkpoint_exports_existing_file_taps_without_their_earlier_p
             buffer_size: 64,
             physical_voices: 4,
             virtual_voices: 4,
-            mix_layout: Some(SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap()),
+            mix_layout: Some(AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap()),
             ..Default::default()
         };
         let mut run = Run::configured(config.clone());

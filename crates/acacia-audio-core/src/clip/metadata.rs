@@ -32,7 +32,7 @@ pub struct AudioClipMetadata {
     #[serde(default)]
     pub ambisonic_format: Option<crate::AmbisonicFormat>,
     #[serde(default)]
-    pub speaker_layout: Option<crate::SpeakerLayout>,
+    pub speaker_layout: Option<crate::AudioSpeakerLayout>,
     /// Ordered by source frame, then identifier.
     pub cues: Vec<AudioCue>,
     /// Stored in the sampler's original loop order.

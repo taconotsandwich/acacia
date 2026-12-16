@@ -4,14 +4,14 @@
 use acacia_audio_mixer::config::AudioMixerSettings;
 
 use super::*;
-use acacia_audio_core::{channels::Speaker, channels::SpeakerLayout};
+use acacia_audio_core::{channels::AudioSpeakerLayout, channels::Speaker};
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::schema::output::AmbisonicOrder;
 
 const FIELD: AmbisonicOrder = AmbisonicOrder(3);
 
-fn front_left() -> (SpeakerLayout, usize, Vec3) {
-    let layout = SpeakerLayout::surround_5_1();
+fn front_left() -> (AudioSpeakerLayout, usize, Vec3) {
+    let layout = AudioSpeakerLayout::surround_5_1();
     let speakers = layout.speakers().unwrap();
     let left = speakers
         .iter()
@@ -32,7 +32,7 @@ fn front_left() -> (SpeakerLayout, usize, Vec3) {
 
 /// The energy of a field of `FIELD` order under `cap`, speaker by speaker, over
 /// whole blocks of the real render.
-fn rendered_energy(cap: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3) -> Vec<f32> {
+fn rendered_energy(cap: AmbisonicOrder, layout: &AudioSpeakerLayout, direction: Vec3) -> Vec<f32> {
     let mut harness = Harness::new(layout.clone());
     harness.audio.set_soundfield_order_cap(cap);
     let (clip, _) = encoded_clip(FIELD, direction);

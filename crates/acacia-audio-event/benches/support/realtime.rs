@@ -1,6 +1,6 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_codec::stream::source::StreamSource;
-use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
+use acacia_audio_core::{AudioSpeakerLayout, BusId, ChannelMixMatrix, VoiceId};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::{AudioBusConfig, AudioMasterConfig, AudioMixerSettings};
@@ -143,7 +143,7 @@ pub fn run(timed: bool) {
 
 pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&mut dyn FnMut())) {
     let default_mix_matrix =
-        matrix.then(|| ChannelMixMatrix::for_layouts(&SpeakerLayout::stereo(), &SpeakerLayout::stereo()));
+        matrix.then(|| ChannelMixMatrix::for_layouts(&AudioSpeakerLayout::stereo(), &AudioSpeakerLayout::stereo()));
     let cases = if matrix {
         ["audio.realtime.matrix.96000", "audio.realtime.matrix.191254"]
     } else {

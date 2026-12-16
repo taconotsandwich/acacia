@@ -2,7 +2,8 @@
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
 use acacia_audio::{
-    AudioEffectParameterValue, AudioEvent, BusId, EffectPreset, EventLayer, Fade, FadeShape, SendTap, VoiceSend,
+    AudioEffectParameterValue, AudioEffectPreset, AudioEvent, AudioSendTap, BusId, EventLayer, Fade, FadeShape,
+    VoiceSend,
 };
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelError, PanelHost};
@@ -119,8 +120,8 @@ pub(super) fn parse_send(field: &str, row: &str) -> Result<VoiceSend, Diagnostic
         None => (row, ""),
     };
     let tap = match tap {
-        "" | "post" => SendTap::PostFader,
-        "pre" => SendTap::PreFader,
+        "" | "post" => AudioSendTap::PostFader,
+        "pre" => AudioSendTap::PreFader,
         other => return Err(error(field, format!("'{other}' is not pre or post."))),
     };
     let (bus, level) = target
@@ -135,19 +136,19 @@ pub(super) fn parse_send(field: &str, row: &str) -> Result<VoiceSend, Diagnostic
 
 pub(super) fn send_row(send: &VoiceSend) -> String {
     let tap = match send.tap {
-        SendTap::PreFader => ", pre",
-        SendTap::PostFader => "",
+        AudioSendTap::PreFader => ", pre",
+        AudioSendTap::PostFader => "",
     };
     format!("{}={}{tap}", send.bus.0, send.level)
 }
 
-fn effect_kind(preset: &EffectPreset) -> String {
+fn effect_kind(preset: &AudioEffectPreset) -> String {
     format!("{:?}", preset.effect.kind())
 }
 
 /// `<kind>[, bypass][, <parameter index>=<value>]`. Values the row cannot show,
 /// which are not numbers, stay as they are in the document.
-pub(super) fn effect_row(preset: &EffectPreset) -> String {
+pub(super) fn effect_row(preset: &AudioEffectPreset) -> String {
     let mut row = effect_kind(preset);
     if preset.bypass {
         row.push_str(", bypass");
@@ -162,7 +163,7 @@ pub(super) fn effect_row(preset: &EffectPreset) -> String {
 
 /// Apply the rows to the presets the document already has. They edit in place:
 /// a row cannot add, remove, reorder or replace an effect.
-pub(super) fn apply_effect_rows(field: &str, effects: &mut [EffectPreset], text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_effect_rows(field: &str, effects: &mut [AudioEffectPreset], text: &str) -> Result<(), Diagnostic> {
     let rows = rows(text);
     if rows.len() != effects.len() {
         return Err(error(

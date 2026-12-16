@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_core::SpeakerLayout;
+use acacia_audio_core::AudioSpeakerLayout;
 
 const RATE: u32 = 48_000;
 
@@ -14,7 +14,7 @@ fn signal(frames: usize, channels: usize, start: usize) -> Vec<f32> {
 
 /// A stereo tap at `rate` that has heard `frames` frames.
 fn heard(rate: u32, frames: usize) -> LoudnessAnalyzer {
-    let mut analyzer = LoudnessAnalyzer::new(rate, &SpeakerLayout::stereo(), None).unwrap();
+    let mut analyzer = LoudnessAnalyzer::new(rate, &AudioSpeakerLayout::stereo(), None).unwrap();
     analyzer.analyze(&signal(frames, 2, 0), 2, rate, 0);
     analyzer
 }
@@ -46,7 +46,7 @@ fn a_restored_tap_measures_on_exactly_like_the_saved_one() {
     // histories and the block in progress all hold state.
     let mut original = heard(RATE, 168_017);
     let bytes = save(&original);
-    let mut restored = LoudnessAnalyzer::new(RATE, &SpeakerLayout::stereo(), None).unwrap();
+    let mut restored = LoudnessAnalyzer::new(RATE, &AudioSpeakerLayout::stereo(), None).unwrap();
     restored.restore_saved(&bytes).unwrap();
     assert_eq!(save(&restored), bytes);
     assert_eq!(restored.shared.read(), original.shared.read());

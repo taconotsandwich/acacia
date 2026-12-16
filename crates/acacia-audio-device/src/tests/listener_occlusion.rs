@@ -1,7 +1,7 @@
 use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{
-    AudioError, channels::AmbisonicFormat, channels::SpeakerLayout, clip::AudioClip, clip::AudioClipData,
+    AudioError, channels::AmbisonicFormat, channels::AudioSpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 
 use acacia_audio_spatial::{
@@ -284,9 +284,9 @@ fn listener_occlusion_removed_slots_reset_their_filter_history() {
 #[test]
 fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
     for layout in [
-        SpeakerLayout::mono(),
-        SpeakerLayout::stereo(),
-        SpeakerLayout::surround_7_1_4(),
+        AudioSpeakerLayout::mono(),
+        AudioSpeakerLayout::stereo(),
+        AudioSpeakerLayout::surround_7_1_4(),
     ] {
         for stream in [false, true] {
             let config = AudioMixerSettings {

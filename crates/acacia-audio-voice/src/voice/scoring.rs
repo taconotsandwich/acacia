@@ -1,4 +1,4 @@
-use crate::voice::source::VoiceState;
+use crate::voice::source::AudioPlaybackState;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
 use acacia_audio_spatial::PreparedAttenuation;
@@ -17,7 +17,7 @@ pub struct VirtualVoice {
     pub min_distance: f32,
     pub max_distance: f32,
     pub attenuation_model: PreparedAttenuation,
-    pub state: VoiceState,
+    pub state: AudioPlaybackState,
     pub bus: BusId,
     pub playback_position: u64,
 }

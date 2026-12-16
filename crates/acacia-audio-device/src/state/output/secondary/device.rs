@@ -7,7 +7,7 @@ use std::sync::Arc;
 use cpal::traits::{DeviceTrait, StreamTrait};
 
 use super::renderer::{SecondaryRenderer, SecondaryShared};
-use acacia_audio_core::{AudioMemory, SpeakerLayout};
+use acacia_audio_core::{AudioMemory, AudioSpeakerLayout};
 use acacia_audio_io::output::{AudioOutputFormat, ThreadOwner};
 use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
 
@@ -15,7 +15,7 @@ pub(super) fn open(
     config: &SecondaryOutputConfig,
     mut renderer: SecondaryRenderer,
     shared: &Arc<SecondaryShared>,
-    layout: SpeakerLayout,
+    layout: AudioSpeakerLayout,
     memory: AudioMemory,
 ) -> Result<(ThreadOwner, AudioOutputFormat), String> {
     let device = config.device.clone();

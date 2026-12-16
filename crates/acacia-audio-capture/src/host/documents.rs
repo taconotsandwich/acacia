@@ -188,7 +188,7 @@ impl<H: ControlHost> Rehost
         >,
         Vec<Option<RecordedSpatialVoice>>,
         RecordedAudioReverbZones,
-        SpeakerLayout,
+        AudioSpeakerLayout,
         Vec<u8>,
         Vec<crate::RecordedGroupCheckpoint>,
         Vec<
@@ -216,7 +216,7 @@ impl<H: ControlHost> Rehost
         >,
         Vec<Option<RecordedSpatialVoice>>,
         RecordedAudioReverbZones,
-        SpeakerLayout,
+        AudioSpeakerLayout,
         Vec<u8>,
         Vec<crate::RecordedGroupCheckpoint>,
         Vec<
@@ -266,7 +266,7 @@ impl<H: ControlHost> Rehost
             >,
             Vec<Option<RecordedSpatialVoice>>,
             RecordedAudioReverbZones,
-            SpeakerLayout,
+            AudioSpeakerLayout,
             Vec<u8>,
             Vec<crate::RecordedGroupCheckpoint>,
             Vec<

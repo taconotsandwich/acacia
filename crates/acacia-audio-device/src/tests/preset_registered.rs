@@ -7,9 +7,9 @@ use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
 #[cfg(test)]
-use acacia_audio_voice::voice::preset::EffectDefinition;
+use acacia_audio_voice::voice::preset::AudioEffectPreset;
 #[cfg(test)]
-use acacia_audio_voice::voice::preset::EffectPreset;
+use acacia_audio_voice::voice::preset::EffectDefinition;
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::borrow::Cow;
@@ -37,8 +37,8 @@ fn registered() -> (
     (audio, processors, id, counts)
 }
 
-fn preset(parameters: Vec<(usize, AudioEffectParameterValue<'static>)>) -> EffectPreset {
-    EffectPreset {
+fn preset(parameters: Vec<(usize, AudioEffectParameterValue<'static>)>) -> AudioEffectPreset {
+    AudioEffectPreset {
         effect: EffectDefinition::Registered {
             processor: "preset gain".into(),
         },

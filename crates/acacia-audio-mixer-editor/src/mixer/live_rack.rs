@@ -3,8 +3,8 @@
 //! it, the handle never quietly becomes the new one.
 
 use acacia_audio::{
-    AudioEffect, AudioEffectConfig, AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection,
-    EffectTarget, VoiceId,
+    AudioEffect, AudioEffectConfig, AudioEffectInspection, AudioEffectTargetKind, AudioInspection, AudioLiveEdit,
+    AudioProcessorsInspection, VoiceId,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer_control::control::EffectLoadState;
@@ -57,15 +57,15 @@ impl LiveTarget {
         }
     }
 
-    fn effect_target(&self, mix: &AudioInspection) -> Result<EffectTarget, LiveMixError> {
+    fn effect_target(&self, mix: &AudioInspection) -> Result<AudioEffectTargetKind, LiveMixError> {
         match self {
             Self::Bus(name) => mix
                 .buses
                 .iter()
                 .find(|bus| bus.path == *name)
-                .map(|bus| EffectTarget::Bus(bus.id))
+                .map(|bus| AudioEffectTargetKind::Bus(bus.id))
                 .ok_or_else(|| LiveMixError::MissingBus { bus: name.clone() }),
-            Self::Voice(voice) => Ok(EffectTarget::Voice(*voice)),
+            Self::Voice(voice) => Ok(AudioEffectTargetKind::Voice(*voice)),
         }
     }
 }

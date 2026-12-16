@@ -438,12 +438,12 @@ pub enum AudioCommand {
         level: f32,
     },
     SetEffectSidechain {
-        target: acacia_audio_clock::EffectTarget,
+        target: acacia_audio_clock::AudioEffectTargetKind,
         slot: usize,
         key: Option<BusId>,
     },
     MoveEffect {
-        target: acacia_audio_clock::EffectTarget,
+        target: acacia_audio_clock::AudioEffectTargetKind,
         slot: usize,
         position: usize,
     },
@@ -506,7 +506,7 @@ pub enum AudioCommand {
         source: BusId,
         target: BusId,
         level: f32,
-        tap: acacia_audio_clock::SendTap,
+        tap: acacia_audio_clock::AudioSendTap,
     },
     SetBusSidechain {
         bus: BusId,

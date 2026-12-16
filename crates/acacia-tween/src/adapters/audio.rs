@@ -1,6 +1,6 @@
 use super::AdapterTarget;
 use crate::{TweenError, TweenOutcome, TweenTarget};
-use acacia_audio::{AudioState, Fade, VoiceId, VoiceMonitor, VoiceState};
+use acacia_audio::{AudioPlaybackState, AudioState, Fade, VoiceId, VoiceMonitor};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
 
@@ -39,7 +39,7 @@ impl AudioTarget {
     }
 
     fn validate(&self, state: &AudioState) -> Result<(), TweenOutcome> {
-        if state.voice_state(self.voice) == VoiceState::Inactive
+        if state.voice_state(self.voice) == AudioPlaybackState::Inactive
             || state.voice_monitor(self.voice).as_ref() != Some(&self.monitor)
         {
             Err(TweenOutcome::TargetDestroyed)

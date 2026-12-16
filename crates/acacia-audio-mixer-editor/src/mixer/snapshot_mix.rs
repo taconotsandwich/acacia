@@ -7,7 +7,7 @@ use std::f32::consts::TAU;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState, Fade, SnapshotData, SpeakerLayout,
+    AudioClip, AudioMixer, AudioPlayOptions, AudioPlugin, AudioSpeakerLayout, AudioState, Fade, SnapshotData,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -224,7 +224,7 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocum
 /// Render `mixer` as a game would, mono at the audition's rate.
 fn level(mixer: &str, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocumentError> {
     let mut config = load_mixer(mixer)?;
-    config.mix_layout = Some(SpeakerLayout::mono());
+    config.mix_layout = Some(AudioSpeakerLayout::mono());
     config.sample_rate = RATE;
     config.buffer_size = BLOCK as u32;
     let mut app = App::new();

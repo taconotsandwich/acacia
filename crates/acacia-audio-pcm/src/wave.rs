@@ -3,11 +3,11 @@ use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use crate::AudioCaptureFormat;
-use acacia_audio_core::{AudioError, SpeakerLayout};
+use acacia_audio_core::{AudioError, AudioSpeakerLayout};
 
 pub fn create(
     path: &Path,
-    layout: &SpeakerLayout,
+    layout: &AudioSpeakerLayout,
     rate: u32,
     format: AudioCaptureFormat,
     reservation: Option<acacia_audio_core::memory::MemoryReservation>,
@@ -17,7 +17,7 @@ pub fn create(
 
 pub(crate) fn create_new(
     path: &Path,
-    layout: &SpeakerLayout,
+    layout: &AudioSpeakerLayout,
     rate: u32,
     format: AudioCaptureFormat,
     reservation: Option<acacia_audio_core::memory::MemoryReservation>,
@@ -27,7 +27,7 @@ pub(crate) fn create_new(
 
 fn open(
     path: &Path,
-    layout: &SpeakerLayout,
+    layout: &AudioSpeakerLayout,
     rate: u32,
     format: AudioCaptureFormat,
     reservation: Option<acacia_audio_core::memory::MemoryReservation>,
@@ -85,7 +85,7 @@ fn open(
 pub const BUFFER_BYTES: usize = 8192;
 pub type Writer = hound::WavWriter<Stream>;
 
-pub fn byte_rate(layout: &SpeakerLayout, rate: u32, format: AudioCaptureFormat) -> Result<u32, AudioError> {
+pub fn byte_rate(layout: &AudioSpeakerLayout, rate: u32, format: AudioCaptureFormat) -> Result<u32, AudioError> {
     let sample_bytes = match format {
         AudioCaptureFormat::Int16 => 2,
         AudioCaptureFormat::Float32 => 4,

@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin, AudioState,
-    BusId, SpeakerLayout,
+    AudioClip, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin,
+    AudioSpeakerLayout, AudioState, BusId,
 };
 use acacia_loader::AssetLoaderPlugin;
 
@@ -43,7 +43,7 @@ impl Game {
     /// `mixer` playing `samples` on its bus with id 1.
     pub(super) fn of(mixer: &str, samples: Vec<f32>) -> Self {
         let mut config = load_mixer(mixer).unwrap();
-        config.mix_layout = Some(SpeakerLayout::mono());
+        config.mix_layout = Some(AudioSpeakerLayout::mono());
         config.sample_rate = 1_000;
         config.buffer_size = BLOCK as u32;
         let mut app = App::new();

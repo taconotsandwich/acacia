@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn a_capture_snapshot_writes_every_byte_it_counts_and_restores_the_pause() {
-    let layout = acacia_audio_core::SpeakerLayout::stereo();
+    let layout = acacia_audio_core::AudioSpeakerLayout::stereo();
     let options = AudioCaptureOptions::default();
     let (tap, _consumer) = pair(&layout, 48_000, &options, 64, None).unwrap();
     tap.shared.paused.store(true, Ordering::Release);

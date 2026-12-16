@@ -1,15 +1,15 @@
 use crate::*;
+use acacia_audio_clock::AudioSendTap;
 #[cfg(feature = "convolution")]
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
-use acacia_audio_clock::SendTap;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer_control::control::EffectLoadState;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::{AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_core::{AudioError, BusId, RenderLimits, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioMixerSettings, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
@@ -33,7 +33,7 @@ impl Harness {
         let config = AudioMixerSettings {
             buffer_size: 64,
             sample_rate: 48_000,
-            mix_layout: Some(SpeakerLayout::mono()),
+            mix_layout: Some(AudioSpeakerLayout::mono()),
             buses: ["dry", "wet", "other"]
                 .into_iter()
                 .map(|name| acacia_audio_mixer::config::AudioBusConfig {
@@ -91,7 +91,7 @@ impl Harness {
             sends: vec![VoiceSend {
                 bus: self.wet,
                 level: 0.25,
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             }],
             ..Default::default()
         }
@@ -165,7 +165,7 @@ fn bus_preset_rejections_preserve_handles_routing_and_rendered_audio() {
 #[test]
 fn bus_preset_cannot_replace_audio_with_a_routing_cycle() {
     let mut h = Harness::new(8);
-    h.mixer.set_send(h.wet, h.dry, 0.5, SendTap::PostFader).unwrap();
+    h.mixer.set_send(h.wet, h.dry, 0.5, AudioSendTap::PostFader).unwrap();
     h.drain();
     assert!(h.mixer.apply_preset(h.dry, &h.gain()).is_err());
     assert!(h.queue.is_empty());
@@ -176,14 +176,14 @@ fn bus_preset_cannot_replace_audio_with_a_routing_cycle() {
 #[test]
 fn bus_presets_preserve_matching_send_automation_and_retire_replaced_targets() {
     let mut h = Harness::new(8);
-    h.mixer.set_send(h.dry, h.wet, 0.25, SendTap::PostFader).unwrap();
+    h.mixer.set_send(h.dry, h.wet, 0.25, AudioSendTap::PostFader).unwrap();
     let handle = h
         .mixer
         .schedule_automation(
             ClockAutomationTarget::BusSend {
                 source: h.dry,
                 destination: h.wet,
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             },
             &[AutomationPoint {
                 dsp_sample: 0,
@@ -198,7 +198,7 @@ fn bus_presets_preserve_matching_send_automation_and_retire_replaced_targets() {
     h.drain();
     close(&h.render(), 0.5 * (1.0 + 0.25 * 0.5));
     let mut changed = h.gain();
-    changed.sends[0].tap = SendTap::PreFader;
+    changed.sends[0].tap = AudioSendTap::PreFader;
     h.mixer.apply_preset(h.dry, &changed).unwrap();
     assert!(h.mixer.automation_points(handle).is_err());
     let command = h.queue.recv().unwrap();

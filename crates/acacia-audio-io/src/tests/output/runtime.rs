@@ -11,7 +11,7 @@ fn config(frames: u32, channels: u16) -> AudioMixerSettings {
         buffer_size: frames,
         physical_voices: 2,
         virtual_voices: 4,
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::for_channels(channels).unwrap()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::for_channels(channels).unwrap()),
         ..Default::default()
     }
 }

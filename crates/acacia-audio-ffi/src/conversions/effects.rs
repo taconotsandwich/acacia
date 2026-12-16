@@ -1,6 +1,6 @@
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioEffectHandle;
-use acacia_audio_clock::{AudioEffect, EffectTarget};
+use acacia_audio_clock::{AudioEffect, AudioEffectTargetKind};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
@@ -9,8 +9,8 @@ impl IntoFfi<FfiAudioEffectHandle> for AudioEffect {
     fn into_ffi(self) -> FfiAudioEffectHandle {
         let handle = self;
         let (target_kind, target_id) = match handle.target {
-            EffectTarget::Bus(bus) => (0, bus.0),
-            EffectTarget::Voice(voice) => (1, voice.0),
+            AudioEffectTargetKind::Bus(bus) => (0, bus.0),
+            AudioEffectTargetKind::Voice(voice) => (1, voice.0),
         };
         FfiAudioEffectHandle {
             generation: handle.generation,
@@ -24,8 +24,8 @@ impl IntoFfi<FfiAudioEffectHandle> for AudioEffect {
 impl FromFfi<FfiAudioEffectHandle> for AudioEffect {
     fn from_ffi(handle: FfiAudioEffectHandle) -> Result<Self, AudioError> {
         let target = match handle.target_kind {
-            0 => EffectTarget::Bus(BusId(handle.target_id)),
-            1 => EffectTarget::Voice(VoiceId(handle.target_id)),
+            0 => AudioEffectTargetKind::Bus(BusId(handle.target_id)),
+            1 => AudioEffectTargetKind::Voice(VoiceId(handle.target_id)),
             _ => return Err(missing_effect()),
         };
         if handle.generation == 0 {

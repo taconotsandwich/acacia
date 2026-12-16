@@ -10,7 +10,7 @@ use serde::Serialize;
 #[serde(default)]
 pub(super) struct AudioConfigTable {
     sample_rate: u32,
-    mix_layout: Option<acacia_audio_core::SpeakerLayout>,
+    mix_layout: Option<acacia_audio_core::AudioSpeakerLayout>,
     buffer_size: u32,
     physical_voices: u32,
     virtual_voices: u32,

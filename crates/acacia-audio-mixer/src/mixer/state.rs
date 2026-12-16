@@ -22,7 +22,7 @@ use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 use acacia_audio_capture_api::FadeState;
 
 use acacia_audio_core::{BusId, VoiceId};
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceSource;
 mod checkpoint;
 pub mod delivery;
@@ -110,7 +110,7 @@ pub struct ActiveVoice {
     pub pan: f32,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
-    pub state: VoiceState,
+    pub state: AudioPlaybackState,
     pub fade: FadeState,
     pub seek_ramp: FadeState,
     pub transition_out: bool,

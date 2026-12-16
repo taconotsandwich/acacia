@@ -12,7 +12,7 @@ fn render_markers(
     imported: bool,
 ) -> Vec<acacia_audio_voice::voice::monitor::VoiceMarker> {
     let config = AudioMixerSettings {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
+        mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
         ..Default::default()
     };
     let (sender, receiver) = crossbeam_channel::bounded(8);

@@ -6,7 +6,7 @@
 use acacia_app::App;
 use acacia_audio::{
     AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioMixerSettings, AudioPlayOptions, AudioPlugin,
-    AudioState, Fade, HdrConfig, HdrReleaseMode, SpeakerLayout,
+    AudioSpeakerLayout, AudioState, Fade, HdrConfig, HdrReleaseMode,
 };
 use acacia_audio_mixer::config::AudioBusConfig;
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -150,7 +150,7 @@ impl ViewMix {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(AudioMixerSettings {
-            mix_layout: Some(SpeakerLayout::mono()),
+            mix_layout: Some(AudioSpeakerLayout::mono()),
             sample_rate: RATE,
             buffer_size: BLOCK as u32,
             buses: vec![AudioBusConfig {

@@ -1,5 +1,5 @@
 use crate::voice::scoring::VirtualVoice;
-use crate::voice::source::VoiceState;
+use crate::voice::source::AudioPlaybackState;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
 
@@ -69,7 +69,7 @@ impl VoicePool {
     pub fn virtual_count(&self) -> usize {
         self.virtual_voices
             .iter()
-            .filter(|v| v.state != VoiceState::Inactive)
+            .filter(|v| v.state != AudioPlaybackState::Inactive)
             .count()
     }
 }
@@ -101,7 +101,7 @@ impl VoicePoolInternal for VoicePool {
                 .virtual_voices
                 .iter()
                 .enumerate()
-                .filter(|(_, v)| v.state != VoiceState::Inactive && !v.protected)
+                .filter(|(_, v)| v.state != AudioPlaybackState::Inactive && !v.protected)
                 .min_by_key(|(_, v)| v.priority)
                 .ok_or(AudioError::NoVoiceSlot)?;
             // Only evict if the incoming voice has strictly higher priority.

@@ -1,6 +1,6 @@
 use acacia_audio_core::clip::AudioClip;
 #[cfg(feature = "convolution")]
-use acacia_audio_core::{AudioCodec, ChannelMixMatrix, Speaker, SpeakerLayout};
+use acacia_audio_core::{AudioCodec, AudioSpeakerLayout, ChannelMixMatrix, Speaker};
 
 use crate::AudioPlayable;
 use crate::source_graph::AudioSourceGraphDefinition;
@@ -113,13 +113,13 @@ fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {
 #[test]
 fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
     for layout in [
-        SpeakerLayout::stereo(),
-        SpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
-        SpeakerLayout::discrete(12).unwrap(),
-        SpeakerLayout::discrete(64).unwrap(),
+        AudioSpeakerLayout::stereo(),
+        AudioSpeakerLayout::new(vec![Speaker::FrontRight, Speaker::FrontLeft]).unwrap(),
+        AudioSpeakerLayout::discrete(12).unwrap(),
+        AudioSpeakerLayout::discrete(64).unwrap(),
     ] {
         let channels = layout.channels() as u16;
-        let output_layout = SpeakerLayout::for_channels(channels).unwrap();
+        let output_layout = AudioSpeakerLayout::for_channels(channels).unwrap();
         let width = usize::from(channels);
         let mut source = vec![0.0; 2 * width];
         source[..width].fill(1.0);

@@ -8,7 +8,7 @@ use acacia_audio_spatial::{
     GeometryDimension, schema::AudioDiffractionSettings, spatial::cone::DirectionalCone,
     spatial::occlusion::OcclusionParams,
 };
-use acacia_audio_voice::voice::source::VoiceState;
+use acacia_audio_voice::voice::source::AudioPlaybackState;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod rooms;
@@ -25,7 +25,7 @@ impl AudioState {
         listener: usize,
     ) -> Result<Option<OcclusionParams>, AudioError> {
         super::listeners::validate_index(listener)?;
-        if self.voice_state(voice_id) == VoiceState::Inactive {
+        if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(self
@@ -48,7 +48,7 @@ impl AudioState {
         if let Some(value) = occlusion {
             value.validate()?;
         }
-        if self.voice_state(voice_id) == VoiceState::Inactive {
+        if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         let mut values = self
@@ -76,7 +76,7 @@ impl AudioState {
     }
 
     fn send_spatial_control(&self, voice_id: VoiceId, command: AudioCommand) -> Result<(), AudioError> {
-        if self.voice_state(voice_id) == VoiceState::Inactive {
+        if self.voice_state(voice_id) == AudioPlaybackState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         self.try_send(command).map_err(|_| AudioError::CommandQueueFull)

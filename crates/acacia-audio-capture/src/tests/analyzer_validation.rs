@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() {
-    let layout = acacia_audio_core::SpeakerLayout::for_channels(2).unwrap();
+    let layout = acacia_audio_core::AudioSpeakerLayout::for_channels(2).unwrap();
     let format = acacia_audio_pcm::AudioPcmFormat {
         sample_rate: 48_000,
         channels: 2,
@@ -27,7 +27,7 @@ fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() 
         },
         #[cfg(feature = "wav")]
         RecordedAnalyzerDefinition::FileCapture {
-            layout: acacia_audio_core::SpeakerLayout::for_channels(2).unwrap(),
+            layout: acacia_audio_core::AudioSpeakerLayout::for_channels(2).unwrap(),
             sample_rate: 48_000,
             options: Default::default(),
         },
@@ -63,7 +63,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
     };
     let recipes = [
         RecordedAnalyzerDefinition::Loudness {
-            layout: acacia_audio_core::SpeakerLayout::for_channels(2).unwrap(),
+            layout: acacia_audio_core::AudioSpeakerLayout::for_channels(2).unwrap(),
             sample_rate: 0,
         },
         RecordedAnalyzerDefinition::Envelope {
@@ -80,11 +80,11 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
         RecordedAnalyzerDefinition::Recording {
             format,
             options: acacia_audio_pcm::recording::AudioRecordingOptions { max_frames: 16 },
-            layout: acacia_audio_core::SpeakerLayout::for_channels(1).unwrap(),
+            layout: acacia_audio_core::AudioSpeakerLayout::for_channels(1).unwrap(),
         },
         #[cfg(feature = "wav")]
         RecordedAnalyzerDefinition::FileCapture {
-            layout: acacia_audio_core::SpeakerLayout::for_channels(2).unwrap(),
+            layout: acacia_audio_core::AudioSpeakerLayout::for_channels(2).unwrap(),
             sample_rate: 48_000,
             options: acacia_audio_mixer::AudioCaptureOptions {
                 buffer_ms: 0,
@@ -129,7 +129,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
 fn a_file_write_accepts_frames_only_while_its_file_is_open() {
     use acacia_audio_capture_api::{RecordedAnalyzerEvent, RecordedFileWrite};
     let definition = RecordedAnalyzerDefinition::FileCapture {
-        layout: acacia_audio_core::SpeakerLayout::for_channels(2).unwrap(),
+        layout: acacia_audio_core::AudioSpeakerLayout::for_channels(2).unwrap(),
         sample_rate: 48_000,
         options: Default::default(),
     };

@@ -2,7 +2,7 @@ use crate::config::{AudioBusConfig, AudioMixerSettings, AudioSendConfig};
 use crate::mixer::MixerEngine;
 use crate::mixer::topology::{MAX_CONFIG_SENDS, MAX_DYNAMIC_SENDS};
 use crate::{AudioCommand, config::BusSend};
-use acacia_audio_clock::SendTap;
+use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioMemory, BusId};
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
@@ -26,7 +26,7 @@ fn crowded() -> AudioMixerSettings {
                 source: format!("B{source}"),
                 target: format!("B{target}"),
                 level: 0.5,
-                tap: SendTap::PostFader,
+                tap: AudioSendTap::PostFader,
             })
             .collect(),
         ..Default::default()
@@ -42,7 +42,7 @@ fn a_bus_preset_replaces_sends_in_a_graph_past_its_dynamic_headroom() {
     sends[0] = Some(VoiceSend {
         bus: BusId(100),
         level: 0.25,
-        tap: SendTap::PostFader,
+        tap: AudioSendTap::PostFader,
     });
     engine
         .apply_command(AudioCommand::SetBusPreset {
@@ -68,7 +68,7 @@ fn a_bus_preset_replaces_sends_in_a_graph_past_its_dynamic_headroom() {
             source: index(120),
             target: index(100),
             level: 0.25,
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         }]
     );
     assert_eq!(layout.sends.iter().flatten().count(), 191);

@@ -1,8 +1,8 @@
 //! The modulator panel's rules that hold without an editor.
 
 use acacia_audio::{
-    AudioEffectKind, AudioEvent, BusId, EventCommand, Instrument, LfoWaveform, ModulationCombination, ModulationTarget,
-    Modulator, ModulatorSource, SendTap, VoiceSend,
+    AudioEffectKind, AudioEvent, AudioSendTap, BusId, EventCommand, Instrument, LfoWaveform, ModulationCombination,
+    ModulationTarget, Modulator, ModulatorSource, VoiceSend,
 };
 use acacia_audio_effects::{effects::Limiter, effects::MultibandDynamics};
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
@@ -75,16 +75,16 @@ fn every_target_round_trips_through_its_text() {
         },
         ModulationTarget::SendLevel {
             bus: BusId(2),
-            tap: SendTap::PreFader,
+            tap: AudioSendTap::PreFader,
         },
         ModulationTarget::SendLevel {
             bus: BusId(0),
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         },
         // A bus the project does not declare keeps its number.
         ModulationTarget::SendLevel {
             bus: BusId(9),
-            tap: SendTap::PostFader,
+            tap: AudioSendTap::PostFader,
         },
     ] {
         assert_eq!(
@@ -97,7 +97,7 @@ fn every_target_round_trips_through_its_text() {
         target_text(
             &ModulationTarget::SendLevel {
                 bus: BusId(2),
-                tap: SendTap::PreFader
+                tap: AudioSendTap::PreFader
             },
             &buses
         ),
@@ -290,9 +290,9 @@ fn a_target_with_nothing_to_bind_is_reported() {
             combination: ModulationCombination::Multiply,
         })
     };
-    let undeclared = send(BusId(7), SendTap::PostFader);
+    let undeclared = send(BusId(7), AudioSendTap::PostFader);
     assert!(undeclared[0].message.contains("Send bus 7"), "{undeclared:?}");
-    let unsent = send(BusId(1), SendTap::PreFader);
+    let unsent = send(BusId(1), AudioSendTap::PreFader);
     assert!(unsent[0].message.contains("no pre_fader send to Music"), "{unsent:?}");
     let unbound = warnings(Modulator::effect_parameter(3, AudioEffectKind::LowPass, 0, 1.0, SEEDED));
     assert!(unbound[0].message.contains("slot 3 holds no LowPass"), "{unbound:?}");
@@ -301,10 +301,10 @@ fn a_target_with_nothing_to_bind_is_reported() {
     sent.sends.push(VoiceSend {
         bus: BusId(1),
         level: 1.0,
-        tap: SendTap::PreFader,
+        tap: AudioSendTap::PreFader,
     });
     sent.modulators
-        .push(Modulator::send(BusId(1), SendTap::PreFader, SEEDED));
+        .push(Modulator::send(BusId(1), AudioSendTap::PreFader, SEEDED));
     assert!(modulator_problems(&sent, &buses()).is_empty());
 }
 
@@ -345,7 +345,7 @@ fn the_form_lists_the_limits_and_an_effects_parameters() {
 fn a_line_names_the_source_and_where_it_goes() {
     let buses = buses();
     assert_eq!(
-        modulator_line(1, &Modulator::send(BusId(1), SendTap::PostFader, SEEDED), &buses),
+        modulator_line(1, &Modulator::send(BusId(1), AudioSendTap::PostFader, SEEDED), &buses),
         "1: random 4 Hz, 0.25 to 1, seed 9 -> send_level Music post_fader, multiply"
     );
     assert_eq!(
@@ -368,7 +368,7 @@ fn modulators_round_trip_through_the_document() {
                 max: 1.0,
             },
         ),
-        Modulator::send(BusId(2), SendTap::PreFader, SEEDED),
+        Modulator::send(BusId(2), AudioSendTap::PreFader, SEEDED),
         Modulator::pan(ModulatorSource::Ahdsr {
             attack: 0.5,
             hold: 0.0,
