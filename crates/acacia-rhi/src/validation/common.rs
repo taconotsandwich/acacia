@@ -1,15 +1,16 @@
 use crate::{
-    BufferHandle, BufferSlice, BufferUsages, GraphicsCapabilities, GraphicsFeatures, ObjectKind, QueryType, RhiError,
-    RhiResult, TimestampWrites,
+    BufferHandle, BufferSlice, BufferUsages, CommandValidationError, GraphicsCapabilities, GraphicsFeatures,
+    IMMEDIATE_DATA_ALIGNMENT, ObjectKind, QueryType, RhiError, RhiResult, TimestampWrites,
 };
 
 use super::resolver::{ResolvedBuffer, ValidationResolver};
 
-pub(super) fn invalid(operation: usize, command: Option<usize>, reason: impl Into<String>) -> RhiError {
+pub(super) fn invalid(operation: usize, command: Option<usize>, reason: CommandValidationError) -> RhiError {
     RhiError::InvalidCommand {
         operation,
         command,
-        reason: reason.into(),
+        pass: None,
+        reason,
     }
 }
 
@@ -37,7 +38,11 @@ pub(super) fn require_live<T>(
     if handle.is_live() {
         Ok(())
     } else {
-        Err(invalid(operation, command, format!("{kind:?} handle is not live")))
+        Err(invalid(
+            operation,
+            command,
+            CommandValidationError::HandleNotLive { kind },
+        ))
     }
 }
 
@@ -54,7 +59,7 @@ pub(super) fn require_aligned(
         Err(invalid(
             operation,
             command,
-            format!("{name} is not aligned to {alignment}"),
+            CommandValidationError::UnalignedValue { name, value, alignment },
         ))
     }
 }
@@ -69,7 +74,11 @@ pub(super) fn require_feature(
     if available.contains(required) {
         Ok(())
     } else {
-        Err(invalid(operation, command, format!("command requires {name}")))
+        Err(invalid(
+            operation,
+            command,
+            CommandValidationError::MissingFeature { feature: name },
+        ))
     }
 }
 
@@ -103,7 +112,12 @@ pub(super) fn require_span(
         Err(invalid(
             operation,
             command,
-            format!("{name} range is empty or out of bounds"),
+            CommandValidationError::BufferRangeOutOfBounds {
+                name,
+                offset,
+                length,
+                buffer_size: resource_size,
+            },
         ))
     } else {
         Ok(())
@@ -134,7 +148,11 @@ pub(super) fn validate_buffer_slice(
         return Err(invalid(
             operation,
             command,
-            "buffer slice range is empty, overflowing, or out of bounds",
+            CommandValidationError::BufferSliceOutOfBounds {
+                offset: slice.offset,
+                size,
+                buffer_size: buffer.descriptor.size,
+            },
         ));
     }
     Ok(size)
@@ -155,34 +173,56 @@ pub(super) fn validate_immediate_data(
         GraphicsFeatures::IMMEDIATE_DATA,
         "IMMEDIATE_DATA",
     )?;
+    if !offset.is_multiple_of(IMMEDIATE_DATA_ALIGNMENT) || !data.len().is_multiple_of(IMMEDIATE_DATA_ALIGNMENT as usize)
+    {
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::ImmediateDataUnaligned {
+                offset,
+                length: data.len(),
+                alignment: IMMEDIATE_DATA_ALIGNMENT,
+            },
+        ));
+    }
     let end = u64::from(offset)
         .checked_add(data.len() as u64)
         .filter(|end| *end <= u64::from(capabilities.limits.max_immediate_data_size));
-    if offset.is_multiple_of(4) && data.len().is_multiple_of(4) && end.is_some() {
-        let total = pipeline_size.ok_or_else(|| {
-            invalid(
-                operation,
-                command,
-                "draw, dispatch, or immediate data command has no active pipeline",
-            )
-        })?;
-        let length =
-            u32::try_from(data.len()).map_err(|_| invalid(operation, command, "immediate data is too large"))?;
-        if length == 0 || offset.checked_add(length).is_none_or(|end| end > total) {
-            Err(invalid(
-                operation,
-                command,
-                "immediate data range is empty, unaligned, overflowing, or outside the pipeline layout",
-            ))
-        } else {
-            Ok(())
-        }
-    } else {
+    if end.is_none() {
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::ImmediateDataExceedsDeviceLimit {
+                offset,
+                length: data.len(),
+                max_size: capabilities.limits.max_immediate_data_size,
+            },
+        ));
+    }
+    let total = pipeline_size.ok_or_else(|| invalid(operation, command, CommandValidationError::NoActivePipeline))?;
+    let length = u32::try_from(data.len()).map_err(|_| {
+        invalid(
+            operation,
+            command,
+            CommandValidationError::ImmediateDataExceedsDeviceLimit {
+                offset,
+                length: data.len(),
+                max_size: capabilities.limits.max_immediate_data_size,
+            },
+        )
+    })?;
+    if length == 0 || offset.checked_add(length).is_none_or(|end| end > total) {
         Err(invalid(
             operation,
             command,
-            "immediate data range is unaligned or exceeds the device limit",
+            CommandValidationError::ImmediateDataOutOfPipelineRange {
+                offset,
+                length,
+                pipeline_size: total,
+            },
         ))
+    } else {
+        Ok(())
     }
 }
 
@@ -213,7 +253,11 @@ pub(super) fn validate_indirect_buffer_range(
         return Err(invalid(
             operation,
             command,
-            "buffer operation range is empty, overflowing, or out of bounds",
+            CommandValidationError::IndirectBufferRangeOutOfBounds {
+                offset,
+                size,
+                buffer_size: buffer.descriptor.size,
+            },
         ));
     }
     Ok(())
@@ -228,7 +272,7 @@ pub(super) fn require_buffer_not_mapped(
         Err(invalid(
             operation,
             command,
-            "submission references a buffer with an active readback",
+            CommandValidationError::BufferHasActiveReadback,
         ))
     } else {
         Ok(())
@@ -244,31 +288,46 @@ pub(super) fn validate_timestamps(
     let Some(writes) = writes else {
         return Ok(());
     };
-    if !features.contains(GraphicsFeatures::TIMESTAMP_QUERY) {
-        return Err(invalid(operation, None, "timestamp writes require TIMESTAMP_QUERY"));
-    }
+    require_feature(
+        operation,
+        None,
+        features,
+        GraphicsFeatures::TIMESTAMP_QUERY,
+        "TIMESTAMP_QUERY",
+    )?;
     require_live(operation, None, ObjectKind::QuerySet, writes.query_set)?;
     if writes.beginning_of_pass.is_none() && writes.end_of_pass.is_none() {
-        return Err(invalid(operation, None, "timestamp writes contain no query index"));
+        return Err(invalid(operation, None, CommandValidationError::EmptyTimestampWrites));
     }
     let query = resolver.resolve_query_set(writes.query_set)?;
     if query.descriptor.ty != QueryType::Timestamp {
         return Err(invalid(
             operation,
             None,
-            "pass timestamps require a timestamp query set",
+            CommandValidationError::InvalidTimestampQuerySetType {
+                actual: query.descriptor.ty,
+            },
         ));
     }
     for index in [writes.beginning_of_pass, writes.end_of_pass].into_iter().flatten() {
         if index >= query.descriptor.count {
-            return Err(invalid(operation, None, "timestamp query index is out of bounds"));
+            return Err(invalid(
+                operation,
+                None,
+                CommandValidationError::TimestampQueryOutOfBounds {
+                    index,
+                    count: query.descriptor.count,
+                },
+            ));
         }
     }
-    if writes.beginning_of_pass.is_some() && writes.beginning_of_pass == writes.end_of_pass {
+    if let Some(index) = writes.beginning_of_pass
+        && writes.beginning_of_pass == writes.end_of_pass
+    {
         return Err(invalid(
             operation,
             None,
-            "beginning and end pass timestamps must use different queries",
+            CommandValidationError::DuplicatePassTimestampQuery { index },
         ));
     }
     Ok(())

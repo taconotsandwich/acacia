@@ -13,8 +13,8 @@ pub(super) use validation::{render_operation_flags, validate_render_pass_hazards
 use std::{cmp::Ordering, sync::Mutex};
 
 use acacia_rhi::{
-    AccessPlan, BufferAccess, BufferHandle, BufferRange, CommandPosition, CommandSite, RhiError, RhiResult,
-    TextureAccess, TextureAspect, TextureHandle,
+    AccessPlan, BufferAccess, BufferHandle, BufferRange, CommandPosition, CommandSite, CommandValidationError,
+    RhiError, RhiResult, TextureAccess, TextureAspect, TextureHandle,
 };
 use ash::vk;
 
@@ -305,19 +305,29 @@ fn collect_image_requests(
         if aspects.is_empty() {
             return Err(invalid_access(
                 position,
-                "texture access selects an aspect absent from the Vulkan image",
+                CommandValidationError::TextureAccessAspectAbsent { aspect: access.aspect },
             ));
         }
         let mip_end = access
             .range
             .base_mip_level
             .checked_add(access.range.mip_level_count)
-            .ok_or_else(|| invalid_access(position, "texture mip range overflows"))?;
+            .ok_or_else(|| {
+                invalid_access(
+                    position,
+                    CommandValidationError::SubresourceRangeOverflow { range: access.range },
+                )
+            })?;
         let layer_end = access
             .range
             .base_array_layer
             .checked_add(access.range.array_layer_count)
-            .ok_or_else(|| invalid_access(position, "texture array-layer range overflows"))?;
+            .ok_or_else(|| {
+                invalid_access(
+                    position,
+                    CommandValidationError::SubresourceRangeOverflow { range: access.range },
+                )
+            })?;
         for aspect in [ImageAspect::Color, ImageAspect::Depth, ImageAspect::Stencil] {
             if !aspects.contains(aspect.flag()) {
                 continue;
@@ -361,7 +371,11 @@ fn add_image_request(
     if existing.mapping.layout != request.mapping.layout {
         return Err(invalid_access(
             position,
-            "one texture subresource requires conflicting layouts at one command position",
+            CommandValidationError::ConflictingSubresourceLayouts {
+                texture: request.subresource.texture,
+                mip_level: request.subresource.mip_level,
+                array_layer: request.subresource.array_layer,
+            },
         ));
     }
     existing.mapping.access = existing.mapping.access.merged(request.mapping.access);
@@ -378,14 +392,15 @@ fn selected_aspects(aspect: TextureAspect, available: vk::ImageAspectFlags) -> v
     }
 }
 
-fn invalid_access(position: CommandPosition, reason: &'static str) -> RhiError {
+fn invalid_access(position: CommandPosition, reason: CommandValidationError) -> RhiError {
     RhiError::InvalidCommand {
         operation: position.operation,
         command: match position.site {
             CommandSite::Command(command) => Some(command),
             CommandSite::PassBegin | CommandSite::PassEnd => None,
         },
-        reason: reason.into(),
+        pass: None,
+        reason,
     }
 }
 

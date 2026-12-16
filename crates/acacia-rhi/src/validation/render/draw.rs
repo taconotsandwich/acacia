@@ -1,12 +1,14 @@
 use std::ops::Range;
 
 use crate::{
-    BufferHandle, BufferSlice, BufferUsages, Color, GraphicsCapabilities, IndexFormat, RhiResult,
-    VERTEX_BUFFER_OFFSET_ALIGNMENT,
+    BufferHandle, BufferSlice, BufferUsages, Color, CommandValidationError, GraphicsCapabilities, IndexFormat,
+    RhiResult, VERTEX_BUFFER_OFFSET_ALIGNMENT,
 };
 
 use crate::validation::{
-    common::{invalid, validate_buffer_slice, validate_indirect_buffer_range, validate_indirect_offset},
+    common::{
+        invalid, require_aligned, validate_buffer_slice, validate_indirect_buffer_range, validate_indirect_offset,
+    },
     resolver::ValidationResolver,
 };
 
@@ -22,18 +24,20 @@ pub(super) fn validate_vertex_buffer(
         return Err(invalid(
             operation,
             command,
-            "vertex buffer slot exceeds the device limit",
+            CommandValidationError::VertexBufferSlotOutOfBounds {
+                slot,
+                max_vertex_buffers: capabilities.limits.max_vertex_buffers,
+            },
         ));
     }
     validate_buffer_slice(operation, command, slice, BufferUsages::VERTEX, resolver)?;
-    if !slice.offset.is_multiple_of(VERTEX_BUFFER_OFFSET_ALIGNMENT) {
-        return Err(invalid(
-            operation,
-            command,
-            "vertex buffer offset is not four-byte aligned",
-        ));
-    }
-    Ok(())
+    require_aligned(
+        operation,
+        command,
+        slice.offset,
+        VERTEX_BUFFER_OFFSET_ALIGNMENT,
+        "vertex buffer offset",
+    )
 }
 
 pub(super) fn validate_index_buffer(
@@ -46,7 +50,16 @@ pub(super) fn validate_index_buffer(
     let size = validate_buffer_slice(operation, command, slice, BufferUsages::INDEX, resolver)?;
     let alignment = index_size(format);
     if !slice.offset.is_multiple_of(alignment) || !size.is_multiple_of(alignment) {
-        return Err(invalid(operation, command, "index buffer range is not index-aligned"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::IndexBufferUnaligned {
+                format,
+                offset: slice.offset,
+                size,
+                alignment,
+            },
+        ));
     }
     Ok(size)
 }
@@ -66,7 +79,7 @@ pub(super) fn validate_viewport(
         || !(0.0..=1.0).contains(&min_depth)
         || !(min_depth..=1.0).contains(&max_depth)
     {
-        return Err(invalid(operation, command, "viewport is invalid"));
+        return Err(invalid(operation, command, CommandValidationError::InvalidViewport));
     }
     if width > max_size
         || height > max_size
@@ -78,7 +91,7 @@ pub(super) fn validate_viewport(
         return Err(invalid(
             operation,
             command,
-            "viewport dimensions or depth range are invalid",
+            CommandValidationError::ViewportOutOfBounds { max_dimension },
         ));
     }
     Ok(())
@@ -96,7 +109,14 @@ pub(super) fn validate_scissor(
         return Err(invalid(
             operation,
             command,
-            "scissor rectangle exceeds the render attachment",
+            CommandValidationError::ScissorRectOutOfBounds {
+                x,
+                y,
+                width,
+                height,
+                attachment_width: extent[0],
+                attachment_height: extent[1],
+            },
         ));
     }
     Ok(())
@@ -104,14 +124,25 @@ pub(super) fn validate_scissor(
 
 pub(super) fn validate_blend_constant(operation: usize, command: Option<usize>, color: Color) -> RhiResult<()> {
     if ![color.r, color.g, color.b, color.a].into_iter().all(f64::is_finite) {
-        return Err(invalid(operation, command, "blend constant components must be finite"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::NonFiniteBlendConstant,
+        ));
     }
     Ok(())
 }
 
 pub(super) fn validate_draw_ranges(operation: usize, command: Option<usize>, ranges: &[Range<u32>]) -> RhiResult<()> {
-    if ranges.iter().any(|range| range.start > range.end) {
-        return Err(invalid(operation, command, "draw range is reversed"));
+    if let Some(range) = ranges.iter().find(|range| range.start > range.end) {
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::ReversedDrawRange {
+                start: range.start,
+                end: range.end,
+            },
+        ));
     }
     Ok(())
 }
@@ -124,14 +155,38 @@ pub(super) fn validate_index_range(
     bound_size: u64,
 ) -> RhiResult<()> {
     let size = index_size(format);
-    let offset = u64::from(indices.start)
-        .checked_mul(size)
-        .ok_or_else(|| invalid(operation, command, "index offset overflows"))?;
-    let count = (indices.len() as u64)
-        .checked_mul(size)
-        .ok_or_else(|| invalid(operation, command, "index count overflows"))?;
+    let offset = u64::from(indices.start).checked_mul(size).ok_or_else(|| {
+        invalid(
+            operation,
+            command,
+            CommandValidationError::IndexOffsetOverflow {
+                start: indices.start,
+                format,
+            },
+        )
+    })?;
+    let index_count = indices.end.saturating_sub(indices.start);
+    let count = u64::from(index_count).checked_mul(size).ok_or_else(|| {
+        invalid(
+            operation,
+            command,
+            CommandValidationError::IndexCountOverflow {
+                count: index_count,
+                format,
+            },
+        )
+    })?;
     if offset.checked_add(count).is_none_or(|end| end > bound_size) {
-        return Err(invalid(operation, command, "index range exceeds the bound slice"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::IndexRangeOutOfBounds {
+                start: indices.start,
+                end: indices.end,
+                format,
+                bound_size,
+            },
+        ));
     }
     Ok(())
 }
@@ -187,11 +242,15 @@ pub(super) fn validate_counted_draw(
 
 fn indirect_bytes(operation: usize, command: Option<usize>, count: u32, stride: u64) -> RhiResult<u64> {
     if count == 0 {
-        return Err(invalid(operation, command, "multi-draw count must be nonzero"));
+        return Err(invalid(operation, command, CommandValidationError::ZeroMultiDrawCount));
     }
-    u64::from(count)
-        .checked_mul(stride)
-        .ok_or_else(|| invalid(operation, command, "multi-draw indirect range overflows"))
+    u64::from(count).checked_mul(stride).ok_or_else(|| {
+        invalid(
+            operation,
+            command,
+            CommandValidationError::MultiDrawIndirectRangeOverflow { count, stride },
+        )
+    })
 }
 
 const fn index_size(format: IndexFormat) -> u64 {

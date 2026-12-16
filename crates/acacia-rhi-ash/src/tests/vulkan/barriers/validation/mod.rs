@@ -1,7 +1,8 @@
 use acacia_rhi::{
     AccessPlan, BindGroupHandle, BufferAccess, BufferHandle, BufferRange, BufferUse, CommandPacket, CommandPosition,
-    CommandSite, FrameOperation, OrderedSubmission, RenderCommand, RenderPassDescriptor, RenderPassPacket,
-    RenderPipelineHandle, RhiError, TextureAccess, TextureAspect, TextureHandle, TextureSubresourceRange, TextureUse,
+    CommandSite, CommandValidationError, FrameOperation, ObjectKind, OrderedSubmission, RenderCommand,
+    RenderPassDescriptor, RenderPassPacket, RenderPipelineHandle, RhiError, TextureAccess, TextureAspect,
+    TextureHandle, TextureSubresourceRange, TextureUse,
 };
 
 use super::validate_render_pass_hazards;
@@ -87,13 +88,20 @@ fn rejects_storage_hazard_between_draws_with_resource_and_command_indices() {
         RhiError::InvalidCommand {
             operation,
             command,
+            pass,
             reason,
         } => {
             assert_eq!(operation, 0);
             assert_eq!(command, Some(7));
+            assert_eq!(pass, None);
             assert_eq!(
                 reason,
-                "Vulkan cannot synchronize buffer handle 0x0000000100000009 between render commands 3 and 7 without splitting the pass"
+                CommandValidationError::InPassSynchronizationHazard {
+                    kind: ObjectKind::Buffer,
+                    handle_bits: buffer.value(),
+                    previous_command: 3,
+                    command: 7,
+                }
             );
         }
         other => panic!("expected InvalidCommand, got {other:?}"),

@@ -1,8 +1,9 @@
 use std::ops::Range;
 
 use crate::{
-    BufferSlice, BufferUsages, Color, DepthStencilState, IndexFormat, PrimitiveTopology, RenderCommand, TextureFormat,
-    VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
+    BufferSlice, BufferUsages, Color, CommandValidationError, DepthStencilState, IndexFormat, PrimitiveTopology,
+    RenderCommand, TextureFormat, VERTEX_BUFFER_OFFSET_ALIGNMENT, VertexAttribute, VertexBufferLayout, VertexFormat,
+    VertexStepMode,
 };
 
 use super::command_test_support::{assert_invalid, capabilities, render_fixture, render_pipeline, validate_render};
@@ -38,7 +39,7 @@ fn viewport_state_must_be_finite_and_within_device_limits() {
     ] {
         assert_invalid(
             validate_render(descriptor.clone(), vec![command], &capabilities, &resolver),
-            "viewport is invalid",
+            CommandValidationError::InvalidViewport,
         );
     }
     for command in [
@@ -51,7 +52,7 @@ fn viewport_state_must_be_finite_and_within_device_limits() {
     ] {
         assert_invalid(
             validate_render(descriptor.clone(), vec![command], &capabilities, &resolver),
-            "viewport dimensions or depth range are invalid",
+            CommandValidationError::ViewportOutOfBounds { max_dimension: 8 },
         );
     }
 }
@@ -63,10 +64,22 @@ fn scissor_rectangles_must_fit_the_attachment() {
     let scissor = |x, y, width, height| RenderCommand::SetScissorRect { x, y, width, height };
 
     validate_render(descriptor.clone(), vec![scissor(0, 0, 8, 8)], &capabilities, &resolver).unwrap();
-    for command in [scissor(1, 0, 8, 8), scissor(0, 1, 8, 8), scissor(u32::MAX, 0, 1, 1)] {
+    for (x, y, width, height) in [(1, 0, 8, 8), (0, 1, 8, 8), (u32::MAX, 0, 1, 1)] {
         assert_invalid(
-            validate_render(descriptor.clone(), vec![command], &capabilities, &resolver),
-            "scissor rectangle exceeds the render attachment",
+            validate_render(
+                descriptor.clone(),
+                vec![scissor(x, y, width, height)],
+                &capabilities,
+                &resolver,
+            ),
+            CommandValidationError::ScissorRectOutOfBounds {
+                x,
+                y,
+                width,
+                height,
+                attachment_width: 8,
+                attachment_height: 8,
+            },
         );
     }
 }
@@ -105,7 +118,7 @@ fn blend_constant_components_must_be_finite() {
                 &capabilities,
                 &resolver,
             ),
-            "blend constant components must be finite",
+            CommandValidationError::NonFiniteBlendConstant,
         );
     }
 }
@@ -127,7 +140,11 @@ fn vertex_buffer_offsets_must_be_four_byte_aligned() {
     validate_render(descriptor.clone(), vec![vertex(4)], &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor, vec![vertex(2)], &capabilities, &resolver),
-        "vertex buffer offset is not four-byte aligned",
+        CommandValidationError::UnalignedValue {
+            name: "vertex buffer offset",
+            value: 2,
+            alignment: VERTEX_BUFFER_OFFSET_ALIGNMENT,
+        },
     );
 }
 
@@ -166,7 +183,7 @@ fn only_attributed_vertex_slots_must_be_bound() {
             &capabilities,
             &resolver,
         ),
-        "vertex buffer slot 1 is not bound",
+        CommandValidationError::UnboundVertexBufferSlot { slot: 1 },
     );
 
     let buffer = resolver.add_buffer(16, BufferUsages::VERTEX);
@@ -236,22 +253,42 @@ fn pipeline_color_depth_and_sample_state_must_match_the_pass() {
         stencil: Default::default(),
         bias: Default::default(),
     });
-    let handles = [
-        resolver.add_render_pipeline(wrong_color, Vec::new()),
-        resolver.add_render_pipeline(wrong_depth, Vec::new()),
-        resolver.add_render_pipeline(render_pipeline(4, None), Vec::new()),
-    ];
-    for pipeline in handles {
-        assert_invalid(
-            validate_render(
-                descriptor.clone(),
-                vec![RenderCommand::SetPipeline(pipeline)],
-                &capabilities,
-                &resolver,
-            ),
-            "render pipeline color, depth, sample, or multiview state is incompatible with the pass",
-        );
-    }
+    let wrong_color = resolver.add_render_pipeline(wrong_color, Vec::new());
+    let wrong_depth = resolver.add_render_pipeline(wrong_depth, Vec::new());
+    let wrong_samples = resolver.add_render_pipeline(render_pipeline(4, None), Vec::new());
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetPipeline(wrong_color)],
+            &capabilities,
+            &resolver,
+        ),
+        CommandValidationError::RenderPipelineColorFormatsMismatch {
+            pipeline: Box::new([Some(TextureFormat::Bgra8Unorm)]),
+            pass: Box::new([Some(TextureFormat::Rgba8Unorm)]),
+        },
+    );
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetPipeline(wrong_depth)],
+            &capabilities,
+            &resolver,
+        ),
+        CommandValidationError::RenderPipelineDepthStencilMismatch {
+            pipeline: Some(TextureFormat::Depth32Float),
+            pass: None,
+        },
+    );
+    assert_invalid(
+        validate_render(
+            descriptor,
+            vec![RenderCommand::SetPipeline(wrong_samples)],
+            &capabilities,
+            &resolver,
+        ),
+        CommandValidationError::RenderPipelineSampleCountMismatch { pipeline: 4, pass: 1 },
+    );
 }
 
 #[test]
@@ -274,7 +311,10 @@ fn pipeline_multiview_mask_must_match_the_pass() {
             &capabilities,
             &resolver,
         ),
-        "render pipeline color, depth, sample, or multiview state is incompatible with the pass",
+        CommandValidationError::RenderPipelineMultiviewMaskMismatch {
+            pipeline: Some(0b01),
+            pass: Some(0b11),
+        },
     );
 }
 
@@ -287,7 +327,7 @@ fn indexed_strip_draw_requires_the_pipeline_index_format() {
     pipeline.primitive.strip_index_format = Some(IndexFormat::Uint16);
     let pipeline = resolver.add_render_pipeline(pipeline, Vec::new());
     let buffer = resolver.add_buffer(16, BufferUsages::INDEX);
-    assert!(
+    assert_invalid(
         validate_render(
             descriptor,
             vec![
@@ -308,8 +348,11 @@ fn indexed_strip_draw_requires_the_pipeline_index_format() {
             ],
             &capabilities,
             &resolver,
-        )
-        .is_err()
+        ),
+        CommandValidationError::StripIndexFormatMismatch {
+            expected: IndexFormat::Uint16,
+            actual: IndexFormat::Uint32,
+        },
     );
 }
 
@@ -342,7 +385,12 @@ fn indexed_draw_range_must_fit_the_bound_index_slice() {
     validate_render(descriptor.clone(), commands(0..3), &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor, commands(0..4), &capabilities, &resolver),
-        "index range exceeds the bound slice",
+        CommandValidationError::IndexRangeOutOfBounds {
+            start: 0,
+            end: 4,
+            format: IndexFormat::Uint16,
+            bound_size: 6,
+        },
     );
 }
 
@@ -381,7 +429,12 @@ fn indexed_draw_range_respects_the_index_format() {
     .unwrap();
     assert_invalid(
         validate_render(descriptor, commands(IndexFormat::Uint32), &capabilities, &resolver),
-        "index range exceeds the bound slice",
+        CommandValidationError::IndexRangeOutOfBounds {
+            start: 0,
+            end: 4,
+            format: IndexFormat::Uint32,
+            bound_size: 8,
+        },
     );
 }
 
@@ -414,7 +467,12 @@ fn indexed_draw_range_includes_the_start() {
     validate_render(descriptor.clone(), commands(0..3), &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor, commands(2..5), &capabilities, &resolver),
-        "index range exceeds the bound slice",
+        CommandValidationError::IndexRangeOutOfBounds {
+            start: 2,
+            end: 5,
+            format: IndexFormat::Uint16,
+            bound_size: 8,
+        },
     );
 }
 
@@ -439,7 +497,7 @@ fn indexed_draw_without_an_index_buffer_is_rejected() {
             &capabilities,
             &resolver,
         ),
-        "indexed draw has no index buffer",
+        CommandValidationError::MissingIndexBuffer,
     );
 }
 
@@ -466,7 +524,7 @@ fn reversed_vertex_instance_and_index_ranges_are_rejected() {
                 &capabilities,
                 &resolver,
             ),
-            "draw range is reversed",
+            CommandValidationError::ReversedDrawRange { start: 3, end: 0 },
         );
     }
 
@@ -493,6 +551,6 @@ fn reversed_vertex_instance_and_index_ranges_are_rejected() {
             &capabilities,
             &resolver,
         ),
-        "draw range is reversed",
+        CommandValidationError::ReversedDrawRange { start: 3, end: 0 },
     );
 }

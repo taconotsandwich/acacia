@@ -1,4 +1,7 @@
-use crate::{GraphicsCapabilities, GraphicsFeatures, QueryType, RenderCommand, RenderPassPacket, RhiError, RhiResult};
+use crate::{
+    CommandValidationError, GraphicsCapabilities, GraphicsFeatures, QueryType, RenderCommand, RenderPassPacket,
+    RhiError, RhiResult,
+};
 
 use super::{
     attachments::validate_attachments,
@@ -35,11 +38,13 @@ fn name_failing_pass(error: RhiError, label: Option<&str>) -> RhiError {
         RhiError::InvalidCommand {
             operation,
             command,
+            pass: _,
             reason,
         } => RhiError::InvalidCommand {
             operation,
             command,
-            reason: format!("render pass `{label}`: {reason}"),
+            pass: Some(label.to_owned()),
+            reason,
         },
         other => other,
     }
@@ -57,14 +62,15 @@ fn validate_render_pass(
         .occlusion_query_set
         .map(|handle| resolver.resolve_query_set(handle))
         .transpose()?;
-    if occlusion_query
-        .as_ref()
-        .is_some_and(|query| query.descriptor.ty != QueryType::Occlusion)
+    if let Some(query) = occlusion_query.as_ref()
+        && query.descriptor.ty != QueryType::Occlusion
     {
         return Err(invalid(
             operation,
             None,
-            "render pass occlusion query set has the wrong type",
+            CommandValidationError::InvalidOcclusionQuerySetType {
+                actual: query.descriptor.ty,
+            },
         ));
     }
 
@@ -122,28 +128,39 @@ fn validate_render_pass(
                 state.validate_immediate_data(operation, command_position, *offset, data, capabilities)?
             }
             RenderCommand::BeginOcclusionQuery(index) => {
-                if occlusion_query.is_none() || occlusion_query_active {
+                let Some(query) = occlusion_query.as_ref() else {
                     return Err(invalid(
                         operation,
                         command_position,
-                        "occlusion query begin is not valid here",
+                        CommandValidationError::MissingOcclusionQuerySet,
+                    ));
+                };
+                if occlusion_query_active {
+                    return Err(invalid(
+                        operation,
+                        command_position,
+                        CommandValidationError::OcclusionQueryAlreadyActive,
                     ));
                 }
-                if occlusion_query
-                    .as_ref()
-                    .is_some_and(|query| *index >= query.descriptor.count)
-                {
+                if *index >= query.descriptor.count {
                     return Err(invalid(
                         operation,
                         command_position,
-                        "occlusion query index is out of bounds",
+                        CommandValidationError::OcclusionQueryOutOfBounds {
+                            index: *index,
+                            count: query.descriptor.count,
+                        },
                     ));
                 }
                 occlusion_query_active = true;
             }
             RenderCommand::EndOcclusionQuery => {
                 if !occlusion_query_active {
-                    return Err(invalid(operation, command_position, "no occlusion query is active"));
+                    return Err(invalid(
+                        operation,
+                        command_position,
+                        CommandValidationError::NoActiveOcclusionQuery,
+                    ));
                 }
                 occlusion_query_active = false;
             }
@@ -239,7 +256,7 @@ fn validate_render_pass(
         }
     }
     if occlusion_query_active {
-        return Err(invalid(operation, None, "occlusion query was not ended"));
+        return Err(invalid(operation, None, CommandValidationError::UnclosedOcclusionQuery));
     }
     Ok(())
 }

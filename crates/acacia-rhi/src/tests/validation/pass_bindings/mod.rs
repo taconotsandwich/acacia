@@ -1,4 +1,7 @@
-use crate::{BindGroupLayoutHandle, BufferUsages, ComputeCommand, GraphicsFeatures, RenderCommand};
+use crate::{
+    BindGroupLayoutHandle, BufferUsages, CommandValidationError, ComputeCommand, GraphicsFeatures,
+    IMMEDIATE_DATA_ALIGNMENT, RenderCommand,
+};
 
 use super::{
     BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ShaderBindingRequirement,
@@ -83,7 +86,7 @@ fn all_declared_bind_group_layouts_must_be_bound_exactly() {
             &capabilities,
             &resolver,
         ),
-        "bind group 1 is not set",
+        CommandValidationError::MissingBindGroup { index: 1 },
     );
     assert_invalid(
         validate_render(
@@ -105,7 +108,7 @@ fn all_declared_bind_group_layouts_must_be_bound_exactly() {
             &capabilities,
             &resolver,
         ),
-        "bind group 1 was created from a different layout",
+        CommandValidationError::BindGroupLayoutMismatch { index: 1 },
     );
 }
 
@@ -170,7 +173,12 @@ fn shader_buffer_bindings_must_meet_minimum_sizes() {
             &capabilities,
             &resolver,
         ),
-        "buffer binding 0:3 is smaller than the shader requires",
+        CommandValidationError::BufferBindingTooSmall {
+            group: 0,
+            binding: 3,
+            actual_size: 63,
+            required_size: 64,
+        },
     );
     assert_invalid(
         validate_render(
@@ -187,7 +195,7 @@ fn shader_buffer_bindings_must_meet_minimum_sizes() {
             &capabilities,
             &resolver,
         ),
-        "required shader buffer binding is absent",
+        CommandValidationError::MissingShaderBufferBinding { group: 0, binding: 3 },
     );
 }
 
@@ -215,14 +223,26 @@ fn dynamic_offsets_require_exact_count_alignment_and_bounds() {
     validate_render(descriptor.clone(), vec![set(vec![64])], &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor.clone(), vec![set(Vec::new())], &capabilities, &resolver),
-        "bind group dynamic offset count is invalid",
+        CommandValidationError::DynamicOffsetCountMismatch { expected: 1, actual: 0 },
     );
-    for offset in [8, 96] {
-        assert_invalid(
-            validate_render(descriptor.clone(), vec![set(vec![offset])], &capabilities, &resolver),
-            "dynamic offset for binding 5 is unaligned or out of bounds",
-        );
-    }
+    assert_invalid(
+        validate_render(descriptor.clone(), vec![set(vec![8])], &capabilities, &resolver),
+        CommandValidationError::DynamicOffsetUnaligned {
+            binding: 5,
+            offset: 8,
+            alignment: 16,
+        },
+    );
+    assert_invalid(
+        validate_render(descriptor.clone(), vec![set(vec![96])], &capabilities, &resolver),
+        CommandValidationError::DynamicOffsetOutOfBounds {
+            binding: 5,
+            base_offset: 16,
+            dynamic_offset: 96,
+            binding_size: 32,
+            buffer_size: 128,
+        },
+    );
 }
 
 #[test]
@@ -244,7 +264,7 @@ fn bind_groups_reject_buffers_with_active_readbacks() {
             &capabilities,
             &resolver,
         ),
-        "submission references a buffer with an active readback",
+        CommandValidationError::BufferHasActiveReadback,
     );
 }
 
@@ -284,7 +304,7 @@ fn immediate_data_requires_an_active_pipeline_and_both_bounds() {
 
     assert_invalid(
         validate_render(descriptor.clone(), vec![immediate(0, 4)], &capabilities, &resolver),
-        "draw, dispatch, or immediate data command has no active pipeline",
+        CommandValidationError::NoActivePipeline,
     );
     validate_render(
         descriptor.clone(),
@@ -293,28 +313,60 @@ fn immediate_data_requires_an_active_pipeline_and_both_bounds() {
         &resolver,
     )
     .unwrap();
-    for command in [immediate(0, 0), immediate(12, 8)] {
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetPipeline(pipeline), immediate(0, 0)],
+            &capabilities,
+            &resolver,
+        ),
+        CommandValidationError::ImmediateDataOutOfPipelineRange {
+            offset: 0,
+            length: 0,
+            pipeline_size: 16,
+        },
+    );
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetPipeline(pipeline), immediate(12, 8)],
+            &capabilities,
+            &resolver,
+        ),
+        CommandValidationError::ImmediateDataOutOfPipelineRange {
+            offset: 12,
+            length: 8,
+            pipeline_size: 16,
+        },
+    );
+    for (offset, length) in [(2, 4), (0, 2)] {
         assert_invalid(
             validate_render(
                 descriptor.clone(),
-                vec![RenderCommand::SetPipeline(pipeline), command],
+                vec![RenderCommand::SetPipeline(pipeline), immediate(offset, length)],
                 &capabilities,
                 &resolver,
             ),
-            "immediate data range is empty, unaligned, overflowing, or outside the pipeline layout",
+            CommandValidationError::ImmediateDataUnaligned {
+                offset,
+                length,
+                alignment: IMMEDIATE_DATA_ALIGNMENT,
+            },
         );
     }
-    for command in [immediate(2, 4), immediate(0, 2), immediate(28, 8)] {
-        assert_invalid(
-            validate_render(
-                descriptor.clone(),
-                vec![RenderCommand::SetPipeline(pipeline), command],
-                &capabilities,
-                &resolver,
-            ),
-            "immediate data range is unaligned or exceeds the device limit",
-        );
-    }
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetPipeline(pipeline), immediate(28, 8)],
+            &capabilities,
+            &resolver,
+        ),
+        CommandValidationError::ImmediateDataExceedsDeviceLimit {
+            offset: 28,
+            length: 8,
+            max_size: 32,
+        },
+    );
 
     let mut no_feature = capabilities.clone();
     no_feature.features.remove(GraphicsFeatures::IMMEDIATE_DATA);
@@ -325,7 +377,9 @@ fn immediate_data_requires_an_active_pipeline_and_both_bounds() {
             &no_feature,
             &resolver,
         ),
-        "command requires IMMEDIATE_DATA",
+        CommandValidationError::MissingFeature {
+            feature: "IMMEDIATE_DATA",
+        },
     );
 }
 
@@ -355,7 +409,7 @@ fn both_compute_dispatch_forms_validate_bound_groups() {
             &capabilities,
             &resolver,
         ),
-        "bind group 0 is not set",
+        CommandValidationError::MissingBindGroup { index: 0 },
     );
     assert_invalid(
         validate_compute(
@@ -370,7 +424,7 @@ fn both_compute_dispatch_forms_validate_bound_groups() {
             &capabilities,
             &resolver,
         ),
-        "bind group 0 is not set",
+        CommandValidationError::MissingBindGroup { index: 0 },
     );
 
     for dispatch in [
@@ -423,6 +477,10 @@ fn compute_immediate_data_uses_the_active_pipeline_bound() {
             &capabilities,
             &resolver,
         ),
-        "immediate data range is empty, unaligned, overflowing, or outside the pipeline layout",
+        CommandValidationError::ImmediateDataOutOfPipelineRange {
+            offset: 12,
+            length: 8,
+            pipeline_size: 16,
+        },
     );
 }

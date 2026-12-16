@@ -1,4 +1,4 @@
-use crate::{ComputeCommand, GraphicsCapabilities, RhiResult};
+use crate::{CommandValidationError, ComputeCommand, GraphicsCapabilities, RhiResult};
 
 use super::{
     common::{invalid, validate_immediate_data, validate_indirect_buffer_range},
@@ -49,7 +49,14 @@ pub(super) fn validate_compute(
                         .iter()
                         .any(|value| *value > capabilities.limits.max_compute_workgroups_per_dimension)
                 {
-                    return Err(invalid(operation, command_position, "dispatch dimensions are invalid"));
+                    return Err(invalid(
+                        operation,
+                        command_position,
+                        CommandValidationError::InvalidDispatchDimensions {
+                            workgroups: *size,
+                            max_per_dimension: capabilities.limits.max_compute_workgroups_per_dimension,
+                        },
+                    ));
                 }
                 validate_dispatch(operation, command_position, pipeline, &bind_groups)?;
             }
@@ -70,7 +77,7 @@ fn require_pipeline(
 ) -> RhiResult<&ResolvedComputePipeline> {
     pipeline
         .as_ref()
-        .ok_or_else(|| invalid(operation, command, "draw or dispatch has no pipeline"))
+        .ok_or_else(|| invalid(operation, command, CommandValidationError::NoActivePipeline))
 }
 
 fn validate_dispatch(

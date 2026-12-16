@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use crate::{
-    AttachmentOps, Color, ColorAttachment, ColorTargetState, ColorWrites, CommandPacket, ComputeCommand,
-    ComputePassPacket, ComputePipelineDescriptor, Extent3d, Fact, FragmentState, FrameOperation, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent, RenderCommand, RenderPassDescriptor, RenderPassPacket,
-    RenderPipelineDescriptor, RhiError, RhiResult, ShaderEntryPointId, ShaderHandle, StoreOp, TextureAspect,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureUsages, TextureViewDescriptor, TextureViewDimension, TimestampWrites, VertexState,
+    AttachmentOps, Color, ColorAttachment, ColorTargetState, ColorWrites, CommandPacket, CommandValidationError,
+    ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, Extent3d, Fact, FragmentState, FrameOperation,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent, RenderCommand, RenderPassDescriptor,
+    RenderPassPacket, RenderPipelineDescriptor, RhiError, RhiResult, ShaderEntryPointId, ShaderHandle, StoreOp,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureUsages, TextureViewDescriptor, TextureViewDimension, TimestampWrites, VertexState,
 };
 
 use super::{ResolvedTextureView, TextureSubresourceRange, test_support::TestResolver};
@@ -181,7 +181,7 @@ pub(crate) fn validate_compute(
     .validate(capabilities, resolver)
 }
 
-pub(crate) fn assert_invalid(result: RhiResult<()>, expected: &str) {
+pub(crate) fn assert_invalid(result: RhiResult<()>, expected: CommandValidationError) {
     match result {
         Err(RhiError::InvalidCommand { reason, .. }) => assert_eq!(reason, expected),
         Err(other) => panic!("expected invalid command, got {other:?}"),
