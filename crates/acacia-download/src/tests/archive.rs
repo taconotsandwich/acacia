@@ -1,7 +1,9 @@
+use std::error::Error;
 use std::io::Write;
 use std::path::Path;
 
 use super::{ArchiveFormat, extract, validate_relative_path};
+use crate::{ArchiveError, DownloadError};
 
 #[test]
 fn archive_paths_cannot_escape_the_temporary_install() {
@@ -9,7 +11,15 @@ fn archive_paths_cannot_escape_the_temporary_install() {
     assert!(validate_relative_path(Path::new("./sdk/10.0.403/dotnet.dll")).is_ok());
     assert!(validate_relative_path(Path::new(".")).is_ok());
     for path in ["../dotnet", "/tmp/dotnet", "sdk/../dotnet.dll"] {
-        assert!(validate_relative_path(Path::new(path)).is_err(), "accepted {path}");
+        let error = validate_relative_path(Path::new(path)).expect_err("must reject escaping path");
+        assert!(
+            matches!(
+                &error,
+                DownloadError::Archive(ArchiveError::UnconfinedEntryPath { path: rejected })
+                    if rejected == Path::new(path)
+            ),
+            "{error:?}"
+        );
     }
 }
 
@@ -99,7 +109,51 @@ fn tar_gz_traversal_entry_is_rejected_without_creating_escape() {
     encoder.finish().unwrap();
 
     let error = extract(&archive_path, ArchiveFormat::TarGz, &staging, &Default::default()).unwrap_err();
-    assert!(matches!(error, crate::DownloadError::Archive(_)), "{error:?}");
+    assert!(
+        matches!(
+            &error,
+            DownloadError::Archive(ArchiveError::UnconfinedEntryPath { path })
+                if path == Path::new("../escaped.txt")
+        ),
+        "{error:?}"
+    );
+    assert!(error.source().is_some());
     assert!(!outside.exists(), "traversal entry must never write outside staging");
     assert_eq!(std::fs::read_dir(&staging).unwrap().count(), 0);
+}
+
+#[test]
+fn corrupt_archives_preserve_typed_decoder_sources() {
+    let temporary = tempfile::tempdir().unwrap();
+    let bad_zip = temporary.path().join("corrupt.zip");
+    std::fs::write(&bad_zip, b"not a zip archive").unwrap();
+    let zip_error = extract(&bad_zip, ArchiveFormat::Zip, temporary.path(), &Default::default()).unwrap_err();
+    assert!(
+        matches!(&zip_error, DownloadError::Archive(ArchiveError::Zip(_))),
+        "{zip_error:?}"
+    );
+    let archive_source = zip_error.source().expect("ArchiveError source");
+    assert!(
+        archive_source
+            .source()
+            .and_then(|source| source.downcast_ref::<zip::result::ZipError>())
+            .is_some(),
+        "ZipError source"
+    );
+
+    let bad_tar = temporary.path().join("corrupt.tar.gz");
+    std::fs::write(&bad_tar, b"not a gzip stream").unwrap();
+    let tar_error = extract(&bad_tar, ArchiveFormat::TarGz, temporary.path(), &Default::default()).unwrap_err();
+    assert!(
+        matches!(&tar_error, DownloadError::Archive(ArchiveError::Tar(_))),
+        "{tar_error:?}"
+    );
+    let archive_source = tar_error.source().expect("ArchiveError source");
+    assert!(
+        archive_source
+            .source()
+            .and_then(|source| source.downcast_ref::<std::io::Error>())
+            .is_some(),
+        "io::Error source"
+    );
 }

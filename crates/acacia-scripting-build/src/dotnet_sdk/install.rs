@@ -77,13 +77,20 @@ fn download_error(error: DownloadError) -> DotnetSdkError {
     match error {
         DownloadError::Interrupted(source) => DotnetSdkError::Process(source),
         DownloadError::InvalidUrl => DotnetSdkError::Manifest("SDK download URL is outside the approved origin".into()),
-        DownloadError::Network { url, detail } => DotnetSdkError::Network { url, detail },
+        DownloadError::Network { url, source } => DotnetSdkError::Network {
+            url,
+            detail: source.to_string(),
+        },
+        DownloadError::UnexpectedContentEncoding { url, encoding } => DotnetSdkError::Network {
+            url,
+            detail: format!("unexpected content encoding {encoding}"),
+        },
         DownloadError::HttpStatus { url, status } => DotnetSdkError::HttpStatus { url, status },
         DownloadError::DownloadTooLarge { limit_bytes } => DotnetSdkError::DownloadTooLarge { limit_bytes },
         DownloadError::ChecksumMismatch { expected, actual, .. } => {
             DotnetSdkError::ChecksumMismatch { expected, actual }
         }
-        DownloadError::Archive(detail) => DotnetSdkError::Archive(detail),
+        DownloadError::Archive(source) => DotnetSdkError::Archive(source.to_string()),
         DownloadError::TemporaryArchive => DotnetSdkError::InvalidInstall(error.to_string()),
         DownloadError::Io {
             operation,
