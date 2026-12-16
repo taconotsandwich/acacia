@@ -184,7 +184,7 @@ public static partial class EditorPluginBootstrap
         /// Run the load side of a reload: <c>[OnCodeLoaded]</c>, restore the
         /// captured window fields, <c>[OnCodeInitializing]</c>, enable the
         /// tools, then reopen the windows, which runs their OnEnable and
-        /// CreateGUI. The shortcuts limited to a window are bound once the
+        /// CreateGui. The shortcuts limited to a window are bound once the
         /// hooks registered the windows.
         /// </summary>
         public void Start(IReadOnlyList<EditorWindowState>? previous)

@@ -13,7 +13,7 @@ public sealed class PresentationProbeWindow : EditorWindow
     private static UICollectionField Label(string value) => new(UICollectionFieldId.From("label"), new UIValue.Text(value));
     private static UICollectionRecord Row(UICollectionKey key, string value) => new(key, [Label(value)]);
 
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         gui.Load("assets/editor/Probe.html");
         gui.OnAction("probe-apply", action =>

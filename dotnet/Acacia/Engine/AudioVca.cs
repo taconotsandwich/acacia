@@ -1,8 +1,8 @@
 namespace Acacia.Engine;
 
-public sealed class AudioVCA : IEquatable<AudioVCA>
+public sealed class AudioVca : IEquatable<AudioVca>
 {
-    internal AudioVCA(uint id) => Id = id;
+    internal AudioVca(uint id) => Id = id;
 
     public uint Id { get; }
     public unsafe string Name => AudioInterop.ReadText(Id, NativeMethods.acacia_audio_vca_get_name);
@@ -34,13 +34,13 @@ public sealed class AudioVCA : IEquatable<AudioVCA>
         );
     }
 
-    public bool Equals(AudioVCA? other) => other is not null && Id == other.Id;
+    public bool Equals(AudioVca? other) => other is not null && Id == other.Id;
 
-    public override bool Equals(object? obj) => obj is AudioVCA other && Equals(other);
+    public override bool Equals(object? obj) => obj is AudioVca other && Equals(other);
 
     public override int GetHashCode() => Id.GetHashCode();
 
-    public static bool operator ==(AudioVCA? left, AudioVCA? right) => left?.Equals(right) ?? right is null;
+    public static bool operator ==(AudioVca? left, AudioVca? right) => left?.Equals(right) ?? right is null;
 
-    public static bool operator !=(AudioVCA? left, AudioVCA? right) => !(left == right);
+    public static bool operator !=(AudioVca? left, AudioVca? right) => !(left == right);
 }

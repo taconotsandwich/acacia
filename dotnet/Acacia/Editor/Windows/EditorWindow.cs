@@ -32,9 +32,9 @@ public abstract class EditorWindow
     /// <summary>
     /// Builds the window's UI after <see cref="OnEnable"/>, through the window's <paramref name="gui"/>.
     /// </summary>
-    protected virtual void CreateGUI(EditorGui gui) { }
+    protected virtual void CreateGui(EditorGui gui) { }
 
-    internal void BuildGUI(EditorGui gui) => CreateGUI(gui);
+    internal void BuildGui(EditorGui gui) => CreateGui(gui);
 
     protected virtual void OnUpdate() { }
 
@@ -58,7 +58,7 @@ public abstract class EditorWindow
     /// The asset browser opened an asset this window declares in
     /// <see cref="EditorWindowDescriptor.Opens"/>: its id and its
     /// project-relative path. A window opened for the asset has run
-    /// <see cref="CreateGUI"/>, but its document is not mounted yet.
+    /// <see cref="CreateGui"/>, but its document is not mounted yet.
     /// </summary>
     protected virtual void OnAssetOpened(string assetId, string path) { }
 

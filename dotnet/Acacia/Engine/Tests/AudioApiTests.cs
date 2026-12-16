@@ -387,8 +387,8 @@ public class AudioApiTests
     public void MixerDiscoveryAndVca_ValidateInputsBeforeNativeCalls()
     {
         Assert.Throws<ArgumentException>(() => AudioMixer.GetBus(" "));
-        Assert.Throws<ArgumentException>(() => AudioMixer.GetVCA(""));
-        var vca = new AudioVCA(0);
+        Assert.Throws<ArgumentException>(() => AudioMixer.GetVca(""));
+        var vca = new AudioVca(0);
         Assert.Throws<ArgumentOutOfRangeException>(() => vca.Volume = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             vca.FadeVolumeTo(1f, new AudioFade { Shape = (FadeShape)255 })

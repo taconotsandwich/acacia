@@ -22,7 +22,7 @@ namespace Acacia.SourceGenerator
         public int MenuOrder { get; }
         public bool HideInMenu { get; }
 
-        /// <summary>The <c>[HelpURL]</c> page, or null for none.</summary>
+        /// <summary>The <c>[HelpUrl]</c> page, or null for none.</summary>
         public string? HelpUrl { get; }
 
         /// <summary>The editor icon name or project asset path.</summary>

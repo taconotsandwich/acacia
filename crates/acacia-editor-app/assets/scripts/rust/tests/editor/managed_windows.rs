@@ -18,7 +18,7 @@ const PALETTE: &str = "fixture.palette";
 const PALETTE_DOCUMENT: &str = "assets/editor/Palette.html";
 
 /// The project's editor plugin: it registers the palette window, whose
-/// `CreateGUI` loads the palette document and answers its Apply button.
+/// `CreateGui` loads the palette document and answers its Apply button.
 const PALETTE_WINDOW: &str = include_str!("managed_windows/palette_window.cs");
 
 /// The palette document, in the project's Editor folder.
@@ -164,7 +164,7 @@ fn show_palette(app: &mut App, thread: &SessionThread) -> [f32; 4] {
     rect
 }
 
-/// The window's `CreateGUI` loads `Editor/Palette.html`. Its panel shows that
+/// The window's `CreateGui` loads `Editor/Palette.html`. Its panel shows that
 /// document on a canvas of its own inside the panel, and a click on its Apply
 /// button runs the window's handler on the session thread within the frame
 /// that raised it: what the handler presents shows in that same frame.

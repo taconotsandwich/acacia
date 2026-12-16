@@ -102,12 +102,12 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
-    public AudioVCA? Vca
+    public AudioVca? Vca
     {
         get
         {
             FfiAudioBusInfo info = Info;
-            return (info.Flags & 2) != 0 ? new AudioVCA(info.Vca) : null;
+            return (info.Flags & 2) != 0 ? new AudioVca(info.Vca) : null;
         }
     }
 

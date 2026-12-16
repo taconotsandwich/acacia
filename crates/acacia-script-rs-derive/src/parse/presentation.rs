@@ -4,7 +4,7 @@
 //! viewport click on a descendant selects it first (`selection_base`). Nothing
 //! at runtime reads them; the editor lowers them into the script's component
 //! descriptor. The C# generator applies the same rules to `[AddComponentMenu]`,
-//! `[HideInAddComponentMenu]`, `[HelpURL]`, `[Icon]` and `[SelectionBase]`.
+//! `[HideInAddComponentMenu]`, `[HelpUrl]`, `[Icon]` and `[SelectionBase]`.
 
 use quote::ToTokens;
 use syn::{Meta, Path};

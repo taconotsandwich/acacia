@@ -145,7 +145,7 @@ files = [
   "GameplayRegistrationOwner.cs",
   "GraphViewAsset.cs",
   "GroupAttribute.cs",
-  "HelpURLAttribute.cs",
+  "HelpUrlAttribute.cs",
   "HideInAddComponentMenuAttribute.cs",
   "HideInInspectorAttribute.cs",
   "IEnableableComponent.cs",
@@ -1092,7 +1092,7 @@ files = [
   "FadeShape.cs",
   "FfiAudioPlayOptionFlags.cs",
   "FfiAudioPlayOptions.cs",
-  "AudioVCA.cs",
+  "AudioVca.cs",
   "AudioVoice.cs",
   "AudioEffectParameter.cs",
   "AudioEffectPreset.cs",
@@ -1268,7 +1268,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-compute"]]
 files = [
-  "Rendering/AsyncGPUReadback.cs",
+  "Rendering/AsyncGpuReadback.cs",
   "Rendering/GpuReadbackRequest.cs",
   "Rendering/ComputeBuffer.cs",
   "Rendering/ComputeBufferType.cs",

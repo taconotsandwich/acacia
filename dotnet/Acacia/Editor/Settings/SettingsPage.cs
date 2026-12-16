@@ -13,7 +13,7 @@ public abstract class SettingsPage
     /// Builds the page's GUI each time the page is shown. <paramref name="gui"/>
     /// is new for every showing.
     /// </summary>
-    protected virtual void CreateGUI(EditorGui gui) { }
+    protected virtual void CreateGui(EditorGui gui) { }
 
     /// <summary>Runs when the shown page is left, before its GUI is dropped.</summary>
     protected virtual void OnDeactivate() { }
@@ -44,7 +44,7 @@ public abstract class SettingsPage
         );
     }
 
-    internal void BuildGUI(EditorGui gui) => CreateGUI(gui);
+    internal void BuildGui(EditorGui gui) => CreateGui(gui);
 
     internal void Deactivate() => OnDeactivate();
 }

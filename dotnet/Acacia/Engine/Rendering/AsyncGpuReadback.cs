@@ -5,7 +5,7 @@ namespace Acacia.Engine.Rendering;
 /// <summary>
 /// Non-blocking GPU-to-CPU data readback.
 /// </summary>
-public static class AsyncGPUReadback
+public static class AsyncGpuReadback
 {
     /// <summary>
     /// Request a readback from a compute buffer.

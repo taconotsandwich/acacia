@@ -40,7 +40,7 @@ namespace Acacia.SourceGenerator
 
         /// <summary>
         /// Reads the script's own <c>[AddComponentMenu]</c>,
-        /// <c>[HideInAddComponentMenu]</c>, <c>[HelpURL]</c>, <c>[Icon]</c> and
+        /// <c>[HideInAddComponentMenu]</c>, <c>[HelpUrl]</c>, <c>[Icon]</c> and
         /// <c>[SelectionBase]</c>; none is inherited. An argument the script cannot carry is recorded in
         /// <paramref name="violations"/> and left out of the presentation, so
         /// emission stays well formed.
@@ -93,7 +93,7 @@ namespace Acacia.SourceGenerator
                     selectionBase = true;
                 }
                 else if (
-                    GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HelpURLAttribute")
+                    GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HelpUrlAttribute")
                     && attr.ConstructorArguments.Length == 1
                 )
                 {
@@ -106,7 +106,7 @@ namespace Acacia.SourceGenerator
                     {
                         violations.Add(
                             new ClassAttributeViolation(
-                                "[HelpURL] "
+                                "[HelpUrl] "
                                     + GeneratorStrings.Quote(url)
                                     + " is not an absolute http:// or "
                                     + "https:// URL with a host and no whitespace",

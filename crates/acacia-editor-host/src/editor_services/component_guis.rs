@@ -45,7 +45,7 @@ impl EditorServices {
 
     /// Have the component editors build GUIs for the sections the Inspector
     /// shows and drop those of the sections that went. A new section runs
-    /// its editor's `CreateInspectorGUI`, which may change the session. A
+    /// its editor's `CreateInspectorGui`, which may change the session. A
     /// section whose editor code cannot be reached shows its default rows.
     pub fn sync_component_editor_guis(self: &Rc<Self>) {
         let sections = self.session.borrow().component_editor_sections();

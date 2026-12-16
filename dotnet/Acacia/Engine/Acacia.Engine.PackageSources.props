@@ -128,7 +128,7 @@
     <Compile Include="GameplayRegistrationOwner.cs" />
     <Compile Include="GraphViewAsset.cs" />
     <Compile Include="GroupAttribute.cs" />
-    <Compile Include="HelpURLAttribute.cs" />
+    <Compile Include="HelpUrlAttribute.cs" />
     <Compile Include="HideInAddComponentMenuAttribute.cs" />
     <Compile Include="HideInInspectorAttribute.cs" />
     <Compile Include="IEnableableComponent.cs" />
@@ -1051,7 +1051,7 @@
     <Compile Include="FadeShape.cs" />
     <Compile Include="FfiAudioPlayOptionFlags.cs" />
     <Compile Include="FfiAudioPlayOptions.cs" />
-    <Compile Include="AudioVCA.cs" />
+    <Compile Include="AudioVca.cs" />
     <Compile Include="AudioVoice.cs" />
     <Compile Include="AudioEffectParameter.cs" />
     <Compile Include="AudioEffectPreset.cs" />
@@ -1206,7 +1206,7 @@
     <Compile Include="Collections/ValueMarshal.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">
-    <Compile Include="Rendering/AsyncGPUReadback.cs" />
+    <Compile Include="Rendering/AsyncGpuReadback.cs" />
     <Compile Include="Rendering/GpuReadbackRequest.cs" />
     <Compile Include="Rendering/ComputeBuffer.cs" />
     <Compile Include="Rendering/ComputeBufferType.cs" />

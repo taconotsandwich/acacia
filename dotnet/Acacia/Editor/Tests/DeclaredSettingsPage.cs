@@ -12,7 +12,7 @@ public sealed class DeclaredSettingsPage : SettingsPage
 
     public static List<string> Events { get; } = new();
 
-    protected override void CreateGUI(EditorGui gui)
+    protected override void CreateGui(EditorGui gui)
     {
         Events.Add("create");
         gui.Load(Document);

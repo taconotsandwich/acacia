@@ -58,7 +58,7 @@ public static partial class AudioMixer
         return GetBus(new AudioBusId(id));
     }
 
-    public static unsafe AudioVCA GetVCA(string name)
+    public static unsafe AudioVca GetVca(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
@@ -68,7 +68,7 @@ public static partial class AudioMixer
                 NativeMethods.acacia_audio_vca_find((IntPtr)data, bytes.Length, (IntPtr)(&id)),
                 "Audio VCA lookup failed"
             );
-        return new AudioVCA(id);
+        return new AudioVca(id);
     }
 
     public static unsafe IReadOnlyList<AudioBus> GetAllBuses()
@@ -89,14 +89,14 @@ public static partial class AudioMixer
         return buses;
     }
 
-    public static IReadOnlyList<AudioVCA> GetAllVCAs()
+    public static IReadOnlyList<AudioVca> GetAllVcas()
     {
         int count = NativeMethods.acacia_audio_vca_count();
         if (count < 0)
             throw new InvalidOperationException(NativeErrors.Describe("Audio VCA enumeration failed"));
-        var vcas = new AudioVCA[count];
+        var vcas = new AudioVca[count];
         for (uint id = 0; id < count; id++)
-            vcas[id] = new AudioVCA(id);
+            vcas[id] = new AudioVca(id);
         return vcas;
     }
 }

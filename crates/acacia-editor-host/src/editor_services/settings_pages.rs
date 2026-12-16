@@ -27,7 +27,7 @@ pub struct PresentedSettingsPage {
     pub path: String,
     /// This showing of the page; a new one each time it is shown.
     pub instance: u64,
-    /// The project-relative document its `CreateGUI` loaded.
+    /// The project-relative document its `CreateGui` loaded.
     pub document: Option<String>,
     /// How many repaints its GUI asked for; a change republishes it.
     pub repaints: u64,

@@ -74,7 +74,7 @@ pub fn viewport_overlays() -> Result<Vec<ViewportOverlayState>, ManagedEditorInv
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SettingsPageState {
     pub path: String,
-    /// The project-relative document its `CreateGUI` loaded.
+    /// The project-relative document its `CreateGui` loaded.
     pub document: Option<String>,
     /// How many repaints its GUI asked for.
     pub repaints: u64,

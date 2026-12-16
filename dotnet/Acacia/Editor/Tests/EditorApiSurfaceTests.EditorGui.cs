@@ -9,7 +9,7 @@ public sealed partial class EditorApiSurfaceTests
     private const string GuiWindowId = "acacia.tests.gui-window";
 
     [Fact]
-    public void EditorWindow_CreateGUI_LoadsTheDocumentItsOpenWindowPresents()
+    public void EditorWindow_CreateGui_LoadsTheDocumentItsOpenWindowPresents()
     {
         var transport = new RecordingTransport();
         var host = new NativeEditorHost(transport);
@@ -168,7 +168,7 @@ public sealed partial class EditorApiSurfaceTests
 
         public List<string> Handled { get; } = new();
 
-        protected override void CreateGUI(EditorGui gui)
+        protected override void CreateGui(EditorGui gui)
         {
             Gui = gui;
             gui.Load("Editor/Palette.html");
