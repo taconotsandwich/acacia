@@ -4892,12 +4892,12 @@ acacia-ui-api	Acacia.Engine	variant	UIScrollAlignment	Center	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIScrollAlignment	End	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIScrollAlignment	Nearest	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIScrollAlignment	Start	unit	script
-acacia-ui-api	Acacia.Engine	variant	UIValue	Asset	data	script
+acacia-ui-api	Acacia.Engine	variant	UIValue	AssetId	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	Boolean	data	script
+acacia-ui-api	Acacia.Engine	variant	UIValue	CollectionKey	data	script
+acacia-ui-api	Acacia.Engine	variant	UIValue	CollectionKeys	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	Color	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	Integer	data	script
-acacia-ui-api	Acacia.Engine	variant	UIValue	Key	data	script
-acacia-ui-api	Acacia.Engine	variant	UIValue	Keys	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	None	unit	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	Number	data	script
 acacia-ui-api	Acacia.Engine	variant	UIValue	Text	data	script
