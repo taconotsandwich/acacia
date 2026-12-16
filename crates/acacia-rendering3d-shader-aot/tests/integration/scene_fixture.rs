@@ -122,7 +122,10 @@ pub(crate) fn composed_mixed_app(
 
 pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
     let half = 32.0;
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = ProjectionType::Orthographic {
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .projection_type = ProjectionType::Orthographic {
         left: -half,
         right: half,
         bottom: -half,

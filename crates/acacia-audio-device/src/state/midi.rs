@@ -48,7 +48,7 @@ impl AudioState {
         message: MidiMessage,
         at: impl Into<ScheduledTime>,
     ) -> Result<(), AudioError> {
-        self.send_midi_with(voice_id, message.as_bytes().len(), at.into(), || Ok(message))
+        self.send_midi_with(voice_id, message.bytes().len(), at.into(), || Ok(message))
     }
     #[cfg(feature = "script-bridge")]
     pub fn send_midi_bytes(&self, voice_id: VoiceId, bytes: &[u8], at: ScheduledTime) -> Result<(), AudioError> {

@@ -10,7 +10,7 @@ use crate::visibility::{VisibilityBitset3D, bounding_sphere};
 
 fn make_camera() -> Camera3D {
     Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,
@@ -146,7 +146,7 @@ fn cull_unloaded_mesh_skipped() {
 #[test]
 fn disabled_camera_not_selected() {
     let camera = Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,

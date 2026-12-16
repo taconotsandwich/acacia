@@ -193,7 +193,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
     let mix = audio.snapshot();
     let music = bus(&mix, "Music");
     let on_voice = AudioEffect {
-        target: AudioEffectTargetKind::Voice(VoiceId(1)),
+        target_kind: AudioEffectTargetKind::Voice(VoiceId(1)),
         slot: 0,
         generation: 1,
     };

@@ -43,7 +43,7 @@ fn spawn_gallery_canvas(app: &mut App, markup: &str) -> acacia_core::Entity {
     app.world.insert(
         entity,
         UICanvas {
-            document: handle,
+            document_id: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

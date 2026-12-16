@@ -434,7 +434,7 @@ pub fn fixture_with_document(
     app.world.add_component(
         entity,
         UICanvas {
-            document,
+            document_id: document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

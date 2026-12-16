@@ -95,7 +95,7 @@ fn expected_text_renderer_descriptor() -> ComponentDescriptor {
 
 fn sample_canvas() -> UICanvas {
     UICanvas {
-        document: Handle::<CompiledUIDocument>::new(AssetId::NIL),
+        document_id: Handle::<CompiledUIDocument>::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,
@@ -425,7 +425,7 @@ MaxWidth = 12.5
     let loaded = load_node(&mut app.world, &registry, &scene_toml).expect("authored .acacia scene should load");
     {
         let canvas = app.world.get_component::<UICanvas>(loaded.all_entities[0]).unwrap();
-        assert_eq!(canvas.document.id().value(), doc_id);
+        assert_eq!(canvas.document_id.id().value(), doc_id);
         assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
         assert_eq!(canvas.reference_resolution, [1920.0, 1080.0]);
         assert_eq!(canvas.match_width_or_height, 1.0);

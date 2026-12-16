@@ -99,7 +99,7 @@ impl MidiScheduler {
         at: impl Into<ScheduledTime>,
         message: MidiMessage,
     ) -> Result<MidiScheduleId, AudioError> {
-        self.schedule_with(at.into(), message.as_bytes().len(), || Ok(message))
+        self.schedule_with(at.into(), message.bytes().len(), || Ok(message))
     }
 
     fn schedule_with(
@@ -151,7 +151,7 @@ impl MidiScheduler {
             return false;
         };
         let event = self.pending.swap_remove(index);
-        self.status.pending_bytes -= event.message.as_bytes().len() as u64;
+        self.status.pending_bytes -= event.message.bytes().len() as u64;
         self.status.cancelled = self.status.cancelled.saturating_add(1);
         true
     }
@@ -205,7 +205,7 @@ impl MidiSchedulerInternal for MidiScheduler {
             return Ok(None);
         }
         let event = self.pending.swap_remove(index);
-        self.status.pending_bytes -= event.message.as_bytes().len() as u64;
+        self.status.pending_bytes -= event.message.bytes().len() as u64;
         self.status.dispatched = self.status.dispatched.saturating_add(1);
         self.status.late = self.status.late.saturating_add(u64::from(sample < now));
         Ok(Some(MidiDispatch {

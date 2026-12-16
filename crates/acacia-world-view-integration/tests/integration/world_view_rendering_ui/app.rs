@@ -44,7 +44,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     app.world.add_component(
         entity,
         acacia_ui_mount::UICanvas {
-            document: Handle::new(document_id),
+            document_id: Handle::new(document_id),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -88,7 +88,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
     app.world
         .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
-        .document = document;
+        .document_id = document;
 
     app.update();
 

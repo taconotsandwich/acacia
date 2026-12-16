@@ -85,7 +85,7 @@ fn loaded_ui_document(markup: &str) -> Handle<CompiledUIDocument> {
 
 fn overlay_canvas(document: Handle<CompiledUIDocument>) -> UICanvas {
     UICanvas {
-        document,
+        document_id: document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,

@@ -129,7 +129,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
             Self::EffectParameter {
                 effect:
                     AudioEffect {
-                        target: AudioEffectTargetKind::Voice(voice),
+                        target_kind: AudioEffectTargetKind::Voice(voice),
                         ..
                     },
                 ..
@@ -157,7 +157,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
                 | Self::BusSend { .. }
                 | Self::EffectParameter {
                     effect: AudioEffect {
-                        target: AudioEffectTargetKind::Bus(_),
+                        target_kind: AudioEffectTargetKind::Bus(_),
                         ..
                     },
                     ..

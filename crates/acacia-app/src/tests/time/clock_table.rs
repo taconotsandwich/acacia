@@ -10,7 +10,7 @@ fn clock_table_initializes_game_and_real_clocks() {
     let real = time.clock(ClockId::REAL).expect("real clock must exist");
     assert_eq!(game, ClockState::default());
     assert_eq!(real, ClockState::default());
-    assert_eq!(time.scale(), 1.0);
+    assert_eq!(time.time_scale(), 1.0);
     assert!(!time.paused());
 }
 

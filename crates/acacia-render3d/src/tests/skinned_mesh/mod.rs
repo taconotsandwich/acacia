@@ -153,7 +153,7 @@ fn geometry_revision_changes_only_when_render_inputs_change() {
     assert_ne!(renderer.skin_matrices_revision(), initial_matrix_input);
 
     renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
-    renderer.set_influences(influences);
+    renderer.set_skin_influences(influences);
     assert_eq!(renderer.geometry_revision(), after_skinning);
 
     let targets = morph_set(2, vec![(vec![[0.1, 0.0, 0.0]; 2], Vec::new())]);

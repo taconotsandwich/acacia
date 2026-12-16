@@ -15,7 +15,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     app.world.add_component(
         canvas,
         UICanvas {
-            document,
+            document_id: document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

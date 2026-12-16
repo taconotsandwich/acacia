@@ -225,7 +225,7 @@ impl acacia_node::DescriptorFieldGroup for OptionalClockField {
 #[component(enableable, clone = never)]
 pub struct UICanvas {
     #[node_component(rename = "Document", group = UIDocumentAssetField)]
-    pub document: Handle<CompiledUIDocument>,
+    pub document_id: Handle<CompiledUIDocument>,
     #[node_component(rename = "RenderMode")]
     pub mode: RenderMode,
     #[node_component(rename = "ScaleMode")]

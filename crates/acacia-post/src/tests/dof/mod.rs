@@ -73,7 +73,7 @@ fn a_lens_that_cannot_blur_draws_no_depth_of_field() {
     closed.lens.aperture = 0.0;
     assert_eq!(lens_params(&closed, 0.015), None);
     let mut orthographic = camera;
-    orthographic.projection = ProjectionType::Orthographic {
+    orthographic.projection_type = ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,

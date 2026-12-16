@@ -70,7 +70,7 @@ fn input_budget_rejection_allocates_nothing_and_preserves_existing_input() {
         assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
         assert_eq!(memory.usage(category).reserved_bytes, retained);
         producer.push(1, &[0x90, 60, 127]);
-        assert_eq!(reader.poll().unwrap().message.as_bytes(), [0x90, 60, 127]);
+        assert_eq!(reader.poll().unwrap().message.bytes(), [0x90, 60, 127]);
         memory.set_limit(category, u64::MAX).unwrap();
     }
 }

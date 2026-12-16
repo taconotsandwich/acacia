@@ -156,7 +156,7 @@ impl Animator3D {
 
     /// Jump to a named section of the slot's active montage. The playback stays
     /// `Active` and its blend continues. Results and fades cannot be revived.
-    pub fn montage_jump_to_section(
+    pub fn jump_to_montage_section(
         &mut self,
         handle: PlaybackHandle,
         montage: &Montage,

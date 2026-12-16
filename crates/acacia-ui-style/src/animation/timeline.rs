@@ -126,7 +126,7 @@ impl Timeline {
             iteration_count: IterationCount::default(),
             direction: PlaybackDirection::default(),
             fill: FillMode::default(),
-            timing: Ease::EASE,
+            timing: Ease::CSS_EASE,
         }
     }
 

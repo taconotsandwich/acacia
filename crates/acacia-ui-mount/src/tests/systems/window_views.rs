@@ -140,7 +140,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
     world.add_component(
         entity,
         crate::canvas::UICanvas {
-            document: handle,
+            document_id: handle,
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

@@ -48,7 +48,7 @@ fn schedule_orders_deadlines_and_equal_deadlines_after_cancellation_without_allo
             .iter()
             .all(|event| event.scheduled_sample == 10 && event.actual_sample == 10)
     );
-    assert_eq!(dispatches[0].message.as_bytes(), [0x90, 3, 100]);
+    assert_eq!(dispatches[0].message.bytes(), [0x90, 3, 100]);
     clock.advance(15);
     let last = scheduler.pop_due().unwrap().unwrap();
     assert_eq!((last.id, last.scheduled_sample, last.actual_sample), (later, 20, 25));

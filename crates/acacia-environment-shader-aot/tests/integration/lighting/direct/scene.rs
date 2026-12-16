@@ -89,7 +89,7 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
 /// the wall from -1.5 m to 1.5 m both ways, at a fixed EV100 of 0.
 fn camera() -> (Camera3D, WorldTransform3D) {
     let camera = Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: 2.0 * 0.5f32.atan(),
             aspect: 1.0,
             near: 0.1,
@@ -364,7 +364,7 @@ impl LitScene {
         let proj = authored.projection_matrix();
         let view_proj = proj * view;
         let inverse = view_proj.inverse();
-        let (near, far) = match &authored.projection {
+        let (near, far) = match &authored.projection_type {
             ProjectionType::Perspective { near, far, .. } => (*near, *far),
             _ => panic!("the existing direct-light scene uses a perspective camera"),
         };

@@ -94,7 +94,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
         };
         let skin_influences = values.iter().copied().map(to_skin_influence).collect();
 
-        write_skinned_renderer(entity, |renderer| renderer.set_influences(skin_influences))
+        write_skinned_renderer(entity, |renderer| renderer.set_skin_influences(skin_influences))
     })
 }
 

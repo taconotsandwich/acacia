@@ -86,7 +86,7 @@ fn a_longer_list_is_read_only_as_far_as_the_properties_go() {
     style = declaring(style, "transition-property", "opacity");
     style = declaring(style, "transition-duration", "1s, 2s, 3s");
 
-    assert_eq!(declared(&style), [(1.0, 0.0, acacia_curve::Ease::EASE)]);
+    assert_eq!(declared(&style), [(1.0, 0.0, acacia_curve::Ease::CSS_EASE)]);
 }
 
 /// An empty list is read as the value it started at, which is the value the
@@ -100,7 +100,7 @@ fn an_empty_list_reads_as_the_value_it_started_at() {
         transition_timing_function: Vec::new(),
         ..Default::default()
     };
-    assert_eq!(declared(&style), [(0.0, 0.0, acacia_curve::Ease::EASE)]);
+    assert_eq!(declared(&style), [(0.0, 0.0, acacia_curve::Ease::CSS_EASE)]);
 }
 
 /// A property named twice is moved the way the list said last.

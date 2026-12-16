@@ -196,7 +196,7 @@ fn blend_out_replacement_keeps_the_old_pose_under_the_new_one_without_authority(
     assert!((samples["slot"][1].weight - 0.5).abs() < 1e-5);
 
     assert_eq!(
-        animator.montage_jump_to_section(old, &montage, "last"),
+        animator.jump_to_montage_section(old, &montage, "last"),
         Err(MontageSectionError::NotActive)
     );
     animator.stop_playback(old, PlaybackStop::BlendOut);
@@ -260,18 +260,18 @@ fn a_jump_keeps_the_playback_active_and_moves_its_completion() {
     let handle = play(&mut animator, &montage, SlotReplacement::Reject);
     advance(&mut animator, &montage, 0.5);
 
-    animator.montage_jump_to_section(handle, &montage, "last").unwrap();
+    animator.jump_to_montage_section(handle, &montage, "last").unwrap();
     assert_eq!(animator.playback_status(handle).result, PlaybackResult::Active);
     assert_eq!(animator.montage_instances()["slot"].current_section, 1);
     assert_eq!(
-        animator.montage_jump_to_section(handle, &montage, "missing"),
+        animator.jump_to_montage_section(handle, &montage, "missing"),
         Err(MontageSectionError::UnknownSection)
     );
 
     advance(&mut animator, &montage, 1.0);
     assert_eq!(animator.playback_status(handle).result, PlaybackResult::Completed);
     assert_eq!(
-        animator.montage_jump_to_section(handle, &montage, "first"),
+        animator.jump_to_montage_section(handle, &montage, "first"),
         Err(MontageSectionError::NotActive)
     );
     assert_eq!(animator.playback_status(handle).result, PlaybackResult::Completed);
@@ -370,7 +370,7 @@ fn a_reloaded_asset_without_the_current_section_loses_the_target() {
     shrunk.sections.truncate(1);
     let mut animator = animator();
     let handle = play(&mut animator, &full, SlotReplacement::Reject);
-    animator.montage_jump_to_section(handle, &full, "last").unwrap();
+    animator.jump_to_montage_section(handle, &full, "last").unwrap();
     advance(&mut animator, &shrunk, 0.1);
     assert_eq!(
         animator.playback_status(handle),

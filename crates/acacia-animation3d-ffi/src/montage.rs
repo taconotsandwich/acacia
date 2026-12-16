@@ -187,7 +187,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
             Err(err) => return report("section_ptr", err),
         };
 
-        // montage_jump_to_section needs the Montage asset to look up section indices.
+        // jump_to_montage_section needs the Montage asset to look up section indices.
         // For deferred, just queue it.
         if acacia_scripting_core::script_commands::is_deferred() {
             acacia_scripting_ffi::domain_commands::push_domain_command(
@@ -245,7 +245,7 @@ pub(crate) fn jump_to_section(
     });
     let animator = world.get_component_mut::<Animator>(entity)?;
     Some(match montage {
-        Some(montage) => animator.montage_jump_to_section(handle, &montage, section),
+        Some(montage) => animator.jump_to_montage_section(handle, &montage, section),
         None => Err(MontageSectionError::NotActive),
     })
 }

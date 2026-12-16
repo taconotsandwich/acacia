@@ -245,7 +245,7 @@ fn events_isolated_per_world() {
             floor,
             Rigidbody2D {
                 body_type: BodyType::Static,
-                world,
+                world_id: world,
                 ..Default::default()
             },
         );
@@ -257,7 +257,7 @@ fn events_isolated_per_world() {
         app.world.insert(
             ball,
             Rigidbody2D {
-                world,
+                world_id: world,
                 ..Default::default()
             },
         );

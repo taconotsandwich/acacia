@@ -4,7 +4,7 @@ use glam::Vec4;
 
 fn default_camera() -> Camera3D {
     Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,
@@ -71,7 +71,7 @@ fn perspective_projection_keeps_ndc_y_up() {
 #[test]
 fn orthographic_projection_matrix_is_finite() {
     let cam = Camera3D {
-        projection: ProjectionType::Orthographic {
+        projection_type: ProjectionType::Orthographic {
             left: -10.0,
             right: 10.0,
             bottom: -10.0,
@@ -167,7 +167,7 @@ fn projection_matches_glam_reference() {
     let near = 0.1;
     let far = 500.0;
     let cam = Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y,
             aspect,
             near,

@@ -88,7 +88,7 @@ impl Transition<'_> {
 /// keep it from being.
 const INITIAL_DURATION_SECS: f32 = 0.0;
 const INITIAL_DELAY_SECS: f32 = 0.0;
-const INITIAL_TIMING_FUNCTION: Ease = Ease::EASE;
+const INITIAL_TIMING_FUNCTION: Ease = Ease::CSS_EASE;
 
 /// The transitions `style` declares: one per entry of `transition-property`,
 /// with the other three lists cycled to its length.

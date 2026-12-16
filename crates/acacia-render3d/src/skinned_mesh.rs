@@ -121,7 +121,7 @@ impl SkinnedMeshRenderer {
         }
     }
 
-    pub fn set_influences(&mut self, influences: Vec<SkinInfluence>) {
+    pub fn set_skin_influences(&mut self, influences: Vec<SkinInfluence>) {
         if self.influences == influences {
             return;
         }

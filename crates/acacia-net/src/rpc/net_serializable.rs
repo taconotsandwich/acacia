@@ -307,7 +307,8 @@ impl<'a> NetReader<'a> {
         let id = match self.read_option_tag()? {
             false => None,
             true => Some(
-                NetworkEntityId::new(self.read_u64()?).ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?,
+                NetworkEntityId::new(self.read_u64()?)
+                    .ok_or_else(|| NetCodecError::new("network id 0 names no entity"))?,
             ),
         };
         EntityRef::receive(id).map_err(NetCodecError::new)
@@ -324,7 +325,12 @@ impl<'a> NetReader<'a> {
 
     /// Reads a color from four f32s, R, G, B then A.
     pub fn read_color(&mut self) -> Result<Color, NetCodecError> {
-        Ok(Color([self.read_f32()?, self.read_f32()?, self.read_f32()?, self.read_f32()?]))
+        Ok(Color([
+            self.read_f32()?,
+            self.read_f32()?,
+            self.read_f32()?,
+            self.read_f32()?,
+        ]))
     }
 }
 

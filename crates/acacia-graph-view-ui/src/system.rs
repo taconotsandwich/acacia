@@ -58,7 +58,7 @@ pub fn graph_view_ui_system(world: &mut World) {
                 apply_interactions(graph, &asset, events);
             }
 
-            if canvas.document.id() != surface.document().id() {
+            if canvas.document_id.id() != surface.document().id() {
                 surface.bind_canvas(canvas);
             }
             let projection = project_graph_view(&asset, graph.state());

@@ -119,7 +119,7 @@ pub extern "C" fn acacia_time_get_scale() -> f32 {
         if acacia_script_time::time::script_time_snapshot().is_some() {
             return 1.0;
         }
-        access::read_resource_optional::<Time, _>(|time| time.scale())
+        access::read_resource_optional::<Time, _>(|time| time.time_scale())
             .flatten()
             .unwrap_or(1.0)
     })

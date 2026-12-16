@@ -48,7 +48,7 @@ fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
 
 fn overlay(document: Handle<CompiledUIDocument>, window: acacia_window::WindowId) -> UICanvas {
     UICanvas {
-        document,
+        document_id: document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: window,

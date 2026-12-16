@@ -399,19 +399,19 @@ impl AudioLiveEdit {
 
     fn apply_effect(&self, context: &mut AudioLiveContext<'_>) -> Result<AudioLiveEditResult, AudioError> {
         match self {
-            Self::EffectParameter { effect, index, value } => match effect.target {
+            Self::EffectParameter { effect, index, value } => match effect.target_kind {
                 AudioEffectTargetKind::Voice(_) => context.audio.set_effect_param(*effect, *index, value.borrowed())?,
                 AudioEffectTargetKind::Bus(_) => context.mixer.set_effect_param(*effect, *index, value.borrowed())?,
             },
-            Self::EffectBypass { effect, bypass } => match effect.target {
+            Self::EffectBypass { effect, bypass } => match effect.target_kind {
                 AudioEffectTargetKind::Voice(_) => context.audio.set_effect_bypass(*effect, *bypass)?,
                 AudioEffectTargetKind::Bus(_) => context.mixer.set_effect_bypass(*effect, *bypass)?,
             },
-            Self::EffectMove { effect, position } => match effect.target {
+            Self::EffectMove { effect, position } => match effect.target_kind {
                 AudioEffectTargetKind::Voice(_) => context.audio.move_effect(*effect, *position)?,
                 AudioEffectTargetKind::Bus(_) => context.mixer.move_effect(*effect, *position)?,
             },
-            Self::EffectRemove { effect } => match effect.target {
+            Self::EffectRemove { effect } => match effect.target_kind {
                 AudioEffectTargetKind::Voice(_) => context.audio.remove_effect(*effect)?,
                 AudioEffectTargetKind::Bus(_) => context.mixer.remove_effect(*effect)?,
             },

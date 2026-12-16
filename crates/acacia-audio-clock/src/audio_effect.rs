@@ -7,7 +7,8 @@ pub enum AudioEffectTargetKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct AudioEffect {
-    pub target: AudioEffectTargetKind,
+    #[serde(rename = "target")]
+    pub target_kind: AudioEffectTargetKind,
     /// Stable storage slot for this installation, independent of processing position.
     pub slot: usize,
     pub generation: u64,

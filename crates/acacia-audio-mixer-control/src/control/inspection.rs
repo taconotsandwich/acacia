@@ -19,7 +19,7 @@ impl<H: ControlHost> AudioMixer<H> {
                     .filter_map(|slot| {
                         let effect = bus.effects[slot].as_ref()?;
                         let handle = AudioEffect {
-                            target: AudioEffectTargetKind::Bus(bus.id),
+                            target_kind: AudioEffectTargetKind::Bus(bus.id),
                             slot,
                             generation: effect.generation,
                         };

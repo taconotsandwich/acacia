@@ -91,7 +91,7 @@ fn timeline(track: &[u8], rate: u32) -> MidiFileTimeline {
         MidiFileOptions::default(),
     )
     .unwrap()
-    .timeline(0, rate)
+    .create_timeline(0, rate)
     .unwrap()
 }
 

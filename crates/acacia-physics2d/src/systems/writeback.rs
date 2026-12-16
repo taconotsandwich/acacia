@@ -54,7 +54,7 @@ pub fn physics_writeback_2d(
         if rb.body_type == BodyType::Static {
             continue;
         }
-        let Some(w) = worlds.get(rb.world) else {
+        let Some(w) = worlds.get(rb.world_id) else {
             continue;
         };
         let Some((world_pos, world_angle)) = w.body_pose(entity) else {
@@ -169,7 +169,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
         if rb.body_type == BodyType::Static {
             return;
         }
-        let Some(w) = worlds.get(rb.world) else {
+        let Some(w) = worlds.get(rb.world_id) else {
             return;
         };
         let Some((world_pos, world_angle)) = w.body_pose(entity) else {

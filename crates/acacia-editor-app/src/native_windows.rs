@@ -281,14 +281,14 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
 pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
     let document = world.resource::<UIDocumentStore>().iter().find_map(|(entity, _)| {
         let canvas = world.get_component::<UICanvas>(*entity)?;
-        (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document.clone())
+        (canvas.target_window == PRIMARY_WINDOW_ID).then(|| canvas.document_id.clone())
     })?;
     let id = open_floating_window(world, title);
     let entity = world.spawn();
     world.add_component(
         entity,
         UICanvas {
-            document,
+            document_id: document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: id,

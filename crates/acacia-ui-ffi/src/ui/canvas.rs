@@ -13,7 +13,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
 
         let e = acacia_core::Entity::from(entity);
         read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
-            let doc_id = *canvas.document.id().value().as_bytes();
+            let doc_id = *canvas.document_id.id().value().as_bytes();
             out_data.write(FfiUICanvas {
                 document_id: doc_id,
                 render_mode: render_mode_to_u8(canvas.mode),
@@ -100,7 +100,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
             let document = ui_document_handle(world, ffi.document_id);
             match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
                 Some(canvas) => {
-                    canvas.document = document;
+                    canvas.document_id = document;
                     canvas.mode = mode;
                     canvas.scale_mode = scale_mode;
                     canvas.target_window = target_window;
@@ -196,7 +196,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
             }
             let document = ui_document_handle(world, ffi.document_id);
             let canvas = acacia_ui_mount::UICanvas {
-                document,
+                document_id: document,
                 mode,
                 scale_mode,
                 target_window,

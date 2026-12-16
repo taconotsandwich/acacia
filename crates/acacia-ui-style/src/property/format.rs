@@ -808,7 +808,7 @@ pub(super) fn fmt_quoted_string(s: &str) -> String {
 pub(super) fn fmt_timing_function(tf: Ease) -> String {
     match tf {
         Ease::Linear => "linear".to_string(),
-        tf if tf == Ease::EASE => "ease".to_string(),
+        tf if tf == Ease::CSS_EASE => "ease".to_string(),
         tf if tf == Ease::EASE_IN => "ease-in".to_string(),
         tf if tf == Ease::EASE_OUT => "ease-out".to_string(),
         tf if tf == Ease::EASE_IN_OUT => "ease-in-out".to_string(),

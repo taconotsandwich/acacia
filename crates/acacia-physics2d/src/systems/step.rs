@@ -23,7 +23,7 @@ pub fn physics_step_2d(
     }
     let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Solve);
     routing.body_world.clear();
-    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
+    routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world_id)));
     for entry in forces.drain_entries() {
         let entity = entry.entity();
         if let Some(wid) = routing.body_world.get(&entity)

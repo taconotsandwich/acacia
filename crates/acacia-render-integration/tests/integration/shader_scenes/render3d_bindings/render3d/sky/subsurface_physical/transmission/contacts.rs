@@ -204,7 +204,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
                 .filter(|&e| app.world.get_component::<Camera3D>(e).is_some()).collect();
             assert_eq!(cameras.len(), 1);
             if row.fine() {
-                app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap().projection =
+                app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap().projection_type =
                     ProjectionType::Orthographic { left: -0.016, right: 0.016,
                         bottom: -0.016, top: 0.016, near: 0.1, far: 10.0 };
             }
@@ -437,7 +437,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
 #[test]
 fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
     let camera = Camera3D {
-        projection: ProjectionType::Orthographic {
+        projection_type: ProjectionType::Orthographic {
             left: -1.0,
             right: 1.0,
             bottom: -1.0,

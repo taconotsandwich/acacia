@@ -24,7 +24,7 @@ pub(super) fn status(world: &World, editor_camera: Entity, [width, height]: [u32
     Some(format!(
         "Camera3D | priority {} | {} | viewport {}x{} | output {output}",
         camera.priority,
-        projection::status(&camera.projection),
+        projection::status(&camera.projection_type),
         rect.width,
         rect.height
     ))

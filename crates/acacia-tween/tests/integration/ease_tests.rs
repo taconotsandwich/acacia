@@ -52,7 +52,7 @@ fn css_keywords_and_built_ins_produce_finite_unit_interval_samples() {
     let samples = [0.0_f32, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0];
     for ease in Ease::BUILT_IN_ALL
         .into_iter()
-        .chain([Ease::EASE, Ease::EASE_IN, Ease::EASE_OUT, Ease::EASE_IN_OUT])
+        .chain([Ease::CSS_EASE, Ease::EASE_IN, Ease::EASE_OUT, Ease::EASE_IN_OUT])
     {
         for &t in &samples {
             let v = ease.evaluate(t);

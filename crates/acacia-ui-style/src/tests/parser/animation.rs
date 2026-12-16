@@ -51,7 +51,7 @@ fn the_transition_shorthand_writes_all_four_lists() {
         .expect("a canonical longhand")])]
     );
     assert_eq!(durations, [0.25]);
-    assert_eq!(timings, [Ease::EASE]);
+    assert_eq!(timings, [Ease::CSS_EASE]);
     assert_eq!(delays, [0.0]);
 }
 
@@ -86,7 +86,7 @@ fn transition_none_is_the_empty_property_list() {
     let (targets, durations, timings, delays) = transition_lists("none");
     assert!(targets.is_empty());
     assert_eq!(durations, [0.0]);
-    assert_eq!(timings, [Ease::EASE]);
+    assert_eq!(timings, [Ease::CSS_EASE]);
     assert_eq!(delays, [0.0]);
 }
 
@@ -97,7 +97,7 @@ fn each_transition_list_keeps_the_length_it_was_written_at() {
     let (targets, durations, timings, delays) = transition_lists("opacity 1s, color 2s linear 3s");
     assert_eq!(targets.len(), 2);
     assert_eq!(durations, [1.0, 2.0]);
-    assert_eq!(timings, [Ease::EASE, Ease::Linear]);
+    assert_eq!(timings, [Ease::CSS_EASE, Ease::Linear]);
     assert_eq!(delays, [0.0, 3.0]);
 }
 
@@ -182,7 +182,7 @@ fn parses_every_easing_function_the_engine_implements() {
         timings("linear, ease, ease-in, ease-out, ease-in-out"),
         [
             Ease::Linear,
-            Ease::EASE,
+            Ease::CSS_EASE,
             Ease::EASE_IN,
             Ease::EASE_OUT,
             Ease::EASE_IN_OUT,
@@ -334,7 +334,7 @@ fn the_animation_shorthand_writes_the_components_it_leaves_out_as_their_initials
         animation_lists("fade");
     assert_eq!(names, [Some("fade".to_owned())]);
     assert_eq!(durations, [0.0]);
-    assert_eq!(timings, [Ease::EASE]);
+    assert_eq!(timings, [Ease::CSS_EASE]);
     assert_eq!(delays, [0.0]);
     assert_eq!(counts, [IterationCount::Finite(1.0)]);
     assert_eq!(directions, [PlaybackDirection::Normal]);

@@ -23,7 +23,7 @@ impl GraphViewUI {
         }
     }
     pub fn bind_canvas(&self, canvas: &mut UICanvas) {
-        canvas.document = self.document.clone();
+        canvas.document_id = self.document.clone();
     }
     pub(crate) fn document(&self) -> &Handle<CompiledUIDocument> {
         &self.document

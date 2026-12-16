@@ -8,7 +8,7 @@ use acacia_audio_core::VoiceId;
 impl IntoFfi<FfiAudioEffectHandle> for AudioEffect {
     fn into_ffi(self) -> FfiAudioEffectHandle {
         let handle = self;
-        let (target_kind, target_id) = match handle.target {
+        let (target_kind, target_id) = match handle.target_kind {
             AudioEffectTargetKind::Bus(bus) => (0, bus.0),
             AudioEffectTargetKind::Voice(voice) => (1, voice.0),
         };
@@ -32,7 +32,7 @@ impl FromFfi<FfiAudioEffectHandle> for AudioEffect {
             return Err(missing_effect());
         }
         Ok(Self {
-            target,
+            target_kind: target,
             slot: handle.slot as usize,
             generation: handle.generation,
         })

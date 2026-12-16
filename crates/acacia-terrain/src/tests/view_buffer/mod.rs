@@ -8,7 +8,7 @@ use glam::Quat;
 
 fn perspective_camera(priority: i32) -> Camera3D {
     Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_3,
             aspect: 16.0 / 9.0,
             near: 0.1,

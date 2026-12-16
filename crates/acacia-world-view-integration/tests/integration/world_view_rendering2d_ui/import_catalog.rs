@@ -98,7 +98,7 @@ FaceCamera = false
         .world
         .get_component::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
-        .document
+        .document_id
         .clone();
     assert_eq!(document.state(), AssetState::Loaded);
     assert!(document.error().is_none());

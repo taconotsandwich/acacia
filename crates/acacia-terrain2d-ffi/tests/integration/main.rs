@@ -107,7 +107,10 @@ fn ffi_set_points_marks_the_mesh_dirty() {
         })
         .expect("no world is bound");
     }
-    assert_eq!(app.world.get_component::<Terrain2D>(entity).unwrap().get_points(), points);
+    assert_eq!(
+        app.world.get_component::<Terrain2D>(entity).unwrap().get_points(),
+        points
+    );
     assert_eq!(
         app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         original_revision
@@ -143,12 +146,18 @@ fn deferred_point_writes_are_visible_inside_the_same_callback() {
                 );
                 assert_eq!(acacia_terrain2d_set_point(ffi_entity, 2, Some(&edited)), StatusCode::Ok);
                 assert_eq!(read_points(ffi_entity), points);
-                assert_eq!(world.get_component::<Terrain2D>(entity).unwrap().get_points(), square(4.0));
+                assert_eq!(
+                    world.get_component::<Terrain2D>(entity).unwrap().get_points(),
+                    square(4.0)
+                );
             });
         })
         .expect("read terrain test world");
         scope.with_mut(|world| {
-            assert_eq!(world.get_component::<Terrain2D>(entity).unwrap().get_points(), square(4.0));
+            assert_eq!(
+                world.get_component::<Terrain2D>(entity).unwrap().get_points(),
+                square(4.0)
+            );
         });
         scope.with_mut(|world| assert_eq!(flush_core_commands(world), StatusCode::Ok));
         scope.with_mut(|world| {

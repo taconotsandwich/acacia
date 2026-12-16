@@ -298,7 +298,7 @@ fn load_timeline(state: &AudioState, load: &MidiLoad) -> Result<Option<MidiFileT
     let refused = |error: String| format!("MIDI file {}: {error}", file.display());
     let bytes = fs::read(file).map_err(|error| refused(error.to_string()))?;
     let timeline = MidiFile::parse(&state.memory(), &bytes, MidiFileOptions::default())
-        .and_then(|parsed| parsed.timeline(load.document.sequence, state.clock_handle().sample_rate()))
+        .and_then(|parsed| parsed.create_timeline(load.document.sequence, state.clock_handle().sample_rate()))
         .map_err(|error| refused(error.to_string()))?;
     Ok(Some(timeline))
 }

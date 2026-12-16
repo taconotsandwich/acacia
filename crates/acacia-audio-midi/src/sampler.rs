@@ -90,7 +90,7 @@ impl Sampler {
                 }
                 let timed = cursor.timeline.event(due.index).expect("MIDI event");
                 match &timed.event.kind {
-                    MidiFileEventKind::Channel(message) => self.engine.message(message.as_bytes()),
+                    MidiFileEventKind::Channel(message) => self.engine.message(message.bytes()),
                     MidiFileEventKind::SystemExclusive { starts_message, data } => {
                         if *starts_message {
                             self.decoder.push(&[0xf0], |message| self.engine.message(message));
@@ -132,10 +132,7 @@ impl Sampler {
     }
 
     pub fn enqueue(&mut self, packet: queue::Packet) -> Result<Option<queue::Packet>, queue::Packet> {
-        if self.keyed_off
-            || self.file_ended
-            || packet.message.as_bytes().len() > self.options.max_message_bytes as usize
-        {
+        if self.keyed_off || self.file_ended || packet.message.bytes().len() > self.options.max_message_bytes as usize {
             self.queue.rejected = self.queue.rejected.saturating_add(1);
             return Err(packet);
         }

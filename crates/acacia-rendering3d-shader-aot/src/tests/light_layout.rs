@@ -74,7 +74,7 @@ fn contact_receiver_continuation_preserves_projected_planes_and_rejects_steps() 
 
     for perspective in [false, true] {
         let camera = Camera3D {
-            projection: if perspective {
+            projection_type: if perspective {
                 ProjectionType::Perspective {
                     fov_y: 2.0 * (0.00025_f32 * 33.0 / 2.0).atan(),
                     aspect: 1.0,

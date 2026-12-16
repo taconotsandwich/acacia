@@ -132,7 +132,7 @@ impl Scene {
         app.world.add_component(
             camera,
             Camera3D {
-                projection: ProjectionType::Orthographic {
+                projection_type: ProjectionType::Orthographic {
                     left: -3.0,
                     right: 3.0,
                     bottom: -3.0,

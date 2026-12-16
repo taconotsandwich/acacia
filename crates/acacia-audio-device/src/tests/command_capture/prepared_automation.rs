@@ -55,7 +55,7 @@ fn clear(run: &Run, target: ClockAutomationTarget) {
 fn effect_target(target: AudioEffectTargetKind) -> ClockAutomationTarget {
     ClockAutomationTarget::EffectParameter {
         effect: AudioEffect {
-            target,
+            target_kind: target,
             slot: 0,
             generation: 1,
         },

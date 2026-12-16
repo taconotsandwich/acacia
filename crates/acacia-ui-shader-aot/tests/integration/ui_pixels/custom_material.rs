@@ -342,7 +342,7 @@ fn setup_app_with_motion(
     app.world.add_component(
         canvas,
         UICanvas {
-            document: doc_handle,
+            document_id: doc_handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

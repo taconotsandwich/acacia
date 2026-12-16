@@ -414,7 +414,7 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     world.add_component(
         entity,
         crate::canvas::UICanvas {
-            document: acacia_loader::Handle::new(doc_id),
+            document_id: acacia_loader::Handle::new(doc_id),
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -471,7 +471,7 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
 fn mounted(html: &str) -> crate::MountedUIInstance {
     let doc = crate::test_support::document(html);
     let canvas = crate::canvas::UICanvas {
-        document: acacia_loader::Handle::new(acacia_core::AssetId::new()),
+        document_id: acacia_loader::Handle::new(acacia_core::AssetId::new()),
         mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
         scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,

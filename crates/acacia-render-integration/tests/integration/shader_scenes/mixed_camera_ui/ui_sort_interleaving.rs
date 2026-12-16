@@ -187,7 +187,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     app.world.add_component(
         ui_entity,
         UICanvas {
-            document: doc_handle,
+            document_id: doc_handle,
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

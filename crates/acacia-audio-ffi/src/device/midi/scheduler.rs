@@ -137,12 +137,12 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_read(
             let mut required = 0;
             let dispatch = scheduler
                 .pop_due_if(|message| {
-                    required = message.as_bytes().len();
+                    required = message.bytes().len();
                     out.len() >= required
                 })
                 .map_err(status_from_audio_error)?;
             if let Some(dispatch) = dispatch {
-                let copied = abi::copy_exact(out, dispatch.message.as_bytes());
+                let copied = abi::copy_exact(out, dispatch.message.bytes());
                 info.write(FfiMidiDispatchInfo {
                     id: dispatch.id.value(),
                     scheduled_sample: dispatch.scheduled_sample,

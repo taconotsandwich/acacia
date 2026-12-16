@@ -34,7 +34,7 @@ fn scene_view_copies_only_the_game_camera_lens_and_effects() {
     let source = renderer.app.world.get_component::<Camera3D>(game).unwrap();
     assert_eq!(editor.lens, source.lens);
     assert_eq!(editor.effects, CameraEffects::ALL);
-    assert_eq!(editor.projection, before.projection);
+    assert_eq!(editor.projection_type, before.projection_type);
     assert_eq!(editor.exposure, before.exposure);
     assert_eq!(editor.shutter_time, before.shutter_time);
     assert_eq!(editor.iso, before.iso);

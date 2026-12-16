@@ -29,7 +29,7 @@ fn describe(world: &World, width: u32, height: u32) -> Option<String> {
     Some(format!(
         "Camera3D | priority {} | {} | viewport {}x{}",
         camera.priority,
-        projection::status(&camera.projection),
+        projection::status(&camera.projection_type),
         rect.width,
         rect.height
     ))

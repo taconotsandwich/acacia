@@ -38,7 +38,7 @@ fn quint_and_circ_penner_functions_match_analytic_values() {
 #[test]
 fn css_timing_keywords_are_cubic_bezier_presets() {
     assert_eq!(
-        Ease::EASE,
+        Ease::CSS_EASE,
         Ease::CubicBezier {
             x1: 0.25,
             y1: 0.1,
@@ -73,7 +73,7 @@ fn css_timing_keywords_are_cubic_bezier_presets() {
             y2: 1.0
         }
     );
-    assert_eq!(Ease::from_name("ease"), Some(Ease::EASE));
+    assert_eq!(Ease::from_name("ease"), Some(Ease::CSS_EASE));
     assert_eq!(Ease::from_name("ease-in"), Some(Ease::EASE_IN));
     assert_eq!(Ease::from_name("ease-out"), Some(Ease::EASE_OUT));
     assert_eq!(Ease::from_name("ease-in-out"), Some(Ease::EASE_IN_OUT));

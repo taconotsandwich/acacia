@@ -138,7 +138,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
             culling_mask: 1,
             clear_mode: CameraClearMode::SolidColor,
             clear_color: [0.0, 0.0, 0.0, 1.0],
-            projection: ProjectionType::Orthographic {
+            projection_type: ProjectionType::Orthographic {
                 left: -2.0,
                 right: 2.0,
                 bottom: -2.0,
@@ -169,7 +169,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         target_texture: extra_rt.value(),
         clear_mode: CameraClearMode::SolidColor,
         clear_color: [0.0, 0.0, 0.0, 1.0],
-        projection: ProjectionType::Orthographic {
+        projection_type: ProjectionType::Orthographic {
             left: -4.0,
             right: 4.0,
             bottom: -4.0,
@@ -332,7 +332,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
                 ev100: 0.0,
                 ..Default::default()
             },
-            projection: ProjectionType::Perspective {
+            projection_type: ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
@@ -545,7 +545,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     app.world.add_component(
         camera,
         Camera3D {
-            projection: ProjectionType::Perspective {
+            projection_type: ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
                 near: 0.1,

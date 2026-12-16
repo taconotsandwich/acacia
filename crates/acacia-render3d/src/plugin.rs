@@ -187,7 +187,7 @@ fn update_camera_aspect_system(
             continue;
         }
         let aspect_ratio = camera.viewport.aspect(frame_target.width, frame_target.height);
-        if let ProjectionType::Perspective { aspect, .. } = &mut camera.projection
+        if let ProjectionType::Perspective { aspect, .. } = &mut camera.projection_type
             && (*aspect - aspect_ratio).abs() > f32::EPSILON
         {
             *aspect = aspect_ratio;

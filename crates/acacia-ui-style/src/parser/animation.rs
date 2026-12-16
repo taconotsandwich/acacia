@@ -24,7 +24,7 @@ pub(crate) fn parse_timing_function<'i>(input: &mut Parser<'i>) -> Result<Ease, 
     }
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {
-        "ease" => Ok(Ease::EASE),
+        "ease" => Ok(Ease::CSS_EASE),
         "linear" => Ok(Ease::Linear),
         "ease-in" => Ok(Ease::EASE_IN),
         "ease-out" => Ok(Ease::EASE_OUT),
@@ -165,7 +165,7 @@ pub(crate) fn parse_transition_shorthand<'i>(input: &mut Parser<'i>) -> Result<T
             targets: Vec::new(),
             durations: vec![0.0],
             delays: vec![0.0],
-            timings: vec![Ease::EASE],
+            timings: vec![Ease::CSS_EASE],
         });
     }
     let items = comma_list(input, parse_single_transition)?;
@@ -224,7 +224,7 @@ fn parse_single_transition<'i>(input: &mut Parser<'i>) -> Result<(TransitionTarg
         target.unwrap_or(TransitionTarget::All),
         duration.unwrap_or(0.0),
         delay.unwrap_or(0.0),
-        timing.unwrap_or(Ease::EASE),
+        timing.unwrap_or(Ease::CSS_EASE),
     ))
 }
 
@@ -506,7 +506,7 @@ fn parse_single_animation<'i>(input: &mut Parser<'i>) -> Result<SingleAnimation,
         direction: direction.unwrap_or(PlaybackDirection::Normal),
         fill: fill.unwrap_or(FillMode::None),
         play_state: play_state.unwrap_or(PlayState::Running),
-        timing: timing.unwrap_or(Ease::EASE),
+        timing: timing.unwrap_or(Ease::CSS_EASE),
     })
 }
 

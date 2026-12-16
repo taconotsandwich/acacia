@@ -146,7 +146,7 @@ impl<H: ControlHost> AudioMixer<H> {
             ));
         }
         self.sender.send(AudioCommand::SetEffectSidechain {
-            target: handle.target,
+            target: handle.target_kind,
             slot,
             key,
         })?;

@@ -93,7 +93,7 @@ fn voice_inserts_are_isolated_ordered_and_editable() {
         .audio
         .add_effect(wet, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
-    assert_eq!(gain.target, AudioEffectTargetKind::Voice(wet));
+    assert_eq!(gain.target_kind, AudioEffectTargetKind::Voice(wet));
     assert_eq!(h.audio.effect_count(dry).unwrap(), 0);
     for sample in h.render::<4>() {
         assert!((sample - 2.5).abs() < 1e-5);

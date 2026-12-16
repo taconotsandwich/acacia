@@ -40,7 +40,7 @@ pub(super) fn timeline<T>(
 
 fn payload(event: &MidiFileEvent) -> &[u8] {
     match &event.kind {
-        MidiFileEventKind::Channel(message) => message.as_bytes(),
+        MidiFileEventKind::Channel(message) => message.bytes(),
         MidiFileEventKind::SystemExclusive { data, .. } | MidiFileEventKind::Meta { data, .. } => data,
     }
 }
@@ -187,7 +187,10 @@ pub extern "C" fn acacia_audio_midi_file_timeline_create(
             Err(status) => return status,
         };
         let result = file(id, |file| Ok(file.clone()))
-            .and_then(|file| file.timeline(sequence, sample_rate).map_err(status_from_audio_error))
+            .and_then(|file| {
+                file.create_timeline(sequence, sample_rate)
+                    .map_err(status_from_audio_error)
+            })
             .and_then(|timeline| insert(Entry::Timeline(timeline)));
         value::write(out, result)
     })

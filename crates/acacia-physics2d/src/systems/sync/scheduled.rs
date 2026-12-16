@@ -33,7 +33,7 @@ pub fn physics_sync_2d(
     scratch.migrate_or_drop_stale_handles(&mut worlds);
 
     for (entity, rb, gt, collider, props) in &scratch.routing {
-        let w = worlds.get_or_default(rb.world);
+        let w = worlds.get_or_default(rb.world_id);
         w.sync_entity(*entity, rb, gt.position, gt.rotation, collider.as_ref(), props.as_ref());
     }
 
@@ -69,7 +69,7 @@ pub fn physics_sync_2d(
     scratch.body_world_map.clear();
     scratch
         .body_world_map
-        .extend(rigidbodies.iter().map(|(e, rb)| (e, rb.world)));
+        .extend(rigidbodies.iter().map(|(e, rb)| (e, rb.world_id)));
 
     let static_rigidbody = Rigidbody2D {
         body_type: BodyType::Static,

@@ -148,7 +148,7 @@ fn multi_world_bodies_are_isolated() {
     app.world.insert(
         e0,
         Rigidbody2D {
-            world: WorldId2D(0),
+            world_id: WorldId2D(0),
             ..Rigidbody2D::default()
         },
     );
@@ -161,7 +161,7 @@ fn multi_world_bodies_are_isolated() {
     app.world.insert(
         e1,
         Rigidbody2D {
-            world: WorldId2D(1),
+            world_id: WorldId2D(1),
             ..Rigidbody2D::default()
         },
     );
@@ -400,7 +400,7 @@ fn two_worlds_step_independently_in_one_app() {
     app.world.insert(
         e_w0,
         Rigidbody2D {
-            world: WorldId2D(0),
+            world_id: WorldId2D(0),
             ..Rigidbody2D::default()
         },
     );
@@ -411,7 +411,7 @@ fn two_worlds_step_independently_in_one_app() {
     app.world.insert(
         e_w7,
         Rigidbody2D {
-            world: WorldId2D(7),
+            world_id: WorldId2D(7),
             ..Rigidbody2D::default()
         },
     );

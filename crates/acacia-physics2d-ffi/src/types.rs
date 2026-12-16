@@ -68,7 +68,7 @@ pub fn rigidbody_to_ffi(rb: Rigidbody2D) -> FfiRigidbody2D {
         linear_damping: rb.linear_damping,
         angular_damping: rb.angular_damping,
         mass_override,
-        world_id: rb.world.0,
+        world_id: rb.world_id.0,
         freeze_position: FfiBVec2 {
             x: rb.freeze_position.x as u8,
             y: rb.freeze_position.y as u8,
@@ -95,7 +95,7 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
         } else {
             None
         },
-        world: WorldId2D(ffi.world_id),
+        world_id: WorldId2D(ffi.world_id),
         interpolation: interpolation_from_u8(ffi.interpolation)?,
     })
 }

@@ -208,7 +208,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         UICanvas {
-            document: Handle::<CompiledUIDocument>::new(document),
+            document_id: Handle::<CompiledUIDocument>::new(document),
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -262,9 +262,9 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 .map(|canvas| (entity, canvas))
         })
         .expect("ui canvas should load");
-    assert_eq!(canvas.document.id(), document);
+    assert_eq!(canvas.document_id.id(), document);
     assert!(
-        canvas.document.get().is_some(),
+        canvas.document_id.get().is_some(),
         "serialized UICanvas document handle should use the AssetServer handle"
     );
     assert_eq!(canvas.mode, RenderMode::WorldSpace);

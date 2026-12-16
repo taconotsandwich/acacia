@@ -159,7 +159,7 @@ const BOUNCE_D1: f32 = 2.75;
 
 impl Ease {
     /// CSS `ease`: `cubic-bezier(0.25, 0.1, 0.25, 1.0)`.
-    pub const EASE: Self = Self::CubicBezier {
+    pub const CSS_EASE: Self = Self::CubicBezier {
         x1: 0.25,
         y1: 0.1,
         x2: 0.25,
@@ -417,7 +417,7 @@ impl Ease {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "Linear" | "linear" => Some(Self::Linear),
-            "ease" => Some(Self::EASE),
+            "ease" => Some(Self::CSS_EASE),
             "ease-in" => Some(Self::EASE_IN),
             "ease-out" => Some(Self::EASE_OUT),
             "ease-in-out" => Some(Self::EASE_IN_OUT),

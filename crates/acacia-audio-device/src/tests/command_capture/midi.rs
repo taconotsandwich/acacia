@@ -93,7 +93,7 @@ fn file() -> MidiFileTimeline {
     bytes.extend_from_slice(&track);
     MidiFile::parse(&acacia_audio_core::AudioMemory::default(), &bytes, Default::default())
         .unwrap()
-        .timeline(0, 48000)
+        .create_timeline(0, 48000)
         .unwrap()
 }
 

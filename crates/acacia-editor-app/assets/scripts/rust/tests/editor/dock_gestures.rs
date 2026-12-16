@@ -41,7 +41,7 @@ fn interrupted_dock_drags_cancel_once_and_late_releases_do_not_select() {
                     .dialog_open = true
             }
             _ => {
-                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
+                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document_id.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

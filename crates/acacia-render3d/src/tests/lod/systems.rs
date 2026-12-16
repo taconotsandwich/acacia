@@ -106,7 +106,7 @@ fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
     world.add_component(
         camera,
         Camera3D {
-            projection: ProjectionType::Perspective {
+            projection_type: ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
                 near: 0.1,

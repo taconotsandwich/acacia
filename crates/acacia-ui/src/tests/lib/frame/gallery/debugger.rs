@@ -74,7 +74,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
     app.world.add_component(
         canvas,
         UICanvas {
-            document: gallery_document(markup),
+            document_id: gallery_document(markup),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,

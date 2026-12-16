@@ -79,7 +79,7 @@ const INITIAL_ITERATION_COUNT: IterationCount = IterationCount::Finite(1.0);
 const INITIAL_DIRECTION: PlaybackDirection = PlaybackDirection::Normal;
 const INITIAL_FILL: FillMode = FillMode::None;
 const INITIAL_PLAY_STATE: PlayState = PlayState::Running;
-const INITIAL_TIMING_FUNCTION: Ease = Ease::EASE;
+const INITIAL_TIMING_FUNCTION: Ease = Ease::CSS_EASE;
 
 /// The animations `style` declares: one per entry of `animation-name`, with the
 /// other seven lists cycled to its length.

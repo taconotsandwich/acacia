@@ -116,7 +116,7 @@ fn focal_length_frames_a_perspective_camera() {
     assert!((camera.focal_length().unwrap() - expected).abs() < 1e-4);
 
     camera.set_focal_length(50.0);
-    let ProjectionType::Perspective { fov_y, .. } = camera.projection else {
+    let ProjectionType::Perspective { fov_y, .. } = camera.projection_type else {
         panic!("the default camera is perspective");
     };
     assert!((fov_y - 2.0 * (24.0f32 / 100.0).atan()).abs() < 1e-6);
@@ -130,7 +130,7 @@ fn focal_length_frames_a_perspective_camera() {
 #[test]
 fn orthographic_camera_has_no_focal_length() {
     let mut camera = Camera3D {
-        projection: ProjectionType::Orthographic {
+        projection_type: ProjectionType::Orthographic {
             left: -1.0,
             right: 1.0,
             bottom: -1.0,
@@ -140,10 +140,10 @@ fn orthographic_camera_has_no_focal_length() {
         },
         ..Camera3D::default()
     };
-    let projection = camera.projection;
+    let projection = camera.projection_type;
     assert_eq!(camera.focal_length(), None);
     camera.set_focal_length(35.0);
-    assert_eq!(camera.projection, projection);
+    assert_eq!(camera.projection_type, projection);
 }
 
 #[test]

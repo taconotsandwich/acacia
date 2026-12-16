@@ -37,7 +37,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
             panic!("MIDI command")
         };
         assert_eq!(voice_id, VoiceId(3));
-        assert_eq!(packet.message.as_bytes(), bytes);
+        assert_eq!(packet.message.bytes(), bytes);
         assert_eq!(packet.at.dsp_sample(), 24000);
         recorded.push(packet.at);
     }

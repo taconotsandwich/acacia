@@ -16,7 +16,7 @@ use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
     use AudioLiveEdit::*;
     let effect = AudioEffect {
-        target: AudioEffectTargetKind::Voice(VoiceId(7)),
+        target_kind: AudioEffectTargetKind::Voice(VoiceId(7)),
         slot: 1,
         generation: u64::MAX,
     };

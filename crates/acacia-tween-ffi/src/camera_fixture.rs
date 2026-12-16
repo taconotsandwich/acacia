@@ -49,7 +49,7 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
                 world.add_component(
                     entity,
                     Camera3D {
-                        projection,
+                        projection_type: projection,
                         ..Default::default()
                     },
                 );

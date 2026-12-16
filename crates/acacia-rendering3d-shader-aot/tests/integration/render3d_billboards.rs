@@ -535,7 +535,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
     let target_view = target.create_view(&Default::default());
 
     let camera = Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: FRAC_PI_3,
             aspect: 16.0 / 9.0,
             near: 0.1,
@@ -624,7 +624,7 @@ fn live_app_billboards_face_orbiting_cameras_without_instance_rewrites() {
         return;
     };
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[], false, 1);
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection = ProjectionType::Perspective {
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection_type = ProjectionType::Perspective {
         fov_y: FRAC_PI_3,
         aspect: 1.0,
         near: 0.1,

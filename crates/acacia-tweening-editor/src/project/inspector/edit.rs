@@ -243,7 +243,7 @@ fn apply_ease_kind(document: &mut TweenDocument, ctx: &EditContext<'_>) -> Resul
             amplitude: 1.0,
             period: 0.3,
         },
-        "cubic_bezier" => Ease::EASE,
+        "cubic_bezier" => Ease::CSS_EASE,
         "steps" => Ease::Steps {
             count: 4,
             position: StepPosition::JumpEnd,

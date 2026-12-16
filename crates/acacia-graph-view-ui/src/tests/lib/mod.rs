@@ -292,7 +292,7 @@ fn loaded_asset_handle(asset: acacia_graph_view::GraphView) -> Handle<acacia_gra
 
 fn overlay_canvas() -> UICanvas {
     UICanvas {
-        document: Handle::new(AssetId::NIL),
+        document_id: Handle::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,

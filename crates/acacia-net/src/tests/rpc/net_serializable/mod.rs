@@ -84,8 +84,22 @@ fn primitives_read_what_they_write() {
     });
     let decoded = read(&bytes, |r| {
         Ok((
-            (r.read_bool()?, r.read_i8()?, r.read_u16()?, r.read_i16()?, r.read_u32()?, r.read_i32()?),
-            (r.read_u64()?, r.read_i64()?, r.read_f32()?, r.read_f64()?, r.read_string()?, r.read_bytes()?),
+            (
+                r.read_bool()?,
+                r.read_i8()?,
+                r.read_u16()?,
+                r.read_i16()?,
+                r.read_u32()?,
+                r.read_i32()?,
+            ),
+            (
+                r.read_u64()?,
+                r.read_i64()?,
+                r.read_f32()?,
+                r.read_f64()?,
+                r.read_string()?,
+                r.read_bytes()?,
+            ),
             (r.read_asset_id()?, r.read_color()?, r.read_entity_ref()?),
         ))
     })
@@ -124,11 +138,17 @@ fn varints_keep_the_csharp_limits() {
 fn reads_reject_what_csharp_rejects() {
     assert_eq!(error(read(&[2], |r| r.read_bool())), "invalid bool byte 2");
     assert_eq!(error(read(&[3], |r| r.read_option_tag())), "invalid Option tag 3");
-    assert_eq!(error(read(&[2, 0xC3, 0x28], |r| r.read_string())), "string is not UTF-8");
+    assert_eq!(
+        error(read(&[2, 0xC3, 0x28], |r| r.read_string())),
+        "string is not UTF-8"
+    );
     let mut uuid = vec![15];
     uuid.extend([0; 15]);
     assert_eq!(error(read(&uuid, |r| r.read_asset_id())), "a UUID is 16 bytes, not 15");
-    assert_eq!(error(read(&[1, 0], |r| r.read_entity_ref())), "network id 0 names no entity");
+    assert_eq!(
+        error(read(&[1, 0], |r| r.read_entity_ref())),
+        "network id 0 names no entity"
+    );
     assert_eq!(error(read(&[5, 1], |r| r.read_bytes())), "short");
 }
 

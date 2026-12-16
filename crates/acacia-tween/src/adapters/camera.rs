@@ -109,7 +109,7 @@ impl CameraTarget {
                 let camera = world
                     .get_component::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
-                match (&self.property, camera.projection) {
+                match (&self.property, camera.projection_type) {
                     (CameraProperty::FieldOfView, ProjectionType::Perspective { fov_y, .. }) => fov_y,
                     (
                         CameraProperty::Size3D,
@@ -166,7 +166,7 @@ impl CameraTarget {
                 let camera = world
                     .get_component_mut::<Camera3D>(self.entity)
                     .ok_or(TweenOutcome::BindingInvalidated)?;
-                match &mut camera.projection {
+                match &mut camera.projection_type {
                     ProjectionType::Perspective { fov_y, .. } => {
                         *fov_y = value.min(core::f32::consts::PI.next_down());
                     }
@@ -230,7 +230,7 @@ impl CameraTarget {
             #[cfg(feature = "camera-3d")]
             CameraProperty::FieldOfView | CameraProperty::Size3D => (
                 ComponentTypeId::of::<acacia_render3d::Camera3D>(),
-                core::mem::offset_of!(acacia_render3d::Camera3D, projection) as u64,
+                core::mem::offset_of!(acacia_render3d::Camera3D, projection_type) as u64,
                 core::mem::size_of::<acacia_render3d::ProjectionType>() as u64,
             ),
             #[cfg(feature = "camera-2d")]

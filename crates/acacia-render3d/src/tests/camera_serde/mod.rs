@@ -34,7 +34,7 @@ fn camera_orthographic_framing_round_trips() {
     world.add_component(
         entity,
         Camera3D {
-            projection: ProjectionType::Orthographic {
+            projection_type: ProjectionType::Orthographic {
                 left: -6.0,
                 right: 6.0,
                 bottom: -2.0,
@@ -61,7 +61,7 @@ fn camera_orthographic_framing_round_trips() {
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
     let camera = world.get_component::<Camera3D>(loaded).unwrap();
-    match camera.projection {
+    match camera.projection_type {
         ProjectionType::Orthographic {
             left,
             right,
@@ -180,7 +180,7 @@ fn camera_orthographic_size_falls_back_unless_finite_and_positive() {
         (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table)).unwrap();
 
         assert_eq!(
-            world.get_component::<Camera3D>(entity).unwrap().projection,
+            world.get_component::<Camera3D>(entity).unwrap().projection_type,
             ProjectionType::Orthographic {
                 left: -20.0,
                 right: 20.0,

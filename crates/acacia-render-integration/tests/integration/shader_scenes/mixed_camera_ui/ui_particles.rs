@@ -33,7 +33,7 @@ use glam::Vec4;
 
 fn overlay_canvas(document: acacia_loader::Handle<CompiledUIDocument>) -> UICanvas {
     UICanvas {
-        document,
+        document_id: document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,

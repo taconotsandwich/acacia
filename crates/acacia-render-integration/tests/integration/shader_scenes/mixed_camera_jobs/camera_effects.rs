@@ -27,7 +27,10 @@ const HALF_COLUMNS: [[u32; 4]; 2] = [[2, 15, 16, 29], [34, 47, 48, 61]];
 /// Look at z = 0 from z = 2 through a 60 degree view of `aspect`, which a
 /// lens on the default 24 mm sensor frames at a focal length of 20.8 mm.
 fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = ProjectionType::Perspective {
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .projection_type = ProjectionType::Perspective {
         fov_y: FRAC_PI_3,
         aspect,
         near: 0.1,

@@ -46,7 +46,7 @@ fn clusters_span_the_render_cameras_clip_planes() {
         world.add_component(
             entity,
             Camera3D {
-                projection: ProjectionType::Perspective {
+                projection_type: ProjectionType::Perspective {
                     fov_y: 1.0,
                     aspect: 1.0,
                     near,

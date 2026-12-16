@@ -98,8 +98,13 @@ impl NetSerializable for Packed {
             return Err(NetCodecError::new("more numbers than bytes left"));
         }
         self.numbers = (0..count).map(|_| r.read_i32()).collect::<Result<_, _>>()?;
-        let mut option =
-            || -> Result<Option<u16>, NetCodecError> { Ok(if r.read_option_tag()? { Some(r.read_u16()?) } else { None }) };
+        let mut option = || -> Result<Option<u16>, NetCodecError> {
+            Ok(if r.read_option_tag()? {
+                Some(r.read_u16()?)
+            } else {
+                None
+            })
+        };
         self.present = option()?;
         self.absent = option()?;
         self.target = r.read_entity_ref()?;

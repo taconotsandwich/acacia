@@ -44,7 +44,7 @@ impl RecordedTimeline {
                 ..Default::default()
             },
         )?
-        .timeline(self.sequence, self.sample_rate)
+        .create_timeline(self.sequence, self.sample_rate)
     }
 
     fn write(&self, bytes: &mut Bytes) -> Result<(), AudioError> {
@@ -93,7 +93,7 @@ impl RecordedTimeline {
                 previous = event.tick;
                 match &event.kind {
                     MidiFileEventKind::Channel(message) => {
-                        let data = message.as_bytes();
+                        let data = message.bytes();
                         if !(0x80..=0xef).contains(&data[0]) {
                             return Err(invalid("recorded channel event has a system status"));
                         }

@@ -35,7 +35,7 @@ fn the_highest_priority_camera3d_is_described_with_its_projection() {
         orthographic,
         Camera3D {
             priority: 3,
-            projection: ProjectionType::Orthographic {
+            projection_type: ProjectionType::Orthographic {
                 left: -2.0,
                 right: 2.0,
                 bottom: -1.5,

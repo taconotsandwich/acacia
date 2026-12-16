@@ -21,7 +21,7 @@ const SECOND_PAGE: &str = r#"<html><body><p id="second-marker">second</p><input 
 
 fn page_canvas(document: AssetId) -> UICanvas {
     UICanvas {
-        document: Handle::new(document),
+        document_id: Handle::new(document),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,
@@ -62,7 +62,7 @@ fn browser() -> (World, acacia_core::Entity, AssetId, AssetId) {
 /// Point the canvas at `document` through a handle of its own, as a script
 /// setting the canvas's document does.
 fn point_at(world: &mut World, entity: acacia_core::Entity, document: AssetId) {
-    world.get_component_mut::<UICanvas>(entity).unwrap().document = Handle::new(document);
+    world.get_component_mut::<UICanvas>(entity).unwrap().document_id = Handle::new(document);
 }
 
 /// Run the sync pass in a frame of its own, and return the mount actions it
