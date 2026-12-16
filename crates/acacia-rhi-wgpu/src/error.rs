@@ -126,7 +126,8 @@ impl fmt::Display for WgpuShaderError {
                 module_stages,
             } => write!(
                 f,
-                "wgpu ABI immediate data ({abi_size}B, {abi_stages:?}) differs from WGSL ({module_size}B, {module_stages:?})"
+                "wgpu ABI immediate data ({abi_size}B, {abi_stages:?}) \
+                 differs from WGSL ({module_size}B, {module_stages:?})"
             ),
             Self::ImmediateDataSizeOverflow { size } => write!(f, "WGSL immediate-data size {size} overflows u32"),
             Self::UnsupportedShaderStage => f.write_str("WGSL contains a stage unsupported by acacia-rhi"),
