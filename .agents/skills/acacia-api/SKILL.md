@@ -155,6 +155,11 @@ checked against these rules item by item.
   - The twin check reads `.config/rust-public-api.tsv`, the checked-in list
     of the Rust public API. A change to a Rust public item regenerates it with
     `naming-policy -- rust-public-api --write`; `--check` proves it fresh.
+  - None of these is a verifier step. A change to a public name runs them
+    before its commit (the acacia-verify skill). A change to the checker
+    itself runs `dotnet test
+    dotnet/Acacia/Analyzers/Tests/Acacia.Analyzers.Tests.csproj` and
+    `cargo test -p acacia-dev-policy`.
 - A missing twin is a warning and never fails a build. Every other naming
   finding is an error: two names for one item, acronym or dimension spelling,
   namespace, file layout, a public nested type, or a `[NoRustTwin]` without

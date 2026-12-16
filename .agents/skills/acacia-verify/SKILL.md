@@ -57,7 +57,8 @@ run it.
 | A package's crates, features, managed sources or editor profile | `just packages`, `just packages sync`, `just packages managed` and a narrow scoped profile build | acacia-packages |
 | A new C# file or `#if ACACIA_ENGINE_PACKAGE_*` guard | `managed-sources.toml`, `just packages sync` and `just packages managed` | acacia-packages |
 | A new or grown `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` or `.sh` file | source caps | acacia-check |
-| A public Rust, C# or C ABI name | the bindings check: the generated C# must match | acacia-check; acacia-api for the name |
+| A public Rust, C# or C ABI name | the bindings check: the generated C# must match; the naming checker (`just lint dotnet-naming`, `naming-policy -- check`, `naming-policy -- rust-public-api --check`) with no error on a name you touched | acacia-check; acacia-api for the name and the checker |
+| The naming checker (`dotnet/Acacia/Analyzers`, `crates/acacia-dev-policy/src/naming_policy`) | the analyzer tests and `cargo test -p acacia-dev-policy` | acacia-api |
 | Any Rust source change | `just prove mutants diff`; a missed mutant: `AGENTS.md` and the acacia-change skill's Tests | acacia-prove |
 | `unsafe` code in a crate Miri interprets (`PACKAGES` in `crates/acacia-dev-formal/src/miri.rs`) | miri | acacia-prove |
 | Code a Kani harness proves (`#[kani::proof]`) | kani | acacia-prove |
