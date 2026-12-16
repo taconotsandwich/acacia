@@ -253,9 +253,6 @@ fn package_driven_empty_scaffold_extends_the_core_sample() {
     assert!(!project_path
         .join("settings/project/physics2d.acaciadata")
         .exists());
-    assert!(!project_path
-        .join("settings/project/terrain.acaciadata")
-        .exists());
 }
 
 #[test]

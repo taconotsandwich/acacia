@@ -95,7 +95,6 @@ fn runtime_settings_skip_authoring_consumed_files() {
         "gamepad_deadzone = 0.25\n",
     );
     write_settings_file(project_dir, "settings/project/tags.acaciadata", "");
-    write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
     write_settings_file(
         project_dir,
         "settings/player/persistence.acaciadata",
@@ -109,10 +108,6 @@ fn runtime_settings_skip_authoring_consumed_files() {
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(staged_project.join("input.acaciadata").is_file());
     assert!(staged_project.join("tags.acaciadata").is_file());
-    assert!(
-        !staged_project.join("terrain.acaciadata").exists(),
-        "authoring-consumed 'terrain.acaciadata' must not be staged"
-    );
     assert!(
         !ctx.build_dir
             .join("data/settings/player/persistence.acaciadata")
@@ -313,37 +308,6 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
             .project_settings
             .iter()
             .any(|i| i == "settings/project/input.acaciadata")
-    );
-}
-
-/// Terrain has no player provider, so its settings are never staged even when
-/// its package is enabled.
-#[cfg(feature = "acacia-terrain3d")]
-#[test]
-fn runtime_settings_never_stage_player_undecodable_keys() {
-    let dir = tempfile::tempdir().unwrap();
-    let project_dir = dir.path();
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-terrain3d\"]\n",
-    )
-    .unwrap();
-    write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
-
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_copy_project_settings(&ctx).unwrap();
-    step_write_runtime_manifest(&ctx).unwrap();
-
-    let staged_project = ctx.build_dir.join("data/settings/project");
-    assert!(
-        !staged_project.join("terrain.acaciadata").exists(),
-        "terrain has no player provider and must not be staged"
-    );
-
-    let manifest = decode_runtime_manifest(&ctx);
-    assert!(
-        !manifest.project_settings.iter().any(|i| i == "settings/project/terrain.acaciadata"),
-        "manifest must not list terrain settings"
     );
 }
 

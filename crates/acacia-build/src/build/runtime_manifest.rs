@@ -258,13 +258,6 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-navigation3d"],
         server_packages: &["acacia-navigation3d"],
     },
-    // No `SettingsProvider` exists for terrain in any crate, so no player of
-    // either role can decode a terrain settings file.
-    ProviderOwnedSettings {
-        key: "terrain",
-        client_packages: &[],
-        server_packages: &[],
-    },
 ];
 
 /// Owning packages for a provider settings key under this build's role.
