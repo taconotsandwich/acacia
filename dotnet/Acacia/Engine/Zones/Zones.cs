@@ -8,9 +8,9 @@ public static partial class Zones
 {
     public static void Prepare() => ZoneNative.Check(NativeMethods.acacia_zone_prepare());
 
-    public static ZoneSnapshot2D Snapshot2D() => ZoneSnapshot2D.Acquire();
+    internal static ZoneSnapshot2D Snapshot2D() => ZoneSnapshot2D.Acquire();
 
-    public static ZoneSnapshot3D Snapshot3D() => ZoneSnapshot3D.Acquire();
+    internal static ZoneSnapshot3D Snapshot3D() => ZoneSnapshot3D.Acquire();
 
     public static ZoneQuery2D Query2D(Vector2 point, ZoneLayerMask layers)
     {

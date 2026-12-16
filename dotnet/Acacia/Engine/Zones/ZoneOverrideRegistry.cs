@@ -7,7 +7,7 @@ public static class ZoneOverrideRegistry
     [ThreadStatic]
     private static ZoneRegistration? _active;
 
-    public static ZoneRegistration BeginRegistration(string owner)
+    internal static ZoneRegistration BeginRegistration(string owner)
     {
         Zones.Install();
         if (_active != null)

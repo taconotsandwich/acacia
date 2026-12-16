@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Zones;
 
-public sealed class ZoneSnapshot2D : IDisposable
+internal sealed class ZoneSnapshot2D : IDisposable
 {
     private ulong _handle;
     private bool _disposed;

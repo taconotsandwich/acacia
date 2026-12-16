@@ -146,4 +146,4 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 
 - `Zones::{install,prepare,query_3d,evaluate_3d,query_2d,evaluate_2d}`, `ZoneSnapshot3D::query_into`, `ZoneProfile::{publish,load}`.
 - `#[derive(ZoneOverride)]` (`acacia-derive`) with `ZoneOverrideRegistry::register`.
-- `script`: opt-in script surface re-exporting zone components, shapes, queries, schemas and registry types.
+- `script`: opt-in script surface re-exporting zone components, shapes, profiles, queries and override traits.
