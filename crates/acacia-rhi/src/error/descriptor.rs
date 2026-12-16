@@ -1,5 +1,9 @@
 mod display;
 
+#[cfg(test)]
+#[path = "../tests/error/descriptor_display/mod.rs"]
+mod display_tests;
+
 use crate::{
     BufferUsages, CompositeAlphaMode, Extent3d, MemoryIntent, PipelineConstantType, PresentMode, PrimitiveTopology,
     QueryType, ShaderBindingArray, ShaderEntryPointId, ShaderStage, ShaderStages, StorageTextureAccess, SubmissionId,
