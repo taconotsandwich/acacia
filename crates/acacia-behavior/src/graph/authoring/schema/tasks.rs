@@ -10,8 +10,8 @@ use acacia_graph::{
 };
 
 use super::super::catalog::{
-    BehaviorLeafEntry, BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskField, BehaviorTaskFieldKind,
-    BehaviorTaskManifestStatus, BehaviorTaskType, blank_asset, enum_choice_key,
+    BehaviorTaskCatalog, BehaviorTaskChoices, BehaviorTaskField, BehaviorTaskFieldKind, BehaviorTaskManifestStatus,
+    BehaviorTaskType, LeafCatalogEntry, blank_asset, enum_choice_key,
 };
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 use super::claims;
@@ -110,7 +110,7 @@ pub(super) fn leaf_presets(catalog: &BehaviorTaskCatalog) -> Vec<NodeKindDescrip
         .collect()
 }
 
-fn leaf_preset(leaf: &BehaviorLeafEntry, key: &str, kind: &str, category: &str) -> NodeKindDescriptor {
+fn leaf_preset(leaf: &LeafCatalogEntry, key: &str, kind: &str, category: &str) -> NodeKindDescriptor {
     NodeKindDescriptor {
         search_terms: vec![leaf.owner.clone()],
         documentation: leaf.tooltip.clone(),
