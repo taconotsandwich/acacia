@@ -43,7 +43,7 @@ public class ReloadSnapshotTests
             var fields = Assert.IsType<Dictionary<string, object>>(entities[EntityKey]);
             Assert.Equal(2, fields.Count);
             Assert.Equal(IconId, fields["icon"]);
-            Assert.Equal(string.Empty, fields["_backup"]);
+            Assert.Equal(string.Empty, fields["backup"]);
         }
         finally
         {
@@ -61,7 +61,7 @@ public class ReloadSnapshotTests
             var backup = new TreeScriptAsset();
             TreeScriptRoot script = Bind(new TreeScriptRoot { Icon = new TreeScriptAsset(), Backup = backup });
             // The snapshot an earlier build of the script wrote: it had a Removed field and a
-            // _backup that held a number.
+            // backup that held a number.
             var document = new Dictionary<string, object>
             {
                 [ScriptName] = new Dictionary<string, object>
@@ -70,7 +70,7 @@ public class ReloadSnapshotTests
                     {
                         ["icon"] = string.Empty,
                         ["Removed"] = true,
-                        ["_backup"] = 7L,
+                        ["backup"] = 7L,
                     },
                 },
             };

@@ -202,15 +202,15 @@ namespace Acacia.SourceGenerator
             fields.Sort(
                 (left, right) =>
                     TreeCodecGenerator.CompareUtf8(
-                        GeneratorNaming.StoredKey(left.Name),
-                        GeneratorNaming.StoredKey(right.Name)
+                        Acacia.Shared.AcaciaNaming.StoredKey(left.Name),
+                        Acacia.Shared.AcaciaNaming.StoredKey(right.Name)
                     )
             );
             foreach (IFieldSymbol field in fields)
             {
                 sb.AppendLine(
                     $"{indent}        new global::Acacia.Engine.CompilerServices.PersistenceFieldSchema("
-                        + $"\"{GeneratorStrings.LiteralBody(GeneratorNaming.StoredKey(field.Name))}\", "
+                        + $"\"{GeneratorStrings.LiteralBody(Acacia.Shared.AcaciaNaming.StoredKey(field.Name))}\", "
                         + $"\"{GeneratorStrings.LiteralBody(field.Type.ToDisplayString())}\"),"
                 );
             }

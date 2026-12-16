@@ -86,8 +86,21 @@ public partial class ProjectSettingsTests
 
         var table = (Dictionary<string, object>)write.Invoke(null, [instance])!;
 
-        Assert.Equal(keys, fields.Select(field => AcaciaNaming.ToSnakeCase(field.Name)).Order(StringComparer.Ordinal));
+        Assert.Equal(keys, fields.Select(field => AcaciaNaming.StoredKey(field.Name)).Order(StringComparer.Ordinal));
         Assert.All(table.Keys, key => Assert.Contains(key, keys));
+    }
+
+    [Theory]
+    [InlineData("_sampleCount", "sample_count")]
+    [InlineData("sampleCount", "sample_count")]
+    [InlineData("SampleCount", "sample_count")]
+    [InlineData("_graph", "graph")]
+    [InlineData("__graph", "_graph")]
+    [InlineData("_", "_")]
+    [InlineData("_defaultCamera3dRenderer", "default_camera3d_renderer")]
+    public void StoredKey_DropsOneLeadingUnderscoreAndSnakeCases(string name, string key)
+    {
+        Assert.Equal(key, AcaciaNaming.StoredKey(name));
     }
 
     [Fact]

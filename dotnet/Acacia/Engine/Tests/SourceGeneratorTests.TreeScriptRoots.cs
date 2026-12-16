@@ -47,7 +47,7 @@ public partial class SourceGeneratorTests
         string codec = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains("TreeSerializer.Register<global::Game.Hero>(", codec, StringComparison.Ordinal);
         Assert.Contains("TreeSerializer.Register<global::Game.Sidekick>(", codec, StringComparison.Ordinal);
-        Assert.Matches(@"K_\d+ = \{ ""_spare"", ""icon"" \};", codec);
+        Assert.Matches(@"K_\d+ = \{ ""icon"", ""spare"" \};", codec);
         Assert.Matches(@"K_\d+ = Array\.Empty<string>\(\);", codec);
         Assert.Contains(
             "ScriptSerializer.LoadedAsset<global::Acacia.Engine.TextureAsset>(v)",

@@ -15,9 +15,9 @@ public class TreeScriptRootTests
 
         Dictionary<string, object> table = TreeSerializer.WriteTable(script);
 
-        Assert.Equal(new[] { "_backup", "icon" }, table.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "backup", "icon" }, table.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(ScriptAssetId, table["icon"]);
-        Assert.Equal(string.Empty, table["_backup"]);
+        Assert.Equal(string.Empty, table["backup"]);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class TreeScriptRootTests
 
         TreeSerializer.ReadInto(
             ref script,
-            new Dictionary<string, object> { ["_backup"] = ScriptAssetId },
+            new Dictionary<string, object> { ["backup"] = ScriptAssetId },
             TreeLoadMode.Lenient
         );
 
