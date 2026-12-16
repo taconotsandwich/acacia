@@ -18,7 +18,7 @@ public struct CameraState2D
     public float Zoom;
 
     /// <summary>RGBA background color used by the 2D camera.</summary>
-    public Vector4 Background;
+    public Vector4 BackgroundColor;
 
     /// <summary>A sensible identity state matching Camera2D defaults.</summary>
     public static CameraState2D Default =>
@@ -27,7 +27,7 @@ public struct CameraState2D
             Position = Vector2.Zero,
             Rotation = 0f,
             Zoom = 1f,
-            Background = new Vector4(0f, 0f, 0f, 1f),
+            BackgroundColor = new Vector4(0f, 0f, 0f, 1f),
         };
 
     /// <summary>
@@ -46,7 +46,7 @@ public struct CameraState2D
             Position = Vector2.Lerp(a.Position, b.Position, t),
             Rotation = LerpAngle(a.Rotation, b.Rotation, t),
             Zoom = LerpScalar(a.Zoom, b.Zoom, t),
-            Background = Vector4.Lerp(a.Background, b.Background, t),
+            BackgroundColor = Vector4.Lerp(a.BackgroundColor, b.BackgroundColor, t),
         };
     }
 

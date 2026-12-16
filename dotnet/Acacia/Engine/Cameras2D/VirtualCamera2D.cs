@@ -22,7 +22,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     public float Zoom = 1f;
 
     /// <summary>2D camera background color.</summary>
-    public Vector4 Background = new(0f, 0f, 0f, 1f);
+    public Vector4 BackgroundColor = new(0f, 0f, 0f, 1f);
 
     /// <summary>All currently enabled 2D virtual cameras.</summary>
     public static IReadOnlyList<VirtualCamera2D> All => Registry.All;
@@ -54,7 +54,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         RuntimeReferenceGuards.RequirePositive(Zoom, nameof(Zoom));
-        RuntimeReferenceGuards.RequireFiniteUnitColor(Background, nameof(Background));
+        RuntimeReferenceGuards.RequireFiniteUnitColor(BackgroundColor, nameof(BackgroundColor));
         EntityGuards.EnsureAlive(Entity.Inner);
 
         if (Transform2D is null)
@@ -67,7 +67,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
             Position = Transform2D.WorldPosition,
             Rotation = Transform2D.WorldRotation,
             Zoom = Zoom,
-            Background = Background,
+            BackgroundColor = BackgroundColor,
         };
     }
 

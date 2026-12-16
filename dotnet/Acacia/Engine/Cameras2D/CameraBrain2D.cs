@@ -136,7 +136,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         {
             Transform2D.SetWorldPose(new NodePose2D(state.Position, state.Rotation, Vector2.One));
             camera.Zoom = state.Zoom;
-            camera.BackgroundColor = state.Background;
+            camera.BackgroundColor = state.BackgroundColor;
         }
     }
 
