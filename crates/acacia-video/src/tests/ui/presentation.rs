@@ -246,7 +246,7 @@ fn a_stopped_surface_shows_its_poster_only_when_asked() {
             .get(&id)
             .expect("session")
             .state(),
-        PlaybackState::Stopped
+        VideoPlaybackState::Stopped
     );
     assert!(
         content(&world, entity).is_some_and(|value| matches!(value, UIImageSource::Dynamic(_))),

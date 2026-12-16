@@ -60,7 +60,7 @@ impl VideoEventKind {
     /// The value this kind travels as across the ABI.
     ///
     /// Written out rather than derived from the discriminant, for the reason
-    /// `PlaybackState::code` is: the list is declared in lifecycle order and
+    /// `VideoPlaybackState::code` is: the list is declared in lifecycle order and
     /// the codes were assigned in the order the kinds were added, so deriving
     /// them would renumber every event the day a kind is inserted.
     pub fn code(&self) -> u8 {

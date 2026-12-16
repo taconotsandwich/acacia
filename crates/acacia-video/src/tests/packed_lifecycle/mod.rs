@@ -16,7 +16,7 @@ use acacia_ui_mount::{RenderMode, UIDocumentStore};
 use crossbeam_channel::Receiver;
 
 use crate::{
-    PlaybackState, VideoClip, VideoEvent, VideoEventKind, VideoPlugin, VideoSnapshot, VideoState, VideoSurfaceId,
+    VideoClip, VideoEvent, VideoEventKind, VideoPlaybackState, VideoPlugin, VideoSnapshot, VideoState, VideoSurfaceId,
     VideoSurfaceToken,
 };
 
@@ -108,7 +108,7 @@ fn packed_catalog_player_lifecycle_child() {
         player.snapshot().position > initial_position
     });
     let advanced = player.snapshot();
-    assert_eq!(advanced.state, PlaybackState::Playing);
+    assert_eq!(advanced.state, VideoPlaybackState::Playing);
 
     let (audio_cursor, audio_state) = player
         .mixer_voice()
@@ -177,7 +177,7 @@ fn packed_catalog_player_lifecycle_child() {
         player.event_count(|kind| matches!(kind, VideoEventKind::Looped)) == 1
     });
     let wrapped = player.snapshot();
-    assert_eq!(wrapped.state, PlaybackState::Playing);
+    assert_eq!(wrapped.state, VideoPlaybackState::Playing);
     assert!(
         wrapped.position < duration / 2.0,
         "loop event fired without wrapping near the beginning: position={:.6}, duration={duration:.6}",
@@ -186,7 +186,7 @@ fn packed_catalog_player_lifecycle_child() {
     let wrapped_position = wrapped.position;
     player.wait_until("playback to continue after the loop", true, |player| {
         let snapshot = player.snapshot();
-        snapshot.state == PlaybackState::Playing && snapshot.position > wrapped_position
+        snapshot.state == VideoPlaybackState::Playing && snapshot.position > wrapped_position
     });
     assert_eq!(
         player.event_count(|kind| matches!(kind, VideoEventKind::Ended)),
@@ -203,7 +203,7 @@ fn packed_catalog_player_lifecycle_child() {
     player.wait_until("one Ended event from non-looping playback", true, |player| {
         player.event_count(|kind| matches!(kind, VideoEventKind::Ended)) == 1
     });
-    assert_eq!(player.snapshot().state, PlaybackState::Stopped);
+    assert_eq!(player.snapshot().state, VideoPlaybackState::Stopped);
     for _ in 0..8 {
         player.pump(true);
     }
@@ -215,7 +215,7 @@ fn packed_catalog_player_lifecycle_child() {
 
     player.play();
     player.wait_until("live playback immediately before App shutdown", false, |player| {
-        player.snapshot().state == PlaybackState::Playing
+        player.snapshot().state == VideoPlaybackState::Playing
             && !player.app.world.resource::<VideoState>().sessions.is_empty()
             && player
                 .mixer_voice()

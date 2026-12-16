@@ -5,7 +5,7 @@ use crate::clip::{VideoClip, VideoClipLoader};
 use crate::events::VideoEventKind;
 use crate::format::VideoCodec;
 use crate::presentation::VideoFit;
-use crate::session::{PlaybackSession, PlaybackState, Readiness};
+use crate::session::{PlaybackSession, Readiness, VideoPlaybackState};
 use acacia_loader::AssetServer;
 use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_paint::UIImageSource;
@@ -257,7 +257,7 @@ fn creates_streaming_playback_and_marks_node() {
         let (id, session) = state.sessions.iter().next().expect("session");
         let id = id.clone();
         assert_eq!(session.clip().id(), asset_id);
-        assert_eq!(session.state(), PlaybackState::Playing);
+        assert_eq!(session.state(), VideoPlaybackState::Playing);
         let clip = session.clip().get().expect("clip loaded");
         assert_eq!((clip.width, clip.height), (64, 64));
         assert_eq!(clip.codec, VideoCodec::Av1);
@@ -424,7 +424,7 @@ fn missing_source_reports_error() {
     assert_eq!(state.sessions.len(), 1);
     assert_eq!(
         state.sessions.values().next().expect("session").state(),
-        PlaybackState::Playing
+        VideoPlaybackState::Playing
     );
     assert_eq!(
         state

@@ -36,7 +36,7 @@ macro_rules! no_audio {
 #[test]
 fn a_new_session_is_stopped_at_the_start() {
     let session = session();
-    assert_eq!(session.state(), PlaybackState::Stopped);
+    assert_eq!(session.state(), VideoPlaybackState::Stopped);
     assert_eq!(session.position(), 0.0);
     assert_eq!(session.src(), "clip.webm");
     assert_eq!(session.clock_source(), ClockSource::AudioMaster);
@@ -54,7 +54,7 @@ fn reaching_the_end_stops_the_transport() {
     let mut session = session();
     session.play();
     assert_eq!(session.step_clock(None, 0.5, 0.2), vec![VideoEventKind::Ended]);
-    assert_eq!(session.state(), PlaybackState::Stopped);
+    assert_eq!(session.state(), VideoPlaybackState::Stopped);
     assert!((session.position() - 0.2).abs() < 1e-9);
 }
 
@@ -64,7 +64,7 @@ fn wrapping_a_looping_clip_leaves_the_transport_running() {
     session.play();
     session.set_looping(true);
     assert_eq!(session.step_clock(None, 0.25, 0.2), vec![VideoEventKind::Looped]);
-    assert_eq!(session.state(), PlaybackState::Playing);
+    assert_eq!(session.state(), VideoPlaybackState::Playing);
     assert!((session.position() - 0.05).abs() < 1e-9);
 }
 
@@ -120,7 +120,7 @@ fn a_manual_clock_holds_the_position_against_engine_time() {
     session.play();
     assert!(session.step_clock(None, 0.5, 0.2).is_empty());
     assert_eq!(session.position(), 0.0);
-    assert_eq!(session.state(), PlaybackState::Playing);
+    assert_eq!(session.state(), VideoPlaybackState::Playing);
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn a_session_nobody_is_showing_still_runs_its_clock() {
     session.set_picture_wanted(false);
     assert!(session.step_clock(None, 0.1, 0.3).is_empty());
     assert!((session.position() - 0.1).abs() < 1e-9);
-    assert_eq!(session.state(), PlaybackState::Playing);
+    assert_eq!(session.state(), VideoPlaybackState::Playing);
 }
 
 /// Wanting the picture again seeks rather than polls: a poll decodes forward
@@ -222,10 +222,10 @@ fn a_surface_that_stays_visible_does_not_seek() {
 fn pausing_a_stopped_session_leaves_it_stopped() {
     let mut session = session();
     session.pause();
-    assert_eq!(session.state(), PlaybackState::Stopped);
+    assert_eq!(session.state(), VideoPlaybackState::Stopped);
     session.play();
     session.pause();
-    assert_eq!(session.state(), PlaybackState::Paused);
+    assert_eq!(session.state(), VideoPlaybackState::Paused);
 }
 
 #[test]
@@ -235,7 +235,7 @@ fn stopping_rewinds_to_the_start() {
     session.step_clock(None, 0.1, 1.0);
     assert!(session.position() > 0.0);
     session.stop();
-    assert_eq!(session.state(), PlaybackState::Stopped);
+    assert_eq!(session.state(), VideoPlaybackState::Stopped);
     assert_eq!(session.position(), 0.0);
 }
 
@@ -267,7 +267,7 @@ fn a_failure_outlives_the_event_that_reported_it() {
     drop(update);
 
     assert_eq!(session.last_error(), Some(&PlaybackError::source("boom")));
-    assert_eq!(session.state(), PlaybackState::Stopped);
+    assert_eq!(session.state(), VideoPlaybackState::Stopped);
 }
 
 /// Transport events are the difference between the state and the state last
@@ -419,7 +419,7 @@ fn a_rate_of_zero_holds_the_position_without_leaving_playing() {
     session.set_speed(0.0);
     assert!(session.step_clock(None, 0.5, 1.0).is_empty());
     assert_eq!(session.position(), held);
-    assert_eq!(session.state(), PlaybackState::Playing);
+    assert_eq!(session.state(), VideoPlaybackState::Playing);
 
     session.set_speed(1.0);
     session.step_clock(None, 0.1, 1.0);

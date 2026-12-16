@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use super::{
-    AudioTick, PlaybackSession, PlaybackState, Readiness, SessionUpdate, VideoClip, VideoError, VideoEventKind,
+    AudioTick, PlaybackSession, Readiness, SessionUpdate, VideoClip, VideoError, VideoEventKind, VideoPlaybackState,
 };
 use crate::error::PlaybackError;
 use crate::session::{ClockStep, Motion};
@@ -100,9 +100,9 @@ impl PlaybackSession {
         }
         self.reported_state = self.state;
         events.push(match self.state {
-            PlaybackState::Playing => VideoEventKind::Started,
-            PlaybackState::Paused => VideoEventKind::Paused,
-            PlaybackState::Stopped => VideoEventKind::Stopped,
+            VideoPlaybackState::Playing => VideoEventKind::Started,
+            VideoPlaybackState::Paused => VideoEventKind::Paused,
+            VideoPlaybackState::Stopped => VideoEventKind::Stopped,
         });
     }
 
@@ -178,7 +178,7 @@ impl PlaybackSession {
 
         // Playing after a completed non-looping run starts from the beginning
         // rather than immediately ending again.
-        if self.state == PlaybackState::Playing
+        if self.state == VideoPlaybackState::Playing
             && duration.is_finite()
             && duration > 0.0
             && self.clock.position() >= duration
@@ -261,7 +261,7 @@ impl PlaybackSession {
             if picture.has_frame && std::mem::take(&mut self.announce_seek) {
                 events.push(VideoEventKind::SeekCompleted);
             }
-            if !picture.covers_clock && self.state == PlaybackState::Playing && self.ever_presented {
+            if !picture.covers_clock && self.state == VideoPlaybackState::Playing && self.ever_presented {
                 events.push(VideoEventKind::Stalled);
             }
         }
@@ -309,7 +309,7 @@ impl PlaybackSession {
     /// caller that keeps the session sees a `Failed` readiness rather than a
     /// stalled picture.
     pub(super) fn fail(&mut self, error: PlaybackError, audio: AudioTick<'_>) -> SessionUpdate {
-        self.state = PlaybackState::Stopped;
+        self.state = VideoPlaybackState::Stopped;
         self.stream = None;
         self.stop_audio(audio);
         self.frame_presented = false;
@@ -340,13 +340,13 @@ impl PlaybackSession {
             duration,
             speed: self.speed,
             looping: self.looping,
-            playing: self.state == PlaybackState::Playing && !audio_priming,
+            playing: self.state == VideoPlaybackState::Playing && !audio_priming,
         };
         match self.clock.step(master, dt, motion) {
             ClockStep::Advanced => Vec::new(),
             ClockStep::Looped => vec![VideoEventKind::Looped],
             ClockStep::Ended => {
-                self.state = PlaybackState::Stopped;
+                self.state = VideoPlaybackState::Stopped;
                 vec![VideoEventKind::Ended]
             }
         }

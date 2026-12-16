@@ -83,7 +83,7 @@ fn playing_again_after_end_restarts_from_zero() {
     acacia_ui_mount::ui_extension_system(&mut world);
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
-    assert_eq!(session.state(), PlaybackState::Playing);
+    assert_eq!(session.state(), VideoPlaybackState::Playing);
     assert_eq!(session.position(), 0.0);
 
     std::fs::remove_file(video).ok();
@@ -117,7 +117,7 @@ fn unchanged_markup_does_not_undo_the_transport_api() {
 
     let state = world.resource::<VideoState>();
     let session = state.sessions.values().next().expect("session");
-    assert_eq!(session.state(), PlaybackState::Playing);
+    assert_eq!(session.state(), VideoPlaybackState::Playing);
     assert!(session.looping());
     assert_eq!(session.speed(), 2.0);
 
@@ -270,7 +270,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
         .resource::<VideoState>()
         .snapshot(token)
         .expect("the surface outlives the clip");
-    assert_eq!(snapshot.state, PlaybackState::Stopped);
+    assert_eq!(snapshot.state, VideoPlaybackState::Stopped);
     assert_eq!(snapshot.generation, 1, "it did play one source");
 
     let store = world.resource::<UIDocumentStore>();
@@ -401,7 +401,7 @@ fn a_source_change_resets_the_transport() {
     assert_eq!(session.position(), 0.0);
     assert_eq!(
         session.state(),
-        PlaybackState::Stopped,
+        VideoPlaybackState::Stopped,
         "markup that does not autoplay does not autoplay the replacement either"
     );
 

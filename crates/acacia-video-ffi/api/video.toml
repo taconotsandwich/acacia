@@ -35,7 +35,7 @@ rust_module = "video"
 public = true
 variants = ["Loading", "Ready", "Failed"]
 
-# Mirrors `acacia_video::PlaybackState`. Order matches `PlaybackState::code`.
+# Mirrors `acacia_video::VideoPlaybackState`. Order matches `VideoPlaybackState::code`.
 [[types]]
 name = "VideoPlaybackState"
 kind = "enum"

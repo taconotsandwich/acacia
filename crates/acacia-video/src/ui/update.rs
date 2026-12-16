@@ -7,7 +7,7 @@ use acacia_ui_mount::UIExtensionFrame;
 use crate::error::PlaybackError;
 use crate::events::VideoEventKind;
 use crate::instance::{SourceRequest, VideoState, VideoSurfaceId};
-use crate::session::{PlaybackSession, PlaybackState, Readiness};
+use crate::session::{PlaybackSession, Readiness, VideoPlaybackState};
 
 use super::VideoUIScratch;
 use super::markup::{authored_surface, surface_id};
@@ -271,7 +271,7 @@ pub(super) fn update(frame: &mut UIExtensionFrame<'_>) {
                     // one is the only thing this asks.
                     let showing = match picture_format {
                         Some(format)
-                            if !(transport == PlaybackState::Stopped
+                            if !(transport == VideoPlaybackState::Stopped
                                 && state.presentation(&id).poster_when_stopped()) =>
                         {
                             Showing::Picture(format)

@@ -88,7 +88,7 @@ pub use presentation::{VideoFit, VideoPresentation};
 #[cfg(feature = "audio")]
 pub use session::AudioRoute;
 pub use session::clock::{ClockSource, ClockStep, Motion, PlaybackClock};
-pub use session::{AudioTick, PlaybackSession, PlaybackState, PresentedFrame, Readiness, SessionUpdate};
+pub use session::{AudioTick, PlaybackSession, PresentedFrame, Readiness, SessionUpdate, VideoPlaybackState};
 pub use snapshot::VideoSnapshot;
 pub use source::{FileSource, MemorySource, VideoSource};
 pub use stream::StreamState;

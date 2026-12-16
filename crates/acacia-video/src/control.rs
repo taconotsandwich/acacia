@@ -211,7 +211,7 @@ impl VideoSurface<'_> {
     }
 
     /// Playback rate. Zero holds the picture without leaving
-    /// [`crate::PlaybackState::Playing`]; positive values below the mixer's
+    /// [`crate::VideoPlaybackState::Playing`]; positive values below the mixer's
     /// 0.01 floor use that floor, and a negative rate is refused rather than
     /// run backwards.
     pub fn set_speed(&mut self, speed: f32) {
