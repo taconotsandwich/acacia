@@ -313,16 +313,12 @@ impl ClipAuditionWindow {
             ("audition-channel-shown", &now.channel, &self.shown.channel),
             ("audition-quality-shown", &now.quality, &self.shown.quality),
         ];
-        let mut changed = false;
         for (binding, value, before) in bindings {
             if value != before {
-                changed |= presentation.set_binding(binding, value.as_str()).is_ok();
+                let _ = presentation.set_binding(binding, value.as_str());
             }
         }
         self.shown = now;
-        if changed {
-            let _ = gui.request_repaint();
-        }
         Ok(())
     }
 

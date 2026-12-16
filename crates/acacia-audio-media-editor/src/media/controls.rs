@@ -32,15 +32,11 @@ impl Bindings {
             self.instance = Some(instance);
             self.shown.clear();
         }
-        let mut changed = false;
         for (binding, value) in now {
             if self.shown.get(binding) != Some(&value) {
-                changed |= presentation.set_binding(binding, value.as_str()).is_ok();
+                let _ = presentation.set_binding(binding, value.as_str());
                 self.shown.insert(binding, value);
             }
-        }
-        if changed {
-            let _ = gui.request_repaint();
         }
         Ok(())
     }
