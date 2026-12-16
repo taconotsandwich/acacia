@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    AccessPlan, BufferAccess, CommandPosition, CommandSite, FrameOperation, OrderedSubmission, RhiError, RhiResult,
-    TextureAccess, TextureAspect,
+    AccessPlan, BufferAccess, CommandPosition, CommandSite, CommandValidationError, FrameOperation, ObjectKind,
+    OrderedSubmission, RhiError, RhiResult, TextureAccess, TextureAspect,
 };
 
 use super::{
@@ -40,7 +40,7 @@ fn validate_buffer_hazards(render_operations: &[bool], accesses: &[BufferAccess]
             return Err(render_hazard(
                 current.position.operation,
                 current_command,
-                "buffer",
+                ObjectKind::Buffer,
                 current.buffer.value(),
                 previous_command,
             ));
@@ -66,7 +66,7 @@ fn validate_texture_hazards(render_operations: &[bool], accesses: &[TextureAcces
             return Err(render_hazard(
                 current.position.operation,
                 current_command,
-                "texture",
+                ObjectKind::Texture,
                 current.texture.value(),
                 previous_command,
             ));
@@ -137,16 +137,20 @@ fn texture_mappings_conflict(previous: &TextureAccess, current: &TextureAccess) 
 fn render_hazard(
     operation: usize,
     command: usize,
-    resource_kind: &'static str,
-    resource_bits: u64,
+    kind: ObjectKind,
+    handle_bits: u64,
     previous_command: usize,
 ) -> RhiError {
     RhiError::InvalidCommand {
         operation,
         command: Some(command),
-        reason: format!(
-            "Vulkan cannot synchronize {resource_kind} handle {resource_bits:#018x} between render commands {previous_command} and {command} without splitting the pass"
-        ),
+        pass: None,
+        reason: CommandValidationError::InPassSynchronizationHazard {
+            kind,
+            handle_bits,
+            previous_command,
+            command,
+        },
     }
 }
 

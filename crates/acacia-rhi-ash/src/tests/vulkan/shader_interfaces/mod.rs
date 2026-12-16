@@ -30,7 +30,14 @@ fn component_decorations_are_rejected_on_variables_and_members() {
         0,
     ]);
 
-    assert!(reject_component_decorations(&decorate).is_err());
-    assert!(reject_component_decorations(&member_decorate).is_err());
+    for bytes in [&decorate, &member_decorate] {
+        let RhiError::ShaderRejected(source) = reject_component_decorations(bytes).unwrap_err() else {
+            panic!("expected ShaderRejected");
+        };
+        assert!(matches!(
+            source.downcast_ref::<AshShaderError>(),
+            Some(AshShaderError::UnsupportedComponentDecoration)
+        ));
+    }
     assert!(reject_component_decorations(&location).is_ok());
 }

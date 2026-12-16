@@ -1,7 +1,9 @@
 use crate::{
-    AstcBlock, AstcChannel, BufferDataLayout, BufferTextureCopyView, BufferUsages, CommandPacket, Extent3d,
-    FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, Origin3d, QueryType, RhiError,
-    TextureAspect, TextureCopyView, TextureDescriptor, TextureFormat, TransferCommand, TransferPacket,
+    AstcBlock, AstcChannel, BufferDataLayout, BufferTextureCopyView, BufferUsages, COPY_BUFFER_ALIGNMENT,
+    COPY_BYTES_PER_ROW_ALIGNMENT, CommandPacket, CommandValidationError, Extent3d, FrameOperation,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, Origin3d, QUERY_RESOLVE_BUFFER_ALIGNMENT, QueryType,
+    RhiError, TextureAspect, TextureCopySide, TextureCopyView, TextureDescriptor, TextureFormat, TransferCommand,
+    TransferPacket,
 };
 
 use super::test_support::{TestResolver, copyable_texture};
@@ -22,11 +24,11 @@ fn transfer(commands: Vec<TransferCommand>) -> CommandPacket {
     }
 }
 
-fn reject(resolver: &TestResolver, commands: Vec<TransferCommand>) -> String {
-    transfer(commands)
-        .validate(&capabilities(), resolver)
-        .unwrap_err()
-        .to_string()
+fn reject_command(resolver: &TestResolver, commands: Vec<TransferCommand>) -> CommandValidationError {
+    match transfer(commands).validate(&capabilities(), resolver).unwrap_err() {
+        RhiError::InvalidCommand { reason, .. } => reason,
+        other => panic!("expected InvalidCommand, got {other:?}"),
+    }
 }
 
 #[test]
@@ -34,7 +36,7 @@ fn buffer_uploads_require_portable_copy_alignment() {
     let mut resolver = TestResolver::new();
     let buffer = resolver.add_buffer(256, BufferUsages::COPY_DST);
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::WriteBuffer {
             buffer,
@@ -42,7 +44,14 @@ fn buffer_uploads_require_portable_copy_alignment() {
             data: vec![0; 4].into(),
         }],
     );
-    assert!(error.contains("buffer write offset"));
+    assert_eq!(
+        reason,
+        CommandValidationError::UnalignedValue {
+            name: "buffer write offset",
+            value: 2,
+            alignment: COPY_BUFFER_ALIGNMENT,
+        }
+    );
 }
 
 #[test]
@@ -50,7 +59,7 @@ fn buffer_writes_reject_ranges_past_the_resolved_size() {
     let mut resolver = TestResolver::new();
     let buffer = resolver.add_buffer(16, BufferUsages::COPY_DST);
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::WriteBuffer {
             buffer,
@@ -58,7 +67,15 @@ fn buffer_writes_reject_ranges_past_the_resolved_size() {
             data: vec![0; 12].into(),
         }],
     );
-    assert!(error.contains("buffer write range"));
+    assert_eq!(
+        reason,
+        CommandValidationError::BufferRangeOutOfBounds {
+            name: "buffer write",
+            offset: 8,
+            length: 12,
+            buffer_size: 16,
+        }
+    );
 
     assert!(
         transfer(vec![TransferCommand::WriteBuffer {
@@ -76,15 +93,14 @@ fn transfers_reject_a_buffer_missing_its_copy_usage() {
     let mut resolver = TestResolver::new();
     let buffer = resolver.add_buffer(64, BufferUsages::STORAGE);
 
-    let error = reject(
-        &resolver,
-        vec![TransferCommand::WriteBuffer {
-            buffer,
-            offset: 0,
-            data: vec![0; 4].into(),
-        }],
-    );
-    assert!(error.contains("lacks its required usage"));
+    let error = transfer(vec![TransferCommand::WriteBuffer {
+        buffer,
+        offset: 0,
+        data: vec![0; 4].into(),
+    }])
+    .validate(&capabilities(), &resolver)
+    .unwrap_err();
+    assert!(matches!(error, RhiError::UsageMismatch { .. }), "got {error:?}");
 }
 
 #[test]
@@ -92,7 +108,7 @@ fn transfers_reject_a_buffer_with_an_active_readback() {
     let mut resolver = TestResolver::new();
     let buffer = resolver.add_mapped_buffer(64, BufferUsages::COPY_DST);
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::WriteBuffer {
             buffer,
@@ -100,7 +116,7 @@ fn transfers_reject_a_buffer_with_an_active_readback() {
             data: vec![0; 4].into(),
         }],
     );
-    assert!(error.contains("active readback"));
+    assert_eq!(reason, CommandValidationError::BufferHasActiveReadback);
 }
 
 #[test]
@@ -116,8 +132,15 @@ fn buffer_self_copies_reject_overlapping_ranges() {
         size: 16,
     };
 
-    let error = reject(&resolver, vec![overlapping(0, 8)]);
-    assert!(error.contains("overlap"));
+    let reason = reject_command(&resolver, vec![overlapping(0, 8)]);
+    assert_eq!(
+        reason,
+        CommandValidationError::OverlappingBufferCopy {
+            source_offset: 0,
+            destination_offset: 8,
+            size: 16,
+        }
+    );
 
     assert!(
         transfer(vec![overlapping(0, 16)])
@@ -140,8 +163,15 @@ fn query_resolve_offsets_require_256_byte_alignment() {
         destination_offset,
     };
 
-    let error = reject(&resolver, vec![resolve(8)]);
-    assert!(error.contains("query resolve offset"));
+    let reason = reject_command(&resolver, vec![resolve(8)]);
+    assert_eq!(
+        reason,
+        CommandValidationError::UnalignedValue {
+            name: "query resolve offset",
+            value: 8,
+            alignment: QUERY_RESOLVE_BUFFER_ALIGNMENT,
+        }
+    );
 
     assert!(
         transfer(vec![resolve(256)])
@@ -156,7 +186,7 @@ fn query_resolves_reject_a_range_past_the_set() {
     let query_set = resolver.add_query_set(QueryType::Occlusion, 4);
     let destination = resolver.add_buffer(1_024, BufferUsages::QUERY_RESOLVE);
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::ResolveQuerySet {
             query_set,
@@ -166,7 +196,14 @@ fn query_resolves_reject_a_range_past_the_set() {
             destination_offset: 0,
         }],
     );
-    assert!(error.contains("query range is out of bounds"));
+    assert_eq!(
+        reason,
+        CommandValidationError::QueryRangeOutOfBounds {
+            first_query: 3,
+            query_count: 2,
+            available: 4,
+        }
+    );
 }
 
 #[test]
@@ -183,8 +220,12 @@ fn timestamp_writes_require_timestamp_query_feature() {
     let RhiError::InvalidCommand { reason, .. } = &error else {
         panic!("unexpected error: {error}");
     };
-    assert!(reason.contains("TIMESTAMP_QUERY"));
-    assert!(!reason.contains("TIMESTAMP_QUERY_INSIDE_ENCODERS"));
+    assert_eq!(
+        *reason,
+        CommandValidationError::MissingFeature {
+            feature: "TIMESTAMP_QUERY",
+        }
+    );
 
     let mut supported = capabilities();
     supported.features = GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
@@ -203,7 +244,7 @@ fn texture_uploads_reject_a_region_past_the_mip() {
     let mut resolver = TestResolver::new();
     let texture = resolver.add_texture(copyable_texture(8, 8, 1));
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::WriteTexture {
             destination: TextureCopyView {
@@ -225,7 +266,22 @@ fn texture_uploads_reject_a_region_past_the_mip() {
             data: vec![0; 256].into(),
         }],
     );
-    assert!(error.contains("out of bounds"));
+    assert_eq!(
+        reason,
+        CommandValidationError::TextureCopyExtentOutOfBounds {
+            origin: Origin3d { x: 4, y: 0, z: 0 },
+            size: Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+            mip_extent: Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+        }
+    );
 }
 
 #[test]
@@ -256,8 +312,14 @@ fn buffer_texture_copies_require_256_byte_rows() {
         },
     };
 
-    let error = reject(&resolver, vec![copy(32)]);
-    assert!(error.contains("256-byte row alignment"));
+    let reason = reject_command(&resolver, vec![copy(32)]);
+    assert_eq!(
+        reason,
+        CommandValidationError::BytesPerRowUnaligned {
+            bytes_per_row: 32,
+            alignment: COPY_BYTES_PER_ROW_ALIGNMENT,
+        }
+    );
 
     assert!(transfer(vec![copy(256)]).validate(&capabilities(), &resolver).is_ok());
 }
@@ -285,7 +347,7 @@ fn multi_row_copies_require_an_explicit_row_stride() {
         data: vec![0; 16].into(),
     };
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![write(BufferDataLayout {
             offset: 0,
@@ -293,7 +355,7 @@ fn multi_row_copies_require_an_explicit_row_stride() {
             rows_per_image: None,
         })],
     );
-    assert!(error.contains("multi-row texel copies require bytes_per_row"));
+    assert_eq!(reason, CommandValidationError::MissingBytesPerRow);
 
     assert!(
         transfer(vec![write(BufferDataLayout {
@@ -330,11 +392,8 @@ fn multi_image_copies_require_an_explicit_image_stride() {
         data: vec![0; 16].into(),
     };
 
-    let error = reject(&resolver, vec![write(None)]);
-    assert!(
-        error.contains("multi-image texel copies require rows_per_image"),
-        "{error}"
-    );
+    let reason = reject_command(&resolver, vec![write(None)]);
+    assert_eq!(reason, CommandValidationError::MissingRowsPerImage);
 
     transfer(vec![write(Some(1))])
         .validate(&capabilities(), &resolver)
@@ -344,15 +403,16 @@ fn multi_image_copies_require_an_explicit_image_stride() {
 #[test]
 fn compressed_upload_extent_must_describe_complete_blocks() {
     let mut resolver = TestResolver::new();
+    let format = TextureFormat::Astc {
+        block: AstcBlock::B4x4,
+        channel: AstcChannel::UnormSrgb,
+    };
     let texture = resolver.add_texture(TextureDescriptor {
-        format: TextureFormat::Astc {
-            block: AstcBlock::B4x4,
-            channel: AstcChannel::UnormSrgb,
-        },
+        format,
         ..copyable_texture(2, 2, 1)
     });
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::WriteTexture {
             destination: TextureCopyView {
@@ -374,7 +434,14 @@ fn compressed_upload_extent_must_describe_complete_blocks() {
             data: vec![0; 16].into(),
         }],
     );
-    assert!(error.contains("block aligned"));
+    assert_eq!(
+        reason,
+        CommandValidationError::TextureCopyNotBlockAligned {
+            format,
+            block_width: 4,
+            block_height: 4,
+        }
+    );
 }
 
 #[test]
@@ -386,7 +453,7 @@ fn depth_buffer_copies_must_cover_the_whole_mip() {
     });
     let buffer = resolver.add_buffer(4_096, BufferUsages::COPY_DST);
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::CopyTextureToBuffer {
             source: TextureCopyView {
@@ -410,7 +477,24 @@ fn depth_buffer_copies_must_cover_the_whole_mip() {
             },
         }],
     );
-    assert!(error.contains("full mip width and height"));
+    assert_eq!(
+        reason,
+        CommandValidationError::PartialDepthStencilOrMultisampledCopy {
+            format: TextureFormat::Depth32Float,
+            sample_count: 1,
+            origin: Origin3d::default(),
+            size: Extent3d {
+                width: 2,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_extent: Extent3d {
+                width: 4,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        }
+    );
 }
 
 #[test]
@@ -451,7 +535,7 @@ fn depth32float_may_be_read_into_a_buffer_but_not_written_from_one() {
         .is_ok()
     );
 
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::CopyBufferToTexture {
             source: buffer_view,
@@ -459,7 +543,14 @@ fn depth32float_may_be_read_into_a_buffer_but_not_written_from_one() {
             size,
         }],
     );
-    assert!(error.contains("forbidden for this buffer-texture copy direction"));
+    assert_eq!(
+        reason,
+        CommandValidationError::UnsupportedBufferTextureCopyDirection {
+            format: TextureFormat::Depth32Float,
+            aspect: TextureAspect::All,
+            side: TextureCopySide::Destination,
+        }
+    );
 }
 
 #[test]
@@ -508,10 +599,31 @@ fn a_two_plane_texture_copies_each_plane_at_its_own_extent() {
         .validate(&capabilities(), &resolver)
         .is_ok()
     );
-    let error = reject(&resolver, vec![write(TextureAspect::Plane1, 8, 8)]);
-    assert!(error.contains("out of bounds"));
-    let error = reject(&resolver, vec![write(TextureAspect::All, 8, 8)]);
-    assert!(error.contains("not copyable"));
+    let reason = reject_command(&resolver, vec![write(TextureAspect::Plane1, 8, 8)]);
+    assert_eq!(
+        reason,
+        CommandValidationError::TextureCopyExtentOutOfBounds {
+            origin: Origin3d::default(),
+            size: Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+            mip_extent: Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+        }
+    );
+    let reason = reject_command(&resolver, vec![write(TextureAspect::All, 8, 8)]);
+    assert_eq!(
+        reason,
+        CommandValidationError::UncopyableTextureFormatAspect {
+            format: TextureFormat::Nv12,
+            aspect: TextureAspect::All,
+        }
+    );
 
     let copy = TextureCopyView {
         texture,
@@ -523,7 +635,7 @@ fn a_two_plane_texture_copies_each_plane_at_its_own_extent() {
         format: TextureFormat::Nv12,
         ..copyable_texture(8, 8, 1)
     });
-    let error = reject(
+    let reason = reject_command(
         &resolver,
         vec![TransferCommand::CopyTextureToTexture {
             source: copy,
@@ -535,7 +647,12 @@ fn a_two_plane_texture_copies_each_plane_at_its_own_extent() {
             },
         }],
     );
-    assert!(error.contains("one plane at a time"));
+    assert_eq!(
+        reason,
+        CommandValidationError::MultiPlanarTextureToTextureCopy {
+            format: TextureFormat::Nv12,
+        }
+    );
 }
 
 #[test]
@@ -568,8 +685,38 @@ fn a_texture_copy_is_bounded_by_its_mip_level_extent() {
     // Mip 1 of an 8x8 texture is 4x4, so a full-width row or a full-height
     // column of mip 0 runs past it.
     assert!(transfer(vec![write(4, 4)]).validate(&capabilities(), &resolver).is_ok());
-    assert!(reject(&resolver, vec![write(8, 1)]).contains("out of bounds"));
-    assert!(reject(&resolver, vec![write(1, 8)]).contains("out of bounds"));
+    assert_eq!(
+        reject_command(&resolver, vec![write(8, 1)]),
+        CommandValidationError::TextureCopyExtentOutOfBounds {
+            origin: Origin3d::default(),
+            size: Extent3d {
+                width: 8,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_extent: Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+        }
+    );
+    assert_eq!(
+        reject_command(&resolver, vec![write(1, 8)]),
+        CommandValidationError::TextureCopyExtentOutOfBounds {
+            origin: Origin3d::default(),
+            size: Extent3d {
+                width: 1,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+            mip_extent: Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+        }
+    );
 }
 
 #[test]

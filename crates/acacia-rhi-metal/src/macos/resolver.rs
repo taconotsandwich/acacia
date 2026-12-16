@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use acacia_rhi::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle,
-    RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry, SubmissionCatalog, TextureHandle,
+    RenderPipelineHandle, RhiResult, SamplerHandle, ShaderAbiEntry, SubmissionCatalog, TextureHandle,
     TextureViewHandle,
     validation::{
         ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline, ResolvedQuerySet,
@@ -11,7 +11,7 @@ use acacia_rhi::{
     },
 };
 
-use crate::MetalEntryPointExtension;
+use crate::{MetalEntryPointExtension, MetalShaderError};
 
 use super::{
     device::MetalDevice,
@@ -33,16 +33,16 @@ pub(super) fn pipeline_binding_requirements(
                 .ok()
                 .map(|index| entry.extension.buffer_binding_requirements[index].minimum_size);
             let key = (binding.group, binding.binding);
-            if merged
-                .insert(key, minimum_buffer_size)
-                .is_some_and(|previous| previous != minimum_buffer_size)
+            if let Some(first_minimum_size) = merged.insert(key, minimum_buffer_size)
+                && first_minimum_size != minimum_buffer_size
             {
-                return Err(RhiError::ShaderRejected {
-                    reason: format!(
-                        "Metal shader stages disagree about binding {}:{}",
-                        binding.group, binding.binding
-                    ),
-                });
+                return Err(MetalShaderError::StageBindingRequirementMismatch {
+                    group: binding.group,
+                    binding: binding.binding,
+                    first_minimum_size,
+                    second_minimum_size: minimum_buffer_size,
+                }
+                .into_rhi());
             }
         }
     }

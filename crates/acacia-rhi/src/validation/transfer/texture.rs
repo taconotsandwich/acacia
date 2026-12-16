@@ -1,6 +1,6 @@
 use crate::{
-    BufferDataLayout, Extent3d, Origin3d, RhiResult, TextureAspect, TextureCopySide, TextureCopyView,
-    TextureDescriptor, TextureDimension,
+    BufferDataLayout, CommandValidationError, Extent3d, Origin3d, RhiResult, TextureAspect, TextureCopySide,
+    TextureCopyView, TextureDescriptor, TextureDimension,
 };
 
 use super::super::common::invalid;
@@ -61,16 +61,30 @@ pub(super) fn validate_texture_range(
     size: Extent3d,
 ) -> RhiResult<()> {
     if size.width == 0 || size.height == 0 || size.depth_or_array_layers == 0 {
-        return Err(invalid(operation, command, "texture copy extent is empty"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::EmptyTextureCopyExtent { size },
+        ));
     }
     if view.mip_level >= descriptor.mip_level_count {
-        return Err(invalid(operation, command, "texture copy mip level is out of bounds"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::TextureCopyMipLevelOutOfBounds {
+                mip_level: view.mip_level,
+                mip_level_count: descriptor.mip_level_count,
+            },
+        ));
     }
     if !descriptor.format.supports_aspect(view.aspect) {
         return Err(invalid(
             operation,
             command,
-            "texture copy aspect is invalid for its format",
+            CommandValidationError::InvalidTextureCopyAspect {
+                format: descriptor.format,
+                aspect: view.aspect,
+            },
         ));
     }
     let physical = physical_mip_extent(descriptor, view.mip_level, view.aspect);
@@ -80,7 +94,13 @@ pub(super) fn validate_texture_range(
         return Err(invalid(
             operation,
             command,
-            "depth/stencil and multisampled texture copies require the full mip width and height",
+            CommandValidationError::PartialDepthStencilOrMultisampledCopy {
+                format: descriptor.format,
+                sample_count: descriptor.sample_count,
+                origin: view.origin,
+                size,
+                mip_extent: physical,
+            },
         ));
     }
     if view
@@ -99,7 +119,15 @@ pub(super) fn validate_texture_range(
             .checked_add(size.depth_or_array_layers)
             .is_none_or(|end| end > physical.depth_or_array_layers)
     {
-        return Err(invalid(operation, command, "texture copy extent is out of bounds"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::TextureCopyExtentOutOfBounds {
+                origin: view.origin,
+                size,
+                mip_extent: physical,
+            },
+        ));
     }
     let (block_width, block_height) = descriptor.format.block_dimensions();
     if !view.origin.x.is_multiple_of(block_width)
@@ -107,7 +135,15 @@ pub(super) fn validate_texture_range(
         || !size.width.is_multiple_of(block_width)
         || !size.height.is_multiple_of(block_height)
     {
-        return Err(invalid(operation, command, "texture copy region is not block aligned"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::TextureCopyNotBlockAligned {
+                format: descriptor.format,
+                block_width,
+                block_height,
+            },
+        ));
     }
     Ok(())
 }
@@ -128,23 +164,35 @@ pub(super) fn validate_texel_layout(
         return Err(invalid(
             operation,
             command,
-            "texture format/aspect is forbidden for this buffer-texture copy direction",
+            CommandValidationError::UnsupportedBufferTextureCopyDirection {
+                format: descriptor.format,
+                aspect: view.aspect,
+                side,
+            },
         ));
     }
     if descriptor.sample_count != 1 {
         return Err(invalid(
             operation,
             command,
-            "buffer-texture copies require a single-sampled texture",
+            CommandValidationError::MultisampledBufferTextureCopy {
+                sample_count: descriptor.sample_count,
+            },
         ));
     }
     // A combined depth-stencil format has no whole-texel copy footprint, so
     // selecting `All` here fails the lookup: a buffer-texture copy always names
     // exactly one plane.
-    let block_size = descriptor
-        .format
-        .block_copy_size(view.aspect)
-        .ok_or_else(|| invalid(operation, command, "texture format/aspect is not copyable"))?;
+    let block_size = descriptor.format.block_copy_size(view.aspect).ok_or_else(|| {
+        invalid(
+            operation,
+            command,
+            CommandValidationError::UncopyableTextureFormatAspect {
+                format: descriptor.format,
+                aspect: view.aspect,
+            },
+        )
+    })?;
     let offset_alignment = if descriptor.format.is_depth_stencil() {
         4
     } else {
@@ -154,81 +202,101 @@ pub(super) fn validate_texel_layout(
         return Err(invalid(
             operation,
             command,
-            "texel buffer offset is not correctly aligned",
+            CommandValidationError::TexelBufferOffsetUnaligned {
+                offset: layout.offset,
+                alignment: offset_alignment,
+            },
         ));
     }
-    if layout
-        .bytes_per_row
-        .is_some_and(|value| !value.is_multiple_of(block_size))
+    if let Some(bytes_per_row) = layout.bytes_per_row
+        && !bytes_per_row.is_multiple_of(block_size)
     {
         return Err(invalid(
             operation,
             command,
-            "bytes_per_row is not a whole number of blocks",
+            CommandValidationError::BytesPerRowNotBlockMultiple {
+                bytes_per_row,
+                block_size,
+            },
         ));
     }
     if encoder_copy
-        && layout
-            .bytes_per_row
-            .is_some_and(|value| !value.is_multiple_of(crate::COPY_BYTES_PER_ROW_ALIGNMENT))
+        && let Some(bytes_per_row) = layout.bytes_per_row
+        && !bytes_per_row.is_multiple_of(crate::COPY_BYTES_PER_ROW_ALIGNMENT)
     {
         return Err(invalid(
             operation,
             command,
-            "encoder texel copies require 256-byte row alignment",
+            CommandValidationError::BytesPerRowUnaligned {
+                bytes_per_row,
+                alignment: crate::COPY_BYTES_PER_ROW_ALIGNMENT,
+            },
         ));
     }
     let (block_width, block_height) = descriptor.format.block_dimensions();
     let row_blocks = size.width.div_ceil(block_width);
     let image_rows = size.height.div_ceil(block_height);
-    let bytes_in_row = row_blocks
-        .checked_mul(block_size)
-        .ok_or_else(|| invalid(operation, command, "texel row size overflows"))?;
+    let bytes_in_row = row_blocks.checked_mul(block_size).ok_or_else(|| {
+        invalid(
+            operation,
+            command,
+            CommandValidationError::TexelRowSizeOverflow { row_blocks, block_size },
+        )
+    })?;
     let bytes_per_row = match layout.bytes_per_row {
         Some(value) if value >= bytes_in_row => value,
-        Some(_) => {
-            return Err(invalid(operation, command, "bytes_per_row is smaller than a texel row"));
-        }
-        None if image_rows > 1 || size.depth_or_array_layers > 1 => {
+        Some(value) => {
             return Err(invalid(
                 operation,
                 command,
-                "multi-row texel copies require bytes_per_row",
+                CommandValidationError::BytesPerRowTooSmall {
+                    bytes_per_row: value,
+                    minimum: bytes_in_row,
+                },
             ));
+        }
+        None if image_rows > 1 || size.depth_or_array_layers > 1 => {
+            return Err(invalid(operation, command, CommandValidationError::MissingBytesPerRow));
         }
         None => bytes_in_row,
     };
     let rows_per_image = match layout.rows_per_image {
         Some(value) if value >= image_rows => value,
-        Some(_) => {
+        Some(value) => {
             return Err(invalid(
                 operation,
                 command,
-                "rows_per_image is smaller than the copy height",
+                CommandValidationError::RowsPerImageTooSmall {
+                    rows_per_image: value,
+                    minimum: image_rows,
+                },
             ));
         }
         None if size.depth_or_array_layers > 1 => {
-            return Err(invalid(
-                operation,
-                command,
-                "multi-image texel copies require rows_per_image",
-            ));
+            return Err(invalid(operation, command, CommandValidationError::MissingRowsPerImage));
         }
         None => image_rows,
     };
     let prior_images = u64::from(size.depth_or_array_layers.saturating_sub(1))
         .checked_mul(u64::from(rows_per_image))
-        .ok_or_else(|| invalid(operation, command, "texel image layout overflows"))?;
+        .ok_or_else(|| invalid(operation, command, CommandValidationError::TexelImageLayoutOverflow))?;
     let prior_rows = prior_images
         .checked_add(u64::from(image_rows.saturating_sub(1)))
-        .ok_or_else(|| invalid(operation, command, "texel row layout overflows"))?;
+        .ok_or_else(|| invalid(operation, command, CommandValidationError::TexelRowLayoutOverflow))?;
     let required_end = prior_rows
         .checked_mul(u64::from(bytes_per_row))
         .and_then(|bytes| bytes.checked_add(u64::from(bytes_in_row)))
         .and_then(|bytes| bytes.checked_add(layout.offset))
-        .ok_or_else(|| invalid(operation, command, "texel copy byte range overflows"))?;
+        .ok_or_else(|| invalid(operation, command, CommandValidationError::TexelCopyByteRangeOverflow))?;
     if required_end > available_bytes {
-        return Err(invalid(operation, command, "texel copy data or buffer is too short"));
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::TexelCopyBufferTooShort {
+                required_bytes: required_end,
+                available_bytes,
+            },
+        ));
     }
     Ok(())
 }
@@ -246,21 +314,27 @@ pub(super) fn validate_texture_to_texture(
         return Err(invalid(
             operation,
             command,
-            "texture-to-texture copy formats are not copy-compatible",
+            CommandValidationError::IncompatibleTextureCopyFormats {
+                source_format: source.format,
+                destination_format: destination.format,
+            },
         ));
     }
     if source.sample_count != destination.sample_count {
         return Err(invalid(
             operation,
             command,
-            "texture-to-texture copy sample counts do not match",
+            CommandValidationError::TextureCopySampleCountMismatch {
+                source_samples: source.sample_count,
+                destination_samples: destination.sample_count,
+            },
         ));
     }
     if source.format.is_multi_planar() {
         return Err(invalid(
             operation,
             command,
-            "multi-planar textures copy one plane at a time, through a buffer",
+            CommandValidationError::MultiPlanarTextureToTextureCopy { format: source.format },
         ));
     }
     for (descriptor, view) in [(source, source_view), (destination, destination_view)] {
@@ -268,7 +342,10 @@ pub(super) fn validate_texture_to_texture(
             return Err(invalid(
                 operation,
                 command,
-                "texture-to-texture copies must include every format aspect",
+                CommandValidationError::PartialAspectTextureToTextureCopy {
+                    format: descriptor.format,
+                    aspect: view.aspect,
+                },
             ));
         }
     }
@@ -279,7 +356,9 @@ pub(super) fn validate_texture_to_texture(
         return Err(invalid(
             operation,
             command,
-            "source and destination texture subresources overlap",
+            CommandValidationError::OverlappingTextureCopy {
+                mip_level: source_view.mip_level,
+            },
         ));
     }
     Ok(())

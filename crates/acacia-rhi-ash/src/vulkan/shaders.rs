@@ -3,7 +3,7 @@ use std::{io::Cursor, sync::Arc};
 use acacia_rhi::{ArtifactFormatId, BackendId, GraphicsFeatures, RhiError, RhiResult, ShaderDescriptor, ShaderHandle};
 use ash::vk;
 
-use crate::{AshBackendAbi, decode_ash_backend_abi};
+use crate::{AshBackendAbi, AshShaderError, decode_ash_backend_abi};
 
 use super::{
     device::{DeviceOwner, VulkanDevice, lock},
@@ -147,41 +147,39 @@ fn prepare_shader(
     environment: &ShaderEnvironment,
 ) -> RhiResult<(Vec<NativeShaderEntry>, Vec<u32>)> {
     if descriptor.artifact.backend != BackendId::VULKAN {
-        return Err(rejected(format!(
-            "artifact targets backend {:?}, not Vulkan",
-            descriptor.artifact.backend
-        )));
+        return Err(rejected(AshShaderError::WrongBackend {
+            actual: descriptor.artifact.backend,
+        }));
     }
     if descriptor.artifact.format != ArtifactFormatId::SPIR_V {
-        return Err(rejected(format!(
-            "unsupported Vulkan artifact format {:?}",
-            descriptor.artifact.format
-        )));
+        return Err(rejected(AshShaderError::UnsupportedFormat {
+            actual: descriptor.artifact.format,
+        }));
     }
-    if [
-        descriptor.package_digest,
-        descriptor.artifact_digest,
-        descriptor.interface_digest,
-    ]
-    .iter()
-    .any(|digest| digest.iter().all(|byte| *byte == 0))
-    {
-        return Err(rejected(
-            "shader package, artifact, and interface digests must be nonzero",
-        ));
+    for (kind, digest) in [
+        ("package", descriptor.package_digest),
+        ("artifact", descriptor.artifact_digest),
+        ("interface", descriptor.interface_digest),
+    ] {
+        if digest.iter().all(|byte| *byte == 0) {
+            return Err(rejected(AshShaderError::ZeroDigest { kind }));
+        }
     }
     let abi = decode_ash_backend_abi(&descriptor.artifact.backend_abi)
-        .map_err(|error| rejected(format!("invalid Vulkan backend ABI: {error}")))?;
+        .map_err(|error| rejected(AshShaderError::InvalidAbi(error)))?;
     if descriptor.interface_digest != abi.shader.interface_digest {
-        return Err(rejected("Vulkan ABI was built for a different shader interface digest"));
+        return Err(rejected(AshShaderError::InterfaceDigestMismatch));
     }
     validate_target(&abi, device_api_version)?;
     let payload = descriptor.artifact.payload.as_ref();
     if payload.len() < SPIRV_HEADER_WORDS * 4 || !payload.len().is_multiple_of(4) {
-        return Err(rejected("SPIR-V payload is not a complete word-aligned module"));
+        return Err(rejected(AshShaderError::MalformedSpirvPayloadLength {
+            byte_len: payload.len(),
+        }));
     }
-    if u32::from_le_bytes(payload[0..4].try_into().expect("four-byte slice")) != SPIRV_MAGIC {
-        return Err(rejected("SPIR-V payload is not a little-endian module"));
+    let magic = u32::from_le_bytes(payload[0..4].try_into().expect("four-byte slice"));
+    if magic != SPIRV_MAGIC {
+        return Err(rejected(AshShaderError::InvalidSpirvMagic { magic }));
     }
     let header_version = u32::from_le_bytes(payload[4..8].try_into().expect("four-byte slice"));
     let payload_version = [
@@ -189,24 +187,25 @@ fn prepare_shader(
         ((header_version >> 8) & 0xff) as u16,
     ];
     if payload_version != abi.target.spirv_version {
-        return Err(rejected(format!(
-            "SPIR-V payload version {}.{} differs from ABI target {}.{}",
-            payload_version[0], payload_version[1], abi.target.spirv_version[0], abi.target.spirv_version[1]
-        )));
+        return Err(rejected(AshShaderError::SpirvPayloadVersionMismatch {
+            payload_version,
+            abi_version: abi.target.spirv_version,
+        }));
     }
-    let words = ash::util::read_spv(&mut Cursor::new(payload))
-        .map_err(|error| rejected(format!("invalid SPIR-V payload: {error}")))?;
+    let words =
+        ash::util::read_spv(&mut Cursor::new(payload)).map_err(|error| rejected(AshShaderError::ReadSpirv(error)))?;
     validate_spirv_declarations(&words, environment)?;
     use sha2::{Digest, Sha256};
     if <[u8; 32]>::from(Sha256::digest(payload)) != abi.reflection.payload_digest {
-        return Err(rejected("SPIR-V payload differs from its baked reflection digest"));
+        return Err(rejected(AshShaderError::ReflectionPayloadDigestMismatch));
     }
-    if !environment.features.contains(abi.reflection.required_features)
-        || (abi.reflection.requires_sample_rate_shading && !environment.sample_rate_shading)
-    {
-        return Err(rejected(
-            "SPIR-V baked reflection requires features not enabled on this device",
-        ));
+    let missing_features = abi.reflection.required_features.difference(environment.features);
+    let missing_sample_rate_shading = abi.reflection.requires_sample_rate_shading && !environment.sample_rate_shading;
+    if !missing_features.is_empty() || missing_sample_rate_shading {
+        return Err(rejected(AshShaderError::MissingRequiredDeviceFeatures {
+            missing_features,
+            missing_sample_rate_shading,
+        }));
     }
     let entry_points = abi
         .shader
@@ -229,18 +228,19 @@ fn validate_spirv_declarations(words: &[u32], environment: &ShaderEnvironment) -
         let instruction = words[index];
         let word_count = usize::from((instruction >> 16) as u16);
         if word_count == 0 || index.saturating_add(word_count) > words.len() {
-            return Err(rejected("SPIR-V instruction stream is truncated"));
+            return Err(rejected(AshShaderError::TruncatedSpirvInstructionStream));
         }
         if instruction & 0xffff == spirv::Op::Capability as u32 {
             if word_count != 2 {
-                return Err(rejected("SPIR-V capability instruction is malformed"));
+                return Err(rejected(AshShaderError::MalformedSpirvCapabilityInstruction {
+                    word_count,
+                }));
             }
-            let capability = spirv::Capability::from_u32(words[index + 1])
-                .ok_or_else(|| rejected("SPIR-V declares an unknown capability"))?;
+            let raw = words[index + 1];
+            let capability = spirv::Capability::from_u32(raw)
+                .ok_or_else(|| rejected(AshShaderError::UnknownSpirvCapability { raw }))?;
             if !environment.allows(capability) {
-                return Err(rejected(format!(
-                    "SPIR-V capability {capability:?} is not enabled on this device"
-                )));
+                return Err(rejected(AshShaderError::DisabledSpirvCapability { capability }));
             }
         }
         index += word_count;
@@ -251,13 +251,16 @@ fn validate_spirv_declarations(words: &[u32], environment: &ShaderEnvironment) -
 fn validate_target(abi: &AshBackendAbi, device_api_version: u32) -> RhiResult<()> {
     let [major, minor, patch] = abi.target.api_version;
     if major > 0x7f || minor > 0x03ff || patch > 0x0fff {
-        return Err(rejected("Vulkan ABI target version is out of range"));
+        return Err(rejected(AshShaderError::TargetApiVersionOutOfRange {
+            api_version: abi.target.api_version,
+        }));
     }
     let target_api = vk::make_api_version(0, u32::from(major), u32::from(minor), u32::from(patch));
     if target_api < vk::API_VERSION_1_1 || target_api > device_api_version {
-        return Err(rejected(format!(
-            "Vulkan ABI targets {major}.{minor}.{patch}, outside the device API range"
-        )));
+        return Err(rejected(AshShaderError::UnsupportedTargetApiVersion {
+            target: abi.target.api_version,
+            device_api_version,
+        }));
     }
     let maximum_spirv = if target_api >= vk::API_VERSION_1_2 {
         [1, 5]
@@ -265,16 +268,17 @@ fn validate_target(abi: &AshBackendAbi, device_api_version: u32) -> RhiResult<()
         [1, 3]
     };
     if abi.target.spirv_version < [1, 0] || abi.target.spirv_version > maximum_spirv {
-        return Err(rejected(format!(
-            "SPIR-V {}.{} is unsupported by Vulkan {major}.{minor}",
-            abi.target.spirv_version[0], abi.target.spirv_version[1]
-        )));
+        return Err(rejected(AshShaderError::UnsupportedTargetSpirvVersion {
+            spirv_version: abi.target.spirv_version,
+            api_version: abi.target.api_version,
+            max_spirv_version: maximum_spirv,
+        }));
     }
     Ok(())
 }
 
-fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected { reason: reason.into() }
+fn rejected(error: AshShaderError) -> RhiError {
+    error.into_rhi()
 }
 
 #[cfg(test)]

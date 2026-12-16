@@ -1,4 +1,6 @@
-use crate::{BindGroupHandle, GraphicsCapabilities, IndexFormat, RenderPipelineHandle, RhiResult};
+use crate::{
+    BindGroupHandle, CommandValidationError, GraphicsCapabilities, IndexFormat, RenderPipelineHandle, RhiResult,
+};
 
 use super::attachments::ResolvedRenderPassAttachments;
 use crate::validation::{
@@ -114,21 +116,18 @@ impl RenderState {
                 return Err(invalid(
                     operation,
                     command,
-                    format!("vertex buffer slot {slot} is not bound"),
+                    CommandValidationError::UnboundVertexBufferSlot { slot: slot as u32 },
                 ));
             }
         }
-        if index_format.is_some_and(|actual| {
-            pipeline
-                .descriptor
-                .primitive
-                .strip_index_format
-                .is_some_and(|expected| expected != actual)
-        }) {
+        if let Some(actual) = index_format
+            && let Some(expected) = pipeline.descriptor.primitive.strip_index_format
+            && expected != actual
+        {
             return Err(invalid(
                 operation,
                 command,
-                "index format does not match the strip pipeline",
+                CommandValidationError::StripIndexFormatMismatch { expected, actual },
             ));
         }
         Ok(())
@@ -141,10 +140,10 @@ impl RenderState {
         indexed: bool,
     ) -> RhiResult<()> {
         if self.pipeline.is_none() {
-            return Err(invalid(operation, command, "draw or dispatch has no pipeline"));
+            return Err(invalid(operation, command, CommandValidationError::NoActivePipeline));
         }
         if indexed && self.index_binding.is_none() {
-            return Err(invalid(operation, command, "indexed draw has no index buffer"));
+            return Err(invalid(operation, command, CommandValidationError::MissingIndexBuffer));
         }
         Ok(())
     }
@@ -164,15 +163,45 @@ fn validate_pipeline_signature(
         .iter()
         .map(|target| target.map(|target| target.format))
         .collect();
-    if colors != pass.colors
-        || pipeline.descriptor.depth_stencil.map(|depth| depth.format) != pass.depth_stencil
-        || pipeline.descriptor.multisample.count != pass.sample_count
-        || pipeline.descriptor.multiview_mask != pass.multiview_mask
-    {
+    if colors != pass.colors {
         return Err(invalid(
             operation,
             command,
-            "render pipeline color, depth, sample, or multiview state is incompatible with the pass",
+            CommandValidationError::RenderPipelineColorFormatsMismatch {
+                pipeline: colors.into_boxed_slice(),
+                pass: pass.colors.clone().into_boxed_slice(),
+            },
+        ));
+    }
+    let pipeline_depth = pipeline.descriptor.depth_stencil.map(|depth| depth.format);
+    if pipeline_depth != pass.depth_stencil {
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::RenderPipelineDepthStencilMismatch {
+                pipeline: pipeline_depth,
+                pass: pass.depth_stencil,
+            },
+        ));
+    }
+    if pipeline.descriptor.multisample.count != pass.sample_count {
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::RenderPipelineSampleCountMismatch {
+                pipeline: pipeline.descriptor.multisample.count,
+                pass: pass.sample_count,
+            },
+        ));
+    }
+    if pipeline.descriptor.multiview_mask != pass.multiview_mask {
+        return Err(invalid(
+            operation,
+            command,
+            CommandValidationError::RenderPipelineMultiviewMaskMismatch {
+                pipeline: pipeline.descriptor.multiview_mask,
+                pass: pass.multiview_mask,
+            },
         ));
     }
     Ok(())

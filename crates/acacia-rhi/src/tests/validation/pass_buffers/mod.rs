@@ -1,5 +1,6 @@
 use crate::{
-    BufferSlice, BufferUsages, ComputeCommand, GraphicsFeatures, IndexFormat, QueryType, RenderCommand, TimestampWrites,
+    BufferSlice, BufferUsages, CommandValidationError, ComputeCommand, GraphicsFeatures, IndexFormat, QueryType,
+    RenderCommand, TimestampWrites,
 };
 
 use super::{
@@ -70,7 +71,7 @@ fn buffer_slices_reject_active_readbacks_and_invalid_explicit_ranges() {
             &capabilities,
             &resolver,
         ),
-        "submission references a buffer with an active readback",
+        CommandValidationError::BufferHasActiveReadback,
     );
 
     let buffer = resolver.add_buffer(16, BufferUsages::VERTEX);
@@ -85,13 +86,28 @@ fn buffer_slices_reject_active_readbacks_and_invalid_explicit_ranges() {
     validate_render(descriptor.clone(), vec![set(4, 12)], &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor.clone(), vec![set(0, 0)], &capabilities, &resolver),
-        "buffer slice range is empty, overflowing, or out of bounds",
+        CommandValidationError::BufferSliceOutOfBounds {
+            offset: 0,
+            size: 0,
+            buffer_size: 16,
+        },
     );
     assert_invalid(
         validate_render(descriptor.clone(), vec![set(12, 8)], &capabilities, &resolver),
-        "buffer slice range is empty, overflowing, or out of bounds",
+        CommandValidationError::BufferSliceOutOfBounds {
+            offset: 12,
+            size: 8,
+            buffer_size: 16,
+        },
     );
-    assert!(validate_render(descriptor, vec![set(u64::MAX, 4)], &capabilities, &resolver,).is_err());
+    assert_invalid(
+        validate_render(descriptor, vec![set(u64::MAX, 4)], &capabilities, &resolver),
+        CommandValidationError::BufferSliceOutOfBounds {
+            offset: u64::MAX,
+            size: 4,
+            buffer_size: 16,
+        },
+    );
 }
 
 #[test]
@@ -125,8 +141,14 @@ fn implicit_buffer_slice_rejects_empty_tail_and_resolves_previous_byte() {
             BufferUsages::VERTEX,
             &resolver,
         ),
-        Err(crate::RhiError::InvalidCommand { reason, .. })
-            if reason == "buffer slice range is empty, overflowing, or out of bounds"
+        Err(crate::RhiError::InvalidCommand {
+            reason: CommandValidationError::BufferSliceOutOfBounds {
+                offset: 16,
+                size: 0,
+                buffer_size: 16,
+            },
+            ..
+        })
     ));
 }
 
@@ -144,10 +166,15 @@ fn index_buffer_ranges_must_be_aligned_to_the_index_format() {
         format: IndexFormat::Uint16,
     };
     validate_render(descriptor.clone(), vec![set(0, 4)], &capabilities, &resolver).unwrap();
-    for command in [set(1, 4), set(0, 3)] {
+    for (offset, size) in [(1, 4), (0, 3)] {
         assert_invalid(
-            validate_render(descriptor.clone(), vec![command], &capabilities, &resolver),
-            "index buffer range is not index-aligned",
+            validate_render(descriptor.clone(), vec![set(offset, size)], &capabilities, &resolver),
+            CommandValidationError::IndexBufferUnaligned {
+                format: IndexFormat::Uint16,
+                offset,
+                size,
+                alignment: 2,
+            },
         );
     }
 }
@@ -171,7 +198,11 @@ fn indirect_draw_buffers_require_alignment_usage_range_and_unmapped_state() {
     validate_render(descriptor.clone(), draw(valid, 0), &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor.clone(), draw(short, 0), &capabilities, &resolver),
-        "buffer operation range is empty, overflowing, or out of bounds",
+        CommandValidationError::IndirectBufferRangeOutOfBounds {
+            offset: 0,
+            size: 16,
+            buffer_size: 15,
+        },
     );
     assert_usage(
         validate_render(descriptor.clone(), draw(wrong_usage, 0), &capabilities, &resolver),
@@ -179,11 +210,15 @@ fn indirect_draw_buffers_require_alignment_usage_range_and_unmapped_state() {
     );
     assert_invalid(
         validate_render(descriptor.clone(), draw(mapped, 0), &capabilities, &resolver),
-        "submission references a buffer with an active readback",
+        CommandValidationError::BufferHasActiveReadback,
     );
     assert_invalid(
         validate_render(descriptor, draw(valid, 2), &capabilities, &resolver),
-        "indirect offset is not aligned to 4",
+        CommandValidationError::UnalignedValue {
+            name: "indirect offset",
+            value: 2,
+            alignment: 4,
+        },
     );
 }
 
@@ -308,12 +343,12 @@ fn multi_draw_counts_reject_zero_and_accept_one() {
     validate_render(descriptor.clone(), ordinary_draw(1), &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor.clone(), ordinary_draw(0), &capabilities, &resolver),
-        "multi-draw count must be nonzero",
+        CommandValidationError::ZeroMultiDrawCount,
     );
     validate_render(descriptor.clone(), counted_draw(1), &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_render(descriptor, counted_draw(0), &capabilities, &resolver),
-        "multi-draw count must be nonzero",
+        CommandValidationError::ZeroMultiDrawCount,
     );
 }
 
@@ -336,7 +371,11 @@ fn indirect_compute_dispatch_validates_the_complete_buffer_range() {
     validate_compute(dispatch(valid, 0), None, &capabilities, &resolver).unwrap();
     assert_invalid(
         validate_compute(dispatch(short, 0), None, &capabilities, &resolver),
-        "buffer operation range is empty, overflowing, or out of bounds",
+        CommandValidationError::IndirectBufferRangeOutOfBounds {
+            offset: 0,
+            size: 12,
+            buffer_size: 11,
+        },
     );
     assert_usage(
         validate_compute(dispatch(wrong_usage, 0), None, &capabilities, &resolver),
@@ -344,11 +383,15 @@ fn indirect_compute_dispatch_validates_the_complete_buffer_range() {
     );
     assert_invalid(
         validate_compute(dispatch(mapped, 0), None, &capabilities, &resolver),
-        "submission references a buffer with an active readback",
+        CommandValidationError::BufferHasActiveReadback,
     );
     assert_invalid(
         validate_compute(dispatch(valid, 2), None, &capabilities, &resolver),
-        "indirect offset is not aligned to 4",
+        CommandValidationError::UnalignedValue {
+            name: "indirect offset",
+            value: 2,
+            alignment: 4,
+        },
     );
 }
 
@@ -373,7 +416,9 @@ fn timestamps_require_feature_indices_type_bounds_and_distinct_queries() {
     no_feature.features.remove(GraphicsFeatures::TIMESTAMP_QUERY);
     assert_invalid(
         validate_compute(Vec::new(), Some(valid), &no_feature, &resolver),
-        "timestamp writes require TIMESTAMP_QUERY",
+        CommandValidationError::MissingFeature {
+            feature: "TIMESTAMP_QUERY",
+        },
     );
     assert_invalid(
         validate_compute(
@@ -382,18 +427,20 @@ fn timestamps_require_feature_indices_type_bounds_and_distinct_queries() {
             &capabilities,
             &resolver,
         ),
-        "timestamp writes contain no query index",
+        CommandValidationError::EmptyTimestampWrites,
     );
 
     descriptor.timestamp_writes = Some(writes(occlusion, Some(0), None));
     assert_invalid(
         validate_render(descriptor, Vec::new(), &capabilities, &resolver),
-        "pass timestamps require a timestamp query set",
+        CommandValidationError::InvalidTimestampQuerySetType {
+            actual: QueryType::Occlusion,
+        },
     );
     for invalid in [writes(timestamps, Some(2), None), writes(timestamps, None, Some(2))] {
         assert_invalid(
             validate_compute(Vec::new(), Some(invalid), &capabilities, &resolver),
-            "timestamp query index is out of bounds",
+            CommandValidationError::TimestampQueryOutOfBounds { index: 2, count: 2 },
         );
     }
     assert_invalid(
@@ -403,6 +450,6 @@ fn timestamps_require_feature_indices_type_bounds_and_distinct_queries() {
             &capabilities,
             &resolver,
         ),
-        "beginning and end pass timestamps must use different queries",
+        CommandValidationError::DuplicatePassTimestampQuery { index: 0 },
     );
 }

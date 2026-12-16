@@ -577,8 +577,6 @@ crates/acacia-rendering3d-ffi/src/tests/render_pipeline/configuration.rs	-	1
 crates/acacia-rendering3d-shader-aot/src/subsurface.rs	-	2
 crates/acacia-rendering3d-shader-aot/src/tests/pbr_shading.rs	-	3
 crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/deferred/split.rs	-	1
-crates/acacia-rhi-ash/src/tests/vulkan/barriers/validation/mod.rs	-	1
-crates/acacia-rhi-ash/src/vulkan/barriers/validation.rs	-	1
 crates/acacia-rhi-metal/src/macos/render.rs	-	1
 crates/acacia-rhi-metal/src/macos/resources.rs	-	1
 crates/acacia-rhi-metal/src/macos/transfer.rs	-	6

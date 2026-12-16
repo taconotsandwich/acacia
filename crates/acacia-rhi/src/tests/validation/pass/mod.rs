@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use crate::{
-    AttachmentOps, Color, ColorAttachment, CommandPacket, ComputeCommand, ComputePassPacket, DepthStencilAttachment,
-    Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, LoadOp, MemoryIntent,
-    OrderedSubmission, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, RhiError, StoreOp,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    AttachmentOps, Color, ColorAttachment, CommandPacket, CommandValidationError, ComputeCommand, ComputePassPacket,
+    DepthStencilAttachment, Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, LoadOp,
+    MemoryIntent, OrderedSubmission, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, RhiError,
+    StoreOp, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
     TextureFormatFeatures, TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewDimension,
     TextureViewHandle, TransferPacket,
 };
@@ -163,7 +163,7 @@ fn assert_usage_error<T>(result: Result<T, RhiError>, expected: &str) {
     }
 }
 
-fn assert_command_error(result: Result<(), RhiError>, expected: &str) {
+fn assert_command_error(result: Result<(), RhiError>, expected: CommandValidationError) {
     match result {
         Err(RhiError::InvalidCommand { reason, .. }) => assert_eq!(reason, expected),
         Err(other) => panic!("expected command error, got {other}"),
@@ -592,7 +592,7 @@ fn begin_occlusion_query_requires_query_set() {
             &capabilities(),
             &resolver,
         ),
-        "occlusion query begin is not valid here",
+        CommandValidationError::MissingOcclusionQuerySet,
     );
 }
 
@@ -607,7 +607,7 @@ fn occlusion_query_index_must_be_in_range() {
             &capabilities(),
             &resolver,
         ),
-        "occlusion query index is out of bounds",
+        CommandValidationError::OcclusionQueryOutOfBounds { index: 1, count: 1 },
     );
 }
 
@@ -622,6 +622,35 @@ fn occlusion_query_set_must_have_occlusion_type() {
             &capabilities(),
             &resolver,
         ),
-        "render pass occlusion query set has the wrong type",
+        CommandValidationError::InvalidOcclusionQuerySetType {
+            actual: QueryType::Timestamp,
+        },
     );
+}
+
+#[test]
+fn failing_labeled_render_pass_records_pass_name_as_a_field() {
+    let (mut descriptor, resolver) = valid_color_pass();
+    descriptor.label = Some("shadow_pass".to_owned());
+    let error = validate_commands(
+        descriptor,
+        vec![RenderCommand::BeginOcclusionQuery(0)],
+        &capabilities(),
+        &resolver,
+    )
+    .unwrap_err();
+    match error {
+        RhiError::InvalidCommand {
+            operation,
+            command,
+            pass,
+            reason,
+        } => {
+            assert_eq!(operation, 0);
+            assert_eq!(command, Some(0));
+            assert_eq!(pass.as_deref(), Some("shadow_pass"));
+            assert_eq!(reason, CommandValidationError::MissingOcclusionQuerySet);
+        }
+        other => panic!("expected InvalidCommand, got {other:?}"),
+    }
 }

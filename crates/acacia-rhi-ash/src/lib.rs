@@ -1,4 +1,5 @@
 mod abi;
+mod error;
 mod vulkan;
 
 pub use abi::VulkanShaderReflection;
@@ -8,6 +9,7 @@ pub use abi::{
     AshAbiError, AshBackendAbi, VulkanBindingMap, VulkanBufferBindingRequirement, VulkanEntryPointExtension,
     VulkanSizedBinding, VulkanTarget, decode_ash_backend_abi,
 };
+pub use error::AshShaderError;
 pub use vulkan::shader_interfaces::{
     ShaderEntryInterface, ShaderInterpolation, ShaderLocationIo, ShaderNumericType, ShaderSampling, ShaderScalar,
     ShaderScalarKind,

@@ -4,7 +4,7 @@ use acacia_rhi::{RhiError, RhiResult, ShaderAbiEntry, ShaderStage};
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLComputeCommandEncoder, MTLRenderCommandEncoder};
 
-use crate::MetalEntryPointExtension;
+use crate::{MetalEntryPointExtension, MetalShaderError};
 
 use super::resources::{NativeBindGroup, NativeBindingResource};
 
@@ -251,12 +251,12 @@ fn required_group(groups: &[Option<BoundGroup>], group: u32) -> &BoundGroup {
 }
 
 fn abi_resource_mismatch(abi: &ShaderAbiEntry<MetalEntryPointExtension>, group: u32, binding: u32) -> RhiError {
-    RhiError::ShaderRejected {
-        reason: format!(
-            "entry point '{}' Metal ABI disagrees with resource class at ({group}, {binding})",
-            abi.extension.logical_entry_point
-        ),
+    MetalShaderError::BoundResourceClassMismatch {
+        entry_point: abi.extension.logical_entry_point.clone(),
+        group,
+        binding,
     }
+    .into_rhi()
 }
 
 fn immediate_size_error(abi: &ShaderAbiEntry<MetalEntryPointExtension>, actual: usize) -> RhiError {

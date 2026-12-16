@@ -321,7 +321,11 @@ fn color_blend_attachment(target: &acacia_rhi::ColorTargetState) -> vk::Pipeline
 }
 
 fn shader_name(entry: &NativeShaderEntry) -> RhiResult<CString> {
-    CString::new(entry.abi.emitted_symbol.as_str()).map_err(|_| RhiError::ShaderRejected {
-        reason: "Vulkan entry point contains a NUL byte".to_string(),
+    CString::new(entry.abi.emitted_symbol.as_str()).map_err(|source| {
+        crate::AshShaderError::EntryPointContainsNul {
+            symbol: entry.abi.emitted_symbol.clone(),
+            source,
+        }
+        .into_rhi()
     })
 }

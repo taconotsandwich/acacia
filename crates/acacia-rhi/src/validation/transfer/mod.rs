@@ -12,12 +12,12 @@ pub fn buffer_copy_ranges_overlap(source_offset: u64, destination_offset: u64, s
 }
 
 use crate::{
-    BufferHandle, BufferUsages, COPY_BUFFER_ALIGNMENT, GraphicsCapabilities, GraphicsFeatures,
+    BufferHandle, BufferUsages, COPY_BUFFER_ALIGNMENT, CommandValidationError, GraphicsCapabilities, GraphicsFeatures,
     QUERY_RESOLVE_BUFFER_ALIGNMENT, QueryType, RhiResult, TextureCopySide, TextureUsages, TransferCommand,
 };
 
 use super::{
-    common::{invalid, require_aligned, require_feature, require_span, require_usage},
+    common::{invalid, require_aligned, require_buffer_not_mapped, require_feature, require_span, require_usage},
     resolver::{ResolvedBuffer, ResolvedTexture, ValidationResolver},
 };
 use texture::{validate_texel_layout, validate_texture_range, validate_texture_to_texture};
@@ -111,7 +111,11 @@ pub(super) fn validate_transfer(
                     return Err(invalid(
                         operation,
                         position,
-                        "source and destination buffer copy ranges overlap",
+                        CommandValidationError::OverlappingBufferCopy {
+                            source_offset: *source_offset,
+                            destination_offset: *destination_offset,
+                            size: *size,
+                        },
                     ));
                 }
                 let source_buffer = resolve_buffer(
@@ -282,7 +286,15 @@ pub(super) fn validate_transfer(
                         .checked_add(*query_count)
                         .is_none_or(|end| end > query.descriptor.count)
                 {
-                    return Err(invalid(operation, position, "query range is out of bounds"));
+                    return Err(invalid(
+                        operation,
+                        position,
+                        CommandValidationError::QueryRangeOutOfBounds {
+                            first_query: *first_query,
+                            query_count: *query_count,
+                            available: query.descriptor.count,
+                        },
+                    ));
                 }
                 require_aligned(
                     operation,
@@ -324,8 +336,24 @@ pub(super) fn validate_transfer(
                     "TIMESTAMP_QUERY_INSIDE_ENCODERS",
                 )?;
                 let query = resolver.resolve_query_set(*query_set)?;
-                if query.descriptor.ty != QueryType::Timestamp || *query_index >= query.descriptor.count {
-                    return Err(invalid(operation, position, "timestamp query is invalid"));
+                if query.descriptor.ty != QueryType::Timestamp {
+                    return Err(invalid(
+                        operation,
+                        position,
+                        CommandValidationError::InvalidTimestampQuerySetType {
+                            actual: query.descriptor.ty,
+                        },
+                    ));
+                }
+                if *query_index >= query.descriptor.count {
+                    return Err(invalid(
+                        operation,
+                        position,
+                        CommandValidationError::TimestampQueryOutOfBounds {
+                            index: *query_index,
+                            count: query.descriptor.count,
+                        },
+                    ));
                 }
             }
         }
@@ -347,13 +375,7 @@ fn resolve_buffer(
     name: &'static str,
 ) -> RhiResult<ResolvedBuffer> {
     let buffer = resolver.resolve_buffer(handle)?;
-    if buffer.mapped {
-        return Err(invalid(
-            operation,
-            command,
-            "submission references a buffer with an active readback",
-        ));
-    }
+    require_buffer_not_mapped(operation, command, &buffer)?;
     require_usage(buffer.descriptor.usage, usage, name)?;
     Ok(buffer)
 }

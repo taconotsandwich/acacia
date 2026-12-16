@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    BindGroupHandle, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding, BufferBindingType, RhiError,
-    RhiResult, StorageTextureAccess, TextureViewHandle, validation::ResolvedBindGroup,
+    BindGroupHandle, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding, BufferBindingType,
+    CommandValidationError, RhiError, RhiResult, StorageTextureAccess, TextureViewHandle,
+    validation::ResolvedBindGroup,
 };
 
 use super::{
@@ -123,13 +124,18 @@ fn collect_buffer_binding(
     let offset = binding
         .offset
         .checked_add(dynamic_offset)
-        .ok_or_else(|| RhiError::InvalidCommand {
+        .ok_or(RhiError::InvalidCommand {
             operation: position.operation,
             command: match position.site {
                 CommandSite::PassBegin | CommandSite::PassEnd => None,
                 CommandSite::Command(command) => Some(command),
             },
-            reason: "dynamic buffer binding offset overflows".into(),
+            pass: None,
+            reason: CommandValidationError::DynamicBufferOffsetOverflow {
+                binding: binding_number,
+                base_offset: binding.offset,
+                dynamic_offset,
+            },
         })?;
     let usage = match ty {
         BufferBindingType::Uniform => BufferUse::UniformRead,

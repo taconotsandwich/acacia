@@ -1,6 +1,6 @@
 use super::super::shader_interfaces::authoring::{reflect_entry_interface, reject_component_decorations};
 use super::*;
-use crate::AshBackendAbi;
+use crate::{AshBackendAbi, AshShaderError};
 use acacia_rhi::{RhiError, RhiResult, ShaderStage};
 
 #[path = "requirements.rs"]
@@ -34,14 +34,17 @@ fn validate_shader_module(
 ) -> RhiResult<(Vec<NativeShaderEntry>, acacia_rhi::GraphicsFeatures, bool)> {
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), capabilities)
         .validate(module)
-        .map_err(|error| rejected(format!("SPIR-V validation failed: {error:?}")))?;
+        .map_err(|error| rejected(AshShaderError::SpirvValidation(Box::new(error))))?;
     if module.entry_points.len() != abi.shader.entry_points.len() {
-        return Err(rejected("SPIR-V entry point count differs from its Vulkan ABI"));
+        return Err(rejected(AshShaderError::EntryPointCountMismatch {
+            abi: abi.shader.entry_points.len(),
+            module: module.entry_points.len(),
+        }));
     }
     let mut layouter = naga::proc::Layouter::default();
     layouter
         .update(module.to_ctx())
-        .map_err(|error| rejected(format!("SPIR-V type layout failed: {error}")))?;
+        .map_err(|error| rejected(AshShaderError::SpirvTypeLayout(error)))?;
     let mut native_entries = Vec::with_capacity(abi.shader.entry_points.len());
     for abi_entry in &abi.shader.entry_points {
         let entry_index = module
@@ -51,10 +54,10 @@ fn validate_shader_module(
                 entry.name == abi_entry.emitted_symbol && shader_stage(entry.stage) == Some(abi_entry.stage)
             })
             .ok_or_else(|| {
-                rejected(format!(
-                    "SPIR-V entry point '{}' differs from its Vulkan ABI",
-                    abi_entry.emitted_symbol
-                ))
+                rejected(AshShaderError::MissingEntryPoint {
+                    symbol: abi_entry.emitted_symbol.clone(),
+                    stage: abi_entry.stage,
+                })
             })?;
         let entry = &module.entry_points[entry_index];
         let entry_info = info.get_entry_point(entry_index);
@@ -92,9 +95,13 @@ fn validate_shader_module(
             }
             match variable.space {
                 naga::AddressSpace::WorkGroup => {
-                    workgroup_memory_size = workgroup_memory_size
-                        .checked_add(layouter[variable.ty].size)
-                        .ok_or_else(|| rejected("SPIR-V workgroup memory size overflows u32"))?;
+                    let additional = layouter[variable.ty].size;
+                    workgroup_memory_size = workgroup_memory_size.checked_add(additional).ok_or_else(|| {
+                        rejected(AshShaderError::WorkgroupMemorySizeOverflow {
+                            current: workgroup_memory_size,
+                            additional,
+                        })
+                    })?;
                 }
                 naga::AddressSpace::Immediate => {
                     immediate_size = Some(align_to_4(layouter[variable.ty].size)?);
@@ -136,10 +143,9 @@ fn validate_shader_module(
             || immediate_size != extension.push_constant_size
             || expected_workgroup_size != extension.workgroup_size
         {
-            return Err(rejected(format!(
-                "SPIR-V entry point '{}' metadata differs from its Vulkan ABI",
-                abi_entry.emitted_symbol
-            )));
+            return Err(rejected(AshShaderError::EntryPointMetadataMismatch {
+                symbol: abi_entry.emitted_symbol.clone(),
+            }));
         }
         let mut sampling_pairs = entry_info
             .sampling_set
@@ -172,7 +178,7 @@ fn physical_binding(extension: &VulkanEntryPointExtension, group: u32, binding: 
         .iter()
         .find(|mapping| mapping.group == group && mapping.binding == binding)
         .map(|mapping| (mapping.descriptor_set, mapping.descriptor_binding))
-        .ok_or_else(|| rejected("Vulkan ABI references an unmapped shader binding"))
+        .ok_or_else(|| rejected(AshShaderError::UnmappedShaderBinding { group, binding }))
 }
 
 fn reflect_binding(
@@ -187,9 +193,10 @@ fn reflect_binding(
                 naga::ArraySize::Constant(count) => ShaderBindingArray::Fixed(count.get()),
                 naga::ArraySize::Dynamic => ShaderBindingArray::Runtime,
                 naga::ArraySize::Pending(_) => {
-                    return Err(rejected(
-                        "SPIR-V resource binding array size depends on an unresolved constant",
-                    ));
+                    return Err(rejected(AshShaderError::UnresolvedBindingArraySize {
+                        group: binding.group,
+                        binding: binding.binding,
+                    }));
                 }
             },
         ),
@@ -206,10 +213,10 @@ fn reflect_binding(
                     read_only: access == naga::StorageAccess::LOAD,
                 },
                 _ => {
-                    return Err(rejected(format!(
-                        "SPIR-V binding {}:{} has an unsupported address space",
-                        binding.group, binding.binding
-                    )));
+                    return Err(rejected(AshShaderError::UnsupportedBindingAddressSpace {
+                        group: binding.group,
+                        binding: binding.binding,
+                    }));
                 }
             };
             ShaderBindingType::Buffer {
@@ -237,7 +244,7 @@ fn reflect_image(
         (naga::ImageDimension::D3, false) => TextureViewDimension::D3,
         (naga::ImageDimension::Cube, false) => TextureViewDimension::Cube,
         (naga::ImageDimension::Cube, true) => TextureViewDimension::CubeArray,
-        _ => return Err(rejected("SPIR-V texture view dimension is invalid")),
+        _ => return Err(rejected(AshShaderError::UnsupportedTextureViewDimension)),
     };
     Ok(match class {
         naga::ImageClass::Sampled { kind, multi } => ShaderBindingType::Texture {
@@ -246,7 +253,7 @@ fn reflect_image(
                 naga::ScalarKind::Sint => ShaderTextureClass::Sint,
                 naga::ScalarKind::Uint => ShaderTextureClass::Uint,
                 _ => {
-                    return Err(rejected("SPIR-V sampled texture scalar kind is unsupported"));
+                    return Err(rejected(AshShaderError::UnsupportedSampledTextureScalarKind));
                 }
             },
             view_dimension,
@@ -259,12 +266,11 @@ fn reflect_image(
         },
         naga::ImageClass::Storage { format, access } => ShaderBindingType::StorageTexture {
             access: storage_access(access)?,
-            format: storage_format(format)
-                .ok_or_else(|| rejected("SPIR-V storage texture format is unsupported by the RHI"))?,
+            format: storage_format(format).ok_or_else(|| rejected(AshShaderError::UnsupportedStorageTextureFormat))?,
             view_dimension,
         },
         naga::ImageClass::External => {
-            return Err(rejected("SPIR-V external textures are unsupported by the RHI"));
+            return Err(rejected(AshShaderError::UnsupportedExternalTexture));
         }
     })
 }
@@ -278,7 +284,7 @@ fn storage_access(value: naga::StorageAccess) -> RhiResult<StorageTextureAccess>
             naga::StorageAccess::LOAD => Ok(StorageTextureAccess::ReadOnly),
             naga::StorageAccess::STORE => Ok(StorageTextureAccess::WriteOnly),
             LOAD_STORE => Ok(StorageTextureAccess::ReadWrite),
-            _ => Err(rejected("SPIR-V storage texture access is unsupported")),
+            _ => Err(rejected(AshShaderError::UnsupportedStorageTextureAccess)),
         }
     }
 }
@@ -355,7 +361,7 @@ fn align_to_4(value: u32) -> RhiResult<u32> {
     value
         .checked_add(3)
         .map(|value| value / 4 * 4)
-        .ok_or_else(|| rejected("SPIR-V immediate data size overflows u32"))
+        .ok_or_else(|| rejected(AshShaderError::ImmediateDataSizeOverflow { size: value }))
 }
 
 fn shader_stage(value: naga::ShaderStage) -> Option<ShaderStage> {
@@ -374,6 +380,6 @@ const fn key(binding: naga::ResourceBinding) -> ShaderBindingKey {
     }
 }
 
-fn rejected(reason: impl Into<String>) -> RhiError {
-    RhiError::ShaderRejected { reason: reason.into() }
+fn rejected(error: AshShaderError) -> RhiError {
+    error.into_rhi()
 }
