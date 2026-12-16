@@ -33,7 +33,7 @@ public sealed record UIActionEvent(
     public uint Subject { get; init; }
 
     /// <summary>How the action reached its source during dispatch.</summary>
-    public UIDispatchPhase DispatchPhase { get; init; } = UIDispatchPhase.Target;
+    internal UIDispatchPhase DispatchPhase { get; init; } = UIDispatchPhase.Target;
 
     /// <summary>Whether a listener can cancel what the action goes on to do.</summary>
     public bool Cancelable => Event.Cancelable(Phase);

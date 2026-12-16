@@ -65,7 +65,7 @@ pub fn emit() -> String {
         ("public", "UIEventId", "What a semantic UI action is about."),
         ("public", "UIEventPhase", "Which stage of an event an action reports."),
         (
-            "public",
+            "internal",
             "UIDispatchPhase",
             "Which part of DOM dispatch delivered an action.",
         ),
@@ -130,7 +130,7 @@ fn emit_event_table(text: &mut String) {
 fn emit_event_propagation(text: &mut String) {
     text.push_str(concat!(
         "\n/// <summary>How a published UI event travels, from the engine's event table.</summary>\n",
-        "public static class UIEventIdExtensions\n{\n",
+        "internal static class UIEventIdExtensions\n{\n",
     ));
     emit_event_flag(text, "Bubbles", "bubbles", |row| row.bubbles);
     text.push('\n');

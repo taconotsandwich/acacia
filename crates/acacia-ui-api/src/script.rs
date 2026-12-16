@@ -12,8 +12,6 @@ pub use crate::UICollectionId;
 pub use crate::UICollectionKey;
 pub use crate::UICollectionRecord;
 pub use crate::UICommandError;
-pub use crate::UICursorIcon;
-pub use crate::UIDispatchPhase;
 pub use crate::UIDocumentInstanceId;
 pub use crate::UIElementId;
 pub use crate::UIElementRect;
