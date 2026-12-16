@@ -1,6 +1,6 @@
 //! Forward / ForwardPlus depth copy and HiZ history build after opaque draws.
 
-use acacia_post::HiZBuildFeature;
+use acacia_post::AcaciaHiZBuildFeature;
 use acacia_render::graph::RenderGraph;
 
 use crate::opaque_batches::hiz_history::record_hiz_history_copy;
@@ -12,7 +12,7 @@ use super::*;
 /// pyramid history after opaque geometry finishes drawing.
 #[derive(Default)]
 pub(crate) struct ForwardHiZFeature {
-    hiz_build: HiZBuildFeature,
+    hiz_build: AcaciaHiZBuildFeature,
 }
 
 impl AcaciaRenderFeature for ForwardHiZFeature {

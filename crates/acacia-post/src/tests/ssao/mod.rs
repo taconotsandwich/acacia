@@ -8,7 +8,7 @@ use super::*;
 
 #[test]
 fn ssao_requires_depth_and_normal() {
-    let feature = SsaoFeature::new();
+    let feature = AcaciaSsaoFeature::new();
     let requires = feature.requires();
     assert_eq!(requires.len(), 2);
     assert!(requires.contains(&PipelineSlot::Color("depth_linear".into())));
@@ -17,7 +17,7 @@ fn ssao_requires_depth_and_normal() {
 
 #[test]
 fn ssao_produces_ao_blurred() {
-    let feature = SsaoFeature::new();
+    let feature = AcaciaSsaoFeature::new();
     let produces = feature.produces();
     assert_eq!(produces.len(), 1);
     assert!(produces.contains(&PipelineSlot::Color("ao_blurred".into())));
@@ -25,7 +25,7 @@ fn ssao_produces_ao_blurred() {
 
 #[test]
 fn ssao_id_and_name() {
-    let feature = SsaoFeature::new();
+    let feature = AcaciaSsaoFeature::new();
     assert_eq!(feature.id(), "acacia::ssao");
     assert_eq!(feature.name(), "SSAO");
     assert!(!feature.description().is_empty());
@@ -44,7 +44,7 @@ fn ssao_builds_two_compute_passes() {
         b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
 
-    SsaoFeature::new().build(&mut graph, &world);
+    AcaciaSsaoFeature::new().build(&mut graph, &world);
 
     // gbuffer + depth_copy + ssao + ssao_blur = 4
     assert_eq!(graph.pass_count(), 4);
@@ -62,10 +62,10 @@ fn ssao_both_passes_in_compiled_graph() {
     });
 
     // Depth copy: depth -> depth_linear
-    crate::DepthCopyFeature.build(&mut graph, &world);
+    crate::AcaciaDepthCopyFeature.build(&mut graph, &world);
 
     // SSAO: depth_linear + normal -> ao -> ao_blurred
-    SsaoFeature::new().build(&mut graph, &world);
+    AcaciaSsaoFeature::new().build(&mut graph, &world);
 
     // Consumer that reads ao_blurred to keep it alive
     graph.add_pass("composite", |b| {
@@ -96,8 +96,8 @@ fn full_gbuffer_depth_ssao_chain() {
         b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
 
-    crate::DepthCopyFeature.build(&mut graph, &world);
-    SsaoFeature::new().build(&mut graph, &world);
+    crate::AcaciaDepthCopyFeature.build(&mut graph, &world);
+    AcaciaSsaoFeature::new().build(&mut graph, &world);
 
     graph.add_pass("composite", |b| {
         b.read("ao_blurred");

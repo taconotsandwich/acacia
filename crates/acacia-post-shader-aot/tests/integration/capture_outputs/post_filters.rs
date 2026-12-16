@@ -1,5 +1,5 @@
-//! GPU execution parity tests for `acacia-post` features (`BloomFeature` and
-//! `ColorGradingFeature`) migrated onto `acacia-render`'s shared filter passes.
+//! GPU execution parity tests for `acacia-post` features (`AcaciaBloomFeature` and
+//! `AcaciaColorGradingFeature`) migrated onto `acacia-render`'s shared filter passes.
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, SamplerCache, TexturePool,
     TextureStore,
 };
-use acacia_post::{BloomConfig, BloomFeature, ColorGradingConfig, ColorGradingFeature, ColorGradingMode};
+use acacia_post::{BloomConfig, AcaciaBloomFeature, ColorGradingConfig, AcaciaColorGradingFeature, ColorGradingMode};
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::shader_registry::VARIANT_SETS as RENDER_SHADERS;
 use acacia_render::{RenderCorePlugin, RenderGraph, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE};
@@ -395,7 +395,7 @@ fn color_grading_matches_hdr_reference() {
     let hdr_in = create_hdr_texture(&gpu, &mut textures, w, h, "grade_hdr_in", Some(&seed));
     let mut graph = RenderGraph::new(w, h);
     graph.import_texture(SCENE_COLOR_GRAPH_TEXTURE, hdr_in);
-    let feature = ColorGradingFeature::with_config(cfg);
+    let feature = AcaciaColorGradingFeature::with_config(cfg);
     feature
         .warm(&app.world, Default::default())
         .expect("warm color grading");
@@ -445,7 +445,7 @@ fn bloom_separable_blur_spreads_energy_and_combines_within_tolerance() {
     let mut run_bloom = |cfg: BloomConfig, read_slot: &'static str, out_size: (u32, u32)| {
         let mut graph = RenderGraph::new(w, h);
         graph.import_texture(SCENE_COLOR_GRAPH_TEXTURE, hdr_in);
-        let feature = BloomFeature::with_config(cfg);
+        let feature = AcaciaBloomFeature::with_config(cfg);
         feature.warm(&app.world, Default::default()).expect("warm bloom");
         feature.build(&mut graph, &app.world);
         let extra: &[&'static str] = if read_slot == "bloom_result" {

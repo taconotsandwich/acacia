@@ -98,9 +98,9 @@ fn opaque_pass_keeps_the_light_clusters_pass_live() {
     let world = World::new();
     feature.build(&mut graph, &world);
     crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
-    acacia_post::TonemapFeature::new().build(&mut graph, &world);
+    acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
     graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
-    acacia_post::CompositeFeature.build(&mut graph, &world);
+    acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("the clustered graph compiles");

@@ -5,14 +5,14 @@ use encase::ShaderSize;
 
 #[test]
 fn anti_aliasing_requires_and_produces_ldr() {
-    let feature = AntiAliasingFeature::new();
+    let feature = AcaciaAntiAliasingFeature::new();
     assert_eq!(feature.requires(), vec![PipelineSlot::Color("ldr".into())]);
     assert_eq!(feature.produces(), vec![PipelineSlot::Color("anti_aliased_ldr".into())]);
 }
 
 #[test]
 fn anti_aliasing_id_name_and_config_are_stable() {
-    let feature = AntiAliasingFeature::new();
+    let feature = AcaciaAntiAliasingFeature::new();
     assert_eq!(feature.id(), "acacia::anti_aliasing");
     assert_eq!(feature.name(), "Anti-Aliasing");
     assert!(!feature.description().is_empty());
@@ -21,7 +21,7 @@ fn anti_aliasing_id_name_and_config_are_stable() {
 
 #[test]
 fn none_anti_aliasing_is_inactive() {
-    let feature = AntiAliasingFeature::with_config(AntiAliasingConfig {
+    let feature = AcaciaAntiAliasingFeature::with_config(AntiAliasingConfig {
         mode: AntiAliasingMode::None,
         ..Default::default()
     });
@@ -47,7 +47,7 @@ fn anti_aliasing_builds_expected_pass_names() {
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    AntiAliasingFeature::new().build(&mut graph, &world);
+    AcaciaAntiAliasingFeature::new().build(&mut graph, &world);
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"anti_aliasing"));
@@ -62,7 +62,7 @@ fn anti_aliasing_passes_survive_when_ldr_is_consumed() {
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    AntiAliasingFeature::new().build(&mut graph, &world);
+    AcaciaAntiAliasingFeature::new().build(&mut graph, &world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("anti_aliased_ldr");

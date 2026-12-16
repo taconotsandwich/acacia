@@ -7,13 +7,13 @@ use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
 use crate::fullscreen::FullscreenPipelineRes;
 
 /// Blit LDR result to the swapchain surface.
-pub struct CompositeFeature;
+pub struct AcaciaCompositeFeature;
 
 fn composite_output_rect(graph: &RenderGraph) -> (u32, u32, u32, u32) {
     graph.native_output_rect()
 }
 
-impl AcaciaRenderFeature for CompositeFeature {
+impl AcaciaRenderFeature for AcaciaCompositeFeature {
     fn in_capture(&self) -> bool {
         false
     }

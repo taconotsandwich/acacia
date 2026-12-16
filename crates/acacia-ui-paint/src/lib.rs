@@ -40,8 +40,8 @@ pub use dynamic_source::{
     UIDynamicSourceId, UIDynamicTextureFrame,
 };
 pub use feature::{
-    PreparedWorldUI, UILayerHandles, UIOverlayFeature, UIOverlayTargetFeature, UIScreenCameraAuthoringPreview,
-    UIScreenCameraAuthoringTarget, UIScreenCameraFeature, UIScreenCameraTargetFeature, UIWorldSpaceFeature,
+    PreparedWorldUI, UILayerHandles, AcaciaUIOverlayFeature, UIOverlayTargetFeature, UIScreenCameraAuthoringPreview,
+    UIScreenCameraAuthoringTarget, AcaciaUIScreenCameraFeature, UIScreenCameraTargetFeature, AcaciaUIWorldSpaceFeature,
     draw_world_ui_entry, prepare_world_ui_passes,
 };
 pub use gpu_buffers::{ImageTextureEntry, UIGpuBuffers};

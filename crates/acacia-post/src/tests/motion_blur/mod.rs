@@ -9,7 +9,7 @@ use glam::{Mat4, Quat};
 
 #[test]
 fn the_feature_names_and_describes_motion_blur() {
-    let feature = MotionBlurFeature::new();
+    let feature = AcaciaMotionBlurFeature::new();
     assert_eq!(feature.id(), "acacia::motion_blur");
     assert_eq!(feature.name(), "Motion Blur");
     assert!(
@@ -71,7 +71,7 @@ fn motion_blur_reads_depth_motion_and_reactive_except_in_neighbour_pass() {
         b.write_color(MOTION, MOTION_FORMAT);
         b.write_color(REACTIVE, REACTIVE_FORMAT);
     });
-    MotionBlurFeature::new().build(&mut graph, &world);
+    AcaciaMotionBlurFeature::new().build(&mut graph, &world);
 
     assert_eq!(pass_names(&graph), ["scene", TILES, NEIGHBOURS, COLOR]);
     assert_eq!(graph.scene_color(), COLOR);

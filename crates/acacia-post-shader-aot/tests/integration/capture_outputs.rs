@@ -144,8 +144,8 @@ fn app(
     app.add_resource(ScenePipeline(Arc::new(scene_pipeline(gpu, shaders, sample_count))));
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneFeature));
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     app.add_resource(pipeline);
     let frame = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,

@@ -22,7 +22,7 @@ fn render_and_readback(
 
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
-    SpritesFeature::default().build(&mut graph, &app.world);
+    AcaciaSpritesFeature::default().build(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
     let mut textures = app.world.remove_resource::<TextureStore>().unwrap();

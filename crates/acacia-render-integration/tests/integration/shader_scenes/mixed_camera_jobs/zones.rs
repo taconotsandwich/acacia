@@ -4,7 +4,7 @@
 use acacia_app::App;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_post::{ColorGradingFeature, ColorGradingOverride};
+use acacia_post::{AcaciaColorGradingFeature, ColorGradingOverride};
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{FrameTarget, AcaciaRenderPipeline};
 use acacia_render3d::Camera3D;
@@ -71,7 +71,7 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
     let (mut app, target, camera3d) = bare_mixed_app(&gpu, false);
     insert_feature_in_canonical_order(
         app.world.resource_mut::<AcaciaRenderPipeline>(),
-        Box::new(ColorGradingFeature::new()),
+        Box::new(AcaciaColorGradingFeature::new()),
     );
     acacia_zone::Zones::install(&mut app.world);
     acacia_post::ZoneOverrides::register(&mut app.world);

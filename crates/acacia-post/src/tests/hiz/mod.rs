@@ -5,7 +5,7 @@ use acacia_render::feature::PipelineSlot;
 
 #[test]
 fn hiz_requires_depth_linear() {
-    let feature = HiZBuildFeature::new();
+    let feature = AcaciaHiZBuildFeature::new();
     let requires = feature.requires();
     assert_eq!(requires.len(), 1);
     assert!(requires.contains(&PipelineSlot::Color("depth_linear".into())));
@@ -13,7 +13,7 @@ fn hiz_requires_depth_linear() {
 
 #[test]
 fn hiz_produces_pyramid_buffer() {
-    let feature = HiZBuildFeature::new();
+    let feature = AcaciaHiZBuildFeature::new();
     let produces = feature.produces();
     assert_eq!(produces.len(), 1);
     assert!(produces.contains(&PipelineSlot::Buffer("hiz_pyramid".into())));
@@ -21,7 +21,7 @@ fn hiz_produces_pyramid_buffer() {
 
 #[test]
 fn hiz_id_and_name() {
-    let feature = HiZBuildFeature::new();
+    let feature = AcaciaHiZBuildFeature::new();
     assert_eq!(feature.id(), "acacia::hiz_build");
     assert_eq!(feature.name(), "HiZ Pyramid");
     assert!(!feature.description().is_empty());
@@ -80,7 +80,7 @@ fn hiz_builds_compute_pass() {
         b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
-    HiZBuildFeature::new().build(&mut graph, &world);
+    AcaciaHiZBuildFeature::new().build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), 2);
 }
@@ -95,8 +95,8 @@ fn hiz_appears_in_compiled_graph() {
         b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
 
-    super::super::DepthCopyFeature.build(&mut graph, &world);
-    HiZBuildFeature::new().build(&mut graph, &world);
+    super::super::AcaciaDepthCopyFeature.build(&mut graph, &world);
+    AcaciaHiZBuildFeature::new().build(&mut graph, &world);
 
     // Consumer that reads hiz_pyramid to keep it alive
     graph.add_pass("occlusion_cull", |b| {
@@ -130,8 +130,8 @@ fn full_depth_pipeline_pass_order() {
         b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
 
-    super::super::DepthCopyFeature.build(&mut graph, &world);
-    HiZBuildFeature::new().build(&mut graph, &world);
+    super::super::AcaciaDepthCopyFeature.build(&mut graph, &world);
+    AcaciaHiZBuildFeature::new().build(&mut graph, &world);
 
     // Terminal consumer
     graph.add_pass("consumer", |b| {
@@ -172,7 +172,7 @@ fn hiz_skips_pass_when_depth_linear_absent() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    HiZBuildFeature::new().build(&mut graph, &world);
+    AcaciaHiZBuildFeature::new().build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), 0);
 }

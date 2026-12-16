@@ -1,5 +1,5 @@
 use acacia_gpu::GpuTextureId;
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::EnvironmentEffects;
 use acacia_render::camera::CameraClearMode;
 use acacia_render::debug::compiled_pass_names;
@@ -40,9 +40,9 @@ fn deferred_pass_names(world: &World) -> Vec<String> {
             b.write_color("hdr", TextureFormat::Rgba16Float);
         });
     }
-    TonemapFeature::new().build(&mut graph, world);
+    AcaciaTonemapFeature::new().build(&mut graph, world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, world);
+    AcaciaCompositeFeature.build(&mut graph, world);
     graph.set_output("swapchain");
     let compiled = graph.compile().expect("graph should compile");
     compiled_pass_names(&graph, &compiled)

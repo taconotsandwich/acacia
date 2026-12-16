@@ -5,7 +5,7 @@ use acacia_rhi::TextureFormat;
 use acacia_ui_paint::UIRectInstance;
 use acacia_ui_paint::batch::{BatchKind, UIBatch, UIOverlayDrawList, UIWorldSpaceDrawList};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::feature::{UIOverlayTargetFeature, UIWorldSpaceFeature};
+use acacia_ui_paint::feature::{UIOverlayTargetFeature, AcaciaUIWorldSpaceFeature};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_prepared, scene};
 
@@ -78,7 +78,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
             frame,
         ));
         let mut pipeline = AcaciaRenderPipeline::new();
-        pipeline.add_feature(Box::new(UIWorldSpaceFeature::new("ldr", false)));
+        pipeline.add_feature(Box::new(AcaciaUIWorldSpaceFeature::new("ldr", false)));
         pipeline.add_feature(Box::new(UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)));
         world.insert_resource(pipeline);
     });

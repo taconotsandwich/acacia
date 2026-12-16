@@ -1,9 +1,9 @@
 use super::*;
 /// Screen-space UI rendered into its camera's viewport of the LDR target,
 /// depth tested against the scene.
-pub struct UIScreenCameraFeature;
+pub struct AcaciaUIScreenCameraFeature;
 
-impl AcaciaRenderFeature for UIScreenCameraFeature {
+impl AcaciaRenderFeature for AcaciaUIScreenCameraFeature {
     fn in_capture(&self) -> bool {
         false
     }

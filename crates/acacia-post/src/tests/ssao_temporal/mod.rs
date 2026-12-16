@@ -58,7 +58,7 @@ fn ssao_passes(world: &World) -> Vec<String> {
     graph.add_pass("gbuffer", |b| {
         b.write_color("normal", TextureFormat::Rgba16Float);
     });
-    crate::SsaoFeature::new().build(&mut graph, world);
+    crate::AcaciaSsaoFeature::new().build(&mut graph, world);
     pass_names(&graph)[2..].iter().map(|&name| name.to_owned()).collect()
 }
 

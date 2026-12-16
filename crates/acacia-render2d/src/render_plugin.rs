@@ -16,7 +16,7 @@ use crate::camera_jobs::{
     interleaved_camera2d_jobs, plan_interleaved_camera2d, prepare_render2d_output, render_interleaved_camera2d,
 };
 use crate::frame_prep::register_frame_prep_system;
-use crate::render_feature::feature::SpritesFeature;
+use crate::render_feature::feature::{AcaciaSpritesFeature, AcaciaWorldSpritesFeature};
 use crate::render_feature::{RenderDrawRegistry2D, SPRITE_COLOR_TARGET};
 use crate::render_resources::register_lazy_init_system;
 use crate::view_uniform::register_view_uniform_system;
@@ -82,13 +82,13 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     // An authored 2D renderer configures the `Camera2D` layer; in a 3D chain
     // the sprites the 3D cameras see draw in their own feature.
     registry.register("acacia::sprites", |_settings, _context| {
-        Ok(Box::new(SpritesFeature::camera_2d_layer("ldr")))
+        Ok(Box::new(AcaciaSpritesFeature::camera_2d_layer("ldr")))
     });
     registry.register("acacia::world_sprites", |_settings, context| {
         if context != acacia_render::config::AcaciaRendererContext::Renderer3D {
             return Err("world sprites require a 3D renderer".into());
         }
-        Ok(Box::new(SpritesFeature::world_sprites()))
+        Ok(Box::new(AcaciaWorldSpritesFeature))
     });
 }
 
@@ -123,13 +123,13 @@ fn insert_sprites_features(pipeline: &mut AcaciaRenderPipeline, light2d_active: 
     // meshes, and a `Camera2D`'s layer draws over the tone-mapped image.
     let has_3d = pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer");
     if has_3d {
-        insert_feature_in_canonical_order(pipeline, Box::new(SpritesFeature::world_sprites()));
+        insert_feature_in_canonical_order(pipeline, Box::new(AcaciaWorldSpritesFeature));
     }
     let layer = |target: &'static str| {
         Box::new(if has_3d {
-            SpritesFeature::camera_2d_layer(target)
+            AcaciaSpritesFeature::camera_2d_layer(target)
         } else {
-            SpritesFeature::with_target(target)
+            AcaciaSpritesFeature::with_target(target)
         })
     };
     let lit_target = if light2d_active {

@@ -191,12 +191,12 @@ fn decals_pass_appears_after_gbuffer_and_depth_copy() {
     let world = World::new();
 
     crate::pbr_features::GBufferFeature.build(&mut graph, &world);
-    acacia_post::DepthCopyFeature.build(&mut graph, &world);
+    acacia_post::AcaciaDepthCopyFeature.build(&mut graph, &world);
     DecalFeature::new().build(&mut graph, &world);
     crate::pbr_features::DeferredLightingFeature.build(&mut graph, &world);
-    acacia_post::TonemapFeature::new().build(&mut graph, &world);
+    acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    acacia_post::CompositeFeature.build(&mut graph, &world);
+    acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile with decals");
@@ -249,11 +249,11 @@ fn graph_compiles_with_decals_pass() {
 fn pipeline_validates_with_decals() {
     let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(crate::pbr_features::GBufferFeature));
-    pipeline.add_feature(Box::new(acacia_post::DepthCopyFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaDepthCopyFeature));
     pipeline.add_feature(Box::new(DecalFeature::new()));
     pipeline.add_feature(Box::new(crate::pbr_features::DeferredLightingFeature));
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     let result = pipeline.validate();
     match result {
         Ok(()) => {}

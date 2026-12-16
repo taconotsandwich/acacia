@@ -19,7 +19,7 @@ use acacia_loader::Handle;
 use acacia_render::{
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, AcaciaRenderPipeline, feature::AcaciaRenderFeature,
 };
-use acacia_render2d::{Camera2D, SpritesFeature, TextureAtlas};
+use acacia_render2d::{Camera2D, AcaciaSpritesFeature, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{
@@ -240,7 +240,7 @@ impl Scene {
         self.app.run_frame(FrameExecution::RenderOnly);
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, self.output);
-        SpritesFeature::default().build(&mut graph, &self.app.world);
+        AcaciaSpritesFeature::default().build(&mut graph, &self.app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = self.app.world.remove_resource::<TextureStore>().unwrap();
         graph

@@ -30,7 +30,7 @@ mod gpu;
 
 const MAX_BLUR_RADIUS: u32 = 8;
 
-/// Runtime settings for [`BloomFeature`]. The zones that reach a camera
+/// Runtime settings for [`AcaciaBloomFeature`]. The zones that reach a camera
 /// blend their [`BloomOverride`] into them for its view.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BloomConfig {
@@ -73,7 +73,7 @@ impl BloomSettings {
 }
 
 /// HDR bloom render feature that produces `bloomed_hdr`.
-pub struct BloomFeature {
+pub struct AcaciaBloomFeature {
     config: BloomConfig,
     /// Build-once cache for the bloom prefilter and combine pipelines, shared
     /// by per-frame execute closures. Keyed on the `f16`/`f32` shader variant
@@ -86,7 +86,7 @@ pub struct BloomFeature {
     combine_params: StreamedBuffer,
 }
 
-impl BloomFeature {
+impl AcaciaBloomFeature {
     pub fn new() -> Self {
         Self::with_config(BloomConfig::default())
     }
@@ -115,13 +115,13 @@ impl BloomFeature {
     }
 }
 
-impl Default for BloomFeature {
+impl Default for AcaciaBloomFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl AcaciaRenderFeature for BloomFeature {
+impl AcaciaRenderFeature for AcaciaBloomFeature {
     fn in_capture(&self) -> bool {
         false
     }

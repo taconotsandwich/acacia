@@ -5,7 +5,7 @@
 use acacia_app::App;
 use acacia_gpu::GpuTextureId;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature};
-use acacia_post::{CompositeFeature, SsaoConfig, SsrConfig, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, SsaoConfig, SsrConfig, AcaciaTonemapFeature};
 use acacia_render::AcaciaRenderPipeline;
 use acacia_render::graph::RenderGraph;
 
@@ -13,8 +13,8 @@ fn base_pipeline() -> AcaciaRenderPipeline {
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(GBufferFeature));
     pipeline.add_feature(Box::new(DeferredLightingFeature));
-    pipeline.add_feature(Box::new(TonemapFeature::new()));
-    pipeline.add_feature(Box::new(CompositeFeature));
+    pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     pipeline
 }
 

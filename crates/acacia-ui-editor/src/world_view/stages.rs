@@ -10,8 +10,8 @@ pub fn add_pipeline_features(app: &mut App) {
     let Some(pipeline) = app.world.get_resource_mut::<AcaciaRenderPipeline>() else {
         return;
     };
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIWorldSpaceFeature::default()));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UIScreenCameraFeature));
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIWorldSpaceFeature::default()));
+    pipeline.add_feature(Box::new(acacia_ui_paint::AcaciaUIScreenCameraFeature));
 }
 
 const UI_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {

@@ -49,12 +49,12 @@ impl Default for MotionBlurConfig {
 /// Blurs moving surfaces only for cameras that opt into motion blur.
 /// Tile and neighbour maxima let a moving foreground reach static pixels
 /// around its edge; depth-aware reconstruction preserves occlusion.
-pub struct MotionBlurFeature {
+pub struct AcaciaMotionBlurFeature {
     config: MotionBlurConfig,
     pipelines: [Arc<PostPipelineCell<gpu::Pipeline>>; 3],
 }
 
-impl MotionBlurFeature {
+impl AcaciaMotionBlurFeature {
     pub fn new() -> Self {
         Self::default()
     }
@@ -71,7 +71,7 @@ impl MotionBlurFeature {
     }
 }
 
-impl Default for MotionBlurFeature {
+impl Default for AcaciaMotionBlurFeature {
     fn default() -> Self {
         Self::with_config(MotionBlurConfig::default())
     }
@@ -186,7 +186,7 @@ fn motion_pipeline(
     cell.get_or_try_build(key, || gpu::Pipeline::build(gpu, package, kind, key))
 }
 
-impl AcaciaRenderFeature for MotionBlurFeature {
+impl AcaciaRenderFeature for AcaciaMotionBlurFeature {
     fn draws_in_output(&self, world: &World) -> bool {
         crate::camera_effect_availability::available_in_view(world)
     }

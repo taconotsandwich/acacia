@@ -10,8 +10,8 @@
 //! themselves from `acacia-post`.
 
 use acacia_post::{
-    DepthCopyFeature, DepthOfFieldConfig, DepthOfFieldFeature, MotionBlurConfig, MotionBlurFeature, SsaoConfig,
-    SsaoFeature, TemporalAaConfig, TemporalAaFeature, TemporalAntiAliasingQuality,
+    AcaciaDepthCopyFeature, DepthOfFieldConfig, AcaciaDepthOfFieldFeature, MotionBlurConfig, AcaciaMotionBlurFeature, SsaoConfig,
+    AcaciaSsaoFeature, TemporalAntiAliasingConfig, AcaciaTemporalAntiAliasingFeature, TemporalAntiAliasingQuality,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::config::settings::{setting_f32, setting_f32_in_range, setting_u32, setting_u32_at_least};
@@ -41,7 +41,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
     });
     registry.register("acacia::gbuffer", |_settings, _context| Ok(Box::new(GBufferFeature)));
     registry.register("acacia::depth_copy", |_settings, _context| {
-        Ok(Box::new(DepthCopyFeature))
+        Ok(Box::new(AcaciaDepthCopyFeature))
     });
     registry.register("acacia::decal", |_settings, _context| {
         Ok(Box::new(DecalFeature::new()))
@@ -54,7 +54,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             enabled: true,
             history_weight: setting_f32(settings, "history_weight", SsaoConfig::default().history_weight)?,
         };
-        Ok(Box::new(SsaoFeature::with_config(config)))
+        Ok(Box::new(AcaciaSsaoFeature::with_config(config)))
     });
     registry.register("acacia::contact_shadow", |settings, _context| {
         Ok(Box::new(crate::ContactShadowFeature::with_config(
@@ -68,7 +68,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         Ok(Box::new(crate::SubsurfaceFeature::new()))
     });
     registry.register("acacia::depth_of_field", |settings, _context| {
-        Ok(Box::new(DepthOfFieldFeature::with_config(DepthOfFieldConfig {
+        Ok(Box::new(AcaciaDepthOfFieldFeature::with_config(DepthOfFieldConfig {
             max_blur_radius: setting_f32_in_range(
                 settings,
                 "max_blur_radius",
@@ -89,14 +89,14 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             max_blur_radius: setting_f32_in_range(settings, "max_blur_radius", defaults.max_blur_radius, 0.0, 0.1)?,
             sample_count,
         };
-        Ok(Box::new(MotionBlurFeature::with_config(config)))
+        Ok(Box::new(AcaciaMotionBlurFeature::with_config(config)))
     });
     registry.register("acacia::temporal_anti_aliasing", |settings, _context| {
-        let defaults = TemporalAaConfig::default();
+        let defaults = TemporalAntiAliasingConfig::default();
         let quality = setting_u32(settings, "quality", defaults.quality.index())?;
         let quality = TemporalAntiAliasingQuality::from_index(quality)
             .ok_or_else(|| format!("setting \"quality\" must be 0 (Low), 1 (Medium) or 2 (High); got {quality}"))?;
-        let config = TemporalAaConfig {
+        let config = TemporalAntiAliasingConfig {
             quality,
             sharpness: setting_f32_in_range(settings, "sharpness", defaults.sharpness, 0.0, 1.0)?,
             current_frame_weight: setting_f32_in_range(
@@ -108,7 +108,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             )?,
             anti_flicker: setting_f32_in_range(settings, "anti_flicker", defaults.anti_flicker, 0.0, 1.0)?,
         };
-        Ok(Box::new(TemporalAaFeature::with_config(config)))
+        Ok(Box::new(AcaciaTemporalAntiAliasingFeature::with_config(config)))
     });
     registry.register("acacia::volumetric", |settings, _context| {
         for key in settings.keys() {
@@ -122,7 +122,7 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
             setting_u32_in_range(settings, "grid_height", 90, 1, 256)?,
             setting_u32_in_range(settings, "depth_slices", 64, 1, 256)?,
         );
-        Ok(Box::new(acacia_post::VolumetricFeature::with_config(
+        Ok(Box::new(acacia_post::AcaciaVolumetricFeature::with_config(
             acacia_post::VolumetricConfig {
                 grid_size,
                 enabled: true,

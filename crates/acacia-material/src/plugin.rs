@@ -4,7 +4,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, SamplerCache, TextureSt
 use acacia_light3d::shadow::{ShadowConfig, ShadowState};
 use acacia_loader::AssetServer;
 use acacia_post::{
-    CompositeFeature, ExposureMeterFeature, TemporalAaFeature, TonemapFeature, adapt_camera_exposure,
+    AcaciaCompositeFeature, ExposureMeterFeature, AcaciaTemporalAntiAliasingFeature, AcaciaTonemapFeature, adapt_camera_exposure,
     install_exposure_meter, read_back_view_luminance,
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
@@ -119,7 +119,7 @@ impl Plugin for UnlitPlugin {
         // rebuild the conservative max-depth HiZ pyramid, then update HiZ
         // history and recover disocclusions into loaded G-buffer attachments.
         pipeline.add_feature(Box::new(Phase1DepthCopyFeature));
-        pipeline.add_feature(Box::new(acacia_post::HiZBuildFeature::new()));
+        pipeline.add_feature(Box::new(acacia_post::AcaciaHiZBuildFeature::new()));
         pipeline.add_feature(Box::new(GBufferPhase2Feature::default()));
         // The forward paths' stand-in for the G-buffer the screen-space
         // features read, drawn only while one draws. It precedes the depth
@@ -163,9 +163,9 @@ impl Plugin for UnlitPlugin {
         // and the post effects; it adds nothing for the other cameras.
         pipeline.add_feature(Box::new(ExposureMeterFeature));
         pipeline.add_feature(Box::new(ImmediateDepthFeature));
-        pipeline.add_feature(Box::new(TemporalAaFeature::new()));
-        pipeline.add_feature(Box::new(TonemapFeature::new()));
-        pipeline.add_feature(Box::new(CompositeFeature));
+        pipeline.add_feature(Box::new(AcaciaTemporalAntiAliasingFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+        pipeline.add_feature(Box::new(AcaciaCompositeFeature));
         pipeline.add_feature(Box::new(ImmediateOverlayFeature));
         let history_index = ["acacia::exposure", "acacia::immediate_depth"]
             .into_iter()

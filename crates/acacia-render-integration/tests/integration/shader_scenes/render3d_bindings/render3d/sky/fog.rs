@@ -2,7 +2,7 @@
 use acacia_environment::VolumetricFog;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_post::{VolumetricConfig, VolumetricFeature};
+use acacia_post::{VolumetricConfig, AcaciaVolumetricFeature};
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use glam::UVec3;
 
@@ -40,7 +40,7 @@ pub fn qualify(gpu: &GpuDevice) {
                         let sky = pipeline.feature_index("acacia::sky").unwrap();
                         pipeline.insert_feature(
                             sky,
-                            Box::new(VolumetricFeature::with_config(VolumetricConfig {
+                            Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
                                 grid_size: UVec3::new(16, 16, 32),
                                 ..Default::default()
                             })),
@@ -146,7 +146,7 @@ fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
                                 let sky = pipeline.feature_index("acacia::sky").unwrap();
                                 pipeline.insert_feature(
                                     sky,
-                                    Box::new(VolumetricFeature::with_config(VolumetricConfig {
+                                    Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
                                         grid_size: UVec3::new(16, 16, 32),
                                         ..Default::default()
                                     })),

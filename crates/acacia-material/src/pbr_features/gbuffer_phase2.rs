@@ -144,7 +144,7 @@ pub(super) fn add_depth_copy_compute_pass(graph: &mut RenderGraph, world: &World
     });
 }
 
-/// Copies phase-1 Deferred scene depth into `depth_linear` so `HiZBuildFeature`
+/// Copies phase-1 Deferred scene depth into `depth_linear` so `AcaciaHiZBuildFeature`
 /// can rebuild the max-depth occlusion pyramid before [`GBufferPhase2Feature`].
 #[derive(Default)]
 pub(crate) struct Phase1DepthCopyFeature;

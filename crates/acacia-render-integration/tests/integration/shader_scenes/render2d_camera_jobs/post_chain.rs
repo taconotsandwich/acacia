@@ -36,8 +36,8 @@ fn post_chain_app(gpu: &GpuDevice) -> App {
     // The 2D-only runtime installs the chain before the 2D plugins, which
     // place the layer ahead of the tone map.
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     let mut app = render2d_app(gpu, &registries, pipeline);
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     app
@@ -201,7 +201,7 @@ fn composite_keeps_the_ldr_colour_in_every_frame_output_format() {
         let ldr = image.get().unwrap().gpu_texture.unwrap();
         let mut pipeline = AcaciaRenderPipeline::new();
         pipeline.add_feature(Box::new(CompositeLdrInput(ldr)));
-        pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+        pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
         app.add_resource(pipeline);
         acacia_post::install_fullscreen_pipelines(&mut app.world);
         let (mut app, output) = window_app(&gpu, app, format);

@@ -2,7 +2,7 @@ use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
 use acacia_ui_paint::batch::{UICanvasDrawEntry, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
-use acacia_ui_paint::feature::{UIOverlayFeature, UIScreenCameraFeature, UIWorldSpaceFeature};
+use acacia_ui_paint::feature::{AcaciaUIOverlayFeature, AcaciaUIScreenCameraFeature, AcaciaUIWorldSpaceFeature};
 
 #[derive(Debug, Clone, Copy)]
 pub enum CanvasMode {
@@ -22,7 +22,7 @@ pub fn prepare(world: &mut World, mut entry: UICanvasDrawEntry, mode: CanvasMode
     match mode {
         CanvasMode::Overlay => {
             world.insert_resource(UIOverlayDrawList { entries: vec![entry] });
-            Box::new(UIOverlayFeature)
+            Box::new(AcaciaUIOverlayFeature)
         }
         CanvasMode::Camera { screen_rect } => {
             entry.target_camera = Some(camera);
@@ -36,7 +36,7 @@ pub fn prepare(world: &mut World, mut entry: UICanvasDrawEntry, mode: CanvasMode
                 culling_mask: u32::MAX,
             });
             world.insert_resource(UIScreenCameraDrawList { entries: vec![entry] });
-            Box::new(UIScreenCameraFeature)
+            Box::new(AcaciaUIScreenCameraFeature)
         }
         CanvasMode::World {
             projection,
@@ -58,7 +58,7 @@ pub fn prepare(world: &mut World, mut entry: UICanvasDrawEntry, mode: CanvasMode
                 None,
             ));
             world.insert_resource(UIWorldSpaceDrawList { entries: vec![entry] });
-            Box::new(UIWorldSpaceFeature::new("ldr", depth_attachment))
+            Box::new(AcaciaUIWorldSpaceFeature::new("ldr", depth_attachment))
         }
     }
 }

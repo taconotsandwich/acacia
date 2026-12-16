@@ -103,9 +103,9 @@ use render::{
 
 /// Screen-space UI, drawn once per frame, in the output its render system
 /// plans, so it draws over the cameras that render before it.
-pub struct UIOverlayFeature;
+pub struct AcaciaUIOverlayFeature;
 
-/// [`UIOverlayFeature`] into `target` rather than the LDR target.
+/// [`AcaciaUIOverlayFeature`] into `target` rather than the LDR target.
 pub struct UIOverlayTargetFeature {
     target: &'static str,
 }
@@ -116,7 +116,7 @@ impl UIOverlayTargetFeature {
     }
 }
 
-impl AcaciaRenderFeature for UIOverlayFeature {
+impl AcaciaRenderFeature for AcaciaUIOverlayFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -320,9 +320,9 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
 
 mod screen_camera;
 pub use layer::UILayerHandles;
-pub use screen_camera::{UIScreenCameraFeature, UIScreenCameraTargetFeature};
+pub use screen_camera::{AcaciaUIScreenCameraFeature, UIScreenCameraTargetFeature};
 mod world;
-pub use world::{PreparedWorldUI, UIWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
+pub use world::{PreparedWorldUI, AcaciaUIWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
 
 #[cfg(test)]
 #[path = "tests/feature/mod.rs"]

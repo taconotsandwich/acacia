@@ -1,4 +1,4 @@
-//! The pipelines and bindings [`DepthOfFieldFeature`](super::DepthOfFieldFeature)
+//! The pipelines and bindings [`AcaciaDepthOfFieldFeature`](super::AcaciaDepthOfFieldFeature)
 //! draws with. Every pass binds the same four things: a colour, the view's
 //! depth, a linear sampler and the lens.
 

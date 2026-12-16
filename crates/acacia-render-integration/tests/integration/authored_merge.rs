@@ -242,7 +242,7 @@ rendering_path = 2
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
     pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -284,11 +284,11 @@ enabled = true
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
     pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());
 
@@ -319,7 +319,7 @@ fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() 
     // BrowserQuest shape: a 2D-only composition (render2d + ui, no render3d, no
     // light2d) whose authored 2D renderer lists sprites and ui_overlay with
     // empty settings tables. The plugin-built baseline targets the swapchain
-    // (SpritesFeature::default), matching the real 2D runtime's overlay flavor
+    // (AcaciaSpritesFeature::default), matching the real 2D runtime's overlay flavor
     // (UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
     // exists in a 2D-only player, so a sprites pass reconstructed to the ldr
     // intermediate would leave the swapchain-targeted overlay unsatisfiable.
@@ -327,7 +327,7 @@ fn additive_2d_only_keeps_swapchain_sprites_for_settingsless_authored_entries() 
     // stays on the swapchain and the merged pipeline validates.
     let mut world = World::new();
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::default()));
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::default()));
     pipeline.add_feature(Box::new(acacia_ui_paint::UIOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -454,7 +454,7 @@ fn additive_2d_config_without_sprites_baseline_is_loud_error() {
     for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(&registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     let before: Vec<&'static str> = pipeline.feature_info().iter().map(|f| f.id).collect();
     world.insert_resource(pipeline);
     world.insert_resource(full_registry());

@@ -32,8 +32,8 @@ fn pipeline_validates_with_skybox() {
     pipeline.add_feature(Box::new(crate::pbr_features::DeferredLightingFeature));
     pipeline.add_feature(Box::new(crate::features::OpaqueUnlitFeature));
     pipeline.add_feature(Box::new(SkyFeature::default()));
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     assert!(pipeline.validate().is_ok());
 }
 
@@ -55,10 +55,10 @@ fn frame_graph_compiles_with_skybox() {
 
     crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
     SkyFeature::default().build(&mut graph, &world);
-    acacia_post::TonemapFeature::new().build(&mut graph, &world);
+    acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    acacia_post::CompositeFeature.build(&mut graph, &world);
+    acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile with skybox");

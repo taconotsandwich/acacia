@@ -5,8 +5,8 @@ use acacia_gpu::test_helpers::try_init_gpu;
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{
-    AntiAliasingFeature, BloomFeature, ColorGradingFeature, HiZBuildFeature, SsaoFeature, SsrFeature, TonemapFeature,
-    VolumetricFeature,
+    AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaHiZBuildFeature, AcaciaSsaoFeature, AcaciaSsrFeature, AcaciaTonemapFeature,
+    AcaciaVolumetricFeature,
 };
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
@@ -125,14 +125,14 @@ fn still_frames_write_no_post_parameters() {
     let gpu = counting_device();
     let world = post_world(&gpu);
     let features: Vec<Box<dyn AcaciaRenderFeature>> = vec![
-        Box::new(HiZBuildFeature::new()),
-        Box::new(SsaoFeature::new()),
-        Box::new(VolumetricFeature::new()),
-        Box::new(SsrFeature::new()),
-        Box::new(BloomFeature::new()),
-        Box::new(ColorGradingFeature::new()),
-        Box::new(TonemapFeature::new()),
-        Box::new(AntiAliasingFeature::new()),
+        Box::new(AcaciaHiZBuildFeature::new()),
+        Box::new(AcaciaSsaoFeature::new()),
+        Box::new(AcaciaVolumetricFeature::new()),
+        Box::new(AcaciaSsrFeature::new()),
+        Box::new(AcaciaBloomFeature::new()),
+        Box::new(AcaciaColorGradingFeature::new()),
+        Box::new(AcaciaTonemapFeature::new()),
+        Box::new(AcaciaAntiAliasingFeature::new()),
     ];
     let mut frames = Frames::default();
     let target = frames.target(&gpu, SIZE, TextureFormat::Rgba8Unorm);

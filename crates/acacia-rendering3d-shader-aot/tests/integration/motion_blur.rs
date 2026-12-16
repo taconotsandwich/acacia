@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
-use acacia_post::{MotionBlurConfig, MotionBlurFeature};
+use acacia_post::{MotionBlurConfig, AcaciaMotionBlurFeature};
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{FrameTarget, AcaciaRenderPipeline};
 use acacia_render3d::{Camera3D, CameraEffects, MeshFilter, MeshRenderer};
@@ -31,7 +31,7 @@ impl BlurView {
         pipeline.set_feature_enabled("acacia::bloom", false);
         insert_feature_in_canonical_order(
             pipeline,
-            Box::new(MotionBlurFeature::with_config(MotionBlurConfig {
+            Box::new(AcaciaMotionBlurFeature::with_config(MotionBlurConfig {
                 amount,
                 max_blur_radius: 0.1,
                 sample_count: 24,

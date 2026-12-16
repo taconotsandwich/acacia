@@ -85,8 +85,8 @@ pub(super) fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegi
     for id in ["acacia::opaque", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_render2d::SpritesFeature::with_target("ldr")));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::with_target("ldr")));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     pipeline
 }
 

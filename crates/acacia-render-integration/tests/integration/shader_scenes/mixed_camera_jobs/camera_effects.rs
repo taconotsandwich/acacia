@@ -10,7 +10,7 @@ use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_post::{DepthOfFieldConfig, DepthOfFieldFeature};
+use acacia_post::{DepthOfFieldConfig, AcaciaDepthOfFieldFeature};
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{CameraViewport, FrameTarget, AcaciaRenderPipeline, RenderTargetSettings};
 use acacia_render3d::{Camera3D, CameraEffects, MaterialId, MeshFilter, MeshRenderer, Projection};
@@ -99,7 +99,7 @@ fn add_depth_of_field(app: &mut App, max_blur_radius: f32) {
     pipeline.set_feature_enabled("acacia::bloom", false);
     insert_feature_in_canonical_order(
         pipeline,
-        Box::new(DepthOfFieldFeature::with_config(DepthOfFieldConfig { max_blur_radius })),
+        Box::new(AcaciaDepthOfFieldFeature::with_config(DepthOfFieldConfig { max_blur_radius })),
     );
 }
 

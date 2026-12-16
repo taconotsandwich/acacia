@@ -14,11 +14,11 @@
 //! ```
 //!
 //! Anything that needs `depth_linear` (SSAO, SSR, decals) implicitly
-//! requires [`DepthCopyFeature`]; the plugin registers it automatically when
+//! requires [`AcaciaDepthCopyFeature`]; the plugin registers it automatically when
 //! at least one such consumer is enabled.
 
 use acacia_app::{App, Plugin};
-use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature, SsrConfig, SsrFeature};
+use acacia_post::{AcaciaDepthCopyFeature, SsaoConfig, AcaciaSsaoFeature, SsrConfig, AcaciaSsrFeature};
 use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline};
 
 use crate::decal_feature::DecalFeature;
@@ -26,7 +26,7 @@ use crate::{ContactShadowConfig, ContactShadowFeature};
 
 /// Opt-in toggles for the advanced rendering passes. All features are off by
 /// default; turning a feature on registers its [`AcaciaRenderFeature`] (and any
-/// implicit prerequisites such as [`DepthCopyFeature`]) and stores its config
+/// implicit prerequisites such as [`AcaciaDepthCopyFeature`]) and stores its config
 /// as a resource.
 ///
 /// [`AcaciaRenderFeature`]: acacia_render::feature::AcaciaRenderFeature
@@ -44,7 +44,7 @@ pub struct AdvancedRenderingConfig {
 
 impl AdvancedRenderingConfig {
     /// True when any feature that reads `depth_linear` is enabled. In that
-    /// case the plugin registers [`DepthCopyFeature`] so the read is
+    /// case the plugin registers [`AcaciaDepthCopyFeature`] so the read is
     /// satisfied.
     fn needs_depth_copy(&self) -> bool {
         self.ssao.is_some() || self.ssr.is_some() || self.decals || self.contact_shadows.is_some()
@@ -103,7 +103,7 @@ impl Plugin for AdvancedRenderingPlugin {
 
         // depth_copy is a prerequisite for anything that samples depth_linear.
         if cfg.needs_depth_copy() {
-            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(DepthCopyFeature));
+            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(AcaciaDepthCopyFeature));
         }
 
         if cfg.decals {
@@ -114,7 +114,7 @@ impl Plugin for AdvancedRenderingPlugin {
             insert_before_or_append(
                 pipeline,
                 "acacia::deferred_lighting",
-                Box::new(SsaoFeature::with_config(ssao_cfg)),
+                Box::new(AcaciaSsaoFeature::with_config(ssao_cfg)),
             );
         }
 
@@ -130,7 +130,7 @@ impl Plugin for AdvancedRenderingPlugin {
             insert_before_or_append(
                 pipeline,
                 "acacia::deferred_lighting",
-                Box::new(SsrFeature::with_config(ssr_cfg)),
+                Box::new(AcaciaSsrFeature::with_config(ssr_cfg)),
             );
         }
 

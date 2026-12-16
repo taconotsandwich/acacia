@@ -2,7 +2,7 @@
 
 The 2D renderer: `Camera2D`, sprite and atlas assets, the
 `SpriteRenderer` component and its sort markers, and the one
-painter-ordered pass (`SpritesFeature`) that draws sprites and the 2D
+painter-ordered pass (`AcaciaSpritesFeature`) that draws sprites and the 2D
 draws other packages contribute.
 
 Package: `acacia-rendering2d`. Zone: runtime.
@@ -35,7 +35,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D`, screen and world conversions, `ExclusiveCamera2D`, `Render2DView` |
 | `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `parallax`, `visibility` | `SpriteRenderer`, sort markers and `sprite_sort_key`, parallax, `VisibilityBitset2D` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
-| `render_feature` | `collect_sprites` (on-demand CPU inspection); `feature` (`SpritesFeature`), `sprite_batch` (indirect slice and fallback submission), `contributor` (`RenderDrawRegistry2D`), `motion` and `world_lighting` |
+| `render_feature` | `collect_sprites` (on-demand CPU inspection); `feature` (`AcaciaSpritesFeature`, `AcaciaWorldSpritesFeature`), `sprite_batch` (indirect slice and fallback submission), `contributor` (`RenderDrawRegistry2D`), `motion` and `world_lighting` |
 | `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`) with incremental ECS sync in `gpu_table::sync`; `SpriteGpuCuller`, indirect slice schedule and bindless draw buffers |
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
 | `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), AOT variant sets in `pipeline::shader_variants`; `SpriteRenderResources` with bundle caching in `render_resources::pipelines` |
@@ -46,9 +46,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Key types
 
-- `SpritesFeature`: the painter pass, drawing every view, a `Camera2D`
-  layer over a 3D chain's tone-mapped image, or a 3D camera's world
-  sprites into `hdr`.
+- `AcaciaSpritesFeature` and `AcaciaWorldSpritesFeature`: the painter passes,
+  drawing 2D views (`Camera2D` standalone or over a 3D chain's tone-mapped
+  image) and a 3D camera's world sprites into `hdr`.
 - `SpriteGpuTable` and `GpuSpriteRecord`: persistent 112-byte per-sprite
   GPU table updated incrementally from ECS change readers and removal
   hooks, holding current and previous transforms for motion vectors.
@@ -72,7 +72,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 2. `render_2d_pipeline_system` renders each active `Camera2D` as its own
    job, lowest priority first; output preparation updates the view's
    table metadata without walking unchanged entities.
-3. `SpritesFeature::build` schedules `sprite_cull` (`sprite_world_cull`
+3. `AcaciaSpritesFeature::build` schedules `sprite_cull` (`sprite_world_cull`
    for 3D views) to cull, sort, pack and slice visible sprites on the
    GPU, then draws the `K + 1` indirect slices interleaved with
    contributed draws and world UI in one pass (falling back to CPU table

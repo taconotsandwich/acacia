@@ -357,7 +357,7 @@ impl SpriteRenderResources {
 /// is fresh — a single `matches()` check after the initial probe.
 ///
 /// Format selection: prefers the active `FrameTarget` format (the swapchain
-/// on a windowed runtime) so a 2D-only pipeline whose `SpritesFeature`
+/// on a windowed runtime) so a 2D-only pipeline whose `AcaciaSpritesFeature`
 /// writes to `"swapchain"` ends up with a pipeline matching the actual color
 /// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
 /// builds (tests, server, editor offscreen) where no swapchain exists yet.

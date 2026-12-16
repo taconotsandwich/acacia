@@ -1,6 +1,6 @@
 //! Depth of field from the lens of the 3D camera being rendered.
 //!
-//! [`DepthOfFieldFeature`] blurs what lies off the plane a camera's lens
+//! [`AcaciaDepthOfFieldFeature`] blurs what lies off the plane a camera's lens
 //! focuses on, for the cameras whose effects name
 //! [`CameraEffects::DEPTH_OF_FIELD`], by as much as a thin lens of the
 //! camera's focal length, aperture and focus distance would. It adds three
@@ -45,7 +45,7 @@ const HALF_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// a focus distance at or inside the focal length blurs by a finite amount.
 const MIN_FOCUS_GAP: f32 = 1e-4;
 
-/// Runtime settings for [`DepthOfFieldFeature`].
+/// Runtime settings for [`AcaciaDepthOfFieldFeature`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DepthOfFieldConfig {
     /// The largest circle of confusion radius drawn, as a fraction of the
@@ -61,7 +61,7 @@ impl Default for DepthOfFieldConfig {
 
 /// Blurs the view of each perspective 3D camera whose effects name depth of
 /// field by its lens, and leaves the views of the other cameras untouched.
-pub struct DepthOfFieldFeature {
+pub struct AcaciaDepthOfFieldFeature {
     config: DepthOfFieldConfig,
     /// The setup and gather pipelines, which draw into half-resolution
     /// targets of a fixed format.
@@ -71,7 +71,7 @@ pub struct DepthOfFieldFeature {
     composite: Arc<PostPipelineCell<CompositePipeline>>,
 }
 
-impl DepthOfFieldFeature {
+impl AcaciaDepthOfFieldFeature {
     pub fn new() -> Self {
         Self::with_config(DepthOfFieldConfig::default())
     }
@@ -89,7 +89,7 @@ impl DepthOfFieldFeature {
     }
 }
 
-impl Default for DepthOfFieldFeature {
+impl Default for AcaciaDepthOfFieldFeature {
     fn default() -> Self {
         Self::new()
     }
@@ -168,7 +168,7 @@ pub(crate) fn current_lens_params(world: &World, max_blur_radius: f32) -> Option
     lens_params(&camera, settings.max_blur_radius)
 }
 
-impl AcaciaRenderFeature for DepthOfFieldFeature {
+impl AcaciaRenderFeature for AcaciaDepthOfFieldFeature {
     fn draws_in_output(&self, world: &World) -> bool {
         crate::camera_effect_availability::available_in_view(world)
     }

@@ -69,9 +69,9 @@ fn build_depth_copy_pipeline(
 /// The compute pass reads the single-sampled depth (its resolve under
 /// multisampling) and writes a dedicated `depth_linear` texture, so
 /// downstream effects (HiZ, SSAO, SSR) sample a float texture.
-pub struct DepthCopyFeature;
+pub struct AcaciaDepthCopyFeature;
 
-impl AcaciaRenderFeature for DepthCopyFeature {
+impl AcaciaRenderFeature for AcaciaDepthCopyFeature {
     fn id(&self) -> &'static str {
         "acacia::depth_copy"
     }

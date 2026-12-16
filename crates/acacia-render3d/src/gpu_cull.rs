@@ -353,7 +353,7 @@ impl AcaciaRenderFeature for GpuCullFeature {
             // Optionally read HiZ pyramid for occlusion culling. The
             // dependency is declared only when hiz_enabled is true AND the
             // hiz_pyramid resource is already present in the graph (i.e.,
-            // HiZBuildFeature has been registered). When both conditions
+            // AcaciaHiZBuildFeature has been registered). When both conditions
             // hold, the culling shader is compiled with the HAS_HIZ define,
             // enabling the HiZ occlusion test against the previous frame's
             // depth pyramid.

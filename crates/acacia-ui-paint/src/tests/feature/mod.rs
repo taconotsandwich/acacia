@@ -366,7 +366,7 @@ fn overlay_pass_reads_only_its_own_canvass_root_layers() {
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
-    UIOverlayFeature.build(&mut graph, &world);
+    AcaciaUIOverlayFeature.build(&mut graph, &world);
 
     assert_eq!(
         acacia_render::debug::pass_names(&graph),

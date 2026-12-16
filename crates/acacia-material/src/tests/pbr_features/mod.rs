@@ -2,7 +2,7 @@ use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 
 #[test]
 fn gbuffer_feature_produces_slots() {
@@ -43,8 +43,8 @@ fn pipeline_validates_with_pbr_features() {
     let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(GBufferFeature));
     pipeline.add_feature(Box::new(DeferredLightingFeature));
-    pipeline.add_feature(Box::new(TonemapFeature::new()));
-    pipeline.add_feature(Box::new(CompositeFeature));
+    pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     assert!(pipeline.validate().is_ok());
 }
 
@@ -155,10 +155,10 @@ fn deferred_frame_graph_pass_order() {
 
     GBufferFeature.build(&mut graph, &world);
     DeferredLightingFeature.build(&mut graph, &world);
-    TonemapFeature::new().build(&mut graph, &world);
+    AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
-    CompositeFeature.build(&mut graph, &world);
+    AcaciaCompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
     let compiled = graph.compile().expect("graph should compile");

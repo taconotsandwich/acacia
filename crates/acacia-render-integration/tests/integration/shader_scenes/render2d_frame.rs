@@ -12,7 +12,7 @@ use acacia_render::{
     ScreenSize, feature::AcaciaRenderFeature,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderResources, SpritesFeature, TextureAtlas,
+    Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderResources, AcaciaSpritesFeature, TextureAtlas,
 };
 use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
@@ -207,7 +207,7 @@ fn tilemap_draw_matches_drawable_acquired_after_update_and_changed_between_frame
 
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
-        SpritesFeature::default().build(&mut graph, &app.world);
+        AcaciaSpritesFeature::default().build(&mut graph, &app.world);
         graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
         let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
         graph

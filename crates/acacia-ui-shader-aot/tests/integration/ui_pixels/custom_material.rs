@@ -21,7 +21,7 @@ use acacia_ui_api::UIElementId;
 use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_ui_paint::UIGpuBuffers;
-use acacia_ui_paint::feature::UIOverlayFeature;
+use acacia_ui_paint::feature::AcaciaUIOverlayFeature;
 use acacia_ui_script::UIPresentationCommands;
 use acacia_value::Value;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -369,7 +369,7 @@ fn render_overlay(gpu: &GpuDevice, world: &World) -> Vec<u8> {
     render_prepared(
         gpu,
         world,
-        &UIOverlayFeature,
+        &AcaciaUIOverlayFeature,
         TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         [SIZE; 2],

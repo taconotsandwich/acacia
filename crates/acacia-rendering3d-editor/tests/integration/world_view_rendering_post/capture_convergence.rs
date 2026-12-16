@@ -1,6 +1,6 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
-use acacia_post::TemporalAaConfig;
-use acacia_post::TemporalAaFeature;
+use acacia_post::TemporalAntiAliasingConfig;
+use acacia_post::AcaciaTemporalAntiAliasingFeature;
 use acacia_render::AcaciaRenderPipeline;
 use acacia_render::ViewHistoryStore;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -23,7 +23,7 @@ fn capture_finishes_the_temporal_frames_its_view_requests() {
     );
     acacia_render::config::insert_feature_in_canonical_order(
         renderer.app.world.resource_mut::<AcaciaRenderPipeline>(),
-        Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
+        Box::new(AcaciaTemporalAntiAliasingFeature::with_config(TemporalAntiAliasingConfig {
             current_frame_weight: 0.25,
             ..Default::default()
         })),

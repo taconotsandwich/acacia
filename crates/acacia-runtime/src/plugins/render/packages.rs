@@ -78,8 +78,8 @@ fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
     let Some(pipeline) = app.world.get_resource_mut::<acacia_render::AcaciaRenderPipeline>() else {
         return;
     };
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
 }
 
 #[cfg(all(

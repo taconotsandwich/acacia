@@ -39,7 +39,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
         .unwrap();
     app.world
         .resource_mut::<AcaciaRenderPipeline>()
-        .insert_feature(index, Box::new(acacia_post::DepthCopyFeature));
+        .insert_feature(index, Box::new(acacia_post::AcaciaDepthCopyFeature));
     acacia_vfx::unstable::set_gpu_particle_readback(&mut app.world, false);
 
     let material = MaterialId(AssetId::new());

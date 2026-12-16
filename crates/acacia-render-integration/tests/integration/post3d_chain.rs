@@ -10,7 +10,7 @@
 use acacia_binary::Table;
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_post::{CompositeFeature, TonemapFeature};
+use acacia_post::{AcaciaCompositeFeature, AcaciaTonemapFeature};
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{PipelineSlot, AcaciaRenderFeature};
@@ -61,9 +61,9 @@ fn baseline_3d_world() -> World {
 
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneGeometryStub));
-    pipeline.add_feature(Box::new(TonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
     pipeline.add_feature(Box::new(UIOverlayTargetFeature::new("ldr")));
-    pipeline.add_feature(Box::new(CompositeFeature));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     world.insert_resource(pipeline);
 
     let registry = RenderFeatureConstructorRegistry::ensure_in(&mut world);

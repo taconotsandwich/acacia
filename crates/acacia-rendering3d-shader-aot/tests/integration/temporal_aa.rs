@@ -12,7 +12,7 @@ use acacia_gizmos::{GizmoDepthMode, Gizmos3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_post::TemporalAaFeature;
+use acacia_post::AcaciaTemporalAntiAliasingFeature;
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::jitter::jitter_phase_count;
@@ -124,7 +124,7 @@ impl TemporalView {
     fn resolve_temporally(&mut self) {
         insert_feature_in_canonical_order(
             self.app.world.resource_mut::<AcaciaRenderPipeline>(),
-            Box::new(TemporalAaFeature::new()),
+            Box::new(AcaciaTemporalAntiAliasingFeature::new()),
         );
     }
 

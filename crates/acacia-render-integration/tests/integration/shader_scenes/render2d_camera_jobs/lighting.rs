@@ -366,7 +366,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                 ])
                 .collect();
             let mut pipeline = AcaciaRenderPipeline::new();
-            pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+            pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
             let mut app = render2d_resources(&gpu, &registries, pipeline);
             app.world
                 .resource_mut::<acacia_render::RenderTargetSettings>()
@@ -380,11 +380,11 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             let ldr = texture(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>(), ldr_format);
             let mut chain = AcaciaRenderPipeline::new();
             chain.add_feature(Box::new(super::post_chain::CompositeLdrInput(ldr)));
-            chain.add_feature(Box::new(acacia_render2d::SpritesFeature::camera_2d_layer(
+            chain.add_feature(Box::new(acacia_render2d::AcaciaSpritesFeature::camera_2d_layer(
                 "sprite_color",
             )));
             chain.add_feature(Box::new(acacia_light2d::LightRenderFeature2D::with_target("ldr")));
-            chain.add_feature(Box::new(acacia_post::CompositeFeature));
+            chain.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
             let mut renderers = acacia_render::CameraRenderers::default();
             renderers.insert_kind(acacia_render::CameraSourceKind::Camera2D, chain);
             app.add_resource(renderers);

@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 
-use crate::render_feature::feature::SpritesFeature;
+use crate::render_feature::feature::AcaciaSpritesFeature;
 
 use super::pipelines::{
     CachedTargetPipelines, SpritePipelineBundle, SpritePipelineVariant, build_sprite_pipeline_bundle,
@@ -24,7 +24,7 @@ fn sprite_color_target_uses_hdr_format() {
         ..RenderTargetSettings::default()
     };
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(SpritesFeature::with_target(SPRITE_COLOR_TARGET)));
+    pipeline.add_feature(Box::new(AcaciaSpritesFeature::with_target(SPRITE_COLOR_TARGET)));
     world.insert_resource(pipeline);
 
     assert_eq!(

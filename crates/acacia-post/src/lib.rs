@@ -54,17 +54,17 @@ pub mod volumetric;
 pub mod volumetric_config;
 pub mod zone;
 
-pub use anti_aliasing::{AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode};
+pub use anti_aliasing::{AntiAliasingConfig, AcaciaAntiAliasingFeature, AntiAliasingMode};
 pub use authored_features::register_authored_feature_constructors;
-pub use bloom::{BloomConfig, BloomFeature};
+pub use bloom::{BloomConfig, AcaciaBloomFeature};
 #[cfg(feature = "post3d")]
 pub use camera_effect_availability::CameraEffectAvailability;
-pub use color_grading::{ColorGradingConfig, ColorGradingFeature, ColorGradingMode};
-pub use composite::CompositeFeature;
+pub use color_grading::{ColorGradingConfig, AcaciaColorGradingFeature, ColorGradingMode};
+pub use composite::AcaciaCompositeFeature;
 #[cfg(feature = "post3d")]
-pub use depth_copy::DepthCopyFeature;
+pub use depth_copy::AcaciaDepthCopyFeature;
 #[cfg(feature = "post3d")]
-pub use dof::{DepthOfFieldConfig, DepthOfFieldFeature};
+pub use dof::{DepthOfFieldConfig, AcaciaDepthOfFieldFeature};
 #[cfg(feature = "post3d")]
 pub use exposure::{
     ExposureMeterFeature, ExposureMeterPipeline, LuminanceHistogram, LuminanceMeter, adapt_camera_exposure,
@@ -72,28 +72,28 @@ pub use exposure::{
 };
 pub use fullscreen::{FullscreenPipelineRes, install_fullscreen_pipelines};
 #[cfg(feature = "post3d")]
-pub use hiz::{HiZBuildFeature, HiZConfig};
+pub use hiz::{AcaciaHiZBuildFeature, HiZConfig};
 #[cfg(feature = "post3d")]
-pub use motion_blur::{MotionBlurConfig, MotionBlurFeature};
+pub use motion_blur::{MotionBlurConfig, AcaciaMotionBlurFeature};
 #[cfg(feature = "post3d")]
-pub use ssao::SsaoFeature;
+pub use ssao::AcaciaSsaoFeature;
 #[cfg(feature = "post3d")]
 pub use ssao_config::SsaoConfig;
 #[cfg(feature = "post3d")]
 pub use ssao_temporal::{Reprojection, SsaoTemporalState, reproject_to_prev_uv, unproject_to_world};
 #[cfg(feature = "post3d")]
-pub use ssr::SsrFeature;
+pub use ssr::AcaciaSsrFeature;
 #[cfg(feature = "post3d")]
 pub use ssr_config::SsrConfig;
 #[cfg(feature = "post3d")]
 pub use ssr_temporal::SsrTemporalState;
 #[cfg(feature = "post3d")]
 pub use temporal_aa::{
-    TEMPORAL_ANTI_ALIASING, TEMPORAL_HDR, TemporalAaConfig, TemporalAaFeature, TemporalAntiAliasingQuality,
+    TEMPORAL_ANTI_ALIASING, TEMPORAL_HDR, TemporalAntiAliasingConfig, AcaciaTemporalAntiAliasingFeature, TemporalAntiAliasingQuality,
 };
-pub use tonemap::{TonemapConfig, TonemapFeature};
+pub use tonemap::{TonemapConfig, AcaciaTonemapFeature};
 #[cfg(feature = "post3d")]
-pub use volumetric::VolumetricFeature;
+pub use volumetric::AcaciaVolumetricFeature;
 #[cfg(feature = "post3d")]
 pub use volumetric_config::VolumetricConfig;
 pub use zone::{BloomOverride, ColorGradingOverride, TonemapOverride, ZoneOverrides};

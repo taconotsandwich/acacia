@@ -218,7 +218,7 @@ fn hiz_disabled_builds_without_hiz_pyramid() {
 
 #[test]
 fn hiz_enabled_without_pyramid_resource_builds_ok() {
-    // hiz_enabled is true, but no HiZBuildFeature was registered so
+    // hiz_enabled is true, but no AcaciaHiZBuildFeature was registered so
     // hiz_pyramid does not exist in the graph. The feature should
     // gracefully skip the HiZ dependency.
     let feature = GpuCullFeature {

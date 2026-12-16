@@ -5,7 +5,7 @@ use acacia_render::feature::PipelineSlot;
 
 #[test]
 fn depth_copy_requires_scene_depth() {
-    let feature = DepthCopyFeature;
+    let feature = AcaciaDepthCopyFeature;
     let requires = feature.requires();
     assert_eq!(requires.len(), 1);
     assert!(requires.contains(&PipelineSlot::Depth("depth".into())));
@@ -13,7 +13,7 @@ fn depth_copy_requires_scene_depth() {
 
 #[test]
 fn depth_copy_produces_depth_linear() {
-    let feature = DepthCopyFeature;
+    let feature = AcaciaDepthCopyFeature;
     let produces = feature.produces();
     assert_eq!(produces.len(), 1);
     assert!(produces.contains(&PipelineSlot::Color("depth_linear".into())));
@@ -21,7 +21,7 @@ fn depth_copy_produces_depth_linear() {
 
 #[test]
 fn depth_copy_id_and_name() {
-    let feature = DepthCopyFeature;
+    let feature = AcaciaDepthCopyFeature;
     assert_eq!(feature.id(), "acacia::depth_copy");
     assert_eq!(feature.name(), "Depth Copy");
     assert!(!feature.description().is_empty());
@@ -37,7 +37,7 @@ fn depth_copy_builds_compute_pass() {
         b.write_depth("depth", TextureFormat::Depth32Float);
     });
 
-    DepthCopyFeature.build(&mut graph, &world);
+    AcaciaDepthCopyFeature.build(&mut graph, &world);
 
     assert_eq!(graph.pass_count(), 2);
 }
@@ -53,7 +53,7 @@ fn depth_copy_appears_in_compiled_graph() {
     });
 
     // depth_copy reads depth, writes depth_linear
-    DepthCopyFeature.build(&mut graph, &world);
+    AcaciaDepthCopyFeature.build(&mut graph, &world);
 
     // A consumer that reads depth_linear to keep it alive
     graph.add_pass("consumer", |b| {

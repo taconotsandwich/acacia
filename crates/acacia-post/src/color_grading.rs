@@ -22,7 +22,7 @@ pub enum ColorGradingMode {
     Simple,
 }
 
-/// Runtime settings for [`ColorGradingFeature`]. The zones that reach a
+/// Runtime settings for [`AcaciaColorGradingFeature`]. The zones that reach a
 /// camera blend their [`ColorGradingOverride`] into them for its view.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ColorGradingConfig {
@@ -69,13 +69,13 @@ impl ColorGradingSettings {
 }
 
 /// HDR color grading render feature that produces `color_graded_hdr`.
-pub struct ColorGradingFeature {
+pub struct AcaciaColorGradingFeature {
     config: ColorGradingConfig,
     filter_gpu: FilterGpuCell,
     params: FilterUniformSlot,
 }
 
-impl ColorGradingFeature {
+impl AcaciaColorGradingFeature {
     pub fn new() -> Self {
         Self::with_config(ColorGradingConfig::default())
     }
@@ -99,13 +99,13 @@ impl ColorGradingFeature {
     }
 }
 
-impl Default for ColorGradingFeature {
+impl Default for AcaciaColorGradingFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl AcaciaRenderFeature for ColorGradingFeature {
+impl AcaciaRenderFeature for AcaciaColorGradingFeature {
     fn in_capture(&self) -> bool {
         false
     }

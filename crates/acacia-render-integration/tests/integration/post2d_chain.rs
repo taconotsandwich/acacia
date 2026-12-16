@@ -6,7 +6,7 @@ use acacia_app::App;
 use acacia_binary::Table;
 use acacia_ecs::World;
 use acacia_gpu::GpuTextureId;
-use acacia_post::{CompositeFeature, FullscreenPipelineRes, install_fullscreen_pipelines};
+use acacia_post::{AcaciaCompositeFeature, FullscreenPipelineRes, install_fullscreen_pipelines};
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
@@ -18,8 +18,8 @@ use acacia_render2d::RenderPlugin2D;
 fn two_d_app_with_post_chain() -> App {
     let mut app = App::new();
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     app.add_resource(pipeline);
     app.add_plugin(RenderPlugin2D);
     app

@@ -11,7 +11,7 @@ Package: `acacia-post`. Zone: runtime.
 - Owns the post `AcaciaRenderFeature`s, their configs and GPU passes, and the
   constructors that build the dimension-neutral ones from authored
   pipelines (`register_authored_feature_constructors`).
-- Behind `post3d`: depth copy, the Hi-Z pyramid, GTAO (`SsaoFeature`),
+- Behind `post3d`: depth copy, the Hi-Z pyramid, GTAO (`AcaciaSsaoFeature`),
   screen-space reflections, froxel volumetric fog and its depth-aware
   apply, depth of field, motion blur, temporal anti-aliasing and the
   exposure meter, with the per-view history they keep.
@@ -29,10 +29,10 @@ Package: `acacia-post`. Zone: runtime.
 | `authored_features` | Constructors for `acacia::bloom`, `acacia::color_grading`, `acacia::tonemap`, `acacia::anti_aliasing`, `acacia::composite` |
 | `pipeline_cache` | `PostPipelineCell`, a build-once pipeline slot keyed by `PostPipelineKey` |
 | `uniforms`, `shader_package` | Uniform structs encoded with `encase`; baked package lookup |
-| `depth_copy`, `hiz` | `DepthCopyFeature`, `HiZBuildFeature` (conservative max-depth pyramid via `cs_down_max` with `COPY_SRC` for occlusion culling) |
+| `depth_copy`, `hiz` | `AcaciaDepthCopyFeature`, `AcaciaHiZBuildFeature` (conservative max-depth pyramid via `cs_down_max` with `COPY_SRC` for occlusion culling) |
 | `ssao`, `ssao_temporal`, `ssr`, `ssr_temporal`, `temporal` | GTAO (`ssao::resources`) and SSR (`ssr::{resources, build, history::SsrSceneHistoryFeature}`) passes, their per-view temporal state and reprojection |
-| `volumetric`, `atmosphere_apply` | `VolumetricFeature` (`volumetric::{resources, pipelines, integrate, build, warmup, uniforms}`), `build_atmosphere_apply` |
-| `dof`, `motion_blur`, `temporal_aa` | `DepthOfFieldFeature`, `MotionBlurFeature`, `TemporalAaFeature` |
+| `volumetric`, `atmosphere_apply` | `AcaciaVolumetricFeature` (`volumetric::{resources, pipelines, integrate, build, warmup, uniforms}`), `build_atmosphere_apply` |
+| `dof`, `motion_blur`, `temporal_aa` | `AcaciaDepthOfFieldFeature`, `AcaciaMotionBlurFeature`, `AcaciaTemporalAntiAliasingFeature` |
 | `exposure` | `ExposureMeterFeature`, `LuminanceHistogram`, `LuminanceMeter`, the frame-end readback and adaptation systems |
 | `camera_effect_availability` | `CameraEffectAvailability`: lens effects off for one view camera |
 | `shader_registry` | `VARIANT_SETS`, `SHARED_VARIANT_SETS`, `POST3D_VARIANT_SETS` (with `shader-authoring`) |
@@ -40,10 +40,10 @@ Package: `acacia-post`. Zone: runtime.
 
 ## Key types
 
-- `BloomFeature`, `ColorGradingFeature`, `TonemapFeature`,
-  `AntiAliasingFeature`, `CompositeFeature`: the shared chain from `hdr`
+- `AcaciaBloomFeature`, `AcaciaColorGradingFeature`, `AcaciaTonemapFeature`,
+  `AcaciaAntiAliasingFeature`, `AcaciaCompositeFeature`: the shared chain from `hdr`
   through `ldr` to the frame.
-- `TemporalAaFeature`: jitters the projection and resolves scene colour
+- `AcaciaTemporalAntiAliasingFeature`: jitters the projection and resolves scene colour
   against the view's history into `TEMPORAL_HDR`.
 - `SsrTemporalState`, `SsaoTemporalState`: history textures and the
   previous view-projection, held in each view's `ViewState`.

@@ -11,7 +11,7 @@
 //! - Resources: [`IsometricProjection`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
-//! - [`RenderPlugin2D`] — owns [`SpritesFeature`], the single painter-ordered 2D pass
+//! - [`RenderPlugin2D`] — owns [`AcaciaSpritesFeature`], the single painter-ordered 2D pass
 
 #![forbid(unsafe_code)]
 
@@ -116,7 +116,9 @@ pub use pipeline::{
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
 #[cfg(feature = "render")]
-pub use render_feature::feature::{SPRITES_FEATURE_ID, SpritesFeature, WORLD_SPRITES_FEATURE_ID};
+pub use render_feature::feature::{
+    AcaciaSpritesFeature, AcaciaWorldSpritesFeature, SPRITES_FEATURE_ID, WORLD_SPRITES_FEATURE_ID,
+};
 #[cfg(feature = "render")]
 pub use render_feature::{
     CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,

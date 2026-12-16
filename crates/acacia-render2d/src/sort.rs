@@ -90,7 +90,7 @@ impl IsometricProjection {
     }
 
     /// Project a 2D world position onto the iso axis. Returns the scalar
-    /// "depth along iso" used as the sort key in `SpritesFeature`.
+    /// "depth along iso" used as the sort key in `AcaciaSpritesFeature`.
     pub fn project(&self, position: Vec2) -> f32 {
         position.x * self.axis.x + position.y * self.axis.y
     }

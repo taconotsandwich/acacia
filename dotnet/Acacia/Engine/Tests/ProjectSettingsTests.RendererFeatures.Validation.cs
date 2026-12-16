@@ -213,7 +213,7 @@ public partial class ProjectSettingsTests
             new AcaciaDeferredLightingFeatureAsset(),
             new AcaciaSubsurfaceFeatureAsset(),
             new AcaciaSkyFeatureAsset(),
-            new AcaciaHizFeatureAsset(),
+            new AcaciaHiZBuildFeatureAsset(),
             new AcaciaSsrFeatureAsset(),
             new AcaciaDepthOfFieldFeatureAsset(),
             new AcaciaMotionBlurFeatureAsset(),

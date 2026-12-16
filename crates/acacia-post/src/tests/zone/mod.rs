@@ -14,7 +14,7 @@ enum ZonePoint {
 }
 
 use super::*;
-use crate::{BloomFeature, ColorGradingFeature, TonemapFeature};
+use crate::{AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaTonemapFeature};
 
 fn zoned_world() -> World {
     let mut world = World::new();
@@ -102,9 +102,9 @@ fn zones_blend_the_look_of_the_views_in_them_by_weight() {
     let mut world = zoned_world();
     let look = dim_grey_look(&world);
     spawn_zone(&mut world, look, 0.5);
-    let bloom = BloomFeature::new();
-    let grading = ColorGradingFeature::new();
-    let tonemap = TonemapFeature::new();
+    let bloom = AcaciaBloomFeature::new();
+    let grading = AcaciaColorGradingFeature::new();
+    let tonemap = AcaciaTonemapFeature::new();
 
     // Half way from the renderer's settings to the zone's.
     view_at(&mut world, ZonePoint::Point3D(Vec3::new(1.0, 2.0, 3.0)), 1);
@@ -156,7 +156,7 @@ fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
             ..Zone2D::default()
         },
     );
-    let tonemap = TonemapFeature::new();
+    let tonemap = AcaciaTonemapFeature::new();
 
     view_at(&mut world, ZonePoint::Point2D(Vec2::new(-40.0, 7.0)), 1);
     assert_eq!(tonemap.view_config(&world).contrast, 0.5);
@@ -213,9 +213,9 @@ fn plain_look(world: &World) -> ZoneProfile {
 
 #[test]
 fn a_zone_switches_bloom_and_grading_off_once_it_reaches_half_weight() {
-    let bloom = BloomFeature::new();
-    let grading = ColorGradingFeature::new();
-    let tonemap = TonemapFeature::new();
+    let bloom = AcaciaBloomFeature::new();
+    let grading = AcaciaColorGradingFeature::new();
+    let tonemap = AcaciaTonemapFeature::new();
     let features: [&dyn AcaciaRenderFeature; 3] = [&bloom, &grading, &tonemap];
     let mut world = zoned_world();
     let look = plain_look(&world);
@@ -245,15 +245,15 @@ fn a_zone_switches_bloom_and_grading_off_once_it_reaches_half_weight() {
 
 #[test]
 fn a_zone_cannot_add_an_effect_the_renderer_switches_off() {
-    let bloom = BloomFeature::with_config(BloomConfig {
+    let bloom = AcaciaBloomFeature::with_config(BloomConfig {
         enabled: false,
         ..BloomConfig::default()
     });
-    let grading = ColorGradingFeature::with_config(ColorGradingConfig {
+    let grading = AcaciaColorGradingFeature::with_config(ColorGradingConfig {
         mode: ColorGradingMode::Off,
         ..ColorGradingConfig::default()
     });
-    let tonemap = TonemapFeature::new();
+    let tonemap = AcaciaTonemapFeature::new();
     let mut world = zoned_world();
     let switched_on = ZoneProfile::new()
         .with(

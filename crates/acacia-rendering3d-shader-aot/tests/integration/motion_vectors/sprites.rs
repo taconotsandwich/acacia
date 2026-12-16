@@ -78,7 +78,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         }
         acacia_render::config::insert_feature_in_canonical_order(
             app.world.resource_mut::<AcaciaRenderPipeline>(),
-            Box::new(acacia_post::TemporalAaFeature::new()),
+            Box::new(acacia_post::AcaciaTemporalAntiAliasingFeature::new()),
         );
         app.world
             .resource_mut::<acacia_render::RenderTargetSettings>()

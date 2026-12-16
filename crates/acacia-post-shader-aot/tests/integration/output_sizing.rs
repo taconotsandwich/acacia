@@ -213,12 +213,12 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
     app.add_resource(pipeline(gpu, shaders, reference, viewport));
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(NativeFeature));
-    pipeline.add_feature(Box::new(acacia_post::BloomFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::ColorGradingFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
-    pipeline.add_feature(Box::new(acacia_post::AntiAliasingFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaBloomFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaColorGradingFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaAntiAliasingFeature::new()));
     pipeline.add_feature(Box::new(CheckPost));
-    pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
+    pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
     app.add_resource(pipeline);
     let frame = FrameTargetDescriptor::new(
         FrameTargetKind::GameView,

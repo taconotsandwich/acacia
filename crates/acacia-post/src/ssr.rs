@@ -26,7 +26,7 @@ use self::resources::{
 };
 
 /// Traces current opaque depth and normal against retained scene radiance.
-pub struct SsrFeature {
+pub struct AcaciaSsrFeature {
     config: SsrConfig,
     /// Build-once cache for the SSR compute pipeline. Keyed on the
     /// `f16`/`f32` shader variant.
@@ -36,7 +36,7 @@ pub struct SsrFeature {
     temporal_params: StreamedBuffer,
 }
 
-impl SsrFeature {
+impl AcaciaSsrFeature {
     pub fn new() -> Self {
         Self::with_config(SsrConfig::default())
     }
@@ -52,13 +52,13 @@ impl SsrFeature {
     }
 }
 
-impl Default for SsrFeature {
+impl Default for AcaciaSsrFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl AcaciaRenderFeature for SsrFeature {
+impl AcaciaRenderFeature for AcaciaSsrFeature {
     fn in_capture(&self) -> bool {
         false
     }

@@ -1858,7 +1858,7 @@
     <Compile Include="Rendering3D/AcaciaDepthOfFieldFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaGBufferFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaGpuCullFeatureAsset.cs" />
-    <Compile Include="Rendering3D/AcaciaHizFeatureAsset.cs" />
+    <Compile Include="Rendering3D/AcaciaHiZBuildFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaIndirectDrawFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaLightClustersFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaOpaqueFeatureAsset.cs" />

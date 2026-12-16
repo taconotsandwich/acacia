@@ -1,5 +1,5 @@
 use super::*;
-use crate::{DepthOfFieldFeature, MotionBlurFeature};
+use crate::{AcaciaDepthOfFieldFeature, AcaciaMotionBlurFeature};
 use acacia_gpu::TexturePool;
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::{CameraSourceKind, FrameTargetKind, ViewHistoryStore, ViewKey, ViewShape, ViewTarget};
@@ -55,8 +55,8 @@ fn effect_passes(world: &World) -> (bool, bool) {
         b.write_color("hdr", HDR);
         b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
-    DepthOfFieldFeature::new().build(&mut graph, world);
-    MotionBlurFeature::new().build(&mut graph, world);
+    AcaciaDepthOfFieldFeature::new().build(&mut graph, world);
+    AcaciaMotionBlurFeature::new().build(&mut graph, world);
     let names = acacia_render::debug::pass_names(&graph);
     (names.contains(&"dof_setup"), names.contains(&"motion_blur_color"))
 }

@@ -14,7 +14,7 @@ use acacia_render::config::{
 use acacia_render::{
     CameraRenderers, CameraSourceKind, ImmediateOverlayFeature, InterleavedCameraJobs, AcaciaRenderPipeline,
 };
-use acacia_render2d::{SPRITES_FEATURE_ID, SpritesFeature};
+use acacia_render2d::{SPRITES_FEATURE_ID, AcaciaSpritesFeature};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ProjectComposition {
@@ -126,7 +126,7 @@ fn place_camera2d_layer(pipeline: &mut AcaciaRenderPipeline, project_root: &Path
     } else {
         (tonemap + 1, "ldr")
     };
-    pipeline.insert_feature(index, Box::new(SpritesFeature::camera_2d_layer(target)));
+    pipeline.insert_feature(index, Box::new(AcaciaSpritesFeature::camera_2d_layer(target)));
     pipeline.set_feature_enabled(SPRITES_FEATURE_ID, enabled);
 }
 

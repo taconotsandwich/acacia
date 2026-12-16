@@ -70,7 +70,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
    `WorldViewFactory` is `WORLD_VIEW_FACTORY` under this package. Its
    stages add the plugins (order 0), remove the required tone map,
    composite and immediate overlay features (30), then add
-   `TonemapFeature` (40) and `CompositeFeature` with
+   `AcaciaTonemapFeature` (40) and `AcaciaCompositeFeature` with
    `ImmediateOverlayFeature` (80).
 3. The editor camera draws alone through `ExclusiveCamera3D`, leaving the
    authored cameras' enable state to the Game View. It follows the lens

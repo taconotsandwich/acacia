@@ -10,7 +10,7 @@ use acacia_ecs::{Phase, Resource, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
-use acacia_post::{VolumetricConfig, VolumetricFeature};
+use acacia_post::{VolumetricConfig, AcaciaVolumetricFeature};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{
     CameraSourceKind, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor, FrameTargetKind, PipelineSlot,
@@ -339,7 +339,7 @@ fn fog_app(
     });
     let mut pipeline = AcaciaRenderPipeline::new();
     pipeline.add_feature(Box::new(SceneFeature));
-    pipeline.add_feature(Box::new(VolumetricFeature::with_config(config)));
+    pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(config)));
     pipeline.add_feature(Box::new(ProbeFeature));
     app.add_resource(pipeline);
     let target = FrameTargetDescriptor::new(
