@@ -285,6 +285,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-environment-editor/tests/integration/capture_convergence.rs",
     "crates/acacia-rendering-editor/tests/integration/runtime_present.rs",
     "crates/acacia-rendering-ffi/tests/integration/readback.rs",
+    "crates/acacia-rendering3d-ffi/src/tests/gpu.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/capture_convergence.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/coordinator.rs",
     "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_rendering3d/agentic_offscreen.rs",
@@ -912,6 +913,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     (
         "crates/acacia-rendering-ffi/tests/integration/readback.rs",
         &["gpu.rendering-ffi-readback"],
+    ),
+    (
+        "crates/acacia-rendering3d-ffi/src/tests/gpu.rs",
+        &["gpu.rendering3d-ffi-pipeline"],
     ),
     (
         "crates/acacia-rendering3d-editor/tests/integration/world_view_rendering_post/capture_convergence.rs",

@@ -87,3 +87,12 @@ gpu-material-lod-mesh:
 [env("LP_NUM_THREADS", "0")]
 gpu-light-draw-resources:
     cargo test -p acacia-light2d --lib render_feature::tests::resources:: --locked
+
+# Material pipeline rebuild through rendering3d-ffi on a real GPU
+[private, group("gpu")]
+[metadata("id=gpu.rendering3d-ffi-pipeline", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-rendering3d-ffi-pipeline:
+    cargo test -p acacia-rendering3d-ffi --lib gpu_tests:: --locked --
