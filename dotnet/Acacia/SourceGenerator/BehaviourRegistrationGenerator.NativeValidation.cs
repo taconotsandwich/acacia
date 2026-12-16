@@ -244,7 +244,7 @@ namespace Acacia.SourceGenerator
             Compilation compilation = ctx.SemanticModel.Compilation;
             IAssemblySymbol consumer = compilation.Assembly;
             var referenceBuilder = new ReferenceModelBuilder(compilation);
-            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer))
+            foreach (IFieldSymbol field in OwnerSerializedFields(symbol, consumer, woven: true))
             {
                 Location fieldLocation = field.Locations.FirstOrDefault(location => location.IsInSource)
                     ?? classDecl.Identifier.GetLocation();

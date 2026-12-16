@@ -49,18 +49,29 @@ namespace Acacia.SourceGenerator
             List<FixedNativeFieldInfo> fixedNativeFields = CollectFixedNativeFields(
                 symbol,
                 compilation,
-                referenceBuilder
+                referenceBuilder,
+                woven: true
             );
-            List<SerializableFieldInfo> dynamicFields = CollectDynamicFields(symbol, compilation, referenceBuilder);
+            List<SerializableFieldInfo> dynamicFields = CollectDynamicFields(
+                symbol,
+                compilation,
+                referenceBuilder,
+                woven: true
+            );
             List<SerializableFieldInfo> serializableFields = CollectSerializableFields(
                 symbol,
                 compilation,
                 referenceBuilder
             );
-            List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(symbol, compilation, referenceBuilder);
+            List<AggregateFieldInfo> aggregateFields = CollectAggregateFields(
+                symbol,
+                compilation,
+                referenceBuilder,
+                woven: true
+            );
             IReadOnlyList<ReplicatedFieldViolation> replicationViolations = ApplyReplicationPolicies(
                 symbol,
-                compilation.Assembly,
+                compilation,
                 fixedNativeFields,
                 dynamicFields
             );
@@ -102,16 +113,17 @@ namespace Acacia.SourceGenerator
 
         private static IReadOnlyList<ReplicatedFieldViolation> ApplyReplicationPolicies(
             INamedTypeSymbol symbol,
-            IAssemblySymbol consumer,
+            Compilation compilation,
             IReadOnlyList<FixedNativeFieldInfo> fixedFields,
             IReadOnlyList<SerializableFieldInfo> dynamicFields
         )
         {
+            IAssemblySymbol consumer = compilation.Assembly;
             var violations = new List<ReplicatedFieldViolation>();
             var seenNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (INamedTypeSymbol current in SerializableOwnerHierarchy(symbol))
             {
-                IEnumerable<ISymbol> members = GetWovenInheritedFields(current)
+                IEnumerable<ISymbol> members = GetWovenInheritedFields(current, compilation)
                     .Select(inherited => (ISymbol)inherited.Property)
                     .Concat(current.GetMembers().Where(member => member is IFieldSymbol));
                 foreach (ISymbol field in members)

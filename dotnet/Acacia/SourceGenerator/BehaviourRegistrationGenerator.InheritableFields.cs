@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -72,10 +74,44 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static IReadOnlyList<WovenInheritedField> GetWovenInheritedFields(INamedTypeSymbol owner)
+        // A build imports only the public and protected members of a referenced assembly, but a
+        // base may weave a private field into a private property that only its attribute names.
+        // One member-complete view of a compilation's references, built once per compilation,
+        // lets the generator read those properties without the base exposing them.
+        private static readonly ConditionalWeakTable<Compilation, Compilation> AllMembersViews = new();
+
+        private static INamedTypeSymbol? FindWithAllMembers(INamedTypeSymbol type, Compilation compilation)
+        {
+            Compilation view = AllMembersViews.GetValue(
+                compilation,
+                static source =>
+                    CSharpCompilation.Create(
+                        "AcaciaAllMembers",
+                        references: source.References,
+                        options: new CSharpCompilationOptions(
+                            OutputKind.DynamicallyLinkedLibrary,
+                            metadataImportOptions: MetadataImportOptions.All
+                        )
+                    )
+            );
+            foreach (IAssemblySymbol assembly in view.SourceModule.ReferencedAssemblySymbols)
+            {
+                if (assembly.Identity.Equals(type.ContainingAssembly.Identity))
+                    return assembly.GetTypeByMetadataName(MetadataFullName(type));
+            }
+            return null;
+        }
+
+        private static IReadOnlyList<WovenInheritedField> GetWovenInheritedFields(
+            INamedTypeSymbol owner,
+            Compilation compilation
+        )
         {
             // Only metadata carries the woven shape. A base in this compilation still has its field.
             if (owner.DeclaringSyntaxReferences.Length != 0)
+                return Array.Empty<WovenInheritedField>();
+            INamedTypeSymbol? described = FindWithAllMembers(owner, compilation);
+            if (described == null)
                 return Array.Empty<WovenInheritedField>();
 
             var fields = new List<(int Order, WovenInheritedField Field)>();
@@ -88,7 +124,7 @@ namespace Acacia.SourceGenerator
                     continue;
 
                 string name = (string)arguments[1].Value!;
-                IPropertySymbol? property = owner.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault();
+                IPropertySymbol? property = described.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault();
                 if (property == null)
                     continue;
                 fields.Add(
@@ -116,6 +152,7 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static List<WovenInheritedField> OwnerWovenInheritedFields(
             INamedTypeSymbol symbol,
+            Compilation compilation,
             bool baseFirst = false
         )
         {
@@ -124,7 +161,7 @@ namespace Acacia.SourceGenerator
             foreach (INamedTypeSymbol current in SerializableOwnerHierarchy(symbol))
             {
                 var woven = new List<WovenInheritedField>();
-                foreach (WovenInheritedField field in GetWovenInheritedFields(current))
+                foreach (WovenInheritedField field in GetWovenInheritedFields(current, compilation))
                 {
                     if (names.Add(field.Property.Name))
                         woven.Add(field);
@@ -141,7 +178,7 @@ namespace Acacia.SourceGenerator
             return declaringTypes.SelectMany(fields => fields).ToList();
         }
 
-        private static IPropertySymbol? GetWrittenWovenInheritedField(IOperation operation)
+        private static IPropertySymbol? GetWrittenWovenInheritedField(IOperation operation, Compilation compilation)
         {
             if (
                 GetWriteTarget(operation) is not IPropertyReferenceOperation reference
@@ -151,8 +188,8 @@ namespace Acacia.SourceGenerator
             {
                 return null;
             }
-            return GetWovenInheritedFields(reference.Property.ContainingType)
-                .Any(field => SymbolEqualityComparer.Default.Equals(field.Property, reference.Property))
+            return GetWovenInheritedFields(reference.Property.ContainingType, compilation)
+                .Any(field => field.Property.Name == reference.Property.Name)
                 ? reference.Property
                 : null;
         }
@@ -177,7 +214,7 @@ namespace Acacia.SourceGenerator
                 symbol,
                 compilation,
                 referenceBuilder,
-                inheritedView: true
+                woven: true
             );
 
             // An abstract base is woven only if all of its state fits the blob prefix. Otherwise its
@@ -187,8 +224,8 @@ namespace Acacia.SourceGenerator
                 && (
                     fixedFields.Count == 0
                     || !fixedFields.All(IsDirectValueField)
-                    || CollectDynamicFields(symbol, compilation, referenceBuilder).Count != 0
-                    || CollectAggregateFields(symbol, compilation, referenceBuilder).Count != 0
+                    || CollectDynamicFields(symbol, compilation, referenceBuilder, woven: true).Count != 0
+                    || CollectAggregateFields(symbol, compilation, referenceBuilder, woven: true).Count != 0
                 )
             )
             {

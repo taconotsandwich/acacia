@@ -30,9 +30,13 @@ namespace Acacia.SourceGenerator
             {
                 var references = new ReferenceModelBuilder(compilation);
                 var native = new HashSet<string>(StringComparer.Ordinal);
-                foreach (FixedNativeFieldInfo field in CollectFixedNativeFields(script, compilation, references))
+                foreach (
+                    FixedNativeFieldInfo field in CollectFixedNativeFields(script, compilation, references, woven: true)
+                )
                     native.Add(field.Name);
-                foreach (SerializableFieldInfo field in CollectDynamicFields(script, compilation, references))
+                foreach (
+                    SerializableFieldInfo field in CollectDynamicFields(script, compilation, references, woven: true)
+                )
                 {
                     if (IsNativeBackedDynamicField(field))
                         native.Add(field.Name);

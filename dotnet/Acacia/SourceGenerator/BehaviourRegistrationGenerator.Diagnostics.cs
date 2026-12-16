@@ -47,7 +47,7 @@ namespace Acacia.SourceGenerator
                         && serializedFields.Contains(field)
                         && IsWovenSerializedScriptField(consumer, field)
                             ? field.Name
-                            : GetWrittenWovenInheritedField(operation)?.Name;
+                            : GetWrittenWovenInheritedField(operation, ctx.SemanticModel.Compilation)?.Name;
                     if (writtenName == null)
                         continue;
 
