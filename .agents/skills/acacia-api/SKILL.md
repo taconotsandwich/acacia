@@ -104,8 +104,8 @@ Which crate a package's API and exports live in is a placement rule: see
 
 1. An authored C# file under `dotnet/` declares the namespace of its folder
    path, with `/` read as `.`. A file that another assembly links in, such as
-   `Engine/EditorIcons.cs`, is held to this only in the project that owns its
-   folder.
+   `Engine/EditorIcons.cs`, may switch its namespace with `#if` for that
+   assembly, as long as one branch keeps the folder namespace.
 2. A file holds one top-level type, named after the file: `Foo<T>` lives in
    `Foo.cs`, and `Foo` and `Foo<T>` share it. A partial type's other parts
    live beside it as `Foo.<Part>.cs`, each holding only that type.
