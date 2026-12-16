@@ -47,7 +47,7 @@ pub(super) fn resolve_camera_renderer_row(snapshot: &EditorPanelSnapshot, row: &
             }
         }
     };
-    let expected = format!("AcaciaRendererAsset{family}");
+    let expected = format!("AcaciaRenderer{family}Asset");
     let asset = |id: AssetId| {
         snapshot.assets.iter().find(|asset| {
             asset.id == id.to_string()
