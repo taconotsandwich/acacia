@@ -43,7 +43,7 @@ public sealed class ContactShadowOverrideTests
                     {
                         new Dictionary<string, object>
                         {
-                            ["type_name"] = "acacia.material.ContactShadows",
+                            ["type_name"] = "acacia.material.ContactShadow",
                             ["fields"] = new object[]
                             {
                                 new Dictionary<string, object>

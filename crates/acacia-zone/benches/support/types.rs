@@ -79,7 +79,7 @@ pub struct RenderMotionBlur {
 }
 
 #[derive(Debug, Clone, PartialEq, Default, acacia_derive::ZoneOverride)]
-#[zone_override(type_name = "acacia.zone.bench.ContactShadows", resolve_mode = Ordered)]
+#[zone_override(type_name = "acacia.zone.bench.ContactShadow", resolve_mode = Ordered)]
 pub struct RenderContactShadow {
     #[zone_field(blend = Lerp, units = "world units", range = ZoneRange { min: Some(0.0), max: Some(1000.0) })]
     pub length: ZoneValue<f32>,

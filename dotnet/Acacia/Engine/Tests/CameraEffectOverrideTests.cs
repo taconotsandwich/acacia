@@ -57,7 +57,7 @@ public sealed class CameraEffectOverrideTests
             );
 
             Assert.Equal(3, p3.TypeNames.Count);
-            Assert.Contains("acacia.material.ContactShadows", p3.TypeNames);
+            Assert.Contains("acacia.material.ContactShadow", p3.TypeNames);
             Assert.Contains("acacia.post.DepthOfField", p3.TypeNames);
             Assert.Contains("acacia.post.MotionBlur", p3.TypeNames);
 

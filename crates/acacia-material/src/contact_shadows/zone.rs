@@ -6,7 +6,7 @@ use super::{AcaciaContactShadowFeature, ContactShadowConfig};
 
 /// Metre-based contact-ray parameters blended by a camera's zones.
 #[derive(Clone, Copy, Debug, PartialEq, acacia_derive::ZoneOverride)]
-#[zone_override(type_name = "acacia.material.ContactShadows", resolve_mode = Ordered)]
+#[zone_override(type_name = "acacia.material.ContactShadow", resolve_mode = Ordered)]
 pub struct ContactShadowOverride {
     #[zone_field(
         blend = Lerp,
