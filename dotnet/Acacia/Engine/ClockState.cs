@@ -1,4 +1,4 @@
 namespace Acacia.Engine;
 
 /// <summary>Snapshot of a single clock's state in the engine clock table.</summary>
-public readonly record struct ClockState(float Scale, bool Paused, float DeltaSeconds, double ElapsedSeconds);
+internal readonly record struct ClockState(float Scale, bool Paused, float DeltaSeconds, double ElapsedSeconds);

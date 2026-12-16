@@ -244,9 +244,6 @@ public class BehaviorTaskGeneratorTests
                 public enum Completion { Immediately, WhenFinished }
                 public readonly record struct Slot(uint Value);
 
-                [AssetCatalogType("game.catalog.montage")]
-                public sealed class MontageLike : Asset { }
-
                 [BehaviorTaskType("game.bind")]
                 public sealed class BindTask : BehaviorTask<BindTask.Config>
                 {
@@ -257,7 +254,7 @@ public class BehaviorTaskGeneratorTests
                         [BehaviorTaskChoices("game.domain", "states", nameof(Montage), FilterFrom = nameof(Parameter))]
                         string State,
                         [BehaviorTaskClaim("montage", With = new[] { nameof(Target) })]
-                        AssetRef<MontageLike> Montage = default,
+                        AssetRef<TextAsset> Montage = default,
                         AssetRef<BehaviorGraphAsset> Fallback = default,
                         Slot Target = default,
                         [BehaviorTaskClaim(
@@ -282,7 +279,7 @@ public class BehaviorTaskGeneratorTests
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
 
-        Assert.Equal("game.catalog.montage", fields["Montage"].GetProperty("assetType").GetString());
+        Assert.Equal("acacia.loader.text", fields["Montage"].GetProperty("assetType").GetString());
         Assert.Equal(
             """{"domain":"game.domain","source":"parameters","from":["Montage","Fallback"],"filter":"float"}""",
             fields["Parameter"].GetProperty("choices").GetRawText()
