@@ -41,7 +41,7 @@ public sealed partial class InputProviderContext
         Events = new InputEventWriter(this);
     }
 
-    public InputEventWriter Events { get; }
+    internal InputEventWriter Events { get; }
     internal bool IsClosed
     {
         get

@@ -9,7 +9,7 @@ public static partial class Input
     /// Lists action event handlers by user, action and event, preserving the
     /// dispatch order within each event. Disabled owners remain listed.
     /// </summary>
-    public static IReadOnlyList<InputHandlerInfo> GetHandlers() => InputSession.Current.Handlers.Snapshot();
+    internal static IReadOnlyList<InputHandlerInfo> GetHandlers() => InputSession.Current.Handlers.Snapshot();
 
     /// <summary>The current input frame number.</summary>
     public static ulong FrameNumber => NativeMethods.acacia_input_get_frame_number();
