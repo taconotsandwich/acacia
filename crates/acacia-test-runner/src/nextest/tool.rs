@@ -140,6 +140,11 @@ impl PinnedNextest {
 pub enum NextestToolError {
     /// An explicit override or the embedded pin is invalid.
     Misconfigured(String),
+    /// Running a candidate executable with `--version` failed before it exited.
+    VersionProbe {
+        binary: PathBuf,
+        source: acacia_process_supervisor::ProcessRunError,
+    },
     /// There is no managed archive for this host.
     UnsupportedHost { os: String, arch: String },
     /// The Acacia cache directory could not be located.
@@ -171,6 +176,12 @@ impl std::fmt::Display for NextestToolError {
                 formatter,
                 "could not resolve pinned cargo-nextest {}: {reason}",
                 pinned_version()
+            ),
+            Self::VersionProbe { binary, source } => write!(
+                formatter,
+                "could not resolve pinned cargo-nextest {}: failed to run {} --version: {source}",
+                pinned_version(),
+                binary.display()
             ),
             Self::UnsupportedHost { os, arch } => write!(
                 formatter,
@@ -227,6 +238,7 @@ impl std::fmt::Display for NextestToolError {
 impl std::error::Error for NextestToolError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::VersionProbe { source, .. } => Some(source),
             Self::InstallIo { source, .. } => Some(source),
             Self::InstallLock { source, .. } => Some(source),
             Self::InstallDownload { source, .. } => Some(source),
@@ -339,7 +351,7 @@ pub(super) fn valid_candidate(
 ) -> Result<Option<PinnedNextest>, NextestToolError> {
     match verify_binary(path, source, control) {
         Ok(resolved) => Ok(Some(resolved)),
-        Err(NextestToolError::Misconfigured(_)) => Ok(None),
+        Err(NextestToolError::Misconfigured(_) | NextestToolError::VersionProbe { .. }) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -364,11 +376,14 @@ pub(super) fn verify_binary(
         control.deadline,
         &|| control.canceled(),
     )
-    .map_err(|error| {
+    .map_err(|source| {
         use acacia_process_supervisor::ProcessRunErrorKind;
-        match error.kind {
-            ProcessRunErrorKind::Canceled | ProcessRunErrorKind::Deadline => NextestToolError::Interrupted(error),
-            _ => NextestToolError::Misconfigured(format!("failed to {description}: {error}")),
+        match source.kind {
+            ProcessRunErrorKind::Canceled | ProcessRunErrorKind::Deadline => NextestToolError::Interrupted(source),
+            _ => NextestToolError::VersionProbe {
+                binary: canonical.clone(),
+                source,
+            },
         }
     })?;
     if !output.status.success() {

@@ -266,4 +266,47 @@ mod unix {
         .unwrap();
         assert_eq!(resolved.executable(), good.canonicalize().unwrap());
     }
+
+    #[test]
+    fn non_executable_override_reports_version_probe_and_candidates_fall_through() {
+        let temp = tempfile::tempdir().unwrap();
+        let version = pinned_version();
+        let good = temp.path().join("good-nextest");
+        let non_executable = temp.path().join("not-executable");
+        acacia_fs::test_support::write_executable(&good, &format!("#!/bin/sh\necho 'cargo-nextest {version}'\n"));
+        std::fs::write(&non_executable, b"#!/bin/sh\necho 'cargo-nextest'\n").unwrap();
+
+        let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());
+        let error = run(ResolutionInputs {
+            explicit_override: Some(&non_executable),
+            cargo_bin: Some(&good),
+            ..Default::default()
+        })
+        .unwrap_err();
+        let canonical = non_executable.canonicalize().unwrap();
+        assert!(
+            matches!(
+                &error,
+                NextestToolError::VersionProbe { binary, source }
+                    if binary == &canonical
+                        && source.kind == acacia_process_supervisor::ProcessRunErrorKind::Spawn
+            ),
+            "{error:?}"
+        );
+        let source = std::error::Error::source(&error).expect("ProcessRunError source");
+        assert!(
+            source
+                .downcast_ref::<acacia_process_supervisor::ProcessRunError>()
+                .is_some(),
+            "{source:?}"
+        );
+
+        let resolved = run(ResolutionInputs {
+            sibling: Some(&non_executable),
+            cargo_bin: Some(&good),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(resolved.executable(), good.canonicalize().unwrap());
+    }
 }
