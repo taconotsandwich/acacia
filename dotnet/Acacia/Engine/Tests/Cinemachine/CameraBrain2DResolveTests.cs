@@ -16,7 +16,7 @@ public class CameraBrain2DResolveTests
             Background = new Vector4(0f, 0f, 0f, 1f),
         };
 
-    private static CameraBrain2D.Candidate Candidate(int priority, ulong index, Vector2 position) =>
+    private static CameraCandidate2D Candidate(int priority, ulong index, Vector2 position) =>
         new(priority, index, StateAt(position));
 
     // The brain's blend configuration lives in woven blob-backed fields, so a
@@ -36,7 +36,7 @@ public class CameraBrain2DResolveTests
     public void Resolve_TiedMaxPriority_SelectsLowestEntityIndex_Deterministically()
     {
         var brain = MakeBrain(0f);
-        var candidates = new List<CameraBrain2D.Candidate>
+        var candidates = new List<CameraCandidate2D>
         {
             Candidate(10, 40, new Vector2(40, 0)),
             Candidate(10, 10, new Vector2(10, 0)),
@@ -60,7 +60,7 @@ public class CameraBrain2DResolveTests
         var ex = Record.Exception(() =>
         {
             for (int i = 0; i < 10; i++)
-                output = brain.Resolve(new List<CameraBrain2D.Candidate>(), 0.016f);
+                output = brain.Resolve(new List<CameraCandidate2D>(), 0.016f);
         });
 
         Assert.Null(ex);
@@ -82,9 +82,9 @@ public class CameraBrain2DResolveTests
 
         var brain = MakeBrain(duration);
 
-        var aOnly = new List<CameraBrain2D.Candidate> { Candidate(10, 1, a) };
-        var withB = new List<CameraBrain2D.Candidate> { Candidate(10, 1, a), Candidate(20, 2, b) };
-        var withC = new List<CameraBrain2D.Candidate> { Candidate(10, 1, a), Candidate(20, 2, b), Candidate(30, 3, c) };
+        var aOnly = new List<CameraCandidate2D> { Candidate(10, 1, a) };
+        var withB = new List<CameraCandidate2D> { Candidate(10, 1, a), Candidate(20, 2, b) };
+        var withC = new List<CameraCandidate2D> { Candidate(10, 1, a), Candidate(20, 2, b), Candidate(30, 3, c) };
 
         CameraState2D s0 = brain.Resolve(aOnly, dt);
         Assert.Equal(a, s0.Position);
@@ -112,16 +112,13 @@ public class CameraBrain2DResolveTests
         const float dt = 0.1f;
         var brain = MakeBrain(1.0f);
 
-        CameraState2D s0 = brain.Resolve(new List<CameraBrain2D.Candidate> { Candidate(10, 1, new Vector2(0, 0)) }, dt);
+        CameraState2D s0 = brain.Resolve(new List<CameraCandidate2D> { Candidate(10, 1, new Vector2(0, 0)) }, dt);
         Assert.Equal(0f, s0.Position.X);
         Assert.False(brain.IsBlending);
 
         for (int i = 1; i <= 30; i++)
         {
-            CameraState2D s = brain.Resolve(
-                new List<CameraBrain2D.Candidate> { Candidate(10, 1, new Vector2(i, 0)) },
-                dt
-            );
+            CameraState2D s = brain.Resolve(new List<CameraCandidate2D> { Candidate(10, 1, new Vector2(i, 0)) }, dt);
             Assert.Equal(1UL, brain.ActiveVCam);
             Assert.False(brain.IsBlending);
             Assert.Equal((float)i, s.Position.X, 4);

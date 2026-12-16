@@ -94,25 +94,4 @@ public sealed class EditorWindowTreeStateTests
 
     private static string? Call(EditorWindow window, string method) =>
         (string?)window.GetType().GetMethod(method)!.Invoke(window, null);
-
-    public enum Mode
-    {
-        Edit,
-        Play,
-    }
-
-    [Serializable]
-    public struct Layout
-    {
-        public int Columns;
-        public string Label;
-    }
-
-    public interface IShape { }
-
-    [Serializable]
-    public sealed class Circle : IShape
-    {
-        public float Radius;
-    }
 }

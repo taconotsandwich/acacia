@@ -397,7 +397,9 @@
     <Compile Include="BehaviorTaskConfigTests.cs" />
     <Compile Include="BareTask.cs" />
     <Compile Include="RecordingTask.cs" />
+    <Compile Include="RecordingTaskConfig.cs" />
     <Compile Include="RequiredValuesTask.cs" />
+    <Compile Include="RequiredValuesTaskConfig.cs" />
     <Compile Include="TaskFixtureEvent.cs" />
     <Compile Include="TaskFixtureLog.cs" />
     <Compile Include="TaskFixtureMode.cs" />

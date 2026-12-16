@@ -69,9 +69,9 @@ public class CinemachineApiValidationTests
     {
         var brain = new CameraBrain3D();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraBrain3D.Candidate(1, 0UL, Valid3D));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraCandidate3D(1, 0UL, Valid3D));
         Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraBrain3D.Candidate>(), -0.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraCandidate3D>(), -0.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             CameraBrain3D.ChannelMatches((CameraChannel)0, CameraChannel.Default)
         );
@@ -85,10 +85,10 @@ public class CinemachineApiValidationTests
     {
         var brain = new CameraBrain2D();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraBrain2D.Candidate(1, 0UL, Valid2D));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraCandidate2D(1, 0UL, Valid2D));
         Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            brain.Resolve(Array.Empty<CameraBrain2D.Candidate>(), float.PositiveInfinity)
+            brain.Resolve(Array.Empty<CameraCandidate2D>(), float.PositiveInfinity)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             CameraBrain2D.ChannelMatches((CameraChannel)0, CameraChannel.Default)

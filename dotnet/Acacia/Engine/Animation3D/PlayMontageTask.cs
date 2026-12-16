@@ -7,42 +7,13 @@ namespace Acacia.Engine.Animation3D;
 
 /// <summary>Plays a montage on an <see cref="Animator3D"/>, in the slot the montage names.</summary>
 [BehaviorTaskType(Id, Category = "Animation", Tooltip = "Plays a montage on an Animator3D.")]
-public sealed class PlayMontageTask : BehaviorTask<PlayMontageTask.Config>
+public sealed class PlayMontageTask : BehaviorTask<PlayMontageTaskConfig>
 {
     /// <summary>The task's stable identifier.</summary>
     public const string Id = "acacia.animation3d.play-montage";
 
     private AssetHandle<MontageAsset>? _asset;
     private TaskPlaybackRun? _run;
-
-    /// <param name="Montage">The montage to play.</param>
-    /// <param name="Target">The animator to play it on.</param>
-    /// <param name="Playback">Where other tasks can find the playback.</param>
-    /// <param name="Speed">Playback speed multiplier; negative plays backwards.</param>
-    /// <param name="Replacement">What happens to a montage already holding the slot.</param>
-    /// <param name="Completion">How long the task stays running.</param>
-    /// <param name="OnExit">How the montage leaves when the task ends first.</param>
-    public readonly record struct Config(
-        [BehaviorTaskClaim(
-            "montage",
-            With = new[] { nameof(Target) },
-            HeldWhile = nameof(Completion),
-            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
-        )]
-            AssetRef<MontageAsset> Montage,
-        AnimatorTarget Target = default,
-        [BehaviorTaskClaim(
-            AnimationTasks.PlaybackKeyClaim,
-            ZeroIsFree = true,
-            HeldWhile = nameof(Completion),
-            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
-        )]
-            PlaybackKey Playback = default,
-        float Speed = 1f,
-        SlotReplacement Replacement = SlotReplacement.BlendOut,
-        AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,
-        PlaybackStop OnExit = PlaybackStop.BlendOut
-    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {
@@ -69,7 +40,7 @@ public sealed class PlayMontageTask : BehaviorTask<PlayMontageTask.Config>
 
     private LayerStatus Start(BehaviorTaskContext context, AssetHandle<MontageAsset> asset)
     {
-        Config config = Configuration;
+        PlayMontageTaskConfig config = Configuration;
         if (!PoseTasks.TryResolve(context, config.Target, Id, out Animator3D animator))
             return LayerStatus.Failure;
         var run = new TaskPlaybackRun(context, Id, config.Playback, config.Completion);

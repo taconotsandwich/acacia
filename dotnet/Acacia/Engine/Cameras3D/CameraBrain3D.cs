@@ -11,7 +11,7 @@ namespace Acacia.Engine.Cameras3D;
 /// <see cref="TargetCamera"/> (the engine main camera by default).
 /// <para>
 /// The resolve-and-blend logic is factored into the pure, App-free
-/// <see cref="Resolve(IReadOnlyList{Candidate}, float)"/> so it can be unit tested
+/// <see cref="Resolve(IReadOnlyList{CameraCandidate3D}, float)"/> so it can be unit tested
 /// without a running world. The lifecycle method is only the thin glue that gathers
 /// candidates and writes the camera; it is exercised by the registration test and the
 /// standard write APIs rather than by the logic tests.
@@ -20,32 +20,6 @@ namespace Acacia.Engine.Cameras3D;
 [Icon(EditorIcons.Camera)]
 public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
 {
-    /// <summary>
-    /// A single resolution input: the priority, the tiebreak key, and the VCam's
-    /// already-evaluated <see cref="CameraState3D"/>. Plain data so the core needs no
-    /// engine types.
-    /// </summary>
-    public readonly struct Candidate
-    {
-        public Candidate(int priority, ulong entityIndex, CameraState3D state)
-        {
-            CinemachineGuards.RequireCandidateEntityIndex(entityIndex, nameof(entityIndex));
-            CinemachineGuards.RequireCameraState3D(state, nameof(state));
-            Priority = priority;
-            EntityIndex = entityIndex;
-            State = state;
-        }
-
-        /// <summary>Higher wins.</summary>
-        public int Priority { get; }
-
-        /// <summary>Lower wins on a priority tie ("created earlier").</summary>
-        public ulong EntityIndex { get; }
-
-        /// <summary>The candidate VCam's evaluated camera state.</summary>
-        public CameraState3D State { get; }
-    }
-
     /// <summary>Default blend duration, in seconds, when transitioning between VCams.</summary>
     public float DefaultBlendDuration = 2f;
 
@@ -104,7 +78,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// </summary>
     public Camera3D? TargetCamera;
 
-    private readonly CameraBrainResolver<Candidate, CameraState3D> _resolver;
+    private readonly CameraBrainResolver<CameraCandidate3D, CameraState3D> _resolver;
 
     public CameraBrain3D()
     {
@@ -135,18 +109,22 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// throws — this is the documented no-VCams no-op.
     /// </para>
     /// </summary>
-    public CameraState3D Resolve(IReadOnlyList<Candidate> candidates, float dt) => _resolver.Resolve(candidates, dt);
+    public CameraState3D Resolve(IReadOnlyList<CameraCandidate3D> candidates, float dt) =>
+        _resolver.Resolve(candidates, dt);
 
     private static CameraState3D ReadAndValidateCandidate(
-        in Candidate candidate,
+        in CameraCandidate3D candidate,
         int index,
         out int priority,
         out ulong entityIndex
     )
     {
         string name = $"{nameof(candidate)}[{index}]";
-        CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");
-        CinemachineGuards.RequireCameraState3D(candidate.State, $"{name}.{nameof(Candidate.State)}");
+        CinemachineGuards.RequireCandidateEntityIndex(
+            candidate.EntityIndex,
+            $"{name}.{nameof(CameraCandidate3D.EntityIndex)}"
+        );
+        CinemachineGuards.RequireCameraState3D(candidate.State, $"{name}.{nameof(CameraCandidate3D.State)}");
         priority = candidate.Priority;
         entityIndex = candidate.EntityIndex;
         return candidate.State;
@@ -165,7 +143,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         if (vcams.Count == 0)
             return;
 
-        var candidates = new List<Candidate>(vcams.Count);
+        var candidates = new List<CameraCandidate3D>(vcams.Count);
         for (int i = 0; i < vcams.Count; i++)
         {
             VirtualCamera3D vcam = vcams[i];
@@ -173,7 +151,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
                 continue;
             if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
                 continue;
-            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
+            candidates.Add(new CameraCandidate3D(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)

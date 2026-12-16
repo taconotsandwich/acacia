@@ -6,21 +6,14 @@ namespace Acacia.Engine.Animation;
 
 /// <summary>Runs until a key's playback ends. Ending the wait never stops the playback.</summary>
 [BehaviorTaskType(Id, Category = "Animation", Tooltip = "Waits for the playback under a key to end.")]
-public sealed class WaitForPlaybackTask : BehaviorTask<WaitForPlaybackTask.Config>
+public sealed class WaitForPlaybackTask : BehaviorTask<WaitForPlaybackTaskConfig>
 {
     /// <summary>The task's stable identifier.</summary>
     public const string Id = "acacia.animation.wait-for-playback";
 
-    /// <param name="Playback">The key to wait on.</param>
-    /// <param name="Until">Which endings satisfy the wait.</param>
-    public readonly record struct Config(
-        PlaybackKey Playback,
-        PlaybackWaitCondition Until = PlaybackWaitCondition.Completed
-    );
-
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {
-        Config config = Configuration;
+        WaitForPlaybackTaskConfig config = Configuration;
         if (config.Playback.IsNone)
             return AnimationTasks.Fail(
                 context,
