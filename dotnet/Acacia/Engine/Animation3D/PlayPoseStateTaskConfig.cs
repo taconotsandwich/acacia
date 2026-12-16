@@ -2,6 +2,7 @@
 
 using Acacia.Engine.Animation;
 using Acacia.Engine.Behavior;
+using Acacia.Engine.Curves;
 
 namespace Acacia.Engine.Animation3D;
 

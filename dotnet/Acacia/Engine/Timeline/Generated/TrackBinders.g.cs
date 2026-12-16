@@ -5,6 +5,7 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Curves;
 
 namespace Acacia.Engine.Timeline;
 

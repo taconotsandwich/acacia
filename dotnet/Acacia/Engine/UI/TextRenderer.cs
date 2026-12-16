@@ -1,7 +1,7 @@
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.UI;
 
 /// <summary>Standalone text centered on a node's world plane, without an HTML document.</summary>
 /// <remarks>

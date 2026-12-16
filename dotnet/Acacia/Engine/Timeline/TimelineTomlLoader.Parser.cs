@@ -1,3 +1,4 @@
+using Acacia.Engine.Curves;
 using Acacia.Engine.Serialization;
 using static Acacia.Engine.Timeline.TimelineTomlReaders;
 

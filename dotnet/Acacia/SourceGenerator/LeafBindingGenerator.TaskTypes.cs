@@ -425,11 +425,11 @@ namespace Acacia.SourceGenerator
                 );
             }
 
-            if (GeneratorTypes.IsExactEngineType(named, "Ease"))
+            if (GeneratorTypes.IsEngineType(named, "Acacia.Engine.Curves", "Ease"))
             {
                 string defArg = required ? string.Empty : ", defaultValue: \"Linear\"";
                 string parseExpr =
-                    $"global::Acacia.Engine.Ease.TryFromName(reader.String({name}), out var __ease_{parameter.Name}) "
+                    $"global::Acacia.Engine.Curves.Ease.TryFromName(reader.String({name}), out var __ease_{parameter.Name}) "
                     + $"? __ease_{parameter.Name} "
                     + ": throw new global::System.InvalidOperationException(\"Unknown Ease curve.\")";
                 return new TaskFieldInfo(

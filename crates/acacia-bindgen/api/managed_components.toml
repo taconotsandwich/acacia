@@ -408,7 +408,7 @@ csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshObstacle2D"
 id = 65
 name = "TextRenderer"
 enableable = true
-csharp_type = "global::Acacia.Engine.TextRenderer"
+csharp_type = "global::Acacia.Engine.UI.TextRenderer"
 
 [[managed_components]]
 id = 66
@@ -488,13 +488,13 @@ csharp_type = "global::Acacia.Engine.Terrain3D.TerrainStreamingSource"
 id = 78
 name = "WaterSurface"
 enableable = true
-csharp_type = "global::Acacia.Engine.WaterSurface"
+csharp_type = "global::Acacia.Engine.Water.WaterSurface"
 
 [[managed_components]]
 id = 79
 name = "Buoyancy"
 enableable = true
-csharp_type = "global::Acacia.Engine.Buoyancy"
+csharp_type = "global::Acacia.Engine.Water.Buoyancy"
 
 [[managed_components]]
 id = 80

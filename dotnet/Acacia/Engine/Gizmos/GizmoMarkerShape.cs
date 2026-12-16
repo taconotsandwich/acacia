@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Screen-space billboard marker glyph shape.</summary>
 public enum GizmoMarkerShape : byte

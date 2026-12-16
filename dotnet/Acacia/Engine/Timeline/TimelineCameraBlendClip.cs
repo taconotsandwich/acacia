@@ -1,3 +1,5 @@
+using Acacia.Engine.Curves;
+
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Camera blend clip between two camera-rig bindings.</summary>

@@ -1,5 +1,7 @@
 #nullable enable
 
+using Acacia.Engine.Curves;
+
 namespace Acacia.Engine.Animation3D;
 
 /// <summary>A blend into a played state. The default cuts.</summary>

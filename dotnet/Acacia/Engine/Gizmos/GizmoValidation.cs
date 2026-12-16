@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 internal static class GizmoValidation
 {

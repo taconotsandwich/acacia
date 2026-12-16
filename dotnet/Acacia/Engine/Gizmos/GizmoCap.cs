@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Endpoint decoration placed on open lines and rays.</summary>
 public enum GizmoCap : byte

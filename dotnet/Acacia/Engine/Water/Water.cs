@@ -3,7 +3,7 @@
 using System.Buffers;
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Water;
 
 /// <summary>
 /// Queries of the water in the world. A query reads the surfaces as the last fixed step

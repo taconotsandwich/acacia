@@ -1,4 +1,5 @@
 using Acacia.Engine.Animation3D;
+using Acacia.Engine.Curves;
 
 namespace Acacia.Engine.Timeline;
 

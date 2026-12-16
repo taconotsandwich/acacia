@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Water;
 
 /// <summary>What body of water a <see cref="WaterSurface"/> is.</summary>
 public enum WaterKind

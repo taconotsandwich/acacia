@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
+using Acacia.Engine.Curves;
 
 namespace Acacia.Engine.Cameras3D;
 

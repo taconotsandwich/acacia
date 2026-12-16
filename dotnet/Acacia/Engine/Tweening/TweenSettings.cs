@@ -1,3 +1,5 @@
+using Acacia.Engine.Curves;
+
 namespace Acacia.Engine.Tweening;
 
 public sealed record TweenSettings

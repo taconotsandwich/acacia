@@ -3,7 +3,7 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Gizmos;
 
 /// <summary>Retained 3D gizmo command builder stamped into scene views via <see cref="Gizmos3D.Asset"/>.</summary>
 public sealed class GizmoAsset3D

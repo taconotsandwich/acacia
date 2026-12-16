@@ -2,7 +2,7 @@
 
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Water;
 
 /// <summary>
 /// A body of water whose waves the wind raises. The surface rests level at the entity's
