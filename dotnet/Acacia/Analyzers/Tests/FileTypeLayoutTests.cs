@@ -84,9 +84,9 @@ public sealed class FileTypeLayoutTests
     }
 
     [Fact]
-    public async Task AllowsNestedSealedRecordVariantsOfAbstractRecordAndFlagsOtherPublicNestedTypes()
+    public async Task AllowsClosedUnionVariantsAndFlagsOtherPublicNestedTypes()
     {
-        string goodDataEnum = """
+        string recordUnion = """
             namespace Acacia.Engine;
             public abstract record TagPayload
             {
@@ -94,26 +94,133 @@ public sealed class FileTypeLayoutTests
                 public sealed record Int(int Value) : TagPayload;
             }
             """;
+        string classUnion = """
+            namespace Acacia.Engine;
+            public abstract class ZoneShape
+            {
+                public sealed class Global : ZoneShape { }
+                public sealed class Circle(float radius) : ZoneShape { public float Radius => radius; }
+            }
+            """;
         string badNested = """
             namespace Acacia.Engine;
             public abstract record BadOuter
             {
                 public sealed record Unrelated(int X);
-                public sealed class NestedHelper : BadOuter { }
+                public sealed class NestedHelper { }
+            }
+            """;
+        string openVariant = """
+            namespace Acacia.Engine;
+            public abstract class OpenShape
+            {
+                public class Square : OpenShape { }
             }
             """;
 
         ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
             new FileTypeLayoutAnalyzer(),
             [
-                ("/repo/dotnet/Acacia/Engine/TagPayload.cs", goodDataEnum),
+                ("/repo/dotnet/Acacia/Engine/TagPayload.cs", recordUnion),
+                ("/repo/dotnet/Acacia/Engine/ZoneShape.cs", classUnion),
                 ("/repo/dotnet/Acacia/Engine/BadOuter.cs", badNested),
+                ("/repo/dotnet/Acacia/Engine/OpenShape.cs", openVariant),
             ]
         );
 
-        Assert.Equal(2, diags.Length);
+        Assert.Equal(3, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI005", d.Id));
         Assert.Contains(diags, d => d.GetMessage().Contains("Unrelated"));
         Assert.Contains(diags, d => d.GetMessage().Contains("NestedHelper"));
+        Assert.Contains(diags, d => d.GetMessage().Contains("Square"));
+    }
+
+    [Fact]
+    public async Task AllowsCollectionAndAwaiterHelpersOnlyWithTheirInterface()
+    {
+        string collection = """
+            using System.Collections;
+            using System.Collections.Generic;
+            namespace Acacia.Engine;
+            public sealed class ScriptMap
+            {
+                public struct Enumerator : IEnumerator<int>
+                {
+                    public int Current => 0;
+                    object IEnumerator.Current => 0;
+                    public bool MoveNext() => false;
+                    public void Reset() { }
+                    public void Dispose() { }
+                }
+
+                public sealed class KeyCollection : IEnumerable<int>
+                {
+                    public IEnumerator<int> GetEnumerator() => new List<int>().GetEnumerator();
+                    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+                }
+
+                public sealed class ValueCollection { }
+            }
+            """;
+        string awaitable = """
+            using System;
+            using System.Runtime.CompilerServices;
+            namespace Acacia.Engine;
+            public readonly struct Pending
+            {
+                public readonly struct Awaiter : INotifyCompletion
+                {
+                    public bool IsCompleted => true;
+                    public void GetResult() { }
+                    public void OnCompleted(Action continuation) => continuation();
+                }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new FileTypeLayoutAnalyzer(),
+            [
+                ("/repo/dotnet/Acacia/Engine/ScriptMap.cs", collection),
+                ("/repo/dotnet/Acacia/Engine/Pending.cs", awaitable),
+            ]
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI005", only.Id);
+        Assert.Contains("ValueCollection", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task LetsATypeAndItsGenericTwinShareAFile()
+    {
+        string pair = """
+            namespace Acacia.Engine;
+            public readonly struct Awaitable { }
+            public readonly struct Awaitable<T> { }
+            """;
+        string partialPair = """
+            namespace Acacia.Engine;
+            public abstract partial class Editor { }
+            public abstract partial class Editor<T> : Editor { }
+            """;
+        string pairWithStranger = """
+            namespace Acacia.Engine;
+            public sealed class Binding { }
+            public sealed class Binding<T> { }
+            public sealed class Stranger { }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new FileTypeLayoutAnalyzer(),
+            [
+                ("/repo/dotnet/Acacia/Engine/Awaitable.cs", pair),
+                ("/repo/dotnet/Acacia/Engine/Editor.Gui.cs", partialPair),
+                ("/repo/dotnet/Acacia/Engine/Binding.cs", pairWithStranger),
+            ]
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI004", only.Id);
+        Assert.Contains("Stranger", only.GetMessage());
     }
 }

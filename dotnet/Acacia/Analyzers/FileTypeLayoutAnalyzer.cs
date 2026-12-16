@@ -64,7 +64,8 @@ namespace Acacia.Analyzers
                 for (int i = 0; i < topLevelTypes.Count; i++)
                 {
                     TopLevelDecl decl = topLevelTypes[i];
-                    if (primary != null && ReferenceEquals(decl, primary))
+                    // Foo and Foo<T> share one file: every declaration with the primary's name stays.
+                    if (primary != null && string.Equals(decl.Name, primary.Name, StringComparison.Ordinal))
                     {
                         continue;
                     }
@@ -132,22 +133,15 @@ namespace Acacia.Analyzers
                 return;
             }
 
-            // Nested types are allowed only when non-public, except public sealed record
-            // variants nested directly inside their abstract record (data-enum form 2).
+            // Nested types are allowed only when non-public, except the variants of a closed
+            // union and the collection and awaiter helpers that nest the way .NET nests them.
             if (symbol.ContainingType != null)
             {
-                bool isDataEnumRecordVariant =
-                    symbol.IsRecord
-                    && symbol.IsSealed
-                    && symbol.ContainingType.IsRecord
-                    && symbol.ContainingType.IsAbstract
-                    && symbol.BaseType != null
-                    && SymbolEqualityComparer.Default.Equals(
-                        symbol.BaseType.OriginalDefinition,
-                        symbol.ContainingType.OriginalDefinition
-                    );
-
-                if (symbol.DeclaredAccessibility == Accessibility.Public && !isDataEnumRecordVariant)
+                if (
+                    symbol.DeclaredAccessibility == Accessibility.Public
+                    && !IsClosedUnionVariant(symbol)
+                    && !IsCollectionOrAwaiterHelper(symbol)
+                )
                 {
                     foreach (SyntaxReference syntaxRef in symbol.DeclaringSyntaxReferences)
                     {
@@ -222,6 +216,46 @@ namespace Acacia.Analyzers
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// A closed union variant: a sealed type nested directly in the abstract type it derives from.
+        /// </summary>
+        private static bool IsClosedUnionVariant(INamedTypeSymbol symbol)
+        {
+            INamedTypeSymbol container = symbol.ContainingType;
+            return symbol.IsSealed
+                && container.IsAbstract
+                && symbol.BaseType != null
+                && SymbolEqualityComparer.Default.Equals(
+                    symbol.BaseType.OriginalDefinition,
+                    container.OriginalDefinition
+                );
+        }
+
+        /// <summary>
+        /// A collection's <c>Enumerator</c>, <c>KeyCollection</c> or <c>ValueCollection</c>, or an
+        /// awaitable's <c>Awaiter</c>, recognised by its name and the interface that makes it one.
+        /// </summary>
+        private static bool IsCollectionOrAwaiterHelper(INamedTypeSymbol symbol)
+        {
+            string? requiredInterface = symbol.Name switch
+            {
+                "Enumerator" => "System.Collections.IEnumerator",
+                "KeyCollection" => "System.Collections.IEnumerable",
+                "ValueCollection" => "System.Collections.IEnumerable",
+                "Awaiter" => "System.Runtime.CompilerServices.INotifyCompletion",
+                _ => null,
+            };
+
+            return requiredInterface != null
+                && symbol.AllInterfaces.Any(iface =>
+                    string.Equals(
+                        iface.OriginalDefinition.ToDisplayString(),
+                        requiredInterface,
+                        StringComparison.Ordinal
+                    )
+                );
         }
 
         private static void CollectTopLevelTypes(SyntaxNode container, List<TopLevelDecl> result)

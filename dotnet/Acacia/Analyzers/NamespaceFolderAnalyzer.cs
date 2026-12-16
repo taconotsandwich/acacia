@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -73,7 +74,7 @@ namespace Acacia.Analyzers
                 }
 
                 string actual = FullNamespaceName(ns);
-                if (!string.Equals(actual, expected, StringComparison.Ordinal))
+                if (!string.Equals(actual, expected, StringComparison.Ordinal) && !HasInactiveBranchNamed(ns, expected))
                 {
                     context.ReportDiagnostic(
                         Diagnostic.Create(
@@ -85,6 +86,54 @@ namespace Acacia.Analyzers
                     );
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether the declaration's name is switched by <c>#if</c> and a branch this build leaves
+        /// out declares <paramref name="expected"/>. A file linked into another assembly may take
+        /// that assembly's namespace there, as long as its own branch keeps the folder namespace.
+        /// </summary>
+        private static bool HasInactiveBranchNamed(BaseNamespaceDeclarationSyntax ns, string expected)
+        {
+            SyntaxToken nameEnd = ns.Name.GetLastToken();
+            IEnumerable<SyntaxTrivia> trivia = ns.NamespaceKeyword.LeadingTrivia.Concat(nameEnd.TrailingTrivia);
+            if (ns is FileScopedNamespaceDeclarationSyntax fileScoped)
+            {
+                trivia = trivia
+                    .Concat(fileScoped.SemicolonToken.LeadingTrivia)
+                    .Concat(fileScoped.SemicolonToken.TrailingTrivia)
+                    .Concat(fileScoped.SemicolonToken.GetNextToken().LeadingTrivia);
+            }
+            else if (ns is NamespaceDeclarationSyntax block)
+            {
+                trivia = trivia.Concat(block.OpenBraceToken.LeadingTrivia);
+            }
+
+            foreach (SyntaxTrivia item in trivia)
+            {
+                if (!item.IsKind(SyntaxKind.DisabledTextTrivia))
+                {
+                    continue;
+                }
+
+                foreach (string line in item.ToString().Split('\n'))
+                {
+                    string text = line.Trim();
+                    if (
+                        text.StartsWith("namespace ", StringComparison.Ordinal)
+                        && string.Equals(
+                            text.Substring("namespace ".Length).Trim().TrimEnd(';').Trim(),
+                            expected,
+                            StringComparison.Ordinal
+                        )
+                    )
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static void CollectNamespaces(SyntaxNode container, List<BaseNamespaceDeclarationSyntax> result)

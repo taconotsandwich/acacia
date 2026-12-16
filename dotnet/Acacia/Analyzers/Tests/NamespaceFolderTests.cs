@@ -61,4 +61,51 @@ public sealed class NamespaceFolderTests
         Assert.Equal(2, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI003", d.Id));
     }
+
+    [Fact]
+    public async Task AcceptsAnIfSwitchedNamespaceOnlyWhenABranchKeepsTheFolderNamespace()
+    {
+        string switchedAway = """
+            #if true
+            namespace Acacia.Tooling
+            #else
+            namespace Acacia.Engine
+            #endif
+            {
+                public static class Icons { }
+            }
+            """;
+        string switchedFileScoped = """
+            #if true
+            namespace Acacia.SourceGenerator;
+            #else
+            namespace Acacia.Shared;
+            #endif
+            public static class Hash { }
+            """;
+        string neitherBranch = """
+            #if true
+            namespace Acacia.Tooling
+            #else
+            namespace Acacia.Other
+            #endif
+            {
+                public static class Stray { }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new NamespaceFolderAnalyzer(),
+            [
+                ("/repo/dotnet/Acacia/Engine/Icons.cs", switchedAway),
+                ("/repo/dotnet/Acacia/Shared/Hash.cs", switchedFileScoped),
+                ("/repo/dotnet/Acacia/Engine/Stray.cs", neitherBranch),
+            ]
+        );
+
+        Diagnostic only = Assert.Single(diags);
+        Assert.Equal("ACAAPI003", only.Id);
+        Assert.Contains("Acacia.Tooling", only.GetMessage());
+        Assert.Contains("Stray", only.Location.SourceTree!.FilePath);
+    }
 }
