@@ -584,7 +584,6 @@ crates/acacia-rhi-metal/src/macos/resources.rs	-	1
 crates/acacia-rhi-metal/src/macos/transfer.rs	-	6
 crates/acacia-rhi-metal/src/tests/macos/transfer_formats/mod.rs	-	1
 crates/acacia-rhi-wgpu/src/tests/pipeline_shader/mod.rs	-	1
-crates/acacia-rhi/src/error.rs	-	1
 crates/acacia-run/src/run/web.rs	-	1
 crates/acacia-runtime/src/pending_scripts/entries.rs	-	1
 crates/acacia-runtime/src/pending_scripts/response.rs	-	4

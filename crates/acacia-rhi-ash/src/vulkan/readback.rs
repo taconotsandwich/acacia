@@ -37,7 +37,10 @@ impl VulkanDevice {
         let span = readback_span(&request.range, buffer.descriptor.size)?;
         if !buffer.descriptor.usage.contains(BufferUsages::MAP_READ) {
             return Err(RhiError::UsageMismatch {
-                reason: "readback buffer lacks MAP_READ usage".to_string(),
+                reason: acacia_rhi::UsageMismatchError::ReadbackBufferMissingUsage {
+                    required: BufferUsages::MAP_READ,
+                    actual: buffer.descriptor.usage,
+                },
             });
         }
 

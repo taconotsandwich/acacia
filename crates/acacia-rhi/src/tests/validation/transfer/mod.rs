@@ -100,7 +100,19 @@ fn transfers_reject_a_buffer_missing_its_copy_usage() {
     }])
     .validate(&capabilities(), &resolver)
     .unwrap_err();
-    assert!(matches!(error, RhiError::UsageMismatch { .. }), "got {error:?}");
+    assert!(
+        matches!(
+            error,
+            RhiError::UsageMismatch {
+                reason: crate::UsageMismatchError::MissingBufferUsage {
+                    operation: "buffer write",
+                    required: BufferUsages::COPY_DST,
+                    actual: BufferUsages::STORAGE,
+                }
+            }
+        ),
+        "got {error:?}"
+    );
 }
 
 #[test]

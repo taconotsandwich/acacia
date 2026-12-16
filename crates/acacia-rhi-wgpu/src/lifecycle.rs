@@ -266,7 +266,10 @@ impl WgpuDevice {
         }
         if !buffer.descriptor.usage.contains(BufferUsages::MAP_READ) {
             return Err(RhiError::UsageMismatch {
-                reason: "readback buffer lacks MAP_READ usage".into(),
+                reason: acacia_rhi::UsageMismatchError::ReadbackBufferMissingUsage {
+                    required: BufferUsages::MAP_READ,
+                    actual: buffer.descriptor.usage,
+                },
             });
         }
         let completed = self.completed_submission.load(Ordering::Acquire);

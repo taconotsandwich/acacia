@@ -49,7 +49,7 @@ pub use command::{
     QuerySetDescriptor, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, StoreOp, TextureCopyView,
     TimestampWrites, TransferCommand, TransferPacket,
 };
-pub use error::{CommandValidationError, RhiError, RhiResult, SurfaceIssue};
+pub use error::{CommandValidationError, RhiError, RhiResult, SurfaceIssue, UsageMismatchError};
 pub use handle::{
     BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Handle, ObjectHandle, ObjectKind,
     QuerySetHandle, RenderPipelineHandle, SamplerHandle, ShaderHandle, SurfaceFrameHandle, SurfaceHandle,

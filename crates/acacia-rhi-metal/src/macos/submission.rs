@@ -67,7 +67,10 @@ impl MetalDevice {
             .intersects(BufferUsages::MAP_READ | BufferUsages::COPY_SRC)
         {
             return Err(RhiError::UsageMismatch {
-                reason: "buffer readback requires MAP_READ or COPY_SRC usage".to_string(),
+                reason: acacia_rhi::UsageMismatchError::ReadbackBufferMissingUsage {
+                    required: BufferUsages::MAP_READ | BufferUsages::COPY_SRC,
+                    actual: source.descriptor.usage,
+                },
             });
         }
         let size = request
@@ -96,7 +99,9 @@ impl MetalDevice {
         }
         if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
             return Err(RhiError::UsageMismatch {
-                reason: "private Metal buffers require COPY_SRC for readback".to_string(),
+                reason: acacia_rhi::UsageMismatchError::PrivateReadbackBufferMissingCopySrc {
+                    actual: source.descriptor.usage,
+                },
             });
         }
         let value = self

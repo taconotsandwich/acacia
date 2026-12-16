@@ -17,7 +17,10 @@ use crate::{
 };
 
 use super::{
-    common::{invalid, require_aligned, require_buffer_not_mapped, require_feature, require_span, require_usage},
+    common::{
+        invalid, require_aligned, require_buffer_not_mapped, require_buffer_usage, require_feature, require_span,
+        require_texture_usage,
+    },
     resolver::{ResolvedBuffer, ResolvedTexture, ValidationResolver},
 };
 use texture::{validate_texel_layout, validate_texture_range, validate_texture_to_texture};
@@ -376,7 +379,7 @@ fn resolve_buffer(
 ) -> RhiResult<ResolvedBuffer> {
     let buffer = resolver.resolve_buffer(handle)?;
     require_buffer_not_mapped(operation, command, &buffer)?;
-    require_usage(buffer.descriptor.usage, usage, name)?;
+    require_buffer_usage(buffer.descriptor.usage, usage, name)?;
     Ok(buffer)
 }
 
@@ -390,7 +393,7 @@ fn resolve_texture(
     name: &'static str,
 ) -> RhiResult<ResolvedTexture> {
     let texture = resolver.resolve_texture(view.texture)?;
-    require_usage(texture.descriptor.usage, usage, name)?;
+    require_texture_usage(texture.descriptor.usage, usage, name)?;
     validate_texture_range(operation, command, &texture.descriptor, view, size)?;
     Ok(texture)
 }

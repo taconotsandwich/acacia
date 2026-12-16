@@ -119,7 +119,10 @@ fn attachment_info(
     let texture = resolver.resolve_texture(view.texture)?;
     if !texture.descriptor.usage.contains(TextureUsages::RENDER_ATTACHMENT) {
         return Err(RhiError::UsageMismatch {
-            reason: format!("{object} texture lacks RENDER_ATTACHMENT usage"),
+            reason: crate::UsageMismatchError::AttachmentMissingRenderUsage {
+                attachment: object,
+                actual: texture.descriptor.usage,
+            },
         });
     }
     let extent = [view.extent.width, view.extent.height];
@@ -169,7 +172,7 @@ fn validate_depth_stencil(
         && ((selected_depth && depth_ops.is_none()) || (selected_stencil && stencil_ops.is_none()))
     {
         return Err(RhiError::UsageMismatch {
-            reason: "transient depth/stencil attachments cannot leave an aspect read-only".into(),
+            reason: crate::UsageMismatchError::TransientDepthStencilReadOnlyAspect,
         });
     }
     if let Some(ops) = depth_ops {
@@ -209,7 +212,7 @@ fn validate_resolve(
     }
     if destination.texture.descriptor.memory == MemoryIntent::TransientAttachment {
         return Err(RhiError::UsageMismatch {
-            reason: "a transient attachment cannot be a resolve target".into(),
+            reason: crate::UsageMismatchError::TransientResolveTarget,
         });
     }
     Ok(())
@@ -284,7 +287,7 @@ fn validate_transient_ops<T: Copy>(
         && (!matches!(ops.load, LoadOp::Clear(_)) || ops.store != StoreOp::Discard)
     {
         return Err(RhiError::UsageMismatch {
-            reason: format!("transient {object} requires clear-load and discard-store operations"),
+            reason: crate::UsageMismatchError::TransientAttachmentInvalidOps { attachment: object },
         });
     }
     Ok(())

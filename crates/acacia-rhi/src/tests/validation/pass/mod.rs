@@ -6,7 +6,7 @@ use crate::{
     MemoryIntent, OrderedSubmission, QueryType, RenderCommand, RenderPassDescriptor, RenderPassPacket, RhiError,
     StoreOp, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
     TextureFormatFeatures, TextureHandle, TextureUsages, TextureViewDescriptor, TextureViewDimension,
-    TextureViewHandle, TransferPacket,
+    TextureViewHandle, TransferPacket, UsageMismatchError,
 };
 
 use super::{
@@ -155,7 +155,7 @@ fn assert_descriptor_error<T>(result: Result<T, RhiError>, expected: &str) {
     }
 }
 
-fn assert_usage_error<T>(result: Result<T, RhiError>, expected: &str) {
+fn assert_usage_error<T>(result: Result<T, RhiError>, expected: UsageMismatchError) {
     match result {
         Err(RhiError::UsageMismatch { reason }) => assert_eq!(reason, expected),
         Err(other) => panic!("expected usage error, got {other}"),
@@ -335,7 +335,10 @@ fn render_attachment_texture_usage_is_required() {
     let pass = render_pass(vec![Some(color_attachment(view))], None);
     assert_usage_error(
         validate_render_pass_attachments(&pass, &capabilities(), &resolver),
-        "color attachment texture lacks RENDER_ATTACHMENT usage",
+        UsageMismatchError::AttachmentMissingRenderUsage {
+            attachment: "color attachment",
+            actual: TextureUsages::TEXTURE_BINDING,
+        },
     );
 }
 
@@ -499,7 +502,9 @@ fn transient_attachment_requires_clear_load() {
     let descriptor = render_pass(vec![Some(attachment)], None);
     assert_usage_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "transient color attachment requires clear-load and discard-store operations",
+        UsageMismatchError::TransientAttachmentInvalidOps {
+            attachment: "color attachment",
+        },
     );
 }
 
@@ -512,7 +517,9 @@ fn transient_attachment_requires_discard_store() {
     let descriptor = render_pass(vec![Some(color_attachment(view))], None);
     assert_usage_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "transient color attachment requires clear-load and discard-store operations",
+        UsageMismatchError::TransientAttachmentInvalidOps {
+            attachment: "color attachment",
+        },
     );
 }
 
@@ -535,7 +542,7 @@ fn transient_depth_stencil_attachment_cannot_leave_selected_aspect_read_only() {
     );
     assert_usage_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "transient depth/stencil attachments cannot leave an aspect read-only",
+        UsageMismatchError::TransientDepthStencilReadOnlyAspect,
     );
 }
 
@@ -557,7 +564,7 @@ fn transient_attachment_cannot_be_resolve_target() {
     let descriptor = render_pass(vec![Some(attachment)], None);
     assert_usage_error(
         validate_render_pass_attachments(&descriptor, &capabilities(), &resolver),
-        "a transient attachment cannot be a resolve target",
+        UsageMismatchError::TransientResolveTarget,
     );
 }
 

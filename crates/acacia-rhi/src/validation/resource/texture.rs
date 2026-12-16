@@ -106,7 +106,11 @@ pub fn validate_texture_descriptor(
         .ok_or_else(|| invalid_descriptor("texture", "format is not reported by the device"))?;
     if !format.allowed_usages.contains(descriptor.usage) {
         return Err(RhiError::UsageMismatch {
-            reason: "texture format does not support every requested usage".into(),
+            reason: crate::UsageMismatchError::FormatUnsupportedUsage {
+                format: descriptor.format,
+                requested: descriptor.usage,
+                allowed: format.allowed_usages,
+            },
         });
     }
     let sample_feature = match descriptor.sample_count {

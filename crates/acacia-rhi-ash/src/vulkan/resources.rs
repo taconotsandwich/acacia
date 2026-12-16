@@ -246,7 +246,11 @@ impl VulkanDevice {
         );
         if native_view_usage.is_empty() {
             return Err(RhiError::UsageMismatch {
-                reason: "texture view format has no view-capable usage requested by its parent".to_string(),
+                reason: acacia_rhi::UsageMismatchError::TextureViewNoSupportedUsage {
+                    format: validated.format,
+                    texture_usage: texture_descriptor.usage,
+                    allowed: format_capabilities.allowed_usages,
+                },
             });
         }
         let subresource_range = vk::ImageSubresourceRange::default()

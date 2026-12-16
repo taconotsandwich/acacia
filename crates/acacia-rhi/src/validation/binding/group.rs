@@ -72,7 +72,10 @@ pub fn validate_buffer_binding(
     };
     if !buffer.usage.contains(usage) {
         return Err(RhiError::UsageMismatch {
-            reason: "bound buffer lacks the usage required by its layout".into(),
+            reason: crate::UsageMismatchError::BoundBufferMissingUsage {
+                required: usage,
+                actual: buffer.usage,
+            },
         });
     }
     if !offset.is_multiple_of(alignment) {
@@ -153,7 +156,10 @@ pub fn validate_texture_binding(
         } => {
             if !texture.usage.contains(TextureUsages::TEXTURE_BINDING) {
                 return Err(RhiError::UsageMismatch {
-                    reason: "bound texture lacks TEXTURE_BINDING usage".into(),
+                    reason: crate::UsageMismatchError::BoundTextureMissingUsage {
+                        required: TextureUsages::TEXTURE_BINDING,
+                        actual: texture.usage,
+                    },
                 });
             }
             let format = capabilities

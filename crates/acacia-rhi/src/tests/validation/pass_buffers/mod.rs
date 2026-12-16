@@ -1,6 +1,6 @@
 use crate::{
     BufferSlice, BufferUsages, CommandValidationError, ComputeCommand, GraphicsFeatures, IndexFormat, QueryType,
-    RenderCommand, TimestampWrites,
+    RenderCommand, TimestampWrites, UsageMismatchError,
 };
 
 use super::{
@@ -32,7 +32,11 @@ fn vertex_and_index_slices_require_their_usage() {
             &capabilities,
             &resolver,
         ),
-        "buffer slice lacks its required usage",
+        UsageMismatchError::MissingBufferUsage {
+            operation: "buffer slice",
+            required: BufferUsages::VERTEX,
+            actual: BufferUsages::INDEX,
+        },
     );
     assert_usage(
         validate_render(
@@ -48,7 +52,11 @@ fn vertex_and_index_slices_require_their_usage() {
             &capabilities,
             &resolver,
         ),
-        "buffer slice lacks its required usage",
+        UsageMismatchError::MissingBufferUsage {
+            operation: "buffer slice",
+            required: BufferUsages::INDEX,
+            actual: BufferUsages::VERTEX,
+        },
     );
 }
 
@@ -206,7 +214,11 @@ fn indirect_draw_buffers_require_alignment_usage_range_and_unmapped_state() {
     );
     assert_usage(
         validate_render(descriptor.clone(), draw(wrong_usage, 0), &capabilities, &resolver),
-        "buffer operation lacks its required usage",
+        UsageMismatchError::MissingBufferUsage {
+            operation: "buffer operation",
+            required: BufferUsages::INDIRECT,
+            actual: BufferUsages::VERTEX,
+        },
     );
     assert_invalid(
         validate_render(descriptor.clone(), draw(mapped, 0), &capabilities, &resolver),
@@ -379,7 +391,11 @@ fn indirect_compute_dispatch_validates_the_complete_buffer_range() {
     );
     assert_usage(
         validate_compute(dispatch(wrong_usage, 0), None, &capabilities, &resolver),
-        "buffer operation lacks its required usage",
+        UsageMismatchError::MissingBufferUsage {
+            operation: "buffer operation",
+            required: BufferUsages::INDIRECT,
+            actual: BufferUsages::STORAGE,
+        },
     );
     assert_invalid(
         validate_compute(dispatch(mapped, 0), None, &capabilities, &resolver),
