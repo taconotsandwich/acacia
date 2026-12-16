@@ -1,6 +1,6 @@
 using Acacia.Engine.Zones;
 
-namespace Acacia.Engine.Environment;
+namespace Acacia.Engine.Environments;
 
 public static class ZoneOverrides
 {

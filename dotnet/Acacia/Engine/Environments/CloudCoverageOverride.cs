@@ -1,6 +1,6 @@
 using Acacia.Engine.Zones;
 
-namespace Acacia.Engine.Environment;
+namespace Acacia.Engine.Environments;
 
 [ZoneOverride(TypeName = "acacia.environment.VolumetricClouds", ResolveMode = ZoneResolveMode.Ordered)]
 public partial struct CloudCoverageOverride
