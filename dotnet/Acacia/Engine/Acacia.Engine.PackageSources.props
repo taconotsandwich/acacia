@@ -491,41 +491,60 @@
     <Compile Include="Animation/PlaybackKey.cs" />
     <Compile Include="Animation/PlaybackWaitCondition.cs" />
     <Compile Include="Animation/StopPlaybackTask.cs" />
+    <Compile Include="Animation/StopPlaybackTaskConfig.cs" />
     <Compile Include="Animation/WaitForPlaybackTask.cs" />
+    <Compile Include="Animation/WaitForPlaybackTaskConfig.cs" />
     <Compile Include="Animation/KeyedPlayback.cs" />
     <Compile Include="Animation/TaskPlayback.cs" />
     <Compile Include="Animation/TaskPlaybackRun.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="Animation2D/ObserveSpriteFinishedTask.cs" />
+    <Compile Include="Animation2D/ObserveSpriteFinishedTaskConfig.cs" />
     <Compile Include="Animation2D/ObserveSpriteFrameTask.cs" />
+    <Compile Include="Animation2D/ObserveSpriteFrameTaskConfig.cs" />
     <Compile Include="Animation2D/PlaySpriteClipTask.cs" />
+    <Compile Include="Animation2D/PlaySpriteClipTaskConfig.cs" />
     <Compile Include="Animation2D/SpriteTaskPlayback.cs" />
     <Compile Include="Animation2D/SpriteTasks.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="Animation3D/ObserveMontageSlotTask.cs" />
+    <Compile Include="Animation3D/ObserveMontageSlotTaskConfig.cs" />
     <Compile Include="Animation3D/ObservePoseTagTask.cs" />
+    <Compile Include="Animation3D/ObservePoseTagTaskConfig.cs" />
     <Compile Include="Animation3D/BindPoseBoolTask.cs" />
+    <Compile Include="Animation3D/BindPoseBoolTaskConfig.cs" />
     <Compile Include="Animation3D/BindPoseFloatTask.cs" />
+    <Compile Include="Animation3D/BindPoseFloatTaskConfig.cs" />
     <Compile Include="Animation3D/BindPoseIntTask.cs" />
+    <Compile Include="Animation3D/BindPoseIntTaskConfig.cs" />
     <Compile Include="Animation3D/BindPoseParameterTask.cs" />
     <Compile Include="Animation3D/BindPoseVector3Task.cs" />
+    <Compile Include="Animation3D/BindPoseVector3TaskConfig.cs" />
     <Compile Include="Animation3D/FirePoseTriggerTask.cs" />
+    <Compile Include="Animation3D/FirePoseTriggerTaskConfig.cs" />
     <Compile Include="Animation3D/IPoseParameterConfig.cs" />
     <Compile Include="Animation3D/PoseParameterScope.cs" />
     <Compile Include="Animation3D/PoseParameterTask.cs" />
     <Compile Include="Animation3D/SetPoseBoolTask.cs" />
+    <Compile Include="Animation3D/SetPoseBoolTaskConfig.cs" />
     <Compile Include="Animation3D/SetPoseFloatTask.cs" />
+    <Compile Include="Animation3D/SetPoseFloatTaskConfig.cs" />
     <Compile Include="Animation3D/SetPoseIntTask.cs" />
+    <Compile Include="Animation3D/SetPoseIntTaskConfig.cs" />
     <Compile Include="Animation3D/SetPoseParameterTask.cs" />
     <Compile Include="Animation3D/SetPoseVector3Task.cs" />
+    <Compile Include="Animation3D/SetPoseVector3TaskConfig.cs" />
     <Compile Include="Animation3D/AnimationStateIndex.cs" />
     <Compile Include="Animation3D/PlayMontageTask.cs" />
+    <Compile Include="Animation3D/PlayMontageTaskConfig.cs" />
     <Compile Include="Animation3D/PlayPoseStateTask.cs" />
+    <Compile Include="Animation3D/PlayPoseStateTaskConfig.cs" />
     <Compile Include="Animation3D/PoseTaskPlayback.cs" />
     <Compile Include="Animation3D/PoseTasks.cs" />
     <Compile Include="Animation3D/QueuePoseStateTask.cs" />
+    <Compile Include="Animation3D/QueuePoseStateTaskConfig.cs" />
     <Compile Include="Animation3D/PoseTaskChoices.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
