@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitStatus};
 
 use crate::manifest::CSharpManifest;
 use crate::{
@@ -12,10 +12,24 @@ use crate::{
 pub enum NativeAotError {
     #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
-    #[error("dotnet publish failed: {0}")]
-    PublishFailed(String),
-    #[error("source generator build failed: {0}")]
-    SourceGeneratorBuildFailed(String),
+    #[error(
+        "dotnet publish failed: exit code: {:?}\nstdout: {stdout}\nstderr: {stderr}",
+        status.code()
+    )]
+    PublishNonZeroExit {
+        status: ExitStatus,
+        stdout: String,
+        stderr: String,
+    },
+    #[error(
+        "source generator build failed: exit code: {:?}\nstdout: {stdout}\nstderr: {stderr}",
+        status.code()
+    )]
+    SourceGeneratorBuildNonZeroExit {
+        status: ExitStatus,
+        stdout: String,
+        stderr: String,
+    },
     #[error("output library not found at {0}")]
     OutputNotFound(String),
     #[error("project file not found at {0}")]
@@ -209,14 +223,11 @@ impl NativeAotBuilder {
         )?;
 
         if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            return Err(NativeAotError::PublishFailed(format!(
-                "exit code: {:?}\nstdout: {}\nstderr: {}",
-                output.status.code(),
-                stdout,
-                stderr,
-            )));
+            return Err(NativeAotError::PublishNonZeroExit {
+                status: output.status,
+                stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            });
         }
 
         find_native_library(&self.output_dir, project_path, &self.runtime_identifier)
@@ -366,12 +377,11 @@ fn ensure_source_generator_dll(
         return Ok(());
     }
 
-    Err(NativeAotError::SourceGeneratorBuildFailed(format!(
-        "exit code: {:?}\nstdout: {}\nstderr: {}",
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
-    )))
+    Err(NativeAotError::SourceGeneratorBuildNonZeroExit {
+        status: output.status,
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    })
 }
 
 fn find_source_generator_project(project_path: &Path) -> Option<PathBuf> {

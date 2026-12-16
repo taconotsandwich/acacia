@@ -254,12 +254,37 @@ fn a_failed_publish_reports_its_exit_code_and_streams_not_a_missing_library() {
         .output_dir(directory.path().join("out"))
         .runtime_identifier("linux-x64");
 
-    let Err(NativeAotError::PublishFailed(message)) = builder.publish(&sdk, &project) else {
-        panic!("a failing publish was not reported as PublishFailed");
+    let Err(NativeAotError::PublishNonZeroExit { status, stdout, stderr }) = builder.publish(&sdk, &project) else {
+        panic!("a failing publish was not reported as PublishNonZeroExit");
     };
-    assert!(message.contains("exit code: Some(4)"), "{message}");
-    assert!(message.contains("published-out"), "{message}");
-    assert!(message.contains("publish-broke"), "{message}");
+    assert_eq!(status.code(), Some(4));
+    assert!(stdout.contains("published-out"), "{stdout}");
+    assert!(stderr.contains("publish-broke"), "{stderr}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_source_generator_build_reports_its_exit_code_and_streams() {
+    let directory = tempfile::tempdir().unwrap();
+    let generator = directory.path().join("SourceGenerator");
+    std::fs::create_dir(&generator).unwrap();
+    std::fs::write(generator.join("Acacia.SourceGenerator.csproj"), "<Project />").unwrap();
+    let sdk = fixture_sdk(
+        directory.path(),
+        "#!/bin/sh\necho generator-out\necho generator-broke >&2\nexit 7\n",
+    );
+
+    let Err(NativeAotError::SourceGeneratorBuildNonZeroExit { status, stdout, stderr }) = ensure_source_generator_dll(
+        directory.path(),
+        &sdk,
+        &DotnetSdkControl::default(),
+        &directory.path().join("target/dotnet"),
+    ) else {
+        panic!("a failing source generator build was not reported as SourceGeneratorBuildNonZeroExit");
+    };
+    assert_eq!(status.code(), Some(7));
+    assert!(stdout.contains("generator-out"), "{stdout}");
+    assert!(stderr.contains("generator-broke"), "{stderr}");
 }
 
 #[cfg(unix)]
