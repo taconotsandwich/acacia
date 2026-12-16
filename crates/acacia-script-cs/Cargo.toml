@@ -43,7 +43,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-value = { path = "../acacia-value" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
-acacia-script-rs = { path = "../acacia-script-rs" }
+acacia-script-host = { path = "../acacia-script-host" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring", "dimension-2d", "dimension-3d"] }
 acacia-script-fields = { path = "../acacia-script-fields", features = ["managed"] }

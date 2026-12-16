@@ -1,5 +1,5 @@
 use super::*;
-use acacia_script_rs::replication::script_field_metadata;
+use acacia_script_host::replication::script_field_metadata;
 
 #[test]
 fn shared_contract_replicates_between_native_and_managed_storage_with_different_layouts() {

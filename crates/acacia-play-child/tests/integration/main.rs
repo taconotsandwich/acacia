@@ -55,7 +55,7 @@ dimension = "3d"
 fn script_source(threshold: u32) -> String {
     format!(
         r#"
-use acacia_script_rs::{{script, ScriptCtx, Update}};
+use acacia_script_rs::script::{{script, ScriptCtx, Update}};
 #[script]
 #[derive(Clone, Default)]
 pub struct Countdown {{

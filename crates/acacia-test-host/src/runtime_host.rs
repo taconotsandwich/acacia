@@ -11,7 +11,7 @@ pub(crate) use native::append_driver;
 pub use native::run_native;
 
 use crate::{Host, HostError};
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use std::collections::BTreeMap;
 
 #[derive(Default)]

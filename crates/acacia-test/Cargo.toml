@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = []
-native = ["dep:acacia-test-derive", "dep:acacia-script-rs", "dep:linkme", "dep:acacia-ecs"]
+native = ["dep:acacia-test-derive", "dep:acacia-script-rs", "dep:acacia-script-host", "dep:linkme", "dep:acacia-ecs"]
 
 [dependencies]
 acacia-test-derive = { path = "../acacia-test-derive", optional = true }
@@ -15,6 +15,7 @@ serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 acacia-script-rs = { path = "../acacia-script-rs", optional = true }
+acacia-script-host = { path = "../acacia-script-host", optional = true }
 linkme = { workspace = true, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true }
 

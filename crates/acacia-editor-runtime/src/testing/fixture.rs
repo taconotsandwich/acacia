@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path};
 
 use acacia_editor_play::PlayError;
 use acacia_node::{NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings};
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use uuid::Uuid;
 
 pub(super) fn empty() -> NodeFile {

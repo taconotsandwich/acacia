@@ -5,7 +5,7 @@ use std::{
 };
 
 use acacia_runtime::{EnvOverrides, TestAppMode, TestAppOptions};
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use acacia_test::{
     FailureKind, ProjectTestWorker, TestFailure, TestHost, TestLanguage, TestOptions, TestPresentation,
     TestSessionRequest, TestSessionResponse, native,

@@ -18,7 +18,8 @@ use crate::rust_scripts::wire_native_rust_scripts;
 /// a real element in `tags`.
 #[test]
 fn linked_script_metadata_reaches_the_host_registry() {
-    use acacia_script_rs::{AccessAxis, DeclaredLayoutClaim, ScriptTypeId};
+    use acacia_script_host::{access::AccessAxis, registry::DeclaredLayoutClaim};
+    use acacia_scripting_core::ScriptTypeId;
 
     let mut app = super::fixture_app();
     wire_native_rust_scripts(&mut app).expect("wiring the linked-in scripts should succeed");
@@ -82,8 +83,8 @@ fn linked_script_metadata_reaches_the_host_registry() {
 /// leaves the collision seam blind in that direction.
 #[test]
 fn wiring_publishes_the_rust_script_claims_on_the_shared_id_space() {
-    use acacia_script_rs::ScriptTypeId;
     use acacia_scripting_core::NativeScriptClaims;
+    use acacia_scripting_core::ScriptTypeId;
 
     let mut app = super::fixture_app();
     wire_native_rust_scripts(&mut app).expect("wiring the linked-in scripts should succeed");
@@ -120,7 +121,7 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
         matches!(
             err,
             crate::rust_scripts::NativeScriptHostError::Registration(
-                acacia_script_rs::RegistryError::ForeignCollision {
+                acacia_script_host::registry::RegistryError::ForeignCollision {
                     id,
                     ref rust_name,
                     ref foreign_name,

@@ -69,7 +69,7 @@ The Play input extension forwards a text-bearing key as one IPC request.
 ## Dependencies
 
 - `acacia-editor-protocol`, `acacia-paths`, `acacia-script-manifest`,
-  `acacia-script-rs` (`std`, `plugin`), `acacia-process-supervisor`
+  `acacia-script-host` (`std`, `plugin`), `acacia-process-supervisor`
   (`trace`); with `play-backend`, `acacia-editor-play`,
   `acacia-editor-runtime` (`native-play`), `acacia-inspection`,
   `acacia-editor-shaders`, `acacia-editor-manifest`, `acacia-runtime`;

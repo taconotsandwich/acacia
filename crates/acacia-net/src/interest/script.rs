@@ -38,7 +38,7 @@ impl NetworkInterest for World {
 }
 
 #[cfg(feature = "native-script-replication")]
-impl NetworkInterest for acacia_script_rs::ScriptCtx<'_> {
+impl NetworkInterest for acacia_script_host::ctx::ScriptCtx<'_> {
     type Access<'a>
         = acacia_ecs::BorrowMut<'a, InterestTracker>
     where

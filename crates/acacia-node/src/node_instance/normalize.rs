@@ -78,7 +78,7 @@ const NATIVE_SCRIPT_SEPARATOR: &str = "::";
 /// (C#) name, and the two front-ends key the shared identity hash space with
 /// disjoint separators. This is airtight in both directions:
 ///
-/// - **Native (Rust)** names are validated by `acacia_script_rs::identity` to be
+/// - **Native (Rust)** names are validated by `acacia_script_host::identity` to be
 ///   exactly two `::`-separated Rust-identifier segments (`<crate>::<Type>`),
 ///   and that validator *rejects* any name containing the C# `.` separator. So a
 ///   valid native name always contains `::`.

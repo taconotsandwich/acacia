@@ -35,7 +35,7 @@ Package: `acacia-core`. Zone: runtime.
 | `tracy` (`profiler-tracy`) | Tracy switch, `frame_mark`, `scope`, `TracyScope` |
 | `tracy_gpu` (`profiler-tracy-gpu`) | `TracyGpuContext`, `TracyGpuFrame`, `TracyGpuSpan` |
 | `tracing_layer` (`tracing-layer`) | `ProfilerTracingLayer` |
-| `src/script.rs` | Empty opt-in script surface (scripts use `Profiler` in `acacia-script-rs`) |
+| `src/script.rs` | Empty opt-in script surface (scripts use `Profiler` through `acacia-script-rs`) |
 
 ## Key types
 
@@ -96,7 +96,7 @@ attached by frame number. The editor reads `snapshot` or
   features, `acacia-render` (which forwards the GPU and Tracy features),
   `acacia-gpu`, `acacia-material`, `acacia-tween`, `acacia-inspection`
   (whose `profiler` feature turns on `export`), `acacia-runtime`,
-  `acacia-script-rs`, `acacia-scripting-ffi`, the editor crates and
+  `acacia-script-host`, `acacia-scripting-ffi`, the editor crates and
   `acacia`.
 
 ## Features

@@ -7,7 +7,8 @@ use acacia_ecs::{Component, WorldAccess};
 use acacia_loader::catalog::TomlCatalog;
 use acacia_loader::{AssetServer, Text, TextLoader};
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{AssetHandle, ScriptCtx, ScriptSeams, Start, Update, script};
+use acacia_script_host::ctx::ScriptSeams;
+use acacia_script_rs::script::{AssetHandle, ScriptCtx, Start, Update, script};
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
 

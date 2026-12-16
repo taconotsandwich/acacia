@@ -2,11 +2,11 @@ use super::*;
 use crate::{TestCommand, TestStatus};
 use acacia_ecs::{Entity, World};
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{FixedUpdate, Update, script};
-use acacia_script_rs::{
-    NativeScriptRegistry, attach_pending_native_scripts, register_script_components, run_native_fixed_update,
-    run_native_update,
+use acacia_script_host::{
+    attach::attach_pending_native_scripts, registry::NativeScriptRegistry, runners::run_native_fixed_update,
+    runners::run_native_update, storage::register_script_components,
 };
+use acacia_script_rs::script::{FixedUpdate, Update, script};
 use acacia_script_time::time::TimeResource;
 
 #[script]

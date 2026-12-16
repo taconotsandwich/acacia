@@ -4,7 +4,7 @@ use acacia_ecs::Transform3D;
 use acacia_editor_play::{LiveNodeEdit, PlayModeBackend};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_node::NodeFile;
-use acacia_script_rs::{Awake, ScriptCtx, Start, Update, script};
+use acacia_script_rs::script::{Awake, ScriptCtx, Start, Update, script};
 
 fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});

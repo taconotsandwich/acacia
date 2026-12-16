@@ -51,7 +51,10 @@ fn deserialize_thunk_applies_authored_fields() {
     let mut h2 = Holder::default();
     // SAFETY: live instance; `bad` is valid for its length.
     let status = (holder.deserialize())(&mut h2, &bad);
-    assert_eq!(status, acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH);
+    assert_eq!(
+        status,
+        acacia_script_host::registry::records::DeserializeStatus::FIELD_TYPE_MISMATCH
+    );
 }
 
 #[test]
@@ -165,7 +168,10 @@ fn the_derive_deserializes_authored_lists() {
     let mut c3 = Collector::default();
     // SAFETY: live instance; `bad` is valid for its length.
     let status = (collector.deserialize())(&mut c3, &bad);
-    assert_eq!(status, acacia_script_rs::DeserializeStatus::FIELD_TYPE_MISMATCH);
+    assert_eq!(
+        status,
+        acacia_script_host::registry::records::DeserializeStatus::FIELD_TYPE_MISMATCH
+    );
 }
 
 #[test]

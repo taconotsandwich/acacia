@@ -13,7 +13,7 @@ Package: `acacia-core`. Zone: runtime.
   export, the packet wire to the C# host, and managed script storage.
 - Is the meeting point of the languages: Rust script claims and methods
   are published here so the managed side never depends on
-  `acacia-script-rs`.
+  `acacia-script-host`.
 - Defines no domain behavior. Domain crates reach the queue through
   `push_world_command` and export through `domain_ffi_exports!`.
 
@@ -107,10 +107,10 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-ecs`, `acacia-events`, `acacia-binary`, `acacia-ffi-abi`, `glam`.
   `linkme` collects `NATIVE_ZONE_SCHEMAS`. `managed` adds `acacia-app` and
   `acacia-script-time`; `assets` adds `acacia-loader`.
-- Must not depend on `acacia-scripting-ffi`, `acacia-script-rs`,
+- Must not depend on `acacia-scripting-ffi`, `acacia-script-host`,
   `acacia-script-cs`, `acacia-node` or a domain `-ffi` crate (cycles).
 - Dependents: `acacia-scripting-ffi`, every domain `-ffi` crate,
-  `acacia-script-rs`, `acacia-script-cs`, `acacia-net`, `acacia-runtime`,
+  `acacia-script-host`, `acacia-script-cs`, `acacia-net`, `acacia-runtime`,
   `acacia-boot`, `acacia-build`, the editor crates, `acacia-zone` and
   `acacia-test-host`.
 
@@ -119,9 +119,9 @@ Package: `acacia-core`. Zone: runtime.
 - `std` (default): delegates the last-error buffer to `acacia-ffi-abi` and
   enables `handle_tables`.
 - `managed-data`: `script_packet` and `script_type_map`, without a host;
-  the `replication` feature of `acacia-script-rs` turns it on.
+  the `replication` feature of `acacia-script-host` turns it on.
 - `assets`: the `assets` module without `managed`, for games that
-  script only in Rust; `acacia-script-rs` and `acacia-runtime` turn it on.
+  script only in Rust; `acacia-script-host` and `acacia-runtime` turn it on.
 - `managed`: everything that talks to the C# host. Every domain `-ffi`
   crate and `acacia-scripting-ffi` turn it on.
 - `dimension-2d` and `dimension-3d`: the 2D and 3D transform exports.

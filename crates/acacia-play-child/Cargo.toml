@@ -374,12 +374,13 @@ acacia-script-manifest = { path = "../acacia-script-manifest" }
 # The in-graph registry the child renders: `std` for the manifest renderers,
 # `plugin` for the record slices this image's own scripts register into. No
 # dylib is loaded here; the scripts are already linked in.
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-process-supervisor = { path = "../acacia-process-supervisor", features = ["trace"] }
 serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

@@ -21,9 +21,9 @@ mod panels;
 #[cfg(feature = "plugin")]
 pub use acacia_core::Aabb3D;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::{component_editor, custom_field_drawer, field_drawer};
+pub use acacia_script_rs::script::{editor::component_editor, editor::custom_field_drawer, editor::field_drawer};
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::{overlay, settings_page};
+pub use acacia_script_rs::script::{editor::overlay, editor::settings_page};
 pub use acacia_value as value;
 #[cfg(feature = "plugin")]
 pub use inspectors::{
@@ -40,9 +40,9 @@ mod window;
 mod window_state;
 pub use acacia_script_manifest::editor::EditorWindowOpens;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::editor_window;
+pub use acacia_script_rs::script::editor::editor_window;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::serializable;
+pub use acacia_script_rs::script::serializable;
 pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
 pub use curve::{
@@ -61,7 +61,9 @@ pub use window_state::WindowStateError;
 #[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::{GizmoType, draw_gizmo};
+pub use acacia_script_host::editor::GizmoType;
+#[cfg(feature = "plugin")]
+pub use acacia_script_rs::script::editor::draw_gizmo;
 #[cfg(feature = "plugin")]
 pub use build::BuildProcessorError;
 pub use build::{
@@ -83,13 +85,15 @@ pub use assets::{AssetPostprocessor, AssetPostprocessorError};
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs::editor::{asset_postprocessor, asset_preview_provider, build_processor, editor_tool};
+pub use acacia_script_rs::script::{
+    editor::asset_postprocessor, editor::asset_preview_provider, editor::build_processor, editor::editor_tool,
+};
 #[cfg(feature = "graph")]
 mod graph_schemas;
 pub use acacia_editor_protocol::events::EditorEventKind;
 pub use acacia_input_core::Key;
 #[cfg(feature = "graph")]
-pub use acacia_script_rs::editor::graph_schema;
+pub use acacia_script_rs::script::editor::graph_schema;
 pub use context::{EditorContext, EditorContextError, EditorEvent, EditorEventError, EditorEvents};
 pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
@@ -139,11 +143,11 @@ impl std::error::Error for EditorDeclarationsError {
 
 #[cfg(feature = "plugin")]
 pub fn declarations() -> Result<String, EditorDeclarationsError> {
-    if !acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS.is_empty() {
+    if !acacia_script_host::export::SCRIPT_RECORD_BUILDERS.is_empty() {
         return Err(EditorDeclarationsError::ContainsGameScriptCallbacks);
     }
-    let mut document = acacia_script_rs::editor::document::declarations_from(
-        &acacia_script_rs::editor::EDITOR_DECLARATIONS,
+    let mut document = acacia_script_host::editor::document::declarations_from(
+        &acacia_script_host::editor::EDITOR_DECLARATIONS,
         acacia_script_manifest::editor::DeclarationLevel::Project,
     );
     inspectors::apply_multi_edit_declarations(&mut document, |_| true)

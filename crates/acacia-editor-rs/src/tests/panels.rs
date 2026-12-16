@@ -44,7 +44,7 @@ impl SettingsPage for RetainedPage {
 }
 thread_local! { static KEPT: RefCell<Option<EditorGui<RetainedPage>>> = const { RefCell::new(None) }; }
 
-#[acacia_script_rs::editor::menu_item("Tests/Retired Page GUI")]
+#[acacia_script_rs::script::editor::menu_item("Tests/Retired Page GUI")]
 fn retired_page_gui() {
     KEPT.with(|kept| assert!(kept.borrow().as_ref().unwrap().request_repaint().is_err()));
 }
@@ -132,7 +132,7 @@ impl EditorOverlay for OrderedOverlay {
         Ok(())
     }
 }
-#[acacia_script_rs::editor::menu_item("Tests/Register Panels")]
+#[acacia_script_rs::script::editor::menu_item("Tests/Register Panels")]
 fn register_panels() {
     for id in ["c", "b", "a"] {
         EditorOverlayRegistry::register(
@@ -202,7 +202,9 @@ impl SettingsPage for DuplicateSecond {
 
 #[test]
 fn duplicate_settings_paths_use_the_first_declaration_and_its_exact_factory() {
-    use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
+    use acacia_script_host::{
+        editor::EDITOR_DECLARATIONS, editor::EditorDeclarationKind, editor::document::ordered_declarations,
+    };
     let expected = ordered_declarations(&EDITOR_DECLARATIONS)
         .iter()
         .find_map(|entry| match &entry.kind {
@@ -239,7 +241,7 @@ fn shutdown_destroys_viewport_panels_before_deactivating_the_settings_page() {
     KEPT.with(|kept| kept.borrow_mut().take());
 }
 
-#[acacia_script_rs::editor::menu_item("Tests/Verify Overlay Registry")]
+#[acacia_script_rs::script::editor::menu_item("Tests/Verify Overlay Registry")]
 fn verify_overlay_registry() {
     let list = EditorOverlayRegistry::get_registered_overlays().unwrap();
     log(json!([

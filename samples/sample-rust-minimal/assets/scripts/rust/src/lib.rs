@@ -13,7 +13,7 @@
 //! `acacia.toml`'s `[native_plugins]` section is what points the engine at this
 //! crate. Every `#[script]` registers itself into the executable's record slice.
 
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::script::{script, ScriptCtx, Update};
 
 /// Prints a line every `interval` seconds.
 ///

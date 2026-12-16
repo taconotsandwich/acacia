@@ -4,7 +4,7 @@
 
 use super::types::TreeDamage;
 use crate::support::tree_fixture;
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 use acacia_tree::{LoadMode, Table, Value};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};

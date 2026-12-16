@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use acacia_audio::{AudioBankAsset, AudioEvent, AudioState, Instrument};
 use acacia_audio_event_model::{stinger::MusicSync, stinger::Stinger, stinger::StingerTable};
-use acacia_script_rs::editor::AssetId;
+use acacia_script_host::editor::AssetId;
 
 use super::super::fields::holds_voices;
 use super::super::segment::{EXIT, apply_text as segment_text};

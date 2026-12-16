@@ -1,5 +1,5 @@
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_script_rs::ScriptCtx;
+use acacia_script_rs::script::ScriptCtx;
 use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};

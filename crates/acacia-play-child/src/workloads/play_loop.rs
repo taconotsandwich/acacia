@@ -14,7 +14,7 @@ use acacia_editor_play::{
     PlayStepResult, PlayTextInput, PlayViewport,
 };
 use acacia_node::NodeFile;
-use acacia_script_rs::editor::AssetId;
+use acacia_script_host::editor::AssetId;
 
 use crate::serve;
 

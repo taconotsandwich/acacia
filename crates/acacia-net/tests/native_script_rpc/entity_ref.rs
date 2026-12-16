@@ -6,7 +6,7 @@ use acacia_net::core::codec::encode_bounded_value_into;
 use acacia_net::replication::{NetworkEntityId, NetworkEntityRegistry};
 use acacia_net::rpc::generated::decode_arguments;
 use acacia_net::rpc::{RpcTarget, ScriptRpcError, queue_script_rpc};
-use acacia_script_rs::rpc::ScriptRpcInvocationError;
+use acacia_script_host::rpc::ScriptRpcInvocationError;
 
 #[test]
 fn a_handler_receives_the_local_entity_an_entity_ref_names() {

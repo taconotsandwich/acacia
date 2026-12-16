@@ -13,7 +13,7 @@
 
 extern crate script_plugin;
 
-use acacia_script_rs::render_manifest_from_registry;
+use acacia_script_host::manifest_json::render_manifest_from_registry;
 
 fn main() -> std::process::ExitCode {
     let Some(path) = std::env::args_os().nth(1).map(std::path::PathBuf::from) else {

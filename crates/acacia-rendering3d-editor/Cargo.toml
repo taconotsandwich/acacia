@@ -125,7 +125,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, features = ["host", "test-support", "test-control", "rendering3d-test-support", "post-test-support"] }
 acacia-rhi = { path = "../acacia-rhi" }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["plugin", "std"] }
 base64.workspace = true
 glam.workspace = true
 image.workspace = true

@@ -1,5 +1,5 @@
 use crate::{EditorSessionError, plugins::PluginScope};
-pub use acacia_script_rs::editor::{AgenticSchema, agentic_tool};
+pub use acacia_script_rs::script::{editor::AgenticSchema, editor::agentic_tool};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticRequest};
 pub use acacia_scripting_tools::{AgenticError, AgenticToolDescriptor, AgenticToolKind};
 use serde_json::Value;
@@ -25,8 +25,8 @@ pub struct Registration {
 #[doc(hidden)]
 pub type InvocationFuture = Pin<Box<dyn Future<Output = Result<Value, AgenticError>>>>;
 
-#[acacia_script_rs::__private::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static TOOLS: [Registration] = [..];
 

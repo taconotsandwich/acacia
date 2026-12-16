@@ -33,7 +33,7 @@ fn native_input_and_evidence_keep_callback_order_and_teardown_releases() {
         .unwrap()
         .id;
     let (mut world, registry, driver) = execution::setup(&id);
-    acacia_script_rs::run_native_update(&mut world, &registry);
+    acacia_script_host::runners::run_native_update(&mut world, &registry);
     let commands = drain_commands();
     assert_eq!(commands.len(), 8);
     assert!(matches!(&commands[0], TestCommand::Press { key, .. } if key == "Space"));

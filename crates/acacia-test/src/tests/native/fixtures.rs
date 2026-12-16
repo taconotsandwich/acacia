@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::Name;
-use acacia_script_rs::{NodeRef, run_native_update};
+use acacia_script_host::{reference::NodeRef, runners::run_native_update};
 use std::collections::BTreeMap;
 
 struct FixtureCase {

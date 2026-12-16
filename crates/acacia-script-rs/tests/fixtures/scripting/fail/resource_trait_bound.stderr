@@ -12,17 +12,17 @@ help: the trait `acacia_script_rs::__private::Resource` is not implemented for `
  3 | struct WrongType;
    | ^^^^^^^^^^^^^^^^
    = help: the following other types implement trait `acacia_script_rs::__private::Resource`:
-             NativeScriptMethods
-             NativeScriptStates
              NodeAsset
              TimeResource
-             acacia_app::app::exit::AppExit
-             acacia_app::app::native_plugins::PluginLibraryNotifier
-             acacia_app::app::signals::ApplicationFocus
-             acacia_app::frame_demand::FrameDemand
+             acacia_ecs::layers::PhysicsLayerNames
+             acacia_ecs::layers::RenderLayerNames
+             acacia_ecs::layers::ZoneLayerNames
+             acacia_ecs::node_guard::NodeGuardHooks
+             acacia_ecs::schedule::FixedTimestep
+             acacia_ecs::schedule::panic_cleanup::SchedulePanicCleanup
            and $N others
-note: required by a bound in `ctx::resources::<impl ScriptCtx<'_>>::resource`
-  --> src/ctx/resources.rs
+note: required by a bound in `acacia_script_host::ctx::resources::<impl ScriptCtx<'_>>::resource`
+  --> $WORKSPACE/crates/acacia-script-host/src/ctx/resources.rs
    |
    |     pub fn resource<T: Resource>(&self) -> Option<Borrow<'_, T>> {
-   |                        ^^^^^^^^ required by this bound in `ctx::resources::<impl ScriptCtx<'_>>::resource`
+   |                        ^^^^^^^^ required by this bound in `acacia_script_host::ctx::resources::<impl ScriptCtx<'_>>::resource`

@@ -190,12 +190,26 @@ fast-lightbake-tests:
 fast-tree-tests:
     cargo test -p acacia-tree --locked --no-fail-fast
 
+# Script runtime sequential executor tests
+[private, group("fast")]
+[metadata("id=fast.script-host-tests", "timeout=900", "host=any", "kind=libtest")]
+[env("ACACIA_TEST_SCRIPT_EXECUTOR", "sequential")]
+fast-script-host-tests:
+    cargo test -p acacia-script-host --lib --locked --no-fail-fast -- --include-ignored
+
 # Rust scripting sequential executor tests
 [private, group("fast")]
 [metadata("id=fast.script-rs-tests", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "sequential")]
 fast-script-rs-tests:
     cargo test -p acacia-script-rs --lib --test plugin --test data_only --test integration --locked --no-fail-fast -- --include-ignored
+
+# Script runtime parallel executor tests
+[private, group("fast")]
+[metadata("id=fast.script-host-parallel-tests", "timeout=900", "host=any", "kind=libtest")]
+[env("ACACIA_TEST_SCRIPT_EXECUTOR", "parallel")]
+fast-script-host-parallel-tests:
+    cargo test -p acacia-script-host --lib --features acacia-ecs/parallel,profiler --locked --no-fail-fast -- --include-ignored
 
 # Rust scripting parallel executor tests
 [private, group("fast")]
@@ -208,7 +222,7 @@ fast-script-rs-parallel-tests:
 [private, group("fast")]
 [metadata("id=fast.script-rs-doc-tests", "timeout=900", "host=any")]
 fast-script-rs-doc-tests:
-    cargo test -p acacia-script-rs --doc --locked
+    cargo test -p acacia-script-host --doc --locked
 
 # Rust scripting saves and options on a real persistence store
 [private, group("fast")]
@@ -220,7 +234,7 @@ fast-runtime-persistence-tests:
 [private, group("fast")]
 [metadata("id=fast.script-rs-node-components-tests", "timeout=900", "host=any", "kind=libtest")]
 fast-script-rs-node-components-tests:
-    cargo test -p acacia-script-rs --features node-components --lib --locked -- attach::tests::requirements::
+    cargo test -p acacia-script-host --features node-components --lib --locked -- attach::tests::requirements::
 
 # default-feature import format contracts
 [private, group("fast")]
@@ -479,7 +493,7 @@ fast-engine-package-sync:
 [metadata("id=fast.coroutines-sequential", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "sequential")]
 fast-coroutines-sequential:
-    cargo test -p acacia-script-rs --lib behavior::tests:: --locked -- --include-ignored
+    cargo test -p acacia-script-host --lib behavior::tests:: --locked -- --include-ignored
 
 # coroutine behavior registration test
 [private, group("fast")]
@@ -493,7 +507,7 @@ fast-coroutines-sequential-registration:
 [metadata("id=fast.coroutines-parallel", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "parallel")]
 fast-coroutines-parallel:
-    cargo test -p acacia-script-rs --features acacia-ecs/parallel --lib behavior::tests:: --locked -- --include-ignored
+    cargo test -p acacia-script-host --features acacia-ecs/parallel --lib behavior::tests:: --locked -- --include-ignored
 
 # coroutine behavior registration test
 [private, group("fast")]

@@ -1,7 +1,9 @@
 use std::{collections::BTreeSet, rc::Rc};
 
+use acacia_script_host::{
+    editor::EDITOR_CALLBACKS, editor::EDITOR_DECLARATIONS, editor::EditorCallback, editor::EditorDeclaration,
+};
 use acacia_script_manifest::editor::DeclarationLevel;
-use acacia_script_rs::editor::{EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EditorCallback, EditorDeclaration};
 
 /// The plugins whose declarations and callbacks one session runs. An editor
 /// image runs every plugin linked into it; the linked session runs only the

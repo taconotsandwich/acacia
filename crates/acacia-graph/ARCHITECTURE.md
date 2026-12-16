@@ -90,7 +90,7 @@ Package: `acacia-graph`. Zone: runtime.
 - Domain crates reach it through their `graph-authoring` features, which
   `edge-feature-purity` keeps off every game-linked edge.
   `tests/integration/dependency_boundary.rs` holds that `acacia-runtime`,
-  `acacia-script-cs`, `acacia-script-rs`, `acacia-scripting-core` and
+  `acacia-script-cs`, `acacia-script-host`, `acacia-script-rs`, `acacia-scripting-core` and
   `acacia-scripting-ffi` depend on it only for tests.
 - Dependents: `acacia-graph-import`, `acacia-graph-editor`,
   `acacia-editor-rs`, `acacia-animation3d`, `acacia-animation3d-editor`,

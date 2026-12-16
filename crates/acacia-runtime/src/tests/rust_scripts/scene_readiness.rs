@@ -6,7 +6,8 @@ use acacia_app::MinimalPlugins;
 use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::WorldAccess;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, MemoryProvider, Text, TextLoader, catalog::TomlCatalog};
-use acacia_script_rs::{Awake, ScriptCtx, ScriptSeams, Start, Update, script};
+use acacia_script_host::ctx::ScriptSeams;
+use acacia_script_rs::script::{Awake, ScriptCtx, Start, Update, script};
 
 #[script]
 #[derive(Clone, Default)]

@@ -44,6 +44,7 @@ shell = [
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
+    "dep:acacia-script-host",
 ]
 runtime = [
     "dep:acacia-api-desc",
@@ -81,6 +82,7 @@ acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
 acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", optional = true }
 glam = { workspace = true, optional = true }
@@ -105,6 +107,7 @@ acacia-inspection = { path = "../acacia-inspection" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-project = { path = "../acacia-project" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
 tempfile.workspace = true
 

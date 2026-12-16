@@ -1,5 +1,5 @@
-use acacia_script_rs::__private::DeserializeFields;
-use acacia_script_rs::{data, inspector_attribute, script};
+use acacia_script_host::export::DeserializeFields;
+use acacia_script_rs::script::{data, inspector_attribute, script};
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_script_fields::AuthoredScriptFields;

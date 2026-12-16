@@ -7,7 +7,7 @@ mod input;
 mod metadata;
 mod ui;
 use crate::{FailureKind, SourceLocation, TestDescriptor, TestFailure, TestLanguage, TestOptions};
-use acacia_script_rs::ScriptCtx;
+use acacia_script_host::ctx::ScriptCtx;
 pub use context::{Fixture, TestContext};
 pub use driver::{
     NATIVE_TEST_DRIVER_NAME, NativeTestSnapshot, begin, cancel, clear, drain_commands, install_editor_host, snapshot,

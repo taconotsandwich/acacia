@@ -75,7 +75,7 @@ same worker listens on loopback TCP instead of stdio.
 ## Dependencies
 
 - `acacia-test` (protocol), `acacia-app`, `acacia-ecs`,
-  `acacia-script-rs`, `acacia-core`, `acacia-binary`, `acacia-console`;
+  `acacia-script-host`, `acacia-core`, `acacia-binary`, `acacia-console`;
   optionally `acacia-runtime` (with `project-tests`), `acacia-gpu`,
   `acacia-render`, `acacia-window`, `acacia-input`, `acacia-ui-mount`,
   `acacia-ui-api`, `wasm-bindgen`.

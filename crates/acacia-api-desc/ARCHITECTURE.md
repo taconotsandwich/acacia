@@ -69,7 +69,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - External only: `uuid` (v5), `thiserror`, `xxhash-rust`; `serde` and
   `serde_json` with features.
-- Dependents: `acacia-node`, `acacia-script-fields`, `acacia-script-rs`,
+- Dependents: `acacia-node`, `acacia-script-fields`, `acacia-script-host`, `acacia-script-rs`,
   `acacia-script-rs-derive`, `acacia-api-manifest`, `acacia-bindgen`,
   `acacia-runtime`, the domain crates that describe components (physics,
   rendering, particles, UI, navigation, terrain, ...), and the editor,

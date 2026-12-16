@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::{IncludeInactive, Name, World};
 use acacia_runtime::AppBootInfo;
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 #[cfg(any(test, feature = "managed"))]
 use acacia_test::TestDescriptor;
 use acacia_test::{FailureKind, TestFailure, TestOptions, TestPresentation};

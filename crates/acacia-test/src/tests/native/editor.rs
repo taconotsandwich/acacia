@@ -1,5 +1,5 @@
 use super::*;
-use acacia_script_rs::run_native_update;
+use acacia_script_host::runners::run_native_update;
 use std::{cell::RefCell, rc::Rc};
 
 struct EditorCase;

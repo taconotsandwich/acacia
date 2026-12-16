@@ -3,7 +3,7 @@ use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::Name;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 
 use crate::{RuntimeConfig, StartupError, TestAppMode, TestAppOptions, project_boot::boot_project};
 

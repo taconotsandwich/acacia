@@ -178,21 +178,21 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         let direction = if server { quote!(Server) } else { quote!(Client) };
         let method_id = quote!({
             const LENGTH: usize =
-                <#script_type as ::acacia_script_rs::rpc::ScriptNetworkContract>::NETWORK_CONTRACT.len()
+                <#script_type as ::acacia_script_rs::__private::ScriptNetworkContract>::NETWORK_CONTRACT.len()
                 + 2 + #wire_name.len();
             const PATH: [u8; LENGTH] = ::acacia_net::rpc::generated::contract_path(
-                <#script_type as ::acacia_script_rs::rpc::ScriptNetworkContract>::NETWORK_CONTRACT,
+                <#script_type as ::acacia_script_rs::__private::ScriptNetworkContract>::NETWORK_CONTRACT,
                 #wire_name,
             );
             ::acacia_net::rpc::generated::method_id_bytes(&PATH)
         });
         metadata.push(quote! {
-            ::acacia_script_rs::rpc::ScriptRpcMethod {
+            ::acacia_script_rs::__private::ScriptRpcMethod {
                 id: #method_id,
                 script_type: ::acacia_net::rpc::generated::script_type_id(
                     concat!(env!("CARGO_CRATE_NAME"), "::", #script_name)),
                 signature: ::acacia_net::rpc::wire::rpc_signature_id(&[#(#shapes),*]),
-                direction: ::acacia_script_rs::rpc::ScriptRpcDirection::#direction,
+                direction: ::acacia_script_rs::__private::ScriptRpcDirection::#direction,
                 require_owner: #require_owner,
                 predict: #predict,
             }
@@ -203,7 +203,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         let context = if has_context {
             quote! {
                 let __context = *ctx.resource::<::acacia_net::rpc::RpcContext>()
-                    .ok_or(::acacia_script_rs::rpc::ScriptRpcInvocationError::InvalidArguments)?;
+                    .ok_or(::acacia_script_rs::__private::ScriptRpcInvocationError::InvalidArguments)?;
             }
         } else {
             quote!()
@@ -245,7 +245,7 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
         };
         senders.push(quote! {
             pub fn #send_name(
-                __ctx: &::acacia_script_rs::ScriptCtx<'_>,
+                __ctx: &::acacia_script_rs::__private::ScriptCtx<'_>,
                 #(#args: #types,)*
                 #recipient
             ) -> Result<(), ::acacia_net::rpc::ScriptRpcError> {
@@ -267,19 +267,19 @@ pub fn expand(mut item: ItemImpl) -> syn::Result<TokenStream> {
     let count = metadata.len();
     Ok(quote! {
         #item
-        impl ::acacia_script_rs::rpc::ScriptRpcMethods for #script_type {
-            fn rpc_methods() -> &'static [::acacia_script_rs::rpc::ScriptRpcMethod] {
+        impl ::acacia_script_rs::__private::ScriptRpcMethods for #script_type {
+            fn rpc_methods() -> &'static [::acacia_script_rs::__private::ScriptRpcMethod] {
                 // Each signature id is built from the argument shapes once.
-                static METHODS: ::std::sync::LazyLock<[::acacia_script_rs::rpc::ScriptRpcMethod; #count]> =
+                static METHODS: ::std::sync::LazyLock<[::acacia_script_rs::__private::ScriptRpcMethod; #count]> =
                     ::std::sync::LazyLock::new(|| [#(#metadata),*]);
                 &*METHODS
             }
             fn invoke_rpc(
-                &mut self, ctx: &mut ::acacia_script_rs::ScriptCtx<'_>, method: u64, arguments: &[u8],
-            ) -> Result<(), ::acacia_script_rs::rpc::ScriptRpcInvocationError> {
+                &mut self, ctx: &mut ::acacia_script_rs::__private::ScriptCtx<'_>, method: u64, arguments: &[u8],
+            ) -> Result<(), ::acacia_script_rs::__private::ScriptRpcInvocationError> {
                 match method {
                     #(#dispatch,)*
-                    _ => Err(::acacia_script_rs::rpc::ScriptRpcInvocationError::UnknownMethod),
+                    _ => Err(::acacia_script_rs::__private::ScriptRpcInvocationError::UnknownMethod),
                 }
             }
         }

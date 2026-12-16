@@ -15,7 +15,7 @@ use std::{env, path::Path, process::Command};
 use cargo_metadata::MetadataCommand;
 
 /// The script runtime a project's scripts link against.
-const SCRIPT_RUNTIME: &str = "acacia-script-rs";
+const SCRIPT_RUNTIME: &str = "acacia-script-host";
 
 /// The crate whose edge to the script runtime is in-process play.
 const EDITOR_RUNTIME: &str = "acacia-editor-runtime";
@@ -185,7 +185,7 @@ fn workspace_root() -> std::path::PathBuf {
 ///
 /// `cargo metadata` cannot answer this question. It resolves features across
 /// the whole workspace at once, so `acacia-play-child`'s `native-play` turns on
-/// the editor runtime's optional `acacia-script-rs` edge and a walk of that
+/// the editor runtime's optional `acacia-script-host` edge and a walk of that
 /// graph reports the crate for every editor product as well. `cargo tree -p`
 /// resolves for the selected package alone, which is the graph the product is
 /// actually built with.
@@ -222,8 +222,8 @@ fn cargo_tree(root: &Path, package: &str, args: &[&str]) -> String {
 /// The lines of a tree whose package name is exactly `package`.
 ///
 /// Each line reads `<name> v<version> (<source>)`, so the name is the first
-/// word: comparing the whole word keeps `acacia-script-rs-derive` and other
-/// crates whose names begin the same from counting as a hit.
+/// word: comparing the whole word keeps crates whose names merely begin the
+/// same from counting as a hit.
 fn lines_naming<'a>(tree: &'a str, package: &str) -> Vec<&'a str> {
     tree.lines()
         .filter(|line| line.split_whitespace().next() == Some(package))

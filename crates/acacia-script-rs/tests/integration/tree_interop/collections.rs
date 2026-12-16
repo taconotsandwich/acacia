@@ -1,6 +1,6 @@
 use super::types::{TreeAction, TreeDamage, TreeStats};
 use crate::support::tree_fixture;
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 use acacia_tree::LoadMode;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 

@@ -55,13 +55,13 @@ Package: `acacia-core`. Zone: runtime.
    reads the same file on the managed side.
 2. The staging pipeline puts each script's authored fields in
    `PendingScriptFields`. A Rust script reads them through
-   `AuthoredScriptFields` from the attach router in `acacia-script-rs`; a
+   `AuthoredScriptFields` from the attach router in `acacia-script-host`; a
    managed script's bytes are applied to its blob through the field map.
 3. At runtime fixed fields live in the arena, variable-size fields in
    `DynamicScriptFields` and reference objects in `ScriptReferenceTable`.
 4. Node saving in `acacia-node` collects fields through
    `ManagedScriptFieldReaders` or `NativeScriptFieldReaders`; replication
-   in `acacia-net` and `acacia-script-rs` reads a `ScriptFieldSnapshot`.
+   in `acacia-net` and `acacia-script-host` reads a `ScriptFieldSnapshot`.
 
 ## Invariants and decisions
 
@@ -100,9 +100,9 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-api-desc`, `glam`, `xxhash-rust`; `managed-data` adds `serde`,
   `serde_json`, `thiserror` and `uuid`.
 - Must not depend on `acacia-node`, `acacia-scripting-core`,
-  `acacia-scripting-ffi` or `acacia-script-rs` (cycles).
+  `acacia-scripting-ffi` or `acacia-script-host` (cycles).
 - Dependents: `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-script-rs`, `acacia-script-cs`, `acacia-node`, `acacia-net`,
+  `acacia-script-host`, `acacia-script-cs`, `acacia-node`, `acacia-net`,
   `acacia-behavior-ffi`, `acacia-boot`, `acacia-build`, `acacia-runtime`,
   the editor crates and `acacia-test-host`.
 
@@ -111,7 +111,7 @@ Package: `acacia-core`. Zone: runtime.
 - `std` (default): without it the crate is `no_std` with `alloc`.
 - `managed-data`: `dynamic_script_fields`, `reference_table`,
   `script_field_snapshot` and the dynamic parts of `field_map`; the
-  `replication` feature of `acacia-script-rs` turns it on.
+  `replication` feature of `acacia-script-host` turns it on.
 - `managed`: `fixed_field_arena` and `managed_script_fields`;
   `acacia-scripting-core` and `acacia-scripting-ffi` turn it on.
 - `dimension-2d` and `dimension-3d`: passed through to `acacia-ecs`.

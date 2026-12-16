@@ -1,4 +1,4 @@
-use acacia_script_rs::editor::EditorDeclarationKind;
+use acacia_script_host::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
 use super::{EditorPluginSession, invoke_callback, invoke_raw_callback};
@@ -110,7 +110,7 @@ pub(crate) fn dispatch(
 
 fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value, crate::EditorContextError> {
     let mut document =
-        acacia_script_rs::editor::document::declarations_from(&plugins.declaration_values(), plugins.level());
+        acacia_script_host::editor::document::declarations_from(&plugins.declaration_values(), plugins.level());
     let encoded = match method {
         "GetRegisteredMenuItems" => {
             document

@@ -171,8 +171,8 @@ fn script_interest_gates_spawns_refreshes_reentry_and_follows_ownership() {
 #[test]
 fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
     use acacia_net::ffi::{acacia_net_interest_subscribe, acacia_net_interest_track, acacia_net_interest_view};
-    use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
-    use acacia_script_rs::ctx::ScriptSeams;
+    use acacia_script_host::ctx::ScriptSeams;
+    use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
     use acacia_scripting_core::ffi::{access::ffi_entity, world_ptr::enter_world};
     let mut world = World::new();
     let entity = world.spawn();

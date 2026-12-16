@@ -23,6 +23,10 @@ const PORTABLE_CRATE_FEATURES: &[(&str, &str)] = &[
         "acacia-script-rs",
         "std,plugin,ui,profiler,replication,assets,node-components,dimension-2d,dimension-3d",
     ),
+    (
+        "acacia-script-host",
+        "std,plugin,ui,profiler,replication,assets,node-components,dimension-2d,dimension-3d",
+    ),
     ("acacia-core", "std"),
     ("acacia-value", "std"),
     ("acacia-curve", "std"),

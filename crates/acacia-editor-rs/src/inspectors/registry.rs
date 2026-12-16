@@ -4,7 +4,9 @@ use crate::{
     native::GuiTarget,
     session::{catch_callback, catch_panic},
 };
-use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
+use acacia_script_host::{
+    editor::EDITOR_DECLARATIONS, editor::EditorDeclarationKind, editor::document::ordered_declarations,
+};
 use std::{cell::RefCell, collections::BTreeMap};
 
 pub(super) type ComponentFactory = fn() -> Rc<dyn ComponentInstance>;
@@ -139,7 +141,7 @@ impl Inspectors {
                     insert(&mut components, "component editor", component.component_type, create);
                 }
                 EditorDeclarationKind::FieldDrawer(drawer) => {
-                    let key = acacia_script_rs::inspector_attribute_key(drawer.attribute);
+                    let key = acacia_script_host::inspector_keys::inspector_attribute_key(drawer.attribute);
                     let create = factory
                         .and_then(|factory| match factory.create {
                             InspectorFactoryKind::Drawer(create) => Some(create),

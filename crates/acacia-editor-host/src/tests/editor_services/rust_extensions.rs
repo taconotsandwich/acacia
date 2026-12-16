@@ -209,7 +209,7 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     assert_eq!(EditorImage::load(fixture.project.path()).unwrap().unwrap(), second);
     fixture.write_source("forbidden");
     let mut source = std::fs::read_to_string(&fixture.source).unwrap();
-    source.push_str("\n#[acacia_script_rs::script]\n#[derive(Default, Clone)]\nstruct ForbiddenGame;\n");
+    source.push_str("\n#[acacia_script_rs::script::script]\n#[derive(Default, Clone)]\nstruct ForbiddenGame;\n");
     std::fs::write(&fixture.source, source).unwrap();
     let error = editor_image::build(fixture.project.path(), &manifest, &|| false).unwrap_err();
     assert!(

@@ -21,7 +21,7 @@ use acacia_editor_rs::ui::{
     UIPropertyId, UIPropertyValueData, UIUnitScalar, UIValue, UIValueData,
 };
 use acacia_editor_rs::{EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json};
-use acacia_script_rs::editor::menu_item;
+use acacia_script_rs::script::editor::menu_item;
 
 /// The plugin the declarations of the including crate's tests belong to.
 const PLUGIN: &str = env!("CARGO_CRATE_NAME");

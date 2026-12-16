@@ -26,7 +26,7 @@ impl LinkedEditors for LinkedEditorSession {
     fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, LinkedEditorError> {
         let scope = PluginScope::only(plugins);
         let mut document =
-            acacia_script_rs::editor::document::declarations_from(&scope.declaration_values(), scope.level());
+            acacia_script_host::editor::document::declarations_from(&scope.declaration_values(), scope.level());
         crate::inspectors::apply_multi_edit_declarations(&mut document, |plugin| scope.admits(plugin))
             .map_err(|panic| LinkedEditorError::MultiEditCallbackPanicked(panic.0))?;
         serde_json::to_value(&document).map_err(LinkedEditorError::EncodeDeclarations)

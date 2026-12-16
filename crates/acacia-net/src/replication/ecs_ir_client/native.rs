@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_script_fields::DynamicScriptFields;
 #[cfg(feature = "native-script-replication")]
-use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields};
+use acacia_script_host::{replication::capture_script_fields, replication::prepare_script_fields};
 #[cfg(feature = "native-script-replication")]
 use {acacia_script_fields::ScriptFieldSnapshot, acacia_scripting_core::ScriptTypeId};
 

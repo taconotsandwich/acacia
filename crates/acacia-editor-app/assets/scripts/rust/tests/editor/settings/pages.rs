@@ -4,7 +4,7 @@ fn log(line: &str) -> Result<(), String> {
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(MARKER).map_err(|error| error.to_string())?;
     writeln!(file, "{line}").map_err(|error| error.to_string())
 }
-#[acacia_script_rs::editor::on_code_unloading]
+#[acacia_script_rs::script::editor::on_code_unloading]
 fn unloading() { log("unloading").unwrap(); }
 #[derive(Default)]
 struct Acme;

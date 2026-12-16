@@ -230,6 +230,7 @@ _lint-runtime *args:
         -p acacia-runtime-cdylib \
         -p acacia-script-cs \
         -p acacia-script-manifest \
+        -p acacia-script-host \
         -p acacia-script-rs \
         -p acacia-script-time \
         -p acacia-script-rs-derive \
@@ -577,7 +578,7 @@ _lint-unsafe:
         | [$package, $dir + "src", (.src_path | ltrimstr($workspace))]
         | @tsv')
     echo "unsafe budget: $forbidding crate roots without \`unsafe\` forbid it"
-    for package in acacia-ecs acacia-script-rs; do
+    for package in acacia-ecs acacia-script-host acacia-script-rs; do
         src=crates/$package/src
         if ! grep -qxF '#![forbid(unsafe_code)]' "$src/lib.rs"; then
             echo "$src/lib.rs: the crate root must carry #![forbid(unsafe_code)]" >&2

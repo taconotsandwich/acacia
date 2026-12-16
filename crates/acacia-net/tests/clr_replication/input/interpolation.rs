@@ -10,7 +10,7 @@ fn position(app: &App, entity: Entity, registry: &NativeScriptRegistry) -> f32 {
         .unwrap()
         .component_type_id()
         .unwrap();
-    acacia_script_rs::read_component::<ActorMirror>(WorldAccess::from_shared(&app.world), entity, component)
+    acacia_script_host::access::read_component::<ActorMirror>(WorldAccess::from_shared(&app.world), entity, component)
         .unwrap()
         .Position
 }
@@ -69,10 +69,13 @@ pub(super) fn managed_client(
         .unwrap()
         .component_type_id()
         .unwrap();
-    let mut actor =
-        acacia_script_rs::read_component::<ActorMirror>(WorldAccess::from_shared(&server.world), entity, component)
-            .unwrap()
-            .clone();
+    let mut actor = acacia_script_host::access::read_component::<ActorMirror>(
+        WorldAccess::from_shared(&server.world),
+        entity,
+        component,
+    )
+    .unwrap()
+    .clone();
     actor.Position = 20.0;
     server
         .world

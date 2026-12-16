@@ -3,7 +3,7 @@
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
-use acacia_script_rs::ScriptCtx;
+use acacia_script_host::ctx::ScriptCtx;
 use acacia_test::native::{self, ScriptTest, TestContext, TestStep};
 use acacia_test::{
     ProjectTestWorker, TestFailure, TestOptions, TestResult, TestSessionRequest, TestSessionResponse, acacia_test,

@@ -4,10 +4,12 @@
 use std::sync::Arc;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_script_rs::methods::{
-    NativeMethodFailure, NativeScriptMethods, ScriptMethods, install_native_script_methods,
+use acacia_script_host::{access::read_component, ctx::ScriptCtx, storage::register_script_components};
+use acacia_script_host::{
+    methods::NativeMethodFailure, methods::NativeScriptMethods, methods::ScriptMethods,
+    methods::install_native_script_methods,
 };
-use acacia_script_rs::{ScriptCtx, ScriptTypeId, read_component, register_script_components};
+use acacia_scripting_core::ScriptTypeId;
 use acacia_scripting_core::native_script_methods::ScriptMethodMatch;
 
 use super::{derived, id_of, load, script, script_methods};

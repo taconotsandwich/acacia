@@ -5,6 +5,10 @@ fn player_and_managed_surfaces_do_not_depend_on_graph_authoring() {
         ("acacia-script-cs", include_str!("../../../acacia-script-cs/Cargo.toml")),
         ("acacia-script-rs", include_str!("../../../acacia-script-rs/Cargo.toml")),
         (
+            "acacia-script-host",
+            include_str!("../../../acacia-script-host/Cargo.toml"),
+        ),
+        (
             "acacia-scripting-core",
             include_str!("../../../acacia-scripting-core/Cargo.toml"),
         ),

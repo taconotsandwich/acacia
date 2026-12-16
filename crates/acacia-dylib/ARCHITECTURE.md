@@ -99,7 +99,7 @@ and only then unloads the old image.
   `acacia-fs` (`watch`) for `hot-reload`; `acacia-asset` (`authoring`) and
   `acacia-import-protocol` for `native-importer`. Third-party:
   `libloading`, `linkme`, `object`, `spin`.
-- Dependents: `acacia-app`, `acacia-runtime`, `acacia-script-rs`,
+- Dependents: `acacia-app`, `acacia-runtime`, `acacia-script-host`,
   `acacia-editor-rs`, `acacia-script-cs`, `acacia-import`,
   `acacia-project`, `acacia-editor-host`, `acacia-editor`,
   `acacia-editor-runtime`, `acacia-audio-event`, `acacia-audio-mixer`.
@@ -107,7 +107,7 @@ and only then unloads the old image.
 ## Features
 
 - `std` (default): the export table and linked plugins; off, the crate
-  is `no_std`. `acacia-script-rs` turns it on from its `std` feature.
+  is `no_std`. `acacia-script-host` turns it on from its `std` feature.
 - `host`: description checks, the host table and services;
   `native-plugin-embedded` in `acacia-app`.
 - `library`: `DynamicLibrary`; `dotnet` in `acacia-script-cs`, `host` in

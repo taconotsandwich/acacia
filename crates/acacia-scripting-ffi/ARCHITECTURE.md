@@ -109,7 +109,7 @@ defer as script/domain commands flushed by `finish_lifecycle_phase`.
   `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`,
   `acacia-curve`, `acacia-binary`, `acacia-core` and smaller
   `acacia-*` crates.
-- Dependents: `acacia-script-cs`, `acacia-script-rs`, `acacia-editor-runtime`
+- Dependents: `acacia-script-cs`, `acacia-script-host`, `acacia-editor-runtime`
   and nearly every domain `-ffi` crate.
 
 ## Features

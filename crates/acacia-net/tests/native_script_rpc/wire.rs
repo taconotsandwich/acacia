@@ -425,7 +425,7 @@ mod user {
     }
 }
 
-#[acacia_script_rs::script(network_contract = "Game.Plotter")]
+#[acacia_script_rs::script::script(network_contract = "Game.Plotter")]
 #[derive(Clone, Default)]
 struct Plotter {
     plotted: Option<user::Vec2>,
@@ -434,7 +434,7 @@ struct Plotter {
 #[acacia_net::network_methods]
 impl Plotter {
     #[server_rpc(name = "Plot")]
-    fn plot(&mut self, _ctx: &mut acacia_script_rs::ScriptCtx<'_>, at: user::Vec2, offset: Vec2) {
+    fn plot(&mut self, _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>, at: user::Vec2, offset: Vec2) {
         self.plotted = Some(at);
         let _ = offset;
     }
@@ -442,7 +442,7 @@ impl Plotter {
 
 #[test]
 fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
-    use acacia_script_rs::rpc::ScriptRpcMethods;
+    use acacia_script_host::rpc::ScriptRpcMethods;
     assert_eq!(
         rpc_signature_text(&[shape::<user::Plot>()]),
         "acacia.rpc:struct<At:struct<X:i32>>"

@@ -1,5 +1,5 @@
 use acacia_editor_rs::{field_drawer, FieldDrawer};
-use acacia_script_rs::inspector_attribute;
+use acacia_script_rs::script::inspector_attribute;
 
 #[inspector_attribute]
 struct Range;

@@ -11,7 +11,7 @@ use acacia_audio::{
 };
 use acacia_audio_event_model::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
-use acacia_script_rs::editor::AssetId;
+use acacia_script_host::editor::AssetId;
 
 use crate::event::event_template;
 use acacia_audio_session_editor::document::parse_document;

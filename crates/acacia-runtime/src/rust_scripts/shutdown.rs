@@ -2,9 +2,10 @@ use std::sync::Arc;
 
 use acacia_app::{App, ApplicationFocus, ApplicationSignal, ApplicationSignalCursor};
 use acacia_ecs::{Resource, World};
-use acacia_script_rs::{
-    Callback, NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, NativeScriptRegistry, native_script_application_signal_key,
-    run_native_application_signal, run_native_despawn_teardown,
+use acacia_script_host::{
+    application::run_native_application_signal, mask::Callback, registry::NativeScriptRegistry,
+    schedule::NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE, schedule::native_script_application_signal_key,
+    teardown::run_native_despawn_teardown,
 };
 use acacia_script_time::schedule_sets::NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET;
 

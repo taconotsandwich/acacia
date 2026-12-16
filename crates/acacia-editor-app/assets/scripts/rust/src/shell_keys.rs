@@ -3,7 +3,7 @@
 //! panel. Declared chords have already claimed their keys before this pass.
 
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_script_rs::ScriptCtx;
+use acacia_script_rs::script::ScriptCtx;
 use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 

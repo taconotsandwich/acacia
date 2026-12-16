@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use acacia_audio::{AudioBankAsset, AudioState};
-use acacia_script_rs::editor::AssetId;
+use acacia_script_host::editor::AssetId;
 
 use super::super::super::playlist::{INTO, LOOPS, UP, WRAP};
 use super::super::{Stage, event_playing, parse};

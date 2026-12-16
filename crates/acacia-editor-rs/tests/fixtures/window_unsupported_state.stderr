@@ -10,11 +10,11 @@ error[E0277]: ACASER001: `PathBuf` cannot be stored in a value tree
             BTreeMap<K, V>
             BTreeSet<T>
             Box<T>
-            Color32
             HashMap<K, V, S>
             HashSet<T, S>
-            RectInt
             Vec<T>
+            acacia_core::asset_id::AssetRef<T>
+            acacia_core::color::Color
           and $N others
 note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeWriter::field`
  --> $WORKSPACE/crates/acacia-tree/src/writer.rs
@@ -34,11 +34,11 @@ error[E0277]: ACASER001: `PathBuf` cannot be stored in a value tree
             BTreeMap<K, V>
             BTreeSet<T>
             Box<T>
-            Color32
             HashMap<K, V, S>
             HashSet<T, S>
-            RectInt
             Vec<T>
+            acacia_core::asset_id::AssetRef<T>
+            acacia_core::color::Color
           and $N others
 note: required by a bound in `acacia_script_rs::__private::acacia_tree::TreeReader::<'a>::field`
  --> $WORKSPACE/crates/acacia-tree/src/reader.rs

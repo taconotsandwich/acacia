@@ -1,7 +1,7 @@
 use super::TestInput;
 use super::TestPhase;
 use crate::{FailureKind, TestCommand, TestFailure};
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use serde::Serialize;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
@@ -69,7 +69,7 @@ impl TestContext {
     }
     pub fn watch_events<E: acacia_ecs::Event + Clone>(
         &mut self,
-        cx: &acacia_script_rs::ScriptCtx<'_>,
+        cx: &acacia_script_host::ctx::ScriptCtx<'_>,
     ) -> super::EventProbe<E> {
         use super::events::CaptureEvents;
         let probe = super::EventProbe::new();
@@ -78,13 +78,13 @@ impl TestContext {
         probe
     }
 
-    pub(crate) fn capture_events(&self, cx: &acacia_script_rs::ScriptCtx<'_>) {
+    pub(crate) fn capture_events(&self, cx: &acacia_script_host::ctx::ScriptCtx<'_>) {
         for probe in &self.event_probes {
             probe.capture(cx, self.frame, self.fixed_tick);
         }
     }
 
-    pub(crate) fn stop_event_capture(&mut self, cx: &acacia_script_rs::ScriptCtx<'_>) {
+    pub(crate) fn stop_event_capture(&mut self, cx: &acacia_script_host::ctx::ScriptCtx<'_>) {
         self.capture_events(cx);
         self.event_probes.clear();
     }

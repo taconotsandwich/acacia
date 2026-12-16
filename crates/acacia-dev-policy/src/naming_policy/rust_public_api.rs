@@ -125,6 +125,17 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
         }
     }
 
+    for info in &script_crates {
+        expand_foreign_exports(
+            root,
+            &target_dir,
+            &pins.miri_toolchain,
+            info,
+            &mut crate_cache,
+            &mut entries,
+        )?;
+    }
+
     expand_workspace_type_aliases(root, &target_dir, &pins.miri_toolchain, &mut crate_cache, &mut entries)?;
 
     Ok(render_tsv(&pins, &entries))
@@ -162,6 +173,44 @@ pub fn generate_all_public_seed_tsv(root: &Path, packages: &[&str]) -> Result<St
     }
 
     Ok(render_tsv(&pins, &entries))
+}
+
+/// Adds the members of every script export that another workspace crate
+/// defines, read from that crate's own listing and filed under the exporting
+/// crate, so a thin crate that re-exports a runtime still lists its API.
+fn expand_foreign_exports(
+    root: &Path,
+    target_dir: &Path,
+    toolchain: &str,
+    info: &script_module::ScriptModuleInfo,
+    crate_cache: &mut BTreeMap<String, Vec<RustApiEntry>>,
+    entries: &mut BTreeSet<RustApiEntry>,
+) -> Result<(), String> {
+    let target_assembly = target_assembly_for_crate(&info.package);
+    for (name, source) in &info.foreign_sources {
+        if !root.join("crates").join(source).join("src/lib.rs").is_file() {
+            continue;
+        }
+        if !crate_cache.contains_key(source) {
+            eprintln!("rust-public-api: [foreign-export] {source}");
+            let raw = run_cargo_public_api(root, target_dir, toolchain, source, features_for_crate(source))?;
+            let pub_structs = derive_attributes::collect_pub_struct_field_order(root, source)?;
+            let parsed =
+                parse_public_api_output_with_structs(source, target_assembly_for_crate(source), &raw, &pub_structs);
+            crate_cache.insert(source.clone(), parsed);
+        }
+        let variant_prefix = format!("{name}::");
+        for member in &crate_cache[source] {
+            if member.type_name == *name || member.type_name.starts_with(&variant_prefix) {
+                let mut projected = member.clone();
+                projected.crate_name = info.package.clone();
+                projected.target_assembly = target_assembly.to_owned();
+                projected.is_script_api = true;
+                entries.insert(projected);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn expand_workspace_type_aliases(

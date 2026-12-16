@@ -45,7 +45,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-ui = { path = "../acacia-ui" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }

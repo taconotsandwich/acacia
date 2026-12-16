@@ -1,4 +1,4 @@
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 
 #[derive(Default)]
 struct Widget;

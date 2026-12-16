@@ -8,7 +8,7 @@ net-protocol-unit:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-script-sdk", "timeout=600", "host=any", "kind=libtest")]
 net-native-script-sdk:
-    cargo test --locked -p acacia-script-rs --lib
+    cargo test --locked -p acacia-script-host --lib
 
 # Rust callback reservations and rollback
 [private, group("network-integration"), group("network-fast")]
@@ -56,7 +56,7 @@ net-node-commands-managed:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-asset-api", "timeout=600", "host=any", "kind=libtest")]
 net-native-asset-api:
-    cargo test --locked -p acacia-script-rs --features assets,dimension-2d,dimension-3d --lib assets
+    cargo test --locked -p acacia-script-host --features assets,dimension-2d,dimension-3d --lib assets
 
 # node asset identities, hierarchy, and rollback
 [private, group("network-integration"), group("network-fast")]

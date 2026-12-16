@@ -4,7 +4,7 @@ use acacia_app::{App, ControlledClock};
 use acacia_ecs::{Name, World};
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 use acacia_test::{FailureKind, TestFailure, TestHost, TestResult, TestStatus, native};
 
 use super::ApplicationHost;

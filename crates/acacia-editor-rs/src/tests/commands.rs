@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use acacia_script_rs::editor::{menu_item, shortcut};
+use acacia_script_rs::script::{editor::menu_item, editor::shortcut};
 
 use crate::{EditorContext, EditorPluginSession, json};
 

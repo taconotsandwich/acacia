@@ -7,7 +7,7 @@ use std::io::Write;
 use acacia_editor_rs::{
     AssetPreviewAnswer, AssetPreviewProvider, AssetPreviewRequest, asset_preview_provider,
 };
-use acacia_script_rs::editor::on_code_unloading;
+use acacia_script_rs::script::editor::on_code_unloading;
 
 fn log(line: String) {
     let mut file = std::fs::OpenOptions::new()

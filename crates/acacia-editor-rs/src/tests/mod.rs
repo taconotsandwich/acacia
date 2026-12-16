@@ -3,7 +3,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use acacia_script_rs::editor::{on_code_initializing, on_code_loaded, on_exiting_edit_mode};
+use acacia_script_rs::script::{editor::on_code_initializing, editor::on_code_loaded, editor::on_exiting_edit_mode};
 
 use crate::{EditorContext, EditorEventKind, EditorPluginSession};
 

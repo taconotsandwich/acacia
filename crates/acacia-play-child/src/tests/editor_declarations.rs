@@ -1,5 +1,5 @@
 use crate::emit::editor_declarations::*;
-use acacia_script_rs::editor::*;
+use acacia_script_host::editor::*;
 
 #[test]
 fn field_drawer_names_are_qualified_only_for_rust_attributes() {

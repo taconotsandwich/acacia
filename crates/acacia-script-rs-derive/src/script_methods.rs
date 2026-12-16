@@ -66,13 +66,13 @@ fn expand_impl(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream>
     Ok(quote! {
         #block
 
-        impl ::acacia_script_rs::methods::ScriptMethods for #ty {
+        impl ::acacia_script_rs::__private::ScriptMethods for #ty {
             const METHODS: &'static [&'static str] = &[#(#names),*];
 
             #[allow(unused_variables)]
             fn invoke_method(
                 &mut self,
-                ctx: &mut ::acacia_script_rs::ScriptCtx<'_>,
+                ctx: &mut ::acacia_script_rs::__private::ScriptCtx<'_>,
                 method: &str,
             ) -> bool {
                 match method {

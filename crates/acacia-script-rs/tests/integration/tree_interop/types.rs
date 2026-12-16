@@ -1,6 +1,6 @@
 //! Mirrors of the managed test types more than one fixture uses.
 
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 
 /// The managed `TreeDamage { Blunt, Fire = 3, Ice }`.
 #[serializable]

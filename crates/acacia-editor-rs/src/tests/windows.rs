@@ -154,7 +154,7 @@ impl EditorWindow for Broken {
     }
 }
 
-#[acacia_script_rs::editor::menu_item("Tests/Palette Twins")]
+#[acacia_script_rs::script::editor::menu_item("Tests/Palette Twins")]
 fn palette_twins() {
     let first = EditorWindows::open::<Palette>().unwrap();
     assert_eq!(EditorWindows::open::<Palette>().unwrap().instance(), first.instance());
@@ -355,14 +355,14 @@ thread_local! {
     static REPAINT_HANDLE: RefCell<Option<WindowHandle>> = const { RefCell::new(None) };
 }
 
-#[acacia_script_rs::editor::menu_item("Tests/Repaint Palette")]
+#[acacia_script_rs::script::editor::menu_item("Tests/Repaint Palette")]
 fn repaint_palette() {
     let handle = EditorWindows::try_find::<Palette>().unwrap().unwrap();
     handle.repaint().unwrap();
     REPAINT_HANDLE.with(|kept| *kept.borrow_mut() = Some(handle));
 }
 
-#[acacia_script_rs::editor::menu_item("Tests/Verify Retired Repaint")]
+#[acacia_script_rs::script::editor::menu_item("Tests/Verify Retired Repaint")]
 fn verify_retired_repaint() {
     REPAINT_HANDLE.with(|kept| assert!(kept.borrow().as_ref().unwrap().repaint().is_err()));
 }

@@ -4,7 +4,8 @@
 //! probe traits whose methods those callsites call. A script named after either
 //! has to register and dispatch like any other.
 
-use acacia_script_rs::{Callback, ScriptCtx, Update, combine, script};
+use acacia_script_host::{mask::Callback, mask::combine};
+use acacia_script_rs::script::{ScriptCtx, Update, script};
 
 use super::{ctx, derived, id_of, load};
 

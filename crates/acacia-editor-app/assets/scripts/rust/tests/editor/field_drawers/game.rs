@@ -1,4 +1,4 @@
-use acacia_script_rs::script;
+use acacia_script_rs::script::script;
 use drawer_attributes::{Missing, RangeSlider, Alternate};
 #[script]
 #[derive(Clone, Default)]

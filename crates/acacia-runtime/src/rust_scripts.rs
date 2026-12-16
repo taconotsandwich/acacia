@@ -32,14 +32,17 @@ mod wiring {
     use acacia_app::App;
     use acacia_ecs::Resource;
     #[cfg(feature = "scripting")]
-    use acacia_script_rs::ForeignClaim;
-    use acacia_script_rs::{
-        EventAccessRegistry, ForeignClaimTable, NATIVE_SCRIPT_FIXED_UPDATE_PHASE, NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-        NATIVE_SCRIPT_UPDATE_PHASE, NativeDataRegistry, NativeScriptRegistry, ResourceAccessRegistry,
-        attach_pending_native_scripts, install_declared_script_nodes, install_native_script_activity_observer,
-        install_native_script_teardown_observer, native_script_fixed_update_key, native_script_late_update_key,
-        native_script_update_key, register_linked_native, register_script_components, resolve_script_access,
-        run_native_fixed_update, run_native_late_update, run_native_update,
+    use acacia_script_host::registry::ForeignClaim;
+    use acacia_script_host::{
+        access::EventAccessRegistry, access::ResourceAccessRegistry, access::resolve_script_access,
+        attach::attach_pending_native_scripts, parallel::install_declared_script_nodes, registry::ForeignClaimTable,
+        registry::NativeDataRegistry, registry::NativeScriptRegistry, registry::register_linked_native,
+        runners::run_native_fixed_update, runners::run_native_late_update, runners::run_native_update,
+        schedule::NATIVE_SCRIPT_FIXED_UPDATE_PHASE, schedule::NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+        schedule::NATIVE_SCRIPT_UPDATE_PHASE, schedule::native_script_fixed_update_key,
+        schedule::native_script_late_update_key, schedule::native_script_update_key,
+        storage::register_script_components, teardown::install_native_script_teardown_observer,
+        transitions::install_native_script_activity_observer,
     };
     use acacia_script_time::schedule_sets::{
         NATIVE_SCRIPTS_FIXED_UPDATE_SET, NATIVE_SCRIPTS_LATE_UPDATE_SET, NATIVE_SCRIPTS_UPDATE_SET,
@@ -283,11 +286,11 @@ mod wiring {
         );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_native_script_activity_observer(&mut app.world, handle.clone());
-        acacia_script_rs::methods::install_native_script_methods(&mut app.world, handle.clone());
+        acacia_script_host::methods::install_native_script_methods(&mut app.world, handle.clone());
         #[cfg(feature = "acacia-ui")]
-        acacia_script_rs::ui::install_ui_listener_host(&mut app.world, handle.clone());
+        acacia_script_host::ui::install_ui_listener_host(&mut app.world, handle.clone());
         install_lifecycle_systems(app, &handle);
-        acacia_script_rs::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
+        acacia_script_host::behavior::install_behavior_systems(&mut app.schedule, handle.clone());
 
         // Keep the registry alive for the process and mark wiring done.
         app.world.insert_resource(NativeScriptRegistryHandle(handle));
@@ -441,7 +444,7 @@ mod wiring {
             resources.register::<acacia_net::replication::script::NativeScriptReplication>();
             resources.register::<acacia_net::rpc::ScriptRpcInbox>();
             resources.register::<acacia_net::rpc::RpcContext>();
-            resources.register::<acacia_script_rs::lifecycle::NativeScriptStates>();
+            resources.register::<acacia_script_host::lifecycle::NativeScriptStates>();
         }
         #[cfg(feature = "acacia-http-server")]
         resources.register::<acacia_http_server::HttpServer>();
@@ -617,20 +620,20 @@ pub enum NativeScriptHostError {
     #[error("script resource '{name}' already exposes a different host type")]
     ResourceTypeConflict { name: &'static str },
     #[error("invalid native Rust-script registration: {0}")]
-    Registration(#[source] acacia_script_rs::RegistryError),
+    Registration(#[source] acacia_script_host::registry::RegistryError),
     #[error("invalid native Rust zone override schema: {0}")]
     ZoneSchemaCollect(#[source] acacia_scripting_core::zone_schema_records::ZoneSchemaError),
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     #[error("invalid native Rust zone override registration: {0}")]
     ZoneSchemaRegister(#[source] acacia_zone::ZoneError),
     #[error("native Rust-script reference metadata is invalid: {0}")]
-    ReferenceMetadata(#[source] acacia_script_rs::ScriptReferenceFieldError),
+    ReferenceMetadata(#[source] acacia_script_host::registry::ScriptReferenceFieldError),
     #[error("native Rust-script reference metadata is invalid: {0}")]
     ReferenceRegistry(#[source] acacia_script_fields::ScriptReferenceRegistryError),
     #[error("failed to register native Rust-script components: {0}")]
-    ComponentRegistration(#[source] acacia_script_rs::ScriptStorageError),
+    ComponentRegistration(#[source] acacia_script_host::storage::ScriptStorageError),
     #[error("failed to resolve native Rust-script declared access: {0}")]
-    AccessResolution(#[source] acacia_script_rs::AccessResolveError),
+    AccessResolution(#[source] acacia_script_host::access::AccessResolveError),
     #[cfg(feature = "acacia-networking")]
     #[error("{0}")]
     Replication(#[source] acacia_net::replication::script::NativeScriptReplicationError),
@@ -640,7 +643,7 @@ pub enum NativeScriptHostError {
 
 pub struct NativeScriptHost;
 
-struct ApplicationScriptResources(acacia_script_rs::ResourceAccessRegistry);
+struct ApplicationScriptResources(acacia_script_host::access::ResourceAccessRegistry);
 impl acacia_ecs::Resource for ApplicationScriptResources {}
 
 impl NativeScriptHost {
@@ -655,7 +658,7 @@ impl NativeScriptHost {
             app.add_resource(ApplicationScriptResources(wiring::build_resource_access_registry()));
         }
         let resources = &mut app.world.resource_mut::<ApplicationScriptResources>().0;
-        let name = acacia_script_rs::resource_name::<R>();
+        let name = acacia_script_host::access::resource_name::<R>();
         if let Some(existing) = resources.resolve(name) {
             if existing.type_id() != std::any::TypeId::of::<R>() {
                 return Err(NativeScriptHostError::ResourceTypeConflict { name });
@@ -682,11 +685,15 @@ impl NativeScriptHost {
         run_native_boot_attach(app)
     }
 
-    pub fn registry(app: &acacia_app::App) -> Option<std::sync::Arc<acacia_script_rs::NativeScriptRegistry>> {
+    pub fn registry(
+        app: &acacia_app::App,
+    ) -> Option<std::sync::Arc<acacia_script_host::registry::NativeScriptRegistry>> {
         native_script_registry(app)
     }
 
-    pub fn data_registry(app: &acacia_app::App) -> Option<std::sync::Arc<acacia_script_rs::NativeDataRegistry>> {
+    pub fn data_registry(
+        app: &acacia_app::App,
+    ) -> Option<std::sync::Arc<acacia_script_host::registry::NativeDataRegistry>> {
         native_data_registry(app)
     }
 }

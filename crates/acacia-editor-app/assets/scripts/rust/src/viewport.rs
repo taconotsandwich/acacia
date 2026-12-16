@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_script_rs::{ScriptCtx, ui::UIListener};
+use acacia_script_rs::{script::ScriptCtx, script::UIListener};
 use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase, UIListenerOptions};
 use acacia_ui_script::{UIActionEvent, UIEvent, UIPresentationSnapshot};
 

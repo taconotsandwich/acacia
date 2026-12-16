@@ -91,8 +91,8 @@ after-load hook, in the managed order.
 
 - Workspace: `acacia-binary`, `acacia-core`, both without default
   features. External: `glam`, `libm`, `serde`, `uuid`, `xxhash-rust`.
-- Dependents: `acacia-script-rs` (re-exports it as `tree` for the code
-  its `#[serializable]` derive generates) and `acacia-storage` (typed
+- Dependents: `acacia-script-host` (re-exports it as `export::acacia_tree` for
+  the code the `#[serializable]` derive generates) and `acacia-storage` (typed
   `SaveSystem` and `Options` serialization).
 
 ## Features

@@ -15,7 +15,7 @@ use acacia_audio::{
     AudioSnapshot, AudioState, AudioVoiceInspection, Quantization,
 };
 use acacia_audio_session_editor::document::parse_valid;
-use acacia_script_rs::editor::AssetId;
+use acacia_script_host::editor::AssetId;
 
 /// Two seconds of a sound, longer than anything that only needs it to last.
 pub(in crate::audio_authoring) const LONG: u32 = 96_000;

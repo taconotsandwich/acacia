@@ -2,9 +2,8 @@ use std::sync::Arc;
 
 use acacia_core::Resource;
 use acacia_script_fields::field_map::{FieldMapLookupError, FieldMapResource};
-use acacia_script_rs::{
-    NativeScriptRegistry,
-    replication::{ScriptFieldReplicationError, script_field_metadata},
+use acacia_script_host::{
+    registry::NativeScriptRegistry, replication::ScriptFieldReplicationError, replication::script_field_metadata,
 };
 
 /// Error returned when initializing [`NativeScriptReplication`].

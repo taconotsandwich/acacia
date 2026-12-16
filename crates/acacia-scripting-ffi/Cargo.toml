@@ -54,6 +54,7 @@ web-time = "=1.1.0"
 rayon.workspace = true
 serde_json.workspace = true
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The lifecycle graph tests prove declared nodes overlap on worker threads,

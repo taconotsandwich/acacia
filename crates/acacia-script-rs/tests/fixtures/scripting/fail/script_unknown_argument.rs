@@ -1,4 +1,4 @@
-use acacia_script_rs::script;
+use acacia_script_rs::script::script;
 
 #[script(unknown)]
 struct Invalid;

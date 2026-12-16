@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_audio::{AudioBankAsset, AudioState};
-use acacia_script_rs::editor::AssetId;
+use acacia_script_host::editor::AssetId;
 
 use super::super::super::matrix::order::answer;
 use super::super::super::matrix::{DEFAULT, RULES};

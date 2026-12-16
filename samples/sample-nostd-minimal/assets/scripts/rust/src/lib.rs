@@ -1,6 +1,6 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 use acacia_boot::AppExit;
-use acacia_script_rs::{script, Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, Update};
+use acacia_script_rs::script::{script, Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, Update};
 
 #[script(access(resource_read(AppExit)))]
 #[derive(Clone, Default)]

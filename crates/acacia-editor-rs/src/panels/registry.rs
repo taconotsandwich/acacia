@@ -1,6 +1,8 @@
 use super::*;
 use crate::{EditorSessionError, native::GuiTarget, session::catch_panic};
-use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
+use acacia_script_host::{
+    editor::EDITOR_DECLARATIONS, editor::EditorDeclarationKind, editor::document::ordered_declarations,
+};
 use std::{cell::Cell, collections::BTreeMap};
 
 type Factory = Rc<dyn Fn() -> Box<dyn PanelInstance>>;

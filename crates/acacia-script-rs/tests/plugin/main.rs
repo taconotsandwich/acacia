@@ -12,10 +12,13 @@ use std::mem::{align_of, size_of};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_ecs::{Entity, World, WorldAccess};
-use acacia_script_rs::{
-    AccessAxis, Awake, Callback, FixedUpdate, LateUpdate, NativeScriptRegistry, NodeRef, OnApplicationFocusGained,
-    OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams,
-    Start, Update, combine, script, script_methods,
+use acacia_script_host::{
+    access::AccessAxis, ctx::ScriptSeams, identity::ScriptName, mask::Callback, mask::combine,
+    registry::NativeScriptRegistry,
+};
+use acacia_script_rs::script::{
+    Awake, FixedUpdate, LateUpdate, NodeRef, OnApplicationFocusGained, OnApplicationFocusLost, OnApplicationQuit,
+    OnDestroy, OnDisable, OnEnable, ScriptCtx, Start, Update, script, script_methods,
 };
 use glam::Vec3;
 
@@ -234,7 +237,7 @@ fn derived(ty: &str) -> String {
     format!("{}::{}", crate_name(), ty)
 }
 
-fn id_of(name: &str) -> acacia_script_rs::ScriptTypeId {
+fn id_of(name: &str) -> acacia_scripting_core::ScriptTypeId {
     ScriptName::parse(name).expect("valid name").type_id()
 }
 
@@ -353,7 +356,7 @@ fn callback_rejects_a_different_instance_type() {
     let mut wrong = Full { fired: 7 };
     let mut cx = ctx();
     let status = mover.callback(Callback::Update).unwrap()(&mut wrong, &mut cx);
-    assert_eq!(status, acacia_script_rs::CallbackStatus::FAULT);
+    assert_eq!(status, acacia_script_host::registry::records::CallbackStatus::FAULT);
     assert_eq!(wrong.fired, 7);
 }
 

@@ -2,7 +2,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 use acacia_editor_play::PlayError;
 use acacia_node::{NodeData, component_fields_without_metadata, component_table_enabled};
-use acacia_script_rs::{NativeScriptRegistry, field_access::PreparedScriptFields};
+use acacia_script_host::{field_access::PreparedScriptFields, registry::NativeScriptRegistry};
 
 pub(super) struct PreparedNativeScript {
     name: String,

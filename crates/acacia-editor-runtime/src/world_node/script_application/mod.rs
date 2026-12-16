@@ -51,7 +51,7 @@ pub(super) fn prepare_script_application(
     entity: Entity,
     node: &NodeData,
     registry: &NodeComponentRegistry,
-    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_rs::NativeScriptRegistry>,
+    #[cfg(feature = "native-play")] native_registry: Option<&acacia_script_host::registry::NativeScriptRegistry>,
 ) -> Result<PreparedScriptApplication, PlayError> {
     #[cfg(feature = "native-play")]
     let (managed_node, native) = native::prepare(world, entity, node, native_registry)?;

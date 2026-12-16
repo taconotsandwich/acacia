@@ -10,8 +10,8 @@ fn owner(world: &World, entity: Entity) -> Option<ConnectionId> {
 #[test]
 fn rust_script_context_queries_the_live_mapping_and_owner() {
     use acacia_net::replication::NetworkScriptExt;
-    use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
-    use acacia_script_rs::ctx::ScriptSeams;
+    use acacia_script_host::ctx::ScriptSeams;
+    use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
     let mut target = Fixture::new(false);
     let entity = target.world.spawn();
     let id = NetworkEntityId::new(u64::MAX).unwrap();

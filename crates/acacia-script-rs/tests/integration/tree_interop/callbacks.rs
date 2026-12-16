@@ -1,5 +1,5 @@
 use crate::support::tree_fixture;
-use acacia_script_rs::serializable;
+use acacia_script_rs::script::serializable;
 use acacia_tree::{LoadMode, SerializationCallbacks, Table, Value};
 
 /// The managed `TreeTally` struct, whose callbacks change the value it writes and reads.

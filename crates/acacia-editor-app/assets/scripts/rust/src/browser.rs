@@ -14,7 +14,7 @@ use crate::{
     elements::Elements,
     presentation,
 };
-use acacia_script_rs::EditorIcons;
+use acacia_script_rs::script::EditorIcons;
 
 /// The deepest row indent the tree shows.
 const DEPTHS: i32 = 16;

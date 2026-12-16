@@ -1,6 +1,6 @@
 use crate::{EditorShell, dock::EditorDock, surfaces::EditorSurfaces, thumbnails::EditorThumbnails};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_script_rs::ScriptCtx;
+use acacia_script_rs::script::ScriptCtx;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
 impl EditorShell {
@@ -47,7 +47,7 @@ impl EditorShell {
     }
 }
 
-impl acacia_script_rs::OnDisable for EditorShell {
+impl acacia_script_rs::script::OnDisable for EditorShell {
     fn on_disable(&mut self, cx: &mut ScriptCtx) {
         if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
             self.dock.cancel(&mut dock);

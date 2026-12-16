@@ -5,8 +5,8 @@ use acacia_net::replication::{
     NetworkEntityRegistryDomain, NetworkIdentityError, NetworkScriptCommands, NetworkScriptExt,
 };
 use acacia_net::{NetPlugin, NetSession};
-use acacia_script_rs::access::{EventAccessRegistry, ResourceAccessRegistry};
-use acacia_script_rs::ctx::ScriptSeams;
+use acacia_script_host::ctx::ScriptSeams;
+use acacia_script_host::{access::EventAccessRegistry, access::ResourceAccessRegistry};
 use acacia_scripting_core::script_commands::{DeferredWorldScope, flush_core_commands};
 
 fn setup() -> (World, Entity, ScriptSeams) {

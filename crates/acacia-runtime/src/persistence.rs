@@ -121,7 +121,7 @@ fn install_persistence_resources(app: &mut App, save_system: acacia_storage::Sav
     let options = save_system.options();
     let registry = save_system.persistence_registry();
     #[cfg(feature = "scripting-rs")]
-    for schema in acacia_script_rs::collect_linked_options_schemas() {
+    for schema in acacia_script_host::collect_linked_options_schemas() {
         if let Some(type_id) = schema.options_type_id {
             let _ = registry.register_options_schema(type_id, schema);
         }
@@ -159,7 +159,7 @@ mod script_seam {
         SaveStorageStatus, SaveTask,
     };
     use acacia_ecs::World;
-    use acacia_script_rs::{PersistenceSeam, PersistenceSeamFunctions, RawOptionsChangedHandler};
+    use acacia_script_host::{ctx::PersistenceSeam, ctx::PersistenceSeamFunctions, ctx::RawOptionsChangedHandler};
     use acacia_storage::{Options, PersistenceRegistry, SaveSystem};
 
     fn with_save_system<R>(
@@ -345,7 +345,7 @@ mod script_seam {
 
     /// Register the runtime's [`PersistenceSeam`] with `acacia-script-rs`.
     pub fn register_script_persistence_seam() {
-        acacia_script_rs::register_persistence_seam(script_persistence_seam());
+        acacia_script_host::ctx::register_persistence_seam(script_persistence_seam());
     }
 }
 

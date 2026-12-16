@@ -16,8 +16,8 @@ pub struct GraphSchemaFactory {
     pub create: fn() -> Box<dyn GraphSchemaProvider>,
 }
 
-#[acacia_script_rs::__private::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_GRAPH_SCHEMAS: [GraphSchemaFactory] = [..];
 

@@ -10,7 +10,7 @@ use acacia_net::{
     JoinTicketAuthenticator, JoinTicketSigningKey, JoinTicketValidationOptions, NetSession,
     SessionRole,
 };
-use acacia_script_rs::{script, ScriptCtx, Start, Update};
+use acacia_script_rs::script::{script, ScriptCtx, Start, Update};
 
 #[cfg(feature = "gameplay")]
 mod gameplay;

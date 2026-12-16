@@ -16,7 +16,7 @@ pub struct NetworkIdentity {
 pub trait NetworkScriptExt {
     fn acknowledge_network_input(&self) -> Result<(), crate::rpc::ScriptRpcError>;
     #[cfg(feature = "native-script-replication")]
-    fn network_input_ack<T: acacia_ecs::Component + acacia_script_rs::rpc::ScriptRpcMethods>(
+    fn network_input_ack<T: acacia_ecs::Component + acacia_script_host::rpc::ScriptRpcMethods>(
         &self,
     ) -> Option<super::NetworkInputAck>;
     fn network_time(&self, peer: ConnectionId) -> Option<super::NetworkTime>;
@@ -28,14 +28,14 @@ pub trait NetworkScriptExt {
 }
 
 #[cfg(feature = "native-script-replication")]
-impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
+impl NetworkScriptExt for acacia_script_host::ctx::ScriptCtx<'_> {
     fn acknowledge_network_input(&self) -> Result<(), crate::rpc::ScriptRpcError> {
         self.resource::<crate::rpc::ScriptRpcExecution>()
             .ok_or(crate::rpc::ScriptRpcError::CommandsUnavailable)?
             .acknowledge()
     }
 
-    fn network_input_ack<T: acacia_ecs::Component + acacia_script_rs::rpc::ScriptRpcMethods>(
+    fn network_input_ack<T: acacia_ecs::Component + acacia_script_host::rpc::ScriptRpcMethods>(
         &self,
     ) -> Option<super::NetworkInputAck> {
         if !self.has::<T>() {
@@ -49,7 +49,7 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
             .get(acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type))?
             .component_type_id()?;
         let attachment = self
-            .resource::<acacia_script_rs::lifecycle::NativeScriptStates>()?
+            .resource::<acacia_script_host::lifecycle::NativeScriptStates>()?
             .attachment_identity(entity, component);
         self.resource::<super::ScriptInputProgress>()?.read(
             self.resource::<ReplicationBridgeSession>().as_deref()?,

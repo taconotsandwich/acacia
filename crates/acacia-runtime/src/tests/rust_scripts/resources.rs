@@ -1,7 +1,10 @@
 use acacia_app::{App, AppExit, MinimalPlugins};
 use acacia_ecs::Resource;
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry, ScriptCtx, Update, register_native_records};
+use acacia_script_host::{
+    callbacks::Update, ctx::ScriptCtx, registry::NativeDataRegistry, registry::NativeScriptRegistry,
+    registry::register_native_records,
+};
 
 use crate::rust_scripts::{NativeScriptHost, NativeScriptHostError, wiring};
 
@@ -19,9 +22,9 @@ impl Update for ServiceClient {
 }
 
 fn wire(app: &mut App) -> Result<(), NativeScriptHostError> {
-    use acacia_script_rs::__private::{deserialize_thunk, make_record, update_thunk};
+    use acacia_script_host::{export::deserialize_thunk, export::make_record, export::update_thunk};
     let mut callbacks = [None; 11];
-    callbacks[3] = Some(update_thunk::<ServiceClient> as acacia_script_rs::CallbackThunk);
+    callbacks[3] = Some(update_thunk::<ServiceClient> as acacia_script_host::registry::records::CallbackThunk);
     let record = make_record::<ServiceClient>(
         "application::ServiceClient",
         deserialize_thunk::<ServiceClient>,
@@ -63,9 +66,9 @@ fn exposure_is_local_to_the_app_and_cannot_change_after_wiring() {
     assert!(
         matches!(
             error,
-            NativeScriptHostError::AccessResolution(acacia_script_rs::AccessResolveError::UnknownResource {
+            NativeScriptHostError::AccessResolution(acacia_script_host::access::AccessResolveError::UnknownResource {
                 ref script,
-                axis: acacia_script_rs::AccessAxis::ResourceWrite,
+                axis: acacia_script_host::access::AccessAxis::ResourceWrite,
                 ref name,
             }) if script == "application::ServiceClient" && name == "EditorService"
         ),

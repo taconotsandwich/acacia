@@ -1,6 +1,6 @@
 use std::cell::Cell;
 
-use acacia_script_rs::editor::document::editor_declarations_json;
+use acacia_script_host::editor::document::editor_declarations_json;
 use serde_json::{Value, json};
 
 use crate::{

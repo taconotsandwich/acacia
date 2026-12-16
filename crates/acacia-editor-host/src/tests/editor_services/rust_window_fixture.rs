@@ -55,10 +55,10 @@ impl EditorWindow for Capture {
     fn capture_fields(&mut self) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> { if control() == "capture" { Err("fixture capture refused".into()) } else { Ok(acacia_editor_rs::__private::capture_window(|_, _| Ok(()))?) } }
 }
 
-#[acacia_script_rs::editor::menu_item("Fixture/Dirty Window")]
+#[acacia_script_rs::script::editor::menu_item("Fixture/Dirty Window")]
 fn dirty_window() { EditorWindows::open::<Palette>().unwrap().properties_mut().unwrap().has_unsaved_changes = true; }
-#[acacia_script_rs::editor::menu_item("Fixture/New Window")]
+#[acacia_script_rs::script::editor::menu_item("Fixture/New Window")]
 fn new_window() { EditorWindows::open_new::<Palette>().unwrap(); }
 
-#[acacia_script_rs::editor::on_code_loaded]
+#[acacia_script_rs::script::editor::on_code_loaded]
 fn open_during_startup() { if control() == "startup-open" { EditorWindows::open::<Palette>().unwrap(); } }

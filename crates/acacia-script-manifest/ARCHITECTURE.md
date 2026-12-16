@@ -19,7 +19,7 @@ Package: `acacia-core`. Zone: runtime.
 - Depends on serde alone, plus `acacia-scripting-tools` for tool names
   with `json`, so a reader such as the editor learns which scripts a
   project has without linking the script runtime or its ABI. Building
-  the manifest from an image's registries lives in `acacia-script-rs`.
+  the manifest from an image's registries lives in `acacia-script-host`.
 - No `unsafe` code (`#![forbid(unsafe_code)]`).
 
 ## Layout
@@ -66,7 +66,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - `serde`; with `json` also `serde_json`, `thiserror` and
   `acacia-scripting-tools`.
-- Dependents: `acacia-script-rs` and `acacia-script-rs-derive` (render
+- Dependents: `acacia-script-host` and `acacia-script-rs-derive` (render
   and declare), `acacia-play-child` (writes the manifest),
   `acacia-editor-manifest` (reads it), `acacia-editor-host`,
   `acacia-editor-rs`, `acacia-build`, `acacia-project`, `acacia-runtime`
@@ -78,7 +78,7 @@ Package: `acacia-core`. Zone: runtime.
   declarations. Without it the crate keeps `FieldKind`,
   `FieldContainer`, the `package://` path helpers (`package_asset_path`,
   `tool_icon_error`) and the `EDITOR_DOCK_AREAS` and `EDITOR_DIMENSIONS`
-  lists, for builds without `serde_json`; `acacia-script-rs` turns it on
+  lists, for builds without `serde_json`; `acacia-script-host` turns it on
   with its `std` feature.
 - `std`: the `std` feature of `serde`; implied by `json`.
 

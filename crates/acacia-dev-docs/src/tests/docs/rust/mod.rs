@@ -64,7 +64,7 @@ fn krate(root_items: &[u32], items: &[(u32, &str, u32, Value)]) -> Crate {
 }
 
 fn listed(krate: &Crate) -> Vec<(String, String)> {
-    let mut listed: Vec<_> = crate_entries(std::slice::from_ref(krate))
+    let mut listed: Vec<_> = crate_entries(std::slice::from_ref(krate), &[])
         .unwrap()
         .into_iter()
         .map(|entry| (entry.path, entry.page))
@@ -308,7 +308,7 @@ fn a_root_that_is_not_a_module_is_an_error() {
         &json!({"format_version": RUSTDOC_FORMAT_VERSION, "root": 0, "index": index, "paths": {}}).to_string(),
     )
     .unwrap();
-    assert!(crate_entries(std::slice::from_ref(&krate)).is_err());
+    assert!(crate_entries(std::slice::from_ref(&krate), &[]).is_err());
 }
 
 #[test]
@@ -348,7 +348,7 @@ fn a_doc_link_finds_its_target_in_its_crate_and_in_another() {
         &json!({"5": {"path": ["other", "inner", "Thing"]}}),
     );
 
-    let entries = crate_entries(&[demo, other]).unwrap();
+    let entries = crate_entries(&[demo, other], &[]).unwrap();
     let linking = entries.iter().find(|entry| entry.name == "Linking").unwrap();
     assert_eq!(
         linking.content.docs,
@@ -377,4 +377,44 @@ fn the_crates_come_from_the_facade_manifest() {
     );
     assert_eq!(crates.get("acacia-ecs").map(String::as_str), Some("acacia_ecs"));
     assert!(!crates.contains_key("acacia-dev-docs"));
+}
+
+fn script_crate(uses: &[(u32, &str, u32)]) -> Crate {
+    let ids: Vec<u32> = uses.iter().map(|(id, ..)| *id).collect();
+    let items = uses
+        .iter()
+        .map(|(id, name, target)| (*id, item(name, &reexport(Some(*target), name, false))))
+        .collect();
+    named_crate(
+        SCRIPT_LIB,
+        &ids,
+        items,
+        &json!({"10": {"path": ["host", "inner", "Thing"]}, "11": {"path": ["host", "inner", "Gone"]}}),
+    )
+}
+
+#[test]
+fn the_script_crate_lists_the_items_it_reexports_from_a_source_crate() {
+    let script = script_crate(&[(1, "Thing", 10)]);
+    let host = named_crate(
+        "host",
+        &[],
+        vec![(5, item("Thing", &unit_struct()))],
+        &json!({"5": {"path": ["host", "inner", "Thing"]}}),
+    );
+    let entries = crate_entries(&[script], &[host]).unwrap();
+    assert_eq!(
+        entries
+            .iter()
+            .map(|entry| (entry.path.as_str(), entry.page.as_str()))
+            .collect::<Vec<_>>(),
+        [("acacia_script_rs::Thing", "api/rust/acacia_script_rs/struct.Thing.md")]
+    );
+}
+
+#[test]
+fn a_script_reexport_no_source_crate_defines_is_an_error() {
+    let script = script_crate(&[(1, "Gone", 11)]);
+    let error = crate_entries(&[script], &[]).unwrap_err();
+    assert!(error.contains("host::inner::Gone"), "{error}");
 }

@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_dylib::export_plugin;
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::script::{script, ScriptCtx, Update};
 
 static SURVIVOR_COUNT: AtomicUsize = AtomicUsize::new(0);
 

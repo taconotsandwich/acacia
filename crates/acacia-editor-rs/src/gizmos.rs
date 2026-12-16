@@ -2,13 +2,13 @@ use std::cell::{Cell, RefCell};
 use std::fmt;
 
 use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
-use acacia_script_rs::{
-    __private::{self, AuthoredFieldError, AuthoredScriptFields, Table, encode_table},
+use acacia_script_host::{
     editor::{EDITOR_GIZMO_CALLBACKS, EditorDeclarationKind, GizmoInput, GizmoType},
+    export::{self, AuthoredFieldError, AuthoredScriptFields, Table, encode_table},
 };
 use serde_json::Value;
 
-pub use acacia_script_rs::editor::GizmoTarget;
+pub use acacia_script_host::editor::GizmoTarget;
 
 /// Why an [`EditorGizmos`] draw call was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -510,21 +510,21 @@ fn fields(value: &Value) -> Result<AuthoredScriptFields, GizmoFieldsError> {
     AuthoredScriptFields::parse(&bytes).map_err(GizmoFieldsError::Parse)
 }
 
-fn authored(value: &Value) -> Result<__private::Value, GizmoFieldsError> {
+fn authored(value: &Value) -> Result<export::Value, GizmoFieldsError> {
     Ok(match value {
-        Value::Bool(value) => __private::Value::Boolean(*value),
-        Value::String(value) => __private::Value::String(value.clone()),
+        Value::Bool(value) => export::Value::Boolean(*value),
+        Value::String(value) => export::Value::String(value.clone()),
         Value::Number(value) => {
             if let Some(integer) = value.as_i64() {
-                __private::Value::Integer(integer)
+                export::Value::Integer(integer)
             } else if value.is_f64() {
-                __private::Value::Float(value.as_f64().ok_or(GizmoFieldsError::InvalidNumber)?)
+                export::Value::Float(value.as_f64().ok_or(GizmoFieldsError::InvalidNumber)?)
             } else {
                 return Err(GizmoFieldsError::IntegerOutOfRange);
             }
         }
-        Value::Array(values) => __private::Value::Array(values.iter().map(authored).collect::<Result<_, _>>()?),
-        Value::Object(values) => __private::Value::Table(
+        Value::Array(values) => export::Value::Array(values.iter().map(authored).collect::<Result<_, _>>()?),
+        Value::Object(values) => export::Value::Table(
             values
                 .iter()
                 .map(|(key, value)| Ok((key.clone(), authored(value)?)))

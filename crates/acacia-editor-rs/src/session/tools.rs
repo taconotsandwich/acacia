@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc};
 
-use acacia_script_rs::editor::EditorDeclarationKind;
+use acacia_script_host::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
 use super::{catch_callback, catch_panic};

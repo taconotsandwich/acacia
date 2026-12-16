@@ -6,9 +6,11 @@
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_script_fields::{ScriptReferenceFieldShape, ScriptReferenceValueShape};
+use acacia_script_host::{
+    export::AuthoredFieldError, export::AuthoredScriptFields, export::CaptureScriptFields, export::DeserializeFields,
+};
 use acacia_script_manifest::FieldContainer;
-use acacia_script_rs::__private::{AuthoredFieldError, AuthoredScriptFields, CaptureScriptFields, DeserializeFields};
-use acacia_script_rs::{NodeRef, script, serializable};
+use acacia_script_rs::script::{NodeRef, script, serializable};
 
 use super::{derived, id_of, load};
 
@@ -237,7 +239,7 @@ fn capture_writes_structs_as_nested_tables_and_enums_by_name() {
 
 #[test]
 fn the_manifest_lists_struct_members_and_enum_variants() {
-    let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
+    let manifest = acacia_script_host::manifest_json::render_manifest_from_registry().unwrap();
     let script = manifest
         .scripts
         .iter()
@@ -281,8 +283,8 @@ fn a_list_of_node_references_remaps_each_element() {
     assert_eq!(fields.len(), 1);
     assert_eq!((fields[0].name.as_str(), &fields[0].shape), ("targets", &sequence));
 
-    let manifest = acacia_script_rs::render_manifest_from_registry().unwrap();
-    let documented = acacia_script_rs::document_script_reference_fields(&manifest).unwrap();
+    let manifest = acacia_script_host::manifest_json::render_manifest_from_registry().unwrap();
+    let documented = acacia_script_host::manifest_json::document_script_reference_fields(&manifest).unwrap();
     assert_eq!(documented.fields(&derived("Squad")), Some(fields));
 }
 
@@ -303,8 +305,10 @@ fn the_registered_entry_keeps_the_member_tree() {
 fn struct_fields_flatten_to_dotted_leaves_and_round_trip_through_the_codec() {
     use acacia_ecs::World;
     use acacia_script_fields::field_map::{DYNAMIC_TAG_AGGREGATE, DynamicFieldKind};
-    use acacia_script_rs::register_script_components;
-    use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields, script_field_metadata};
+    use acacia_script_host::storage::register_script_components;
+    use acacia_script_host::{
+        replication::capture_script_fields, replication::prepare_script_fields, replication::script_field_metadata,
+    };
 
     let mut registry = load();
     let mut world = World::new();

@@ -166,7 +166,7 @@ fn commit_entity_plan(
                 .resource::<super::super::script::NativeScriptReplication>()
                 .registry
                 .clone();
-            acacia_script_rs::detach_native_script(
+            acacia_script_host::teardown::detach_native_script(
                 world,
                 &registry,
                 entity,

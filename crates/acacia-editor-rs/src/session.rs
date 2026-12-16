@@ -1,6 +1,6 @@
 use std::{cell::Cell, fmt, rc::Rc};
 
-use acacia_script_rs::editor::EditorDeclarationKind;
+use acacia_script_host::editor::EditorDeclarationKind;
 use serde_json::Value;
 
 use crate::{EditorContext, EditorEvent, EditorEventKind, EditorSessionError, plugins::PluginScope};

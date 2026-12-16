@@ -1,7 +1,7 @@
 use std::io::Write;
 
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
-use acacia_script_rs::editor::{menu_item, shortcut, on_code_loaded, on_code_initializing, on_code_deinitializing, on_code_unloading, on_exiting_edit_mode};
+use acacia_script_rs::script::{editor::menu_item, editor::shortcut, editor::on_code_loaded, editor::on_code_initializing, editor::on_code_deinitializing, editor::on_code_unloading, editor::on_exiting_edit_mode};
 
 fn record(name: &str) {
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(__LOG_PATH__).unwrap();

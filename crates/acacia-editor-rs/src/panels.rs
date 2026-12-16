@@ -3,7 +3,7 @@ use crate::{
     gui::{GuiOwner, GuiState, Surface},
     session::{catch_callback, catch_panic},
 };
-use acacia_script_rs::editor::EditorDeclaration;
+use acacia_script_host::editor::EditorDeclaration;
 use acacia_ui_api::presentation::UIActionEvent;
 use std::{cell::RefCell, fmt, rc::Rc};
 
@@ -211,8 +211,8 @@ pub struct PanelFactory {
     pub declaration: &'static EditorDeclaration,
     pub create: fn() -> Box<dyn PanelInstance>,
 }
-#[acacia_script_rs::__private::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::__private::linkme)]
+#[acacia_script_host::export::linkme::distributed_slice]
+#[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_PANEL_FACTORIES: [PanelFactory] = [..];
 

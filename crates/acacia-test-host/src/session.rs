@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::Path, time::Duration};
 use web_time::Instant;
 
-use acacia_script_rs::NodeRef;
+use acacia_script_host::reference::NodeRef;
 #[cfg(feature = "native")]
 use acacia_test::native;
 use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus};

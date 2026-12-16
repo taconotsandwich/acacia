@@ -261,6 +261,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-runtime-cdylib"
         | "acacia-script-cs"
         | "acacia-script-manifest"
+        | "acacia-script-host"
         | "acacia-script-rs"
         | "acacia-script-rs-derive"
         | "acacia-script-time"

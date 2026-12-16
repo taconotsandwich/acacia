@@ -10,7 +10,7 @@ use super::rust_public_api::{
     parse_public_api_output, parse_public_api_output_with_structs, parse_script_api_output_with_structs,
 };
 use super::script_crates::target_assembly_for_crate;
-use super::script_module::inspect_script_module_source;
+use super::script_module::{inspect_crate_script_module, inspect_script_module_source};
 use super::script_seed::{SeedRow, parse_seed_diagnostics};
 use super::type_alias::{expand_type_aliases_with_provider, parse_alias_target};
 use super::vague_error_variant;
@@ -377,6 +377,35 @@ pub mod script {
 "#;
     let err = inspect_script_module_source("acacia-physics2d", glob_src).unwrap_err();
     assert!(err.contains("glob"), "expected glob error, got: {err}");
+}
+
+#[test]
+fn script_module_records_the_crate_that_defines_each_foreign_export() {
+    let root = tempfile::tempdir().expect("temp workspace");
+    let src = root.path().join("crates/acacia-thin/src");
+    std::fs::create_dir_all(&src).expect("crate dir");
+    std::fs::write(src.join("lib.rs"), "pub mod script;\n").expect("lib.rs");
+    std::fs::write(
+        src.join("script.rs"),
+        "pub use acacia_runtime_core::{Ctx, ctx::Handle as Renamed};\n\
+         pub use crate::Local;\n\
+         pub use acacia_thin::SelfNamed;\n",
+    )
+    .expect("script.rs");
+
+    let info = inspect_crate_script_module(root.path(), "acacia-thin", "acacia-thin")
+        .expect("module parses")
+        .expect("module found");
+
+    let foreign: Vec<(&str, &str)> = info
+        .foreign_sources
+        .iter()
+        .map(|(name, source)| (name.as_str(), source.as_str()))
+        .collect();
+    assert_eq!(
+        foreign,
+        [("Ctx", "acacia-runtime-core"), ("Renamed", "acacia-runtime-core")]
+    );
 }
 
 #[test]

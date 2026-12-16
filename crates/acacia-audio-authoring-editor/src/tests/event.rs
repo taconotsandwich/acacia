@@ -25,7 +25,7 @@ use acacia_audio::{
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::{AssetLoaderPlugin, Handle};
-use acacia_script_rs::editor::AssetId;
+use acacia_script_host::editor::AssetId;
 
 use acacia_audio_session_editor::document::{document_table, merge_document};
 

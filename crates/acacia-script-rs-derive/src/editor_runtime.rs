@@ -90,7 +90,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         None => quote!(::core::option::Option::None),
     };
     let data = declaration(quote! {
-        Tool(::acacia_script_rs::editor::EditorToolDescriptor {
+        Tool(::acacia_script_rs::__private::EditorToolDescriptor {
             id: #id, display_name: #name, dimensions: &[#(#dimensions),*],
             icon: #icon, order: #order, component_target: #component,
         })
@@ -131,7 +131,7 @@ fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Resu
         }
     };
     let data = declaration(quote! {
-        GraphSchema(::acacia_script_rs::editor::EditorGraphSchema { domain: #domain })
+        GraphSchema(::acacia_script_rs::__private::EditorGraphSchema { domain: #domain })
     });
     Ok(quote! {
         #data
@@ -221,7 +221,7 @@ fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::
     });
     let order = order.unwrap_or(0);
     let data = declaration(quote! {
-        AssetPreviewProvider(::acacia_script_rs::editor::EditorAssetPreviewProvider {
+        AssetPreviewProvider(::acacia_script_rs::__private::EditorAssetPreviewProvider {
             id: #id, display_name: #name, extensions: &[#(#extensions),*],
             data_types: &[#(#data_types),*], order: #order,
         })
@@ -278,9 +278,11 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
             })
             .collect();
         let data = declaration(if trait_name == "BuildProcessor" {
-            quote!(BuildProcessor(::acacia_script_rs::editor::EditorBuildProcessor { type_name: #type_name }))
+            quote!(BuildProcessor(::acacia_script_rs::__private::EditorBuildProcessor { type_name: #type_name }))
         } else {
-            quote!(AssetPostprocessor(::acacia_script_rs::editor::EditorAssetPostprocessor { type_name: #type_name }))
+            quote!(AssetPostprocessor(::acacia_script_rs::__private::EditorAssetPostprocessor {
+                type_name: #type_name
+            }))
         });
         Ok(quote!(#item #data #(#callbacks)*))
     })

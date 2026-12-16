@@ -133,13 +133,13 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
 }
 
 #[derive(Clone, Default)]
-#[acacia_script_rs::script]
+#[acacia_script_rs::script::script]
 struct ListenerDriver {
     registered: bool,
 }
 
-impl acacia_script_rs::Update for ListenerDriver {
-    fn update(&mut self, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+impl acacia_script_rs::script::Update for ListenerDriver {
+    fn update(&mut self, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         if self.registered {
             return;
         }
@@ -149,7 +149,8 @@ impl acacia_script_rs::Update for ListenerDriver {
         }) else {
             return;
         };
-        let listeners = [Self::fault, Self::write].map(|method| acacia_script_rs::ui::UIListener::method(ctx, method));
+        let listeners =
+            [Self::fault, Self::write].map(|method| acacia_script_rs::script::UIListener::method(ctx, method));
         let mut presentation = ctx.ui_presentation(canvas);
         for listener in listeners {
             presentation
@@ -171,11 +172,15 @@ impl acacia_script_rs::Update for ListenerDriver {
 }
 
 impl ListenerDriver {
-    fn fault(&mut self, _event: &mut acacia_ui_script::UIEvent<'_>, _ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+    fn fault(
+        &mut self,
+        _event: &mut acacia_ui_script::UIEvent<'_>,
+        _ctx: &mut acacia_script_rs::script::ScriptCtx<'_>,
+    ) {
         panic!("listener fault fixture");
     }
 
-    fn write(&mut self, event: &mut acacia_ui_script::UIEvent<'_>, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+    fn write(&mut self, event: &mut acacia_ui_script::UIEvent<'_>, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         assert_eq!(event.target(), event.current_target());
         event.prevent_default();
         ctx.resource_mut::<UIPresentationCommands>()
@@ -247,14 +252,14 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
 }
 
 #[derive(Clone, Default)]
-#[acacia_script_rs::script]
+#[acacia_script_rs::script::script]
 struct PresentationDriver {
     stage: u32,
     first_id: Option<acacia_ui_api::UIListenerId>,
 }
 
-impl acacia_script_rs::Update for PresentationDriver {
-    fn update(&mut self, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+impl acacia_script_rs::script::Update for PresentationDriver {
+    fn update(&mut self, ctx: &mut acacia_script_rs::script::ScriptCtx<'_>) {
         let docs: Vec<_> = ctx
             .resource::<UIPresentationSnapshot>()
             .map(|snapshot| {
@@ -277,25 +282,25 @@ impl acacia_script_rs::Update for PresentationDriver {
         match self.stage {
             0 => {
                 // Element belonging to another canvas must be rejected.
-                let wrong_canvas = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
+                let wrong_canvas = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 assert!(
                     ctx.ui_presentation(canvas_a)
                         .add_event_listener(title_b, UIEventId::Click, UIEventPhase::End, opts, wrong_canvas)
                         .is_none()
                 );
                 // Invalid (event_id, phase) pair must be rejected without leaking.
-                let bad_pair = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
+                let bad_pair = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 assert!(
                     ctx.ui_presentation(canvas_a)
                         .add_event_listener(title_a, UIEventId::Click, UIEventPhase::Start, opts, bad_pair)
                         .is_none()
                 );
-                let listener_a = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
+                let listener_a = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 let id_a = ctx
                     .ui_presentation(canvas_a)
                     .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, listener_a)
                     .expect("owning canvas registers listener");
-                let listener_b = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
+                let listener_b = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 let id_b = ctx
                     .ui_presentation(canvas_b)
                     .add_event_listener(title_b, UIEventId::Click, UIEventPhase::End, opts, listener_b)
@@ -312,7 +317,7 @@ impl acacia_script_rs::Update for PresentationDriver {
                 assert!(ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
                 assert!(!ctx.ui_presentation(canvas_a).remove_event_listener(title_a, id_a));
                 // Re-registering reuses the released slot at the next generation.
-                let replacement = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
+                let replacement = acacia_script_rs::script::UIListener::method(ctx, Self::on_click);
                 let id_reused = ctx
                     .ui_presentation(canvas_a)
                     .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, replacement)
@@ -328,7 +333,11 @@ impl acacia_script_rs::Update for PresentationDriver {
 }
 
 impl PresentationDriver {
-    fn on_click(&mut self, event: &mut acacia_ui_script::UIEvent<'_>, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
+    fn on_click(
+        &mut self,
+        event: &mut acacia_ui_script::UIEvent<'_>,
+        ctx: &mut acacia_script_rs::script::ScriptCtx<'_>,
+    ) {
         event.prevent_default();
         ctx.resource_mut::<UIPresentationCommands>()
             .unwrap()

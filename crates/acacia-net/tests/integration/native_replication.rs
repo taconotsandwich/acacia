@@ -16,10 +16,11 @@ use acacia_script_fields::field_map::{
     DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource, ReplicationPolicy,
     reflection::seal_script_layout_fingerprint,
 };
-use acacia_script_rs::{
-    Awake, NativeScriptRegistry, OnDestroy, ScriptCtx, attach_pending_native_scripts,
-    install_native_script_teardown_observer, read_component, register_script_components, script,
+use acacia_script_host::{
+    access::read_component, attach::attach_pending_native_scripts, registry::NativeScriptRegistry,
+    storage::register_script_components, teardown::install_native_script_teardown_observer,
 };
+use acacia_script_rs::script::{Awake, OnDestroy, ScriptCtx, script};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
 use {
     acacia_script_fields::{GCHandle, PendingScriptFields, ScriptReferenceTable},
@@ -402,7 +403,7 @@ fn removing_and_reattaching_a_native_script_preserves_its_managed_sibling() {
     let replica = target.replica(network_id);
     let type_id = source.registry.iter().next().unwrap().type_id();
     with_destroyed(|values| values.borrow_mut().clear());
-    acacia_script_rs::detach_native_script(&mut source.world, &source.registry, entity, type_id).unwrap();
+    acacia_script_host::teardown::detach_native_script(&mut source.world, &source.registry, entity, type_id).unwrap();
     emit(&mut server, &mut source, &bridge);
     client
         .apply_snapshot(&mut target.world, PEER, &target.catalog, &take_batch(&bridge))

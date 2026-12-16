@@ -27,7 +27,7 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
     )?;
     let key = if matches!(kind, Kind::TypedDrawer) {
         let attribute: syn::Type = syn::parse2(attr)?;
-        quote!(<#attribute as ::acacia_script_rs::InspectorAttribute>::NAME)
+        quote!(<#attribute as ::acacia_script_rs::__private::InspectorAttribute>::NAME)
     } else {
         let key: syn::LitStr = syn::parse2(attr)?;
         if key.value().trim().is_empty() || key.value().trim() != key.value() {
@@ -42,13 +42,16 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
     let name = quote!(::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)));
     let (declaration_kind, create, editor_trait) = if drawer {
         (
-            quote!(FieldDrawer(::acacia_script_rs::editor::EditorFieldDrawer { attribute: #key, drawer_type: #name })),
+            quote!(FieldDrawer(::acacia_script_rs::__private::EditorFieldDrawer {
+                attribute: #key,
+                drawer_type: #name
+            })),
             quote!(Drawer(::acacia_editor_rs::__private::create_field_drawer::<#ty>)),
             quote!(::acacia_editor_rs::FieldDrawer),
         )
     } else {
         (
-            quote!(ComponentEditor(::acacia_script_rs::editor::EditorComponentEditor { component_type: #key, editor_type: #name })),
+            quote!(ComponentEditor(::acacia_script_rs::__private::EditorComponentEditor { component_type: #key, editor_type: #name })),
             quote!(Component(::acacia_editor_rs::__private::create_component_editor::<#ty>)),
             quote!(::acacia_editor_rs::ComponentEditor),
         )

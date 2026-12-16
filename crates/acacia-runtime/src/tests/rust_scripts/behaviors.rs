@@ -3,9 +3,8 @@ use std::time::Duration;
 use acacia_app::{AppExit, MinimalPlugins, Time};
 use acacia_ecs::{Component, WorldAccess};
 use acacia_script_fields::PendingScriptFields;
-use acacia_script_rs::{
-    Behavior, BehaviorHandle, BehaviorInput, BehaviorStatus, BehaviorStep, ScriptCtx, ScriptSeams, Start, script,
-};
+use acacia_script_host::{behavior::BehaviorHandle, behavior::BehaviorStatus, ctx::ScriptSeams};
+use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, script};
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
 

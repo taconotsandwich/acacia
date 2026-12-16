@@ -16,7 +16,7 @@ name = "acacia_net"
 default = ["replication", "native-script-replication", "prediction", "interpolation", "interest", "authority", "rpc", "quic", "websocket"]
 replication = []
 script-replication = ["replication", "prediction", "interpolation", "authority", "rpc", "dep:acacia-node", "acacia-node/managed-scripting", "dep:acacia-loader", "acacia-binary/std", "dep:acacia-script-time", "dep:acacia-scripting-core", "dep:acacia-script-fields", "acacia-scripting-core/managed", "acacia-script-fields/managed"]
-native-script-replication = ["script-replication", "dep:acacia-script-rs"]
+native-script-replication = ["script-replication", "dep:acacia-script-host"]
 prediction = []
 # Interpolation depends on the replication wire types (`ReplicationMessage`,
 # `ReplicatedTypeId`, the `Replicated` trait) so it implies `replication`.
@@ -69,7 +69,7 @@ acacia-ffi-abi = { path = "../acacia-ffi-abi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 acacia-script-fields = { path = "../acacia-script-fields", optional = true }
 acacia-script-time = { path = "../acacia-script-time", optional = true }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["replication"], optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["replication"], optional = true }
 
 # Workspace deps that are already pinned in the root Cargo.toml.
 bytes = { workspace = true }
@@ -100,7 +100,8 @@ web-time = "=1.1.0"
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std"] }
-acacia-script-rs = { path = "../acacia-script-rs", features = ["plugin", "assets"] }
+acacia-script-rs = { path = "../acacia-script-rs", features = ["plugin", "replication"] }
+acacia-script-host = { path = "../acacia-script-host", features = ["plugin", "assets"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 serde = { workspace = true }
 tracing-subscriber = { workspace = true }

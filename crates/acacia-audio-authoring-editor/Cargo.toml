@@ -24,6 +24,7 @@ shell = [
     "dep:acacia-editor-rs",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
+    "dep:acacia-script-host",
     "dep:serde",
     "dep:toml",
 ]
@@ -42,6 +43,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std", "plugin"], optional = true }
 serde = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 

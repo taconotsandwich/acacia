@@ -15,7 +15,7 @@ pub mod grain_workload;
 
 use std::sync::{Arc, Once};
 
-use acacia_script_rs::editor::{on_code_loaded, on_code_unloading};
+use acacia_script_rs::script::{editor::on_code_loaded, editor::on_code_unloading};
 
 pub use scrub::{ScrubStatus, scrub_status};
 

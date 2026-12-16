@@ -309,7 +309,7 @@ acacia-material = { path = "../acacia-material", optional = true }
 # The published script-manifest document the inspection image writes and this
 # build reads back; the renderer beside it turns a registry into one.
 acacia-script-manifest = { path = "../acacia-script-manifest" }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-script-fields = { path = "../acacia-script-fields" }

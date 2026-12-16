@@ -1,6 +1,9 @@
 use acacia_binary::{Table, Value, binary_value::encode_table};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_script_rs::{ScriptFieldAccess, ScriptFieldAccessError, read_component, register_script_components};
+use acacia_script_fields::ScriptFieldAccessError;
+use acacia_script_host::{
+    access::read_component, field_access::ScriptFieldAccess, storage::register_script_components,
+};
 
 use super::{Collector, Holder, derived, id_of, load};
 
@@ -130,7 +133,9 @@ fn native_fields_round_trip_through_the_canonical_script_codec() {
     use acacia_script_fields::field_map::{
         reflection::canonical_network_schema_id, reflection::canonical_script_layout_fingerprint,
     };
-    use acacia_script_rs::replication::{capture_script_fields, prepare_script_fields, script_field_metadata};
+    use acacia_script_host::{
+        replication::capture_script_fields, replication::prepare_script_fields, replication::script_field_metadata,
+    };
     let mut registry = load();
     let mut world = World::new();
     register_script_components(&mut world, &mut registry).unwrap();

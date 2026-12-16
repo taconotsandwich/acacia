@@ -1,4 +1,4 @@
-use acacia_script_rs::{script, ScriptCtx, Update};
+use acacia_script_rs::script::{script, ScriptCtx, Update};
 
 struct WrongType;
 

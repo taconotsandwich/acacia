@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use std::thread::LocalKey;
 
 use acacia_core::Entity;
-use acacia_script_rs::rpc::ScriptRpcInvocationError;
+use acacia_script_host::rpc::ScriptRpcInvocationError;
 use serde::de::{self, DeserializeOwned};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, ser};
 

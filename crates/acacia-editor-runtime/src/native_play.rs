@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_editor_play::PlayError;
 use acacia_project::native_plugins::{PrebuiltNativePlugin, ResolvedNativePlugin};
 use acacia_runtime::NativeScriptHost;
-use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry};
+use acacia_script_host::{registry::NativeDataRegistry, registry::NativeScriptRegistry};
 
 /// The dev dylib a resolved plugin's compiled artifact lives at.
 pub(super) fn dylib_path(plugin: &ResolvedNativePlugin) -> PathBuf {
@@ -80,7 +80,7 @@ pub(super) fn write_registries(
 ) -> Result<(), String> {
     let empty_scripts = NativeScriptRegistry::new();
     let empty_data = NativeDataRegistry::new();
-    let document = acacia_script_rs::manifest_json::render_manifest_from_registries(
+    let document = acacia_script_host::manifest_json::render_manifest_from_registries(
         scripts.unwrap_or(&empty_scripts),
         data.unwrap_or(&empty_data),
     );

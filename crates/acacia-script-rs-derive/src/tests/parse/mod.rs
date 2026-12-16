@@ -6,7 +6,7 @@ mod data;
 #[test]
 fn script_icon_accepts_a_typed_editor_name() {
     let script = ScriptInput::parse(
-        quote!(icon = acacia_script_rs::EditorIcons::CAMERA),
+        quote!(icon = acacia_script_rs::script::EditorIcons::CAMERA),
         quote!(
             struct CameraScript;
         ),
@@ -14,7 +14,7 @@ fn script_icon_accepts_a_typed_editor_name() {
     .unwrap();
     assert_eq!(
         script.presentation.icon.unwrap().to_token_stream().to_string(),
-        "acacia_script_rs :: EditorIcons :: CAMERA",
+        "acacia_script_rs :: script :: EditorIcons :: CAMERA",
     );
 }
 

@@ -1,6 +1,9 @@
 use super::*;
 use acacia_ecs::{FixedTimestep, Name, World};
-use acacia_script_rs::{ResourceAccessRegistry, TimeResource, run_native_fixed_update, run_native_update};
+use acacia_script_host::{
+    access::ResourceAccessRegistry, runners::run_native_fixed_update, runners::run_native_update,
+};
+use acacia_script_time::time::TimeResource;
 
 struct WaitingCase {
     step: u8,

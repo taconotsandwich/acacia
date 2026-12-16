@@ -2,7 +2,7 @@
 //! `#[settings_page]`.
 //!
 //! Like the function attributes, each leaves its item untouched and appends a
-//! `'static` declaration to `::acacia_script_rs::editor::EDITOR_DECLARATIONS`.
+//! `'static` declaration to `::acacia_script_rs::__private::EDITOR_DECLARATIONS`.
 //! The type names what the C# twin's class attribute names; the editor reads
 //! the declaration and never constructs the Rust type.
 
@@ -79,7 +79,7 @@ pub(crate) fn window_declaration(args: Args, name: &syn::Ident, call_site: &Toke
     };
     let opens = opens.unwrap_or_default();
     Ok(declaration(quote! {
-        Window(::acacia_script_rs::editor::EditorWindowDescriptor {
+        Window(::acacia_script_rs::__private::EditorWindowDescriptor {
             id: #id,
             title: #title,
             category: #category,
@@ -119,7 +119,7 @@ fn window_opens(entries: &ExprArray, usage: &str) -> syn::Result<Vec<TokenStream
                 return Err(syn::Error::new_spanned(entry, error));
             }
             Ok(quote! {
-                ::acacia_script_rs::editor::EditorWindowOpens {
+                ::acacia_script_rs::__private::EditorWindowOpens {
                     data_type: #data_type,
                     extension: #extension,
                     order: #order,
@@ -176,7 +176,7 @@ pub(crate) fn overlay_declaration(
     let default_display = default_display.unwrap_or(false);
     Ok(crate::editor::declaration_with(
         quote! {
-            Overlay(::acacia_script_rs::editor::EditorOverlayDescriptor {
+            Overlay(::acacia_script_rs::__private::EditorOverlayDescriptor {
                 id: #value,
                 title: #title,
                 default_display: #default_display,
@@ -250,7 +250,7 @@ pub(crate) fn settings_declaration(
     }
     Ok(crate::editor::declaration_with(
         quote! {
-            SettingsPage(::acacia_script_rs::editor::EditorSettingsPage {
+            SettingsPage(::acacia_script_rs::__private::EditorSettingsPage {
                 path: #value,
                 scope: #scope,
                 keywords: &[#(#keywords),*],
