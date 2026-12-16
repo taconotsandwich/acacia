@@ -200,7 +200,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
     };
 
     let mut state = crate::state::EditorState::default();
-    state.set_settings_categories(vec![SettingsCategory::new("physics3d", "Physics", schema)]);
+    state.set_settings_categories(vec![SettingsCategory::new("physics3d", "Physics 3D", schema)]);
     state.select_project_settings();
     let snapshot = state.snapshot();
     assert_eq!(snapshot.inspector_target_type, "project-settings");
@@ -218,7 +218,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
         .iter()
         .find(|row| row.editor_kind.as_str() == "section-header")
         .expect("a settings section header row");
-    assert_eq!(header.group.as_str(), "Physics");
+    assert_eq!(header.group.as_str(), "Physics 3D");
 
     let value_rows: Vec<_> = rows
         .iter()

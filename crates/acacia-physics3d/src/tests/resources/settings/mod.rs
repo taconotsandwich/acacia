@@ -2,6 +2,8 @@ use super::*;
 
 #[test]
 fn config_defaults() {
+    assert_eq!(PhysicsSettings3D::KEY, "physics3d");
+    assert_eq!(PhysicsSettings3D::DISPLAY_NAME, "Physics 3D");
     let config = PhysicsSettings3D::default();
     assert_eq!(config.gravity, Vec3::new(0.0, -9.81, 0.0));
     assert_eq!(config.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);

@@ -97,7 +97,7 @@ impl SettingsProvider for PhysicsSettings3D {
 
 #[cfg(any(feature = "authoring", test))]
 impl AuthoringSettingsProvider for PhysicsSettings3D {
-    const DISPLAY_NAME: &'static str = "Physics";
+    const DISPLAY_NAME: &'static str = "Physics 3D";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         self.validate()?;
