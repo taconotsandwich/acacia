@@ -96,7 +96,7 @@ pub fn status_from_audio_error(error: acacia_audio_core::AudioError) -> acacia_s
         acacia_audio_core::AudioError::CommandQueueFull
         | acacia_audio_core::AudioError::NoVoiceSlot
         | acacia_audio_core::AudioError::MemoryBudget { .. } => StatusCode::PoolFull,
-        acacia_audio_core::AudioError::Io(_)
+        acacia_audio_core::AudioError::IO(_)
         | acacia_audio_core::AudioError::UnsupportedFormat(_)
         | acacia_audio_core::AudioError::Decode(_)
         | acacia_audio_core::AudioError::SeekOutOfRange { .. }

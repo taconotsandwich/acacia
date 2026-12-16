@@ -89,7 +89,7 @@ pub enum PlayImageBuildError {
     #[error("{0}")]
     Paths(#[from] acacia_paths::AcaciaPathError),
     #[error("{0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
     #[error("read project Play metadata: {0}")]
     ReadMetadata(#[source] io::Error),
     #[error("read project editor declarations: {0}")]
@@ -207,7 +207,7 @@ pub enum PlayImageError {
     #[error("{0}")]
     NativePlugin(#[from] NativePluginError),
     #[error("{0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
     #[error("read project Play image {}: {source}", path.display())]
     ReadReceipt {
         path: PathBuf,

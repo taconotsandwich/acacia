@@ -30,7 +30,7 @@ fn missing_shared_dependency_reports_the_loader_error_without_registering_factor
     assert!(
         matches!(
             error,
-            AudioError::Io(ref io)
+            AudioError::IO(ref io)
                 if io.kind() == std::io::ErrorKind::Other
                     && io.to_string().contains("fixture_dependency")
         ),

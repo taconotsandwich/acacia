@@ -5,7 +5,7 @@ use acacia_mesh::MeshVertexAttributes;
 
 #[test]
 fn attribute_vertices_preserve_matching_attributes_and_fallback_partial_uvs() {
-    let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUv);
+    let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
     mesh.colors = vec![Color::new(0.2, 0.4, 0.6, 0.8)];
     let positions = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]];
 

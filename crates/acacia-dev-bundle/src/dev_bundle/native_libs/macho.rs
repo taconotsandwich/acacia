@@ -24,7 +24,7 @@ pub(super) struct MachoInfo {
 }
 
 pub(super) fn read_macho(path: &Path) -> Result<MachoInfo, NativeLibsError> {
-    let bytes = fs::read(path).map_err(|source| NativeLibsError::Io {
+    let bytes = fs::read(path).map_err(|source| NativeLibsError::IO {
         action: "read",
         path: path.to_path_buf(),
         source,

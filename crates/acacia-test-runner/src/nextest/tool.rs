@@ -150,7 +150,7 @@ pub enum NextestToolError {
     /// The Acacia cache directory could not be located.
     CacheDirectoryUnavailable,
     /// A filesystem operation failed while preparing or publishing the managed binary.
-    InstallIo { binary: PathBuf, source: std::io::Error },
+    InstallIO { binary: PathBuf, source: std::io::Error },
     /// Acquiring the per-cache install lock failed.
     InstallLock {
         binary: PathBuf,
@@ -194,7 +194,7 @@ impl std::fmt::Display for NextestToolError {
                  (see ACACIA_HOME); set {NEXTEST_PATH_ENV} to use an existing copy",
                 pinned_version()
             ),
-            Self::InstallIo { binary, source } => write!(
+            Self::InstallIO { binary, source } => write!(
                 formatter,
                 "could not install cargo-nextest {}: {}: {source}; \
                  set {NEXTEST_PATH_ENV} to use an existing copy",
@@ -239,7 +239,7 @@ impl std::error::Error for NextestToolError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::VersionProbe { source, .. } => Some(source),
-            Self::InstallIo { source, .. } => Some(source),
+            Self::InstallIO { source, .. } => Some(source),
             Self::InstallLock { source, .. } => Some(source),
             Self::InstallDownload { source, .. } => Some(source),
             Self::Interrupted(error) => Some(error),

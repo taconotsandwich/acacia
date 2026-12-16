@@ -15,7 +15,7 @@ Package: `acacia-audio`. Zone: runtime.
   container inspection the importer runs.
 - Owns the memory admission of a streaming decoder (`PreparedDecoder`),
   the live read-size cap (`ReadLimit`), per-round I/O accounting
-  (`IoMeasure`) and the stream buffer policy (`StreamBufferOptions`).
+  (`IOMeasure`) and the stream buffer policy (`StreamBufferOptions`).
 - Holds no ring buffers, decode workers, voices or mixing; the streaming
   rings and workers live in `acacia-audio-voice` and above.
 
@@ -26,7 +26,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `stream` | Module root; holds the private `clip_loader` with `load_clip`, the `AssetLoader::load` body every codec loader shares |
 | `stream::decoder` | `AudioDecoder`, `codec_enabled`, `open_bytes`; `src/stream/decoder/storage.rs` holds `PreparedDecoder` and its `ReservedDecoder` wrapper |
 | `stream::source` | `StreamSource` (bytes or path), the crate-private `DecoderSource`, `ReadLimit` and its `LimitedReader` (`src/stream/source/limit.rs`) |
-| `stream::io` | `IoMeasure`, `IoCost`, `measured` and the `MeasuredReader` wrapper around files |
+| `stream::io` | `IOMeasure`, `IOCost`, `measured` and the `MeasuredReader` wrapper around files |
 | `stream::buffers`, `stream::buffered` | `StreamBufferOptions`, `StreamBufferStatus`, `threshold_frames`; `decode_buffered` and `scan_frames` over `DECODE_CHUNK_FRAMES` chunks |
 | `stream::imported` | `parse_imported_audio`, `write_imported_audio_header`, `ImportedAudioBytes` |
 | `stream::probe` | `probe` and `AudioProbe`; Ogg page and Opus head parsing shared with the decoders |
@@ -65,7 +65,7 @@ Package: `acacia-audio`. Zone: runtime.
    source and known format, which reserves the working set under
    `AudioMemoryCategory::Streams`, then calls `open` with the live read
    size. Decode workers call `decode` and `seek`; file reads pass through
-   `LimitedReader` and `MeasuredReader`, so an `IoMeasure` scope counts a
+   `LimitedReader` and `MeasuredReader`, so an `IOMeasure` scope counts a
    worker round's filesystem calls.
 
 ## Invariants and decisions
@@ -124,7 +124,7 @@ Package: `acacia-audio`. Zone: runtime.
   streams by hand. A test global allocator
   (`ThreadCountingAllocator`) lets `decoder_memory` and `source` check
   that reservations match live allocations.
-- `examples/timing_meter.rs` measures `Stopwatch` and `IoMeasure`
+- `examples/timing_meter.rs` measures `Stopwatch` and `IOMeasure`
   overhead through `acacia-benchmark-support`.
 - Steps: `breadth.acacia-audio-codec.full`,
   `isolation.audio-default-lint`, `isolation.audio-2d-lint`,

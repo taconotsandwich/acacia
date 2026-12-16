@@ -96,7 +96,7 @@ impl Layout {
 
     pub(super) fn lock(&self) -> Result<FileLock, InstallError> {
         self.validate()?;
-        fs::create_dir_all(self.lock.parent().unwrap()).map_err(|source| InstallError::IoAction {
+        fs::create_dir_all(self.lock.parent().unwrap()).map_err(|source| InstallError::IOAction {
             action: "create application directory",
             source,
         })?;
@@ -110,7 +110,7 @@ impl Layout {
         if create {
             options.create_new(true);
         }
-        let file = options.open(&self.lock).map_err(|source| InstallError::Io {
+        let file = options.open(&self.lock).map_err(|source| InstallError::IO {
             action: "open",
             path: self.lock.clone(),
             source,
@@ -139,7 +139,7 @@ impl Layout {
             return Ok(None);
         }
         regular_file(&self.receipt)?;
-        let text = fs::read_to_string(&self.receipt).map_err(|source| InstallError::Io {
+        let text = fs::read_to_string(&self.receipt).map_err(|source| InstallError::IO {
             action: "read",
             path: self.receipt.clone(),
             source,
@@ -152,7 +152,7 @@ impl Layout {
             && entry_exists(path)?
         {
             regular_file(path)?;
-            let contents = fs::read_to_string(path).map_err(|source| InstallError::Io {
+            let contents = fs::read_to_string(path).map_err(|source| InstallError::IO {
                 action: "read",
                 path: path.clone(),
                 source,
@@ -259,7 +259,7 @@ impl Receipt {
 }
 
 fn regular_file(path: &Path) -> Result<(), InstallError> {
-    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::Io {
+    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::IO {
         action: "inspect",
         path: path.to_path_buf(),
         source,
@@ -279,7 +279,7 @@ fn regular_file(path: &Path) -> Result<(), InstallError> {
 #[cfg(unix)]
 fn directory_identity(path: &Path) -> Result<u64, InstallError> {
     use std::os::unix::fs::MetadataExt;
-    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::Io {
+    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::IO {
         action: "inspect application",
         path: path.to_path_buf(),
         source,

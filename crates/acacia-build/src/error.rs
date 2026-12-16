@@ -60,7 +60,7 @@ pub enum BuildError {
     DotnetOutput(acacia_scripting_build::DotnetOutputError),
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error("target 'bare' has no host build")]
     BareHostUnsupported,

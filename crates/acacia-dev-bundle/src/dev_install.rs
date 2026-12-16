@@ -244,7 +244,7 @@ pub(crate) fn canonicalize_available_path(path: &Path, label: &'static str) -> R
                 let candidate = canonical.join(component);
                 match fs::symlink_metadata(&candidate) {
                     Ok(_) => {
-                        canonical = fs::canonicalize(&candidate).map_err(|source| InstallError::IoLabeled {
+                        canonical = fs::canonicalize(&candidate).map_err(|source| InstallError::IOLabeled {
                             action: "canonicalize",
                             label,
                             path: candidate.clone(),
@@ -255,7 +255,7 @@ pub(crate) fn canonicalize_available_path(path: &Path, label: &'static str) -> R
                         unresolved.push(component.to_os_string());
                     }
                     Err(source) => {
-                        return Err(InstallError::IoLabeled {
+                        return Err(InstallError::IOLabeled {
                             action: "inspect",
                             label,
                             path: candidate,
@@ -280,7 +280,7 @@ pub(crate) fn validate_managed_directory(path: &Path) -> Result<(), InstallError
             path: path.to_path_buf(),
         }),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
-        Err(source) => Err(InstallError::Io {
+        Err(source) => Err(InstallError::IO {
             action: "inspect managed path",
             path: path.to_path_buf(),
             source,
@@ -296,7 +296,7 @@ fn validate_metadata_entry(path: &Path) -> Result<(), InstallError> {
             path: path.to_path_buf(),
         }),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
-        Err(source) => Err(InstallError::Io {
+        Err(source) => Err(InstallError::IO {
             action: "inspect metadata",
             path: path.to_path_buf(),
             source,

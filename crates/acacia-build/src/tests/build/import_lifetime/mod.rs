@@ -49,7 +49,7 @@ fn shutdown_preserves_the_primary_cancellation_and_both_output_streams() {
 #[test]
 fn a_regular_build_error_is_retained_alongside_cleanup_failure() {
     let result = finish::<()>(
-        Err(BuildError::Io(std::io::Error::other("invalid source asset"))),
+        Err(BuildError::IO(std::io::Error::other("invalid source asset"))),
         Err(failed_cleanup()),
     )
     .unwrap_err();

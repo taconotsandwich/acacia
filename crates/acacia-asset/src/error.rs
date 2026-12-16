@@ -7,7 +7,7 @@ use std::path::PathBuf;
 pub enum AssetRegistryError {
     #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML parse error: {0}")]
     Toml(#[from] toml::de::Error),

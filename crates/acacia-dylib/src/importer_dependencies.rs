@@ -7,7 +7,7 @@ use object::{FileKind, Object, elf, macho};
 #[derive(Debug, thiserror::Error)]
 pub enum ImporterDependencyError {
     #[error("failed to inspect native plugin {path}: {source}")]
-    Io { path: PathBuf, source: std::io::Error },
+    IO { path: PathBuf, source: std::io::Error },
     #[error("invalid native plugin image {path}: {reason}")]
     InvalidImage { path: PathBuf, reason: String },
     #[error(
@@ -51,7 +51,7 @@ pub fn validate_editor_plugin_dependencies(path: &Path) -> Result<(), ImporterDe
 }
 
 fn validate_dependencies(path: &Path, system_frameworks: bool) -> Result<(), ImporterDependencyError> {
-    let bytes = std::fs::read(path).map_err(|source| ImporterDependencyError::Io {
+    let bytes = std::fs::read(path).map_err(|source| ImporterDependencyError::IO {
         path: path.to_path_buf(),
         source,
     })?;

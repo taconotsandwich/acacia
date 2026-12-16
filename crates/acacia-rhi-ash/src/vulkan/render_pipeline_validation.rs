@@ -8,7 +8,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
-    shader_interfaces::{ShaderLocationIo, ShaderNumericType},
+    shader_interfaces::{ShaderLocationIO, ShaderNumericType},
     shader_reflection::NativeShaderEntry,
 };
 
@@ -73,7 +73,7 @@ pub(super) fn validate_render_shader_interfaces(
 }
 
 fn validate_interface_component_limit(
-    locations: &[ShaderLocationIo],
+    locations: &[ShaderLocationIO],
     built_in_components: u32,
     supported: u32,
     name: &'static str,

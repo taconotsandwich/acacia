@@ -14,7 +14,7 @@ pub enum CatalogError {
     EditorContext(EditorContextError),
     NoProjectOpen,
     Document(DocumentError),
-    Io { path: String, source: std::io::Error },
+    IO { path: String, source: std::io::Error },
     SettingsTable(SettingsDecodeError),
     Settings(SettingsError),
 }
@@ -50,7 +50,7 @@ impl fmt::Display for CatalogError {
             Self::SettingsTable(error) => write!(f, "{error}"),
             Self::NoProjectOpen => write!(f, "No project is open"),
             Self::Document(error) => write!(f, "{error}"),
-            Self::Io { source, .. } => write!(f, "{source}"),
+            Self::IO { source, .. } => write!(f, "{source}"),
             Self::Settings(error) => write!(f, "{error}"),
         }
     }
@@ -61,7 +61,7 @@ impl std::error::Error for CatalogError {
         match self {
             Self::EditorContext(error) => Some(error),
             Self::Document(error) => Some(error),
-            Self::Io { source, .. } => Some(source),
+            Self::IO { source, .. } => Some(source),
             Self::SettingsTable(error) => Some(error),
             Self::Settings(error) => Some(error),
             _ => None,
@@ -146,7 +146,7 @@ pub fn project_mixer() -> Result<AudioMixerSettings, CatalogError> {
             Ok(AudioMixerSettings::from_settings_table(&table)?)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AudioMixerSettings::default()),
-        Err(source) => Err(CatalogError::Io {
+        Err(source) => Err(CatalogError::IO {
             path: MIXER_SETTINGS_PATH.into(),
             source,
         }),

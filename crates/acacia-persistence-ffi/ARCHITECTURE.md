@@ -35,7 +35,7 @@ Package: `acacia-persistence`. Zone: runtime.
 3. Output buffers always get the length and get the bytes only when they
    all fit. `acacia_save_async_take` keeps a result its buffer is too
    small for; a complete copy or an error removes it.
-4. `PersistenceError::Io` maps to `InternalError`, every other storage
+4. `PersistenceError::IO` maps to `InternalError`, every other storage
    error to `InvalidArgument`; an empty slot or options type is
    `ComponentNotFound`. Slot lists cross as JSON `SaveSlotInfo` records.
 5. `register` installs `reset_administrative_state`, which drops every

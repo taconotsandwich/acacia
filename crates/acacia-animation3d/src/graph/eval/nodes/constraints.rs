@@ -93,7 +93,7 @@ impl Evaluation<'_, '_, '_, '_> {
                     let target =
                         ik::soften_chain_target(ctx.skeleton, arena.slot(*out), &chain, target, config.soft_reach);
                     match config.solver {
-                        ChainIKSolver::CCD => ik::solve_ccd_ik(
+                        ChainIKSolver::Ccd => ik::solve_ccd_ik(
                             ctx.skeleton,
                             arena.slot_mut(*out),
                             &chain,
@@ -103,7 +103,7 @@ impl Evaluation<'_, '_, '_, '_> {
                             config.convergence_threshold,
                             weight,
                         ),
-                        ChainIKSolver::FABRIK => ik::solve_fabrik(
+                        ChainIKSolver::Fabrik => ik::solve_fabrik(
                             ctx.skeleton,
                             arena.slot_mut(*out),
                             &chain,

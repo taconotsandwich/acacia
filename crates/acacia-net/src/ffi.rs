@@ -489,8 +489,8 @@ const _: () = assert_size_align::<FfiReplicationBridgeDisconnectLease>(16, 8);
 /// disjoint from `StatusCode` (which currently occupies 0..=7).
 #[allow(non_upper_case_globals)]
 pub mod net_status {
-    /// `NetError::Io`. Context in the thread-local error buffer.
-    pub const Io: u32 = 100;
+    /// `NetError::IO`. Context in the thread-local error buffer.
+    pub const IO: u32 = 100;
     /// `NetError::Codec`.
     pub const Codec: u32 = 101;
     /// `NetError::Backpressure`. The outbound queue is full; the caller

@@ -119,7 +119,7 @@ fn pack_workspace_acacia_sdk_preserves_output_lock_error_source() {
     let sdk = test_sdk(dir.path());
     let error = pack_workspace_acacia_sdk(&sdk, dir.path(), "0.1.0", &Default::default()).unwrap_err();
     assert!(
-        matches!(&error, DotnetSdkError::OutputLock(crate::DotnetOutputError::Io { .. })),
+        matches!(&error, DotnetSdkError::OutputLock(crate::DotnetOutputError::IO { .. })),
         "{error:?}"
     );
     let output_err = error

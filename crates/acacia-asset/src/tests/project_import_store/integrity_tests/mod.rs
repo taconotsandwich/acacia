@@ -375,7 +375,7 @@ fn commit_rejects_missing_compiled_output_last_good_or_shader_library_object() {
                     && source_key.as_ref() == expected_source
                     && matches!(
                         cause.as_ref(),
-                        AssetRegistryError::Io(io) if io.kind() == std::io::ErrorKind::NotFound
+                        AssetRegistryError::IO(io) if io.kind() == std::io::ErrorKind::NotFound
                     )
             ),
             "{case}: {error:?}"

@@ -58,7 +58,7 @@ impl NativeBuildContext {
 #[derive(Debug, thiserror::Error)]
 pub enum NativeBuildError {
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
@@ -296,7 +296,7 @@ pub fn run_native_build_steps(
                         out_dir,
                     });
                 }
-                Err(error) => return Err(NativeBuildError::Io(error)),
+                Err(error) => return Err(NativeBuildError::IO(error)),
             };
             if !resolved.starts_with(&canonical_out) {
                 return Err(NativeBuildError::EscapingOutput {

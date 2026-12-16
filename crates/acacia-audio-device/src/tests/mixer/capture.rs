@@ -429,7 +429,7 @@ fn an_unwritable_path_is_refused() {
     let bus = mixer.find_bus("Voice").unwrap();
     let path = std::env::temp_dir().join("acacia-capture-no-such-dir").join("take.wav");
     let error = mixer.start_capture(bus, &path, &float_options()).unwrap_err();
-    assert!(matches!(error, AudioError::Io(_)), "{error}");
+    assert!(matches!(error, AudioError::IO(_)), "{error}");
     assert!(receiver.is_empty());
     assert!(!mixer.capture_running(bus));
 }

@@ -28,7 +28,7 @@ pub enum EngineSourceError {
     #[error("engine workspace directory is missing")]
     MissingWorkspaceDir,
     #[error("{0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
     #[error("{0}")]
     Capture(#[from] capture::CaptureError),
     #[error(

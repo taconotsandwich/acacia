@@ -35,7 +35,7 @@ pub(super) fn ensure(
     const DESCRIPTION: &str = "install pinned cargo-nextest";
     acacia_process_supervisor::check_cancellation(DESCRIPTION, control.deadline, &|| control.canceled())
         .map_err(NextestToolError::Interrupted)?;
-    let io_error = |source: io::Error| NextestToolError::InstallIo {
+    let io_error = |source: io::Error| NextestToolError::InstallIO {
         binary: binary.to_path_buf(),
         source,
     };

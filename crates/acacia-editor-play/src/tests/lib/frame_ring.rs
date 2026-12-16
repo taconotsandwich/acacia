@@ -247,7 +247,7 @@ fn ring_refuses_to_replace_an_existing_file() {
 
     assert!(matches!(
         FrameRing::create(&path, descriptor(1, 8, 4), FrameStorage::Memory),
-        Err(FrameRingError::Io(_))
+        Err(FrameRingError::IO(_))
     ));
     assert_eq!(std::fs::read(&path).unwrap(), b"keep");
 }

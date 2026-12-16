@@ -89,7 +89,7 @@ impl FrameStorage {
 #[derive(Debug, thiserror::Error)]
 pub enum FrameRingError {
     #[error("frame ring io failed: {0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
     #[error("file is not a frame ring")]
     NotARing,
     #[error("frame ring: unsupported version {found}; expected {VERSION}")]

@@ -42,7 +42,7 @@ pub(super) fn apply_asset_file_moves(moves: impl IntoIterator<Item = AssetFileMo
     for file_move in moves {
         if !file_move.from.exists() {
             rollback_asset_file_moves(&completed);
-            return Err(EditorProjectError::Io(std::io::Error::new(
+            return Err(EditorProjectError::IO(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("asset file {} was not found", file_move.from.display()),
             )));
@@ -55,11 +55,11 @@ pub(super) fn apply_asset_file_moves(moves: impl IntoIterator<Item = AssetFileMo
             && let Err(err) = std::fs::create_dir_all(parent)
         {
             rollback_asset_file_moves(&completed);
-            return Err(EditorProjectError::Io(err));
+            return Err(EditorProjectError::IO(err));
         }
         if let Err(err) = std::fs::rename(&file_move.from, &file_move.to) {
             rollback_asset_file_moves(&completed);
-            return Err(EditorProjectError::Io(err));
+            return Err(EditorProjectError::IO(err));
         }
         completed.push(file_move);
     }
@@ -73,7 +73,7 @@ fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
 }
 
 pub fn write_project_file_atomically(path: &Path, contents: &[u8]) -> Result<(), EditorProjectError> {
-    acacia_paths::durable_fs::atomic_write(path, contents).map_err(EditorProjectError::Io)
+    acacia_paths::durable_fs::atomic_write(path, contents).map_err(EditorProjectError::IO)
 }
 
 pub(super) fn editor_asset_trash_file(project_dir: &Path, entry: &RegistryEntry) -> PathBuf {
@@ -154,7 +154,7 @@ pub fn writable_project_relative_file(
     let target = match candidate.canonicalize() {
         Ok(target) => target,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => canonical_existing_parent(&candidate, &normalized)?,
-        Err(err) => return Err(EditorProjectError::Io(err)),
+        Err(err) => return Err(EditorProjectError::IO(err)),
     };
     if !target.starts_with(&project_root) {
         return Err(EditorProjectError::InvalidProjectRelativePath(normalized));
@@ -174,7 +174,7 @@ fn canonical_existing_parent(candidate: &Path, normalized: &str) -> Result<PathB
                     .parent()
                     .ok_or_else(|| EditorProjectError::InvalidProjectRelativePath(normalized.to_string()))?;
             }
-            Err(err) => return Err(EditorProjectError::Io(err)),
+            Err(err) => return Err(EditorProjectError::IO(err)),
         }
     }
 }

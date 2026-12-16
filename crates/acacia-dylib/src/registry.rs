@@ -27,11 +27,11 @@ impl LibrarySnapshot {
         let directory = tempfile::Builder::new()
             .prefix("acacia-dylib-")
             .tempdir()
-            .map_err(|source| DylibError::Io {
+            .map_err(|source| DylibError::IO {
                 path: std::env::temp_dir(),
                 source,
             })?;
-        let file_name = source_path.file_name().ok_or_else(|| DylibError::Io {
+        let file_name = source_path.file_name().ok_or_else(|| DylibError::IO {
             path: source_path.to_path_buf(),
             source: std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -39,7 +39,7 @@ impl LibrarySnapshot {
             ),
         })?;
         let path = directory.path().join(file_name);
-        std::fs::copy(source_path, &path).map_err(|source| DylibError::Io {
+        std::fs::copy(source_path, &path).map_err(|source| DylibError::IO {
             path: source_path.to_path_buf(),
             source,
         })?;
@@ -484,7 +484,7 @@ impl FunctionRegistry {
 
 #[cfg(feature = "native-importer")]
 fn verify_library_digest(snapshot_path: &Path, source_path: &Path, expected: &Sha256Digest) -> Result<(), DylibError> {
-    let actual = hash_file(snapshot_path).map_err(|source| DylibError::Io {
+    let actual = hash_file(snapshot_path).map_err(|source| DylibError::IO {
         path: source_path.to_path_buf(),
         source,
     })?;
@@ -507,7 +507,7 @@ fn shadow_copy_for_reload(path: &Path) -> Result<PathBuf, DylibError> {
     let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("dylib");
     let shadow_name = format!("{stem}.acacia-reload-{pid}-{counter}.{extension}");
     let shadow_path = directory.join(shadow_name);
-    std::fs::copy(path, &shadow_path).map_err(|source| DylibError::Io {
+    std::fs::copy(path, &shadow_path).map_err(|source| DylibError::IO {
         path: shadow_path.clone(),
         source,
     })?;

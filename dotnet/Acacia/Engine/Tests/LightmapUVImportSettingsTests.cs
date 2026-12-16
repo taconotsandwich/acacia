@@ -4,12 +4,12 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed class LightmapUvImportSettingsTests
+public sealed class LightmapUVImportSettingsTests
 {
     [Fact]
     public void DefaultsDisableGenerationAndUseTexelPadding()
     {
-        var settings = new LightmapUvImportSettings();
+        var settings = new LightmapUVImportSettings();
         Assert.False(settings.GenerateLightmapUvs);
         Assert.Equal(4u, settings.PaddingTexels);
         Assert.Equal(1024u, settings.Resolution);
@@ -18,7 +18,7 @@ public sealed class LightmapUvImportSettingsTests
     [Fact]
     public void SettingsRoundTripThroughTheImporterFieldNames()
     {
-        var settings = new LightmapUvImportSettings
+        var settings = new LightmapUVImportSettings
         {
             GenerateLightmapUvs = true,
             PaddingTexels = 8,
@@ -29,6 +29,6 @@ public sealed class LightmapUvImportSettingsTests
         Assert.True(document.RootElement.GetProperty("generate_lightmap_uvs").GetBoolean());
         Assert.Equal(8u, document.RootElement.GetProperty("lightmap_uv_padding").GetUInt32());
         Assert.Equal(256u, document.RootElement.GetProperty("lightmap_uv_resolution").GetUInt32());
-        Assert.Equal(settings, JsonSerializer.Deserialize<LightmapUvImportSettings>(json));
+        Assert.Equal(settings, JsonSerializer.Deserialize<LightmapUVImportSettings>(json));
     }
 }

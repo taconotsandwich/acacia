@@ -353,7 +353,7 @@ fn stage_libraries_is_idempotent_and_rejects_conflicts_and_symlinks() {
 fn native_library_error_display_and_source() {
     use std::error::Error as _;
 
-    let io_err = NativeLibraryError::Io {
+    let io_err = NativeLibraryError::IO {
         path: PathBuf::from("/tmp/missing.so"),
         source: io::Error::new(io::ErrorKind::NotFound, "missing file"),
     };
@@ -446,7 +446,7 @@ fn needed_libraries_handles_empty_inputs_and_read_errors() {
     let tool_dir = temp.path().join("dir-as-tool");
     fs::create_dir_all(&tool_dir).unwrap();
     let err = needed_libraries(&[tool_dir], &[search]).unwrap_err();
-    assert!(matches!(err, NativeLibraryError::Io { .. }));
+    assert!(matches!(err, NativeLibraryError::IO { .. }));
     assert!(std::error::Error::source(&err).is_some());
 }
 
@@ -595,7 +595,7 @@ fn stage_libraries_rejects_invalid_names_and_bad_destinations() {
     .unwrap_err();
     assert!(matches!(
         nul_err,
-        NativeLibraryError::Io { ref path, .. } if path == &lib_dir.join("bad\0name")
+        NativeLibraryError::IO { ref path, .. } if path == &lib_dir.join("bad\0name")
     ));
 
     let file_as_dir = temp.path().join("file_as_dir");
@@ -603,7 +603,7 @@ fn stage_libraries_rejects_invalid_names_and_bad_destinations() {
     let not_dir_err = stage_libraries(std::slice::from_ref(&lib), &file_as_dir).unwrap_err();
     assert!(matches!(
         not_dir_err,
-        NativeLibraryError::Io { ref path, ref source }
+        NativeLibraryError::IO { ref path, ref source }
             if path == &file_as_dir && source.kind() == io::ErrorKind::AlreadyExists
     ));
 
@@ -611,7 +611,7 @@ fn stage_libraries_rejects_invalid_names_and_bad_destinations() {
     let under_file_err = stage_libraries(std::slice::from_ref(&lib), &under_file).unwrap_err();
     assert!(matches!(
         under_file_err,
-        NativeLibraryError::Io { ref path, ref source }
+        NativeLibraryError::IO { ref path, ref source }
             if path == &under_file && source.kind() == io::ErrorKind::NotADirectory
     ));
 

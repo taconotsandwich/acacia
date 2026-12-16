@@ -384,7 +384,7 @@ fn poll_client_frame(peer: &mut ClientPeer) -> Result<Option<Vec<u8>>, RemoteWir
             loop {
                 match stream.read(scratch) {
                     Ok(0) => {
-                        return Err(RemoteWireError::Io(io::Error::new(
+                        return Err(RemoteWireError::IO(io::Error::new(
                             io::ErrorKind::UnexpectedEof,
                             "client closed connection",
                         )));
@@ -403,7 +403,7 @@ fn poll_client_frame(peer: &mut ClientPeer) -> Result<Option<Vec<u8>>, RemoteWir
                     {
                         return Ok(None);
                     }
-                    Err(err) => return Err(RemoteWireError::Io(err)),
+                    Err(err) => return Err(RemoteWireError::IO(err)),
                 }
             }
         }
@@ -464,7 +464,7 @@ fn poll_ws_frame<S: Read + Write>(socket: &mut WebSocket<S>) -> Result<Option<Ve
             }
             Ok(Message::Pong(_)) | Ok(Message::Frame(_)) => {}
             Ok(Message::Close(_)) => {
-                return Err(RemoteWireError::Io(io::Error::new(
+                return Err(RemoteWireError::IO(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
                     "websocket peer closed",
                 )));
@@ -483,7 +483,7 @@ fn poll_ws_frame<S: Read + Write>(socket: &mut WebSocket<S>) -> Result<Option<Ve
                 return Ok(None);
             }
             Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => {
-                return Err(RemoteWireError::Io(io::Error::new(
+                return Err(RemoteWireError::IO(io::Error::new(
                     io::ErrorKind::UnexpectedEof,
                     "websocket closed",
                 )));

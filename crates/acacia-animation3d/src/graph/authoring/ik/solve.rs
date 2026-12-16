@@ -16,7 +16,7 @@ use super::super::keys::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, animation_graph_domain,
 };
 use super::super::schema::node_kind;
-use super::form::{IkRowKind, ik_rows};
+use super::form::{IKRowKind, ik_rows};
 use crate::graph::descriptor::{DescriptorCompileError, compile_descriptor};
 use crate::graph::eval::{EvalContext, evaluate};
 use crate::graph::parameter::AnimationParameters;
@@ -29,7 +29,7 @@ const SETTLE_SECONDS: f32 = 1000.0;
 
 /// Error returned when solving an inverse kinematics graph node for preview.
 #[derive(Debug, thiserror::Error)]
-pub enum IkSolveError {
+pub enum IKSolveError {
     #[error("unknown node kind '{0}'")]
     UnknownNodeKind(String),
     #[error(transparent)]
@@ -54,7 +54,7 @@ fn validation_message(failure: &acacia_graph::GraphCompileError) -> &str {
 
 /// A vector variable that places a target or pole, and where it stands.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IkHandle {
+pub struct IKHandle {
     pub variable: VariableId,
     pub label: String,
     pub position: [f32; 3],
@@ -62,10 +62,10 @@ pub struct IkHandle {
 
 /// What a node does to the rest pose.
 #[derive(Clone, Debug, PartialEq)]
-pub struct IkSolve {
+pub struct IKSolve {
     /// Parent-relative transforms of every bone.
     pub pose: Vec<BoneTransform>,
-    pub handles: Vec<IkHandle>,
+    pub handles: Vec<IKHandle>,
     /// The bones the node names, each once.
     pub bones: Vec<usize>,
 }
@@ -77,7 +77,7 @@ pub fn ik_solve(
     node: &GraphNode,
     skeleton: &Skeleton,
     targets: &BTreeMap<VariableId, [f64; 3]>,
-) -> Result<IkSolve, IkSolveError> {
+) -> Result<IKSolve, IKSolveError> {
     let mut reduced = reduced_document(document, node)?;
     for variable in &mut reduced.variables {
         if let Some(target) = targets.get(&variable.id) {
@@ -85,7 +85,7 @@ pub fn ik_solve(
         }
     }
     let lowered =
-        check(&reduced, &mut GraphDiagnostics::new()).map_err(|failure| IkSolveError::Validation(Box::new(failure)))?;
+        check(&reduced, &mut GraphDiagnostics::new()).map_err(|failure| IKSolveError::Validation(Box::new(failure)))?;
     let graph = compile_descriptor(&lowered.descriptor)?;
     let context = EvalContext {
         sampling: Default::default(),
@@ -104,9 +104,9 @@ pub fn ik_solve(
     let params = AnimationParameters::new(&graph.parameter_layout);
     let mut arena = PoseArena::new(graph.max_concurrent_poses, skeleton.bone_count);
     let mut state = vec![0; graph.state_size as usize];
-    let output = evaluate(&graph.nodes, &mut state, &params, &mut arena, &context).ok_or(IkSolveError::NoOutputPose)?;
+    let output = evaluate(&graph.nodes, &mut state, &params, &mut arena, &context).ok_or(IKSolveError::NoOutputPose)?;
     let (handles, bones) = marks(&reduced, node);
-    Ok(IkSolve {
+    Ok(IKSolve {
         pose: arena.slot(output).transforms.clone(),
         handles,
         bones,
@@ -115,7 +115,7 @@ pub fn ik_solve(
 
 /// The document's settings and variables with only the rest pose, `node` and
 /// the output, so nothing else in the graph has to compile.
-fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphDocument, IkSolveError> {
+fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphDocument, IKSolveError> {
     let mut reduced = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
     reduced.settings = document.settings.clone();
     reduced.variables = document.variables.clone();
@@ -124,7 +124,7 @@ fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphD
     let mut solved = node.clone();
     solved.parent = None;
     solved.order = None;
-    let edge = |from: &GraphNode, to: &GraphNode| -> Result<GraphEdge, IkSolveError> {
+    let edge = |from: &GraphNode, to: &GraphNode| -> Result<GraphEdge, IKSolveError> {
         Ok(GraphEdge {
             id: EdgeId::new(),
             kind: descriptor(Keys::EDGE_POSE)?,
@@ -141,15 +141,15 @@ fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphD
             extensions: OpaqueTable::new(),
         })
     };
-    let edges: Result<Vec<_>, IkSolveError> = vec![edge(&rest, &solved), edge(&solved, &output)].into_iter().collect();
+    let edges: Result<Vec<_>, IKSolveError> = vec![edge(&rest, &solved), edge(&solved, &output)].into_iter().collect();
     reduced.edges = edges?;
     reduced.nodes = vec![rest, solved, output];
     Ok(reduced)
 }
 
-fn instantiate(kind: &str) -> Result<GraphNode, IkSolveError> {
+fn instantiate(kind: &str) -> Result<GraphNode, IKSolveError> {
     Ok(node_kind(kind)
-        .ok_or_else(|| IkSolveError::UnknownNodeKind(kind.to_owned()))?
+        .ok_or_else(|| IKSolveError::UnknownNodeKind(kind.to_owned()))?
         .instantiate([0.0, 0.0], None)?)
 }
 
@@ -162,19 +162,19 @@ fn port(node: &GraphNode, direction: PortDirection) -> Option<acacia_graph::Port
 
 /// The handles and bones the node's rows name. An orientation is not a place, so
 /// the rotation target of an effector gets no handle.
-fn marks(document: &GraphDocument, node: &GraphNode) -> (Vec<IkHandle>, Vec<usize>) {
-    let mut handles: Vec<IkHandle> = Vec::new();
+fn marks(document: &GraphDocument, node: &GraphNode) -> (Vec<IKHandle>, Vec<usize>) {
+    let mut handles: Vec<IKHandle> = Vec::new();
     let mut bones = Vec::new();
     for row in ik_rows(node) {
         match row.kind {
-            IkRowKind::Bone => {
+            IKRowKind::Bone => {
                 if let Ok(bone) = row.value.parse::<usize>()
                     && !bones.contains(&bone)
                 {
                     bones.push(bone);
                 }
             }
-            IkRowKind::Variable { data_type, .. }
+            IKRowKind::Variable { data_type, .. }
                 if data_type == Keys::TYPE_VEC3 && !row.path.ends_with("target_rotation_param") =>
             {
                 let Some(variable) = row
@@ -189,7 +189,7 @@ fn marks(document: &GraphDocument, node: &GraphNode) -> (Vec<IkHandle>, Vec<usiz
                     continue;
                 };
                 if handles.iter().all(|handle| handle.variable != variable.id) {
-                    handles.push(IkHandle {
+                    handles.push(IKHandle {
                         variable: variable.id,
                         label: variable.name.clone(),
                         position: [x as f32, y as f32, z as f32],

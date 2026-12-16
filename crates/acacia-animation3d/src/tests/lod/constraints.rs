@@ -75,7 +75,7 @@ fn look_at_chain_the_level_omits_keeps_full_detail_state_and_pose() {
 #[test]
 fn ik_chains_the_level_omits_solve_as_at_full_detail() {
     let skeleton = skeleton();
-    for solver in [None, Some(ChainIKSolver::CCD), Some(ChainIKSolver::FABRIK)] {
+    for solver in [None, Some(ChainIKSolver::Ccd), Some(ChainIKSolver::Fabrik)] {
         let node = if let Some(solver) = solver {
             GraphNode::IKChain {
                 input: 0,
@@ -227,7 +227,7 @@ fn fabrik_chain_node_reaches_a_general_target() {
                 max_iterations: 10,
                 convergence_threshold: 0.001,
                 soft_reach: 0.0,
-                solver: ChainIKSolver::FABRIK,
+                solver: ChainIKSolver::Fabrik,
             },
         },
         0,
@@ -270,7 +270,7 @@ fn chain_node_soft_reach_changes_extension_without_stretching_bones() {
         vec![Mat4::IDENTITY; 3],
     );
     let direction = Vec3::new(0.6, 0.8, 0.0);
-    for solver in [ChainIKSolver::CCD, ChainIKSolver::FABRIK] {
+    for solver in [ChainIKSolver::Ccd, ChainIKSolver::Fabrik] {
         for fraction in [0.0, 0.25] {
             let mut graph = constraint_graph(
                 GraphNode::IKChain {

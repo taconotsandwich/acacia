@@ -10,7 +10,7 @@ pub enum EditorCliError {
     BuiltinManifest(#[source] Box<dyn std::error::Error + Send + Sync>),
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),

@@ -120,7 +120,7 @@ pub(super) fn read_receipt(slot: &SlotLocations) -> Result<BundleReceipt, Instal
                 id: slot.id.to_string(),
             }
         } else {
-            InstallError::Io {
+            InstallError::IO {
                 action: "read bundle receipt",
                 path: slot.receipt_path.clone(),
                 source,
@@ -134,7 +134,7 @@ pub(super) fn read_optional_receipt(slot: &SlotLocations) -> Result<Option<Bundl
     match fs::read_to_string(&slot.receipt_path) {
         Ok(text) => parse_receipt(&text, slot).map(Some),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(InstallError::Io {
+        Err(source) => Err(InstallError::IO {
             action: "read bundle receipt",
             path: slot.receipt_path.clone(),
             source,
@@ -207,7 +207,7 @@ pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, Ins
         Ok(text) => text,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
         Err(source) => {
-            return Err(InstallError::Io {
+            return Err(InstallError::IO {
                 action: "read active bundle state",
                 path: layout.active_path.clone(),
                 source,
@@ -310,7 +310,7 @@ fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), Inst
         missing: "parent",
         path: path.to_path_buf(),
     })?;
-    fs::create_dir_all(parent).map_err(|source| InstallError::Io {
+    fs::create_dir_all(parent).map_err(|source| InstallError::IO {
         action: "create",
         path: parent.to_path_buf(),
         source,
@@ -332,7 +332,7 @@ fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), Inst
         .write(true)
         .create_new(true)
         .open(&temporary)
-        .map_err(|source| InstallError::Io {
+        .map_err(|source| InstallError::IO {
             action: "create metadata",
             path: temporary.clone(),
             source,
@@ -340,7 +340,7 @@ fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), Inst
     let result = file
         .write_all(&bytes)
         .and_then(|()| file.sync_all())
-        .map_err(|source| InstallError::Io {
+        .map_err(|source| InstallError::IO {
             action: "write metadata",
             path: temporary.clone(),
             source,
@@ -352,7 +352,7 @@ fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), Inst
     }
     fs::rename(&temporary, path).map_err(|source| {
         let _ = fs::remove_file(&temporary);
-        InstallError::Io {
+        InstallError::IO {
             action: "activate metadata",
             path: path.to_path_buf(),
             source,

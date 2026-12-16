@@ -6,7 +6,7 @@ pub enum StartupFixtureError {
     InvalidDestination,
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error(transparent)]
     Prepare(#[from] crate::startup::EditorStartupError),

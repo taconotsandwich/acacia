@@ -277,7 +277,7 @@ fn cache_temp_file_surfaces_non_collision_open_errors_directly() {
     let dir = tempfile::tempdir().expect("tempdir");
     let missing = dir.path().join("missing");
     match super::super::http::CacheTempFile::create(&missing) {
-        Err(ActionCacheError::Io { source, .. }) => assert_eq!(source.kind(), std::io::ErrorKind::NotFound),
+        Err(ActionCacheError::IO { source, .. }) => assert_eq!(source.kind(), std::io::ErrorKind::NotFound),
         Err(other) => panic!("expected I/O NotFound error, got {other:?}"),
         Ok(_) => panic!("missing directory cannot hold a temp file"),
     }

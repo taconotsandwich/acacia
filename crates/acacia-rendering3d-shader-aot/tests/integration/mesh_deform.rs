@@ -191,7 +191,7 @@ fn surface_frame_generates_unauthored_tangents_like_acacia_mesh() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let mut mesh = grid_mesh(8, MeshVertexAttributes::PositionNormalUv);
+    let mut mesh = grid_mesh(8, MeshVertexAttributes::PositionNormalUV);
     // The first vertices author tangents across the generated ones, with the
     // opposite handedness, and keep them; the rest are generated.
     mesh.tangents = vec![[0.0, 0.0, 1.0, 1.0]; 20];
@@ -220,7 +220,7 @@ fn morph_output_preserves_canonical_tangent_stream() {
         tangents: vec![[1.0, 0.0, 0.0, -1.0]],
         indices: vec![0],
         bounds: Aabb3D::ZERO,
-        vertex_format: MeshVertexAttributes::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUV,
         lods: Vec::new(),
     };
 

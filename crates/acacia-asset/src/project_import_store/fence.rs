@@ -48,7 +48,7 @@ impl ProjectImportWriteFence {
             Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
             }
-            Err(TryLockError::Io(source)) => {
+            Err(TryLockError::IO(source)) => {
                 return Err(AssetRegistryError::ImportWriteFenceAcquire {
                     path: lock_path,
                     source,
@@ -162,7 +162,7 @@ impl ProjectImportFenceGuard {
             Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
             }
-            Err(TryLockError::Io(source)) => {
+            Err(TryLockError::IO(source)) => {
                 return Err(AssetRegistryError::ImportWriteFenceAcquire {
                     path: lock_path,
                     source,
@@ -198,7 +198,7 @@ impl ProjectImportFenceGuard {
             Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
             }
-            Err(TryLockError::Io(source)) => {
+            Err(TryLockError::IO(source)) => {
                 return Err(AssetRegistryError::ImportWriterLeaseAcquire {
                     path: lock_path,
                     source,

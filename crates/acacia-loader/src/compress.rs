@@ -34,7 +34,7 @@ pub fn compress_with_level(data: &[u8], method: PackCompression, zstd_level: i32
             "LZ4 compression is not enabled for this build".to_string(),
         )),
         #[cfg(feature = "zstd")]
-        PackCompression::Zstd => zstd::encode_all(std::io::Cursor::new(data), zstd_level).map_err(AssetError::Io),
+        PackCompression::Zstd => zstd::encode_all(std::io::Cursor::new(data), zstd_level).map_err(AssetError::IO),
         #[cfg(not(feature = "zstd"))]
         PackCompression::Zstd => {
             let _ = zstd_level;
@@ -59,7 +59,7 @@ pub fn decompress(data: &[u8], method: PackCompression) -> Result<Vec<u8>, Asset
             "LZ4-compressed content groups are not enabled for this build".to_string(),
         )),
         #[cfg(feature = "zstd")]
-        PackCompression::Zstd => zstd::decode_all(std::io::Cursor::new(data)).map_err(AssetError::Io),
+        PackCompression::Zstd => zstd::decode_all(std::io::Cursor::new(data)).map_err(AssetError::IO),
         #[cfg(not(feature = "zstd"))]
         PackCompression::Zstd => Err(AssetError::Provider(
             "zstd-compressed content groups are not enabled for this build".to_string(),

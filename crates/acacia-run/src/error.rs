@@ -23,7 +23,7 @@ pub enum RunError {
     Manifest(#[from] acacia_project::manifest::ManifestError),
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error(transparent)]
     InspectConfig(#[from] acacia_inspection::RemoteWireError),

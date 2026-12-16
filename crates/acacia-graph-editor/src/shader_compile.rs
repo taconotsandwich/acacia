@@ -37,7 +37,7 @@ pub(crate) fn shader_graph_compile(request: &EditorHostRequest) -> EditorHostRes
                 None => return invalid("a 'color' node needs a 'value' [r, g, b, a]."),
             }),
             "scalar" => ShaderNode::Scalar(fields.get("value").and_then(EditorHostValue::as_f64).unwrap_or(0.0) as f32),
-            "uv" => ShaderNode::Uv,
+            "uv" => ShaderNode::UV,
             "add" | "multiply" => {
                 let (Some(a), Some(b)) = (node_ref(fields, "a"), node_ref(fields, "b")) else {
                     return invalid("an 'add'/'multiply' node needs node ids 'a' and 'b'.");

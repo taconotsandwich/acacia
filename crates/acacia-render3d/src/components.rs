@@ -212,7 +212,7 @@ fn upload_billboard_mesh(gpu: &GpuDevice, buffers: &mut BufferStore, vertices: &
         index_buffer,
         vertex_count: vertices.len() as u32,
         index_count: indices.len() as u32,
-        vertex_format: MeshVertexAttributes::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUV,
         has_lightmap_uvs: false,
     }
 }

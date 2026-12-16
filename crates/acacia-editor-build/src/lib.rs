@@ -18,7 +18,7 @@ pub enum PrepareAssetsError {
         package: String,
     },
     AuthoringManifest(Box<dyn std::error::Error + Send + Sync>),
-    Io {
+    IO {
         path: PathBuf,
         source: std::io::Error,
     },
@@ -44,7 +44,7 @@ impl fmt::Display for PrepareAssetsError {
         match self {
             Self::InvalidPackageId { package } => write!(f, "'{package}' is not an engine package id"),
             Self::AuthoringManifest(source) => write!(f, "the engine authoring manifest: {source}"),
-            Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::IO { path, source } => write!(f, "{}: {source}", path.display()),
             Self::NonUtf8Path { path } => write!(f, "{} is not UTF-8", path.display()),
             Self::InvalidStylesheetHref { document, href } => {
                 write!(
@@ -64,7 +64,7 @@ impl std::error::Error for PrepareAssetsError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::AuthoringManifest(source) => Some(source.as_ref()),
-            Self::Io { source, .. } => Some(source),
+            Self::IO { source, .. } => Some(source),
             Self::Compile { source, .. } => Some(source),
             Self::InvalidPackageId { .. }
             | Self::NonUtf8Path { .. }
@@ -120,19 +120,19 @@ pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<Stri
                 .to_bytes()
         } else {
             let source_path = root.join(path);
-            std::fs::read(&source_path).map_err(|source| PrepareAssetsError::Io {
+            std::fs::read(&source_path).map_err(|source| PrepareAssetsError::IO {
                 path: source_path,
                 source,
             })?
         };
         let prepared = out.join(path);
         std::fs::create_dir_all(prepared.parent().expect("a prepared asset has a folder")).map_err(|source| {
-            PrepareAssetsError::Io {
+            PrepareAssetsError::IO {
                 path: prepared.clone(),
                 source,
             }
         })?;
-        std::fs::write(&prepared, bytes).map_err(|source| PrepareAssetsError::Io { path: prepared, source })?;
+        std::fs::write(&prepared, bytes).map_err(|source| PrepareAssetsError::IO { path: prepared, source })?;
     }
     Ok(assets)
 }
@@ -140,12 +140,12 @@ pub fn prepare_assets(package: &str, root: &Path, out: &Path) -> Result<Vec<Stri
 /// The `.html` documents and `.png` images under `folder`, by their
 /// '/'-separated paths from the asset root.
 fn collect_assets(folder: &Path, prefix: &str, assets: &mut Vec<String>) -> Result<(), PrepareAssetsError> {
-    let entries = std::fs::read_dir(folder).map_err(|source| PrepareAssetsError::Io {
+    let entries = std::fs::read_dir(folder).map_err(|source| PrepareAssetsError::IO {
         path: folder.to_path_buf(),
         source,
     })?;
     for entry in entries {
-        let entry = entry.map_err(|source| PrepareAssetsError::Io {
+        let entry = entry.map_err(|source| PrepareAssetsError::IO {
             path: folder.to_path_buf(),
             source,
         })?;
@@ -243,7 +243,7 @@ fn link_tag<'a>(markup: &'a str, href: &str) -> Option<&'a str> {
 }
 
 fn read(path: &Path) -> Result<String, PrepareAssetsError> {
-    std::fs::read_to_string(path).map_err(|source| PrepareAssetsError::Io {
+    std::fs::read_to_string(path).map_err(|source| PrepareAssetsError::IO {
         path: path.to_path_buf(),
         source,
     })

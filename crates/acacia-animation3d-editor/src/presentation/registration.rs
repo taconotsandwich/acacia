@@ -6,7 +6,7 @@ use acacia_editor::package::{AssetPreviewContext, AssetPreviewProvider, AssetStr
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 
 #[cfg(feature = "graph")]
-use crate::ik_authoring::IkPanelView;
+use crate::ik_authoring::IKPanelView;
 use crate::montage_authoring::MontageEditorSnapshot;
 use crate::motion_database_authoring::MotionDatabaseEditorSnapshot;
 use crate::retarget_authoring::RetargetEditorSnapshot;
@@ -61,7 +61,7 @@ fn preview_context(snapshot: &EditorPanelSnapshot) -> Option<AssetPreviewContext
     #[cfg(feature = "graph")]
     if let Some(view) = snapshot
         .extensions
-        .get::<IkPanelView>()
+        .get::<IKPanelView>()
         .filter(|view| selected(&view.asset_id))
     {
         return Some((

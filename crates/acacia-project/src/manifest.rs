@@ -26,7 +26,7 @@ pub enum ManifestError {
     Parse(#[from] toml::de::Error),
 
     #[error("I/O error reading manifest: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error("failed to parse settings file {path}: {source}")]
     SettingsParse { path: String, source: toml::de::Error },
@@ -547,7 +547,7 @@ where
     let content = match std::fs::read_to_string(&path) {
         Ok(content) => content,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
-        Err(err) => return Err(ManifestError::Io(err)),
+        Err(err) => return Err(ManifestError::IO(err)),
     };
     toml::from_str(&content).map_err(|source| ManifestError::SettingsParse {
         path: path.display().to_string(),

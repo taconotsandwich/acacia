@@ -68,7 +68,7 @@ fn link_command(layout: &Layout, transaction: &mut Transaction) -> Result<Option
     match read_link_state(path)? {
         LinkState::Missing => {
             let parent = path.parent().unwrap();
-            fs::create_dir_all(parent).map_err(|source| InstallError::Io {
+            fs::create_dir_all(parent).map_err(|source| InstallError::IO {
                 action: "create",
                 path: parent.to_path_buf(),
                 source,
@@ -144,7 +144,7 @@ impl Transaction {
     fn new(layout: &Layout) -> Result<Self, InstallError> {
         layout.validate()?;
         let directory = sibling_transaction_path(&layout.payload, "transaction", &transaction_token())?;
-        fs::create_dir(&directory).map_err(|source| InstallError::Io {
+        fs::create_dir(&directory).map_err(|source| InstallError::IO {
             action: "create",
             path: directory.clone(),
             source,
@@ -178,12 +178,12 @@ impl Transaction {
     }
 
     fn write(&mut self, destination: &Path, contents: &str) -> Result<(), InstallError> {
-        fs::create_dir_all(destination.parent().unwrap()).map_err(|source| InstallError::IoAction {
+        fs::create_dir_all(destination.parent().unwrap()).map_err(|source| InstallError::IOAction {
             action: "create application metadata directory",
             source,
         })?;
         let staged = self.directory.join(format!("metadata-{}", self.changes.len()));
-        fs::write(&staged, contents).map_err(|source| InstallError::Io {
+        fs::write(&staged, contents).map_err(|source| InstallError::IO {
             action: "write",
             path: staged.clone(),
             source,
@@ -225,7 +225,7 @@ impl Transaction {
         match &change.action {
             Action::Replace(staged) => {
                 if path_entry_exists(destination)? {
-                    fs::rename(destination, &backup).map_err(|source| InstallError::Io {
+                    fs::rename(destination, &backup).map_err(|source| InstallError::IO {
                         action: "back up",
                         path: destination.clone(),
                         source,
@@ -233,7 +233,7 @@ impl Transaction {
                     change.backup = Some(backup);
                 }
                 if let Some(staged) = staged {
-                    fs::rename(staged, destination).map_err(|source| InstallError::Io {
+                    fs::rename(staged, destination).map_err(|source| InstallError::IO {
                         action: "install",
                         path: destination.clone(),
                         source,
@@ -251,7 +251,7 @@ impl Transaction {
                         path: destination.clone(),
                     });
                 }
-                fs::remove_file(destination).map_err(|source| InstallError::Io {
+                fs::remove_file(destination).map_err(|source| InstallError::IO {
                     action: "remove",
                     path: destination.clone(),
                     source,
@@ -277,7 +277,7 @@ impl Transaction {
             if let Some(backup) = &change.backup
                 && let Err(source) = fs::rename(backup, &change.destination)
             {
-                errors.push(InstallError::Io {
+                errors.push(InstallError::IO {
                     action: "restore",
                     path: change.destination.clone(),
                     source,
@@ -289,7 +289,7 @@ impl Transaction {
 }
 
 fn remove_entry(path: &Path) -> Result<(), InstallError> {
-    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::Io {
+    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::IO {
         action: "inspect",
         path: path.to_path_buf(),
         source,
@@ -299,7 +299,7 @@ fn remove_entry(path: &Path) -> Result<(), InstallError> {
     } else {
         fs::remove_file(path)
     };
-    result.map_err(|source| InstallError::Io {
+    result.map_err(|source| InstallError::IO {
         action: "remove",
         path: path.to_path_buf(),
         source,

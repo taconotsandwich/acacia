@@ -44,13 +44,13 @@ pub(crate) fn sibling_transaction_path(path: &Path, kind: &str, token: &str) -> 
 pub(super) fn write_owner(path: &Path, owner: &BundleReceipt) -> Result<(), InstallError> {
     let marker = owner.shape.owner_marker(path);
     if let Some(parent) = marker.parent() {
-        fs::create_dir_all(parent).map_err(|source| InstallError::Io {
+        fs::create_dir_all(parent).map_err(|source| InstallError::IO {
             action: "create",
             path: parent.to_path_buf(),
             source,
         })?;
     }
-    fs::write(&marker, format!("{}\n", owner.token)).map_err(|source| InstallError::Io {
+    fs::write(&marker, format!("{}\n", owner.token)).map_err(|source| InstallError::IO {
         action: "write ownership marker",
         path: marker,
         source,
@@ -58,7 +58,7 @@ pub(super) fn write_owner(path: &Path, owner: &BundleReceipt) -> Result<(), Inst
 }
 
 pub(super) fn validate_owned_payload(payload: &Path, owner: &BundleReceipt) -> Result<(), InstallError> {
-    let metadata = fs::symlink_metadata(payload).map_err(|source| InstallError::Io {
+    let metadata = fs::symlink_metadata(payload).map_err(|source| InstallError::IO {
         action: "inspect recorded bundle",
         path: payload.to_path_buf(),
         source,
@@ -70,7 +70,7 @@ pub(super) fn validate_owned_payload(payload: &Path, owner: &BundleReceipt) -> R
         });
     }
     let marker = owner.shape.owner_marker(payload);
-    let marker_metadata = fs::symlink_metadata(&marker).map_err(|source| InstallError::Io {
+    let marker_metadata = fs::symlink_metadata(&marker).map_err(|source| InstallError::IO {
         action: "inspect ownership marker",
         path: marker.clone(),
         source,
@@ -81,7 +81,7 @@ pub(super) fn validate_owned_payload(payload: &Path, owner: &BundleReceipt) -> R
             reason: "ownership marker is not a regular file",
         });
     }
-    let token = fs::read_to_string(&marker).map_err(|source| InstallError::Io {
+    let token = fs::read_to_string(&marker).map_err(|source| InstallError::IO {
         action: "read ownership marker",
         path: marker,
         source,
@@ -97,7 +97,7 @@ pub(super) fn validate_owned_payload(payload: &Path, owner: &BundleReceipt) -> R
 
 pub(super) fn remove_owned_directory(path: &Path, owner: &BundleReceipt) -> Result<(), InstallError> {
     validate_owned_payload(path, owner)?;
-    fs::remove_dir_all(path).map_err(|source| InstallError::Io {
+    fs::remove_dir_all(path).map_err(|source| InstallError::IO {
         action: "remove bundle",
         path: path.to_path_buf(),
         source,
@@ -108,7 +108,7 @@ pub(crate) fn path_entry_exists(path: &Path) -> Result<bool, InstallError> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(false),
-        Err(source) => Err(InstallError::Io {
+        Err(source) => Err(InstallError::IO {
             action: "inspect",
             path: path.to_path_buf(),
             source,

@@ -33,10 +33,10 @@ impl ImportPipeline {
         }
         result.map_err(|error| {
             let kind = match &error {
-                AssetRegistryError::Io(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                AssetRegistryError::IO(error) if error.kind() == std::io::ErrorKind::NotFound => {
                     ImportFailureKind::SourceNotFound
                 }
-                AssetRegistryError::Io(_) => ImportFailureKind::Io,
+                AssetRegistryError::IO(_) => ImportFailureKind::IO,
                 _ => ImportFailureKind::InvalidInput,
             };
             source_failure(

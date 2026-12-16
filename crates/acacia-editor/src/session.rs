@@ -121,7 +121,7 @@ pub enum EditorCommandErrorKind {
     Asset,
     Validation,
     ExternalTool,
-    Io,
+    IO,
     Unknown,
 }
 
@@ -558,7 +558,7 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::ManagedImporters(_)
         | EditorProjectError::PlayerBuildFailed(_)
         | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
-        EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
+        EditorProjectError::IO(_) => EditorCommandErrorKind::IO,
         EditorProjectError::Manifest(_)
         | EditorProjectError::Project(_)
         | EditorProjectError::Node(_)

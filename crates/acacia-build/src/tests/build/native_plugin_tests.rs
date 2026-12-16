@@ -373,7 +373,7 @@ fn a_plugin_anchored_to_this_checkout_earns_no_engine_checkout_note() {
             ("acacia-script-rs", &engine.join("acacia-script-rs")),
         ],
     );
-    let error = BuildError::Io(std::io::Error::other("cargo said no"));
+    let error = BuildError::IO(std::io::Error::other("cargo said no"));
     assert_eq!(
         native_plugins::explain_engine_checkout(dir.path(), error).to_string(),
         "cargo said no"
@@ -399,7 +399,7 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
                error: package collision in the lockfile";
     let explained = native_plugins::explain_engine_checkout(
         &plugin,
-        BuildError::Io(std::io::Error::other(raw)),
+        BuildError::IO(std::io::Error::other(raw)),
     )
     .to_string();
 
@@ -430,7 +430,7 @@ fn a_path_dependency_that_is_not_an_engine_crate_is_ignored() {
             ("quest-pathfinding", &vendored),
         ],
     );
-    let error = BuildError::Io(std::io::Error::other("cargo said no"));
+    let error = BuildError::IO(std::io::Error::other("cargo said no"));
     assert_eq!(
         native_plugins::explain_engine_checkout(&plugin, error).to_string(),
         "cargo said no"

@@ -15,7 +15,7 @@ use crate::PLUGIN_ENTRY_PREFIX;
 #[derive(Debug, thiserror::Error)]
 pub enum PrebuiltLibraryError {
     #[error("failed to read native plugin library {path}: {source}")]
-    Io { path: PathBuf, source: std::io::Error },
+    IO { path: PathBuf, source: std::io::Error },
     #[error("invalid native plugin library {path}: {reason}")]
     InvalidImage { path: PathBuf, reason: String },
     #[error(
@@ -61,7 +61,7 @@ pub fn validate_prebuilt_library(path: &Path, target: &str, library: &str) -> Re
     };
     let format = target_format(target).ok_or_else(unsupported)?;
     let architecture = target_architecture(target).ok_or_else(unsupported)?;
-    let bytes = std::fs::read(path).map_err(|source| PrebuiltLibraryError::Io {
+    let bytes = std::fs::read(path).map_err(|source| PrebuiltLibraryError::IO {
         path: path.to_path_buf(),
         source,
     })?;

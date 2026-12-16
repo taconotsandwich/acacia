@@ -54,7 +54,7 @@ fn ik_graph() -> AnimationGraphDescriptor {
                     max_iterations: 12,
                     convergence_threshold: 0.002,
                     soft_reach: 0.25,
-                    solver: ChainIKSolver::CCD,
+                    solver: ChainIKSolver::Ccd,
                 },
             },
             AnimationNodeDescriptor::FullBodyIK {

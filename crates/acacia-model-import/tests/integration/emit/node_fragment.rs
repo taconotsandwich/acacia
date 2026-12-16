@@ -109,7 +109,7 @@ struct FragmentResolver {
 impl NodeInstanceResolver for FragmentResolver {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         if source_path != self.fragment_path {
-            return Err(NodeError::Io(std::io::Error::new(
+            return Err(NodeError::IO(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("unknown imported node fragment '{source_path}'"),
             )));

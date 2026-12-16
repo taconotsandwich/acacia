@@ -188,7 +188,7 @@ impl DescriptorValidationError {
                 f,
                 "exported shared memory ({exported_size}B) cannot hold image requiring {required_size}B"
             ),
-            Self::SharedMemoryMachPortMissingIoSurface => f.write_str("Mach port names no IOSurface"),
+            Self::SharedMemoryMachPortMissingIOSurface => f.write_str("Mach port names no IOSurface"),
             Self::SharedTextureExtentMismatch { expected, actual } => write!(
                 f,
                 "shared surface extent {actual:?} differs from descriptor extent {expected:?}"

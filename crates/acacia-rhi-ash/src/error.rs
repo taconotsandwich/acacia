@@ -76,14 +76,14 @@ pub enum AshShaderError {
     #[cfg(any(feature = "authoring", test))]
     SpirvTypeLayout(naga::proc::LayoutError),
     UnsupportedComponentDecoration,
-    BuiltInIoComponentCountOverflow,
-    NonScalarOrVectorLocationIo {
+    BuiltInIOComponentCountOverflow,
+    NonScalarOrVectorLocationIO {
         location: u32,
     },
-    UnboundStageIoLeaf,
-    UnresolvedBuiltInIoArraySize,
-    UnsupportedBuiltInIoType,
-    DuplicateStageIoLocation {
+    UnboundStageIOLeaf,
+    UnresolvedBuiltInIOArraySize,
+    UnsupportedBuiltInIOType,
+    DuplicateStageIOLocation {
         location: u32,
         blend_src: Option<u32>,
     },
@@ -211,14 +211,14 @@ impl fmt::Display for AshShaderError {
             Self::UnsupportedComponentDecoration => {
                 f.write_str("SPIR-V Component decorations are unsupported by Vulkan reflection")
             }
-            Self::BuiltInIoComponentCountOverflow => f.write_str("SPIR-V built-in I/O component count overflows u32"),
-            Self::NonScalarOrVectorLocationIo { location } => {
+            Self::BuiltInIOComponentCountOverflow => f.write_str("SPIR-V built-in I/O component count overflows u32"),
+            Self::NonScalarOrVectorLocationIO { location } => {
                 write!(f, "SPIR-V location {location} I/O is not a scalar or vector")
             }
-            Self::UnboundStageIoLeaf => f.write_str("SPIR-V stage I/O leaf has no binding"),
-            Self::UnresolvedBuiltInIoArraySize => f.write_str("SPIR-V built-in I/O array size is unresolved"),
-            Self::UnsupportedBuiltInIoType => f.write_str("SPIR-V built-in I/O type is unsupported"),
-            Self::DuplicateStageIoLocation { location, blend_src } => {
+            Self::UnboundStageIOLeaf => f.write_str("SPIR-V stage I/O leaf has no binding"),
+            Self::UnresolvedBuiltInIOArraySize => f.write_str("SPIR-V built-in I/O array size is unresolved"),
+            Self::UnsupportedBuiltInIOType => f.write_str("SPIR-V built-in I/O type is unsupported"),
+            Self::DuplicateStageIOLocation { location, blend_src } => {
                 write!(
                     f,
                     "SPIR-V stage I/O location {location} (blend_src {blend_src:?}) is duplicated"

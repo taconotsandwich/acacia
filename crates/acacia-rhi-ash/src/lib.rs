@@ -11,7 +11,7 @@ pub use abi::{
 };
 pub use error::AshShaderError;
 pub use vulkan::shader_interfaces::{
-    ShaderEntryInterface, ShaderInterpolation, ShaderLocationIo, ShaderNumericType, ShaderSampling, ShaderScalar,
+    ShaderEntryInterface, ShaderInterpolation, ShaderLocationIO, ShaderNumericType, ShaderSampling, ShaderScalar,
     ShaderScalarKind,
 };
 #[cfg(any(feature = "authoring", test))]

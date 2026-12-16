@@ -627,8 +627,8 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Quantization.NextBeatMultiple(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Quantization.NextNoteDivision(0));
         Assert.Equal(Quantization.Immediate, default(Quantization));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = double.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.Bpm = double.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.Bpm = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TimeSignature = (0, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TimeSignature = (3, 0));
     }

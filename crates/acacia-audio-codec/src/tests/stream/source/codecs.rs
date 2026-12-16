@@ -18,7 +18,7 @@ fn drain(decoder: &mut dyn AudioDecoder) -> Vec<f32> {
 }
 
 fn compare_file(codec: AudioCodec, bytes: &[u8]) {
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let mut memory = PreparedDecoder::new(codec, StreamSource::Bytes(Arc::from(bytes)), None, None)
         .and_then(|prepared| prepared.open(crate::stream::buffers::default_read_chunk_bytes()))
         .unwrap();
@@ -30,7 +30,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
 
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(file.path(), bytes).unwrap();
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let budget = acacia_audio_core::AudioMemory::default();
     let path: Arc<std::path::Path> = file.path().into();
     let prepared = PreparedDecoder::new(
@@ -45,7 +45,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     assert!(reserved > 0);
     budget.set_limit(None, reserved).unwrap();
     assert_eq!(scope.finish().calls, 0, "preparation must not read the file");
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let mut decoder = prepared.open(512).unwrap();
     let opening = scope.finish();
     assert!(opening.bytes > 0);
@@ -56,7 +56,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     loop {
         let cap = [256, 2048, 512][round % 3];
         limit.set(cap);
-        let scope = IoMeasure::start();
+        let scope = IOMeasure::start();
         let count = decoder.decode(&mut chunk, 257).unwrap();
         let cost = scope.finish();
         assert!(cost.max_read_bytes <= u64::from(cap), "{codec:?}: {cost:?}");
@@ -71,7 +71,7 @@ fn compare_file(codec: AudioCodec, bytes: &[u8]) {
     for (index, position) in [15_001, 0, 2049, frames - 1].into_iter().enumerate() {
         let cap = [256, 1024][index % 2];
         limit.set(cap);
-        let scope = IoMeasure::start();
+        let scope = IOMeasure::start();
         assert_eq!(decoder.seek(position as u64).unwrap(), position as u64);
         let count = decoder.decode(&mut chunk, 257).unwrap();
         let cost = scope.finish();

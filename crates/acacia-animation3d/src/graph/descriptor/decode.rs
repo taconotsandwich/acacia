@@ -455,8 +455,8 @@ fn read_fixed_bone_chain(reader: &mut GraphReader<'_>) -> Result<[u16; 3], Anima
 
 fn read_chain_solver(value: u8) -> Result<ChainIKSolver, AnimationGraphDecodeError> {
     match value {
-        0 => Ok(ChainIKSolver::CCD),
-        1 => Ok(ChainIKSolver::FABRIK),
+        0 => Ok(ChainIKSolver::Ccd),
+        1 => Ok(ChainIKSolver::Fabrik),
         value => Err(AnimationGraphDecodeError::UnknownChainSolver(value)),
     }
 }

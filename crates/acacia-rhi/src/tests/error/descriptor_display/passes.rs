@@ -376,7 +376,7 @@ fn shared_texture_messages() {
         "exported shared memory (8B) cannot hold image requiring 16B",
     );
     assert_message(
-        DescriptorValidationError::SharedMemoryMachPortMissingIoSurface,
+        DescriptorValidationError::SharedMemoryMachPortMissingIOSurface,
         "Mach port names no IOSurface",
     );
     assert_message(

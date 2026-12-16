@@ -115,7 +115,7 @@ impl DataAssetManifest {
 #[derive(Debug, thiserror::Error)]
 pub enum DataManifestError {
     #[error("failed to read data manifest {path}: {source}")]
-    Io {
+    IO {
         path: String,
         #[source]
         source: std::io::Error,

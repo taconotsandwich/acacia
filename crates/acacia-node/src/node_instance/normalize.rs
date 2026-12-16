@@ -410,7 +410,7 @@ impl ProjectNodeInstanceResolver {
                 .components()
                 .any(|component| matches!(component, Component::ParentDir))
         {
-            return Err(NodeError::Io(std::io::Error::new(
+            return Err(NodeError::IO(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 format!("instance path '{source_path}' must be project-relative"),
             )));
@@ -427,7 +427,7 @@ impl NodeInstanceResolver for ProjectNodeInstanceResolver {
         }
 
         let path = self.source_path(source_path)?;
-        let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
+        let content = std::fs::read_to_string(&path).map_err(NodeError::IO)?;
         let node_file = crate::load::format::parse_node_file(&content)?;
         self.cache.insert(source_path.to_string(), node_file.clone());
         Ok(node_file)

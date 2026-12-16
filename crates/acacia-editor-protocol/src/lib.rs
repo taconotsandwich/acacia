@@ -231,7 +231,8 @@ pub enum EditorHostErrorKind {
     Asset,
     Validation,
     ExternalTool,
-    Io,
+    #[serde(rename = "Io")]
+    IO,
     HostFailure,
 }
 

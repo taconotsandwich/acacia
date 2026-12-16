@@ -46,7 +46,7 @@ pub enum MotionDatabaseAuthoringError {
     #[error(transparent)]
     Project(#[from] acacia_editor::project::EditorProjectError),
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("invalid motion database source: {0}")]
     MotionDatabaseSource(String),
     #[error("pose bone {0} does not exist")]

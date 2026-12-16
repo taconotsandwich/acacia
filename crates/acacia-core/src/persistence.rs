@@ -20,7 +20,7 @@ pub enum PersistenceError {
     NotConfigured,
     /// An underlying storage I/O error.
     #[error("I/O error: {0}")]
-    Io(String),
+    IO(String),
     /// A storage key is empty, absolute, or escapes the backend root.
     #[error("invalid persistence key: {0}")]
     InvalidKey(String),
@@ -83,7 +83,7 @@ impl fmt::Display for SerializationDisplay<'_> {
 #[cfg(feature = "std")]
 impl From<std::io::Error> for PersistenceError {
     fn from(error: std::io::Error) -> Self {
-        Self::Io(alloc::string::ToString::to_string(&error))
+        Self::IO(alloc::string::ToString::to_string(&error))
     }
 }
 

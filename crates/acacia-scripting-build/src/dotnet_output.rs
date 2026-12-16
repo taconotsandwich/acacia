@@ -116,7 +116,7 @@ pub fn msbuild_property_arg(name: &str, value: &str) -> String {
 #[derive(Debug, thiserror::Error)]
 pub enum DotnetOutputError {
     #[error("prepare the managed build output {root}: {source}")]
-    Io {
+    IO {
         root: PathBuf,
         #[source]
         source: std::io::Error,
@@ -132,7 +132,7 @@ pub fn lock_engine_output_root(
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<FileLock, DotnetOutputError> {
-    let io = |source| DotnetOutputError::Io {
+    let io = |source| DotnetOutputError::IO {
         root: root.to_path_buf(),
         source,
     };

@@ -18,7 +18,7 @@ namespace Acacia.Engine.Networking;
 public enum NetError : uint
 {
     None = 0,
-    Io = 100,
+    IO = 100,
     Codec = 101,
     Backpressure = 102,
     NotConnected = 103,

@@ -187,7 +187,7 @@ fn live_file_read_policy_reaches_active_decoders_without_changing_pcm() {
         .unwrap();
         let mut peak = 0;
         for _ in 0..100 {
-            let scope = acacia_audio_codec::stream::io::IoMeasure::start();
+            let scope = acacia_audio_codec::stream::io::IOMeasure::start();
             assert_eq!(set.pump_round(false), 128);
             let cost = scope.finish();
             peak = peak.max(cost.max_read_bytes);

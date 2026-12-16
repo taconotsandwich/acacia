@@ -25,7 +25,7 @@ pub(crate) fn read_link_state(path: &Path) -> Result<LinkState, InstallError> {
         Ok(metadata) if metadata.file_type().is_symlink() => {
             fs::read_link(path)
                 .map(LinkState::Symlink)
-                .map_err(|source| InstallError::Io {
+                .map_err(|source| InstallError::IO {
                     action: "read link",
                     path: path.to_path_buf(),
                     source,
@@ -33,7 +33,7 @@ pub(crate) fn read_link_state(path: &Path) -> Result<LinkState, InstallError> {
         }
         Ok(_) => Ok(LinkState::Other),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(LinkState::Missing),
-        Err(source) => Err(InstallError::Io {
+        Err(source) => Err(InstallError::IO {
             action: "inspect",
             path: path.to_path_buf(),
             source,
@@ -130,7 +130,7 @@ pub(super) fn restore_links(
 
 fn take_expected_symlink(path: &Path, expected: &Path, token: &str, kind: &str) -> Result<PathBuf, InstallError> {
     let quarantine = transaction_link_path(path, token, kind)?;
-    fs::rename(path, &quarantine).map_err(|source| InstallError::IoTransfer {
+    fs::rename(path, &quarantine).map_err(|source| InstallError::IOTransfer {
         action: "move command link",
         prep: "to",
         first: path.to_path_buf(),
@@ -180,7 +180,7 @@ fn transaction_link_path(path: &Path, token: &str, kind: &str) -> Result<PathBuf
             path: transaction,
         }),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(transaction),
-        Err(source) => Err(InstallError::Io {
+        Err(source) => Err(InstallError::IO {
             action: "inspect",
             path: transaction,
             source,
@@ -189,20 +189,20 @@ fn transaction_link_path(path: &Path, token: &str, kind: &str) -> Result<PathBuf
 }
 
 fn restore_quarantined_entry(path: &Path, quarantine: &Path) -> Result<(), InstallError> {
-    let metadata = fs::symlink_metadata(quarantine).map_err(|source| InstallError::Io {
+    let metadata = fs::symlink_metadata(quarantine).map_err(|source| InstallError::IO {
         action: "inspect preserved entry",
         path: quarantine.to_path_buf(),
         source,
     })?;
     if metadata.file_type().is_symlink() {
-        let target = fs::read_link(quarantine).map_err(|source| InstallError::Io {
+        let target = fs::read_link(quarantine).map_err(|source| InstallError::IO {
             action: "read preserved link",
             path: quarantine.to_path_buf(),
             source,
         })?;
         create_symlink(&target, path)?;
     } else if metadata.is_file() {
-        fs::hard_link(quarantine, path).map_err(|source| InstallError::IoTransfer {
+        fs::hard_link(quarantine, path).map_err(|source| InstallError::IOTransfer {
             action: "restore preserved file",
             prep: "at",
             first: quarantine.to_path_buf(),
@@ -215,7 +215,7 @@ fn restore_quarantined_entry(path: &Path, quarantine: &Path) -> Result<(), Insta
             path: quarantine.to_path_buf(),
         });
     }
-    fs::remove_file(quarantine).map_err(|source| InstallError::Io {
+    fs::remove_file(quarantine).map_err(|source| InstallError::IO {
         action: "remove preserved entry",
         path: quarantine.to_path_buf(),
         source,
@@ -233,7 +233,7 @@ fn cleanup_quarantined_link(path: &Path) {
 
 #[cfg(unix)]
 pub(crate) fn create_symlink(target: &Path, link: &Path) -> Result<(), InstallError> {
-    std::os::unix::fs::symlink(target, link).map_err(|source| InstallError::IoTransfer {
+    std::os::unix::fs::symlink(target, link).map_err(|source| InstallError::IOTransfer {
         action: "link",
         prep: "to",
         first: link.to_path_buf(),

@@ -69,10 +69,10 @@ fn report_ui_error(
         UIAuthoringError::Project(error) => {
             return session.edit_context().report(prefix, source, error);
         }
-        UIAuthoringError::Io(error) => {
+        UIAuthoringError::IO(error) => {
             return session
                 .edit_context()
-                .report(prefix, source, EditorProjectError::Io(error));
+                .report(prefix, source, EditorProjectError::IO(error));
         }
         error => error,
     };

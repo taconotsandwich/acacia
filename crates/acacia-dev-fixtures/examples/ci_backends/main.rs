@@ -174,7 +174,7 @@ fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Res
                 "another CI benchmark holds the worker reservation",
             ));
         }
-        Err(TryLockError::Io(error)) => {
+        Err(TryLockError::IO(error)) => {
             return Err(format!("reserve CI workers {}: {error}", lock_path.display()));
         }
     };

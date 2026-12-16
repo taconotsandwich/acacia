@@ -1,7 +1,7 @@
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum RuntimeError {
     #[error("{0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("{0}")]
     Asset(#[from] acacia_loader::AssetError),
     #[error("{0}")]

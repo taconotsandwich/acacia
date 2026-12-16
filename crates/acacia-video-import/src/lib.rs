@@ -24,7 +24,7 @@ pub fn register_worker_request_hooks(hooks: &mut WorkerRequestHooks) {
 }
 
 fn cleanup_request(request: &acacia_asset::ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError> {
-    video_work::cleanup(request).map_err(|source| WorkerRequestCleanupError::Io {
+    video_work::cleanup(request).map_err(|source| WorkerRequestCleanupError::IO {
         action: "remove partial video import",
         source,
     })

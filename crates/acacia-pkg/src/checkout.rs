@@ -44,7 +44,7 @@ impl Checkout {
                 && let Err(rollback) = std::fs::rename(&previous, &checkout_dir)
             {
                 let recovery = staging.keep();
-                return Err(PkgError::Io(std::io::Error::other(format!(
+                return Err(PkgError::IO(std::io::Error::other(format!(
                     "publish package: {error}; restore previous checkout: {rollback}; previous package retained at {}",
                     recovery.join("previous").display(),
                 ))));
@@ -88,7 +88,7 @@ impl Checkout {
             "extract package checkout",
         )?;
         if !output.status.success() {
-            return Err(PkgError::Io(std::io::Error::other(format!(
+            return Err(PkgError::IO(std::io::Error::other(format!(
                 "tar extraction failed for {name}: {}",
                 String::from_utf8_lossy(&output.stderr),
             ))));
@@ -150,7 +150,7 @@ fn finish_staging<T>(result: Result<T, PkgError>, staging: tempfile::TempDir) ->
                 .extend_from_slice(format!("\npackage staging cleanup: {cleanup}").as_bytes());
             Err(PkgError::Process(error))
         }
-        (Err(error), Err(cleanup)) => Err(PkgError::Io(std::io::Error::other(format!(
+        (Err(error), Err(cleanup)) => Err(PkgError::IO(std::io::Error::other(format!(
             "{error}; package staging cleanup: {cleanup}",
         )))),
         (Ok(_), Err(cleanup)) => Err(cleanup.into()),

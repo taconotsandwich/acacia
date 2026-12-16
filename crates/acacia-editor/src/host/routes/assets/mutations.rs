@@ -139,7 +139,7 @@ impl EditorSession {
                 None,
             ),
             Err(err) => {
-                EditorHostResponse::error(EditorHostErrorKind::Io, format!("Delete asset folder failed: {err}"))
+                EditorHostResponse::error(EditorHostErrorKind::IO, format!("Delete asset folder failed: {err}"))
             }
         }
     }

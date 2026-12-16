@@ -19,7 +19,7 @@ fn position_only_meshes_regenerate_normals_and_every_tangent() {
 
 #[test]
 fn authored_normals_keep_theirs_and_generate_tangents_past_the_authored_ones() {
-    let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUv);
+    let mut mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
     mesh.tangents = vec![[1.0, 0.0, 0.0, 1.0]; 2];
     let params = surface_frame(&mesh).expect("one tangent to generate");
     assert_eq!(params.flags, 0);

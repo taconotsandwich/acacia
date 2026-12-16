@@ -98,7 +98,7 @@ pub(super) fn canonical_project_root(project_root: &Path, target: &ImportTarget)
             project_root,
             target,
             ImportFailurePhase::Preparation,
-            ImportFailureKind::Io,
+            ImportFailureKind::IO,
             error,
         )
     })

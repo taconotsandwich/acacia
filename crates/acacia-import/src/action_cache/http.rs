@@ -207,7 +207,7 @@ impl HttpActionCacheTransport {
     }
 
     fn upload_object(&self, object: &LocalObject) -> Result<u64, ActionCacheError> {
-        let file = File::open(&object.path).map_err(|source| ActionCacheError::Io {
+        let file = File::open(&object.path).map_err(|source| ActionCacheError::IO {
             operation: "open object for upload",
             source,
         })?;
@@ -353,7 +353,7 @@ fn read_descriptor_body(response: &mut ureq::http::Response<ureq::Body>) -> Resu
         .as_reader()
         .take(MAX_DESCRIPTOR_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|source| ActionCacheError::Io {
+        .map_err(|source| ActionCacheError::IO {
             operation: "read action descriptor",
             source,
         })?;
@@ -406,7 +406,7 @@ fn stream_validated_object(
     let mut total = 0_u64;
     let mut chunk = [0_u8; IO_CHUNK_BYTES];
     loop {
-        let count = reader.read(&mut chunk).map_err(|source| ActionCacheError::Io {
+        let count = reader.read(&mut chunk).map_err(|source| ActionCacheError::IO {
             operation: "read cached object",
             source,
         })?;
@@ -429,13 +429,13 @@ fn stream_validated_object(
         }
         destination
             .write_all(&chunk[..count])
-            .map_err(|source| ActionCacheError::Io {
+            .map_err(|source| ActionCacheError::IO {
                 operation: "write cached object",
                 source,
             })?;
         hasher.update(&chunk[..count]);
     }
-    destination.flush().map_err(|source| ActionCacheError::Io {
+    destination.flush().map_err(|source| ActionCacheError::IO {
         operation: "flush cached object",
         source,
     })?;
@@ -470,15 +470,15 @@ fn materialize_result(
                 .ok_or(ActionCacheError::ObjectSetMismatch)?;
             let output_path = output_dir.join(format!("{}.acaciadata", output.asset_id));
             let (temp, mut destination) = CacheTempFile::create(output_dir)?;
-            let mut source = File::open(object.path()).map_err(|source| ActionCacheError::Io {
+            let mut source = File::open(object.path()).map_err(|source| ActionCacheError::IO {
                 operation: "open downloaded object",
                 source,
             })?;
-            std::io::copy(&mut source, &mut destination).map_err(|source| ActionCacheError::Io {
+            std::io::copy(&mut source, &mut destination).map_err(|source| ActionCacheError::IO {
                 operation: "materialize cached output",
                 source,
             })?;
-            destination.flush().map_err(|source| ActionCacheError::Io {
+            destination.flush().map_err(|source| ActionCacheError::IO {
                 operation: "flush cached output",
                 source,
             })?;
@@ -561,14 +561,14 @@ impl CacheTempFile {
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(source) => {
-                    return Err(ActionCacheError::Io {
+                    return Err(ActionCacheError::IO {
                         operation: "create cache temporary file",
                         source,
                     });
                 }
             }
         }
-        Err(ActionCacheError::Io {
+        Err(ActionCacheError::IO {
             operation: "create cache temporary file",
             source: std::io::Error::new(
                 std::io::ErrorKind::AlreadyExists,
@@ -585,7 +585,7 @@ impl CacheTempFile {
 
     fn persist(mut self, destination: &Path) -> Result<(), ActionCacheError> {
         if destination.exists() {
-            return Err(ActionCacheError::Io {
+            return Err(ActionCacheError::IO {
                 operation: "publish cached output",
                 source: std::io::Error::new(
                     std::io::ErrorKind::AlreadyExists,
@@ -596,7 +596,7 @@ impl CacheTempFile {
         let path = self.path.take().expect("live cache temporary file must have a path");
         if let Err(source) = std::fs::rename(&path, destination) {
             self.path = Some(path);
-            return Err(ActionCacheError::Io {
+            return Err(ActionCacheError::IO {
                 operation: "publish cached output",
                 source,
             });

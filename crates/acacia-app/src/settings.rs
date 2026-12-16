@@ -104,7 +104,7 @@ pub enum SettingsError {
     DuplicateKey(&'static str),
     #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
 }
 
 pub type PreparedSettingsApply = Box<dyn FnOnce(&mut World)>;

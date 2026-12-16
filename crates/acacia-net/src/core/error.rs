@@ -10,7 +10,7 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum NetError {
     #[error("io error: {0}")]
-    Io(String),
+    IO(String),
 
     #[error("codec error: {0}")]
     Codec(String),

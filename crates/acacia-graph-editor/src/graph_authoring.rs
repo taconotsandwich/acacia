@@ -309,7 +309,7 @@ pub enum GraphAuthoringError {
     #[error(transparent)]
     Project(Box<EditorProjectError>),
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error(transparent)]
     GraphSource(#[from] GraphSourceError),
     #[error(transparent)]

@@ -436,7 +436,7 @@ fn read_settings_source(settings_path: &Path) -> Result<(Vec<u8>, bool), EditorP
     match std::fs::read(settings_path) {
         Ok(bytes) => Ok((bytes, false)),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok((Vec::new(), true)),
-        Err(err) => Err(EditorProjectError::Io(err)),
+        Err(err) => Err(EditorProjectError::IO(err)),
     }
 }
 

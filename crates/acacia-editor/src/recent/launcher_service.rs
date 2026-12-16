@@ -51,7 +51,7 @@ pub enum LauncherServiceError {
     Manifest(#[from] acacia_project::manifest::ManifestError),
 
     #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 }
 
 impl From<EditorProjectError> for LauncherServiceError {

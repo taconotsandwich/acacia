@@ -94,7 +94,7 @@ impl DraftPreviewSpec for MontageEditorSession {
     fn error_kind(error: &Self::Error) -> EditorCommandErrorKind {
         match error {
             MontageAuthoringError::Project(error) => base_project_error_kind(error),
-            MontageAuthoringError::Io(_) => EditorCommandErrorKind::Io,
+            MontageAuthoringError::IO(_) => EditorCommandErrorKind::IO,
             MontageAuthoringError::NoOpenMontage | MontageAuthoringError::UnsavedDraft => EditorCommandErrorKind::State,
             MontageAuthoringError::ExternalSourceChange => EditorCommandErrorKind::Asset,
             _ => EditorCommandErrorKind::Validation,

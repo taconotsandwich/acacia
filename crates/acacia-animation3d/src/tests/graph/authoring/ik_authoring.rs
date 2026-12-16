@@ -8,7 +8,7 @@ use glam::{Mat4, Quat, Vec3};
 
 use crate::graph::authoring::schema::node_kind;
 use crate::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, IkEdit, IkEditError, IkRowKind, ik_edit, ik_issues, ik_rows, ik_skeleton,
+    AnimationGraphDescriptorKeys as Keys, IKEdit, IKEditError, IKRowKind, ik_edit, ik_issues, ik_rows, ik_skeleton,
     ik_solve, is_ik_node,
 };
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -56,7 +56,7 @@ fn node(kind: &str) -> GraphNode {
         .expect("top level kind")
 }
 
-fn apply(node: &mut GraphNode, edit: IkEdit<'_>) {
+fn apply(node: &mut GraphNode, edit: IKEdit<'_>) {
     let change = ik_edit(node, edit).expect("edit applies");
     match change.value {
         Some(value) => node.properties.insert(change.property, value),
@@ -65,11 +65,11 @@ fn apply(node: &mut GraphNode, edit: IkEdit<'_>) {
 }
 
 fn set(node: &mut GraphNode, path: &str, value: &str) {
-    apply(node, IkEdit::Set { path, value });
+    apply(node, IKEdit::Set { path, value });
 }
 
 fn add(node: &mut GraphNode, path: &str) {
-    apply(node, IkEdit::Add { path });
+    apply(node, IKEdit::Add { path });
 }
 
 fn value_of(node: &GraphNode, path: &str) -> String {
@@ -157,7 +157,7 @@ fn rows_read_the_defaults_lowering_assumes() {
         .expect("pole row");
     assert_eq!(
         pole.kind,
-        IkRowKind::Variable {
+        IKRowKind::Variable {
             data_type: Keys::TYPE_VEC3,
             required: false
         }
@@ -173,30 +173,30 @@ fn rows_read_the_defaults_lowering_assumes() {
 fn an_edit_refuses_what_its_field_cannot_hold() {
     let mut chain = node(Keys::NODE_IK_CHAIN);
     let solver = Keys::PROPERTY_SOLVER;
-    let refused = |node: &GraphNode, path, value| ik_edit(node, IkEdit::Set { path, value }).expect_err(value);
+    let refused = |node: &GraphNode, path, value| ik_edit(node, IKEdit::Set { path, value }).expect_err(value);
     assert_eq!(
         refused(&chain, solver, "Newton"),
-        IkEditError::InvalidChoice(&["FABRIK", "CCD"])
+        IKEditError::InvalidChoice(&["FABRIK", "CCD"])
     );
     assert_eq!(
         refused(&chain, Keys::PROPERTY_SOFT_REACH, "fast"),
-        IkEditError::InvalidNumber("fast".to_owned())
+        IKEditError::InvalidNumber("fast".to_owned())
     );
     assert_eq!(
         refused(&chain, Keys::PROPERTY_SOFT_REACH, "NaN"),
-        IkEditError::InvalidNumber("NaN".to_owned())
+        IKEditError::InvalidNumber("NaN".to_owned())
     );
     assert_eq!(
         refused(&chain, Keys::PROPERTY_MAX_ITERATIONS, "300"),
-        IkEditError::InvalidInteger { max: 255 }
+        IKEditError::InvalidInteger { max: 255 }
     );
     assert_eq!(
         refused(&chain, Keys::PROPERTY_TARGET_PARAM, "x"),
-        IkEditError::InvalidVariable
+        IKEditError::InvalidVariable
     );
     assert_eq!(
         refused(&chain, "acacia.animation3d.property.nope", "1"),
-        IkEditError::StaleField
+        IKEditError::StaleField
     );
     set(&mut chain, solver, "CCD");
     assert_eq!(value_of(&chain, solver), "CCD");
@@ -216,18 +216,18 @@ fn a_list_grows_and_shrinks_and_refuses_a_stale_index() {
     set(&mut chain, &format!("{path}/1"), "3");
     apply(
         &mut chain,
-        IkEdit::Remove {
+        IKEdit::Remove {
             path: &format!("{path}/0"),
         },
     );
     assert_eq!(value_of(&chain, &format!("{path}/0")), "3");
     assert_eq!(value_of(&chain, &format!("{path}/1")), "2");
     let stale = format!("{path}/7");
-    assert!(ik_edit(&chain, IkEdit::Remove { path: &stale }).is_err());
+    assert!(ik_edit(&chain, IKEdit::Remove { path: &stale }).is_err());
     assert!(
         ik_edit(
             &chain,
-            IkEdit::Set {
+            IKEdit::Set {
                 path: &stale,
                 value: "1"
             }
@@ -238,7 +238,7 @@ fn a_list_grows_and_shrinks_and_refuses_a_stale_index() {
     assert!(
         ik_edit(
             &chain,
-            IkEdit::Add {
+            IKEdit::Add {
                 path: Keys::PROPERTY_SOLVER
             }
         )

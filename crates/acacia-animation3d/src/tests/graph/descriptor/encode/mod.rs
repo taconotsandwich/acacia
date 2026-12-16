@@ -234,7 +234,7 @@ fn chain_ik_node() -> AnimationNodeDescriptor {
             max_iterations: 23,
             convergence_threshold: 0.0025,
             soft_reach: 0.25,
-            solver: ChainIKSolver::FABRIK,
+            solver: ChainIKSolver::Fabrik,
         },
     }
 }

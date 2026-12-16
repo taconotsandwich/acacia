@@ -163,7 +163,7 @@ pub use morph_schema::{
     is_csharp_identifier, morph_render_node_name, render_morph_binding_descriptor,
 };
 pub use settings::{
-    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
+    CubicSplineMode, LightmapUVImportSettings, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
     ModelImportSettings,
 };
 pub use settings_decode::{canonical_model_texture_reference, decode_model_import_settings};

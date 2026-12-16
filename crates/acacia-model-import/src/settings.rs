@@ -66,7 +66,7 @@ impl ModelImportCapabilities {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelImportSettings {
-    pub lightmap_uvs: LightmapUvImportSettings,
+    pub lightmap_uvs: LightmapUVImportSettings,
     pub generate_node: bool,
     pub import_materials: bool,
     pub import_animations: bool,
@@ -98,13 +98,13 @@ pub struct ModelImportSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LightmapUvImportSettings {
+pub struct LightmapUVImportSettings {
     pub generate_lightmap_uvs: bool,
     pub padding_texels: u32,
     pub resolution: u32,
 }
 
-impl Default for LightmapUvImportSettings {
+impl Default for LightmapUVImportSettings {
     fn default() -> Self {
         Self {
             generate_lightmap_uvs: false,

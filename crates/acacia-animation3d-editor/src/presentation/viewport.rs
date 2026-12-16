@@ -9,7 +9,7 @@ use acacia_editor::presentation::preview::AssetPreviewSelection;
 use acacia_editor::state::EditorPanelSnapshot;
 
 #[cfg(feature = "graph")]
-use crate::ik_authoring::IkPanelView;
+use crate::ik_authoring::IKPanelView;
 use crate::montage_authoring::MontageEditorSnapshot;
 use crate::motion_database_authoring::MotionDatabaseEditorSnapshot;
 use crate::pose_preview::{PoseGraphPreviewView, PoseMaskView};
@@ -96,7 +96,7 @@ fn preview<'a>(
     let selected = |asset_id: &AssetId| asset_id.to_string() == snapshot.selected_asset_id;
     let views = &snapshot.extensions;
     #[cfg(feature = "graph")]
-    if let Some(view) = views.get::<IkPanelView>().filter(|view| selected(&view.asset_id)) {
+    if let Some(view) = views.get::<IKPanelView>().filter(|view| selected(&view.asset_id)) {
         return shown(
             "ik",
             ik_key(

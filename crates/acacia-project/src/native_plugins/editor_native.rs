@@ -21,7 +21,7 @@ pub enum EditorNativeImageError {
     #[error("{0}")]
     NativePlugin(#[from] NativePluginError),
     #[error("{0}")]
-    Io(#[from] io::Error),
+    IO(#[from] io::Error),
     #[error("{0}")]
     Json(#[from] serde_json::Error),
     #[error(

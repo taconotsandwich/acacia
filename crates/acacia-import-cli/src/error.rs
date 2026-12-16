@@ -15,7 +15,7 @@ pub enum ImportCliError {
     Asset(#[from] acacia_loader::AssetError),
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error("no assets/ directory under {}", .project.display())]
     MissingAssetsDirectory { project: PathBuf },

@@ -38,7 +38,7 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
         }
-        let source = self.source_resolver.resolve(source_path).map_err(NodeError::Io)?;
+        let source = self.source_resolver.resolve(source_path).map_err(NodeError::IO)?;
         let node_file = match source {
             ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
             ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read::read_binary(&bytes)

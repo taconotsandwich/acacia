@@ -49,7 +49,7 @@ impl LauncherProjectCommand {
         let kind = match error {
             LauncherServiceError::EmptyPath | LauncherServiceError::InvalidPath(_) => EditorHostErrorKind::Validation,
             LauncherServiceError::Project(_) | LauncherServiceError::Manifest(_) => EditorHostErrorKind::Project,
-            LauncherServiceError::Io(_) => EditorHostErrorKind::Io,
+            LauncherServiceError::IO(_) => EditorHostErrorKind::IO,
         };
         self.failure_response(kind, error)
     }

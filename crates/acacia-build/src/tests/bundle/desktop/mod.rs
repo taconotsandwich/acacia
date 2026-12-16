@@ -272,7 +272,7 @@ platforms = ["macos"]
 
     let error = bundle_macos(&output, "TestGame", &executable, None, None, None, &|| false).unwrap_err();
 
-    let crate::BuildError::Io(error) = error else {
+    let crate::BuildError::IO(error) = error else {
         panic!("expected file failure");
     };
     assert_eq!(error.kind(), ErrorKind::NotFound);

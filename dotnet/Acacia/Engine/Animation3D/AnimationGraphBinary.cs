@@ -255,8 +255,8 @@ internal static class AnimationGraphBinary
                 writer.Write(foot.Input.Value);
                 writer.Write(foot.LeftFoot.Value);
                 writer.Write(foot.RightFoot.Value);
-                WriteBoneChain(writer, foot.LeftIkChain);
-                WriteBoneChain(writer, foot.RightIkChain);
+                WriteBoneChain(writer, foot.LeftIKChain);
+                WriteBoneChain(writer, foot.RightIKChain);
                 writer.Write(foot.Hip.Value);
                 AnimationGraph.RequireNonNegative(foot.Settings.RaycastHeight, nameof(foot));
                 AnimationGraph.RequireNonNegative(foot.Settings.RaycastDistance, nameof(foot));

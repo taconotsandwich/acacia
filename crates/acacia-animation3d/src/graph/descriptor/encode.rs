@@ -415,8 +415,8 @@ fn write_fixed_bone_chain(writer: &mut GraphWriter, chain: [u16; 3]) {
 
 fn write_chain_solver(writer: &mut GraphWriter, solver: ChainIKSolver) {
     writer.write_u8(match solver {
-        ChainIKSolver::CCD => 0,
-        ChainIKSolver::FABRIK => 1,
+        ChainIKSolver::Ccd => 0,
+        ChainIKSolver::Fabrik => 1,
     });
 }
 

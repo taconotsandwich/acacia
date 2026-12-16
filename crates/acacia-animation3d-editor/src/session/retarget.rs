@@ -99,7 +99,7 @@ impl DraftPreviewSpec for RetargetEditorSession {
     fn error_kind(error: &Self::Error) -> EditorCommandErrorKind {
         match error {
             RetargetAuthoringError::Project(error) => base_project_error_kind(error),
-            RetargetAuthoringError::Io(_) => EditorCommandErrorKind::Io,
+            RetargetAuthoringError::IO(_) => EditorCommandErrorKind::IO,
             RetargetAuthoringError::NoOpenMap | RetargetAuthoringError::UnsavedDraft => EditorCommandErrorKind::State,
             RetargetAuthoringError::ExternalSourceChange => EditorCommandErrorKind::Asset,
             _ => EditorCommandErrorKind::Validation,

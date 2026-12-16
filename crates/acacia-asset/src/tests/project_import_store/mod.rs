@@ -395,7 +395,7 @@ fn optional_metadata_reads_only_a_missing_path_as_absent() {
         panic!("a path below a regular file read as absent or present");
     };
     assert!(
-        matches!(&error, AssetRegistryError::Io(source) if source.kind() == std::io::ErrorKind::NotADirectory),
+        matches!(&error, AssetRegistryError::IO(source) if source.kind() == std::io::ErrorKind::NotADirectory),
         "{error}"
     );
 }

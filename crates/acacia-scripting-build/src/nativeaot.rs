@@ -35,7 +35,7 @@ pub enum NativeAotError {
     #[error("project file not found at {0}")]
     ProjectNotFound(String),
     #[error("io error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error(transparent)]
     DotnetSdk(#[from] DotnetSdkError),
     #[error(transparent)]

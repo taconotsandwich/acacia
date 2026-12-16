@@ -11,7 +11,7 @@ use crate::dev_bundle::process::format_exit_status;
 pub enum NativeLibsError {
     ToolRequirement(ToolRequirementError),
     NativeLibrary(NativeLibraryError),
-    Io {
+    IO {
         action: &'static str,
         path: PathBuf,
         source: io::Error,
@@ -72,7 +72,7 @@ impl fmt::Display for NativeLibsError {
         match self {
             Self::ToolRequirement(error) => error.fmt(f),
             Self::NativeLibrary(error) => error.fmt(f),
-            Self::Io { action, path, source } => write!(f, "{action} {}: {source}", path.display()),
+            Self::IO { action, path, source } => write!(f, "{action} {}: {source}", path.display()),
             Self::CopyPath {
                 source_path,
                 destination,
@@ -138,7 +138,7 @@ impl std::error::Error for NativeLibsError {
         match self {
             Self::ToolRequirement(error) => Some(error),
             Self::NativeLibrary(error) => Some(error),
-            Self::Io { source, .. } | Self::CopyPath { source, .. } | Self::Spawn { source, .. } => Some(source),
+            Self::IO { source, .. } | Self::CopyPath { source, .. } | Self::Spawn { source, .. } => Some(source),
             Self::ParseBinary { source, .. } => Some(source),
             Self::NonZeroExit { .. }
             | Self::ToolIsSymlink { .. }

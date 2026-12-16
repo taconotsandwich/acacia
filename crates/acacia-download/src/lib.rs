@@ -68,7 +68,7 @@ pub enum DownloadError {
     #[error("could not allocate a unique temporary archive")]
     TemporaryArchive,
     #[error("{operation} at {path}: {source}")]
-    Io {
+    IO {
         operation: &'static str,
         path: PathBuf,
         #[source]
@@ -78,7 +78,7 @@ pub enum DownloadError {
 
 impl DownloadError {
     fn io(operation: &'static str, path: impl Into<PathBuf>, source: std::io::Error) -> Self {
-        Self::Io {
+        Self::IO {
             operation,
             path: path.into(),
             source,

@@ -77,7 +77,7 @@ fn reflect_stage_io(
     module: &naga::Module,
     ty: naga::Handle<naga::Type>,
     binding: Option<&naga::Binding>,
-    locations: &mut Vec<ShaderLocationIo>,
+    locations: &mut Vec<ShaderLocationIO>,
     built_ins: &mut Vec<naga::BuiltIn>,
     built_in_components: &mut u32,
 ) -> RhiResult<()> {
@@ -100,12 +100,12 @@ fn reflect_stage_io(
                 naga::TypeInner::Scalar(scalar) => (scalar, 1),
                 naga::TypeInner::Vector { size, scalar } => (scalar, size as u8),
                 _ => {
-                    return Err(rejected(AshShaderError::NonScalarOrVectorLocationIo {
+                    return Err(rejected(AshShaderError::NonScalarOrVectorLocationIO {
                         location: *location,
                     }));
                 }
             };
-            locations.push(ShaderLocationIo {
+            locations.push(ShaderLocationIO {
                 location: *location,
                 blend_src: *blend_src,
                 ty: ShaderNumericType {
@@ -120,7 +120,7 @@ fn reflect_stage_io(
         }
         None => {
             let naga::TypeInner::Struct { ref members, .. } = module.types[ty].inner else {
-                return Err(rejected(AshShaderError::UnboundStageIoLeaf));
+                return Err(rejected(AshShaderError::UnboundStageIOLeaf));
             };
             for member in members {
                 reflect_stage_io(
@@ -149,7 +149,7 @@ fn type_component_count(module: &naga::Module, ty: naga::Handle<naga::Type>) -> 
             .ok_or_else(component_overflow)?,
         naga::TypeInner::Array { base, size, .. } => {
             let naga::ArraySize::Constant(size) = size else {
-                return Err(rejected(AshShaderError::UnresolvedBuiltInIoArraySize));
+                return Err(rejected(AshShaderError::UnresolvedBuiltInIOArraySize));
             };
             type_component_count(module, base)?
                 .checked_mul(size.get())
@@ -159,7 +159,7 @@ fn type_component_count(module: &naga::Module, ty: naga::Handle<naga::Type>) -> 
             sum.checked_add(type_component_count(module, member.ty)?)
                 .ok_or_else(component_overflow)
         })?,
-        _ => return Err(rejected(AshShaderError::UnsupportedBuiltInIoType)),
+        _ => return Err(rejected(AshShaderError::UnsupportedBuiltInIOType)),
     };
     Ok(count)
 }
@@ -168,12 +168,12 @@ fn scalar_component_count(scalar: naga::Scalar) -> u32 {
     u32::from(scalar.width).div_ceil(4).max(1)
 }
 
-fn reject_duplicate_locations(values: &[ShaderLocationIo]) -> RhiResult<()> {
+fn reject_duplicate_locations(values: &[ShaderLocationIO]) -> RhiResult<()> {
     if let Some(pair) = values
         .windows(2)
         .find(|pair| (pair[0].location, pair[0].blend_src) == (pair[1].location, pair[1].blend_src))
     {
-        Err(rejected(AshShaderError::DuplicateStageIoLocation {
+        Err(rejected(AshShaderError::DuplicateStageIOLocation {
             location: pair[0].location,
             blend_src: pair[0].blend_src,
         }))
@@ -183,7 +183,7 @@ fn reject_duplicate_locations(values: &[ShaderLocationIo]) -> RhiResult<()> {
 }
 
 fn component_overflow() -> RhiError {
-    rejected(AshShaderError::BuiltInIoComponentCountOverflow)
+    rejected(AshShaderError::BuiltInIOComponentCountOverflow)
 }
 
 fn rejected(error: AshShaderError) -> RhiError {

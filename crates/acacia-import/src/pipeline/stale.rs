@@ -42,7 +42,7 @@ impl ImportPipeline {
                         },
                         &self.target,
                         ImportFailurePhase::Preparation,
-                        ImportFailureKind::Io,
+                        ImportFailureKind::IO,
                         error.into(),
                     ));
                 }

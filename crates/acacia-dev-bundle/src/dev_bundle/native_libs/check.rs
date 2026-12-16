@@ -36,7 +36,7 @@ fn judged_files(bundle: &Bundle) -> Result<Vec<(PathBuf, Option<Tool>)>, NativeL
     let libs = bundle.native_libs_dir();
     if libs.is_dir() {
         let mut names: Vec<PathBuf> = fs::read_dir(&libs)
-            .map_err(|source| NativeLibsError::Io {
+            .map_err(|source| NativeLibsError::IO {
                 action: "read",
                 path: libs.clone(),
                 source,
@@ -88,7 +88,7 @@ struct Loads {
 }
 
 fn read_loads(path: &Path) -> Result<Option<Loads>, NativeLibsError> {
-    let bytes = fs::read(path).map_err(|source| NativeLibsError::Io {
+    let bytes = fs::read(path).map_err(|source| NativeLibsError::IO {
         action: "read",
         path: path.to_path_buf(),
         source,

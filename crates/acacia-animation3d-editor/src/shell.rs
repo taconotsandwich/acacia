@@ -59,7 +59,7 @@ impl ShellPanel for SkeletonPreview {
         #[cfg(feature = "graph")]
         if snapshot
             .extensions
-            .get::<crate::ik_authoring::IkPanelView>()
+            .get::<crate::ik_authoring::IKPanelView>()
             .is_some_and(|view| view.asset_id.to_string() == *selected)
         {
             return true;

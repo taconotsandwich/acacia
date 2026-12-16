@@ -7,7 +7,7 @@ fn short_timeout(_request: &ImportExecuteRequest) -> Option<Duration> {
 
 fn cleanup_request(request: &ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError> {
     std::fs::remove_file(std::path::Path::new(request.source_path()).with_extension("partial")).map_err(|source| {
-        WorkerRequestCleanupError::Io {
+        WorkerRequestCleanupError::IO {
             action: "remove fixture partial output",
             source,
         }

@@ -65,7 +65,7 @@ pub enum TileSourceError {
     NotFound,
     /// The underlying I/O subsystem failed.
     #[error("tile I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     /// The bytes were read but did not decode as a valid ATIL blob.
     #[error("tile decode error: {0}")]
     Decode(String),
@@ -140,7 +140,7 @@ impl TileSource for FilesystemTileSource {
             match tokio::fs::read(&path).await {
                 Ok(bytes) => Ok(bytes),
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(TileSourceError::NotFound),
-                Err(err) => Err(TileSourceError::Io(err)),
+                Err(err) => Err(TileSourceError::IO(err)),
             }
         })
     }

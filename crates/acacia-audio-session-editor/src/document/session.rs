@@ -302,7 +302,7 @@ fn read_source(source: &DocumentSource) -> Result<String, DocumentError> {
                 Ok(bytes) => bytes,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
                 Err(source) => {
-                    return Err(DocumentError::Io {
+                    return Err(DocumentError::IO {
                         path: path.clone(),
                         source,
                     });

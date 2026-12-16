@@ -75,7 +75,7 @@ pub enum NodeError {
 
     #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error("NodeComponentRegistry missing")]
     ComponentRegistryMissing,

@@ -111,7 +111,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
     let has_normals = !normals.is_empty();
     let has_uvs = !uvs.is_empty();
     let vertex_format = match (has_normals, has_uvs) {
-        (true, true) => MeshVertexAttributes::PositionNormalUv,
+        (true, true) => MeshVertexAttributes::PositionNormalUV,
         (true, false) => MeshVertexAttributes::PositionNormal,
         _ => MeshVertexAttributes::Position,
     };

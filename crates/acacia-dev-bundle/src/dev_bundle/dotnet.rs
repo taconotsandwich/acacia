@@ -194,7 +194,7 @@ pub(super) fn build_dotnet(
         ],
     )?;
     let nuget_out = root.join("target/dotnet/nuget");
-    std::fs::create_dir_all(&nuget_out).map_err(|source| BundleError::Io {
+    std::fs::create_dir_all(&nuget_out).map_err(|source| BundleError::IO {
         action: "create",
         path: nuget_out.clone(),
         source,
@@ -232,7 +232,7 @@ pub(super) fn copy_dotnet_bundle(
     }
 
     remove_dir_if_exists(bundle_dir)?;
-    std::fs::create_dir_all(bundle_dir).map_err(|source| BundleError::Io {
+    std::fs::create_dir_all(bundle_dir).map_err(|source| BundleError::IO {
         action: "create",
         path: bundle_dir.to_path_buf(),
         source,

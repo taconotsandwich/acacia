@@ -113,7 +113,7 @@ impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
         };
 
         std::fs::create_dir_all(output_dir).map_err(|source| {
-            crate::action_cache::ActionCacheError::Io {
+            crate::action_cache::ActionCacheError::IO {
                 operation: "create memory cache output directory",
                 source,
             }
@@ -127,7 +127,7 @@ impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
             })?;
             let output_path = output_dir.join(format!("{}.cache", output.asset_id));
             std::fs::write(&output_path, bytes).map_err(|source| {
-                crate::action_cache::ActionCacheError::Io {
+                crate::action_cache::ActionCacheError::IO {
                     operation: "write memory cache output",
                     source,
                 }
@@ -171,7 +171,7 @@ impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
         let mut objects = std::collections::BTreeMap::new();
         for (output, path) in record.outputs.iter().zip(output_paths) {
             let actual = acacia_asset::hash_file(path).map_err(|source| {
-                crate::action_cache::ActionCacheError::Io {
+                crate::action_cache::ActionCacheError::IO {
                     operation: "hash memory cache output",
                     source,
                 }
@@ -185,7 +185,7 @@ impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
                 );
             }
             let bytes = std::fs::read(path).map_err(|source| {
-                crate::action_cache::ActionCacheError::Io {
+                crate::action_cache::ActionCacheError::IO {
                     operation: "read memory cache output",
                     source,
                 }

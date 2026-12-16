@@ -629,7 +629,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             uv_sets: Vec::new(),
             indices: vec![0, 1, 2],
             bounds: Aabb3D::new(Vec3::splat(-0.5), Vec3::splat(0.5)),
-            vertex_format: MeshVertexAttributes::PositionNormalUv,
+            vertex_format: MeshVertexAttributes::PositionNormalUV,
             lods: Vec::new(),
         };
         let filter = if use_lod1 {

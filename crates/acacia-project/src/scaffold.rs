@@ -27,7 +27,7 @@ pub enum ProjectError {
     InvalidProjectName(#[from] crate::manifest::InvalidProjectName),
 
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
 
     #[error("{0}")]
     EnginePackages(#[from] acacia_engine_packages::EnginePackageError),

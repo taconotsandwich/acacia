@@ -94,7 +94,7 @@ impl DraftPreviewSpec for MotionDatabaseEditorSession {
     fn error_kind(error: &Self::Error) -> EditorCommandErrorKind {
         match error {
             MotionDatabaseAuthoringError::Project(error) => base_project_error_kind(error),
-            MotionDatabaseAuthoringError::Io(_) => EditorCommandErrorKind::Io,
+            MotionDatabaseAuthoringError::IO(_) => EditorCommandErrorKind::IO,
             MotionDatabaseAuthoringError::NoOpenDatabase | MotionDatabaseAuthoringError::UnsavedDraft => {
                 EditorCommandErrorKind::State
             }

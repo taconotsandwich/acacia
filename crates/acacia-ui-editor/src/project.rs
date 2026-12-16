@@ -16,7 +16,7 @@ pub enum UIAuthoringError {
     #[error(transparent)]
     UIDocument(#[from] crate::ui_document::UIDocumentError),
     #[error(transparent)]
-    Io(#[from] std::io::Error),
+    IO(#[from] std::io::Error),
     #[error("asset '{0}' is not an editable UI document")]
     NotEditableUIDocument(String),
     #[error("asset '{0}' is not an editable CSS stylesheet")]

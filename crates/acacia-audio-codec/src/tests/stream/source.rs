@@ -1,5 +1,5 @@
 use super::*;
-use crate::stream::io::IoMeasure;
+use crate::stream::io::IOMeasure;
 use std::io::SeekFrom;
 
 #[cfg(any(
@@ -21,7 +21,7 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
     let limit = ReadLimit::new(1024, None).unwrap();
     let source = DecoderSource::new(StreamSource::Path(file.path().into()), limit.clone());
     let mut reader = source.open().unwrap();
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let mut prefix = [0; 63];
     reader.read_exact(&mut prefix).unwrap();
     let cost = scope.finish();
@@ -29,13 +29,13 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
     assert_eq!(prefix, bytes[..63]);
 
     limit.set(256);
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let mut cached = [0; 961];
     reader.read_exact(&mut cached).unwrap();
     assert_eq!(scope.finish().calls, 0);
     assert_eq!(cached, bytes[63..1024]);
 
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let mut chunk = [0; 4096];
     reader.read_exact(&mut chunk).unwrap();
     let cost = scope.finish();
@@ -43,7 +43,7 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
     assert_eq!(chunk, bytes[1024..5120]);
 
     limit.set(2048);
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     reader.read_exact(&mut chunk).unwrap();
     let cost = scope.finish();
     assert_eq!((cost.calls, cost.bytes, cost.max_read_bytes), (2, 4096, 2048));
@@ -53,7 +53,7 @@ fn live_file_read_limits_preserve_cached_bytes_positions_and_reopened_readers() 
     assert_eq!(prefix, bytes[101..164]);
 
     limit.set(512);
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let mut reopened = source.open().unwrap();
     reopened.read_exact(&mut chunk).unwrap();
     let cost = scope.finish();
@@ -66,7 +66,7 @@ fn memory_readers_keep_their_pcm_and_do_not_report_filesystem_io() {
     let bytes: Arc<[u8]> = (0..16_384).map(|index| (index % 251) as u8).collect();
     let limit = ReadLimit::new(256, None).unwrap();
     let source = DecoderSource::new(StreamSource::Bytes(bytes.clone()), limit.clone());
-    let scope = IoMeasure::start();
+    let scope = IOMeasure::start();
     let mut reader = source.open().unwrap();
     let mut output = vec![0; 8192];
     reader.read_exact(&mut output).unwrap();

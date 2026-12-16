@@ -92,7 +92,7 @@ fn deformation_params_match_packed_word_offsets() {
 
 #[test]
 fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
-    let mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUv);
+    let mesh = triangle_mesh(MeshVertexAttributes::PositionNormalUV);
     let mut renderer = test_renderer();
     assert!(valid_deformation_inputs(&mesh, &renderer));
 

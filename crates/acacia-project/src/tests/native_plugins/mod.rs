@@ -21,7 +21,7 @@ fn a_missing_library_file_is_an_error() {
     let NativePluginError::InvalidPrebuiltLibrary { source, .. } = &error else {
         panic!("{error}")
     };
-    assert!(matches!(source.as_ref(), PrebuiltLibraryError::Io { .. }));
+    assert!(matches!(source.as_ref(), PrebuiltLibraryError::IO { .. }));
     assert_eq!(
         std::error::Error::source(&error).unwrap().to_string(),
         source.to_string()

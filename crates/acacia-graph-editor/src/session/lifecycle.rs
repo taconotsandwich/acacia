@@ -320,7 +320,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     pub(super) fn report_graph_error(&mut self, prefix: &str, error: GraphAuthoringError) -> EditorCommandResult {
         let kind = match &error {
             GraphAuthoringError::Project(error) => acacia_editor::session::project_error_kind(error),
-            GraphAuthoringError::Io(_) => EditorCommandErrorKind::Io,
+            GraphAuthoringError::IO(_) => EditorCommandErrorKind::IO,
             GraphAuthoringError::NoOpenGraph => EditorCommandErrorKind::State,
             GraphAuthoringError::ExternalSourceChange(_) | GraphAuthoringError::NotGraphAsset(_) => {
                 EditorCommandErrorKind::Asset

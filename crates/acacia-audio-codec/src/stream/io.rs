@@ -9,14 +9,14 @@ use std::time::Duration;
 use acacia_audio_effects::cost::Stopwatch;
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct IoCost {
+pub struct IOCost {
     pub elapsed: Duration,
     pub calls: u64,
     pub bytes: u64,
     pub max_read_bytes: u64,
 }
 
-impl IoCost {
+impl IOCost {
     pub fn add(&mut self, other: Self) {
         self.elapsed = self.elapsed.saturating_add(other.elapsed);
         self.calls = self.calls.saturating_add(other.calls);
@@ -26,31 +26,31 @@ impl IoCost {
 }
 
 thread_local! {
-    static CURRENT: Cell<Option<IoCost>> = const { Cell::new(None) };
+    static CURRENT: Cell<Option<IOCost>> = const { Cell::new(None) };
 }
 
 /// Scopes file-call accounting to a decoder worker round. Reader buffers sit
 /// outside MeasuredReader, so cache hits do not count as filesystem calls.
-pub struct IoMeasure {
-    previous: Option<IoCost>,
+pub struct IOMeasure {
+    previous: Option<IOCost>,
     finished: bool,
     thread: PhantomData<Rc<()>>,
 }
 
-impl IoMeasure {
+impl IOMeasure {
     pub fn start() -> Self {
         Self {
-            previous: CURRENT.replace(Some(IoCost::default())),
+            previous: CURRENT.replace(Some(IOCost::default())),
             finished: false,
             thread: PhantomData,
         }
     }
 
-    pub fn finish(mut self) -> IoCost {
+    pub fn finish(mut self) -> IOCost {
         self.restore()
     }
 
-    fn restore(&mut self) -> IoCost {
+    fn restore(&mut self) -> IOCost {
         let measured = CURRENT.get().unwrap_or_default();
         let previous = self.previous.map(|mut previous| {
             previous.add(measured);
@@ -62,7 +62,7 @@ impl IoMeasure {
     }
 }
 
-impl Drop for IoMeasure {
+impl Drop for IOMeasure {
     fn drop(&mut self) {
         if !self.finished {
             self.restore();
@@ -79,7 +79,7 @@ pub fn measured<T>(operation: impl FnOnce() -> io::Result<T>, bytes: impl FnOnce
     let elapsed = watch.elapsed();
     CURRENT.set(CURRENT.get().map(|mut cost| {
         let bytes = result.as_ref().map(bytes).unwrap_or(0);
-        cost.add(IoCost {
+        cost.add(IOCost {
             elapsed,
             calls: 1,
             bytes,

@@ -188,7 +188,7 @@ impl MetalDevice {
             .into_mach_port()
             .map_err(|_| invalid(DescriptorValidationError::SharedMemoryHandleWrongKind { expected: "Mach port" }))?;
         let surface = IOSurfaceRef::lookup_from_mach_port(port.as_raw())
-            .ok_or(invalid(DescriptorValidationError::SharedMemoryMachPortMissingIoSurface))?;
+            .ok_or(invalid(DescriptorValidationError::SharedMemoryMachPortMissingIOSurface))?;
         drop(port);
         let actual = [surface.width(), surface.height()];
         let expected = [descriptor.size.width, descriptor.size.height];

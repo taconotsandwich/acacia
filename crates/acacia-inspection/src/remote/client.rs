@@ -374,7 +374,7 @@ fn dial_and_handshake(
 ) -> DialOutcome {
     let mut stream = match open_wire_stream(endpoint, options.connect_timeout) {
         Ok(stream) => stream,
-        Err(RemoteWireError::Io(err)) if err.kind() == io::ErrorKind::ConnectionRefused => {
+        Err(RemoteWireError::IO(err)) if err.kind() == io::ErrorKind::ConnectionRefused => {
             return DialOutcome::ConnectionRefused(err.to_string());
         }
         Err(err) => return DialOutcome::Failed(err.to_string()),
@@ -473,7 +473,7 @@ fn connect_any_socket_addr(addrs: &[SocketAddr], timeout: Duration) -> Result<Tc
             Err(err) => last_err = Some(err),
         }
     }
-    Err(RemoteWireError::Io(last_err.unwrap_or_else(|| {
+    Err(RemoteWireError::IO(last_err.unwrap_or_else(|| {
         io::Error::new(io::ErrorKind::AddrNotAvailable, "no resolved addresses")
     })))
 }

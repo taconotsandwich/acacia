@@ -61,7 +61,7 @@ fn stylesheets_outside_the_assets_and_bad_package_ids_are_refused() {
     let missing = assets(&[("panel.html", PANEL)]);
     assert!(matches!(
         prepare_assets("fixture-package", missing.path(), out.path()),
-        Err(PrepareAssetsError::Io { .. })
+        Err(PrepareAssetsError::IO { .. })
     ));
     let root = assets(&[]);
     for package in ["", "Fixture", "fixture/package"] {

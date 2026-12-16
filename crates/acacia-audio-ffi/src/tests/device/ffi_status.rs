@@ -81,7 +81,7 @@ fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() 
         diagnostics.record_stream_cost(
             0,
             Duration::from_micros(120),
-            acacia_audio_codec::stream::io::IoCost {
+            acacia_audio_codec::stream::io::IOCost {
                 elapsed: Duration::from_micros(80),
                 calls: 3,
                 bytes: u64::from(u32::MAX) + 9,

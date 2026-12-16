@@ -78,7 +78,7 @@ fn link_state_tells_missing_links_from_paths_that_cannot_be_inspected() {
     assert!(
         matches!(
             err,
-            InstallError::Io {
+            InstallError::IO {
                 action: "inspect",
                 ref path,
                 ..
@@ -101,7 +101,7 @@ fn create_symlink_links_a_new_path_and_refuses_an_existing_one() {
     assert!(
         matches!(
             err,
-            InstallError::IoTransfer {
+            InstallError::IOTransfer {
                 action: "link",
                 prep: "to",
                 ref first,
