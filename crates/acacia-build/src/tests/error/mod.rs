@@ -17,7 +17,16 @@ fn conversion_preserves_the_structured_import_failure() {
     let BuildError::Import(converted) = BuildError::from(failure.clone()) else {
         panic!("import failure converted through the wrong build error variant");
     };
-    assert_eq!(converted, failure);
+    assert_eq!(*converted, failure);
+}
+
+#[test]
+fn build_error_stays_under_the_clippy_large_error_limit() {
+    let size = std::mem::size_of::<BuildError>();
+    assert!(
+        size < 128,
+        "BuildError is {size} bytes, at or over clippy's 128-byte result_large_err limit"
+    );
 }
 
 #[test]
