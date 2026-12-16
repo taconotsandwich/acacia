@@ -371,8 +371,8 @@
     <Compile Include="Terrain2D/EditorShapeOutlineNearest.cs" AcaciaEnginePackages="acacia-terrain2d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="Terrain2D/NativeEditorHostWire.ShapeOutline.cs" AcaciaEnginePackages="acacia-terrain2d" />
-    <Compile Include="Terrain2D/EditorPluginBootstrap.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="NativeEditorHostWire.ShapeOutline.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="EditorPluginBootstrap.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/ShapePointValues.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DShapeTool.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DShapeTool.Pointer.cs" AcaciaEnginePackages="acacia-terrain2d" />
@@ -389,7 +389,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Tilemap3D/Tilemap3DPaintMode.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DBrush.cs" AcaciaEnginePackages="acacia-tilemap3d" />
-    <Compile Include="Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="EditorPluginBootstrap.Tilemap3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DValues.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DTile.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPart.cs" AcaciaEnginePackages="acacia-tilemap3d" />

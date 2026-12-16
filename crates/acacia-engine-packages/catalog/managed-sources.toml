@@ -2775,8 +2775,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-terrain2d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
-  "Terrain2D/NativeEditorHostWire.ShapeOutline.cs",
-  "Terrain2D/EditorPluginBootstrap.Terrain2D.cs",
+  "NativeEditorHostWire.ShapeOutline.cs",
+  "EditorPluginBootstrap.Terrain2D.cs",
   "Terrain2D/ShapePointValues.cs",
   "Terrain2D/Terrain2DShapeTool.cs",
   "Terrain2D/Terrain2DShapeTool.Pointer.cs",
@@ -2802,7 +2802,7 @@ requirements = [["acacia-tilemap3d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Tilemap3D/Tilemap3DPaintMode.cs",
   "Tilemap3D/Tilemap3DBrush.cs",
-  "Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs",
+  "EditorPluginBootstrap.Tilemap3D.cs",
   "Tilemap3D/Tilemap3DValues.cs",
   "Tilemap3D/Tilemap3DTile.cs",
   "Tilemap3D/Tilemap3DPart.cs",
