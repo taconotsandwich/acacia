@@ -2,8 +2,8 @@ use super::*;
 use acacia_gpu::GpuTextureId;
 use acacia_render::pass::PassKind;
 
-fn default_feature() -> GpuCullFeature {
-    GpuCullFeature::default()
+fn default_feature() -> AcaciaGpuCullFeature {
+    AcaciaGpuCullFeature::default()
 }
 
 // --- Metadata tests ---
@@ -56,7 +56,7 @@ fn indirect_args_size_is_20_bytes() {
 
 #[test]
 fn visible_instances_size_matches_max() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         max_instances: 1024,
         ..Default::default()
     };
@@ -65,7 +65,7 @@ fn visible_instances_size_matches_max() {
 
 #[test]
 fn instance_data_size_matches_max() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         max_instances: 1024,
         ..Default::default()
     };
@@ -74,7 +74,7 @@ fn instance_data_size_matches_max() {
 
 #[test]
 fn multi_batch_indirect_args_hold_one_record_per_batch_and_at_least_one() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         multi_batch: Some(MultiBatchCull {
             batch_count: 3,
             max_per_batch: 64,
@@ -83,7 +83,7 @@ fn multi_batch_indirect_args_hold_one_record_per_batch_and_at_least_one() {
     };
     assert_eq!(feature.indirect_args_size(), 3 * 20);
 
-    let empty = GpuCullFeature {
+    let empty = AcaciaGpuCullFeature {
         multi_batch: Some(MultiBatchCull {
             batch_count: 0,
             max_per_batch: 64,
@@ -95,7 +95,7 @@ fn multi_batch_indirect_args_hold_one_record_per_batch_and_at_least_one() {
 
 #[test]
 fn zero_max_instances_sizes() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         max_instances: 0,
         ..Default::default()
     };
@@ -106,7 +106,7 @@ fn zero_max_instances_sizes() {
 
 // --- Graph construction tests ---
 
-fn build_graph(feature: &GpuCullFeature) -> RenderGraph {
+fn build_graph(feature: &AcaciaGpuCullFeature) -> RenderGraph {
     let world = World::new();
     let mut graph = RenderGraph::new(1920, 1080);
     feature.build(&mut graph, &world);
@@ -187,7 +187,7 @@ fn upload_comes_before_cull_in_compiled_graph() {
 
 #[test]
 fn zero_max_instances_builds_without_error() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         max_instances: 0,
         ..Default::default()
     };
@@ -206,7 +206,7 @@ fn default_has_hiz_enabled() {
 
 #[test]
 fn hiz_disabled_builds_without_hiz_pyramid() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         hiz_enabled: false,
         ..Default::default()
     };
@@ -221,7 +221,7 @@ fn hiz_enabled_without_pyramid_resource_builds_ok() {
     // hiz_enabled is true, but no AcaciaHiZBuildFeature was registered so
     // hiz_pyramid does not exist in the graph. The feature should
     // gracefully skip the HiZ dependency.
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         hiz_enabled: true,
         ..Default::default()
     };
@@ -272,7 +272,7 @@ fn single_phase_produces_three_resources() {
 
 #[test]
 fn two_phase_produces_rejected_buffer() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         two_phase: Some(TwoPhaseCull { max_rejected: 0 }),
         ..Default::default()
     };
@@ -293,7 +293,7 @@ fn rejected_indices_size_none_when_disabled() {
 #[test]
 fn rejected_indices_size_defaults_to_max_instances_plus_count() {
     // max_rejected = 0 means "size for the worst case (every instance)".
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         max_instances: 1024,
         two_phase: Some(TwoPhaseCull { max_rejected: 0 }),
         ..Default::default()
@@ -304,7 +304,7 @@ fn rejected_indices_size_defaults_to_max_instances_plus_count() {
 
 #[test]
 fn rejected_indices_size_uses_explicit_capacity() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         max_instances: 1024,
         two_phase: Some(TwoPhaseCull { max_rejected: 16 }),
         ..Default::default()
@@ -314,7 +314,7 @@ fn rejected_indices_size_uses_explicit_capacity() {
 
 #[test]
 fn two_phase_build_declares_rejected_resource() {
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         two_phase: Some(TwoPhaseCull { max_rejected: 0 }),
         ..Default::default()
     };

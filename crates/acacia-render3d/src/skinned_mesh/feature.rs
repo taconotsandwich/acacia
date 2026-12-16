@@ -15,9 +15,9 @@ pub fn depend_on_skinned_deformation(builder: &mut acacia_render::PassBuilder<'_
     }
 }
 
-pub struct SkinnedMeshDeformFeature;
+pub struct AcaciaSkinnedMeshDeformFeature;
 
-impl AcaciaRenderFeature for SkinnedMeshDeformFeature {
+impl AcaciaRenderFeature for AcaciaSkinnedMeshDeformFeature {
     fn id(&self) -> &'static str {
         "acacia::skinned_mesh_deform"
     }

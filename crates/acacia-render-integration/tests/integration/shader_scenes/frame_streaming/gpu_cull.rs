@@ -7,7 +7,7 @@ use acacia_material::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_b
 use acacia_material::opaque_batches::{AlphaVariant, BatchPipelineSpec, OpaqueBucket, OpaqueCompactionFeature};
 use acacia_render::feature::AcaciaRenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::gpu_cull::GpuCullFeature;
+use acacia_render3d::gpu_cull::AcaciaGpuCullFeature;
 use acacia_render3d::{InstanceBuffer, InstanceData, InstanceTable};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
@@ -121,7 +121,7 @@ fn still_frames_write_no_cull_parameters() {
     let features = [
         FeatureCase {
             name: "kept",
-            feature: Box::new(GpuCullFeature {
+            feature: Box::new(AcaciaGpuCullFeature {
                 max_instances: 64,
                 hiz_enabled: false,
                 ..Default::default()

@@ -9,7 +9,7 @@ use acacia_gpu::api::{
     RenderPipeline, RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
-use acacia_material::{CloudQuality, SkyFeature};
+use acacia_material::{CloudQuality, AcaciaSkyFeature};
 use acacia_render::{AcaciaRenderFeature, RenderGraph, RenderTargetSettings};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
@@ -241,7 +241,7 @@ impl Fixture {
                 context.pass().draw(0..3, 0..1);
             });
         });
-        SkyFeature {
+        AcaciaSkyFeature {
             clouds_quality: quality,
             ..Default::default()
         }

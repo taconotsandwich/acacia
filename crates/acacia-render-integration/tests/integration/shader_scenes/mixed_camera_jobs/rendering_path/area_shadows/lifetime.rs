@@ -5,13 +5,13 @@ use acacia_ecs::{Entity, World};
 use acacia_gpu::{BufferStore, GpuTextureId, TextureStore};
 use acacia_light3d::{PointLight3D, ShadowState, SpotLight};
 use acacia_material::light_buffer::{GpuLight3D, LightBuffer3D};
-use acacia_material::shadow_feature::ShadowFeature;
+use acacia_material::shadow_feature::AcaciaShadowFeature;
 use acacia_render::{AcaciaRenderFeature, RenderGraph};
 use acacia_render3d::Camera3D;
 
 fn map_handle(app: &App) -> GpuTextureId {
     let mut output = RenderGraph::new(SIZE, SIZE);
-    ShadowFeature.build(&mut output, &app.world);
+    AcaciaShadowFeature.build(&mut output, &app.world);
     output
         .imported_texture("shadow_spot_array")
         .expect("output imports frame-owned map")
@@ -90,7 +90,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             drop(visible);
             assert_eq!(map_handle(&app), handle);
             let mut frame = RenderGraph::frame_scoped(SIZE, SIZE);
-            ShadowFeature.build_frame(&mut frame, &app.world);
+            AcaciaShadowFeature.build_frame(&mut frame, &app.world);
             let compiled = frame.compile().expect("frame shadow graph compiles");
             let names = acacia_render::debug::compiled_pass_names(&frame, &compiled);
             assert_eq!(

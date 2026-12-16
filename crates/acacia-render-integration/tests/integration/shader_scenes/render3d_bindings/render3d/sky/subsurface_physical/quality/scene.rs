@@ -98,7 +98,7 @@ impl Scene {
         pipeline.shape_for(Some(acacia_render::RenderingPath::Deferred));
         acacia_render::config::insert_feature_in_canonical_order(
             pipeline,
-            Box::new(acacia_material::SubsurfaceFeature::new()),
+            Box::new(acacia_material::AcaciaSubsurfaceFeature::new()),
         );
         let capture = probe.install(&mut app, gpu, SIZE);
         Self {

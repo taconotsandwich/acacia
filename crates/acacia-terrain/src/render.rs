@@ -4,7 +4,7 @@
 //!
 //! - [`TerrainGBufferFeature`]: writes terrain into the deferred
 //!   GBuffer (albedo / normal / metallic-roughness) and the shared
-//!   depth target. Composes with `acacia-material::GBufferFeature`
+//!   depth target. Composes with `acacia-material::AcaciaGBufferFeature`
 //!   by reading the existing `"depth"` resource if present so terrain
 //!   and meshes share one depth buffer.
 //! - [`TerrainShadowFeature`]: depth-only pass writing into the
@@ -129,7 +129,7 @@ impl AcaciaRenderFeature for TerrainGBufferFeature {
             b.write_color(resources::METALLIC_ROUGHNESS, targets.metallic_roughness_format);
             b.write_color(resources::EMISSIVE, targets.emissive_format);
             b.write_color(resources::MODEL, targets.model_format);
-            // Over what `acacia-material::GBufferFeature` drew when it ran
+            // Over what `acacia-material::AcaciaGBufferFeature` drew when it ran
             // first, each target loading it, so the passes that read the
             // G-buffer and its depth see both.
             b.write_depth(resources::DEPTH, depth_format);

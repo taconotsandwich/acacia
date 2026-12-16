@@ -16,13 +16,13 @@ use crate::retarget::PipelineTarget;
 pub use acacia_render3d::CloudQuality;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SkyFeature {
+pub struct AcaciaSkyFeature {
     pub aerial_slices: u32,
     pub environment_update: SkyEnvironmentUpdate,
     pub clouds_quality: CloudQuality,
 }
 
-impl Default for SkyFeature {
+impl Default for AcaciaSkyFeature {
     fn default() -> Self {
         Self {
             aerial_slices: 32,
@@ -32,7 +32,7 @@ impl Default for SkyFeature {
     }
 }
 
-/// Error parsing authored settings for [`SkyFeature`].
+/// Error parsing authored settings for [`AcaciaSkyFeature`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum SkyFeatureSettingsError {
     UnknownSetting(String),
@@ -66,7 +66,7 @@ impl From<acacia_render::RenderSettingError> for SkyFeatureSettingsError {
     }
 }
 
-impl SkyFeature {
+impl AcaciaSkyFeature {
     pub fn from_settings(settings: &acacia_binary::Table) -> Result<Self, SkyFeatureSettingsError> {
         use acacia_render::config::settings::{setting_u32, setting_u32_in_range};
 
@@ -85,7 +85,7 @@ impl SkyFeature {
     }
 }
 
-impl AcaciaRenderFeature for SkyFeature {
+impl AcaciaRenderFeature for AcaciaSkyFeature {
     fn id(&self) -> &'static str {
         "acacia::sky"
     }
@@ -158,7 +158,7 @@ impl AcaciaRenderFeature for SkyFeature {
     }
 }
 
-impl SkyFeature {
+impl AcaciaSkyFeature {
     fn build_cubemap(graph: &mut RenderGraph, world: &World) {
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()

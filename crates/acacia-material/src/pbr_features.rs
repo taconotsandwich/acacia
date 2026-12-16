@@ -22,11 +22,11 @@ mod gbuffer;
 mod gbuffer_phase2;
 mod transmissive;
 
-pub use deferred::DeferredLightingFeature;
+pub use deferred::AcaciaDeferredLightingFeature;
 pub(crate) use depth_normal::DepthNormalPrepassFeature;
 pub(crate) use forward_hiz::ForwardHiZFeature;
 pub use forward_opaque::ForwardOpaquePbrFeature;
-pub use gbuffer::GBufferFeature;
+pub use gbuffer::AcaciaGBufferFeature;
 pub(crate) use gbuffer_phase2::{GBufferPhase2Feature, Phase1DepthCopyFeature};
 pub use transmissive::ForwardTransmissiveFeature;
 

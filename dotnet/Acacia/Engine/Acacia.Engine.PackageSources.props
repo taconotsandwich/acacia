@@ -1863,7 +1863,7 @@
     <Compile Include="Rendering3D/AcaciaLightClustersFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaOpaqueFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaShadowFeatureAsset.cs" />
-    <Compile Include="Rendering3D/AcaciaSkinnedMeshFeatureAsset.cs" />
+    <Compile Include="Rendering3D/AcaciaSkinnedMeshDeformFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaSkyFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaSsaoFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaSsrFeatureAsset.cs" />

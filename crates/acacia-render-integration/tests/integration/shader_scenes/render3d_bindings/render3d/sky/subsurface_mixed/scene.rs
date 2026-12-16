@@ -8,7 +8,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{
     DiffusionProfile, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MaterialStore, PbrMaterial, ShadingModel,
-    SubsurfaceFeature,
+    AcaciaSubsurfaceFeature,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
@@ -144,7 +144,7 @@ fn setup(app: &mut App, row: Row, state: u32) {
     let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if state == 2 {
-        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
+        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
     }
 }
 

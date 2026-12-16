@@ -4,7 +4,7 @@
 //! > renderer does not panic and produces a deterministic output (defined by
 //! > registration order as the tiebreak).
 //!
-//! The CPU-side ordering in `DecalFeature::collect_decal_render_items` is
+//! The CPU-side ordering in `AcaciaDecalFeature::collect_decal_render_items` is
 //! `(priority, entity_index)`. Entity index is monotonically assigned by the
 //! ECS spawn loop, which is the "registration order" tiebreak. Two
 //! overlapping same-priority decals are therefore ordered by which one was
@@ -46,7 +46,7 @@ fn spawn_decal_at(world: &mut World, position: Vec3, priority: i32, channels: De
 
 /// The decal feature's `collect_decal_render_items` is `pub(crate)`. To
 /// observe the ordering from a black-box integration test we use the public
-/// `DecalFeature::build` -> graph compile path and assert that build does not
+/// `AcaciaDecalFeature::build` -> graph compile path and assert that build does not
 /// panic; for the ordering check we use `(priority, entity_index)` directly,
 /// which is the public sort key documented in the decal feature.
 ///

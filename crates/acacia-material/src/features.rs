@@ -15,8 +15,8 @@ mod opaque;
 pub(crate) mod project_material;
 mod transparent;
 
-pub use opaque::OpaqueUnlitFeature;
-pub use transparent::TransparentFeature;
+pub use opaque::AcaciaOpaqueFeature;
+pub use transparent::AcaciaTransparentFeature;
 pub(crate) use transparent::TransparentSortState;
 
 #[cfg(test)]

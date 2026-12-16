@@ -7,14 +7,14 @@ use acacia_render::debug::compiled_pass_names;
 
 #[test]
 fn unlit_feature_requires_nothing() {
-    let feature = OpaqueUnlitFeature;
+    let feature = AcaciaOpaqueFeature;
     let requires = feature.requires();
     assert!(requires.is_empty());
 }
 
 #[test]
 fn unlit_feature_produces_hdr_and_depth() {
-    let feature = OpaqueUnlitFeature;
+    let feature = AcaciaOpaqueFeature;
     let produces = feature.produces();
     assert!(produces.contains(&PipelineSlot::Color("hdr".into())));
     assert!(produces.contains(&PipelineSlot::Depth("depth".into())));
@@ -25,7 +25,7 @@ fn frame_graph_pass_order() {
     let mut graph = RenderGraph::new(1920, 1080);
     let world = World::new();
 
-    OpaqueUnlitFeature.build(&mut graph, &world);
+    AcaciaOpaqueFeature.build(&mut graph, &world);
     AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
@@ -41,8 +41,8 @@ fn frame_graph_pass_order() {
 fn transparent_feature_adds_its_pass() {
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
-    OpaqueUnlitFeature.build(&mut graph, &world);
-    TransparentFeature.build(&mut graph, &world);
+    AcaciaOpaqueFeature.build(&mut graph, &world);
+    AcaciaTransparentFeature.build(&mut graph, &world);
     assert_eq!(
         acacia_render::debug::pass_names(&graph),
         ["unlit_forward", "transparent"]
@@ -51,11 +51,11 @@ fn transparent_feature_adds_its_pass() {
 
 #[test]
 fn pipeline_validates_with_pbr_and_unlit() {
-    use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
+    use crate::pbr_features::{AcaciaDeferredLightingFeature, AcaciaGBufferFeature};
     let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(GBufferFeature));
-    pipeline.add_feature(Box::new(DeferredLightingFeature));
-    pipeline.add_feature(Box::new(OpaqueUnlitFeature));
+    pipeline.add_feature(Box::new(AcaciaGBufferFeature));
+    pipeline.add_feature(Box::new(AcaciaDeferredLightingFeature));
+    pipeline.add_feature(Box::new(AcaciaOpaqueFeature));
     pipeline.add_feature(Box::new(AcaciaTonemapFeature::new()));
     pipeline.add_feature(Box::new(AcaciaCompositeFeature));
     assert!(pipeline.validate().is_ok());
@@ -66,7 +66,7 @@ fn no_visible_entities_no_crash() {
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
 
-    OpaqueUnlitFeature.build(&mut graph, &world);
+    AcaciaOpaqueFeature.build(&mut graph, &world);
     AcaciaTonemapFeature::new().build(&mut graph, &world);
 
     graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);

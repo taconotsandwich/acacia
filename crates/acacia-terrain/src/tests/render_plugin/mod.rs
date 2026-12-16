@@ -105,7 +105,7 @@ fn plugin_preserves_existing_render_settings() {
 fn terrain_shadow_feature_is_ordered_between_mesh_shadows_and_gbuffer() {
     let mut app = App::new();
     let mut pipeline = AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_material::shadow_feature::ShadowFeature));
+    pipeline.add_feature(Box::new(acacia_material::shadow_feature::AcaciaShadowFeature));
     app.add_resource(pipeline);
     app.add_plugin(TerrainRenderPlugin3D);
     let pipeline = app.world.resource::<AcaciaRenderPipeline>();

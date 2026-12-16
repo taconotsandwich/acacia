@@ -3,7 +3,7 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 
 /// Forward-extended opaque PBR pass. Draws opaque metallic-roughness materials
 /// whose shading-extension lobes the G-buffer cannot hold: a specular lobe,
-/// or more than one of clearcoat, sheen and anisotropy. Registered after `DeferredLightingFeature`
+/// or more than one of clearcoat, sheen and anisotropy. Registered after `AcaciaDeferredLightingFeature`
 /// so its output composites over the deferred lighting result in `hdr`; it reads
 /// the G-buffer `depth` (loaded, then stored) so its depth-tested, depth-writing
 /// draws interleave correctly with the deferred geometry and the later skybox /
@@ -70,7 +70,7 @@ impl AcaciaRenderFeature for ForwardOpaquePbrFeature {
             let draws_gbuffer_list = !b.has_resource("albedo");
             b.write_color(&scene, hdr_format);
             // Read (not write) depth: the G-buffer already produced it and
-            // `DeferredLightingFeature` still has a read edge on it, so becoming
+            // `AcaciaDeferredLightingFeature` still has a read edge on it, so becoming
             // a second graph-level writer would form a 1->2->1 cycle. A read
             // edge still yields a writable depth attachment (LoadOp::Load +
             // StoreOp::Store), so the forward-opaque pipeline's depth_write draws

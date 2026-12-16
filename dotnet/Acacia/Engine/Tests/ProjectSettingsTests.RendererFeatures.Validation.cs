@@ -230,7 +230,7 @@ public partial class ProjectSettingsTests
             new AcaciaCompositeFeatureAsset(),
             new AcaciaGpuCullFeatureAsset(),
             new AcaciaIndirectDrawFeatureAsset(),
-            new AcaciaSkinnedMeshFeatureAsset(),
+            new AcaciaSkinnedMeshDeformFeatureAsset(),
         };
 
         var ids = features.Select(f => f.FeatureId).ToArray();
@@ -301,8 +301,8 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaCompositeFeatureAsset().IsNativeBacked);
         Assert.False(new AcaciaGpuCullFeatureAsset().IsNativeBacked);
         Assert.True(new AcaciaIndirectDrawFeatureAsset().IsNativeBacked);
-        Assert.False(new AcaciaSkinnedMeshFeatureAsset().IsNativeBacked);
-        Assert.False(new AcaciaSkinnedMeshFeatureAsset().Enabled);
+        Assert.False(new AcaciaSkinnedMeshDeformFeatureAsset().IsNativeBacked);
+        Assert.False(new AcaciaSkinnedMeshDeformFeatureAsset().Enabled);
     }
 
     [Fact]

@@ -16,7 +16,7 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
     assert!(pipeline.remove_feature("acacia::sky"));
     pipeline.insert_feature(
         sky,
-        Box::new(acacia_material::SkyFeature {
+        Box::new(acacia_material::AcaciaSkyFeature {
             clouds_quality: acacia_material::CloudQuality::High,
             ..Default::default()
         }),

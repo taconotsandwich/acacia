@@ -126,7 +126,7 @@ fn still_deferred_frames_write_no_decal_shadow_or_ibl_data() {
 fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_material::{
-        LightBuffer3D, LightClustersFeature, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
+        LightBuffer3D, AcaciaLightClustersFeature, LightingGroup, LightingSources, LightingVariant, ShadowMaps,
     };
     use acacia_render::{AcaciaRenderFeature, RenderGraph};
 
@@ -171,7 +171,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
         bind_groups: std::mem::take(&mut *app.world.resource_mut::<BindGroupStore>()),
         ..Default::default()
     };
-    let feature = LightClustersFeature::new();
+    let feature = AcaciaLightClustersFeature::new();
     let mut draw = || {
         let mut graph = RenderGraph::frame_scoped(64, 64);
         feature.build(&mut graph, &app.world);
@@ -195,7 +195,7 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
 #[test]
 fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
     use acacia_gpu::{BindGroupStore, BufferStore};
-    use acacia_material::{LightClusterParamsGpu, LightClustersFeature};
+    use acacia_material::{LightClusterParamsGpu, AcaciaLightClustersFeature};
     use acacia_render::{AcaciaRenderFeature, RenderGraph};
     use std::sync::{Arc, Mutex};
 
@@ -210,7 +210,7 @@ fn rebuilt_clusters_retain_each_graphs_parameter_snapshot() {
         bind_groups: std::mem::take(&mut *app.world.resource_mut::<BindGroupStore>()),
         ..Default::default()
     };
-    let feature = LightClustersFeature::new();
+    let feature = AcaciaLightClustersFeature::new();
     let captured = Arc::new(Mutex::new(Vec::new()));
     let graphs = [64, 128].map(|width| {
         let mut graph = RenderGraph::frame_scoped(width, 64);

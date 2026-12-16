@@ -2,7 +2,7 @@
 //!
 //! Registers the opt-in advanced render-graph passes implemented in
 //! [`acacia_post`] (depth copy, SSAO, SSR)
-//! and the [`DecalFeature`] from this crate. All features default to disabled
+//! and the [`AcaciaDecalFeature`] from this crate. All features default to disabled
 //! so projects that do not configure them pay nothing at runtime.
 //!
 //! The registered pass DAG looks like:
@@ -21,8 +21,8 @@ use acacia_app::{App, Plugin};
 use acacia_post::{AcaciaDepthCopyFeature, SsaoConfig, AcaciaSsaoFeature, SsrConfig, AcaciaSsrFeature};
 use acacia_render::{AcaciaRenderFeature, AcaciaRenderPipeline};
 
-use crate::decal_feature::DecalFeature;
-use crate::{ContactShadowConfig, ContactShadowFeature};
+use crate::decal_feature::AcaciaDecalFeature;
+use crate::{ContactShadowConfig, AcaciaContactShadowFeature};
 
 /// Opt-in toggles for the advanced rendering passes. All features are off by
 /// default; turning a feature on registers its [`AcaciaRenderFeature`] (and any
@@ -107,7 +107,7 @@ impl Plugin for AdvancedRenderingPlugin {
         }
 
         if cfg.decals {
-            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(DecalFeature::new()));
+            insert_before_or_append(pipeline, "acacia::deferred_lighting", Box::new(AcaciaDecalFeature::new()));
         }
 
         if let Some(ssao_cfg) = cfg.ssao.clone() {
@@ -122,7 +122,7 @@ impl Plugin for AdvancedRenderingPlugin {
             insert_before_or_append(
                 pipeline,
                 "acacia::deferred_lighting",
-                Box::new(ContactShadowFeature::with_config(contact)),
+                Box::new(AcaciaContactShadowFeature::with_config(contact)),
             );
         }
 

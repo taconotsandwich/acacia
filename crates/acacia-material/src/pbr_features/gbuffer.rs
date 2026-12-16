@@ -3,9 +3,9 @@ use crate::pbr::{PbrPass, PbrVariantKey};
 
 /// Deferred geometry pass writing albedo, normals, and metallic/roughness to
 /// the gbuffer for later lighting.
-pub struct GBufferFeature;
+pub struct AcaciaGBufferFeature;
 
-impl AcaciaRenderFeature for GBufferFeature {
+impl AcaciaRenderFeature for AcaciaGBufferFeature {
     fn id(&self) -> &'static str {
         "acacia::gbuffer"
     }

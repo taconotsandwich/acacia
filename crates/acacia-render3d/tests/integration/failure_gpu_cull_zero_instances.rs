@@ -17,7 +17,7 @@
 use acacia_ecs::World;
 use acacia_render::{AcaciaRenderFeature, RenderGraph};
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, GpuCullFeature, IndirectDispatcher, IndirectDrawBuffer, InstanceBuffer,
+    DrawIndexedIndirectArgs, AcaciaGpuCullFeature, IndirectDispatcher, IndirectDrawBuffer, InstanceBuffer,
     dispatch_indirect_draws,
 };
 
@@ -102,7 +102,7 @@ fn gpu_cull_pass_indirect_args_buffer_size_is_still_20_when_max_instances_is_zer
     // independent of `max_instances`, so a culling scene that never adds an
     // instance still produces a valid (zeroed) args buffer. This is the
     // resource-shape side of the "no GPU error" guarantee.
-    let feature = GpuCullFeature {
+    let feature = AcaciaGpuCullFeature {
         max_instances: 0,
         ..Default::default()
     };

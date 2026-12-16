@@ -59,7 +59,7 @@ pub enum SsrProducer {
     DepthNormal = 4,
     DeferredLighting = 8,
     ForwardOpaquePbr = 16,
-    OpaqueUnlit = 32,
+    Opaque = 32,
     Subsurface = 64,
 }
 

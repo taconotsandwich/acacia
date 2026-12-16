@@ -6,7 +6,7 @@ use acacia_render3d::{Camera3D, Projection};
 
 #[test]
 fn config_is_sanitized() {
-    let feature = LightClustersFeature::with_config(LightClustersConfig {
+    let feature = AcaciaLightClustersFeature::with_config(LightClustersConfig {
         tile_size: 0,
         cluster_count_z: 0,
         max_lights_per_cluster: 0,
@@ -18,7 +18,7 @@ fn config_is_sanitized() {
 
 #[test]
 fn feature_metadata() {
-    let feature = LightClustersFeature::new();
+    let feature = AcaciaLightClustersFeature::new();
     assert_eq!(feature.id(), "acacia::light_clusters");
     assert_eq!(feature.requires(), vec![PipelineSlot::Buffer("light_buffer".into())]);
     assert!(
@@ -69,7 +69,7 @@ fn clusters_span_the_render_cameras_clip_planes() {
         culling_mask: u32::MAX,
     });
 
-    let params = LightClustersFeature::new().cluster_params(64, 32, &world);
+    let params = AcaciaLightClustersFeature::new().cluster_params(64, 32, &world);
 
     assert_eq!((params.near_plane, params.far_plane), (0.5, 5000.0));
     assert_eq!((params.tile_count_x, params.tile_count_y), (4, 2));
@@ -77,7 +77,7 @@ fn clusters_span_the_render_cameras_clip_planes() {
 
 #[test]
 fn build_creates_cluster_buffers() {
-    let feature = LightClustersFeature::with_config(LightClustersConfig {
+    let feature = AcaciaLightClustersFeature::with_config(LightClustersConfig {
         tile_size: 16,
         cluster_count_z: 8,
         max_lights_per_cluster: 32,
@@ -93,11 +93,11 @@ fn build_creates_cluster_buffers() {
 
 #[test]
 fn opaque_pass_keeps_the_light_clusters_pass_live() {
-    let feature = LightClustersFeature::new();
+    let feature = AcaciaLightClustersFeature::new();
     let mut graph = RenderGraph::new(64, 64);
     let world = World::new();
     feature.build(&mut graph, &world);
-    crate::features::OpaqueUnlitFeature.build(&mut graph, &world);
+    crate::features::AcaciaOpaqueFeature.build(&mut graph, &world);
     acacia_post::AcaciaTonemapFeature::new().build(&mut graph, &world);
     graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     acacia_post::AcaciaCompositeFeature.build(&mut graph, &world);

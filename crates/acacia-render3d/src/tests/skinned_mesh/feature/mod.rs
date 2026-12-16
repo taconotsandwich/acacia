@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn feature_metadata_is_stable() {
-    let feature = SkinnedMeshDeformFeature;
+    let feature = AcaciaSkinnedMeshDeformFeature;
     assert_eq!(feature.id(), "acacia::skinned_mesh_deform");
     assert_eq!(feature.name(), "Skinned Mesh Deformation");
     assert_eq!(
@@ -20,7 +20,7 @@ fn feature_metadata_is_stable() {
 fn no_pending_deformation_adds_no_pass() {
     let world = World::new();
     let mut graph = RenderGraph::new(1, 1);
-    SkinnedMeshDeformFeature.build(&mut graph, &world);
+    AcaciaSkinnedMeshDeformFeature.build(&mut graph, &world);
     assert_eq!(graph.pass_count(), 0);
 }
 

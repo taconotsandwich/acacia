@@ -434,11 +434,11 @@ impl Default for IndirectDrawBuffer {
     }
 }
 
-pub struct IndirectDrawFeature {
+pub struct AcaciaIndirectDrawFeature {
     pub config: IndirectDrawConfig,
 }
 
-impl IndirectDrawFeature {
+impl AcaciaIndirectDrawFeature {
     pub fn new() -> Self {
         Self {
             config: IndirectDrawConfig::default(),
@@ -454,13 +454,13 @@ impl IndirectDrawFeature {
     }
 }
 
-impl Default for IndirectDrawFeature {
+impl Default for AcaciaIndirectDrawFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl AcaciaRenderFeature for IndirectDrawFeature {
+impl AcaciaRenderFeature for AcaciaIndirectDrawFeature {
     fn id(&self) -> &'static str {
         "acacia::indirect_draw"
     }

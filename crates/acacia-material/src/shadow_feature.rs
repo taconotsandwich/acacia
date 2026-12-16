@@ -38,7 +38,7 @@ pub(crate) use local_maps::LocalShadowMaps;
 pub(crate) use output::{prepare_shadow_output, restore_cascades};
 pub use pipeline::ShadowDepthPipelineRes;
 pub(crate) use prepare::prepare_shadows;
-pub use render::ShadowFeature;
+pub use render::AcaciaShadowFeature;
 
 #[cfg(test)]
 use acacia_render::frustum_corners_world;

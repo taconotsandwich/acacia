@@ -8,7 +8,7 @@ use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
 use acacia_material::{
-    AlphaMode, LitPlugin, MaterialStore, OpaqueUnlitFeature, PbrPlugin, TransparentFeature, UnlitMaterial, UnlitPlugin,
+    AlphaMode, LitPlugin, MaterialStore, AcaciaOpaqueFeature, PbrPlugin, AcaciaTransparentFeature, UnlitMaterial, UnlitPlugin,
 };
 use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
@@ -243,8 +243,8 @@ pub(super) fn readback_transparent_graph(
     let staging_args_pass = staging_args.clone();
     let staging_inst_pass = staging_inst.clone();
     let mut graph = RenderGraph::new(16, 16);
-    OpaqueUnlitFeature.build(&mut graph, world);
-    TransparentFeature.build(&mut graph, world);
+    AcaciaOpaqueFeature.build(&mut graph, world);
+    AcaciaTransparentFeature.build(&mut graph, world);
     graph.set_output("hdr");
     graph.add_compute_pass("test_transparent_readback", |b| {
         let args_id = b.read_buffer("transparent_indirect_args");

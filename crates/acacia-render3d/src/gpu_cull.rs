@@ -49,7 +49,7 @@ const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 192);
 
 /// Configuration for the multi-batch GPU-driven cull variant.
 ///
-/// When [`GpuCullFeature::multi_batch`] is `Some(this)`, the `indirect_args`
+/// When [`AcaciaGpuCullFeature::multi_batch`] is `Some(this)`, the `indirect_args`
 /// buffer is an `array<DrawIndexedIndirectArgs>` of `batch_count` entries (one
 /// per mesh batch sharing the unlit material) and each surviving instance is
 /// routed to batch `instances[idx].mesh_id`. Each batch owns the
@@ -68,7 +68,7 @@ pub struct MultiBatchCull {
 
 /// Configuration for the two-phase HiZ occlusion cull.
 ///
-/// When [`GpuCullFeature::two_phase`] is `Some(this)`, the feature additionally
+/// When [`AcaciaGpuCullFeature::two_phase`] is `Some(this)`, the feature additionally
 /// produces a `rejected_indices` storage buffer and can compile the two
 /// occlusion entry points (`cs_phase1` / `cs_phase2`) on top of the existing
 /// single-phase `cs_main`. The two phases eliminate the one-frame disocclusion
@@ -169,7 +169,7 @@ pub(crate) fn multi_batch_reset_args(
     reset
 }
 
-pub struct GpuCullFeature {
+pub struct AcaciaGpuCullFeature {
     /// Maximum number of instances to support.
     pub max_instances: u32,
 
@@ -201,7 +201,7 @@ pub struct GpuCullFeature {
     pub params: StreamedBuffer,
 }
 
-impl Default for GpuCullFeature {
+impl Default for AcaciaGpuCullFeature {
     fn default() -> Self {
         Self {
             max_instances: 65_536,
@@ -213,7 +213,7 @@ impl Default for GpuCullFeature {
     }
 }
 
-impl GpuCullFeature {
+impl AcaciaGpuCullFeature {
     /// Byte size of the indirect args buffer. Single-batch is one 20-byte
     /// record; multi-batch is one record per batch (`batch_count * 20`), still
     /// at least one record so an empty array never sizes the buffer to zero.
@@ -251,7 +251,7 @@ impl GpuCullFeature {
     }
 }
 
-impl AcaciaRenderFeature for GpuCullFeature {
+impl AcaciaRenderFeature for AcaciaGpuCullFeature {
     fn id(&self) -> &'static str {
         "acacia::gpu_cull"
     }

@@ -4,9 +4,9 @@ mod gbuffer;
 
 /// Fullscreen deferred lighting pass with Cook-Torrance BRDF. Reads the
 /// gbuffer textures and produces an HDR color output.
-pub struct DeferredLightingFeature;
+pub struct AcaciaDeferredLightingFeature;
 
-impl AcaciaRenderFeature for DeferredLightingFeature {
+impl AcaciaRenderFeature for AcaciaDeferredLightingFeature {
     fn id(&self) -> &'static str {
         "acacia::deferred_lighting"
     }

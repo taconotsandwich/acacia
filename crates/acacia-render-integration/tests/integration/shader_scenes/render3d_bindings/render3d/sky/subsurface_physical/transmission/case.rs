@@ -2,7 +2,7 @@ use acacia_app::App;
 use acacia_ecs::WorldTransform3D;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
-use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, AcaciaSubsurfaceFeature};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, MeshRenderer, Projection};
@@ -261,7 +261,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     }));
     pipeline.set_feature_enabled("acacia::anti_aliasing", false);
     pipeline.set_feature_enabled("acacia::bloom", false);
-    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
+    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
 }
 
 #[test]

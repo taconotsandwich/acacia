@@ -22,7 +22,7 @@ pub struct UnlitPipelineRes {
     pub empty_bg: acacia_gpu::api::BindGroup,
     /// Opaque pipeline compiled with the `GPU_DRIVEN_INSTANCING` define and a
     /// two-binding group-2 layout (instances + visible_indices). Selected by
-    /// the `OpaqueUnlitFeature` GPU-driven branch for the homogeneous instanced
+    /// the `AcaciaOpaqueFeature` GPU-driven branch for the homogeneous instanced
     /// draw; the default pipelines above are unaffected.
     gpu_driven_pipeline: RenderPipelineRequest,
     /// Raw group-2 layout for the GPU-driven pipeline, kept so the draw loop can

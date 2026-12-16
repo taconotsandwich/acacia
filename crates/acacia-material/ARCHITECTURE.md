@@ -27,7 +27,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, `AuthoredMaterialError`, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render_3d_pipeline_system` with its frame plan and probe-face capture |
-| `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized, authored opaque), `TransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `GBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `DeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
+| `features`, `pbr_features` | `AcaciaOpaqueFeature` (unlit, lit, stylized, authored opaque), `AcaciaTransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `AcaciaGBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `AcaciaDeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass (`SkyFeatureSettingsError`), cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
@@ -88,7 +88,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `opaque_compact.wgsl` compacts `VisibilityBitset3D` on the main view
    (two-phase or forward HiZ), GPU-culls extra cameras/probes, and
    union-culls shadow views (1..=8 frusta) with table LOD
-   (`ObjectMotionFeature` reuses rigid batches). `TransparentFeature`
+   (`ObjectMotionFeature` reuses rigid batches). `AcaciaTransparentFeature`
    GPU-culls per view (`transparent_cull_sort.wgsl`), sorts back to front
    via `KeyedSort`, and compacts indirect draws.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed

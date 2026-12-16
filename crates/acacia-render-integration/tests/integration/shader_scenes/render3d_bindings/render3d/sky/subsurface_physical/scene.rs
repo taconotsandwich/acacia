@@ -6,7 +6,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, AcaciaSubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
@@ -140,7 +140,7 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
     }
     let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
-    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
+    acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
 }
 
 pub(super) fn render(

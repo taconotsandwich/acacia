@@ -6,8 +6,8 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_rhi::TextureFormat;
 
 use super::*;
-use crate::features::OpaqueUnlitFeature;
-use crate::pbr_features::{DeferredLightingFeature, ForwardOpaquePbrFeature, GBufferFeature};
+use crate::features::AcaciaOpaqueFeature;
+use crate::pbr_features::{AcaciaDeferredLightingFeature, ForwardOpaquePbrFeature, AcaciaGBufferFeature};
 
 fn world_with_motion(motion_vectors: bool) -> World {
     let mut world = World::new();
@@ -29,9 +29,9 @@ fn world_with_motion(motion_vectors: bool) -> World {
 /// and the passes to the swapchain, as compiled.
 fn deferred_pass_names(world: &World) -> Vec<String> {
     let mut graph = RenderGraph::new(64, 64);
-    GBufferFeature.build(&mut graph, world);
-    DeferredLightingFeature.build(&mut graph, world);
-    OpaqueUnlitFeature.build(&mut graph, world);
+    AcaciaGBufferFeature.build(&mut graph, world);
+    AcaciaDeferredLightingFeature.build(&mut graph, world);
+    AcaciaOpaqueFeature.build(&mut graph, world);
     ForwardOpaquePbrFeature.build(&mut graph, world);
     ObjectMotionFeature.build(&mut graph, world);
     if graph.has_resource(MOTION) {
@@ -228,7 +228,7 @@ fn object_motion_pass_reads_opaque_compaction_when_present() {
 
     let mut graph = RenderGraph::new(64, 64);
     OpaqueCompactionFeature::new().build(&mut graph, &world);
-    GBufferFeature.build(&mut graph, &world);
+    AcaciaGBufferFeature.build(&mut graph, &world);
     ObjectMotionFeature.build(&mut graph, &world);
     graph.add_pass("motion_probe", |b| {
         b.read(MOTION);

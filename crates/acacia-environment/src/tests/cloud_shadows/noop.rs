@@ -12,7 +12,7 @@ fn fixture(effects: Option<EnvironmentEffects>, sun: bool) -> World {
     state.encoded.store(19, Ordering::Release);
     world.insert_resource(state);
     let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_material::SkyFeature::default()));
+    pipeline.add_feature(Box::new(acacia_material::AcaciaSkyFeature::default()));
     world.insert_resource(pipeline);
     world.insert_resource(FrameRenderViews(
         effects

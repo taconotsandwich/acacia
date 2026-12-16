@@ -65,13 +65,13 @@ pub struct LightClusterGpu {
 
 /// Clones share the clustering pipeline.
 #[derive(Clone)]
-pub struct LightClustersFeature {
+pub struct AcaciaLightClustersFeature {
     config: LightClustersConfig,
     pipeline: Arc<ClusterPipelineCache>,
     parameters: Arc<ClusterParameters>,
 }
 
-impl LightClustersFeature {
+impl AcaciaLightClustersFeature {
     pub fn new() -> Self {
         Self {
             config: LightClustersConfig::default(),
@@ -130,13 +130,13 @@ impl LightClustersFeature {
     }
 }
 
-impl Default for LightClustersFeature {
+impl Default for AcaciaLightClustersFeature {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl AcaciaRenderFeature for LightClustersFeature {
+impl AcaciaRenderFeature for AcaciaLightClustersFeature {
     fn id(&self) -> &'static str {
         "acacia::light_clusters"
     }

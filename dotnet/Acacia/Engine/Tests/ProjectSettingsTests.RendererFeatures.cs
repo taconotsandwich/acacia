@@ -275,7 +275,7 @@ public partial class ProjectSettingsTests
     {
         DataBridge.ClearCache();
         var skinnedId = AssetId.New();
-        LoadDataAsset(skinnedId.ToString(), "type = \"AcaciaSkinnedMeshFeatureAsset\"\nenabled = true");
+        LoadDataAsset(skinnedId.ToString(), "type = \"AcaciaSkinnedMeshDeformFeatureAsset\"\nenabled = true");
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { skinnedId.ToString() } };
 
         var diagnostics = s.Validate();

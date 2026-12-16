@@ -6,7 +6,7 @@ use acacia_core::MaterialPipelineKind;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, AcaciaSubsurfaceFeature};
 use acacia_render::{AcaciaRenderPipeline, RenderingPath};
 use glam::Vec3;
 
@@ -47,7 +47,7 @@ fn setup(app: &mut App, enabled: bool, distance: f32) {
     let pipeline = app.world.resource_mut::<AcaciaRenderPipeline>();
     pipeline.shape_for(Some(RenderingPath::Deferred));
     if enabled {
-        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
+        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
     }
 }
 

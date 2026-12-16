@@ -14,7 +14,7 @@ use acacia_gpu::{
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
-use acacia_material::shadow_feature::{ShadowCasters, ShadowDepthPipelineRes, ShadowFeature};
+use acacia_material::shadow_feature::{ShadowCasters, ShadowDepthPipelineRes, AcaciaShadowFeature};
 use acacia_render::{CameraClearMode, MultiviewSupport, AcaciaRenderFeature, RenderGraph};
 use acacia_render3d::Camera3D;
 use acacia_rhi::{AttachmentOps, BufferDescriptor, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
@@ -180,7 +180,7 @@ fn shadow_output(gpu: &GpuDevice, array: bool, casters: bool, contribute: bool) 
     let mut graph = RenderGraph::new(size, size);
     graph.import_texture(name, handle);
     graph.set_depth_clear(false);
-    ShadowFeature.build(&mut graph, &app.world);
+    AcaciaShadowFeature.build(&mut graph, &app.world);
     if contribute {
         assert!(array);
         graph.add_pass("terrain_layer_contribution", |builder| {

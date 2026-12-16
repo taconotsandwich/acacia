@@ -14,7 +14,7 @@ pub struct PbrPlugin;
 impl Plugin for PbrPlugin {
     fn build(&self, app: &mut App) {
         // PBR pipeline resources (PbrPipelineRes, DeferredLightingPipelineRes)
-        // and render features (GBufferFeature, DeferredLightingFeature) are
+        // and render features (AcaciaGBufferFeature, AcaciaDeferredLightingFeature) are
         // initialized in UnlitPlugin::try_init_gpu and registered in
         // UnlitPlugin::build.
 

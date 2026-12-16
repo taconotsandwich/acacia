@@ -25,9 +25,9 @@ pub(crate) const TRANSPARENT_COMPACTED_INSTANCES_BUFFER: &str = "transparent_com
 
 /// Forward transparent pass for blend materials, culled per view and sorted
 /// back to front on the GPU via `KeyedSort`.
-pub struct TransparentFeature;
+pub struct AcaciaTransparentFeature;
 
-impl AcaciaRenderFeature for TransparentFeature {
+impl AcaciaRenderFeature for AcaciaTransparentFeature {
     fn id(&self) -> &'static str {
         "acacia::transparent"
     }

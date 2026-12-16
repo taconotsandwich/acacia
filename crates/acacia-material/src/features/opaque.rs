@@ -4,9 +4,9 @@ pub(super) mod forward_draws;
 mod unlit_forward;
 
 /// Forward unlit pass for opaque geometry.
-pub struct OpaqueUnlitFeature;
+pub struct AcaciaOpaqueFeature;
 
-impl AcaciaRenderFeature for OpaqueUnlitFeature {
+impl AcaciaRenderFeature for AcaciaOpaqueFeature {
     fn id(&self) -> &'static str {
         "acacia::opaque"
     }
@@ -37,10 +37,10 @@ impl AcaciaRenderFeature for OpaqueUnlitFeature {
     }
 }
 
-impl OpaqueUnlitFeature {
+impl AcaciaOpaqueFeature {
     fn record_ssr_completion(attempt: Option<&acacia_post::ssr_temporal::SsrAttempt>, encoded: bool) {
         if encoded && let Some(attempt) = attempt {
-            attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
+            attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::Opaque);
         }
     }
 

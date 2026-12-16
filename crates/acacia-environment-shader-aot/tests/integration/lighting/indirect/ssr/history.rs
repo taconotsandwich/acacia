@@ -8,7 +8,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
-use acacia_material::{DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, AcaciaSubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsrConfig, SsrTemporalState};
 use acacia_render::{FrameTarget, RenderTargetSettings, RenderingPath, ViewHistoryStore};
@@ -517,7 +517,7 @@ fn check_failed_producers(gpu: &GpuDevice) {
             .scene
             .world_mut()
             .resource_mut::<acacia_render::AcaciaRenderPipeline>(),
-        Box::new(SubsurfaceFeature::new()),
+        Box::new(AcaciaSubsurfaceFeature::new()),
     );
     fixture.hit(2, "successful SSS producer retains the visible blue source");
     let filtered = Arc::new(

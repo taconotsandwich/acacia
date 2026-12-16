@@ -1997,7 +1997,7 @@ files = [
   "Rendering3D/AcaciaLightClustersFeatureAsset.cs",
   "Rendering3D/AcaciaOpaqueFeatureAsset.cs",
   "Rendering3D/AcaciaShadowFeatureAsset.cs",
-  "Rendering3D/AcaciaSkinnedMeshFeatureAsset.cs",
+  "Rendering3D/AcaciaSkinnedMeshDeformFeatureAsset.cs",
   "Rendering3D/AcaciaSkyFeatureAsset.cs",
   "Rendering3D/AcaciaSsaoFeatureAsset.cs",
   "Rendering3D/AcaciaSsrFeatureAsset.cs",

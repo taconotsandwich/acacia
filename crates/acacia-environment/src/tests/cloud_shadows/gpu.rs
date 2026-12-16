@@ -6,7 +6,7 @@ use glam::{Mat4, Quat, Vec2};
 fn fixture(gpu: &GpuDevice) -> (acacia_app::App, Entity, Entity, crate::VolumetricClouds) {
     let (mut app, camera, cloud, component) = crate::gpu_tests::clouds::fixture(gpu);
     let mut pipeline = acacia_render::AcaciaRenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_material::SkyFeature::default()));
+    pipeline.add_feature(Box::new(acacia_material::AcaciaSkyFeature::default()));
     app.world.insert_resource(pipeline);
     (app, camera, cloud, component)
 }

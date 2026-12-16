@@ -6,7 +6,7 @@ use acacia_ecs::{Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::DirectionalLight3D;
-use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, AcaciaSubsurfaceFeature};
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
     CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, AcaciaRenderFeature, RenderGraph, AcaciaRenderPipeline,
@@ -165,7 +165,7 @@ impl Scene {
         pipeline.shape_for(Some(RenderingPath::Deferred));
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
         pipeline.set_feature_enabled("acacia::bloom", false);
-        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(SubsurfaceFeature::new()));
+        acacia_render::config::insert_feature_in_canonical_order(pipeline, Box::new(AcaciaSubsurfaceFeature::new()));
         let trace = Trace::default();
         let at = pipeline.feature_index("acacia::opaque").unwrap();
         pipeline.insert_feature(at, Box::new(trace.clone()));

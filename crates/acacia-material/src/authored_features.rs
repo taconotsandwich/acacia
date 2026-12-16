@@ -15,36 +15,36 @@ use acacia_post::{
 };
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::config::settings::{setting_f32, setting_f32_in_range, setting_u32, setting_u32_at_least};
-use acacia_render3d::{IndirectDrawFeature, indirect_draw_config_from_settings};
+use acacia_render3d::{AcaciaIndirectDrawFeature, indirect_draw_config_from_settings};
 
 use crate::{
-    DecalFeature, DeferredLightingFeature, GBufferFeature, LightClustersConfig, LightClustersFeature,
-    OpaqueUnlitFeature, ShadowFeature, SkyFeature, TransparentFeature,
+    AcaciaDecalFeature, AcaciaDeferredLightingFeature, AcaciaGBufferFeature, LightClustersConfig, AcaciaLightClustersFeature,
+    AcaciaOpaqueFeature, AcaciaShadowFeature, AcaciaSkyFeature, AcaciaTransparentFeature,
 };
 
 /// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
-    registry.register("acacia::shadow", |_settings, _context| Ok(Box::new(ShadowFeature)));
+    registry.register("acacia::shadow", |_settings, _context| Ok(Box::new(AcaciaShadowFeature)));
     registry.register("acacia::light_clusters", |settings, _context| {
         let config = LightClustersConfig {
             tile_size: setting_u32_at_least(settings, "tile_size", 16, 1)?,
             cluster_count_z: setting_u32_at_least(settings, "cluster_count_z", 24, 1)?,
             max_lights_per_cluster: setting_u32_at_least(settings, "max_lights_per_cluster", 64, 1)?,
         };
-        Ok(Box::new(LightClustersFeature::with_config(config)))
+        Ok(Box::new(AcaciaLightClustersFeature::with_config(config)))
     });
     registry.register("acacia::opaque", |_settings, _context| {
-        Ok(Box::new(OpaqueUnlitFeature))
+        Ok(Box::new(AcaciaOpaqueFeature))
     });
     registry.register("acacia::transparent", |_settings, _context| {
-        Ok(Box::new(TransparentFeature))
+        Ok(Box::new(AcaciaTransparentFeature))
     });
-    registry.register("acacia::gbuffer", |_settings, _context| Ok(Box::new(GBufferFeature)));
+    registry.register("acacia::gbuffer", |_settings, _context| Ok(Box::new(AcaciaGBufferFeature)));
     registry.register("acacia::depth_copy", |_settings, _context| {
         Ok(Box::new(AcaciaDepthCopyFeature))
     });
     registry.register("acacia::decal", |_settings, _context| {
-        Ok(Box::new(DecalFeature::new()))
+        Ok(Box::new(AcaciaDecalFeature::new()))
     });
     registry.register("acacia::ssao", |settings, _context| {
         let config = SsaoConfig {
@@ -57,15 +57,15 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         Ok(Box::new(AcaciaSsaoFeature::with_config(config)))
     });
     registry.register("acacia::contact_shadow", |settings, _context| {
-        Ok(Box::new(crate::ContactShadowFeature::with_config(
+        Ok(Box::new(crate::AcaciaContactShadowFeature::with_config(
             crate::ContactShadowConfig::from_settings(settings)?,
         )))
     });
     registry.register("acacia::deferred_lighting", |_settings, _context| {
-        Ok(Box::new(DeferredLightingFeature))
+        Ok(Box::new(AcaciaDeferredLightingFeature))
     });
     registry.register("acacia::subsurface", |_settings, _context| {
-        Ok(Box::new(crate::SubsurfaceFeature::new()))
+        Ok(Box::new(crate::AcaciaSubsurfaceFeature::new()))
     });
     registry.register("acacia::depth_of_field", |settings, _context| {
         Ok(Box::new(AcaciaDepthOfFieldFeature::with_config(DepthOfFieldConfig {
@@ -130,10 +130,10 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         )))
     });
     registry.register("acacia::sky", |settings, _context| {
-        Ok(Box::new(SkyFeature::from_settings(settings)?))
+        Ok(Box::new(AcaciaSkyFeature::from_settings(settings)?))
     });
     registry.register("acacia::indirect_draw", |settings, _context| {
-        Ok(Box::new(IndirectDrawFeature::with_config(
+        Ok(Box::new(AcaciaIndirectDrawFeature::with_config(
             indirect_draw_config_from_settings(settings)?,
         )))
     });

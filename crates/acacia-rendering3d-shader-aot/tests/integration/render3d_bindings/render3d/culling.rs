@@ -6,7 +6,7 @@ use acacia_material::bindless::{BindlessTextures, MaterialParams};
 use acacia_render::{RenderGraph, feature::AcaciaRenderFeature};
 use acacia_render3d::{
     CULL_SEGMENT_INSTANCES, CulledDraws, DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MultiBatchArgs,
-    MultiBatchCull, gpu_cull::GpuCullFeature,
+    MultiBatchCull, gpu_cull::AcaciaGpuCullFeature,
 };
 use acacia_shader::ShaderVariantCache;
 use glam::{Mat4, Vec3};
@@ -116,7 +116,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
         );
         let mut graph = RenderGraph::new(geometry::SIZE, geometry::SIZE);
         graph.import_texture("hdr", output);
-        GpuCullFeature {
+        AcaciaGpuCullFeature {
             max_instances: batches.map_or(2, |cull: MultiBatchCull| cull.batch_count * cull.max_per_batch),
             hiz_enabled: false,
             multi_batch: batches,
