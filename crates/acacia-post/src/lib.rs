@@ -105,3 +105,7 @@ pub mod script;
 #[cfg(all(test, any(feature = "post3d", feature = "shader-authoring")))]
 #[path = "tests/uniform_layout/mod.rs"]
 mod uniform_layout;
+
+#[cfg(all(test, feature = "post3d", feature = "shader-authoring"))]
+#[path = "tests/gpu/mod.rs"]
+mod gpu_tests;

@@ -1,0 +1,533 @@
+use acacia_ecs::{World, WorldTransform3D};
+use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor};
+use acacia_gpu::{GpuBufferId, GpuDevice};
+use acacia_light3d::SceneLightBuffer;
+use acacia_light3d::shadow::{MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, ShadowBuffer, ShadowUniformBuffer};
+use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
+use acacia_render::feature::{RenderFeature, RenderingPath};
+use acacia_render::{
+    CurrentPipelineWarmTarget, EnvironmentEffects, PassKind, PipelineWarmPass, PipelineWarmupError, RenderGraph,
+};
+use acacia_render3d::{Camera3D, Projection, SceneCameraBuffer, VolumetricMedium};
+use acacia_rhi::{
+    AttachmentOps, BufferDescriptor, BufferUsages, Extent3d, LoadOp, StoreOp, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor, TextureViewDimension,
+};
+use acacia_shader::ShaderVariantCache;
+use glam::{Mat4, Quat, UVec3, Vec3, Vec4};
+
+use crate::atmosphere_apply::AtmosphereApplyPipelines;
+use crate::{VolumetricConfig, VolumetricFeature};
+
+use super::{
+    GpuGraphContext, add_f32_buffer_readback_pass, create_readback_buffer, post_shader_library, read_vec4_buffer,
+};
+
+const LIGHT_BUFFER_BYTES: usize = 16 + 256 * 96;
+
+fn camera_output(effects: EnvironmentEffects) -> CurrentRenderCameraOutput {
+    CurrentRenderCameraOutput {
+        clear_mode: CameraClearMode::SolidColor,
+        clears_color: true,
+        clears_depth: true,
+        draws_sky: false,
+        environment_effects: effects,
+        pre_exposure: 1.0,
+        capture: false,
+        motion_vectors: false,
+        jitters: false,
+    }
+}
+
+fn warm_world_without_shaders(gpu: GpuDevice, effects: EnvironmentEffects, with_lights: bool) -> World {
+    let mut world = World::new();
+    world.insert_resource(gpu);
+    world.insert_resource(camera_output(effects));
+    world.insert_resource(VolumetricMedium {
+        density: 0.25,
+        ..Default::default()
+    });
+    if with_lights {
+        world.insert_resource(SceneLightBuffer(GpuBufferId::PLACEHOLDER));
+    }
+    world
+}
+
+fn warm_target(reads: Vec<String>) -> CurrentPipelineWarmTarget {
+    CurrentPipelineWarmTarget {
+        format: TextureFormat::Rgba16Float,
+        sample_count: 1,
+        passes: vec![PipelineWarmPass {
+            name: "atmosphere_apply".into(),
+            kind: PassKind::Render,
+            reads,
+            colors: vec![(TextureFormat::Rgba16Float, 1)],
+            depth: Some((TextureFormat::Depth32Float, 1)),
+        }],
+    }
+}
+
+#[test]
+fn volumetric_warm_pipelines_guards_and_atmosphere_apply() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let active_feature = VolumetricFeature::with_config(VolumetricConfig {
+        enabled: true,
+        grid_size: UVec3::new(4, 4, 4),
+    });
+
+    // Active feature with FOG, lights, medium and non-zero grid enters warmup and
+    // fails when baked shaders are absent.
+    let no_shaders = warm_world_without_shaders(gpu.clone(), EnvironmentEffects::FOG, true);
+    let err = active_feature
+        .warm(&no_shaders, RenderingPath::Deferred)
+        .expect_err("active fog warmup without shaders must report missing resource");
+    assert!(matches!(err, PipelineWarmupError::MissingResource(_)));
+
+    // Zero grid dimension short-circuits before touching shaders.
+    let zero_grid = VolumetricFeature::with_config(VolumetricConfig {
+        enabled: true,
+        grid_size: UVec3::new(0, 4, 4),
+    });
+    zero_grid
+        .warm(&no_shaders, RenderingPath::Deferred)
+        .expect("zero grid size must skip warmup cleanly");
+
+    // Output without FOG short-circuits before touching shaders.
+    let no_fog = warm_world_without_shaders(
+        gpu.clone(),
+        EnvironmentEffects::from_bits(0).expect("empty effects"),
+        true,
+    );
+    active_feature
+        .warm(&no_fog, RenderingPath::Deferred)
+        .expect("output without FOG must skip warmup cleanly");
+
+    // Missing SceneLightBuffer short-circuits before touching shaders.
+    let no_lights = warm_world_without_shaders(gpu.clone(), EnvironmentEffects::FOG, false);
+    active_feature
+        .warm(&no_lights, RenderingPath::Deferred)
+        .expect("missing SceneLightBuffer must skip warmup cleanly");
+
+    // When atmosphere_apply reads volumetric_volume, volumetric warmup also warms it.
+    let mut fog_warm_world = warm_world_without_shaders(gpu.clone(), EnvironmentEffects::FOG, true);
+    fog_warm_world.insert_resource(SceneCameraBuffer(GpuBufferId::PLACEHOLDER));
+    AtmosphereApplyPipelines::install(&mut fog_warm_world);
+    fog_warm_world.insert_resource(ShaderVariantCache::new(post_shader_library()));
+    fog_warm_world.insert_resource(warm_target(vec!["volumetric_volume".into()]));
+
+    active_feature
+        .warm(&fog_warm_world, RenderingPath::Deferred)
+        .expect("volumetric warmup with fog-reading atmosphere_apply");
+    let fog_cache = fog_warm_world
+        .get_resource::<AtmosphereApplyPipelines>()
+        .expect("atmosphere apply cache");
+    assert_eq!(
+        fog_cache.cache.lock().expect("cache lock").pipelines.len(),
+        1,
+        "atmosphere_apply reading volumetric_volume must be warmed"
+    );
+
+    // When atmosphere_apply does not read volumetric_volume, volumetric warmup skips it.
+    let mut sky_only_world = warm_world_without_shaders(gpu, EnvironmentEffects::FOG, true);
+    sky_only_world.insert_resource(SceneCameraBuffer(GpuBufferId::PLACEHOLDER));
+    AtmosphereApplyPipelines::install(&mut sky_only_world);
+    sky_only_world.insert_resource(ShaderVariantCache::new(post_shader_library()));
+    sky_only_world.insert_resource(warm_target(vec![
+        "atmosphere_aerial_luminance".into(),
+        "atmosphere_aerial_transmittance".into(),
+    ]));
+
+    active_feature
+        .warm(&sky_only_world, RenderingPath::Deferred)
+        .expect("volumetric warmup with sky-only atmosphere_apply");
+    let sky_cache = sky_only_world
+        .get_resource::<AtmosphereApplyPipelines>()
+        .expect("atmosphere apply cache");
+    assert!(
+        sky_cache.cache.lock().expect("cache lock").pipelines.is_empty(),
+        "atmosphere_apply without volumetric_volume must not be warmed by volumetric"
+    );
+}
+
+#[derive(Clone, Copy)]
+struct PackedLight {
+    position_range: [f32; 4],
+    direction_type: [f32; 4],
+    color_intensity: [f32; 4],
+    spot_angles: [f32; 4],
+    shape: [f32; 4],
+    params: [u32; 4],
+}
+
+fn encode_light_buffer(light: PackedLight) -> Vec<u8> {
+    let mut bytes = vec![0u8; LIGHT_BUFFER_BYTES];
+    bytes[0..4].copy_from_slice(&1u32.to_le_bytes());
+    let mut offset = 16usize;
+    for vec in [
+        light.position_range,
+        light.direction_type,
+        light.color_intensity,
+        light.spot_angles,
+        light.shape,
+    ] {
+        for value in vec {
+            bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+            offset += 4;
+        }
+    }
+    for value in light.params {
+        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        offset += 4;
+    }
+    bytes
+}
+
+fn encode_shadow_buffer(buffer: &ShadowBuffer) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(std::mem::size_of::<ShadowBuffer>());
+    for mat in &buffer.light_vp {
+        for col in mat {
+            for value in col {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+    }
+    for rect in &buffer.cascade_uv_rects {
+        for value in rect {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    for depth in &buffer.split_depths {
+        bytes.extend_from_slice(&depth.to_le_bytes());
+    }
+    bytes.extend_from_slice(&buffer.cascade_count.to_le_bytes());
+    bytes.extend_from_slice(&buffer.local_shadow_count.to_le_bytes());
+    bytes.extend_from_slice(&buffer.bias.to_le_bytes());
+    bytes.extend_from_slice(&buffer.normal_bias.to_le_bytes());
+    bytes.extend_from_slice(&buffer.filter_mode.to_le_bytes());
+    bytes.extend_from_slice(&buffer.use_cascade_array.to_le_bytes());
+    for pad in &buffer._padding {
+        bytes.extend_from_slice(&pad.to_le_bytes());
+    }
+    for mat in &buffer.local_light_vp {
+        for col in mat {
+            for value in col {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+    }
+    for rect in &buffer.local_uv_rects {
+        for value in rect {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    assert_eq!(bytes.len(), std::mem::size_of::<ShadowBuffer>());
+    bytes
+}
+
+#[derive(Clone, Copy)]
+enum ShadowTextureKind {
+    None,
+    Atlas,
+    Cascades,
+    PointCubes,
+}
+
+fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layers: u32) {
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("post.gpu_test.clear_shadow_depth"),
+    });
+    for layer in 0..layers {
+        let view = texture.create_view(&TextureViewDescriptor {
+            label: Some("post.gpu_test.clear_shadow_layer".into()),
+            dimension: Some(TextureViewDimension::D2),
+            aspect: TextureAspect::DepthOnly,
+            base_mip_level: 0,
+            mip_level_count: Some(1),
+            base_array_layer: layer,
+            array_layer_count: Some(1),
+            ..Default::default()
+        });
+        let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            label: Some("clear_shadow_layer"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                view: &view,
+                depth_ops: Some(AttachmentOps {
+                    load: LoadOp::Clear(0.0),
+                    store: StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+    }
+    gpu.submit(encoder.finish()).expect("submit shadow depth clear");
+}
+
+fn scatter_inscatter_r(
+    gpu: &GpuDevice,
+    light: PackedLight,
+    shadow_uniforms: &ShadowBuffer,
+    shadow_kind: ShadowTextureKind,
+) -> f32 {
+    let mut ctx = GpuGraphContext::new();
+    let light_bytes = encode_light_buffer(light);
+    let light_handle = ctx.buffers.create(
+        gpu,
+        &BufferDescriptor::new(light_bytes.len() as u64, BufferUsages::STORAGE | BufferUsages::COPY_DST)
+            .with_label("post.gpu_test.vol_lights"),
+    );
+    gpu.write_buffer(ctx.buffers.get(light_handle).expect("light buffer"), 0, &light_bytes)
+        .expect("upload light buffer");
+
+    let shadow_bytes = encode_shadow_buffer(shadow_uniforms);
+    let shadow_handle = ctx.buffers.create(
+        gpu,
+        &BufferDescriptor::new(
+            shadow_bytes.len() as u64,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        )
+        .with_label("post.gpu_test.vol_shadows"),
+    );
+    gpu.write_buffer(ctx.buffers.get(shadow_handle).expect("shadow buffer"), 0, &shadow_bytes)
+        .expect("upload shadow buffer");
+
+    let mut world = World::new();
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
+    let cam_entity = world.spawn();
+    world.add_component(
+        cam_entity,
+        Camera3D {
+            projection: Projection::Perspective {
+                fov_y: std::f32::consts::FRAC_PI_2,
+                aspect: 1.0,
+                near: 1.0,
+                far: 10.0,
+            },
+            ..Default::default()
+        },
+    );
+    world.add_component(
+        cam_entity,
+        WorldTransform3D {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            ..Default::default()
+        },
+    );
+    world.insert_resource(SceneLightBuffer(light_handle));
+    world.insert_resource(ShadowUniformBuffer { buffer: shadow_handle });
+    world.insert_resource(VolumetricMedium {
+        density: 1.0,
+        scattering: 1.0,
+        absorption: 0.0,
+        anisotropy: 0.0,
+    });
+    world.insert_resource(camera_output(EnvironmentEffects::FOG));
+    world.insert_resource(ShaderVariantCache::new(post_shader_library()));
+
+    let hdr = ctx.textures.create(
+        gpu,
+        &TextureDescriptor::new(
+            Extent3d {
+                width: 16,
+                height: 16,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba16Float,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+        )
+        .with_label("post.gpu_test.vol_hdr"),
+    );
+    let depth = ctx.textures.create(
+        gpu,
+        &TextureDescriptor::new(
+            Extent3d {
+                width: 16,
+                height: 16,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Depth32Float,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("post.gpu_test.vol_depth"),
+    );
+
+    let mut graph = RenderGraph::new(16, 16);
+    graph.import_texture("hdr", hdr);
+    graph.import_texture("depth", depth);
+
+    match shadow_kind {
+        ShadowTextureKind::None => {}
+        ShadowTextureKind::Atlas => {
+            let tex = ctx.textures.create(
+                gpu,
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 4,
+                        height: 4,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Depth32Float,
+                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                )
+                .with_label("post.gpu_test.shadow_atlas"),
+            );
+            clear_depth_layers(gpu, ctx.textures.texture(tex).expect("atlas texture"), 1);
+            graph.import_texture("shadow_atlas", tex);
+        }
+        ShadowTextureKind::Cascades => {
+            let tex = ctx.textures.create(
+                gpu,
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 4,
+                        height: 4,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Depth32Float,
+                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                )
+                .with_label("post.gpu_test.shadow_cascades"),
+            );
+            clear_depth_layers(gpu, ctx.textures.texture(tex).expect("cascades texture"), 1);
+            graph.import_texture("shadow_cascades", tex);
+        }
+        ShadowTextureKind::PointCubes => {
+            let tex = ctx.textures.create(
+                gpu,
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 4,
+                        height: 4,
+                        depth_or_array_layers: 6,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Depth32Float,
+                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                )
+                .with_label("post.gpu_test.shadow_point_cubes"),
+            );
+            clear_depth_layers(gpu, ctx.textures.texture(tex).expect("point cubes texture"), 6);
+            graph.import_texture("shadow_point_cubes", tex);
+        }
+    }
+
+    let feature = VolumetricFeature::with_config(VolumetricConfig {
+        enabled: true,
+        grid_size: UVec3::new(1, 1, 1),
+    });
+    feature.build(&mut graph, &world);
+
+    let readback = create_readback_buffer(gpu, "post.gpu_test.froxel_readback", 16);
+    add_f32_buffer_readback_pass(&mut graph, "froxel_grid", std::sync::Arc::clone(&readback), 4);
+    graph.set_output("hdr");
+
+    ctx.execute(gpu, &mut graph, &world);
+    let cells = read_vec4_buffer(gpu, &readback);
+    cells[0][0]
+}
+
+fn constant_depth_half_vp() -> [[f32; 4]; 4] {
+    Mat4::from_cols(Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::new(0.0, 0.0, 0.5, 1.0)).to_cols_array_2d()
+}
+
+fn base_shadow_buffer(use_cascade_array: u32, bias: f32, local_shadow_count: u32) -> ShadowBuffer {
+    let mut light_vp = [[[0.0; 4]; 4]; MAX_CASCADES];
+    light_vp[0] = constant_depth_half_vp();
+    let mut cascade_uv_rects = [[0.0; 4]; MAX_CASCADES];
+    cascade_uv_rects[0] = [0.0, 0.0, 1.0, 1.0];
+    ShadowBuffer {
+        light_vp,
+        cascade_uv_rects,
+        split_depths: [100.0; MAX_CASCADES],
+        cascade_count: 1,
+        local_shadow_count,
+        bias,
+        normal_bias: 0.0,
+        filter_mode: 0,
+        use_cascade_array,
+        _padding: [0; 2],
+        local_light_vp: [[[0.0; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
+        local_uv_rects: [[0.0; 4]; MAX_LOCAL_SHADOW_SLOTS],
+    }
+}
+
+#[test]
+fn volumetric_scatter_shadow_enabled_tracks_each_shadow_source() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let directional = PackedLight {
+        position_range: [0.0, 0.0, 0.0, 0.0],
+        direction_type: [0.0, 0.0, -1.0, 0.0],
+        color_intensity: [1.0, 1.0, 1.0, 100.0],
+        spot_angles: [0.0, 0.0, 0.0, 0.0],
+        shape: [0.0; 4],
+        params: [1, 0, 0, u32::MAX],
+    };
+    let point = PackedLight {
+        position_range: [0.0, 0.0, 0.0, 50.0],
+        direction_type: [0.0, 0.0, -1.0, 1.0],
+        color_intensity: [1.0, 1.0, 1.0, 500.0],
+        spot_angles: [0.0, 0.0, 0.0, 6.0],
+        shape: [0.0; 4],
+        params: [1, 0, 0, u32::MAX],
+    };
+
+    // Shadow uniforms without any imported shadow texture must keep shadow_enabled=0.
+    // A large negative bias makes any accidental comparison fail regardless of fallback contents.
+    let unshadowed = scatter_inscatter_r(
+        &gpu,
+        directional,
+        &base_shadow_buffer(0, -10.0, 0),
+        ShadowTextureKind::None,
+    );
+    assert!(
+        unshadowed > 0.5,
+        "missing shadow textures must disable shadow sampling (got {unshadowed})"
+    );
+
+    // Imported shadow_atlas alone must enable shadows and occlude directional light.
+    let atlas_shadowed = scatter_inscatter_r(
+        &gpu,
+        directional,
+        &base_shadow_buffer(0, 0.0, 0),
+        ShadowTextureKind::Atlas,
+    );
+    assert!(
+        atlas_shadowed < 0.01,
+        "shadow_atlas must enable volumetric shadows (got {atlas_shadowed})"
+    );
+
+    // Imported shadow_cascades alone must enable shadows and occlude directional light.
+    let cascade_shadowed = scatter_inscatter_r(
+        &gpu,
+        directional,
+        &base_shadow_buffer(1, 0.0, 0),
+        ShadowTextureKind::Cascades,
+    );
+    assert!(
+        cascade_shadowed < 0.01,
+        "shadow_cascades must enable volumetric shadows (got {cascade_shadowed})"
+    );
+
+    // Imported shadow_point_cubes alone must enable shadows and occlude the point light.
+    let point_shadowed = scatter_inscatter_r(
+        &gpu,
+        point,
+        &base_shadow_buffer(0, 0.0, 6),
+        ShadowTextureKind::PointCubes,
+    );
+    assert!(
+        point_shadowed < 0.01,
+        "shadow_point_cubes must enable volumetric shadows (got {point_shadowed})"
+    );
+}

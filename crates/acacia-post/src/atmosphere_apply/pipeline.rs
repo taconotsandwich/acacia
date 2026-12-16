@@ -16,7 +16,7 @@ use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::{ApplyTarget, Media};
 
-pub(super) struct ApplyGpu {
+pub(crate) struct ApplyGpu {
     pub(super) target: ApplyTarget,
     pub(super) media: Media,
     pub(super) layout: BindGroupLayout,

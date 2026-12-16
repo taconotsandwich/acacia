@@ -114,3 +114,12 @@ gpu-water-cascades:
 [env("LP_NUM_THREADS", "0")]
 gpu-terrain-render3d:
     cargo test -p acacia-terrain --no-default-features --features render-3d,shader-authoring --lib gpu_tests:: --locked --
+
+# Post-processing GPU passes, warmup, exposure, volumetric shadows and SSR on a real device
+[private, group("gpu")]
+[metadata("id=gpu.post-passes", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-post-passes:
+    cargo test -p acacia-post --features post3d,shader-authoring --lib gpu_tests:: --locked --

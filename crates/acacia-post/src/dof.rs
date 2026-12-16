@@ -16,7 +16,7 @@
 //!    of focus. It draws into the scene colour in place, so what the passes
 //!    after it draw there stays sharp.
 
-mod gpu;
+pub(crate) mod gpu;
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
