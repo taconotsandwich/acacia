@@ -119,6 +119,7 @@ public sealed class TiledNavMeshQuery : IDisposable
     /// <c>false</c> and writes <see cref="NavPath3D.Empty"/> into
     /// <paramref name="path"/> when no path exists.
     /// </summary>
+    [NoRustTwin("C# exposes success through bool and out. FindPath already maps to the infallible Rust operation.")]
     public bool TryFindPath(Vector3 start, Vector3 goal, out NavPath3D path)
     {
         ulong handle = ActiveHandle();

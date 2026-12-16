@@ -27,7 +27,7 @@ impl MeshInputs {
     fn of(terrain: &Terrain2D) -> Self {
         Self {
             points_revision: terrain.revision(),
-            points: terrain.points().to_vec(),
+            points: terrain.get_points().to_vec(),
             settings: terrain.mesh_settings(),
             profile: terrain.profile.id(),
             world_space_uv: terrain.world_space_uv,
@@ -95,7 +95,7 @@ pub fn rebuild_terrain_2d_mesh_system(world: &mut World) {
         let revision = previous.as_deref().map_or(1, |cache| cache.revision.wrapping_add(1));
         drop(previous);
         let mesh = profile.as_deref().map_or_else(ShapeMesh::default, |profile| {
-            ShapeMesh::build(terrain.points(), &inputs.settings, profile, |id| {
+            ShapeMesh::build(terrain.get_points(), &inputs.settings, profile, |id| {
                 sprites.get(&id).map(Arc::as_ref)
             })
         });

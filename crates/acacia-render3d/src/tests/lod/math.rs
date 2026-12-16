@@ -249,7 +249,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     world.add_component(
         camera,
         Camera3D {
-            projection: ProjectionType::Perspective {
+            projection_type: ProjectionType::Perspective {
                 fov_y: std::f32::consts::FRAC_PI_2,
                 aspect: 1.0,
                 near: 0.1,

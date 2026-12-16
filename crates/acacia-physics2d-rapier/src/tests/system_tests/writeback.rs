@@ -34,9 +34,12 @@ fn writeback_scratch_reuses_snapshot_capacity() {
 
     let worlds = world.resource_mut::<PhysicsWorlds2D>();
     worlds
-        .get_or_default(rb.world)
+        .get_or_default(rb.world_id)
         .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
-    worlds.get_mut(rb.world).unwrap().set_linear_velocity(entity, Vec2::X);
+    worlds
+        .get_mut(rb.world_id)
+        .unwrap()
+        .set_linear_velocity(entity, Vec2::X);
 
     let mut scratch = PhysicsWritebackScratch2D::default();
     scratch.snapshots.reserve(4);
@@ -71,7 +74,7 @@ fn writeback_skips_a_disabled_body() {
         world.add_component(entity, Transform2D::identity());
         world
             .resource_mut::<PhysicsWorlds2D>()
-            .get_or_default(rb.world)
+            .get_or_default(rb.world_id)
             .sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
         entity
     };

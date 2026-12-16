@@ -5,16 +5,16 @@ namespace Acacia.Testing;
 
 public sealed class InputRecording
 {
-    public float FrameDelta { get; }
-    public float FixedDelta { get; }
+    public float FrameDeltaSecs { get; }
+    public float FixedDeltaSecs { get; }
     public ulong DurationFrames { get; }
     public IReadOnlyList<RecordedInput> Commands { get; }
 
     public InputRecording(float frameDelta, float fixedDelta, ulong durationFrames, IEnumerable<RecordedInput> commands)
     {
         ArgumentNullException.ThrowIfNull(commands);
-        FrameDelta = frameDelta;
-        FixedDelta = fixedDelta;
+        FrameDeltaSecs = frameDelta;
+        FixedDeltaSecs = fixedDelta;
         DurationFrames = durationFrames;
         Commands = Array.AsReadOnly(
             commands.Select(entry => new RecordedInput(entry.Frame, entry.Command.Clone())).ToArray()
@@ -28,8 +28,8 @@ public sealed class InputRecording
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("frame_delta_secs", FrameDelta);
-            writer.WriteNumber("fixed_delta_secs", FixedDelta);
+            writer.WriteNumber("frame_delta_secs", FrameDeltaSecs);
+            writer.WriteNumber("fixed_delta_secs", FixedDeltaSecs);
             writer.WriteNumber("duration_frames", DurationFrames);
             writer.WriteStartArray("commands");
             foreach (RecordedInput entry in Commands)
@@ -70,7 +70,7 @@ public sealed class InputRecording
     internal void RequireClock((float FrameDelta, float FixedDelta) clock)
     {
         ValidateClock(clock);
-        if (FrameDelta != clock.FrameDelta || FixedDelta != clock.FixedDelta)
+        if (FrameDeltaSecs != clock.FrameDelta || FixedDeltaSecs != clock.FixedDelta)
             throw new InvalidOperationException("Input recording clock does not match the live frame/fixed clock.");
     }
 
@@ -89,7 +89,7 @@ public sealed class InputRecording
 
     private void Validate()
     {
-        ValidateClock((FrameDelta, FixedDelta));
+        ValidateClock((FrameDeltaSecs, FixedDeltaSecs));
         if (DurationFrames == 0)
             throw new ArgumentException("Input recording duration must be positive.");
         ulong previous = 0;

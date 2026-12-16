@@ -26,14 +26,14 @@ impl AudioState {
     pub fn effect_handle(&self, voice: VoiceId, slot: usize) -> Option<AudioEffect> {
         let effect = self.effect_voice(voice)?.effects.get(slot)?.as_ref()?;
         Some(AudioEffect {
-            target: AudioEffectTargetKind::Voice(voice),
+            target_kind: AudioEffectTargetKind::Voice(voice),
             slot,
             generation: effect.generation,
         })
     }
 
     pub fn effect(&self, handle: AudioEffect) -> Option<&EffectControl> {
-        let AudioEffectTargetKind::Voice(voice) = handle.target else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
             return None;
         };
         let effect = self.effect_voice(voice)?.effects.get(handle.slot)?.as_ref()?;
@@ -43,7 +43,7 @@ impl AudioState {
     fn validate_effect(&self, handle: AudioEffect) -> Result<VoiceId, AudioError> {
         self.effect(handle)
             .ok_or_else(|| invalid("effect", "effect handle is stale or belongs to another target"))?;
-        let AudioEffectTargetKind::Voice(voice) = handle.target else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
             unreachable!()
         };
         Ok(voice)
@@ -62,7 +62,7 @@ impl AudioState {
         let mut order = self.tracked_voices[&voice].effect_order;
         order.move_to(handle.slot, position)?;
         self.command_sink().send(AudioCommand::MoveEffect {
-            target: handle.target,
+            target: handle.target_kind,
             slot: handle.slot,
             position,
         })?;
@@ -117,7 +117,7 @@ impl AudioState {
 
     pub fn effect_latency_frames(&self, handle: AudioEffect) -> Option<usize> {
         let effect = self.effect(handle)?;
-        let AudioEffectTargetKind::Voice(voice) = handle.target else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
             return None;
         };
         let tracked = self.tracked_voices.get(&voice)?;
@@ -182,7 +182,7 @@ impl AudioState {
             .as_ref()
             .expect("installed effect");
         Ok(AudioEffect {
-            target: AudioEffectTargetKind::Voice(voice),
+            target_kind: AudioEffectTargetKind::Voice(voice),
             slot,
             generation: effect.generation,
         })
@@ -231,7 +231,7 @@ impl AudioState {
             .as_ref()
             .expect("installed effect");
         Ok(AudioEffect {
-            target: AudioEffectTargetKind::Voice(voice),
+            target_kind: AudioEffectTargetKind::Voice(voice),
             slot,
             generation: effect.generation,
         })
@@ -318,7 +318,7 @@ impl AudioState {
         }
         let (limits, _) = self.effect_format();
         self.command_sink().send(AudioCommand::SetEffectSidechain {
-            target: handle.target,
+            target: handle.target_kind,
             slot: handle.slot,
             key,
         })?;

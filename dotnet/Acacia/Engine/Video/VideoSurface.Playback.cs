@@ -10,9 +10,9 @@ public readonly partial struct VideoSurface
     /// Read everything about this surface at one instant.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The document holds no surface answering to this token. Use
-    /// <see cref="TryGetSnapshot"/> for a token that may have gone stale --
-    /// an element removed from its document takes its surface with it.
+    /// The document holds no surface answering to this token. An element
+    /// removed from its document takes its surface with it, so a token held
+    /// past removal throws here.
     /// </exception>
     public VideoSnapshot GetSnapshot()
     {
@@ -20,12 +20,6 @@ public readonly partial struct VideoSurface
             throw new InvalidOperationException(NativeErrors.Describe("Video snapshot failed", status));
         return snapshot;
     }
-
-    /// <summary>
-    /// Read everything about this surface at one instant, reporting whether the
-    /// document still holds it rather than throwing when it does not.
-    /// </summary>
-    public bool TryGetSnapshot(out VideoSnapshot snapshot) => TryReadSnapshot(out snapshot, out _);
 
     /// <summary>Play, restarting from zero when the clip had reached its end.</summary>
     public void Play() => Command(NativeMethods.acacia_video_play(Id), "Video play failed");

@@ -82,8 +82,8 @@ public sealed partial class TestDispatcher
         writer.WriteString("presentation", options.Presentation.ToString().ToLowerInvariant());
         WriteStrings(writer, "requires", options.Requires);
         WriteStrings(writer, "tags", options.Tags);
-        writer.WriteNumber("frame_delta_secs", options.FrameDelta);
-        if (options.FixedDelta is { } fixedDelta)
+        writer.WriteNumber("frame_delta_secs", options.FrameDeltaSecs);
+        if (options.FixedDeltaSecs is { } fixedDelta)
             writer.WriteNumber("fixed_delta_secs", fixedDelta);
         else
             writer.WriteNull("fixed_delta_secs");

@@ -30,28 +30,28 @@ fn error<T: fmt::Debug>(result: Result<T, NetCodecError>) -> String {
 #[test]
 fn primitives_write_the_postcard_encoding() {
     let bytes = written(|w| {
-        w.bool(true);
-        w.u8(200);
-        w.i8(-5);
-        w.u16(60_000);
-        w.i16(-300);
-        w.u32(70_000);
-        w.i32(-123_456);
-        w.u64(u64::MAX);
-        w.i64(i64::MIN);
-        w.f32(1.5);
-        w.f64(-0.25);
-        w.string("héllo");
-        w.bytes(&[1, 2, 3]);
-        w.seq_len(2);
-        w.i32(-1);
-        w.i32(300);
-        w.option_tag(true);
-        w.u16(9);
-        w.option_tag(false);
-        w.entity_ref(EntityRef(None)).unwrap();
-        w.asset_id(AssetId::from_uuid(ICON));
-        w.color(Color([1.0, 0.5, 0.25, 1.0]));
+        w.write_bool(true);
+        w.write_u8(200);
+        w.write_i8(-5);
+        w.write_u16(60_000);
+        w.write_i16(-300);
+        w.write_u32(70_000);
+        w.write_i32(-123_456);
+        w.write_u64(u64::MAX);
+        w.write_i64(i64::MIN);
+        w.write_f32(1.5);
+        w.write_f64(-0.25);
+        w.write_string("héllo");
+        w.write_bytes(&[1, 2, 3]);
+        w.write_seq_len(2);
+        w.write_i32(-1);
+        w.write_i32(300);
+        w.write_option_tag(true);
+        w.write_u16(9);
+        w.write_option_tag(false);
+        w.write_entity_ref(EntityRef(None)).unwrap();
+        w.write_asset_id(AssetId::from_uuid(ICON));
+        w.write_color(Color([1.0, 0.5, 0.25, 1.0]));
     });
     let expected = postcard::to_stdvec(&(
         (true, 200u8, -5i8, 60_000u16, -300i16, 70_000u32, -123_456i32),
@@ -66,27 +66,41 @@ fn primitives_write_the_postcard_encoding() {
 #[test]
 fn primitives_read_what_they_write() {
     let bytes = written(|w| {
-        w.bool(false);
-        w.i8(i8::MIN);
-        w.u16(u16::MAX);
-        w.i16(i16::MIN);
-        w.u32(u32::MAX);
-        w.i32(i32::MIN);
-        w.u64(u64::MAX);
-        w.i64(i64::MAX);
-        w.f32(f32::MIN_POSITIVE);
-        w.f64(f64::MAX);
-        w.string("");
-        w.bytes(&[0xFF]);
-        w.asset_id(AssetId::from_uuid(ICON));
-        w.color(Color([0.0, 0.25, 0.75, 1.0]));
-        w.entity_ref(EntityRef(None)).unwrap();
+        w.write_bool(false);
+        w.write_i8(i8::MIN);
+        w.write_u16(u16::MAX);
+        w.write_i16(i16::MIN);
+        w.write_u32(u32::MAX);
+        w.write_i32(i32::MIN);
+        w.write_u64(u64::MAX);
+        w.write_i64(i64::MAX);
+        w.write_f32(f32::MIN_POSITIVE);
+        w.write_f64(f64::MAX);
+        w.write_string("");
+        w.write_bytes(&[0xFF]);
+        w.write_asset_id(AssetId::from_uuid(ICON));
+        w.write_color(Color([0.0, 0.25, 0.75, 1.0]));
+        w.write_entity_ref(EntityRef(None)).unwrap();
     });
     let decoded = read(&bytes, |r| {
         Ok((
-            (r.bool()?, r.i8()?, r.u16()?, r.i16()?, r.u32()?, r.i32()?),
-            (r.u64()?, r.i64()?, r.f32()?, r.f64()?, r.string()?, r.bytes()?),
-            (r.asset_id()?, r.color()?, r.entity_ref()?),
+            (
+                r.read_bool()?,
+                r.read_i8()?,
+                r.read_u16()?,
+                r.read_i16()?,
+                r.read_u32()?,
+                r.read_i32()?,
+            ),
+            (
+                r.read_u64()?,
+                r.read_i64()?,
+                r.read_f32()?,
+                r.read_f64()?,
+                r.read_string()?,
+                r.read_bytes()?,
+            ),
+            (r.read_asset_id()?, r.read_color()?, r.read_entity_ref()?),
         ))
     })
     .unwrap();
@@ -109,36 +123,42 @@ fn primitives_read_what_they_write() {
 
 #[test]
 fn varints_keep_the_csharp_limits() {
-    let u16 = |bytes: &[u8]| error(read(bytes, |r| r.u16()));
+    let u16 = |bytes: &[u8]| error(read(bytes, |r| r.read_u16()));
     assert_eq!(u16(&[0xFF, 0xFF, 0x04]), "u16 varint overflows its width");
     assert_eq!(u16(&[0x80, 0x80, 0x80]), "u16 varint exceeds the 3-byte limit");
-    let u32 = error(read(&[0xFF, 0xFF, 0xFF, 0xFF, 0x10], |r| r.u32()));
+    let u32 = error(read(&[0xFF, 0xFF, 0xFF, 0xFF, 0x10], |r| r.read_u32()));
     assert_eq!(u32, "u32 varint overflows its width");
     let mut u64 = [0xFF; 10];
     u64[9] = 0x02;
-    assert_eq!(error(read(&u64, |r| r.u64())), "u64 varint overflows its width");
-    assert_eq!(read(&[0xFF, 0xFF, 0x03], |r| r.u16()), Ok(u16::MAX));
+    assert_eq!(error(read(&u64, |r| r.read_u64())), "u64 varint overflows its width");
+    assert_eq!(read(&[0xFF, 0xFF, 0x03], |r| r.read_u16()), Ok(u16::MAX));
 }
 
 #[test]
 fn reads_reject_what_csharp_rejects() {
-    assert_eq!(error(read(&[2], |r| r.bool())), "invalid bool byte 2");
-    assert_eq!(error(read(&[3], |r| r.option_tag())), "invalid Option tag 3");
-    assert_eq!(error(read(&[2, 0xC3, 0x28], |r| r.string())), "string is not UTF-8");
+    assert_eq!(error(read(&[2], |r| r.read_bool())), "invalid bool byte 2");
+    assert_eq!(error(read(&[3], |r| r.read_option_tag())), "invalid Option tag 3");
+    assert_eq!(
+        error(read(&[2, 0xC3, 0x28], |r| r.read_string())),
+        "string is not UTF-8"
+    );
     let mut uuid = vec![15];
     uuid.extend([0; 15]);
-    assert_eq!(error(read(&uuid, |r| r.asset_id())), "a UUID is 16 bytes, not 15");
-    assert_eq!(error(read(&[1, 0], |r| r.entity_ref())), "network id 0 names no entity");
-    assert_eq!(error(read(&[5, 1], |r| r.bytes())), "short");
+    assert_eq!(error(read(&uuid, |r| r.read_asset_id())), "a UUID is 16 bytes, not 15");
+    assert_eq!(
+        error(read(&[1, 0], |r| r.read_entity_ref())),
+        "network id 0 names no entity"
+    );
+    assert_eq!(error(read(&[5, 1], |r| r.read_bytes())), "short");
 }
 
 #[test]
 fn entity_refs_need_an_rpc_pass() {
     let entity = EntityRef(Some(Entity::new(4, 1)));
     let mut out = Vec::new();
-    let sent = NetWriter::new(&mut out).entity_ref(entity);
+    let sent = NetWriter::new(&mut out).write_entity_ref(entity);
     assert_eq!(sent.unwrap_err().to_string(), OUTSIDE_PASS);
-    let received = error(read(&[1, 0x2A], |r| r.entity_ref()));
+    let received = error(read(&[1, 0x2A], |r| r.read_entity_ref()));
     assert_eq!(received, OUTSIDE_PASS);
 }
 
@@ -161,15 +181,15 @@ impl NetSerializable for Packed {
         if self.level == u8::MAX {
             return Err(NetCodecError::new("level too high"));
         }
-        w.u16(u16::from(self.level) << 8);
-        w.string(&self.name);
+        w.write_u16(u16::from(self.level) << 8);
+        w.write_string(&self.name);
         Ok(())
     }
 
     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
         let before = r.remaining();
-        self.level = (r.u16()? >> 8) as u8;
-        self.name = r.string()?;
+        self.level = (r.read_u16()? >> 8) as u8;
+        self.name = r.read_string()?;
         SEEN.set((before, r.remaining()));
         Ok(())
     }
@@ -197,7 +217,7 @@ impl NetSerializable for Careless {
     }
 
     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
-        let _ = r.u64();
+        let _ = r.read_u64();
         Ok(())
     }
 }

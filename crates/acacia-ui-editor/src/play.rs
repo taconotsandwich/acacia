@@ -47,8 +47,8 @@ fn hydrate_documents(
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
     let mut pending = HashSet::new();
     world.for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_entity, canvas| {
-        let id = canvas.document.id();
-        if id != AssetId::NIL && canvas.document.get().is_none() {
+        let id = canvas.document_id.id();
+        if id != AssetId::NIL && canvas.document_id.get().is_none() {
             pending.insert(id);
         }
     });

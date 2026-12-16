@@ -47,7 +47,7 @@ public sealed partial class Camera2D : Component2D
     /// Solid-color background the 2D pipeline clears the camera surface to
     /// each frame. Components are linear RGBA in <c>[0,1]</c>.
     /// </summary>
-    public Vector4 Background
+    public Vector4 BackgroundColor
     {
         get
         {

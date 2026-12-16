@@ -119,7 +119,7 @@ internal sealed partial class ManagedBehaviorOracle
             var passes = Runner.RequireCondition(Node.LeafName!)();
             if (!passes)
             {
-                if (Node.AbortPolicy is AbortPolicy.Self or AbortPolicy.Both)
+                if (Node.AbortPolicy is AbortPolicy.SelfOnly or AbortPolicy.Both)
                 {
                     Child.Abort();
                 }

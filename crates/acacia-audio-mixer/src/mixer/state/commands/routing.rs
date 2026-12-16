@@ -22,7 +22,7 @@ impl MixerEngine {
             } => {
                 let slot = match target {
                     ClockAutomationTarget::EffectParameter { effect, index } => {
-                        let chain = match effect.target {
+                        let chain = match effect.target_kind {
                             acacia_audio_clock::AudioEffectTargetKind::Voice(voice) => {
                                 self.voice_mut(&voice).map(|voice| &mut voice.effects)
                             }

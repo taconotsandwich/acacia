@@ -63,7 +63,7 @@ fn mount(app: &mut App, document: Handle<CompiledUIDocument>, window: WindowId) 
     app.world.add_component(
         entity,
         UICanvas {
-            document,
+            document_id: document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,

@@ -195,16 +195,16 @@ public class AnimationPlaybackTests
         var state = new AnimationState(new AnimationNodeId(3), 0, "Jump");
 
         // The two calls a state-driven jump makes, with a state nobody built.
-        Assert.Throws<ArgumentException>(() => animator.Play(empty, Fade(0.1f)).Then(empty, Fade(0.15f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(-1f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(float.NaN)));
+        Assert.Throws<ArgumentException>(() => animator.PlayState(empty, Fade(0.1f)).Then(empty, Fade(0.15f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, Fade(-1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, Fade(float.NaN)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            animator.Play(state, new AnimationFade(0f, new Ease(new FfiEase { Tag = 200 })))
+            animator.PlayState(state, new AnimationFade(0f, new Ease(new FfiEase { Tag = 200 })))
         );
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, restart: (AnimationRestart)9));
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, sync: (AnimationSync)9));
-        Assert.Throws<ArgumentException>(() => animator.Seek(empty, 0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Seek(state, float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Seek(state, 0.5f, (AnimationSeekEvents)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, restart: (AnimationRestart)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.PlayState(state, sync: (AnimationSync)9));
+        Assert.Throws<ArgumentException>(() => animator.SeekState(empty, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.SeekState(state, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.SeekState(state, 0.5f, (AnimationSeekEvents)9));
     }
 }

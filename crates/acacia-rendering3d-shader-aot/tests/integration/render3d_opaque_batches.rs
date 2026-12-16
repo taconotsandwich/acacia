@@ -371,7 +371,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
     app.world.add_component(
         camera,
         Camera3D {
-            projection: ProjectionType::Orthographic {
+            projection_type: ProjectionType::Orthographic {
                 left: -5.0,
                 right: 5.0,
                 bottom: -5.0,

@@ -10,7 +10,7 @@ pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
     acacia_ffi_abi::guard(|| {
         read(entity)
             .ok()
-            .and_then(|terrain| i32::try_from(terrain.points().len()).ok())
+            .and_then(|terrain| i32::try_from(terrain.get_points().len()).ok())
             .unwrap_or(-1)
     })
 }
@@ -122,10 +122,10 @@ pub unsafe extern "C" fn acacia_terrain2d_get_points(
             Ok(terrain) => terrain,
             Err(_) => return -1,
         };
-        let Ok(count) = i32::try_from(terrain.points().len()) else {
+        let Ok(count) = i32::try_from(terrain.get_points().len()) else {
             return -1;
         };
-        let points: Vec<FfiShapePoint> = terrain.points().iter().map(|&point| point.into()).collect();
+        let points: Vec<FfiShapePoint> = terrain.get_points().iter().map(|&point| point.into()).collect();
         let _ = copy_exact(out_points, &points);
         count
     })
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy:
             }
         };
         let mut outline = Vec::new();
-        terrain.outline(&mut outline);
+        terrain.get_outline(&mut outline);
         copy_outline(&outline, out_xy)
     })
 }

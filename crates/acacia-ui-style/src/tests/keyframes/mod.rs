@@ -318,7 +318,7 @@ fn an_empty_list_is_worth_the_value_css_starts_it_at() {
     };
     let declared: Vec<Animation<'_>> = animations(&style).collect();
     assert_eq!(declared[0].duration_secs, 0.0);
-    assert_eq!(declared[0].timing_function, Ease::EASE);
+    assert_eq!(declared[0].timing_function, Ease::CSS_EASE);
 }
 
 #[test]

@@ -53,7 +53,7 @@ fn native_virtual_ports_round_trip_input_and_scheduled_output() {
 
             None
         });
-        assert_eq!(event.message.as_bytes(), message);
+        assert_eq!(event.message.bytes(), message);
         assert_eq!(event.info.dsp_sample, 500);
         output.schedule(501, event.message).unwrap();
     }

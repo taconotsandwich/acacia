@@ -71,7 +71,7 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                                     // quantization, including the two-sided stylized cube.
                                     camera.exposure.ev100 = 9.0;
                                 }
-                                camera.projection = ProjectionType::Perspective {
+                                camera.projection_type = ProjectionType::Perspective {
                                     fov_y: 1.0,
                                     aspect: 1.0,
                                     near: 1.0,

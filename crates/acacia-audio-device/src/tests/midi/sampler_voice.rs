@@ -246,7 +246,7 @@ fn short_file() -> MidiFileTimeline {
         MidiFileOptions::default(),
     )
     .unwrap()
-    .timeline(0, 48000)
+    .create_timeline(0, 48000)
     .unwrap()
 }
 

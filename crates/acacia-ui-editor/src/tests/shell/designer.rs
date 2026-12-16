@@ -96,7 +96,7 @@ fn shell_canvas(document: acacia_ui_core::CompiledUIDocument) -> UICanvas {
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     UICanvas {
-        document: handle,
+        document_id: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,

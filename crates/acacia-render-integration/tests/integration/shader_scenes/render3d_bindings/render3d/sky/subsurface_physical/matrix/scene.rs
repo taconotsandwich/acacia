@@ -133,7 +133,7 @@ impl Scene {
         app.world.add_component(mesh, RenderLayers(1));
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.projection = ProjectionType::Orthographic {
+        view.projection_type = ProjectionType::Orthographic {
             left: -1.0,
             right: 1.0,
             bottom: -1.0,

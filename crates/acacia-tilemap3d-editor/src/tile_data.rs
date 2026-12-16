@@ -106,7 +106,9 @@ fn execute(text: &str) -> Result<Value, String> {
             None
         }
         Operation::Cells => Some(json!(
-            data.used_cells().map(|(cell, _)| cell.to_array()).collect::<Vec<_>>()
+            data.get_used_cells()
+                .map(|(cell, _)| cell.to_array())
+                .collect::<Vec<_>>()
         )),
         Operation::Resize { position, size } => {
             data.resize_bounds(bounds(position, size)?);

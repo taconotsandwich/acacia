@@ -96,11 +96,11 @@ fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
     let mut renderer = test_renderer();
     assert!(valid_deformation_inputs(&mesh, &renderer));
 
-    renderer.set_influences(vec![SkinInfluence::default(); 3]);
+    renderer.set_skin_influences(vec![SkinInfluence::default(); 3]);
     assert!(!valid_deformation_inputs(&mesh, &renderer));
 
     let mut renderer = test_renderer();
-    renderer.set_influences(renderer.influences()[..2].to_vec());
+    renderer.set_skin_influences(renderer.influences()[..2].to_vec());
     assert!(!valid_deformation_inputs(&mesh, &renderer));
 
     let mut renderer = test_renderer();
@@ -367,7 +367,7 @@ fn skinned_input_state_and_empty_store_preserve_revisions_on_missing_buffers() {
         layout,
         &renderer,
     );
-    renderer.set_influences(vec![SkinInfluence::from_arrays([0, 0, 0, 0], [0.5, 0.5, 0.0, 0.0]); 3]);
+    renderer.set_skin_influences(vec![SkinInfluence::from_arrays([0, 0, 0, 0], [0.5, 0.5, 0.0, 0.0]); 3]);
     assert!(update_skinned_input_state(&mut influence_state, 3, &renderer, &buffers, &mut uploads).is_err());
     assert_ne!(influence_state.influences_revision, renderer.influences_revision());
 

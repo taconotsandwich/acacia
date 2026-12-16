@@ -30,7 +30,7 @@ fn running_status_preserves_channel_messages_and_end_silence() {
         .iter()
         .filter_map(|event| {
             if let MidiFileEventKind::Channel(message) = &event.kind {
-                Some(message.as_bytes().to_vec())
+                Some(message.bytes().to_vec())
             } else {
                 None
             }
@@ -47,15 +47,15 @@ fn running_status_preserves_channel_messages_and_end_silence() {
             vec![0x82, 61, 0]
         ]
     );
-    let timeline = file.timeline(0, 48_000).unwrap();
+    let timeline = file.create_timeline(0, 48_000).unwrap();
     assert_eq!(timeline.duration_frames(), 72_000);
     assert_eq!(
         timeline.events().map(|event| event.sample).collect::<Vec<_>>(),
         [0, 24_000, 24_000, 24_250, 48_000, 48_000, 72_000]
     );
     assert!(timeline.event(timeline.event_count()).is_none());
-    assert!(file.timeline(1, 48_000).is_err());
-    assert!(file.timeline(0, 0).is_err());
+    assert!(file.create_timeline(1, 48_000).is_err());
+    assert!(file.create_timeline(0, 0).is_err());
     drop(file);
     assert_eq!(timeline.event(3).unwrap().event.tick, 97);
 }
@@ -79,7 +79,7 @@ fn conductor_tempo_keeps_fractional_samples_and_orders_simultaneous_tracks() {
         MidiFileOptions::default(),
     )
     .unwrap();
-    let timeline = file.timeline(0, 10).unwrap();
+    let timeline = file.create_timeline(0, 10).unwrap();
     assert_eq!(timeline.duration_frames(), 4);
     let notes: Vec<_> = timeline
         .events()
@@ -112,15 +112,15 @@ fn format_two_has_independent_tempos_and_sequence_lengths() {
     )
     .unwrap();
     assert_eq!(file.sequence_count(), 2);
-    let first = file.timeline(0, 48_000).unwrap();
-    let second = file.timeline(1, 48_000).unwrap();
+    let first = file.create_timeline(0, 48_000).unwrap();
+    let second = file.create_timeline(1, 48_000).unwrap();
     assert_eq!(first.duration_frames(), 24_000);
     assert_eq!(second.duration_frames(), 48_000);
     assert!(first.events().all(|event| event.track == 0));
     assert!(second.events().all(|event| event.track == 1));
     assert_eq!(second.sequence(), 1);
     assert_eq!(second.sample_rate(), 48_000);
-    assert!(file.timeline(2, 48_000).is_err());
+    assert!(file.create_timeline(2, 48_000).is_err());
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn smpte_uses_fixed_time_and_exact_drop_frame_ratio() {
             MidiFileOptions::default(),
         )
         .unwrap();
-        assert_eq!(file.timeline(0, 30_000).unwrap().duration_frames(), expected);
+        assert_eq!(file.create_timeline(0, 30_000).unwrap().duration_frames(), expected);
     }
 }
 
@@ -186,7 +186,10 @@ fn timed_sysex_packets_escape_bytes_and_unknown_metadata_are_preserved() {
             data: Box::new([0xff, 0x80, 0]),
         }
     );
-    assert_eq!(file.timeline(0, 48_000).unwrap().event(1).unwrap().sample, 48_000);
+    assert_eq!(
+        file.create_timeline(0, 48_000).unwrap().event(1).unwrap().sample,
+        48_000
+    );
 }
 
 #[test]
@@ -203,8 +206,8 @@ fn sample_clock_overflow_is_reported_without_losing_the_file() {
         MidiFileOptions::default(),
     )
     .unwrap();
-    assert!(file.timeline(0, u32::MAX).is_err());
-    assert!(file.timeline(0, 48_000).is_ok());
+    assert!(file.create_timeline(0, u32::MAX).is_err());
+    assert!(file.create_timeline(0, 48_000).is_ok());
     assert_eq!(file.tracks()[0].duration_ticks(), 0x0fff_ffff);
 }
 
@@ -350,7 +353,7 @@ proptest! {
         sample_rate in 1u32..192_001,
     ) {
         if let Ok(file) = MidiFile::parse(&acacia_audio_core::AudioMemory::default(), &smf(0,96,&[&track]), MidiFileOptions::default()) {
-            let timeline = file.timeline(0,sample_rate).unwrap();
+            let timeline = file.create_timeline(0,sample_rate).unwrap();
             let samples: Vec<_> = timeline.events().map(|event| event.sample).collect();
             prop_assert!(samples.windows(2).all(|pair| pair[0] <= pair[1]));
             prop_assert_eq!(samples.last().copied(), Some(timeline.duration_frames()));

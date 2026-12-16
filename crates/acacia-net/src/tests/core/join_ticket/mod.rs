@@ -63,7 +63,7 @@ fn issued_tickets_have_fresh_nonces_and_redeem_once() {
     assert_ne!(first.identity().nonce, second.identity().nonce);
     assert_eq!(auth.try_validate(first.as_bytes()).unwrap(), *first.identity());
     assert_eq!(
-        auth.try_validate(second.credentials().as_join_ticket()).unwrap(),
+        auth.try_validate(second.create_credentials().as_join_ticket()).unwrap(),
         *second.identity()
     );
     assert_eq!(

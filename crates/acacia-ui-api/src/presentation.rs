@@ -87,9 +87,9 @@ pub enum UIValue {
     Number(f64),
     Text(String),
     Color([f32; 4]),
-    Asset([u8; 16]),
-    Key(UICollectionKey),
-    Keys(Vec<UICollectionKey>),
+    AssetId([u8; 16]),
+    CollectionKey(UICollectionKey),
+    CollectionKeys(Vec<UICollectionKey>),
 }
 
 impl From<bool> for UIValue {
@@ -132,9 +132,9 @@ impl UIValue {
             Self::Number(value) => WireValue::number(finite(*value)?),
             Self::Text(value) => WireValue::text(push_str(writer, value)?),
             Self::Color(value) => WireValue::color(*value),
-            Self::Asset(value) => WireValue::asset(*value),
-            Self::Key(key) => WireValue::new(UIValueData::CollectionKey(key.write(writer)?)),
-            Self::Keys(keys) => {
+            Self::AssetId(value) => WireValue::asset(*value),
+            Self::CollectionKey(key) => WireValue::new(UIValueData::CollectionKey(key.write(writer)?)),
+            Self::CollectionKeys(keys) => {
                 let keys = keys
                     .iter()
                     .map(|key| key.write(writer))

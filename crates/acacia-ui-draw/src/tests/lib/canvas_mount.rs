@@ -32,7 +32,7 @@ fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
 
 fn overlay(markup: &str) -> UICanvas {
     UICanvas {
-        document: loaded(markup),
+        document_id: loaded(markup),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,

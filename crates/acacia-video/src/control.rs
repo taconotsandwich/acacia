@@ -116,7 +116,7 @@ impl VideoSurface<'_> {
     /// rate, looping, audio, dimensions, backend, and the last failure. There
     /// are no per-field accessors, because reading fields one at a time is the
     /// thing [`VideoSnapshot`] exists to stop.
-    pub fn snapshot(&self) -> VideoSnapshot {
+    pub fn get_snapshot(&self) -> VideoSnapshot {
         self.state
             .snapshot(self.id.token())
             // Held through a `&mut VideoState`, so nothing could have dropped

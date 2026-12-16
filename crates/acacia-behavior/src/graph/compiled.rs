@@ -244,7 +244,7 @@ impl BtNode {
         &self.children
     }
 
-    pub fn leaf(&self) -> Option<LeafId> {
+    pub fn leaf_name(&self) -> Option<LeafId> {
         self.leaf
     }
 

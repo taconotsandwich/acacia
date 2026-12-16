@@ -66,7 +66,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
             clear_color: [0.0, 0.0, 0.0, 1.0],
-            projection: ProjectionType::Perspective {
+            projection_type: ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,

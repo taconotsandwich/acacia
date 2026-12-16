@@ -393,7 +393,10 @@ fn unlit_blue() -> UnlitMaterial {
 /// Put `camera3d` at z = 111 with a 60 degree view, which spans world
 /// [-64, 64] at z = 0, two world units to a pixel.
 pub(super) fn look_at_z0_from_z111(app: &mut App, camera3d: Entity) {
-    app.world.get_component_mut::<Camera3D>(camera3d).unwrap().projection = ProjectionType::Perspective {
+    app.world
+        .get_component_mut::<Camera3D>(camera3d)
+        .unwrap()
+        .projection_type = ProjectionType::Perspective {
         fov_y: FRAC_PI_3,
         aspect: 1.0,
         near: 0.1,

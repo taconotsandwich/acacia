@@ -16,7 +16,7 @@ public sealed class InputRecordingTests
     {
         var recording = InputRecording.FromJson(Portable);
         Assert.Equal(3UL, recording.DurationFrames);
-        Assert.Equal(0.02f, recording.FixedDelta);
+        Assert.Equal(0.02f, recording.FixedDeltaSecs);
         Assert.Equal(recording.ToJson(), InputRecording.FromJson(recording.ToJson()).ToJson());
         Assert.Throws<ArgumentException>(() => InputRecording.FromJson(Portable.Replace("\"frame\":2", "\"frame\":3")));
         Assert.Throws<ArgumentException>(() =>

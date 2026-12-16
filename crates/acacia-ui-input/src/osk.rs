@@ -146,7 +146,7 @@ pub fn open_for_field(
     }
 
     let ui_canvas = UICanvas {
-        document: handle,
+        document_id: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: window,

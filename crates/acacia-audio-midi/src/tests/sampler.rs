@@ -56,7 +56,7 @@ fn file_timeline() -> MidiFileTimeline {
     let bytes = smf(0, 96, &[&[96, 0x90, 60, 127, 96, 0x80, 60, 0, 0, 0xff, 0x2f, 0]]);
     MidiFile::parse(&AudioMemory::default(), &bytes, MidiFileOptions::default())
         .unwrap()
-        .timeline(0, RATE)
+        .create_timeline(0, RATE)
         .unwrap()
 }
 

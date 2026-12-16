@@ -29,7 +29,7 @@ impl RuntimeNode {
         Self {
             kind: node.kind(),
             children: Vec::with_capacity(child_count),
-            leaf: node.leaf(),
+            leaf: node.leaf_name(),
             region: node.region(),
             parallel_policy: node.parallel_policy(),
             abort_policy: node.abort_policy(),

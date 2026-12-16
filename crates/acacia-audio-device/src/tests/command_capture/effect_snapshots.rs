@@ -117,7 +117,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
                 .try_send(AudioCommand::SetAutomation {
                     target: ClockAutomationTarget::EffectParameter {
                         effect: AudioEffect {
-                            target,
+                            target_kind: target,
                             slot,
                             generation: 1,
                         },

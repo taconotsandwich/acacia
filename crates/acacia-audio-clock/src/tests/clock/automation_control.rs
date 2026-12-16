@@ -71,7 +71,7 @@ fn each_target_admits_its_own_value_range() {
         &[-24.5, 24.5],
     );
     let effect = AudioEffect {
-        target: AudioEffectTargetKind::Bus(bus),
+        target_kind: AudioEffectTargetKind::Bus(bus),
         slot: 0,
         generation: 1,
     };

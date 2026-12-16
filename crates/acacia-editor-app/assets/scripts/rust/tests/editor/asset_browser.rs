@@ -250,7 +250,7 @@ fn thumbnail_targets_follow_filtering_panel_visibility_and_document_reload() {
     asset_preview::show(&mut app, "assets", "log");
     assert!(app.world.resource::<EditorThumbnails>().targets.is_empty());
     asset_preview::show(&mut app, "log", "assets");
-    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document_id.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -424,7 +424,7 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
     let input = open_zoom_input(&mut app, entity);
     let before = zoom(&thread);
     type_field(&mut app, entity, &input, "1.9");
-    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document_id.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

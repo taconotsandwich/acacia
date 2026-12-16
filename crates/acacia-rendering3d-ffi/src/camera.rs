@@ -284,7 +284,7 @@ fn ffi_camera_from_parts(
 
 impl From<acacia_render3d::Camera3D> for FfiCamera3D {
     fn from(cam: acacia_render3d::Camera3D) -> Self {
-        match cam.projection {
+        match cam.projection_type {
             acacia_render3d::ProjectionType::Perspective {
                 fov_y,
                 aspect,
@@ -411,7 +411,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     }
 
     Ok(acacia_render3d::Camera3D {
-        projection,
+        projection_type: projection,
         lens,
         shutter_time,
         iso,

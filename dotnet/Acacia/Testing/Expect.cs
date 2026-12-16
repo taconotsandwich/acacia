@@ -6,7 +6,7 @@ namespace Acacia.Testing;
 
 public static class Expect
 {
-    public static void True(
+    public static void IsTrue(
         bool actual,
         string? message = null,
         [CallerFilePath] string file = "",
@@ -17,7 +17,7 @@ public static class Expect
             throw new TestFailure(message ?? "Expected true.", "true", "false", file, line);
     }
 
-    public static void False(
+    public static void IsFalse(
         bool actual,
         string? message = null,
         [CallerFilePath] string file = "",

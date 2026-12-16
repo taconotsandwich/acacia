@@ -393,7 +393,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
     };
 
     let camera = Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: PI / 3.0,
             aspect: 1.0,
             near: 0.1,

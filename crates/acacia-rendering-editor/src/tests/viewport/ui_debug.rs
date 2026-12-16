@@ -44,11 +44,11 @@ impl ViewportRenderer {
             .world
             .for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_, canvas| {
                 canvases += 1;
-                loaded_documents += usize::from(canvas.document.get().is_some());
+                loaded_documents += usize::from(canvas.document_id.get().is_some());
                 cached_documents += usize::from(
                     assets
                         .as_ref()
-                        .is_some_and(|assets| assets.get(canvas.document.id()).is_some()),
+                        .is_some_and(|assets| assets.get(canvas.document_id.id()).is_some()),
                 );
             });
         let mounted = self

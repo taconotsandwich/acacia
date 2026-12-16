@@ -352,8 +352,8 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     assert!(handle.set_loaded(document));
     if let Some(canvas) = canvas {
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
-        let revision = component.document.id() == asset;
-        component.document = handle.clone();
+        let revision = component.document_id.id() == asset;
+        component.document_id = handle.clone();
         if revision {
             let retired = world
                 .resource_mut::<UIDocumentStore>()
@@ -369,7 +369,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     world.add_component(
         canvas,
         UICanvas {
-            document: handle,
+            document_id: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,

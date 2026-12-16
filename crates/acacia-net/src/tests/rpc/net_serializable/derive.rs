@@ -13,12 +13,12 @@
 //!
 //! impl NetSerializable for Packed {
 //!     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
-//!         w.u8(self.level);
+//!         w.write_u8(self.level);
 //!         Ok(())
 //!     }
 //!
 //!     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
-//!         self.level = r.u8()?;
+//!         self.level = r.read_u8()?;
 //!         Ok(())
 //!     }
 //! }
@@ -59,12 +59,12 @@
 //!
 //! impl NetSerializable for Packed {
 //!     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
-//!         w.u8(self.level);
+//!         w.write_u8(self.level);
 //!         Ok(())
 //!     }
 //!
 //!     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
-//!         self.level = r.u8()?;
+//!         self.level = r.read_u8()?;
 //!         Ok(())
 //!     }
 //! }

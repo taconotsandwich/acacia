@@ -74,7 +74,7 @@ fn a_second_host_install_leaves_one_driver_and_keeps_the_clock() {
 
     install_script_time(&mut app);
 
-    assert_eq!(app.world.resource::<Time>().scale(), 0.25);
+    assert_eq!(app.world.resource::<Time>().time_scale(), 0.25);
     assert!(
         app.schedule.remove_node(Phase::EarlyUpdate, script_time_key()),
         "the script clock must be installed under its stable node key"

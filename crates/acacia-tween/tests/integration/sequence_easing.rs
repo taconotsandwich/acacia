@@ -215,7 +215,7 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
         Ease::in_elastic(2., 0.1).unwrap(),
         Ease::out_elastic(2., 0.1).unwrap(),
         Ease::in_out_elastic(2., 0.1).unwrap(),
-        Ease::EASE,
+        Ease::CSS_EASE,
         Ease::Steps {
             count: 4,
             position: acacia_tween::StepPosition::JumpEnd,

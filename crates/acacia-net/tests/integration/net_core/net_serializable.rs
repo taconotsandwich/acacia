@@ -49,62 +49,67 @@ struct Packed {
 
 impl NetSerializable for Packed {
     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
-        w.bool(self.flag);
-        w.u8(self.small);
-        w.i8(self.tiny);
-        w.u16(self.short);
-        w.i16(self.signed_short);
-        w.u32(self.word);
-        w.i32(self.signed_word);
-        w.u64(self.long);
-        w.i64(self.signed_long);
-        w.f32(self.single);
-        w.f64(self.double);
-        w.string(&self.text);
-        w.bytes(&self.bytes);
-        w.seq_len(self.numbers.len());
+        w.write_bool(self.flag);
+        w.write_u8(self.small);
+        w.write_i8(self.tiny);
+        w.write_u16(self.short);
+        w.write_i16(self.signed_short);
+        w.write_u32(self.word);
+        w.write_i32(self.signed_word);
+        w.write_u64(self.long);
+        w.write_i64(self.signed_long);
+        w.write_f32(self.single);
+        w.write_f64(self.double);
+        w.write_string(&self.text);
+        w.write_bytes(&self.bytes);
+        w.write_seq_len(self.numbers.len());
         for number in &self.numbers {
-            w.i32(*number);
+            w.write_i32(*number);
         }
         for option in [self.present, self.absent] {
-            w.option_tag(option.is_some());
+            w.write_option_tag(option.is_some());
             if let Some(value) = option {
-                w.u16(value);
+                w.write_u16(value);
             }
         }
-        w.entity_ref(self.target)?;
-        w.asset_id(self.icon);
-        w.color(self.tint);
+        w.write_entity_ref(self.target)?;
+        w.write_asset_id(self.icon);
+        w.write_color(self.tint);
         Ok(())
     }
 
     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
         REMAINING_AT_READ.set(r.remaining());
-        self.flag = r.bool()?;
-        self.small = r.u8()?;
-        self.tiny = r.i8()?;
-        self.short = r.u16()?;
-        self.signed_short = r.i16()?;
-        self.word = r.u32()?;
-        self.signed_word = r.i32()?;
-        self.long = r.u64()?;
-        self.signed_long = r.i64()?;
-        self.single = r.f32()?;
-        self.double = r.f64()?;
-        self.text = r.string()?;
-        self.bytes = r.bytes()?;
-        let count = r.seq_len()?;
+        self.flag = r.read_bool()?;
+        self.small = r.read_u8()?;
+        self.tiny = r.read_i8()?;
+        self.short = r.read_u16()?;
+        self.signed_short = r.read_i16()?;
+        self.word = r.read_u32()?;
+        self.signed_word = r.read_i32()?;
+        self.long = r.read_u64()?;
+        self.signed_long = r.read_i64()?;
+        self.single = r.read_f32()?;
+        self.double = r.read_f64()?;
+        self.text = r.read_string()?;
+        self.bytes = r.read_bytes()?;
+        let count = r.read_seq_len()?;
         if count > r.remaining() {
             return Err(NetCodecError::new("more numbers than bytes left"));
         }
-        self.numbers = (0..count).map(|_| r.i32()).collect::<Result<_, _>>()?;
-        let mut option =
-            || -> Result<Option<u16>, NetCodecError> { Ok(if r.option_tag()? { Some(r.u16()?) } else { None }) };
+        self.numbers = (0..count).map(|_| r.read_i32()).collect::<Result<_, _>>()?;
+        let mut option = || -> Result<Option<u16>, NetCodecError> {
+            Ok(if r.read_option_tag()? {
+                Some(r.read_u16()?)
+            } else {
+                None
+            })
+        };
         self.present = option()?;
         self.absent = option()?;
-        self.target = r.entity_ref()?;
-        self.icon = r.asset_id()?;
-        self.tint = r.color()?;
+        self.target = r.read_entity_ref()?;
+        self.icon = r.read_asset_id()?;
+        self.tint = r.read_color()?;
         Ok(())
     }
 }
@@ -130,11 +135,11 @@ struct Target(EntityRef);
 
 impl NetSerializable for Target {
     fn write(&self, w: &mut NetWriter<'_>) -> Result<(), NetCodecError> {
-        w.entity_ref(self.0)
+        w.write_entity_ref(self.0)
     }
 
     fn read(&mut self, r: &mut NetReader<'_>) -> Result<(), NetCodecError> {
-        self.0 = r.entity_ref()?;
+        self.0 = r.read_entity_ref()?;
         Ok(())
     }
 }

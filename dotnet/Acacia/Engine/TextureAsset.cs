@@ -46,7 +46,7 @@ public sealed class TextureAsset : Asset
     }
 
     /// <summary>Number of mip levels stored by this texture asset.</summary>
-    public int MipCount =>
+    public int MipLevelCount =>
         AssetServerAssetInterop.RequirePositive(
             NativeMethods.acacia_texture_asset_mip_count(Handle),
             "TextureAsset is not loaded."

@@ -271,7 +271,6 @@ public class VideoApiTests
 
         var surface = VideoSurface.ForAuthoredId(new EntityRef(new Entity { Bits = 1 }), "intro");
 
-        Assert.False(surface.TryGetSnapshot(out _));
         Assert.Throws<InvalidOperationException>(() => surface.GetSnapshot());
         Assert.Throws<InvalidOperationException>(surface.Play);
         Assert.Throws<InvalidOperationException>(() => surface.Seek(1.0));

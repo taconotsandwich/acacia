@@ -40,8 +40,8 @@ pub struct Rigidbody2D {
     pub ccd_enabled: bool,
     pub mass_override: Option<f32>,
     /// Which physics world this body lives in. Default `WorldId2D(0)`.
-    #[serde(default)]
-    pub world: WorldId2D,
+    #[serde(default, rename = "world")]
+    pub world_id: WorldId2D,
     /// Render-rate interpolation mode. Default `None`.
     #[serde(default)]
     pub interpolation: Interpolation,
@@ -58,7 +58,7 @@ impl Default for Rigidbody2D {
             freeze_position: BVec2::FALSE,
             ccd_enabled: false,
             mass_override: None,
-            world: WorldId2D(0),
+            world_id: WorldId2D(0),
             interpolation: Interpolation::None,
         }
     }

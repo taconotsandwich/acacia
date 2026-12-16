@@ -14,7 +14,7 @@ public sealed partial class Animator3D
     /// not need to pre-load the graph. An animator with no graph bound reads
     /// back <see cref="AssetRef{T}.Empty"/>.
     /// </remarks>
-    public AssetRef<AnimationGraphAsset> Graph
+    public AssetRef<AnimationGraphAsset> GraphInstance
     {
         get
         {

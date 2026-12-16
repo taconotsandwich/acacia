@@ -90,7 +90,7 @@ fn sustained_file(notes: u8, seconds: u32) -> MidiFileTimeline {
     bytes.extend_from_slice(&track);
     MidiFile::parse(&AudioMemory::default(), &bytes, MidiFileOptions::default())
         .expect("benchmark MIDI file")
-        .timeline(0, RATE)
+        .create_timeline(0, RATE)
         .expect("benchmark MIDI timeline")
 }
 

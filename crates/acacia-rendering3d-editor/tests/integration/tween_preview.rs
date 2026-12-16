@@ -36,7 +36,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     );
     world.insert_resource(store);
     let camera = Camera3D::default();
-    let original = camera.projection;
+    let original = camera.projection_type;
     world.add_component(node, camera);
     world.add_component(
         node,
@@ -101,7 +101,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
         let mut preview = TweenPreview::begin(&mut world, &clip, &bindings).unwrap();
         preview.seek(1.).unwrap();
         let ProjectionType::Perspective { fov_y, .. } =
-            preview.world().get_component::<Camera3D>(node).unwrap().projection
+            preview.world().get_component::<Camera3D>(node).unwrap().projection_type
         else {
             panic!("perspective")
         };
@@ -129,7 +129,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             0.2
         );
     }
-    assert_eq!(world.get_component::<Camera3D>(node).unwrap().projection, original);
+    assert_eq!(world.get_component::<Camera3D>(node).unwrap().projection_type, original);
     {
         let store = world.get_resource::<MaterialStore>().unwrap();
         let restored = store

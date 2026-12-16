@@ -18,6 +18,7 @@ public sealed class Curve<T>
     private readonly float[] _times;
     private readonly FfiCurveKey[]? _nativeKeys;
 
+    [NoRustTwin("Exposes the whole key list. Rust key reads a single index.")]
     public IReadOnlyList<CurveKey<T>> Keys { get; }
     public CurveInterpolation Interpolation { get; }
     public float Duration => _keys.Length == 0 ? 0f : _keys[^1].Time;
@@ -132,6 +133,7 @@ public sealed class Curve<T>
         return (checked((int)lower), alpha);
     }
 
+    [NoRustTwin("Step sampling is distinct from interpolating the curve.")]
     public unsafe T? SampleStep(float time)
     {
         if (!float.IsFinite(time))

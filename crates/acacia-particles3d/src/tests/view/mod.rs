@@ -4,7 +4,7 @@ use glam::Quat;
 
 fn test_camera() -> Camera3D {
     Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_3,
             aspect: 1.0,
             near: 0.1,

@@ -78,7 +78,7 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     world.add_component(
         camera,
         Camera3D {
-            projection: ProjectionType::Perspective {
+            projection_type: ProjectionType::Perspective {
                 fov_y: FOV_Y,
                 aspect: 1.0,
                 near: 0.1,

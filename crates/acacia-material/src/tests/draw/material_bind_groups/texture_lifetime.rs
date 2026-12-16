@@ -42,7 +42,7 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     let material_id = MaterialId(AssetId::new());
     let mut material = StylizedMaterial {
         albedo_texture: Some(first.clone()),
-        shade_texture: Some(second.clone()),
+        shade_texture_asset: Some(second.clone()),
         ..Default::default()
     };
     let mut store = MaterialBindGroupStore::new();

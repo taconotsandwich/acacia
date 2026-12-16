@@ -88,7 +88,7 @@ impl AudioState {
         handle: AudioEffect,
         mut effect: acacia_audio_mixer::effects::chain::PreparedEffect,
     ) -> Result<(), acacia_audio_mixer::effects::chain::PreparedEffect> {
-        let AudioEffectTargetKind::Voice(voice) = handle.target else {
+        let AudioEffectTargetKind::Voice(voice) = handle.target_kind else {
             return Err(effect);
         };
         let Some(control) = self

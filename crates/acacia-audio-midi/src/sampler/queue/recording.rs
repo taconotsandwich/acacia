@@ -68,7 +68,7 @@ impl RecordedQueue {
             return Err(invalid());
         }
         for packet in self.packets {
-            let bytes = packet.message.as_bytes().len();
+            let bytes = packet.message.bytes().len();
             let Some(slot) = queue.slots.get_mut(packet.slot) else {
                 return Err(invalid());
             };

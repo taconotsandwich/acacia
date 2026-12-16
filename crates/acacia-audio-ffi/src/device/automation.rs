@@ -66,7 +66,7 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
             }
             Ok(ClockAutomationTarget::EffectParameter {
                 effect: acacia_audio_clock::AudioEffect {
-                    target: if target.kind == 5 {
+                    target_kind: if target.kind == 5 {
                         acacia_audio_clock::AudioEffectTargetKind::Voice(VoiceId(owner))
                     } else {
                         acacia_audio_clock::AudioEffectTargetKind::Bus(BusId(owner))

@@ -240,7 +240,7 @@ impl MontagePlayer {
             MontagePreviewAction::Stop(stop) => self.animator.stop_playback(self.handle, *stop),
             // A request a playback no longer answers does nothing, as in a game.
             MontagePreviewAction::JumpTo(section) => {
-                let _ = self.animator.montage_jump_to_section(self.handle, &montage, section);
+                let _ = self.animator.jump_to_montage_section(self.handle, &montage, section);
             }
             MontagePreviewAction::QueueNext { from, to } => {
                 let _ = self.animator.montage_set_next_section(self.handle, &montage, from, to);

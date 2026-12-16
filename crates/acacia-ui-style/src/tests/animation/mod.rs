@@ -57,7 +57,7 @@ fn linear_easing_identity() {
 
 #[test]
 fn every_timing_function_runs_from_zero_to_one() {
-    for timing in [Ease::EASE, Ease::EASE_IN, Ease::EASE_OUT, Ease::EASE_IN_OUT] {
+    for timing in [Ease::CSS_EASE, Ease::EASE_IN, Ease::EASE_OUT, Ease::EASE_IN_OUT] {
         assert!((timing.evaluate(0.0)).abs() < 1e-6, "{timing:?} at 0");
         assert!((timing.evaluate(1.0) - 1.0).abs() < 1e-6, "{timing:?} at 1");
     }
@@ -75,7 +75,7 @@ fn ease_monotonically_increasing() {
     let mut prev = 0.0;
     for i in 1..=100 {
         let t = i as f32 / 100.0;
-        let v = Ease::EASE.evaluate(t);
+        let v = Ease::CSS_EASE.evaluate(t);
         assert!(v >= prev - 1e-6, "Ease not monotone at t={t}: {v} < {prev}");
         prev = v;
     }

@@ -104,7 +104,7 @@ impl InspectionProvider for UIInspectionProvider {
         for (sort_layer, sort_order, uuid, entity, instance) in canvases {
             let document_asset_id = world
                 .get_component::<UICanvas>(entity)
-                .map(|canvas| canvas.document.id())
+                .map(|canvas| canvas.document_id.id())
                 .filter(|id| *id != AssetId::NIL);
             let document_path =
                 document_asset_id.and_then(|id| server.as_deref().and_then(|asset_server| asset_server.id_to_path(id)));

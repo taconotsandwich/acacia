@@ -9,7 +9,7 @@ public enum AbortPolicy
     None,
 
     /// <summary>The guard aborts its own running child subtree.</summary>
-    Self,
+    SelfOnly,
 
     /// <summary>The guard aborts lower-priority siblings that are still running.</summary>
     LowerPriority,

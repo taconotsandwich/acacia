@@ -332,7 +332,7 @@ public class BehaviorTreeTests
         var leaves = new LeafTable();
         leaves.Condition("Allow", () => allow);
         leaves.Task("LongTask", () => LayerStatus.Running);
-        var runner = BuildBt(leaves, Guard("Allow", Task("LongTask"), abort: AbortPolicy.Self));
+        var runner = BuildBt(leaves, Guard("Allow", Task("LongTask"), abort: AbortPolicy.SelfOnly));
         runner.CollectAborts(aborted);
 
         // Child starts running while the guard allows.

@@ -92,7 +92,7 @@ pub fn sync_skinned_mesh_renderers(
         }
 
         if renderer.influences() != skin.influences.as_slice() {
-            renderer.set_influences(skin.influences.clone());
+            renderer.set_skin_influences(skin.influences.clone());
         }
     }
 }

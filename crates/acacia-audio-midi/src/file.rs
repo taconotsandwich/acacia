@@ -158,7 +158,7 @@ impl MidiFile {
     /// Produce sample offsets relative to the chosen sequence's start.
     /// Format 1 uses track zero's conductor tempo; format 2 selects one
     /// independent track. SMPTE offsets remain metadata for external sync.
-    pub fn timeline(&self, sequence: u16, sample_rate: u32) -> Result<MidiFileTimeline, AudioError> {
+    pub fn create_timeline(&self, sequence: u16, sample_rate: u32) -> Result<MidiFileTimeline, AudioError> {
         timeline::build(self, sequence, sample_rate)
     }
 }

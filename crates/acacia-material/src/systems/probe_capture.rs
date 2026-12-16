@@ -95,7 +95,7 @@ pub(crate) fn plan_probe_face(
         scale: Vec3::ONE,
     };
     let camera = Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.05,

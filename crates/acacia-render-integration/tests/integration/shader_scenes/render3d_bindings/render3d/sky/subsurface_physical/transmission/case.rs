@@ -130,7 +130,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
         .collect();
     assert_eq!(cameras.len(), 1);
     let camera = app.world.get_component_mut::<Camera3D>(cameras[0]).unwrap();
-    camera.projection = ProjectionType::Orthographic {
+    camera.projection_type = ProjectionType::Orthographic {
         left: -1.0,
         right: 1.0,
         bottom: -1.0,

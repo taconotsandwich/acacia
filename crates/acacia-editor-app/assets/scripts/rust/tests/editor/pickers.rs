@@ -310,7 +310,7 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
     run_until_idle(&mut app);
     open_field(&mut app, &thread, entity, "flags");
     let before = thread.handle().read().snapshot.nodes.clone();
-    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document_id.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

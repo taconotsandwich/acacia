@@ -106,7 +106,7 @@ fn replacing_the_component_rebuilds_changed_points() {
     rebuild_terrain_2d_mesh_system(&mut app.world);
     let mut replacement = original;
     replacement.set_point(2, ShapePoint::linear(Vec2::splat(8.0))).unwrap();
-    let points = replacement.points().to_vec();
+    let points = replacement.get_points().to_vec();
     let profile = replacement.profile;
     let mut replacement = Terrain2D::default();
     replacement.profile = profile;
@@ -187,7 +187,7 @@ fn continuous_point_edits_preserve_the_other_tangents_length() {
 #[test]
 fn invalid_point_replacements_leave_points_and_revision_unchanged() {
     let mut terrain = terrain();
-    let points = terrain.points().to_vec();
+    let points = terrain.get_points().to_vec();
     let revision = terrain.revision();
     for invalid in [
         ShapePoint {
@@ -215,11 +215,11 @@ fn invalid_point_replacements_leave_points_and_revision_unchanged() {
         replacement[0].position = Vec2::splat(20.0);
         *replacement.last_mut().unwrap() = invalid;
         assert!(terrain.set_points(&replacement).is_err());
-        assert_eq!(terrain.points(), points);
+        assert_eq!(terrain.get_points(), points);
         assert_eq!(terrain.revision(), revision);
 
         assert!(terrain.set_point(0, invalid).is_err());
-        assert_eq!(terrain.points(), points);
+        assert_eq!(terrain.get_points(), points);
         assert_eq!(terrain.revision(), revision);
     }
     assert!(terrain.validate().is_ok());
@@ -230,7 +230,7 @@ fn invalid_settings_are_rejected_without_changing_points() {
     let original = terrain();
     let rejected = |terrain: Terrain2D| {
         assert!(terrain.validate().is_err(), "settings must be rejected");
-        assert_eq!(terrain.points(), original.points());
+        assert_eq!(terrain.get_points(), original.get_points());
         assert_eq!(terrain.revision(), original.revision());
     };
     for detail in [0, 65] {

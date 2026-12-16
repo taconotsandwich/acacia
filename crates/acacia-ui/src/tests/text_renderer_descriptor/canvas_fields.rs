@@ -209,21 +209,24 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     .unwrap();
     {
         let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
-        assert_eq!(canvas.document.id(), document);
-        assert!(canvas.document.get().is_some(), "the canvas holds the loaded document");
+        assert_eq!(canvas.document_id.id(), document);
+        assert!(
+            canvas.document_id.get().is_some(),
+            "the canvas holds the loaded document"
+        );
     }
 
     let unknown = AssetId::new();
     let entity = decode(&mut app, &registry, &[("Document", Value::String(unknown.to_string()))]).unwrap();
     {
         let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
-        assert_eq!(canvas.document.id(), unknown);
-        assert!(canvas.document.get().is_none());
+        assert_eq!(canvas.document_id.id(), unknown);
+        assert!(canvas.document_id.get().is_none());
     }
 
     let entity = decode(&mut app, &registry, &[("Document", Value::String(String::new()))]).unwrap();
     assert_eq!(
-        app.world.get_component::<UICanvas>(entity).unwrap().document.id(),
+        app.world.get_component::<UICanvas>(entity).unwrap().document_id.id(),
         AssetId::NIL
     );
 }

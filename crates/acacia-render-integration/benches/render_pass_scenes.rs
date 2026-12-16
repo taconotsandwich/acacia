@@ -207,7 +207,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
         Camera3D {
             clear_mode: CameraClearMode::SolidColor,
             clear_color: [1.0, 0.0, 0.0, 1.0],
-            projection: ProjectionType::Perspective {
+            projection_type: ProjectionType::Perspective {
                 fov_y: FRAC_PI_3,
                 aspect: 1.0,
                 near: 0.1,
@@ -360,7 +360,7 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
         author(&mut app, 1, "acacia::light_clusters");
     }
     let aspect = WIDTH as f32 / HEIGHT as f32;
-    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection = ProjectionType::Perspective {
+    app.world.get_component_mut::<Camera3D>(camera).unwrap().projection_type = ProjectionType::Perspective {
         fov_y: FRAC_PI_3,
         aspect,
         near: 0.1,
@@ -438,7 +438,7 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
         },
     );
     let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-    view.projection = ProjectionType::Orthographic {
+    view.projection_type = ProjectionType::Orthographic {
         left: -16.0 / 9.0,
         right: 16.0 / 9.0,
         bottom: -1.0,

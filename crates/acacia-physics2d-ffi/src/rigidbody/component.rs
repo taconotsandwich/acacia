@@ -54,9 +54,9 @@ pub extern "C" fn acacia_rigidbody2d_get(entity: FfiEntity, out: Out<'_, FfiRigi
 fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody2D) {
     let prev_meta = world
         .get_component::<Rigidbody2D>(e)
-        .map(|prev| (prev.world, prev.body_type));
+        .map(|prev| (prev.world_id, prev.body_type));
     let needs_rebuild = prev_meta
-        .map(|(prev_world, prev_body_type)| prev_world != new_rb.world || prev_body_type != new_rb.body_type)
+        .map(|(prev_world, prev_body_type)| prev_world != new_rb.world_id || prev_body_type != new_rb.body_type)
         .unwrap_or(false);
     if needs_rebuild {
         let prev_world = prev_meta.map(|(w, _)| w).unwrap_or_default();

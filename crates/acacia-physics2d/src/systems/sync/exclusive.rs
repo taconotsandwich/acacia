@@ -23,7 +23,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         scratch.migrate_or_drop_stale_handles(worlds);
         for (entity, rb, gt, collider, props) in &scratch.routing {
-            let w = worlds.get_or_default(rb.world);
+            let w = worlds.get_or_default(rb.world_id);
             w.sync_entity(*entity, rb, gt.position, gt.rotation, collider.as_ref(), props.as_ref());
         }
 
@@ -169,7 +169,7 @@ fn insert_prev_global_transforms(
 pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, WorldId2D> {
     let mut out = HashMap::new();
     world.query_each::<(Entity, &Rigidbody2D), Active, ()>(|(entity, rb)| {
-        out.insert(entity, rb.world);
+        out.insert(entity, rb.world_id);
     });
     out
 }

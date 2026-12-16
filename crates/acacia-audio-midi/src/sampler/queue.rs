@@ -20,7 +20,7 @@ impl Packet {
         at: ScheduledTime,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        Self::prepare(message.as_bytes().len(), at, memory, || Ok(message))
+        Self::prepare(message.bytes().len(), at, memory, || Ok(message))
     }
 }
 struct Slot {
@@ -68,12 +68,12 @@ impl Queue {
     }
 
     pub fn push(&mut self, packet: Packet) -> Result<Option<Packet>, Packet> {
-        let bytes = packet.message.as_bytes().len() as u64;
+        let bytes = packet.message.bytes().len() as u64;
         let slot = self
             .slots
             .iter_mut()
             .filter(|slot| !slot.pending)
-            .max_by_key(|slot| slot.packet.as_ref().map_or(0, |packet| packet.message.as_bytes().len()));
+            .max_by_key(|slot| slot.packet.as_ref().map_or(0, |packet| packet.message.bytes().len()));
         let Some(slot) = slot else {
             self.rejected = self.rejected.saturating_add(1);
             return Err(packet);
@@ -108,8 +108,8 @@ impl Queue {
         {
             let slot = &mut self.slots[index];
             slot.packet.as_ref().expect("pending packet").at.trigger();
-            apply(slot.packet.as_ref().expect("pending packet").message.as_bytes());
-            self.pending_bytes -= slot.packet.as_ref().expect("pending packet").message.as_bytes().len() as u64;
+            apply(slot.packet.as_ref().expect("pending packet").message.bytes());
+            self.pending_bytes -= slot.packet.as_ref().expect("pending packet").message.bytes().len() as u64;
             slot.pending = false;
             self.pending -= 1;
             self.late = self.late.saturating_add(u64::from(sample < now));

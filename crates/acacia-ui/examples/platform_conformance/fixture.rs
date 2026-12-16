@@ -212,7 +212,7 @@ impl Fixture {
 
 fn canvas(document: Handle<CompiledUIDocument>, target_window: WindowId) -> UICanvas {
     UICanvas {
-        document,
+        document_id: document,
         target_window,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,

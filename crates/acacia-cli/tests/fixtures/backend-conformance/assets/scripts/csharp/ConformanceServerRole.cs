@@ -56,8 +56,8 @@ internal static class ConformanceServerRole
             new JoinTicketValidationOptions
             {
                 Audience = Audience,
-                ClockSkew = TimeSpan.FromSeconds(2),
-                MaxLifetime = TimeSpan.FromMinutes(2),
+                ClockSkewSeconds = TimeSpan.FromSeconds(2),
+                MaxLifetimeSeconds = TimeSpan.FromMinutes(2),
                 ReplayCapacity = 1024,
             });
 

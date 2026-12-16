@@ -98,7 +98,7 @@ impl WorldView3d for Editor3dView {
     fn aim(&self, world: &mut World, pose: ViewPose) {
         let (transform, projection) = camera::camera_of(pose);
         if let Some(camera) = world.get_component_mut::<Camera3D>(self.camera) {
-            camera.projection = projection;
+            camera.projection_type = projection;
         }
         if let Some(global) = world.get_component_mut::<WorldTransform3D>(self.camera) {
             *global = transform;
@@ -111,7 +111,7 @@ impl WorldView3d for Editor3dView {
     }
 
     fn fov_y(&self, world: &World) -> Option<f32> {
-        match world.get_component::<Camera3D>(self.camera)?.projection {
+        match world.get_component::<Camera3D>(self.camera)?.projection_type {
             ProjectionType::Perspective { fov_y, .. } => Some(fov_y),
             _ => None,
         }

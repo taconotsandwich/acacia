@@ -382,7 +382,7 @@ fn static_batch_casts_a_shadow() {
         .world
         .get_component_mut::<Camera3D>(scene.camera)
         .unwrap()
-        .projection = ProjectionType::Perspective {
+        .projection_type = ProjectionType::Perspective {
         fov_y: 2.0 * 0.5_f32.atan(),
         aspect: 1.0,
         near: 0.1,

@@ -27,7 +27,7 @@ fn file_memory_covers_allocations_and_follows_final_timeline_owner() {
         let file = file.unwrap();
         let mut timeline = None;
         let allocations = measure_memory_operations(|| {
-            timeline = Some(file.timeline(0, 48_000).unwrap());
+            timeline = Some(file.create_timeline(0, 48_000).unwrap());
         });
         let total = memory.usage(None).reserved_bytes;
         assert_eq!(
@@ -76,7 +76,10 @@ fn file_memory_rejects_before_allocation_and_rolls_back_partial_tracks() {
         let file = MidiFile::parse(&memory, &bytes, Default::default()).unwrap();
         assert_eq!(memory.usage(None).reserved_bytes, retained);
         let allocations = measure_memory_operations(|| {
-            assert!(matches!(file.timeline(0, 48_000), Err(AudioError::MemoryBudget { .. })));
+            assert!(matches!(
+                file.create_timeline(0, 48_000),
+                Err(AudioError::MemoryBudget { .. })
+            ));
         });
         assert_eq!((allocations.allocations, allocations.deallocations), (0, 0));
         assert_eq!(file.tracks().len(), 3);
@@ -100,9 +103,9 @@ fn file_timeline_overflow_releases_its_storage_and_preserves_file() {
     );
     let file = MidiFile::parse(&memory, &bytes, Default::default()).unwrap();
     let retained = memory.usage(None).reserved_bytes;
-    assert!(file.timeline(0, u32::MAX).is_err());
+    assert!(file.create_timeline(0, u32::MAX).is_err());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
-    drop(file.timeline(0, 48_000).unwrap());
+    drop(file.create_timeline(0, 48_000).unwrap());
     assert_eq!(memory.usage(None).reserved_bytes, retained);
 }
 
@@ -114,7 +117,7 @@ fn file_replay_admits_encoding_file_and_timeline_and_cleans_up_failures() {
         MidiFileOptions::default(),
     )
     .unwrap()
-    .timeline(0, 48_000)
+    .create_timeline(0, 48_000)
     .unwrap();
     let saved = serde_json::to_value(BorrowedTimeline::capture(&original)).unwrap();
     let memory = AudioMemory::default();

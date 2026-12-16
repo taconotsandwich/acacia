@@ -15,7 +15,7 @@ use super::*;
 fn make_camera(priority: i32) -> Camera3D {
     Camera3D {
         priority,
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: std::f32::consts::FRAC_PI_2,
             aspect: 1.0,
             near: 0.1,

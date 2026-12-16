@@ -3,7 +3,7 @@ use acacia_loader::Handle;
 
 pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: i16) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {
-        document: Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new()),
+        document_id: Handle::<acacia_ui_core::CompiledUIDocument>::new(AssetId::new()),
         mode: acacia_ui_mount::RenderMode::WorldSpace,
         scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::WindowId::PRIMARY,
@@ -24,7 +24,7 @@ pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: i
 
 pub fn screen_space_canvas(document: Handle<acacia_ui_core::CompiledUIDocument>) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {
-        document,
+        document_id: document,
         mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
         scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
         target_window: acacia_window::WindowId::PRIMARY,
@@ -56,7 +56,7 @@ pub fn screen_camera_canvas(
     camera: acacia_core::Entity,
 ) -> acacia_ui_mount::UICanvas {
     acacia_ui_mount::UICanvas {
-        document,
+        document_id: document,
         mode: acacia_ui_mount::RenderMode::ScreenSpaceCamera,
         scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
         target_window: acacia_window::WindowId::PRIMARY,

@@ -14,7 +14,7 @@ fn loaded_document_handle(markup: &str) -> Handle<CompiledUIDocument> {
 
 fn overlay_canvas(handle: Handle<CompiledUIDocument>) -> UICanvas {
     UICanvas {
-        document: handle,
+        document_id: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,

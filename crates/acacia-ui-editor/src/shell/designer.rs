@@ -284,8 +284,8 @@ fn present_preview_document(
     assert!(handle.set_loaded(document));
     if let Some(canvas) = existing {
         let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
-        let switched = component.document.id() != asset;
-        component.document = handle.clone();
+        let switched = component.document_id.id() != asset;
+        component.document_id = handle.clone();
         component.reference_resolution = reference_resolution;
         let (replaced, retired) = match world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
             Some(state) if switched => (Some(state.document_instance()), Vec::new()),
@@ -302,7 +302,7 @@ fn present_preview_document(
     world.add_component(
         canvas,
         UICanvas {
-            document: handle,
+            document_id: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,

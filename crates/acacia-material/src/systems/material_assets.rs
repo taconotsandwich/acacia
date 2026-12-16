@@ -155,26 +155,26 @@ fn bind_stylized_material_dependencies(server: &AssetServer, material: &mut Styl
     if let Some(handle) = material.albedo_texture.as_ref() {
         material.albedo_texture = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.normal_texture.as_ref() {
-        material.normal_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.normal_texture_asset.as_ref() {
+        material.normal_texture_asset = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.shade_texture.as_ref() {
-        material.shade_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.shade_texture_asset.as_ref() {
+        material.shade_texture_asset = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.shade_mask_texture.as_ref() {
-        material.shade_mask_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.shade_mask_texture_asset.as_ref() {
+        material.shade_mask_texture_asset = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.matcap_texture.as_ref() {
-        material.matcap_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.matcap_texture_asset.as_ref() {
+        material.matcap_texture_asset = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.matcap_mask_texture.as_ref() {
-        material.matcap_mask_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.matcap_mask_texture_asset.as_ref() {
+        material.matcap_mask_texture_asset = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.rim_mask_texture.as_ref() {
-        material.rim_mask_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.rim_mask_texture_asset.as_ref() {
+        material.rim_mask_texture_asset = Some(canonical_image_handle(server, handle));
     }
-    if let Some(handle) = material.outline_mask_texture.as_ref() {
-        material.outline_mask_texture = Some(canonical_image_handle(server, handle));
+    if let Some(handle) = material.outline_mask_texture_asset.as_ref() {
+        material.outline_mask_texture_asset = Some(canonical_image_handle(server, handle));
     }
 }
 

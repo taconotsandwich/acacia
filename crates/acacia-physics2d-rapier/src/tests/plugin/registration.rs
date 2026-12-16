@@ -43,7 +43,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             freeze_position: BVec2::new(false, true),
             ccd_enabled: true,
             mass_override: Some(12.0),
-            world: WorldId2D(7),
+            world_id: WorldId2D(7),
             interpolation: Interpolation::Interpolate,
         },
     );
@@ -94,7 +94,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(body.freeze_position, BVec2::new(false, true));
     assert!(body.ccd_enabled);
     assert_eq!(body.mass_override, Some(12.0));
-    assert_eq!(body.world, WorldId2D(7));
+    assert_eq!(body.world_id, WorldId2D(7));
     assert_eq!(body.interpolation, Interpolation::Interpolate);
 
     let col = loaded_app

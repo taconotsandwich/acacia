@@ -15,7 +15,7 @@ fn timeline() -> MidiFileTimeline {
         MidiFileOptions::default(),
     )
     .unwrap()
-    .timeline(0, 48_000)
+    .create_timeline(0, 48_000)
     .unwrap()
 }
 
@@ -68,7 +68,7 @@ fn refused_destination_does_not_advance_the_cursor_or_counters() {
                 let MidiFileEventKind::Channel(message) = &event.event.event.kind else {
                     panic!()
                 };
-                bytes = message.as_bytes().len();
+                bytes = message.bytes().len();
                 false
             })
             .unwrap()
@@ -161,7 +161,7 @@ fn loops_deliver_end_before_restart_and_disabling_loop_finishes_the_current_iter
         MidiFileOptions::default(),
     )
     .unwrap()
-    .timeline(0, 48_000)
+    .create_timeline(0, 48_000)
     .unwrap();
     let mut zero = MidiFilePlayback::new(&audio, empty, 40).unwrap();
     assert!(zero.set_looping(true).is_err());
@@ -223,7 +223,7 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
         MidiFileOptions::default(),
     )
     .unwrap()
-    .timeline(0, 44_100)
+    .create_timeline(0, 44_100)
     .unwrap();
     assert!(MidiFilePlayback::new(&first, wrong, 0).is_err());
     assert!(MidiFilePlayback::new(&first, timeline(), u64::MAX - 19).is_err());

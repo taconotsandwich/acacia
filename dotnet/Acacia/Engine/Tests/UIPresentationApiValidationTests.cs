@@ -8,10 +8,10 @@ public class UIPresentationApiValidationTests
     [Fact]
     public void ActionIdsUseStableUtf8Fnv1aHashing()
     {
-        Assert.Equal(0xc2cbd863u, UIActionId.From("play").Value);
-        Assert.Equal(UIActionId.From("play"), UIActionId.From("play"));
-        Assert.NotEqual(UIActionId.From("play"), UIActionId.From("load"));
-        Assert.False(UIActionId.From("play").IsNone);
+        Assert.Equal(0xc2cbd863u, UIActionId.FromName("play").Value);
+        Assert.Equal(UIActionId.FromName("play"), UIActionId.FromName("play"));
+        Assert.NotEqual(UIActionId.FromName("play"), UIActionId.FromName("load"));
+        Assert.False(UIActionId.FromName("play").IsNone);
         Assert.True(UIActionId.None.IsNone);
     }
 
@@ -62,6 +62,6 @@ public class UIPresentationApiValidationTests
     [InlineData("   ")]
     public void ActionIdsRejectMissingActions(string? action)
     {
-        Assert.ThrowsAny<ArgumentException>(() => UIActionId.From(action!));
+        Assert.ThrowsAny<ArgumentException>(() => UIActionId.FromName(action!));
     }
 }

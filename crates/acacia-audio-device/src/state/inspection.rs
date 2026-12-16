@@ -21,7 +21,7 @@ impl AudioState {
                     .filter_map(|slot| {
                         let effect = tracked.effects[slot].as_ref()?;
                         let handle = AudioEffect {
-                            target: AudioEffectTargetKind::Voice(voice.id),
+                            target_kind: AudioEffectTargetKind::Voice(voice.id),
                             slot,
                             generation: effect.generation,
                         };

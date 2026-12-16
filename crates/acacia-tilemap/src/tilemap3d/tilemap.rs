@@ -175,12 +175,12 @@ impl Tilemap3D {
         self.cells.used_cell_count()
     }
 
-    pub fn used_cells(&self) -> impl Iterator<Item = (IVec3, TileCell3D)> + '_ {
-        self.cells.used_cells()
+    pub fn get_used_cells(&self) -> impl Iterator<Item = (IVec3, TileCell3D)> + '_ {
+        self.cells.get_used_cells()
     }
 
-    pub fn used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
-        self.cells.used_cells_by_tile(tile_id)
+    pub fn get_used_cells_by_tile(&self, tile_id: u32) -> impl Iterator<Item = IVec3> + '_ {
+        self.cells.get_used_cells_by_tile(tile_id)
     }
 
     pub fn get_tile(&self, cell: IVec3) -> TileCell3D {

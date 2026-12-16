@@ -64,7 +64,7 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
     world.add_component(
         canvas,
         UICanvas {
-            document: Handle::new(AssetId::new()),
+            document_id: Handle::new(AssetId::new()),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

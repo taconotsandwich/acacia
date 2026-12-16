@@ -27,7 +27,7 @@ public sealed class TestRegistrationGeneratorTests
                     Expect.Equal(amount + 2, count);
                     return Task.CompletedTask;
                 }
-                [AfterEach] public void Teardown() { Expect.True(count > 2); }
+                [AfterEach] public void Teardown() { Expect.IsTrue(count > 2); }
             }
             """;
         var (compilation, diagnostics) = Generate(source);

@@ -237,7 +237,7 @@ impl Time {
     }
 
     /// Scale multiplier of the built-in `"game"` clock.
-    pub fn scale(&self) -> f32 {
+    pub fn time_scale(&self) -> f32 {
         self.game().scale
     }
 

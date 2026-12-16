@@ -136,7 +136,7 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
     registration.deserialize_fn = Arc::new(|world, entity, value| {
         let table = expect_table(value, "UICanvas")?;
         let mut canvas = UICanvas::decode_component(value)?;
-        canvas.document = ui_document_handle(world, canvas.document.id());
+        canvas.document_id = ui_document_handle(world, canvas.document_id.id());
         canvas.target_camera = optional_entity_ref(world, table, "TargetCamera")?;
         canvas.world_placement = optional_entity_ref(world, table, "WorldPlacement")?;
         validate_canvas_fields(world, &canvas)?;

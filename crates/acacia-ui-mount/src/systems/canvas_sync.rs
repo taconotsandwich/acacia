@@ -130,12 +130,12 @@ fn report_unloadable_document(
     entity: acacia_core::Entity,
     canvas: &UICanvas,
 ) {
-    let refusal = match canvas.document.state() {
+    let refusal = match canvas.document_id.state() {
         AssetState::Failed => "failed to load",
         AssetState::Missing => "is missing",
         _ => return,
     };
-    let id = canvas.document.id();
+    let id = canvas.document_id.id();
     if !reported.insert((entity, id)) {
         return;
     }
@@ -208,20 +208,20 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 let mount = mount.copied().filter(|_| !refused.contains(&entity));
                 let physical_size_scale = scratch.physical_scales.get(&target_window).copied().unwrap_or(1.0);
                 scratch.active_entities.insert(entity);
-                let cached = assets.as_deref().and_then(|assets| assets.get(canvas.document.id()));
-                if cached.is_none() && matches!(canvas.document.state(), AssetState::Failed | AssetState::Missing) {
+                let cached = assets.as_deref().and_then(|assets| assets.get(canvas.document_id.id()));
+                if cached.is_none() && matches!(canvas.document_id.state(), AssetState::Failed | AssetState::Missing) {
                     report_unloadable_document(&mut scratch.reported_failures, server.as_deref(), entity, canvas);
                     scratch.stale_entities.push(entity);
                     return;
                 }
-                scratch.reported_failures.remove(&(entity, canvas.document.id()));
+                scratch.reported_failures.remove(&(entity, canvas.document_id.id()));
 
                 // A canvas pointed at another document drops the instance it
                 // made of the old one, and with it the focus, popups and
                 // captures held on that instance's elements, before it mounts
                 // the new one below exactly as it would mount a first one.
                 if store.contains(entity) {
-                    let document = canvas.document.id();
+                    let document = canvas.document_id.id();
                     let mounted = *scratch.mounted_documents.entry(entity).or_insert(document);
                     if mounted != document
                         && let Some(mut state) = store.remove(entity)
@@ -288,14 +288,14 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     // preserve the shaped-text and geometry caches
                     // (see `replace_canvas_state_document`).
                     if !reloaded_assets.is_empty()
-                        && reloaded_assets.contains(&canvas.document.id())
-                        && let Some(document) = canvas.document.get()
+                        && reloaded_assets.contains(&canvas.document_id.id())
+                        && let Some(document) = canvas.document_id.get()
                     {
                         let document_key = server.as_deref().map_or_else(
                             || state.document_key.clone(),
                             |server| {
                                 server
-                                    .id_to_path(canvas.document.id())
+                                    .id_to_path(canvas.document_id.id())
                                     .or_else(|| state.document_key.clone())
                             },
                         );
@@ -315,22 +315,22 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
                 // If the handle hasn't been loaded yet, try to populate it from the
                 // pre-loaded UIDocumentAssets cache.
-                let cached_document = if canvas.document.get().is_none() {
+                let cached_document = if canvas.document_id.get().is_none() {
                     assets
                         .as_deref()
-                        .and_then(|assets| assets.get(canvas.document.id()).cloned())
+                        .and_then(|assets| assets.get(canvas.document_id.id()).cloned())
                 } else {
                     None
                 };
 
                 if let Some(doc) = cached_document.as_ref()
-                    && canvas.document.state() == acacia_core::AssetState::NotLoaded
+                    && canvas.document_id.state() == acacia_core::AssetState::NotLoaded
                 {
-                    canvas.document.set_loading();
-                    canvas.document.set_loaded(doc.as_ref().clone());
+                    canvas.document_id.set_loading();
+                    canvas.document_id.set_loaded(doc.as_ref().clone());
                 }
 
-                let loaded_document = canvas.document.get();
+                let loaded_document = canvas.document_id.get();
                 let document = loaded_document.as_deref().or(cached_document.as_deref());
                 if let Some(doc) = document {
                     // A document names the engine packages its elements need. This
@@ -346,7 +346,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     // The document's own catalog key anchors relative `<link>` hrefs.
                     let document_key = server
                         .as_deref()
-                        .and_then(|server| server.id_to_path(canvas.document.id()));
+                        .and_then(|server| server.id_to_path(canvas.document_id.id()));
                     let mut state = build_canvas_state_from_doc(
                         doc,
                         document_key.as_deref(),
@@ -358,7 +358,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     state.physical_size_scale = physical_size_scale;
                     state.mount = mount.map(CanvasMount::new);
                     publish_mount(stream.as_mut(), entity, &state, UIEventPhase::Start);
-                    scratch.mounted_documents.insert(entity, canvas.document.id());
+                    scratch.mounted_documents.insert(entity, canvas.document_id.id());
                     store.insert(entity, state);
                 }
             },

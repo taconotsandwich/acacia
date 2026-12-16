@@ -10,7 +10,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns `Ease`: linear, the 30 Penner functions and a spring (the 32
   built-ins), parameterized back and elastic, cubic-bezier with the CSS
-  keyword presets (`Ease::EASE`, `Ease::EASE_IN`, ...), and CSS-style
+  keyword presets (`Ease::CSS_EASE`, `Ease::EASE_IN`, ...), and CSS-style
   steps.
 - Owns `Curve<T>`: keys with optional tangents and a per-key `Ease`,
   sampled with `Step`, `Linear`, `CubicSpline` (Catmull-Rom) or

@@ -12,7 +12,7 @@ fn rigidbody_defaults_match_spec() {
     assert_eq!(rb.freeze_position, BVec2::FALSE);
     assert!(!rb.ccd_enabled);
     assert!(rb.mass_override.is_none());
-    assert_eq!(rb.world, WorldId2D(0));
+    assert_eq!(rb.world_id, WorldId2D(0));
     assert_eq!(rb.interpolation, Interpolation::None);
 }
 
@@ -27,7 +27,7 @@ fn rigidbody_serde_round_trip() {
         freeze_position: BVec2::new(false, true),
         ccd_enabled: true,
         mass_override: Some(10.0),
-        world: WorldId2D(7),
+        world_id: WorldId2D(7),
         interpolation: Interpolation::Interpolate,
     };
     let json = serde_json::to_string(&rb).unwrap();

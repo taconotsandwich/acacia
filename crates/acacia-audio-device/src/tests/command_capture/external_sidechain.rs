@@ -217,7 +217,7 @@ fn external_sidechain_controls_reject_invalid_keys_stale_handles_and_queue_press
         run.render(1);
         change(&mut run, &mut mixer, handle, None).unwrap();
         run.render(1);
-        if let AudioEffectTargetKind::Voice(voice) = handle.target {
+        if let AudioEffectTargetKind::Voice(voice) = handle.target_kind {
             assert_eq!(run.audio.effect_latency_frames(handle), Some(48));
             run.audio.remove_effect(handle).unwrap();
             let gain = run

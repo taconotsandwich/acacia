@@ -47,9 +47,9 @@ fn input_slots_preserve_timestamps_and_short_reads_without_callback_allocation()
     assert_eq!(bytes, [0x90, 60, 100, 0x77, 0x77, 0x77, 0x77, 0x77]);
     audio.clock_handle().set_paused(true);
     producer.push(190, &[63, 127]);
-    assert_eq!(reader.poll().unwrap().message.as_bytes(), [0x90, 61, 110]);
+    assert_eq!(reader.poll().unwrap().message.bytes(), [0x90, 61, 110]);
     let event = reader.poll().unwrap();
-    assert_eq!(event.message.as_bytes(), [0x90, 63, 127]);
+    assert_eq!(event.message.bytes(), [0x90, 63, 127]);
     assert!(event.info.clock_paused);
     assert_eq!(event.info.timestamp_micros, 190);
     assert_eq!(reader.status().buffered_bytes, 0);
@@ -65,14 +65,14 @@ fn input_decodes_fragments_and_reports_oversized_messages_separately_from_queue_
     assert_eq!(reader.status().decoder.oversized, 1);
     assert_eq!(reader.status().dropped, 0);
     let realtime = reader.poll().unwrap();
-    assert_eq!(realtime.message.as_bytes(), [0xf8]);
+    assert_eq!(realtime.message.bytes(), [0xf8]);
     assert_eq!(realtime.info.timestamp_micros, 1);
     let sysex = reader.poll().unwrap();
-    assert_eq!(sysex.message.as_bytes(), [0xf0, 0x7d, 1, 2, 0xf7]);
+    assert_eq!(sysex.message.bytes(), [0xf0, 0x7d, 1, 2, 0xf7]);
     assert_eq!(sysex.info.timestamp_micros, 2);
     drop(producer);
     assert!(reader.status().closed);
-    assert_eq!(reader.poll().unwrap().message.as_bytes(), [0x80, 60, 0]);
+    assert_eq!(reader.poll().unwrap().message.bytes(), [0x80, 60, 0]);
     assert!(reader.poll().is_none());
 }
 
@@ -92,7 +92,7 @@ fn input_ring_survives_concurrent_producer_and_reader_without_reordering_or_leak
             assert!(previous.is_none_or(|value| value < event.info.timestamp_micros));
             previous = Some(event.info.timestamp_micros);
             assert_eq!(
-                event.message.as_bytes(),
+                event.message.bytes(),
                 [0x90, (event.info.timestamp_micros % 128) as u8, 100]
             );
             received += 1;
@@ -172,6 +172,6 @@ fn an_input_polls_buffered_events_through_its_own_handle() {
     producer.push(9, &[0x90, 62, 99]);
     let event = input.poll().expect("input poll returns buffered message");
     assert_eq!(event.info.timestamp_micros, 9);
-    assert_eq!(event.message.as_bytes(), [0x90, 62, 99]);
+    assert_eq!(event.message.bytes(), [0x90, 62, 99]);
     assert!(input.poll().is_none());
 }

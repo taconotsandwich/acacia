@@ -66,7 +66,7 @@ fn scheduler_budget_covers_slots_and_retained_dispatch_payloads() {
     assert_eq!(memory.usage(None).reserved_bytes, slots + 3);
     drop(scheduler);
     assert_eq!(memory.usage(None).reserved_bytes, baseline + 3);
-    assert_eq!(dispatched.as_ref().unwrap().message.as_bytes(), [0x90, 1, 100]);
+    assert_eq!(dispatched.as_ref().unwrap().message.bytes(), [0x90, 1, 100]);
     drop(dispatched);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
 }
@@ -96,17 +96,14 @@ fn scheduler_budget_denial_preserves_queued_messages_and_releases_capacity_on_re
         ));
         assert_eq!((scheduler.status().pending, scheduler.status().rejected), (1, 1));
         let event = scheduler.pop_due().unwrap().unwrap();
-        assert_eq!(event.message.as_bytes(), [0x90, 60, 100]);
+        assert_eq!(event.message.bytes(), [0x90, 60, 100]);
         assert!(matches!(
             scheduler.schedule(0, note(61)),
             Err(acacia_audio_core::AudioError::MemoryBudget { .. })
         ));
         drop(event);
         scheduler.schedule(0, note(62)).unwrap();
-        assert_eq!(
-            scheduler.pop_due().unwrap().unwrap().message.as_bytes(),
-            [0x90, 62, 100]
-        );
+        assert_eq!(scheduler.pop_due().unwrap().unwrap().message.bytes(), [0x90, 62, 100]);
         drop(scheduler);
         assert_eq!(memory.usage(category).reserved_bytes, baseline);
         memory.set_limit(category, u64::MAX).unwrap();

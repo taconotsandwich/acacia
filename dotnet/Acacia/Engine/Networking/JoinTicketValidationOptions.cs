@@ -5,8 +5,8 @@ namespace Acacia.Engine.Networking;
 public sealed class JoinTicketValidationOptions
 {
     public required string Audience { get; init; }
-    public TimeSpan ClockSkew { get; init; } = TimeSpan.FromSeconds(5);
-    public TimeSpan MaxLifetime { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan ClockSkewSeconds { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan MaxLifetimeSeconds { get; init; } = TimeSpan.FromMinutes(5);
     public int ReplayCapacity { get; init; } = 4096;
 }
 #endif

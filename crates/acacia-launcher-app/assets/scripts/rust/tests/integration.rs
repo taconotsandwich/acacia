@@ -115,7 +115,7 @@ impl Fixture {
         app.world.add_component(
             canvas,
             UICanvas {
-                document: handle,
+                document_id: handle,
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -183,7 +183,7 @@ impl Fixture {
             .world
             .get_component::<UICanvas>(self.canvas)
             .unwrap()
-            .document
+            .document_id
             .clone();
         assert!(handle.reload_with(Self::document()));
         self.app

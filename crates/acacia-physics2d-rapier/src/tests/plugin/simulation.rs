@@ -191,7 +191,7 @@ fn multi_world_lazy_creation() {
     app.world.insert(
         e,
         Rigidbody2D {
-            world: WorldId2D(7),
+            world_id: WorldId2D(7),
             ..Default::default()
         },
     );
@@ -219,7 +219,7 @@ fn worlds_isolate_simulation() {
     app.world.insert(
         e1,
         Rigidbody2D {
-            world: WorldId2D(1),
+            world_id: WorldId2D(1),
             ..Default::default()
         },
     );
@@ -304,7 +304,7 @@ fn body_migrates_between_worlds() {
         .has_body(e));
 
     // Migrate to world 1.
-    app.world.get_component_mut::<Rigidbody2D>(e).unwrap().world = WorldId2D(1);
+    app.world.get_component_mut::<Rigidbody2D>(e).unwrap().world_id = WorldId2D(1);
     app.update();
 
     let pw = app.world.resource::<PhysicsWorlds2D>();

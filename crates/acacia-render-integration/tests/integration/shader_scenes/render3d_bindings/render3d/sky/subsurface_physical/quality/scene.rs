@@ -56,7 +56,7 @@ impl Scene {
         };
         *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
-        view.projection = ProjectionType::Orthographic {
+        view.projection_type = ProjectionType::Orthographic {
             left: -60.0 * scale,
             right: 60.0 * scale,
             bottom: -60.0 * scale,

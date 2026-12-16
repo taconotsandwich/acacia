@@ -348,7 +348,7 @@
         ffi.aspect = 2.0;
         ffi.orthographic_size = 4.0;
         let cam = camera_from_ffi(ffi).expect("valid orthographic camera");
-        match cam.projection {
+        match cam.projection_type {
             acacia_render3d::ProjectionType::Orthographic { right, .. } => {
                 assert_eq!(right, 4.0);
             }

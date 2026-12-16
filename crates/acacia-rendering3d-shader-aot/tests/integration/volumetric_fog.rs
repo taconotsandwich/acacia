@@ -235,7 +235,7 @@ fn render_fog_view(world: &mut World) {
 /// The camera at the origin, looking down +Z with +Y up.
 fn camera() -> Camera3D {
     Camera3D {
-        projection: ProjectionType::Perspective {
+        projection_type: ProjectionType::Perspective {
             fov_y: FOV_Y,
             aspect: 1.0,
             near: NEAR,

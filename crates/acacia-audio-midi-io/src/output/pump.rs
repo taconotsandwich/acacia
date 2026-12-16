@@ -30,7 +30,7 @@ pub(super) fn step(shared: &Shared, sink: &mut dyn crate::backend::Output) -> St
     match state.scheduler.pop_due() {
         Ok(Some(event)) => {
             drop(state);
-            let result = sink.send(event.message.as_bytes());
+            let result = sink.send(event.message.bytes());
             let mut state = shared.lock();
             match result {
                 Ok(()) => {

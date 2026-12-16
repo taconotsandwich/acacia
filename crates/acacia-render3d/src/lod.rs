@@ -263,7 +263,7 @@ pub fn lod_select_system(
         return;
     };
 
-    let fov_y = match camera.projection {
+    let fov_y = match camera.projection_type {
         ProjectionType::Perspective { fov_y, .. } => fov_y,
         _ => return,
     };
