@@ -53,16 +53,19 @@ internal sealed partial class ManagedEditorDeclarationHost
         "light-bulb",
     };
 
-    private readonly Dictionary<string, CommandRegistration> commands = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, MenuItemDescriptor> menuItemsByPath = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ShortcutBinding> shortcutsByCommand = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CommandRegistration> _commands = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MenuItemDescriptor> _menuItemsByPath = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ShortcutBinding> _shortcutsByCommand = new(StringComparer.Ordinal);
+
     // Keyed by window context and chord: one chord may mean one command
     // anywhere and another inside one window.
-    private readonly Dictionary<(string? Context, string Chord), ShortcutBinding> shortcutsByChord = new();
-    private readonly Dictionary<string, NodeCreationDescriptor> createEntries = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, EditorToolDescriptor> tools = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, AssetActionRegistration> assetActions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, AssetPreviewProviderRegistration> previewProviders = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string? Context, string Chord), ShortcutBinding> _shortcutsByChord = new();
+    private readonly Dictionary<string, NodeCreationDescriptor> _createEntries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EditorToolDescriptor> _tools = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AssetActionRegistration> _assetActions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AssetPreviewProviderRegistration> _previewProviders = new(
+        StringComparer.Ordinal
+    );
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -73,20 +76,31 @@ internal sealed partial class ManagedEditorDeclarationHost
                 EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER => RegisterCommand(request),
                 EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE => ExecuteCommand(request),
                 EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS => EditorHostResponse.Success(Commands()),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH => EditorHostResponse.Success(SearchCommands(RequiredString(request, "query"))),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH => EditorHostResponse.Success(
+                    SearchCommands(RequiredString(request, "query"))
+                ),
                 EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM => RegisterMenuItem(request),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(MenuItems()),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(
+                    MenuItems()
+                ),
                 EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT => RegisterShortcut(request),
-                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(Shortcuts()),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(
+                    Shortcuts()
+                ),
                 EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER => RegisterCreateEntry(request),
-                EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(CreateEntries()),
+                EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(
+                    CreateEntries()
+                ),
                 EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER => RegisterTool(request),
                 EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
                 EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER => RegisterAssetAction(request),
                 EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE => ExecuteAssetAction(request),
-                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(AssetActions()),
+                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(
+                    AssetActions()
+                ),
                 EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER => RegisterPreviewProvider(request),
-                EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS => EditorHostResponse.Success(PreviewProviders()),
+                EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS =>
+                    EditorHostResponse.Success(PreviewProviders()),
                 _ => null,
             } ?? EditorHostResponse.Success();
         }
@@ -101,23 +115,24 @@ internal sealed partial class ManagedEditorDeclarationHost
             return true;
         }
 
-        return request.Api is EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER
-            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE
-            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS
-            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH
-            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM
-            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS
-            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT
-            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS
-            or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER
-            or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES
-            or EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER
-            or EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS
-            or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER
-            or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE
-            or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
-            or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER
-            or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
+        return request.Api
+            is EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER
+                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE
+                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS
+                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH
+                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM
+                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS
+                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT
+                or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS
+                or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER
+                or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES
+                or EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER
+                or EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS
+                or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER
+                or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE
+                or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
+                or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER
+                or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
     }
 
     private EditorHostResponse RegisterCommand(EditorHostRequest request)
@@ -125,26 +140,27 @@ internal sealed partial class ManagedEditorDeclarationHost
         var descriptor = request.RequiredArgument<CommandDescriptor>("descriptor");
         var handler = request.RequiredArgument<Delegate>("handler");
         ValidateCommand(descriptor);
-        if (commands.ContainsKey(descriptor.Id))
+        if (_commands.ContainsKey(descriptor.Id))
         {
             return Duplicate("command", descriptor.Id);
         }
 
-        commands[descriptor.Id] = new CommandRegistration(descriptor, handler);
+        _commands[descriptor.Id] = new CommandRegistration(descriptor, handler);
         return EditorHostResponse.Success();
     }
 
     private EditorHostResponse ExecuteCommand(EditorHostRequest request)
     {
-        var context = request.Arguments.TryGetValue("context", out var rawContext)
-            && rawContext is CommandContext typedContext
+        var context =
+            request.Arguments.TryGetValue("context", out var rawContext) && rawContext is CommandContext typedContext
                 ? typedContext
                 : new CommandContext(RequiredString(request, "commandId"), EmptyArguments.Value);
-        if (!commands.TryGetValue(context.CommandId, out var registration))
+        if (!_commands.TryGetValue(context.CommandId, out var registration))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.MissingRoute,
-                $"No editor command is registered with id '{context.CommandId}'.");
+                $"No editor command is registered with id '{context.CommandId}'."
+            );
         }
 
         InvokeAction<CommandContext>(registration.Handler, context, $"command '{context.CommandId}'");
@@ -152,8 +168,8 @@ internal sealed partial class ManagedEditorDeclarationHost
     }
 
     private IReadOnlyList<CommandDescriptor> Commands() =>
-        commands.Values
-            .Select(registration => registration.Descriptor)
+        _commands
+            .Values.Select(registration => registration.Descriptor)
             .OrderBy(descriptor => descriptor.Category, StringComparer.Ordinal)
             .ThenBy(descriptor => descriptor.DisplayName, StringComparer.Ordinal)
             .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
@@ -168,10 +184,12 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         return Commands()
-            .Where(command => Contains(command.Id, normalized)
+            .Where(command =>
+                Contains(command.Id, normalized)
                 || Contains(command.DisplayName, normalized)
                 || Contains(command.Category, normalized)
-                || Contains(command.Description, normalized))
+                || Contains(command.Description, normalized)
+            )
             .ToArray();
     }
 
@@ -179,77 +197,75 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         var descriptor = request.RequiredArgument<MenuItemDescriptor>("descriptor");
         ValidateMenuItem(descriptor);
-        if (!commands.ContainsKey(descriptor.CommandId))
+        if (!_commands.ContainsKey(descriptor.CommandId))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Menu item '{descriptor.Path}' references unregistered command '{descriptor.CommandId}'.");
+                $"Menu item '{descriptor.Path}' references unregistered command '{descriptor.CommandId}'."
+            );
         }
 
-        if (menuItemsByPath.ContainsKey(descriptor.Path))
+        if (_menuItemsByPath.ContainsKey(descriptor.Path))
         {
             return Duplicate("menu item", descriptor.Path);
         }
 
-        menuItemsByPath[descriptor.Path] = descriptor;
+        _menuItemsByPath[descriptor.Path] = descriptor;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<MenuItemDescriptor> MenuItems() =>
-        menuItemsByPath.Values
-            .OrderBy(item => item.Order)
-            .ThenBy(item => item.Path, StringComparer.Ordinal)
-            .ToArray();
+        _menuItemsByPath.Values.OrderBy(item => item.Order).ThenBy(item => item.Path, StringComparer.Ordinal).ToArray();
 
     private EditorHostResponse RegisterShortcut(EditorHostRequest request)
     {
         var shortcut = request.RequiredArgument<ShortcutBinding>("shortcut");
         ValidateShortcut(shortcut);
-        if (!commands.ContainsKey(shortcut.CommandId))
+        if (!_commands.ContainsKey(shortcut.CommandId))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Shortcut '{shortcut.Shortcut}' references unregistered command '{shortcut.CommandId}'.");
+                $"Shortcut '{shortcut.Shortcut}' references unregistered command '{shortcut.CommandId}'."
+            );
         }
 
-        if (shortcutsByCommand.ContainsKey(shortcut.CommandId))
+        if (_shortcutsByCommand.ContainsKey(shortcut.CommandId))
         {
             return Duplicate("shortcut command", shortcut.CommandId);
         }
 
-        if (shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
+        if (_shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
         {
             return Duplicate(
                 "shortcut",
-                shortcut.Context is null ? shortcut.Shortcut : $"{shortcut.Shortcut} in {shortcut.Context}");
+                shortcut.Context is null ? shortcut.Shortcut : $"{shortcut.Shortcut} in {shortcut.Context}"
+            );
         }
 
-        shortcutsByCommand[shortcut.CommandId] = shortcut;
-        shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
+        _shortcutsByCommand[shortcut.CommandId] = shortcut;
+        _shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<ShortcutBinding> Shortcuts() =>
-        shortcutsByCommand.Values
-            .OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal)
-            .ToArray();
+        _shortcutsByCommand.Values.OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal).ToArray();
 
     private EditorHostResponse RegisterCreateEntry(EditorHostRequest request)
     {
         var descriptor = request.RequiredArgument<NodeCreationDescriptor>("descriptor");
         ValidateCreateDescriptor(descriptor);
-        if (createEntries.ContainsKey(descriptor.Id))
+        if (_createEntries.ContainsKey(descriptor.Id))
         {
             return Duplicate("node creation entry", descriptor.Id);
         }
 
-        createEntries[descriptor.Id] = descriptor;
+        _createEntries[descriptor.Id] = descriptor;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<NodeCreationDescriptor> CreateEntries() =>
-        createEntries.Values
-            .OrderBy(entry => entry.Order)
+        _createEntries
+            .Values.OrderBy(entry => entry.Order)
             .ThenBy(entry => entry.MenuPath, StringComparer.Ordinal)
             .ToArray();
 
@@ -257,43 +273,41 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         var descriptor = request.RequiredArgument<EditorToolDescriptor>("descriptor");
         ValidateToolDescriptor(descriptor);
-        if (tools.ContainsKey(descriptor.Id))
+        if (_tools.ContainsKey(descriptor.Id))
         {
             return Duplicate("editor tool", descriptor.Id);
         }
 
-        tools[descriptor.Id] = descriptor;
+        _tools[descriptor.Id] = descriptor;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<EditorToolDescriptor> Tools() =>
-        tools.Values
-            .OrderBy(tool => tool.Order)
-            .ThenBy(tool => tool.Id, StringComparer.Ordinal)
-            .ToArray();
+        _tools.Values.OrderBy(tool => tool.Order).ThenBy(tool => tool.Id, StringComparer.Ordinal).ToArray();
 
     private EditorHostResponse RegisterAssetAction(EditorHostRequest request)
     {
         var descriptor = request.RequiredArgument<AssetActionDescriptor>("descriptor");
         var handler = request.RequiredArgument<Delegate>("handler");
         ValidateAssetActionDescriptor(descriptor);
-        if (assetActions.ContainsKey(descriptor.Id))
+        if (_assetActions.ContainsKey(descriptor.Id))
         {
             return Duplicate("asset action", descriptor.Id);
         }
 
-        assetActions[descriptor.Id] = new AssetActionRegistration(descriptor, handler);
+        _assetActions[descriptor.Id] = new AssetActionRegistration(descriptor, handler);
         return EditorHostResponse.Success();
     }
 
     private EditorHostResponse ExecuteAssetAction(EditorHostRequest request)
     {
         var context = request.RequiredArgument<AssetActionContext>("context");
-        if (!assetActions.TryGetValue(context.ActionId, out var registration))
+        if (!_assetActions.TryGetValue(context.ActionId, out var registration))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.MissingRoute,
-                $"No asset action is registered with id '{context.ActionId}'.");
+                $"No asset action is registered with id '{context.ActionId}'."
+            );
         }
 
         InvokeAction<AssetActionContext>(registration.Handler, context, $"asset action '{context.ActionId}'");
@@ -301,8 +315,8 @@ internal sealed partial class ManagedEditorDeclarationHost
     }
 
     private IReadOnlyList<AssetActionDescriptor> AssetActions() =>
-        assetActions.Values
-            .Select(registration => registration.Descriptor)
+        _assetActions
+            .Values.Select(registration => registration.Descriptor)
             .OrderBy(action => action.Order)
             .ThenBy(action => action.MenuPath, StringComparer.Ordinal)
             .ToArray();

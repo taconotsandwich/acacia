@@ -12,15 +12,17 @@ public sealed class ZoneGeometry3D : IDisposable
 
     private ZoneGeometry3D(ulong handle) => _handle = handle;
 
-    private ulong Handle => _disposed || _handle == 0
-        ? throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
-        : _handle;
+    private ulong Handle =>
+        _disposed || _handle == 0
+            ? throw new ZoneError(ZoneErrorCode.StaleHandle, "Zone geometry handle was disposed.")
+            : _handle;
 
     public static unsafe ZoneGeometry3D Prepare(
         ZoneShape3D shape,
         Vector3 translation,
         Quaternion rotation,
-        Vector3 scale)
+        Vector3 scale
+    )
     {
         ArgumentNullException.ThrowIfNull(shape);
         shape.Validate();
@@ -38,7 +40,12 @@ public sealed class ZoneGeometry3D : IDisposable
                 break;
             case ZoneShape3D.Box box:
                 tag = FfiZoneShape3D.Box;
-                size = new Vec3 { X = box.Size.X, Y = box.Size.Y, Z = box.Size.Z };
+                size = new Vec3
+                {
+                    X = box.Size.X,
+                    Y = box.Size.Y,
+                    Z = box.Size.Z,
+                };
                 break;
             case ZoneShape3D.Sphere sphere:
                 tag = FfiZoneShape3D.Sphere;
@@ -65,17 +72,36 @@ public sealed class ZoneGeometry3D : IDisposable
         ulong handle = 0;
         fixed (Vector3* ptsPtr = points)
         {
-            ZoneNative.Check(NativeMethods.acacia_zone_geometry3d_prepare(
-                tag,
-                size,
-                radius,
-                halfHeight,
-                (IntPtr)ptsPtr,
-                (uint)points.Length,
-                new Vec3 { X = translation.X, Y = translation.Y, Z = translation.Z },
-                new Quat { X = rotation.X, Y = rotation.Y, Z = rotation.Z, W = rotation.W },
-                new Vec3 { X = scale.X, Y = scale.Y, Z = scale.Z },
-                (IntPtr)(&handle)));
+            ZoneNative.Check(
+                NativeMethods.acacia_zone_geometry3d_prepare(
+                    tag,
+                    size,
+                    radius,
+                    halfHeight,
+                    (IntPtr)ptsPtr,
+                    (uint)points.Length,
+                    new Vec3
+                    {
+                        X = translation.X,
+                        Y = translation.Y,
+                        Z = translation.Z,
+                    },
+                    new Quat
+                    {
+                        X = rotation.X,
+                        Y = rotation.Y,
+                        Z = rotation.Z,
+                        W = rotation.W,
+                    },
+                    new Vec3
+                    {
+                        X = scale.X,
+                        Y = scale.Y,
+                        Z = scale.Z,
+                    },
+                    (IntPtr)(&handle)
+                )
+            );
         }
         return new ZoneGeometry3D(handle);
     }
@@ -85,14 +111,23 @@ public sealed class ZoneGeometry3D : IDisposable
         if (!float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(point.Z))
             throw new ZoneError(ZoneErrorCode.InvalidValue, "Projection point must be finite.", field: "point");
         FfiZoneProjection3D proj = default;
-        ZoneNative.Check(NativeMethods.acacia_zone_geometry3d_project(
-            Handle,
-            new Vec3 { X = point.X, Y = point.Y, Z = point.Z },
-            (IntPtr)(&proj)));
+        ZoneNative.Check(
+            NativeMethods.acacia_zone_geometry3d_project(
+                Handle,
+                new Vec3
+                {
+                    X = point.X,
+                    Y = point.Y,
+                    Z = point.Z,
+                },
+                (IntPtr)(&proj)
+            )
+        );
         return new ZoneProjection3D(
             new Vector3(proj.Point.X, proj.Point.Y, proj.Point.Z),
             proj.Inside != 0,
-            proj.Distance);
+            proj.Distance
+        );
     }
 
     public unsafe ZoneBounds3D? Bounds
@@ -101,21 +136,22 @@ public sealed class ZoneGeometry3D : IDisposable
         {
             byte hasBounds = 0;
             FfiZoneBounds3D bounds = default;
-            ZoneNative.Check(NativeMethods.acacia_zone_geometry3d_bounds(
-                Handle,
-                (IntPtr)(&hasBounds),
-                (IntPtr)(&bounds)));
+            ZoneNative.Check(
+                NativeMethods.acacia_zone_geometry3d_bounds(Handle, (IntPtr)(&hasBounds), (IntPtr)(&bounds))
+            );
             return hasBounds == 0
                 ? null
                 : new ZoneBounds3D(
                     new Vector3(bounds.Min.X, bounds.Min.Y, bounds.Min.Z),
-                    new Vector3(bounds.Max.X, bounds.Max.Y, bounds.Max.Z));
+                    new Vector3(bounds.Max.X, bounds.Max.Y, bounds.Max.Z)
+                );
         }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         if (_handle != 0)
         {

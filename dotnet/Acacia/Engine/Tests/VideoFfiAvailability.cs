@@ -11,15 +11,15 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 internal static class VideoFfiAvailability
 {
-    public static bool EventsAreAvailable => NativeFfiFixture.IsAvailable(
-        "video.events",
-        "acacia_events_drain",
-        "acacia_video_surface_token");
+    public static bool EventsAreAvailable =>
+        NativeFfiFixture.IsAvailable("video.events", "acacia_events_drain", "acacia_video_surface_token");
 
-    public static bool ControlIsAvailable => NativeFfiFixture.IsAvailable(
-        "video.control",
-        "acacia_video_read_snapshot",
-        "acacia_video_snapshot_message",
-        "acacia_video_play",
-        "acacia_video_set_source");
+    public static bool ControlIsAvailable =>
+        NativeFfiFixture.IsAvailable(
+            "video.control",
+            "acacia_video_read_snapshot",
+            "acacia_video_snapshot_message",
+            "acacia_video_play",
+            "acacia_video_set_source"
+        );
 }

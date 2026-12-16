@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Text;
 
 namespace Acacia.SourceGenerator
@@ -16,19 +14,17 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        private static string DescriptorAttributeParameterName(string name)
-        {
-            switch (name)
+        private static string DescriptorAttributeParameterName(string name) =>
+            name switch
             {
-                case "displayName": return "displayName";
-                case "minLines": return "minLines";
-                case "maxLines": return "maxLines";
-                case "showAlpha": return "showAlpha";
-                case "conditionField": return "field";
-                case "assetType": return "assetType";
-                default: return name;
-            }
-        }
+                "displayName" => "displayName",
+                "minLines" => "minLines",
+                "maxLines" => "maxLines",
+                "showAlpha" => "showAlpha",
+                "conditionField" => "field",
+                "assetType" => "assetType",
+                _ => name,
+            };
 
         private static void AppendJsonProperty(StringBuilder sb, string name, string value)
         {

@@ -74,7 +74,8 @@ public class PersistenceTests
         ((Dictionary<string, object>)table["stats"])["mana"] = 5L;
 
         var error = Assert.Throws<TreeValueException>(() =>
-            SaveSystem.Decode<TestSave>(BinaryValueWriter.EncodeTable(table)));
+            SaveSystem.Decode<TestSave>(BinaryValueWriter.EncodeTable(table))
+        );
 
         Assert.Equal("stats.mana", error.Path);
         Assert.Equal("stats.mana: unknown key.", error.Message);
@@ -106,24 +107,29 @@ public class PersistenceTests
     {
         const string canonicalName = "Acacia.Engine.Tests.PersistenceTests.TestOptions";
         ulong id = Options.TypeId<TestOptions>();
-        var schema = Assert.Single(
-            PersistenceRegistry.GetOptionsSchemas(),
-            item => item.Name == canonicalName);
+        var schema = Assert.Single(PersistenceRegistry.GetOptionsSchemas(), item => item.Name == canonicalName);
 
         Assert.Equal(XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(canonicalName)), id);
         Assert.Equal(id, schema.OptionsTypeId);
         Assert.Equal(
-            new[] { new PersistenceFieldSchema("masterVolume", "float"), new PersistenceFieldSchema("quality", "string") },
-            schema.Fields);
+            new[]
+            {
+                new PersistenceFieldSchema("masterVolume", "float"),
+                new PersistenceFieldSchema("quality", "string"),
+            },
+            schema.Fields
+        );
     }
 
     [Fact]
     public void SaveSystem_Rejects_Invalid_AutoSave_Config()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { IntervalSeconds = 0f }));
+            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { IntervalSeconds = 0f })
+        );
         Assert.Throws<ArgumentNullException>(() =>
-            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { IntervalSeconds = 1f }));
+            SaveSystem.ConfigureAutoSave(new AutoSaveConfig<TestSave> { IntervalSeconds = 1f })
+        );
         SaveSystem.ConfigureAutoSave<TestSave>(null);
     }
 
@@ -132,8 +138,7 @@ public class PersistenceTests
     {
         SaveSystem.RequireSaveSchema(SaveSystem.SaveSchema);
         const int unsupported = SaveSystem.SaveSchema + 1;
-        var error = Assert.Throws<InvalidOperationException>(() =>
-            SaveSystem.RequireSaveSchema(unsupported));
+        var error = Assert.Throws<InvalidOperationException>(() => SaveSystem.RequireSaveSchema(unsupported));
         Assert.Equal($"Save data: unsupported version {unsupported}; expected {SaveSystem.SaveSchema}.", error.Message);
     }
 
@@ -146,7 +151,9 @@ public class PersistenceTests
         public HashSet<string> built = new();
         public AssetRef<TextureAsset> portrait;
         public Quaternion facing;
-        [Reference] public List<ITestQuest?> quests = new();
+
+        [Reference]
+        public List<ITestQuest?> quests = new();
     }
 
     [Serializable]
@@ -162,9 +169,7 @@ public class PersistenceTests
         }
     }
 
-    internal interface ITestQuest
-    {
-    }
+    internal interface ITestQuest { }
 
     [Serializable]
     internal sealed class TestQuest : ITestQuest
@@ -185,7 +190,9 @@ public class PersistenceTests
     {
         public int volume = 5;
         public int width = 3;
-        [NonSerialized] public int upgradedFrom;
+
+        [NonSerialized]
+        public int upgradedFrom;
 
         void IUpgradable.Upgrade(int fromVersion, StoredFields stored) => upgradedFrom = fromVersion;
     }

@@ -6,24 +6,27 @@ namespace Acacia.Engine.Tests;
 
 public class SpritePlaybackTests
 {
-    private static readonly AssetRef<SpriteAnimationClipAsset> Clip =
-        AssetRef<SpriteAnimationClipAsset>.From(AssetId.FromStableName("sprite-clip:run"));
+    private static readonly AssetRef<SpriteAnimationClipAsset> Clip = AssetRef<SpriteAnimationClipAsset>.From(
+        AssetId.FromStableName("sprite-clip:run")
+    );
 
     private static readonly PlaybackOwner Owner = new(7);
 
-    private static Animator2D Animator =>
-        new(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
+    private static Animator2D Animator => new(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
 
-    private static bool NativeIsAvailable => NativeFfiFixture.IsAvailable(
-        "sprite playback",
-        ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]);
+    private static bool NativeIsAvailable =>
+        NativeFfiFixture.IsAvailable(
+            "sprite playback",
+            ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]
+        );
 
     [Fact]
     public void ReplacementValuesMatchTheNativeContract()
     {
         Assert.Equal(
             new byte[] { 0, 1 },
-            new[] { SpriteReplacement.Interrupt, SpriteReplacement.Reject }.Select(value => (byte)value));
+            new[] { SpriteReplacement.Interrupt, SpriteReplacement.Reject }.Select(value => (byte)value)
+        );
     }
 
     [Fact]
@@ -49,12 +52,11 @@ public class SpritePlaybackTests
     {
         var animator = Animator;
 
-        Assert.Throws<ArgumentException>(
-            () => animator.Play(AssetRef<SpriteAnimationClipAsset>.Empty, SpriteReplacement.Interrupt));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => animator.Play(Clip, (SpriteReplacement)9));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => animator.Play(Clip, SpriteReplacement.Interrupt, float.NaN));
+        Assert.Throws<ArgumentException>(() =>
+            animator.Play(AssetRef<SpriteAnimationClipAsset>.Empty, SpriteReplacement.Interrupt)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(Clip, (SpriteReplacement)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(Clip, SpriteReplacement.Interrupt, float.NaN));
         Assert.Throws<ArgumentException>(() => animator.StopPlayback(default));
         Assert.Throws<ArgumentException>(() => animator.ReleasePlayback(default));
         Assert.Throws<ArgumentException>(() => animator.ReleaseOwner(PlaybackOwner.None));
@@ -63,7 +65,8 @@ public class SpritePlaybackTests
     [Fact]
     public void TrackedPlaysRoundTripTheirResultsThroughNative()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
@@ -92,7 +95,8 @@ public class SpritePlaybackTests
     [Fact]
     public void ATrackedPlayCompletesThroughTheNativeTickAndStaysReadable()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
@@ -120,7 +124,8 @@ public class SpritePlaybackTests
     [Fact]
     public void ReleasingAnOwnerStopsAndReclaimsThroughNative()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
@@ -140,7 +145,8 @@ public class SpritePlaybackTests
     [Fact]
     public void ATrackedPlayNeedsTheComponentAndALiveEntity()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         var entity = world.Spawn();
         var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);

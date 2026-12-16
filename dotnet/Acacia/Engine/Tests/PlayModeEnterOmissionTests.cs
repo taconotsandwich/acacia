@@ -25,9 +25,9 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
     public unsafe void MissingFactoryAndRegisteredBindFailureHaveTheSameOmissionWireShape()
     {
         string bindingFailureName = typeof(ManagedHandleBindingFailureScript).FullName!;
-        RegisterScript<ManagedHandleBindingFailureScript>(
-            0x4d48_4246,
-            static () => new ManagedHandleBindingFailureScript());
+        RegisterScript<ManagedHandleBindingFailureScript>(0x4d48_4246, static () =>
+            new ManagedHandleBindingFailureScript()
+        );
         using var fieldMap = new LoadedFieldMapScope();
         nint missingResponse = 0;
         nint bindingResponse = 0;
@@ -35,15 +35,15 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
         try
         {
             int missingCount = InvokeEnter(
-                EncodeEntries(
-                    [("Game.DeletedScript", 0x0000_0001_0000_7101UL)]),
+                EncodeEntries([("Game.DeletedScript", 0x0000_0001_0000_7101UL)]),
                 out missingResponse,
-                out int missingLength);
+                out int missingLength
+            );
             int bindingCount = InvokeEnter(
-                EncodeEntries(
-                    [(bindingFailureName, 0x0000_0001_0000_7102UL)]),
+                EncodeEntries([(bindingFailureName, 0x0000_0001_0000_7102UL)]),
                 out bindingResponse,
-                out int bindingLength);
+                out int bindingLength
+            );
 
             Assert.Equal(0, missingCount);
             Assert.Equal(0, missingLength);
@@ -63,12 +63,12 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
     {
         string attachedName = typeof(ManagedHandleEnterScript).FullName!;
         string bindingFailureName = typeof(ManagedHandleBindingFailureScript).FullName!;
-        ulong attachedTypeId = RegisterScript<ManagedHandleEnterScript>(
-            0x4d48_454e,
-            static () => new ManagedHandleEnterScript());
-        RegisterScript<ManagedHandleBindingFailureScript>(
-            0x4d48_4246,
-            static () => new ManagedHandleBindingFailureScript());
+        ulong attachedTypeId = RegisterScript<ManagedHandleEnterScript>(0x4d48_454e, static () =>
+            new ManagedHandleEnterScript()
+        );
+        RegisterScript<ManagedHandleBindingFailureScript>(0x4d48_4246, static () =>
+            new ManagedHandleBindingFailureScript()
+        );
         using var fieldMap = new LoadedFieldMapScope();
         const ulong attachedEntity = 0x0000_0001_0000_7201;
         nint response = 0;
@@ -76,14 +76,14 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
         try
         {
             int count = InvokeEnter(
-                EncodeEntries(
-                    [
-                        (attachedName, attachedEntity),
-                        ("Game.DeletedScript", 0x0000_0001_0000_7202UL),
-                        (bindingFailureName, 0x0000_0001_0000_7203UL),
-                    ]),
+                EncodeEntries([
+                    (attachedName, attachedEntity),
+                    ("Game.DeletedScript", 0x0000_0001_0000_7202UL),
+                    (bindingFailureName, 0x0000_0001_0000_7203UL),
+                ]),
                 out response,
-                out int responseLength);
+                out int responseLength
+            );
 
             Assert.Equal(1, count);
             Assert.Equal(32, responseLength);
@@ -104,17 +104,12 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
     public unsafe void TruncatedRequestRejectsEarlierCreatedInstancesAndReturnsNoPartialResponse()
     {
         string attachedName = typeof(ManagedHandleEnterScript).FullName!;
-        RegisterScript<ManagedHandleEnterScript>(
-            0x4d48_454e,
-            static () => new ManagedHandleEnterScript());
+        RegisterScript<ManagedHandleEnterScript>(0x4d48_454e, static () => new ManagedHandleEnterScript());
         using var fieldMap = new LoadedFieldMapScope();
-        byte[] validPrefix = EncodeEntries(
-            [(attachedName, 0x0000_0001_0000_7301UL)]);
+        byte[] validPrefix = EncodeEntries([(attachedName, 0x0000_0001_0000_7301UL)]);
         byte[] request = new byte[validPrefix.Length + 8];
         validPrefix.CopyTo(request, 0);
-        BinaryPrimitives.WriteUInt64LittleEndian(
-            request.AsSpan(validPrefix.Length),
-            0x0000_0001_0000_7302UL);
+        BinaryPrimitives.WriteUInt64LittleEndian(request.AsSpan(validPrefix.Length), 0x0000_0001_0000_7302UL);
         nint response = 0;
 
         try
@@ -143,11 +138,9 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
         return typeId;
     }
 
-    private static byte[] EncodeEntries(
-        IReadOnlyList<(string ScriptName, ulong EntityBits)> entries)
+    private static byte[] EncodeEntries(IReadOnlyList<(string ScriptName, ulong EntityBits)> entries)
     {
-        int requestLength = entries.Sum(entry =>
-            checked(14 + Encoding.UTF8.GetByteCount(entry.ScriptName)));
+        int requestLength = entries.Sum(entry => checked(14 + Encoding.UTF8.GetByteCount(entry.ScriptName)));
         var request = new byte[requestLength];
         int offset = 0;
         foreach ((string scriptName, ulong entityBits) in entries)
@@ -155,9 +148,7 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
             byte[] nameBytes = Encoding.UTF8.GetBytes(scriptName);
             BinaryPrimitives.WriteUInt64LittleEndian(request.AsSpan(offset), entityBits);
             offset += 8;
-            BinaryPrimitives.WriteUInt16LittleEndian(
-                request.AsSpan(offset),
-                checked((ushort)nameBytes.Length));
+            BinaryPrimitives.WriteUInt16LittleEndian(request.AsSpan(offset), checked((ushort)nameBytes.Length));
             offset += 2;
             nameBytes.CopyTo(request.AsSpan(offset));
             offset += nameBytes.Length;
@@ -167,10 +158,7 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
         return request;
     }
 
-    private static unsafe int InvokeEnter(
-        byte[] request,
-        out nint response,
-        out int responseLength)
+    private static unsafe int InvokeEnter(byte[] request, out nint response, out int responseLength)
     {
         nint requestPtr = Marshal.AllocHGlobal(request.Length);
         try
@@ -182,7 +170,8 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
                 requestPtr,
                 request.Length,
                 (nint)(&responsePtr),
-                (nint)(&outputLength));
+                (nint)(&outputLength)
+            );
             response = responsePtr;
             responseLength = outputLength;
             return count;
@@ -200,11 +189,8 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
 
         internal LoadedFieldMapScope()
         {
-            _field = typeof(ScriptRuntime).GetField(
-                "_fieldMapLoaded",
-                BindingFlags.Static | BindingFlags.NonPublic) ??
-                throw new InvalidOperationException(
-                    "ScriptRuntime field-map state is unavailable.");
+            _field = typeof(ScriptRuntime).GetField("_fieldMapLoaded", BindingFlags.Static | BindingFlags.NonPublic)
+                ?? throw new InvalidOperationException("ScriptRuntime field-map state is unavailable.");
             _previous = (bool)_field.GetValue(null)!;
             _field.SetValue(null, true);
         }

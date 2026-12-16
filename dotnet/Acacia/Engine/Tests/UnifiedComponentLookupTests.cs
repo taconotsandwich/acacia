@@ -20,17 +20,12 @@ public class UnifiedComponentLookupTests
         Register<LookupScript>();
         Register<OtherLookupScript>();
 
-        static void Register<T>() where T : AcaciaScript, new()
+        static void Register<T>()
+            where T : AcaciaScript, new()
         {
             string name = typeof(T).FullName ?? typeof(T).Name;
-            ulong typeId = System.IO.Hashing.XxHash64.HashToUInt64(
-                Encoding.UTF8.GetBytes(name));
-            ScriptRuntime.RegisterManagedScriptFactory<T>(
-                typeId,
-                FieldlessLayoutId(),
-                name,
-                0,
-                static () => new T());
+            ulong typeId = System.IO.Hashing.XxHash64.HashToUInt64(Encoding.UTF8.GetBytes(name));
+            ScriptRuntime.RegisterManagedScriptFactory<T>(typeId, FieldlessLayoutId(), name, 0, static () => new T());
         }
     }
 

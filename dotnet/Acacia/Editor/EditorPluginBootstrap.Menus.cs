@@ -4,7 +4,7 @@ namespace Acacia.Editor;
 
 public static partial class EditorPluginBootstrap
 {
-    private static GCHandle disabledCommandsHandle;
+    private static GCHandle _disabledCommandsHandle;
 
     /// <summary>
     /// Run the loaded session's <c>[MenuItem(Validate = true)]</c> validators
@@ -19,7 +19,7 @@ public static partial class EditorPluginBootstrap
         var code = WithStartupSession(&none, 0, (session, _) => disabled = session.DisabledCommands());
         if (code == 0)
         {
-            PinJson(ref disabledCommandsHandle, disabled, resultJsonPtr, resultJsonLen);
+            PinJson(ref _disabledCommandsHandle, disabled, resultJsonPtr, resultJsonLen);
         }
 
         return code;

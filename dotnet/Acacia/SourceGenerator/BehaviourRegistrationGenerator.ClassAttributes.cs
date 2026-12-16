@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using EditorIcons = Acacia.Tooling.EditorIcons;
@@ -16,21 +14,26 @@ namespace Acacia.SourceGenerator
             messageFormat: "Script '{0}' has an invalid class attribute: {1}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static void ReportClassAttributeViolations(
             SourceProductionContext context,
-            IReadOnlyList<BehaviourInfo> behaviours)
+            IReadOnlyList<BehaviourInfo> behaviours
+        )
         {
             foreach (BehaviourInfo behaviour in behaviours)
             {
                 foreach (ClassAttributeViolation violation in behaviour.ClassAttributeViolations)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        InvalidClassAttributeRule,
-                        violation.Location ?? behaviour.Location,
-                        behaviour.FullyQualifiedName,
-                        violation.Reason));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            InvalidClassAttributeRule,
+                            violation.Location ?? behaviour.Location,
+                            behaviour.FullyQualifiedName,
+                            violation.Reason
+                        )
+                    );
                 }
             }
         }
@@ -44,7 +47,8 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static ScriptPresentationInfo ReadPresentation(
             INamedTypeSymbol symbol,
-            List<ClassAttributeViolation> violations)
+            List<ClassAttributeViolation> violations
+        )
         {
             string? menuPath = null;
             int menuOrder = 0;
@@ -54,16 +58,21 @@ namespace Acacia.SourceGenerator
             bool selectionBase = false;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute") &&
-                    attr.ConstructorArguments.Length == 1)
+                if (
+                    GeneratorTypes.IsExactEngineType(attr.AttributeClass, "AddComponentMenuAttribute")
+                    && attr.ConstructorArguments.Length == 1
+                )
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
                     string? reason = EditorDeclarationValidation.MenuPathError(path);
                     if (reason != null)
                     {
-                        violations.Add(new ClassAttributeViolation(
-                            "[AddComponentMenu] path " + GeneratorStrings.Quote(path) + " is invalid: " + reason,
-                            AttributeLocation(attr)));
+                        violations.Add(
+                            new ClassAttributeViolation(
+                                "[AddComponentMenu] path " + GeneratorStrings.Quote(path) + " is invalid: " + reason,
+                                AttributeLocation(attr)
+                            )
+                        );
                     }
                     else
                     {
@@ -83,8 +92,10 @@ namespace Acacia.SourceGenerator
                 {
                     selectionBase = true;
                 }
-                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HelpURLAttribute") &&
-                    attr.ConstructorArguments.Length == 1)
+                else if (
+                    GeneratorTypes.IsExactEngineType(attr.AttributeClass, "HelpURLAttribute")
+                    && attr.ConstructorArguments.Length == 1
+                )
                 {
                     string? url = attr.ConstructorArguments[0].Value as string;
                     if (EditorDeclarationValidation.IsAbsoluteHttpUrl(url))
@@ -93,23 +104,38 @@ namespace Acacia.SourceGenerator
                     }
                     else
                     {
-                        violations.Add(new ClassAttributeViolation(
-                            "[HelpURL] " + GeneratorStrings.Quote(url) + " is not an absolute http:// or " +
-                            "https:// URL with a host and no whitespace",
-                            AttributeLocation(attr)));
+                        violations.Add(
+                            new ClassAttributeViolation(
+                                "[HelpURL] "
+                                    + GeneratorStrings.Quote(url)
+                                    + " is not an absolute http:// or "
+                                    + "https:// URL with a host and no whitespace",
+                                AttributeLocation(attr)
+                            )
+                        );
                     }
                 }
-                else if (GeneratorTypes.IsExactEngineType(attr.AttributeClass, "IconAttribute") &&
-                    attr.ConstructorArguments.Length == 1)
+                else if (
+                    GeneratorTypes.IsExactEngineType(attr.AttributeClass, "IconAttribute")
+                    && attr.ConstructorArguments.Length == 1
+                )
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
-                    string? reason = path != null && EditorIcons.Name(path) != null
-                        ? null : EditorDeclarationValidation.ProjectAssetPathError(path);
+                    string? reason =
+                        path != null && EditorIcons.Name(path) != null
+                            ? null
+                            : EditorDeclarationValidation.ProjectAssetPathError(path);
                     if (reason != null)
                     {
-                        violations.Add(new ClassAttributeViolation(
-                            "[Icon] path " + GeneratorStrings.Quote(path) + " is not a project asset path: " + reason,
-                            AttributeLocation(attr)));
+                        violations.Add(
+                            new ClassAttributeViolation(
+                                "[Icon] path "
+                                    + GeneratorStrings.Quote(path)
+                                    + " is not a project asset path: "
+                                    + reason,
+                                AttributeLocation(attr)
+                            )
+                        );
                     }
                     else
                     {
@@ -119,10 +145,13 @@ namespace Acacia.SourceGenerator
             }
             if (hide != null && menuPath != null)
             {
-                violations.Add(new ClassAttributeViolation(
-                    "[HideInAddComponentMenu] leaves the script out of the Add Component menu, " +
-                    "so it cannot also carry an [AddComponentMenu] path",
-                    AttributeLocation(hide)));
+                violations.Add(
+                    new ClassAttributeViolation(
+                        "[HideInAddComponentMenu] leaves the script out of the Add Component menu, "
+                            + "so it cannot also carry an [AddComponentMenu] path",
+                        AttributeLocation(hide)
+                    )
+                );
                 menuPath = null;
             }
             return new ScriptPresentationInfo(menuPath, menuOrder, hide != null, helpUrl, icon, selectionBase);
@@ -142,9 +171,11 @@ namespace Acacia.SourceGenerator
             {
                 foreach (AttributeData attr in current.GetAttributes())
                 {
-                    if (!GeneratorTypes.IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute") ||
-                        attr.ConstructorArguments.Length != 1 ||
-                        attr.ConstructorArguments[0].Value is not INamedTypeSymbol requiredType)
+                    if (
+                        !GeneratorTypes.IsExactEngineType(attr.AttributeClass, "RequireComponentAttribute")
+                        || attr.ConstructorArguments.Length != 1
+                        || attr.ConstructorArguments[0].Value is not INamedTypeSymbol requiredType
+                    )
                     {
                         continue;
                     }
@@ -176,7 +207,8 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static (string CategoryJson, string DisplayName) MenuPlacement(
             ScriptPresentationInfo presentation,
-            string simpleName)
+            string simpleName
+        )
         {
             string? path = presentation.MenuPath;
             if (path == null)
@@ -184,7 +216,10 @@ namespace Acacia.SourceGenerator
             int split = path.LastIndexOf('/');
             if (split < 0)
                 return ("\"scripting\"", path);
-            return ("{\"custom\":" + GeneratorStrings.JsonString(path.Substring(0, split)) + "}", path.Substring(split + 1));
+            return (
+                "{\"custom\":" + GeneratorStrings.JsonString(path.Substring(0, split)) + "}",
+                path.Substring(split + 1)
+            );
         }
     }
 }

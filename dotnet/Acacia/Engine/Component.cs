@@ -29,15 +29,18 @@ public abstract class Component
     /// Try to get a component or script of the given type on this node.
     /// ECS-backed components return stable wrappers keyed by entity generation and exact component kind.
     /// </summary>
-    public bool TryGet<T>(out T? component) where T : Component =>
-        Node.TryGet(out component);
+    public bool TryGet<T>(out T? component)
+        where T : Component => Node.TryGet(out component);
 
-    /// <summary>Get a component or script of the given type on this node, or <c>null</c> when the exact component is absent.</summary>
-    public T? Get<T>() where T : Component =>
-        TryGet<T>(out var component) ? component : null;
+    /// <summary>
+    /// Get a component or script of the given type on this node, or <c>null</c> when the exact component is absent.
+    /// </summary>
+    public T? Get<T>()
+        where T : Component => TryGet<T>(out var component) ? component : null;
 
     /// <summary>Get another component or script attached to the same node, throwing if absent.</summary>
-    public T Require<T>() where T : Component =>
-        Get<T>() ?? throw new InvalidOperationException(
-            $"Node '{Node.Name}' does not have component {typeof(T).Name}.");
+    public T Require<T>()
+        where T : Component =>
+        Get<T>()
+        ?? throw new InvalidOperationException($"Node '{Node.Name}' does not have component {typeof(T).Name}.");
 }

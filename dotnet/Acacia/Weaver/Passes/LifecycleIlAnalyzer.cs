@@ -25,12 +25,11 @@ internal sealed class LifecycleIlAnalyzer
     internal static LifecycleAccessMode Classify(
         ModuleDefinition module,
         TypeDefinition script,
-        MethodDefinition callback)
+        MethodDefinition callback
+    )
     {
         var analyzer = new LifecycleIlAnalyzer(module, script);
-        return analyzer.IsSafe(callback)
-            ? LifecycleAccessMode.Declared
-            : LifecycleAccessMode.WorldExclusive;
+        return analyzer.IsSafe(callback) ? LifecycleAccessMode.Declared : LifecycleAccessMode.WorldExclusive;
     }
 
     private bool IsSafe(MethodDefinition method)
@@ -73,16 +72,16 @@ internal sealed class LifecycleIlAnalyzer
         {
             if (method.DeclaringType.IsInterface)
                 return false;
-            bool staticallyBound = method.IsFinal ||
-                !method.IsVirtual ||
-                method.DeclaringType.IsSealed;
+            bool staticallyBound = method.IsFinal || !method.IsVirtual || method.DeclaringType.IsSealed;
             if (!staticallyBound)
                 return false;
         }
 
-        if (!method.IsStatic &&
-            !method.IsConstructor &&
-            !LifecycleCallbackResolver.IsScriptOwnedType(method.DeclaringType, _script))
+        if (
+            !method.IsStatic
+            && !method.IsConstructor
+            && !LifecycleCallbackResolver.IsScriptOwnedType(method.DeclaringType, _script)
+        )
         {
             return false;
         }
@@ -90,10 +89,7 @@ internal sealed class LifecycleIlAnalyzer
         return IsSafe(method);
     }
 
-    private bool IsSafeField(
-        MethodDefinition method,
-        Instruction instruction,
-        FieldReference reference)
+    private bool IsSafeField(MethodDefinition method, Instruction instruction, FieldReference reference)
     {
         FieldDefinition? field = TryResolve(reference);
         if (field is null || HasPointerShape(field.FieldType))
@@ -106,8 +102,7 @@ internal sealed class LifecycleIlAnalyzer
         {
             if (code == Code.Stsfld)
                 return false;
-            return field.IsLiteral ||
-                (field.IsInitOnly && IsImmutableScalar(field.FieldType));
+            return field.IsLiteral || (field.IsInitOnly && IsImmutableScalar(field.FieldType));
         }
 
         if (LifecycleCallbackResolver.IsScriptOwnedType(field.DeclaringType, _script))
@@ -119,25 +114,21 @@ internal sealed class LifecycleIlAnalyzer
     {
         if (!method.HasBody || method.IsAbstract || method.IsPInvokeImpl)
             return false;
-        MethodImplAttributes codeType =
-            method.ImplAttributes & MethodImplAttributes.CodeTypeMask;
-        MethodImplAttributes managed =
-            method.ImplAttributes & MethodImplAttributes.ManagedMask;
+        MethodImplAttributes codeType = method.ImplAttributes & MethodImplAttributes.CodeTypeMask;
+        MethodImplAttributes managed = method.ImplAttributes & MethodImplAttributes.ManagedMask;
         return codeType == MethodImplAttributes.IL && managed != MethodImplAttributes.Unmanaged;
     }
 
     private static bool HasStateMachineAttribute(MethodDefinition method) =>
-        method.CustomAttributes.Any(attribute =>
-            StateMachineAttributes.Contains(attribute.AttributeType.FullName));
+        method.CustomAttributes.Any(attribute => StateMachineAttributes.Contains(attribute.AttributeType.FullName));
 
     private static bool HasPointerShape(MethodReference method) =>
-        HasPointerShape(method.ReturnType) ||
-        method.Parameters.Any(parameter => HasPointerShape(parameter.ParameterType));
+        HasPointerShape(method.ReturnType)
+        || method.Parameters.Any(parameter => HasPointerShape(parameter.ParameterType));
 
     private static bool HasPointerShape(MethodDefinition method) =>
-        HasPointerShape((MethodReference)method) ||
-        method.Body.Variables.Any(variable =>
-            variable.IsPinned || HasPointerShape(variable.VariableType));
+        HasPointerShape((MethodReference)method)
+        || method.Body.Variables.Any(variable => variable.IsPinned || HasPointerShape(variable.VariableType));
 
     private static bool HasPointerShape(TypeReference type)
     {
@@ -150,74 +141,75 @@ internal sealed class LifecycleIlAnalyzer
         return false;
     }
 
-    private static bool IsUnsafeOpcode(Code code) => code is
-        Code.Calli or
-        Code.Jmp or
-        Code.Arglist or
-        Code.Localloc or
-        Code.Cpblk or
-        Code.Initblk or
-        Code.Mkrefany or
-        Code.Refanytype or
-        Code.Refanyval or
-        Code.Ldftn or
-        Code.Ldvirtftn or
-        Code.Ldelem_I or
-        Code.Ldelem_I1 or
-        Code.Ldelem_I2 or
-        Code.Ldelem_I4 or
-        Code.Ldelem_I8 or
-        Code.Ldelem_U1 or
-        Code.Ldelem_U2 or
-        Code.Ldelem_U4 or
-        Code.Ldelem_R4 or
-        Code.Ldelem_R8 or
-        Code.Ldelem_Ref or
-        Code.Ldelem_Any or
-        Code.Ldelema or
-        Code.Stelem_I or
-        Code.Stelem_I1 or
-        Code.Stelem_I2 or
-        Code.Stelem_I4 or
-        Code.Stelem_I8 or
-        Code.Stelem_R4 or
-        Code.Stelem_R8 or
-        Code.Stelem_Ref or
-        Code.Stelem_Any or
-        Code.Ldflda or
-        Code.Ldsflda or
-        Code.Unaligned or
-        Code.Volatile or
-        Code.Ldind_I or
-        Code.Ldind_I1 or
-        Code.Ldind_I2 or
-        Code.Ldind_I4 or
-        Code.Ldind_I8 or
-        Code.Ldind_R4 or
-        Code.Ldind_R8 or
-        Code.Ldind_Ref or
-        Code.Ldind_U1 or
-        Code.Ldind_U2 or
-        Code.Ldind_U4 or
-        Code.Stind_I or
-        Code.Stind_I1 or
-        Code.Stind_I2 or
-        Code.Stind_I4 or
-        Code.Stind_I8 or
-        Code.Stind_R4 or
-        Code.Stind_R8 or
-        Code.Stind_Ref;
+    private static bool IsUnsafeOpcode(Code code) =>
+        code
+            is Code.Calli
+                or Code.Jmp
+                or Code.Arglist
+                or Code.Localloc
+                or Code.Cpblk
+                or Code.Initblk
+                or Code.Mkrefany
+                or Code.Refanytype
+                or Code.Refanyval
+                or Code.Ldftn
+                or Code.Ldvirtftn
+                or Code.Ldelem_I
+                or Code.Ldelem_I1
+                or Code.Ldelem_I2
+                or Code.Ldelem_I4
+                or Code.Ldelem_I8
+                or Code.Ldelem_U1
+                or Code.Ldelem_U2
+                or Code.Ldelem_U4
+                or Code.Ldelem_R4
+                or Code.Ldelem_R8
+                or Code.Ldelem_Ref
+                or Code.Ldelem_Any
+                or Code.Ldelema
+                or Code.Stelem_I
+                or Code.Stelem_I1
+                or Code.Stelem_I2
+                or Code.Stelem_I4
+                or Code.Stelem_I8
+                or Code.Stelem_R4
+                or Code.Stelem_R8
+                or Code.Stelem_Ref
+                or Code.Stelem_Any
+                or Code.Ldflda
+                or Code.Ldsflda
+                or Code.Unaligned
+                or Code.Volatile
+                or Code.Ldind_I
+                or Code.Ldind_I1
+                or Code.Ldind_I2
+                or Code.Ldind_I4
+                or Code.Ldind_I8
+                or Code.Ldind_R4
+                or Code.Ldind_R8
+                or Code.Ldind_Ref
+                or Code.Ldind_U1
+                or Code.Ldind_U2
+                or Code.Ldind_U4
+                or Code.Stind_I
+                or Code.Stind_I1
+                or Code.Stind_I2
+                or Code.Stind_I4
+                or Code.Stind_I8
+                or Code.Stind_R4
+                or Code.Stind_R8
+                or Code.Stind_Ref;
 
     private static bool IsAllowedFrameworkCall(
         Instruction instruction,
         MethodReference reference,
-        MethodDefinition method)
+        MethodDefinition method
+    )
     {
         string type = reference.DeclaringType.FullName;
         if (type == "System.Object")
         {
-            return reference.Name == ".ctor" ||
-                (reference.Name == "ReferenceEquals" && method.IsStatic);
+            return reference.Name == ".ctor" || (reference.Name == "ReferenceEquals" && method.IsStatic);
         }
         if (type is "System.Math" or "System.MathF")
             return method.IsStatic;
@@ -226,10 +218,16 @@ internal sealed class LifecycleIlAnalyzer
             if (reference.Name == "Concat")
             {
                 return reference.Parameters.All(parameter =>
-                    parameter.ParameterType.MetadataType == MetadataType.String);
+                    parameter.ParameterType.MetadataType == MetadataType.String
+                );
             }
-            return reference.Name is "Equals" or "CompareOrdinal" or
-                "op_Equality" or "op_Inequality" or "get_Length" or "get_Chars";
+            return reference.Name
+                is "Equals"
+                    or "CompareOrdinal"
+                    or "op_Equality"
+                    or "op_Inequality"
+                    or "get_Length"
+                    or "get_Chars";
         }
         if (type.StartsWith("System.Nullable`1", StringComparison.Ordinal))
             return instruction.OpCode.Code != Code.Callvirt || method.IsFinal;
@@ -240,30 +238,31 @@ internal sealed class LifecycleIlAnalyzer
     {
         if (type.Resolve()?.IsEnum == true)
             return true;
-        return type.MetadataType is
-            MetadataType.Boolean or
-            MetadataType.Byte or
-            MetadataType.SByte or
-            MetadataType.Char or
-            MetadataType.Int16 or
-            MetadataType.UInt16 or
-            MetadataType.Int32 or
-            MetadataType.UInt32 or
-            MetadataType.Int64 or
-            MetadataType.UInt64 or
-            MetadataType.Single or
-            MetadataType.Double or
-            MetadataType.IntPtr or
-            MetadataType.UIntPtr or
-            MetadataType.String;
+        return type.MetadataType
+            is MetadataType.Boolean
+                or MetadataType.Byte
+                or MetadataType.SByte
+                or MetadataType.Char
+                or MetadataType.Int16
+                or MetadataType.UInt16
+                or MetadataType.Int32
+                or MetadataType.UInt32
+                or MetadataType.Int64
+                or MetadataType.UInt64
+                or MetadataType.Single
+                or MetadataType.Double
+                or MetadataType.IntPtr
+                or MetadataType.UIntPtr
+                or MetadataType.String;
     }
 
-    private static bool IsEngineType(TypeReference type) => type.Scope switch
-    {
-        AssemblyNameReference assembly => assembly.Name == "Acacia.Engine",
-        ModuleDefinition module => module.Assembly.Name.Name == "Acacia.Engine",
-        _ => false,
-    };
+    private static bool IsEngineType(TypeReference type) =>
+        type.Scope switch
+        {
+            AssemblyNameReference assembly => assembly.Name == "Acacia.Engine",
+            ModuleDefinition module => module.Assembly.Name.Name == "Acacia.Engine",
+            _ => false,
+        };
 
     private static bool SameModule(ModuleDefinition left, ModuleDefinition right) =>
         ReferenceEquals(left, right) || left.Assembly.Name.FullName == right.Assembly.Name.FullName;

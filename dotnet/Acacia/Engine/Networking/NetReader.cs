@@ -30,28 +30,43 @@ public ref struct NetReader
     public int Remaining => _reader.Remaining;
 
     public bool ReadBool() => _reader.ReadBool();
+
     public byte ReadU8() => _reader.ReadU8();
+
     public sbyte ReadI8() => _reader.ReadI8();
+
     public ushort ReadU16() => _reader.ReadU16();
+
     public short ReadI16() => _reader.ReadI16();
+
     public uint ReadU32() => _reader.ReadU32();
+
     public int ReadI32() => _reader.ReadI32();
+
     public ulong ReadU64() => _reader.ReadU64();
+
     public long ReadI64() => _reader.ReadI64();
+
     public float ReadF32() => _reader.ReadF32();
+
     public double ReadF64() => _reader.ReadF64();
+
     public string ReadString() => _reader.ReadString();
 
     /// <summary>Reads bytes behind their varint length.</summary>
     public byte[] ReadBytes() => _reader.ReadByteSlice();
 
-    /// <summary>Reads the varint length of a sequence; check it against <see cref="Remaining"/> before allocating.</summary>
+    /// <summary>
+    /// Reads the varint length of a sequence; check it against <see cref="Remaining"/> before allocating.
+    /// </summary>
     public int ReadSeqLen() => _reader.ReadSeqLen();
 
     /// <summary>Reads the tag of an option: true when a value follows.</summary>
     public bool ReadOptionTag() => _reader.ReadOptionTag();
 
     public EntityRef ReadEntityRef() => _reader.ReadEntityRef();
+
     public AssetId ReadAssetId() => _reader.ReadAssetId();
+
     public Color ReadColor() => _reader.ReadColor();
 }

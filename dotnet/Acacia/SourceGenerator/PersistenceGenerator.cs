@@ -19,22 +19,24 @@ namespace Acacia.SourceGenerator
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<PersistenceRoot?> optionsProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<PersistenceRoot?> optionsProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetOptionsRoot(ctx))
+                    transform: static (ctx, _) => GetOptionsRoot(ctx)
+                )
                 .Where(static root => root != null);
 
-            IncrementalValuesProvider<PersistenceRoot?> saveProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<PersistenceRoot?> saveProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is InvocationExpressionSyntax,
-                    transform: static (ctx, _) => GetSaveRoot(ctx))
+                    transform: static (ctx, _) => GetSaveRoot(ctx)
+                )
                 .Where(static root => root != null);
 
             IncrementalValueProvider<(
                 ImmutableArray<PersistenceRoot?> Options,
-                ImmutableArray<PersistenceRoot?> Saves)> roots =
-                optionsProvider.Collect().Combine(saveProvider.Collect());
+                ImmutableArray<PersistenceRoot?> Saves
+            )> roots = optionsProvider.Collect().Combine(saveProvider.Collect());
 
             context.RegisterSourceOutput(roots.Combine(context.CompilationProvider), static (spc, input) =>
             {
@@ -58,7 +60,8 @@ namespace Acacia.SourceGenerator
 
                 spc.AddSource(
                     "PersistenceRegistration.g.cs",
-                    SourceText.From(BuildRegistration(found, compilation), Encoding.UTF8));
+                    SourceText.From(BuildRegistration(found, compilation), Encoding.UTF8)
+                );
             });
         }
 
@@ -122,12 +125,13 @@ namespace Acacia.SourceGenerator
             {
                 if (root == null)
                     continue;
-                if (!roots.TryGetValue(root.Type, out PersistenceRoot? existing) || (root.IsOptions && !existing.IsOptions))
+                if (
+                    !roots.TryGetValue(root.Type, out PersistenceRoot? existing)
+                    || (root.IsOptions && !existing.IsOptions)
+                )
                     roots[root.Type] = root;
             }
-            return roots.Values
-                .OrderBy(static root => root.Type.CanonicalName(), StringComparer.Ordinal)
-                .ToList();
+            return roots.Values.OrderBy(static root => root.Type.CanonicalName(), StringComparer.Ordinal).ToList();
         }
 
         private static string BuildRegistration(List<PersistenceRoot> roots, Compilation compilation)
@@ -174,7 +178,12 @@ namespace Acacia.SourceGenerator
         }
 
         // The schema of a root: its name, display name, options id and stored fields in key order.
-        private static void AppendTypeSchema(StringBuilder sb, INamedTypeSymbol type, Compilation compilation, string optionsTypeId)
+        private static void AppendTypeSchema(
+            StringBuilder sb,
+            INamedTypeSymbol type,
+            Compilation compilation,
+            string optionsTypeId
+        )
         {
             const string indent = "                ";
             string name = type.CanonicalName();
@@ -189,8 +198,9 @@ namespace Acacia.SourceGenerator
             foreach (IFieldSymbol field in fields)
             {
                 sb.AppendLine(
-                    $"{indent}        new PersistenceFieldSchema(\"{GeneratorStrings.LiteralBody(field.Name)}\", " +
-                    $"\"{GeneratorStrings.LiteralBody(field.Type.ToDisplayString())}\"),");
+                    $"{indent}        new PersistenceFieldSchema(\"{GeneratorStrings.LiteralBody(field.Name)}\", "
+                        + $"\"{GeneratorStrings.LiteralBody(field.Type.ToDisplayString())}\"),"
+                );
             }
             sb.AppendLine($"{indent}    }}));");
         }

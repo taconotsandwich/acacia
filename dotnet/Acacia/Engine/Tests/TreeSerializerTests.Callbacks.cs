@@ -49,7 +49,10 @@ public partial class TreeSerializerTests
     [Fact]
     public void Callbacks_TheDefaultMethodsDoNothing()
     {
-        TreeQuiet quiet = TreeSerializer.Read<TreeQuiet>(TreeSerializer.Write(new TreeQuiet { value = 5 }), TreeLoadMode.Strict);
+        TreeQuiet quiet = TreeSerializer.Read<TreeQuiet>(
+            TreeSerializer.Write(new TreeQuiet { value = 5 }),
+            TreeLoadMode.Strict
+        );
 
         Assert.Equal(5, quiet.value);
     }

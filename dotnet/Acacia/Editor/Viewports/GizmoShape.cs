@@ -1,7 +1,4 @@
 using System.Numerics;
-using System.Text.Json.Serialization;
-using Acacia.Editor.World;
-using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Viewports;
@@ -33,7 +30,8 @@ internal sealed record GizmoShape(
     string? Shape = null,
     string? Text = null,
     float[]? Direction = null,
-    float[]? Tip = null)
+    float[]? Tip = null
+)
 {
     internal static float[] Of(Vector2 value) => new[] { value.X, value.Y };
 
@@ -43,6 +41,5 @@ internal sealed record GizmoShape(
 
     internal static float[] Of(Color color) => new[] { color.R, color.G, color.B, color.A };
 
-    internal static IReadOnlyList<float[]> Of(IReadOnlyList<Vector3> points) =>
-        points.Select(Of).ToArray();
+    internal static IReadOnlyList<float[]> Of(IReadOnlyList<Vector3> points) => points.Select(Of).ToArray();
 }

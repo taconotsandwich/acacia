@@ -115,7 +115,9 @@ public partial class SourceGeneratorTests
                     Entries.Add($"window {typeof(TWindow).FullName} {(create is null ? "fixed" : "creatable")}");
                     if (descriptor is not null)
                     {
-                        Entries.Add($"declared {descriptor.Id}|{descriptor.Title}|{descriptor.Category}|{descriptor.DefaultDockArea}|{descriptor.Instances}");
+                        Entries.Add(
+                            $"declared {descriptor.Id}|{descriptor.Title}|{descriptor.Category}|"
+                            + $"{descriptor.DefaultDockArea}|{descriptor.Instances}");
                         foreach (var opens in descriptor.Opens ?? Array.Empty<Windows.EditorWindowOpens>())
                             Entries.Add($"opens {descriptor.Id}|{opens.DataType}|{opens.Extension}|{opens.Order}");
                     }
@@ -125,15 +127,25 @@ public partial class SourceGeneratorTests
                     where TOverlay : Acacia.Editor.Viewports.EditorOverlay =>
                     Entries.Add($"overlay {id}|{title}|{defaultDisplay}|{create().GetType().FullName}");
 
-                public void SettingsPage<TPage>(string path, Acacia.Editor.Settings.SettingsScope scope, string[] keywords, Func<TPage> create)
+                public void SettingsPage<TPage>(
+                    string path, Acacia.Editor.Settings.SettingsScope scope, string[] keywords, Func<TPage> create)
                     where TPage : Acacia.Editor.Settings.SettingsPage =>
                     Entries.Add($"settings {path}|{scope}|{string.Join(",", keywords)}|{create().GetType().FullName}");
 
-                public void Tool(Acacia.Editor.Authoring.EditorToolDescriptor tool, Func<Acacia.Editor.Authoring.EditorTool> create) =>
-                    Entries.Add($"tool {tool.Id}|{tool.DisplayName}|{tool.Dimensions}|{tool.Icon}|{tool.Order}|{tool.ComponentTarget ?? "none"} {create().GetType().FullName}");
+                public void Tool(
+                    Acacia.Editor.Authoring.EditorToolDescriptor tool,
+                    Func<Acacia.Editor.Authoring.EditorTool> create) =>
+                    Entries.Add(
+                        $"tool {tool.Id}|{tool.DisplayName}|{tool.Dimensions}|{tool.Icon}|{tool.Order}|"
+                        + $"{tool.ComponentTarget ?? "none"} {create().GetType().FullName}");
 
-                public void Importer(Acacia.Editor.Assets.AssetImporterDescriptor descriptor, Func<Acacia.Editor.Assets.AssetImporter> create) =>
-                    Entries.Add($"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} {string.Join(",", descriptor.Extensions)} {descriptor.Stage} {create().GetType().FullName}");
+                public void Importer(
+                    Acacia.Editor.Assets.AssetImporterDescriptor descriptor,
+                    Func<Acacia.Editor.Assets.AssetImporter> create) =>
+                    Entries.Add(
+                        $"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} "
+                        + $"{string.Join(",", descriptor.Extensions)} {descriptor.Stage} "
+                        + $"{create().GetType().FullName}");
 
                 public void ComponentEditor(
                     string componentType,
@@ -147,13 +159,15 @@ public partial class SourceGeneratorTests
                     Func<Acacia.Editor.Inspection.FieldDrawer> create) =>
                     Entries.Add($"fieldDrawer {attribute} {drawerType} {create().GetType().FullName}");
 
-                public void BuildProcessor(Type processorType, int order, Func<Acacia.Editor.Build.BuildProcessor> create)
+                public void BuildProcessor(
+                    Type processorType, int order, Func<Acacia.Editor.Build.BuildProcessor> create)
                 {
                     Entries.Add($"buildProcessor {processorType.FullName} {order}");
                     Runs.Add(() => create());
                 }
 
-                public void AssetPostprocessor(Type postprocessorType, int order, Func<Acacia.Editor.Assets.AssetPostprocessor> create)
+                public void AssetPostprocessor(
+                    Type postprocessorType, int order, Func<Acacia.Editor.Assets.AssetPostprocessor> create)
                 {
                     Entries.Add($"assetPostprocessor {postprocessorType.FullName} {order}");
                     Runs.Add(() => create());
@@ -162,25 +176,35 @@ public partial class SourceGeneratorTests
                 public static Action StaticAction(Type type, string methodName) =>
                     (Action)Delegate.CreateDelegate(
                         typeof(Action),
-                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+                        type.GetMethod(
+                            methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
 
-                public void Gizmo<T>(string component, string typeName, string methodName, Acacia.Editor.Viewports.GizmoType type, Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType> draw)
+                public void Gizmo<T>(
+                    string component,
+                    string typeName,
+                    string methodName,
+                    Acacia.Editor.Viewports.GizmoType type,
+                    Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType> draw)
                     where T : class
                 {
                     Entries.Add($"gizmo {component} {typeName} {methodName} {(int)type}");
                     Runs.Add(() => draw(new Acacia.Editor.Viewports.GizmoTarget<T>(), type));
                 }
 
-                public static Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType> StaticGizmo<T>(Type type, string methodName)
+                public static Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>
+                    StaticGizmo<T>(Type type, string methodName)
                     where T : class =>
-                    (Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>)Delegate.CreateDelegate(
-                        typeof(Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>),
-                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+                    (Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>)
+                        Delegate.CreateDelegate(
+                            typeof(Action<Acacia.Editor.Viewports.GizmoTarget<T>, Acacia.Editor.Viewports.GizmoType>),
+                            type.GetMethod(
+                                methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
 
                 public static Func<bool> StaticPredicate(Type type, string methodName) =>
                     (Func<bool>)Delegate.CreateDelegate(
                         typeof(Func<bool>),
-                        type.GetMethod(methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+                        type.GetMethod(
+                            methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
             }
         }
 
@@ -207,7 +231,13 @@ public partial class SourceGeneratorTests
             public enum DockArea { Left, Right, Top, Bottom, Center, Floating }
             public enum EditorWindowInstances { Single, Multiple }
             public sealed record EditorWindowOpens(string DataType, string Extension, int Order = 0);
-            public sealed record EditorWindowDescriptor(string Id, string Title, string Category, DockArea DefaultDockArea, EditorWindowInstances Instances, System.Collections.Generic.IReadOnlyList<EditorWindowOpens>? Opens = null);
+            public sealed record EditorWindowDescriptor(
+                string Id,
+                string Title,
+                string Category,
+                DockArea DefaultDockArea,
+                EditorWindowInstances Instances,
+                System.Collections.Generic.IReadOnlyList<EditorWindowOpens>? Opens = null);
         }
 
         namespace Acacia.Editor.Viewports
@@ -261,7 +291,13 @@ public partial class SourceGeneratorTests
 
             public sealed class EditorToolDescriptor
             {
-                public EditorToolDescriptor(string id, string displayName, EditorTargetDimensions dimensions, string icon, int order, string? componentTarget = null)
+                public EditorToolDescriptor(
+                    string id,
+                    string displayName,
+                    EditorTargetDimensions dimensions,
+                    string icon,
+                    int order,
+                    string? componentTarget = null)
                 {
                     Id = id;
                     DisplayName = displayName;

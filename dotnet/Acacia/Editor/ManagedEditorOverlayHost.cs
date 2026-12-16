@@ -10,8 +10,8 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorOverlayHost
 {
-    private readonly SortedDictionary<string, OverlayRegistration> registrations = new(StringComparer.Ordinal);
-    private readonly SortedDictionary<string, List<LiveOverlay>> viewports = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, OverlayRegistration> _registrations = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, List<LiveOverlay>> _viewports = new(StringComparer.Ordinal);
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -24,7 +24,8 @@ internal sealed class ManagedEditorOverlayHost
                     return true;
                 case EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS:
                     response = EditorHostResponse.Success(
-                        registrations.Values.Select(registration => registration.Descriptor).ToArray());
+                        _registrations.Values.Select(registration => registration.Descriptor).ToArray()
+                    );
                     return true;
                 default:
                     response = EditorHostResponse.Success();
@@ -39,7 +40,7 @@ internal sealed class ManagedEditorOverlayHost
     }
 
     /// <summary>The viewports whose overlays are created, by id.</summary>
-    internal IReadOnlyList<string> OpenViewports => viewports.Keys.ToArray();
+    internal IReadOnlyList<string> OpenViewports => _viewports.Keys.ToArray();
 
     /// <summary>
     /// Create every registered overlay for <paramref name="viewport"/> and
@@ -50,15 +51,15 @@ internal sealed class ManagedEditorOverlayHost
     internal void OpenViewport(string viewport)
     {
         ManagedEditorDeclarationHost.RequireId(viewport, "viewport id");
-        if (viewports.ContainsKey(viewport))
+        if (_viewports.ContainsKey(viewport))
         {
             return;
         }
 
         var live = new List<LiveOverlay>();
-        viewports[viewport] = live;
+        _viewports[viewport] = live;
         var failures = new List<string>();
-        foreach (var registration in registrations.Values)
+        foreach (var registration in _registrations.Values)
         {
             var id = registration.Descriptor.Id;
             LiveOverlay? entry = null;
@@ -97,7 +98,7 @@ internal sealed class ManagedEditorOverlayHost
     /// </summary>
     internal void CloseViewport(string viewport)
     {
-        if (!viewports.Remove(viewport, out var live))
+        if (!_viewports.Remove(viewport, out var live))
         {
             return;
         }
@@ -111,7 +112,9 @@ internal sealed class ManagedEditorOverlayHost
             }
             catch (Exception error)
             {
-                failures.Add($"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error.Message}");
+                failures.Add(
+                    $"Overlay '{live[i].Id}' failed while destroyed in viewport '{viewport}': {error.Message}"
+                );
             }
         }
 
@@ -128,7 +131,7 @@ internal sealed class ManagedEditorOverlayHost
     internal IReadOnlyList<ViewportOverlayState> Snapshot()
     {
         var states = new List<ViewportOverlayState>();
-        foreach (var (viewport, live) in viewports)
+        foreach (var (viewport, live) in _viewports)
         {
             foreach (var entry in live)
             {
@@ -143,8 +146,16 @@ internal sealed class ManagedEditorOverlayHost
                     visible = false;
                 }
 
-                states.Add(new ViewportOverlayState(
-                    viewport, entry.Id, visible, entry.Gui.DocumentPath, entry.Repaints, entry.Instance));
+                states.Add(
+                    new ViewportOverlayState(
+                        viewport,
+                        entry.Id,
+                        visible,
+                        entry.Gui.DocumentPath,
+                        entry.Repaints,
+                        entry.Instance
+                    )
+                );
             }
         }
 
@@ -169,13 +180,14 @@ internal sealed class ManagedEditorOverlayHost
                     canvas,
                     $"Acacia editor overlay '{id}' in viewport '{viewport}'",
                     $"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}'",
-                    () => ReferenceEquals(Find(viewport, id), entry));
+                    () => ReferenceEquals(Find(viewport, id), entry)
+                );
             }
         }
     }
 
     private LiveOverlay? Find(string viewport, string id) =>
-        viewports.TryGetValue(viewport, out var live) ? live.Find(entry => entry.Id == id) : null;
+        _viewports.TryGetValue(viewport, out var live) ? live.Find(entry => entry.Id == id) : null;
 
     private EditorHostResponse Register(EditorHostRequest request)
     {
@@ -186,19 +198,21 @@ internal sealed class ManagedEditorOverlayHost
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Overlay type '{overlayType.FullName}' does not inherit EditorOverlay.");
+                $"Overlay type '{overlayType.FullName}' does not inherit EditorOverlay."
+            );
         }
 
         ManagedEditorDeclarationHost.RequireId(descriptor.Id, "editor overlay id");
         ManagedEditorDeclarationHost.RequireText(descriptor.Title, "editor overlay title");
-        if (registrations.ContainsKey(descriptor.Id))
+        if (_registrations.ContainsKey(descriptor.Id))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"An editor overlay is already registered with id '{descriptor.Id}'.");
+                $"An editor overlay is already registered with id '{descriptor.Id}'."
+            );
         }
 
-        registrations[descriptor.Id] = new OverlayRegistration(descriptor, factory);
+        _registrations[descriptor.Id] = new OverlayRegistration(descriptor, factory);
         return EditorHostResponse.Success();
     }
 

@@ -38,12 +38,16 @@ public sealed class AudioCommandCaptureLog
     private static JsonElement Array(JsonElement root, string name)
     {
         var value = root.GetProperty(name);
-        if (value.ValueKind != JsonValueKind.Array) throw new JsonException($"{name} must be an array.");
+        if (value.ValueKind != JsonValueKind.Array)
+            throw new JsonException($"{name} must be an array.");
         return value;
     }
 
     public static AudioCommandCaptureLog FromJson(ReadOnlySpan<byte> json) => new(json.ToArray());
+
     internal static AudioCommandCaptureLog FromOwnedJson(byte[] json) => new(json);
+
     public byte[] ToJson() => (byte[])_json.Clone();
+
     internal ReadOnlySpan<byte> Json => _json;
 }

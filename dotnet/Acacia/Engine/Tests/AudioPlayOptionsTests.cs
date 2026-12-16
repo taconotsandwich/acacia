@@ -29,11 +29,15 @@ public sealed class AudioPlayOptionsTests
     public void PlaybackScopeOwnsMarkersAndPresetsThroughTheNativeCall()
     {
         float[] markers = [0.5f, 0.25f];
-        using var scope = new AudioPlayScope(new AudioPlayOptions {
-            MarkerPositions = markers, UseClipMarkers = false,
-            LoopRegion = new AudioLoopRegion(0x100000001, 0x100000009),
-            Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectKind.Gain)] },
-        });
+        using var scope = new AudioPlayScope(
+            new AudioPlayOptions
+            {
+                MarkerPositions = markers,
+                UseClipMarkers = false,
+                LoopRegion = new AudioLoopRegion(0x100000001, 0x100000009),
+                Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectKind.Gain)] },
+            }
+        );
         markers[0] = 9;
         GC.Collect();
         FfiAudioPlayOptions value = scope.Value;
@@ -43,7 +47,10 @@ public sealed class AudioPlayOptionsTests
         Assert.Equal(new[] { 0.5f, 0.25f }, copied);
         Assert.Equal(0x100000001ul, value.LoopStart);
         Assert.Equal(0x100000009ul, value.LoopEnd);
-        Assert.Equal((uint)(FfiAudioPlayOptionFlags.IgnoreClipMarkers | FfiAudioPlayOptionFlags.LoopRegion), value.Flags);
+        Assert.Equal(
+            (uint)(FfiAudioPlayOptionFlags.IgnoreClipMarkers | FfiAudioPlayOptionFlags.LoopRegion),
+            value.Flags
+        );
         var preset = Marshal.PtrToStructure<FfiAudioPreset>(scope.Preset);
         Assert.Equal(1u, preset.EffectCount);
         scope.Dispose();
@@ -59,15 +66,32 @@ public sealed class AudioPlayOptionsTests
         Assert.Equal(0u, scope.MarkerCount);
         Assert.Equal(IntPtr.Zero, scope.MarkerPositions);
         foreach (float invalid in new[] { float.NaN, float.PositiveInfinity, -1f })
-            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { MarkerPositions = [invalid] }));
-        Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions { MarkerPositions = new float[4097] }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 4) }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) }));
-        Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) }));
-        Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
-            MarkerPositions = [0.25f], Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectKind.Custom)] },
-        }));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new AudioPlayScope(new AudioPlayOptions { MarkerPositions = [invalid] })
+            );
+        Assert.Throws<ArgumentException>(() =>
+            new AudioPlayScope(new AudioPlayOptions { MarkerPositions = new float[4097] })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 4) })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) })
+        );
+        Assert.Throws<ArgumentException>(() =>
+            Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) })
+        );
+        Assert.Throws<ArgumentException>(() =>
+            new AudioPlayScope(
+                new AudioPlayOptions
+                {
+                    MarkerPositions = [0.25f],
+                    Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectKind.Custom)] },
+                }
+            )
+        );
     }
+
     [Fact]
     public void CustomAttenuationOwnsItsPointsAndRejectsInvalidCurvesBeforeNativeCalls()
     {
@@ -85,24 +109,29 @@ public sealed class AudioPlayOptionsTests
         scope.Dispose();
         Assert.Equal(IntPtr.Zero, scope.AttenuationCurve);
         Assert.Equal(0u, scope.AttenuationCurveCount);
-        AudioAttenuationPoint[][] invalid = [
-            [new(1f, 1f), new(1f, 0f)], [new(2f, 1f), new(1f, 0f)],
-            [new(-1f, 1f)], [new(float.NaN, 1f)], [new(float.PositiveInfinity, 1f)],
-            [new(1f, float.NaN)], [new(1f, -0.1f)], [new(1f, 1.1f)],
+        AudioAttenuationPoint[][] invalid =
+        [
+            [new(1f, 1f), new(1f, 0f)],
+            [new(2f, 1f), new(1f, 0f)],
+            [new(-1f, 1f)],
+            [new(float.NaN, 1f)],
+            [new(float.PositiveInfinity, 1f)],
+            [new(1f, float.NaN)],
+            [new(1f, -0.1f)],
+            [new(1f, 1.1f)],
             new AudioAttenuationPoint[4097],
         ];
         foreach (AudioAttenuationPoint[] curve in invalid)
-            Assert.ThrowsAny<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
-                Attenuation = attenuation with { Curve = curve },
-            }));
-        Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
-            Attenuation = AudioAttenuation.Default with { Curve = [new(1f, 1f)] },
-        }));
-        using var empty = new AudioPlayScope(new AudioPlayOptions {
-            Attenuation = attenuation with { Curve = [] },
-        });
+            Assert.ThrowsAny<ArgumentException>(() =>
+                new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation with { Curve = curve } })
+            );
+        Assert.Throws<ArgumentException>(() =>
+            new AudioPlayScope(
+                new AudioPlayOptions { Attenuation = AudioAttenuation.Default with { Curve = [new(1f, 1f)] } }
+            )
+        );
+        using var empty = new AudioPlayScope(new AudioPlayOptions { Attenuation = attenuation with { Curve = [] } });
         Assert.Equal((byte)4, empty.Value.AttenuationMode);
         Assert.Equal(IntPtr.Zero, empty.AttenuationCurve);
     }
-
 }

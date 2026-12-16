@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace Acacia.Shared
 {
     internal readonly struct LifecycleCallback
@@ -8,7 +6,8 @@ namespace Acacia.Shared
             string interfaceSimpleName,
             string methodName,
             ushort callbackBit,
-            bool requiresExclusiveRuntime)
+            bool requiresExclusiveRuntime
+        )
         {
             InterfaceSimpleName = interfaceSimpleName;
             InterfaceFullName = LifecycleCallbackContract.EngineInterfacePrefix + interfaceSimpleName;

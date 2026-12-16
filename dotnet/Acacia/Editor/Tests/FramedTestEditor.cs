@@ -1,8 +1,5 @@
 using System.Numerics;
-using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
-using Acacia.Engine;
-using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Mathematics;
 using Xunit;
 
@@ -31,20 +28,27 @@ public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
         var registry = ComponentEditorRegistry.Create(
             new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)[]
             {
-                (ComponentEditorLevel.Project, "Project",
-                [
-                    new("multi", "MultiEdit", () => new MultiEditTestEditor()),
-                    new("single", "Single", () => new CameraFollowTestEditor()),
-                ]),
+                (
+                    ComponentEditorLevel.Project,
+                    "Project",
+                    [
+                        new("multi", "MultiEdit", () => new MultiEditTestEditor()),
+                        new("single", "Single", () => new CameraFollowTestEditor()),
+                    ]
+                ),
             },
             new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)[]
             {
-                (ComponentEditorLevel.Project, "Project",
-                [
-                    new("multi", "MultiEdit", () => new MultiEditTestDrawer()),
-                    new("single", "Single", () => new SliderTestDrawer()),
-                ]),
-            });
+                (
+                    ComponentEditorLevel.Project,
+                    "Project",
+                    [
+                        new("multi", "MultiEdit", () => new MultiEditTestDrawer()),
+                        new("single", "Single", () => new SliderTestDrawer()),
+                    ]
+                ),
+            }
+        );
 
         Assert.Equal(
             new[]
@@ -52,13 +56,15 @@ public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
                 new ComponentEditorDeclaration("multi", "MultiEdit", "project", true),
                 new ComponentEditorDeclaration("single", "Single", "project", false),
             },
-            registry.Declarations);
+            registry.Declarations
+        );
         Assert.Equal(
             new[]
             {
                 new FieldDrawerDeclaration("multi", "MultiEdit", "project", true),
                 new FieldDrawerDeclaration("single", "Single", "project", false),
             },
-            registry.FieldDrawerDeclarations);
+            registry.FieldDrawerDeclarations
+        );
     }
 }

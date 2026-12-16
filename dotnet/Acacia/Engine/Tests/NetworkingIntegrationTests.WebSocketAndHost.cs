@@ -24,8 +24,8 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed partial class NetworkingIntegrationTests {
-
+public sealed partial class NetworkingIntegrationTests
+{
     [Fact]
     public async Task ManagedWebSocketBackend_SendPumpIsFifoAndKeepsCurrentSendCharged()
     {
@@ -38,17 +38,26 @@ public sealed partial class NetworkingIntegrationTests {
         backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 2 });
         backend.SendBytes(peer, 17, ChannelKind.ReliableOrdered, new byte[] { 3 });
 
-        ControlledSend first = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        ControlledSend first = await socket
+            .NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.False(socket.TryReadSend(out _));
         Assert.Equal(3, backend.PendingOutboundSendCount);
         first.Complete();
 
-        ControlledSend second = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        ControlledSend second = await socket
+            .NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.False(socket.TryReadSend(out _));
         Assert.Equal(2, backend.PendingOutboundSendCount);
         second.Complete();
 
-        ControlledSend third = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        ControlledSend third = await socket
+            .NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.False(socket.TryReadSend(out _));
         Assert.Equal(1, backend.PendingOutboundSendCount);
         third.Complete();
@@ -70,8 +79,14 @@ public sealed partial class NetworkingIntegrationTests {
         backend.AttachPeerForTesting(new ClientId(52), secondSocket);
 
         backend.BroadcastBytes(29, ChannelKind.ReliableOrdered, new byte[] { 7, 8, 9 });
-        ControlledSend first = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-        ControlledSend second = await secondSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        ControlledSend first = await firstSocket
+            .NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        ControlledSend second = await secondSocket
+            .NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         Assert.Same(first.Buffer, second.Buffer);
         Assert.Equal(2, backend.PendingOutboundSendCount);
@@ -99,7 +114,6 @@ public sealed partial class NetworkingIntegrationTests {
     {
         await ManagedWebSocketCloseWorkload.StopAsync();
     }
-
 #endif
 
     [Fact]
@@ -117,21 +131,20 @@ public sealed partial class NetworkingIntegrationTests {
             firstPeer,
             37,
             ChannelKind.ReliableOrdered,
-            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes]);
-        _ = await firstSocket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            new byte[NetworkPayloadLimits.MaxApplicationPayloadBytes]
+        );
+        _ = await firstSocket
+            .NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         NetException backpressure = Assert.Throws<NetException>(() =>
-            backend.SendBytes(
-                secondPeer,
-                37,
-                ChannelKind.ReliableOrdered,
-                ReadOnlySpan<byte>.Empty));
+            backend.SendBytes(secondPeer, 37, ChannelKind.ReliableOrdered, ReadOnlySpan<byte>.Empty)
+        );
 
         Assert.Equal(NetError.Backpressure, backpressure.Error);
         Assert.Equal(1, backend.PendingOutboundSendCount);
-        Assert.Equal(
-            ManagedWebSocketNetBackend.MaxGlobalPendingSendBytes,
-            backend.PendingOutboundFrameBytes);
+        Assert.Equal(ManagedWebSocketNetBackend.MaxGlobalPendingSendBytes, backend.PendingOutboundFrameBytes);
 
         backend.Stop();
         Assert.Equal(0, backend.PendingOutboundSendCount);
@@ -152,7 +165,10 @@ public sealed partial class NetworkingIntegrationTests {
         var peer = new ClientId(72);
         backend.AttachPeerForTesting(peer, socket);
         backend.SendBytes(peer, 37, ChannelKind.ReliableOrdered, new byte[] { 1 });
-        _ = await socket.NextSendAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        _ = await socket
+            .NextSendAsync()
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         backend.Disconnect(peer);
         await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
@@ -175,15 +191,15 @@ public sealed partial class NetworkingIntegrationTests {
         backend.AttachPeerForTesting(peer, socket);
         Task<WebSocketReceiveResult> receive = socket.ReceiveAsync(
             new ArraySegment<byte>(new byte[1]),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         backend.SendBytes(peer, 43, ChannelKind.ReliableOrdered, new byte[] { 1 });
 
         await socket.Aborted.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         await Assert.ThrowsAsync<WebSocketException>(async () =>
-        {
-            _ = await receive.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-        });
+            _ = await receive.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)
+        );
         await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
         await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
 
@@ -211,15 +227,13 @@ public sealed partial class NetworkingIntegrationTests {
         backend.Disconnect(closingPeer);
         await closingSocket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         NetException disconnected = Assert.Throws<NetException>(() =>
-            backend.SendBytes(
-                closingPeer,
-                41,
-                ChannelKind.ReliableOrdered,
-                new byte[] { 1 }));
+            backend.SendBytes(closingPeer, 41, ChannelKind.ReliableOrdered, new byte[] { 1 })
+        );
         Assert.Equal(NetError.NotConnected, disconnected.Error);
 
         backend.BroadcastBytes(41, ChannelKind.ReliableOrdered, new byte[] { 9 });
-        ControlledSend healthy = await healthySocket.NextSendAsync()
+        ControlledSend healthy = await healthySocket
+            .NextSendAsync()
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         healthy.Complete();
@@ -240,8 +254,7 @@ public sealed partial class NetworkingIntegrationTests {
         using NetSession first = NetSession.Create();
 
         server.StartServer(WebSocketServer((ushort)port, "127.0.0.1", path));
-        first.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
+        first.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
         for (int i = 0; i < 300; i++)
         {
@@ -257,8 +270,7 @@ public sealed partial class NetworkingIntegrationTests {
 
         try
         {
-            Network.StartClient(WebSocketClient(
-                NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
+            Network.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
             for (int i = 0; i < 300; i++)
             {
@@ -354,21 +366,19 @@ public sealed partial class NetworkingIntegrationTests {
         int port = PickFreePort();
         using NetSession host = NetSession.CreateStandalone();
         var received = new List<uint>();
-        using IDisposable subscription = host.OnMessage<Ping>((from, ping) =>
-        {
-            Assert.Equal(ClientId.None, from);
-            received.Add(ping.Seq);
-        });
+        using IDisposable subscription = host.OnMessage<Ping>(
+            (from, ping) =>
+            {
+                Assert.Equal(ClientId.None, from);
+                received.Add(ping.Seq);
+            }
+        );
 
         host.StartHost(WebSocketServer((ushort)port));
         host.Send(new Ping { Seq = 10 }, SendTarget.Server, ChannelKind.ReliableOrdered);
         host.Broadcast(new Ping { Seq = 20 }, ChannelKind.ReliableOrdered);
         byte[] encoded = new byte[] { 30 };
-        uint rawStatus = host.SendRaw(
-            ClientId.None,
-            PingTypeId,
-            ChannelKind.ReliableOrdered,
-            encoded);
+        uint rawStatus = host.SendRaw(ClientId.None, PingTypeId, ChannelKind.ReliableOrdered, encoded);
 
         Assert.Equal((uint)NetError.None, rawStatus);
         Assert.Empty(received);
@@ -387,12 +397,14 @@ public sealed partial class NetworkingIntegrationTests {
         int port = PickFreePort();
         using NetSession host = NetSession.CreateStandalone();
         var received = new List<uint>();
-        using IDisposable subscription = host.OnMessage<Ping>((_, ping) =>
-        {
-            received.Add(ping.Seq);
-            if (ping.Seq == 1)
-                host.Send(new Ping { Seq = 2 }, SendTarget.Server);
-        });
+        using IDisposable subscription = host.OnMessage<Ping>(
+            (_, ping) =>
+            {
+                received.Add(ping.Seq);
+                if (ping.Seq == 1)
+                    host.Send(new Ping { Seq = 2 }, SendTarget.Server);
+            }
+        );
         host.StartHost(WebSocketServer((ushort)port));
 
         host.Send(new Ping { Seq = 1 }, SendTarget.Server);

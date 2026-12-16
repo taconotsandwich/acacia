@@ -6,7 +6,8 @@ public readonly record struct NetworkTime(
     double ServerElapsed,
     double FixedDeltaTime,
     double RoundTripTime,
-    double SampleAge)
+    double SampleAge
+)
 {
     /// <summary>Assumes symmetric transit time. Use ServerTick for authoritative ordering.</summary>
     public double EstimatedServerElapsed => ServerElapsed + RoundTripTime * 0.5 + SampleAge;

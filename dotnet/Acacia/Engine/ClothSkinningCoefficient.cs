@@ -13,7 +13,10 @@ public struct ClothSkinningCoefficient
     public ClothSkinningCoefficient(float maxDistance, float collisionSphereDistance)
     {
         MaxDistance = RuntimeReferenceGuards.RequireNonNegative(maxDistance, nameof(maxDistance));
-        CollisionSphereDistance = RuntimeReferenceGuards.RequireNonNegative(collisionSphereDistance, nameof(collisionSphereDistance));
+        CollisionSphereDistance = RuntimeReferenceGuards.RequireNonNegative(
+            collisionSphereDistance,
+            nameof(collisionSphereDistance)
+        );
     }
 
     /// <summary>

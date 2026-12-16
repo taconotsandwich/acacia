@@ -1,8 +1,6 @@
 #nullable enable
 
-using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
@@ -177,8 +175,7 @@ internal sealed partial class GizmoCommandWriter
                     StatusCode status = _is2D
                         ? NativeMethods.acacia_gizmos2d_submit_batch((IntPtr)ptr, (UIntPtr)_length)
                         : NativeMethods.acacia_gizmos3d_submit_batch((IntPtr)ptr, (UIntPtr)_length);
-                    NativeErrors.ThrowIfFailed(
-                        status, _is2D ? "Gizmos2D.Flush failed" : "Gizmos3D.Flush failed");
+                    NativeErrors.ThrowIfFailed(status, _is2D ? "Gizmos2D.Flush failed" : "Gizmos3D.Flush failed");
                 }
             }
         }
@@ -253,7 +250,13 @@ internal sealed partial class GizmoCommandWriter
     }
 
     internal void WriteArcOrSector2D(
-        Vector2 center, float radius, float startAngleRad, float sweepRad, bool filled, Color color)
+        Vector2 center,
+        float radius,
+        float startAngleRad,
+        float sweepRad,
+        bool filled,
+        Color color
+    )
     {
         RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
@@ -270,7 +273,13 @@ internal sealed partial class GizmoCommandWriter
     }
 
     internal void WriteAnnulus2D(
-        Vector2 center, float innerRadius, float outerRadius, float startAngleRad, float sweepRad, Color color)
+        Vector2 center,
+        float innerRadius,
+        float outerRadius,
+        float startAngleRad,
+        float sweepRad,
+        Color color
+    )
     {
         RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireNonNegative(innerRadius, nameof(innerRadius));
@@ -497,7 +506,8 @@ internal sealed partial class GizmoCommandWriter
         float radius,
         float sweepRad,
         bool filled,
-        Color color)
+        Color color
+    )
     {
         RequireFinite(center, nameof(center));
         RequireFinite(normal, nameof(normal));
@@ -539,7 +549,8 @@ internal sealed partial class GizmoCommandWriter
             new NodePose3D((bounds.Min + bounds.Max) * 0.5f, Quaternion.Identity, Vector3.One),
             bounds.Max - bounds.Min,
             false,
-            color);
+            color
+        );
     }
 
     internal void WriteSphere3D(Vector3 center, float radius, bool filled, Color color)
@@ -555,7 +566,12 @@ internal sealed partial class GizmoCommandWriter
     }
 
     internal void WriteCapsuleOrCylinder3D(
-        NodePose3D pose, float radius, float halfHeight, bool isCylinder, Color color)
+        NodePose3D pose,
+        float radius,
+        float halfHeight,
+        bool isCylinder,
+        Color color
+    )
     {
         RuntimeReferenceGuards.RequireNodePose(pose, nameof(pose));
         RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
@@ -570,8 +586,7 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteCone3D(
-        Vector3 apex, Vector3 direction, float length, float angleRad, Color color)
+    internal void WriteCone3D(Vector3 apex, Vector3 direction, float length, float angleRad, Color color)
     {
         RequireFinite(apex, nameof(apex));
         RequireFinite(direction, nameof(direction));
@@ -670,8 +685,7 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteGrid3D(
-        Vector3 origin, Vector3 normal, Vector2 cellSize, uint cellsX, uint cellsY, Color color)
+    internal void WriteGrid3D(Vector3 origin, Vector3 normal, Vector2 cellSize, uint cellsX, uint cellsY, Color color)
     {
         RequireFinite(origin, nameof(origin));
         RequireFinite(normal, nameof(normal));
@@ -715,8 +729,7 @@ internal sealed partial class GizmoCommandWriter
         _hasPrimitives = true;
     }
 
-    internal void WriteMesh3D(
-        ReadOnlySpan<Vector3> vertices, ReadOnlySpan<uint> indices, bool filled, Color color)
+    internal void WriteMesh3D(ReadOnlySpan<Vector3> vertices, ReadOnlySpan<uint> indices, bool filled, Color color)
     {
         RequireElementCount(vertices.Length, nameof(vertices));
         RequireElementCount(indices.Length, nameof(indices));
@@ -778,9 +791,8 @@ internal sealed partial class GizmoCommandWriter
     internal static Matrix4x4 Pose3DToMatrix(NodePose3D pose)
     {
         RuntimeReferenceGuards.RequireNodePose(pose, nameof(pose));
-        Quaternion q = pose.Rotation.LengthSquared() > 1e-8f
-            ? Quaternion.Normalize(pose.Rotation)
-            : Quaternion.Identity;
+        Quaternion q =
+            pose.Rotation.LengthSquared() > 1e-8f ? Quaternion.Normalize(pose.Rotation) : Quaternion.Identity;
         return Matrix4x4.CreateScale(pose.Scale)
             * Matrix4x4.CreateFromQuaternion(q)
             * Matrix4x4.CreateTranslation(pose.Position);

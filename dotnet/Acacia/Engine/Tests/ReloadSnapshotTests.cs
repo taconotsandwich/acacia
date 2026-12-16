@@ -24,13 +24,14 @@ public class ReloadSnapshotTests
         try
         {
             TestScriptModule.Register();
-            TreeScriptRoot script = Bind(new TreeScriptRoot
-            {
-                Icon = new TreeScriptAsset { Id = AssetId.Parse(IconId) },
-            });
+            TreeScriptRoot script = Bind(
+                new TreeScriptRoot { Icon = new TreeScriptAsset { Id = AssetId.Parse(IconId) } }
+            );
 
             byte[] fixture = SerializationFixtures.AssertBytes(
-                "hot_reload/script_snapshot.aval", ScriptSerializer.SerializeAll());
+                "hot_reload/script_snapshot.aval",
+                ScriptSerializer.SerializeAll()
+            );
 
             Dictionary<string, object> document = BinaryValueReader.DecodeTable(fixture);
             GC.KeepAlive(script);
@@ -73,7 +74,9 @@ public class ReloadSnapshotTests
                 },
             };
             byte[] snapshot = SerializationFixtures.AssertBytes(
-                "hot_reload/script_snapshot_changed.aval", BinaryValueWriter.EncodeTable(document));
+                "hot_reload/script_snapshot_changed.aval",
+                BinaryValueWriter.EncodeTable(document)
+            );
 
             ScriptSerializer.DeserializeAll(snapshot);
 
@@ -86,7 +89,8 @@ public class ReloadSnapshotTests
         }
     }
 
-    private static T Bind<T>(T script) where T : AcaciaScript
+    private static T Bind<T>(T script)
+        where T : AcaciaScript
     {
         script.Entity = new EntityRef(new Entity { Bits = EntityBits });
         return script;
@@ -100,8 +104,8 @@ public class ReloadSnapshotTests
     internal static class TestScriptModule
     {
         internal static void Register() =>
-            typeof(ReloadSnapshotTests).Assembly
-                .GetType("Acacia.Engine.GeneratedScriptSerializer", throwOnError: true)!
+            typeof(ReloadSnapshotTests)
+                .Assembly.GetType("Acacia.Engine.GeneratedScriptSerializer", throwOnError: true)!
                 .GetMethod("Register", BindingFlags.NonPublic | BindingFlags.Static)!
                 .Invoke(null, null);
     }

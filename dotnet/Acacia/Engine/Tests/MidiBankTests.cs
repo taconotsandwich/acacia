@@ -13,11 +13,35 @@ public class MidiBankTests
         using var memory = AudioMemory.Create();
         using var source = AudioClipAsset.Buffered([0.25f, -0.25f, 0.5f, -0.5f], channels: 1);
         var original = source.Asset;
-        MidiRegion[] regions = [new() { SampleOptions = new() { RootKey = 64,
-            FineTuneCents = -13, GainDb = -3, LoopRegion = new(1, 3) } }];
-        MidiInstrument[] instruments = [new() { Name = "琴", Bank = 129, Program = 7, Regions = regions }];
-        using var bank = MidiSampleBank.Create(memory, [original, original], instruments,
-            new MidiBankOptions { MaxDecodedBytes = 16 });
+        MidiRegion[] regions =
+        [
+            new()
+            {
+                SampleOptions = new()
+                {
+                    RootKey = 64,
+                    FineTuneCents = -13,
+                    GainDb = -3,
+                    LoopRegion = new(1, 3),
+                },
+            },
+        ];
+        MidiInstrument[] instruments =
+        [
+            new()
+            {
+                Name = "琴",
+                Bank = 129,
+                Program = 7,
+                Regions = regions,
+            },
+        ];
+        using var bank = MidiSampleBank.Create(
+            memory,
+            [original, original],
+            instruments,
+            new MidiBankOptions { MaxDecodedBytes = 16 }
+        );
         source.Dispose();
         regions[0] = new() { Sample = 99 };
         instruments[0] = Instrument();
@@ -27,8 +51,16 @@ public class MidiBankTests
         Assert.Equal((ushort)129, stored.Bank);
         Assert.Equal((byte)7, stored.Program);
         Assert.False(stored.Drums);
-        Assert.Equal(new MidiSampleOptions { RootKey = 64, FineTuneCents = -13, GainDb = -3,
-            LoopRegion = new(1, 3) }, Assert.Single(stored.Regions).SampleOptions);
+        Assert.Equal(
+            new MidiSampleOptions
+            {
+                RootKey = 64,
+                FineTuneCents = -13,
+                GainDb = -3,
+                LoopRegion = new(1, 3),
+            },
+            Assert.Single(stored.Regions).SampleOptions
+        );
         Assert.Null(stored.Regions[0].Articulation);
         Assert.Equal("琴", bank.FindInstrument(129, 7)!.Name);
         Assert.Null(bank.FindInstrument(129, 7, drums: true));
@@ -49,22 +81,57 @@ public class MidiBankTests
         using var source = AudioClipAsset.Buffered([0.5f], channels: 1);
         var articulation = new MidiArticulation
         {
-            Amplitude = new() { AttackSeconds = 0.1f, DecaySeconds = 0.2f, Sustain = 0.7f,
-                ReleaseSeconds = 0.3f, VelocityAttackCents = -1200, KeyDecayCents = 2400 },
-            Pitch = new() { AttackSeconds = 0.4f, DecaySeconds = 0.5f, Sustain = 0.6f,
-                ReleaseSeconds = 0.8f, VelocityAttackCents = 100, KeyDecayCents = -200 },
-            PitchEnvelopeCents = 1200, KeyTracking = false, Pan = -0.75f,
-            LfoHz = 6, LfoDelaySeconds = 0.2f, LfoPitchCents = 75, LfoGainDb = -4,
-            ModWheelPitchCents = 125, ModWheelGainDb = -8,
+            Amplitude = new()
+            {
+                AttackSeconds = 0.1f,
+                DecaySeconds = 0.2f,
+                Sustain = 0.7f,
+                ReleaseSeconds = 0.3f,
+                VelocityAttackCents = -1200,
+                KeyDecayCents = 2400,
+            },
+            Pitch = new()
+            {
+                AttackSeconds = 0.4f,
+                DecaySeconds = 0.5f,
+                Sustain = 0.6f,
+                ReleaseSeconds = 0.8f,
+                VelocityAttackCents = 100,
+                KeyDecayCents = -200,
+            },
+            PitchEnvelopeCents = 1200,
+            KeyTracking = false,
+            Pan = -0.75f,
+            LfoHz = 6,
+            LfoDelaySeconds = 0.2f,
+            LfoPitchCents = 75,
+            LfoGainDb = -4,
+            ModWheelPitchCents = 125,
+            ModWheelGainDb = -8,
         };
         articulation.Validate();
-        var region = new MidiRegion { Keys = new(40, 80), Velocities = new(64, 127),
-            KeyGroup = 3, SelfNonExclusive = true, Articulation = articulation };
-        using var bank = MidiSampleBank.Create(memory, [source.Asset], [new MidiInstrument
+        var region = new MidiRegion
         {
-            Bank = 16383, Program = 127, Drums = true, Articulation = articulation with { Pan = 0.5f },
-            Regions = [region, new MidiRegion()],
-        }]);
+            Keys = new(40, 80),
+            Velocities = new(64, 127),
+            KeyGroup = 3,
+            SelfNonExclusive = true,
+            Articulation = articulation,
+        };
+        using var bank = MidiSampleBank.Create(
+            memory,
+            [source.Asset],
+            [
+                new MidiInstrument
+                {
+                    Bank = 16383,
+                    Program = 127,
+                    Drums = true,
+                    Articulation = articulation with { Pan = 0.5f },
+                    Regions = [region, new MidiRegion()],
+                },
+            ]
+        );
         var stored = bank.FindInstrument(16383, 127, drums: true)!;
         Assert.Equal(articulation with { Pan = 0.5f }, stored.Articulation);
         Assert.Equal(region, stored.Regions[0]);
@@ -86,8 +153,16 @@ public class MidiBankTests
         Assert.Equal(new MidiArticulation(), instrument.Articulation);
         var region = Assert.Single(instrument.Regions);
         Assert.Equal(new MidiKeyRange(), region.Keys);
-        Assert.Equal(new MidiSampleOptions { RootKey = 57, FineTuneCents = 12, GainDb = -6,
-            LoopRegion = new(1, 3) }, region.SampleOptions);
+        Assert.Equal(
+            new MidiSampleOptions
+            {
+                RootKey = 57,
+                FineTuneCents = 12,
+                GainDb = -6,
+                LoopRegion = new(1, 3),
+            },
+            region.SampleOptions
+        );
         using var sample = bank.GetSample(0);
         bank.Dispose();
         Assert.Equal(16ul, sample.Asset.SampleBytes);
@@ -103,9 +178,15 @@ public class MidiBankTests
             int count = length;
             Assert.Throws<InvalidOperationException>(() => MidiSampleBank.FromDls(memory, bytes.AsSpan(0, count)));
         }
-        Assert.Throws<InvalidOperationException>(() => MidiSampleBank.FromDls(memory, bytes, new MidiBankOptions { MaxFileBytes = 12 }));
-        Assert.Throws<InvalidOperationException>(() => MidiSampleBank.FromDls(memory, bytes, new MidiBankOptions { MaxDecodedBytes = 15 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MidiSampleBank.FromDls(memory, bytes, new MidiBankOptions { MaxSamples = 0 }));
+        Assert.Throws<InvalidOperationException>(() =>
+            MidiSampleBank.FromDls(memory, bytes, new MidiBankOptions { MaxFileBytes = 12 })
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            MidiSampleBank.FromDls(memory, bytes, new MidiBankOptions { MaxDecodedBytes = 15 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MidiSampleBank.FromDls(memory, bytes, new MidiBankOptions { MaxSamples = 0 })
+        );
     }
 
     [Fact]
@@ -119,18 +200,43 @@ public class MidiBankTests
         Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create(memory, [empty.Asset], [Instrument()]));
         Assert.Throws<ArgumentOutOfRangeException>(() => MidiSampleBank.Create(memory, [], [Instrument()]));
         Assert.Throws<ArgumentOutOfRangeException>(() => MidiSampleBank.Create(memory, [source.Asset], []));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MidiSampleBank.Create(memory, [source.Asset], [new MidiInstrument()]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument() with
-            { Regions = [new MidiRegion(), new MidiRegion()] }], new MidiBankOptions { MaxRegions = 1 }));
-        Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument()], new MidiBankOptions { MaxDecodedBytes = 4 }));
-        Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument(), Instrument()]));
-        foreach (var region in new[] { new MidiRegion { Sample = 1 }, new MidiRegion { Keys = new(80, 40) },
-            new MidiRegion { Velocities = new(0, 128) }, new MidiRegion { SampleOptions = new() { LoopRegion = new(1, 2) } },
-            new MidiRegion { SampleOptions = new() { RootKey = 128 } },
-            new MidiRegion { Articulation = new MidiArticulation { Pan = float.NaN } } })
-            Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument() with { Regions = [region] }]));
-        Assert.Throws<InvalidOperationException>(() => (new MidiArticulation { Amplitude = new() { Sustain = 2 } }).Validate());
-        Assert.Throws<ArgumentException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument() with { Name = new string('琴', 1366) }]));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MidiSampleBank.Create(memory, [source.Asset], [new MidiInstrument()])
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            MidiSampleBank.Create(
+                memory,
+                [source.Asset],
+                [Instrument() with { Regions = [new MidiRegion(), new MidiRegion()] }],
+                new MidiBankOptions { MaxRegions = 1 }
+            )
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            MidiSampleBank.Create(memory, [source.Asset], [Instrument()], new MidiBankOptions { MaxDecodedBytes = 4 })
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            MidiSampleBank.Create(memory, [source.Asset], [Instrument(), Instrument()])
+        );
+        foreach (
+            var region in new[]
+            {
+                new MidiRegion { Sample = 1 },
+                new MidiRegion { Keys = new(80, 40) },
+                new MidiRegion { Velocities = new(0, 128) },
+                new MidiRegion { SampleOptions = new() { LoopRegion = new(1, 2) } },
+                new MidiRegion { SampleOptions = new() { RootKey = 128 } },
+                new MidiRegion { Articulation = new MidiArticulation { Pan = float.NaN } },
+            }
+        )
+            Assert.Throws<InvalidOperationException>(() =>
+                MidiSampleBank.Create(memory, [source.Asset], [Instrument() with { Regions = [region] }])
+            );
+        Assert.Throws<InvalidOperationException>(() =>
+            (new MidiArticulation { Amplitude = new() { Sustain = 2 } }).Validate()
+        );
+        Assert.Throws<ArgumentException>(() =>
+            MidiSampleBank.Create(memory, [source.Asset], [Instrument() with { Name = new string('琴', 1366) }])
+        );
         using var bank = MidiSampleBank.Create(memory, [source.Asset], [Instrument()]);
         Assert.Throws<InvalidOperationException>(() => bank.GetInstrument(1));
         Assert.Throws<InvalidOperationException>(() => bank.GetSample(1));
@@ -139,18 +245,22 @@ public class MidiBankTests
     }
 
     [Fact]
-    public void ExplicitMemoryAdmitsWorkerLoadingAndRetainsExportedSamples()
+    public async Task ExplicitMemoryAdmitsWorkerLoadingAndRetainsExportedSamples()
     {
         using var memory = AudioMemory.Create();
         byte[] bytes = Dls();
         memory.SetLimit(0, AudioMemoryCategory.Dsp);
-        Assert.Throws<InvalidOperationException>(() => Task.Run(() =>
-            MidiSampleBank.FromDls(memory, bytes)).GetAwaiter().GetResult());
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Task.Run(() => MidiSampleBank.FromDls(memory, bytes), TestContext.Current.CancellationToken)
+        );
         using var source = AudioClipAsset.Buffered([0.25f, -0.25f], channels: 1);
         Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument()]));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
-        using var bank = Task.Run(() => MidiSampleBank.FromDls(memory, bytes)).GetAwaiter().GetResult();
+        using var bank = await Task.Run(
+            () => MidiSampleBank.FromDls(memory, bytes),
+            TestContext.Current.CancellationToken
+        );
         ulong bankStorage = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
         Assert.True(bankStorage > 0);
         Assert.Equal(16ul, memory.Samples.PcmBytes);
@@ -180,40 +290,88 @@ public class MidiBankTests
             write(writer);
             return stream.ToArray();
         }
-        static byte[] Chunk(string kind, byte[] data) => Data(writer =>
-        {
-            writer.Write(Encoding.ASCII.GetBytes(kind));
-            writer.Write((uint)data.Length);
-            writer.Write(data);
-            if (data.Length % 2 != 0) writer.Write((byte)0);
-        });
-        static byte[] List(string kind, params byte[][] children) => Chunk("LIST",
-            [..Encoding.ASCII.GetBytes(kind), ..children.SelectMany(child => child)]);
+        static byte[] Chunk(string kind, byte[] data) =>
+            Data(writer =>
+            {
+                writer.Write(Encoding.ASCII.GetBytes(kind));
+                writer.Write((uint)data.Length);
+                writer.Write(data);
+                if (data.Length % 2 != 0)
+                    writer.Write((byte)0);
+            });
+        static byte[] List(string kind, params byte[][] children) =>
+            Chunk("LIST", [.. Encoding.ASCII.GetBytes(kind), .. children.SelectMany(child => child)]);
         byte[] format = Data(writer =>
         {
-            writer.Write((ushort)1); writer.Write((ushort)1); writer.Write(48000u);
-            writer.Write(48000u); writer.Write((ushort)1); writer.Write((ushort)8);
+            writer.Write((ushort)1);
+            writer.Write((ushort)1);
+            writer.Write(48000u);
+            writer.Write(48000u);
+            writer.Write((ushort)1);
+            writer.Write((ushort)8);
         });
         byte[] sample = Data(writer =>
         {
-            writer.Write(20u); writer.Write((ushort)57); writer.Write((short)12);
-            writer.Write(-6 * 655360); writer.Write(0u); writer.Write(1u);
-            writer.Write(16u); writer.Write(0u); writer.Write(1u); writer.Write(3u);
+            writer.Write(20u);
+            writer.Write((ushort)57);
+            writer.Write((short)12);
+            writer.Write(-6 * 655360);
+            writer.Write(0u);
+            writer.Write(1u);
+            writer.Write(16u);
+            writer.Write(0u);
+            writer.Write(1u);
+            writer.Write(3u);
         });
         byte[] header = Data(writer =>
         {
-            writer.Write((ushort)0); writer.Write((ushort)127); writer.Write((ushort)0);
-            writer.Write((ushort)127); writer.Write((ushort)0); writer.Write((ushort)0);
+            writer.Write((ushort)0);
+            writer.Write((ushort)127);
+            writer.Write((ushort)0);
+            writer.Write((ushort)127);
+            writer.Write((ushort)0);
+            writer.Write((ushort)0);
         });
-        byte[] link = Data(writer => { writer.Write(0u); writer.Write(1u); writer.Write(0u); });
+        byte[] link = Data(writer =>
+        {
+            writer.Write(0u);
+            writer.Write(1u);
+            writer.Write(0u);
+        });
         byte[] region = List("rgn ", Chunk("rgnh", header), Chunk("wlnk", link));
-        byte[] instrument = List("ins ", Chunk("insh", Data(writer =>
-            { writer.Write(1u); writer.Write(0x0102u); writer.Write(7u); })),
-            List("INFO", Chunk("INAM", "test\0"u8.ToArray())), List("lrgn", region));
-        byte[] body = [.."DLS "u8, ..Chunk("colh", BitConverter.GetBytes(1u)),
-            ..Chunk("ptbl", Data(writer => { writer.Write(8u); writer.Write(1u); writer.Write(0u); })),
-            ..List("lins", instrument), ..List("wvpl", List("wave", Chunk("fmt ", format),
-                Chunk("data", [0, 128, 255, 64]), Chunk("wsmp", sample)))];
+        byte[] instrument = List(
+            "ins ",
+            Chunk(
+                "insh",
+                Data(writer =>
+                {
+                    writer.Write(1u);
+                    writer.Write(0x0102u);
+                    writer.Write(7u);
+                })
+            ),
+            List("INFO", Chunk("INAM", "test\0"u8.ToArray())),
+            List("lrgn", region)
+        );
+        byte[] body =
+        [
+            .. "DLS "u8,
+            .. Chunk("colh", BitConverter.GetBytes(1u)),
+            .. Chunk(
+                "ptbl",
+                Data(writer =>
+                {
+                    writer.Write(8u);
+                    writer.Write(1u);
+                    writer.Write(0u);
+                })
+            ),
+            .. List("lins", instrument),
+            .. List(
+                "wvpl",
+                List("wave", Chunk("fmt ", format), Chunk("data", [0, 128, 255, 64]), Chunk("wsmp", sample))
+            ),
+        ];
         return Chunk("RIFF", body);
     }
 }

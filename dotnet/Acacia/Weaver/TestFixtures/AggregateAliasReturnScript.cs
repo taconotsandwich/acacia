@@ -25,13 +25,11 @@ public abstract class AggregateAliasReturnScript : AcaciaScript
 
     public void MutateWrapper() => Settings.GetWrapper().Items.Add("lost");
 
-    public void MutateNullableWrapper() =>
-        Settings.GetNullableWrapper()!.Value.Items.Add("lost");
+    public void MutateNullableWrapper() => Settings.GetNullableWrapper()!.Value.Items.Add("lost");
 
     public void MutateGenericWrapper() => Settings.GetGenericWrapper().Value.Add("lost");
 
-    public void MutateGenericMethodWrapper() =>
-        Settings.GetGenericWrapper<AggregateAliasWrapper>().Items.Add("lost");
+    public void MutateGenericMethodWrapper() => Settings.GetGenericWrapper<AggregateAliasWrapper>().Items.Add("lost");
 
     public void MutateNullableGenericMethodWrapper() =>
         Settings.GetNullableGenericWrapper<AggregateAliasWrapper>()!.Value.Items.Add("lost");

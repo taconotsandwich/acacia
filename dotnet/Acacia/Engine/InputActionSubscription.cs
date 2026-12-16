@@ -4,9 +4,7 @@ namespace Acacia.Engine;
 internal abstract class InputActionSubscription : InputHandler
 {
     protected InputActionSubscription(Delegate handler)
-        : base(handler)
-    {
-    }
+        : base(handler) { }
 
     internal abstract void Invoke(in ActionEvent evt, byte[] payloadBuffer, int payloadOffset, int payloadLength);
 }
@@ -27,9 +25,10 @@ internal sealed class InputActionSubscription<T> : InputActionSubscription
 
     internal override void Invoke(in ActionEvent evt, byte[] payloadBuffer, int payloadOffset, int payloadLength)
     {
-        ReadOnlySpan<byte> payload = payloadLength == 0
-            ? ReadOnlySpan<byte>.Empty
-            : new ReadOnlySpan<byte>(payloadBuffer, payloadOffset, payloadLength);
+        ReadOnlySpan<byte> payload =
+            payloadLength == 0
+                ? ReadOnlySpan<byte>.Empty
+                : new ReadOnlySpan<byte>(payloadBuffer, payloadOffset, payloadLength);
         var context = new InputActionContext<T>(_action, new InputActionContext(_action.Untyped, evt, payload));
         _handler(in context);
     }

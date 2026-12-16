@@ -35,9 +35,7 @@ public static partial class ReloadBridge
             if (assemblyPathPtr == null || assemblyPathLen <= 0)
                 return -1;
 
-            var assemblyPath = System.Text.Encoding.UTF8.GetString(
-                assemblyPathPtr,
-                assemblyPathLen);
+            var assemblyPath = System.Text.Encoding.UTF8.GetString(assemblyPathPtr, assemblyPathLen);
             GameplayAssemblyLoader.Initialize(assemblyPath);
             return 0;
         }
@@ -77,9 +75,7 @@ public static partial class ReloadBridge
             // [UnmanagedCallersOnly]; an escaping exception there aborts the
             // process and loses the original error.
         }
-        catch (EntryPointNotFoundException)
-        {
-        }
+        catch (EntryPointNotFoundException) { }
 #endif
     }
 
@@ -112,9 +108,7 @@ public static partial class ReloadBridge
             _serializedSnapshot = data;
             if (data.Length > 0)
             {
-                _serializedSnapshotHandle = System.Runtime.InteropServices.GCHandle.Alloc(
-                    data,
-                    GCHandleType.Pinned);
+                _serializedSnapshotHandle = System.Runtime.InteropServices.GCHandle.Alloc(data, GCHandleType.Pinned);
                 *bufferPtr = (byte*)_serializedSnapshotHandle.AddrOfPinnedObject();
                 *bufferLen = data.Length;
             }
@@ -141,7 +135,8 @@ public static partial class ReloadBridge
     {
         try
         {
-            if (bufferPtr == null || bufferLen <= 0) return 0;
+            if (bufferPtr == null || bufferLen <= 0)
+                return 0;
             var span = new ReadOnlySpan<byte>(bufferPtr, bufferLen);
             ScriptSerializer.DeserializeAll(span);
             return 0;
@@ -166,9 +161,13 @@ public static partial class ReloadBridge
     /// <summary>Applies a metadata/IL delta patch to a loaded assembly for EnC hot-reload.</summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(ApplyPatch))]
     public static unsafe int ApplyPatch(
-        byte* assemblyNamePtr, int assemblyNameLen,
-        byte* metadataDeltaPtr, int metadataDeltaLen,
-        byte* ilDeltaPtr, int ilDeltaLen)
+        byte* assemblyNamePtr,
+        int assemblyNameLen,
+        byte* metadataDeltaPtr,
+        int metadataDeltaLen,
+        byte* ilDeltaPtr,
+        int ilDeltaLen
+    )
     {
         try
         {
@@ -179,13 +178,18 @@ public static partial class ReloadBridge
             var metadataDelta = new ReadOnlySpan<byte>(metadataDeltaPtr, metadataDeltaLen);
             var ilDelta = new ReadOnlySpan<byte>(ilDeltaPtr, ilDeltaLen);
 
-            var assembly = AppDomain.CurrentDomain.GetAssemblies()
+            var assembly = AppDomain
+                .CurrentDomain.GetAssemblies()
                 .FirstOrDefault(a => a.GetName().Name == assemblyName);
             if (assembly == null)
                 return -2;
 
             System.Reflection.Metadata.MetadataUpdater.ApplyUpdate(
-                assembly, metadataDelta, ilDelta, ReadOnlySpan<byte>.Empty);
+                assembly,
+                metadataDelta,
+                ilDelta,
+                ReadOnlySpan<byte>.Empty
+            );
             return 0;
         }
         catch
@@ -243,11 +247,18 @@ public static partial class ReloadBridge
     internal static void SnapshotFingerprint()
     {
         var assembly = GameplayAssemblyLoader.LoadedAssembly;
-        if (assembly == null) return;
+        if (assembly == null)
+            return;
         var path = assembly.Location;
-        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
-        try { _lastTypeFingerprint = ComputeTypeFingerprint(path); }
-        catch { /* leave fingerprint as-is */ }
+        if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path))
+            return;
+        try
+        {
+            _lastTypeFingerprint = ComputeTypeFingerprint(path);
+        }
+        catch
+        { /* leave fingerprint as-is */
+        }
     }
 
     private static void FreeSerializedSnapshotHandle()
@@ -369,7 +380,8 @@ public static partial class ReloadBridge
     private static void WarnAboutMutableStaticFields()
     {
         var assembly = GameplayAssemblyLoader.LoadedAssembly;
-        if (assembly == null) return;
+        if (assembly == null)
+            return;
 
         foreach (var type in assembly.GetTypes())
         {
@@ -377,13 +389,13 @@ public static partial class ReloadBridge
             if (type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
                 continue;
 
-            var staticFields = type.GetFields(
-                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            var staticFields = type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 
             foreach (var field in staticFields)
             {
                 // Skip constants and readonly fields -- they are re-initialized from IL.
-                if (field.IsLiteral || field.IsInitOnly) continue;
+                if (field.IsLiteral || field.IsInitOnly)
+                    continue;
 
                 // Skip compiler-generated backing fields (e.g. auto-property backing, cached delegates).
                 if (field.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
@@ -391,9 +403,10 @@ public static partial class ReloadBridge
 
                 var typeName = type.FullName ?? type.Name;
                 Debug.LogWarningAlways(
-                    $"[HotReload] Mutable static field '{field.Name}' on '{typeName}' " +
-                    $"will be reset to default after full reload. Consider using instance " +
-                    $"fields or a serializable singleton instead.");
+                    $"[HotReload] Mutable static field '{field.Name}' on '{typeName}' "
+                        + $"will be reset to default after full reload. Consider using instance "
+                        + $"fields or a serializable singleton instead."
+                );
             }
         }
     }

@@ -11,7 +11,6 @@ namespace Acacia.SourceGenerator
 {
     public partial class InputActionsGenerator
     {
-
         private static void EmitCustomValueStruct(StringBuilder sb, InputValueTypeInfo valueType)
         {
             string typeName = SanitizeIdentifier(valueType.Name);
@@ -20,13 +19,17 @@ namespace Acacia.SourceGenerator
 
             if (valueType.Fields.Count > 0)
             {
-                string parameters = string.Join(", ", valueType.Fields.Select(
-                    f => FieldTypeToManagedType(f.Type) + " @" + ToParameterName(f.Name)));
+                string parameters = string.Join(
+                    ", ",
+                    valueType.Fields.Select(f => FieldTypeToManagedType(f.Type) + " @" + ToParameterName(f.Name))
+                );
                 sb.AppendLine($"            public {typeName}({parameters})");
                 sb.AppendLine("            {");
                 foreach (InputValueFieldInfo field in valueType.Fields)
                 {
-                    sb.AppendLine($"                {SanitizeIdentifier(field.Name)} = @{ToParameterName(field.Name)};");
+                    sb.AppendLine(
+                        $"                {SanitizeIdentifier(field.Name)} = @{ToParameterName(field.Name)};"
+                    );
                 }
                 sb.AppendLine("            }");
                 sb.AppendLine();
@@ -34,7 +37,10 @@ namespace Acacia.SourceGenerator
 
             foreach (InputValueFieldInfo field in valueType.Fields)
             {
-                sb.AppendLine($"            public {FieldTypeToManagedType(field.Type)} {SanitizeIdentifier(field.Name)} {{ get; }}");
+                sb.AppendLine(
+                    $"            public {FieldTypeToManagedType(field.Type)} {SanitizeIdentifier(field.Name)} {{ get; "
+                        + $"}}"
+                );
             }
 
             sb.AppendLine("        }");
@@ -51,7 +57,11 @@ namespace Acacia.SourceGenerator
                 string schemaHash = SchemaHashLiteral(valueType);
                 int payloadSize = CustomValueSize(valueType);
                 sb.AppendLine($"            public static InputValueType<{typeName}> {typeName} {{ get; }} =");
-                sb.AppendLine($"                InputValueType<{typeName}>.Custom(\"{GeneratorStrings.LiteralBody(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName.TrimStart('@')});");
+                sb.AppendLine(
+                    $"                InputValueType<{typeName}>.Custom(\""
+                        + $"{GeneratorStrings.LiteralBody(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, "
+                        + $"TryRead{typeName.TrimStart('@')});"
+                );
                 sb.AppendLine();
             }
 
@@ -62,7 +72,10 @@ namespace Acacia.SourceGenerator
             }
 
             sb.AppendLine("            private static float ReadFloat32(ReadOnlySpan<byte> data, int offset) =>");
-            sb.AppendLine("                BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4)));");
+            sb.AppendLine(
+                "                BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data."
+                    + "Slice(offset, 4)));"
+            );
             sb.AppendLine();
             sb.AppendLine("            private static int ReadInt32(ReadOnlySpan<byte> data, int offset) =>");
             sb.AppendLine("                BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4));");
@@ -76,15 +89,23 @@ namespace Acacia.SourceGenerator
             string typeId = TypeIdLiteral(valueType.Name);
             string schemaHash = SchemaHashLiteral(valueType);
             int size = CustomValueSize(valueType);
-            sb.AppendLine($"            private static bool TryRead{typeName.TrimStart('@')}(InputValue value, out {typeName} result)");
+            sb.AppendLine(
+                $"            private static bool TryRead{typeName.TrimStart('@')}(InputValue value, out {typeName} "
+                    + "result)"
+            );
             sb.AppendLine("            {");
             if (size > 0)
             {
-                sb.AppendLine($"                if (!value.TryGetCustom({typeId}, {schemaHash}, out ReadOnlyMemory<byte> memory) || memory.Length != {size})");
+                sb.AppendLine(
+                    $"                if (!value.TryGetCustom({typeId}, {schemaHash}, out ReadOnlyMemory<byte> memory) "
+                        + $"|| memory.Length != {size})"
+                );
             }
             else
             {
-                sb.AppendLine($"                if (!value.TryGetCustom({typeId}, {schemaHash}, out ReadOnlyMemory<byte> memory))");
+                sb.AppendLine(
+                    $"                if (!value.TryGetCustom({typeId}, {schemaHash}, out ReadOnlyMemory<byte> memory))"
+                );
             }
             sb.AppendLine("                {");
             sb.AppendLine("                    result = default;");
@@ -131,16 +152,31 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine($"                int {variableName} = ReadInt32(data, {offset});");
                     break;
                 case "Vector2":
-                    sb.AppendLine($"                Vector2 {variableName} = new Vector2(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}));");
+                    sb.AppendLine(
+                        $"                Vector2 {variableName} = new Vector2(ReadFloat32(data, {offset}), "
+                            + $"ReadFloat32(data, {offset + 4}));"
+                    );
                     break;
                 case "Vector3":
-                    sb.AppendLine($"                Vector3 {variableName} = new Vector3(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}));");
+                    sb.AppendLine(
+                        $"                Vector3 {variableName} = new Vector3(ReadFloat32(data, {offset}), "
+                            + $"ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}));"
+                    );
                     break;
                 case "Quaternion":
-                    sb.AppendLine($"                Quaternion {variableName} = new Quaternion(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}), ReadFloat32(data, {offset + 12}));");
+                    sb.AppendLine(
+                        $"                Quaternion {variableName} = new Quaternion(ReadFloat32(data, {offset}), "
+                            + $"ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}), ReadFloat32(data, "
+                            + $"{offset + 12}));"
+                    );
                     break;
                 case "InputPose":
-                    sb.AppendLine($"                InputPose {variableName} = new InputPose(new Vector3(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8})), new Quaternion(ReadFloat32(data, {offset + 12}), ReadFloat32(data, {offset + 16}), ReadFloat32(data, {offset + 20}), ReadFloat32(data, {offset + 24})));");
+                    sb.AppendLine(
+                        $"                InputPose {variableName} = new InputPose(new Vector3(ReadFloat32(data, "
+                            + $"{offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8})), new "
+                            + $"Quaternion(ReadFloat32(data, {offset + 12}), ReadFloat32(data, {offset + 16}), "
+                            + $"ReadFloat32(data, {offset + 20}), ReadFloat32(data, {offset + 24})));"
+                    );
                     break;
                 default:
                     sb.AppendLine($"                InputValue {variableName} = InputValue.None;");
@@ -148,102 +184,72 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string ValueTypeToManagedType(string valueType)
-        {
-            switch (valueType)
+        private static string ValueTypeToManagedType(string valueType) =>
+            valueType switch
             {
-                case "Button": return "bool";
-                case "Axis": return "float";
-                case "Vector2": return "Vector2";
-                case "Vector3": return "Vector3";
-                case "Quaternion": return "Quaternion";
-                case "Pose": return "InputPose";
-                case "None":
-                case "PassThrough":
-                case "InputValue": return "InputValue";
-                default: return SanitizeIdentifier(valueType);
-            }
-        }
+                "Button" => "bool",
+                "Axis" => "float",
+                "Vector2" => "Vector2",
+                "Vector3" => "Vector3",
+                "Quaternion" => "Quaternion",
+                "Pose" => "InputPose",
+                "None" or "PassThrough" or "InputValue" => "InputValue",
+                _ => SanitizeIdentifier(valueType),
+            };
 
-        private static string ValueTypeToDescriptor(string valueType)
-        {
-            switch (valueType)
+        private static string ValueTypeToDescriptor(string valueType) =>
+            valueType switch
             {
-                case "Button": return "InputTypes.Button";
-                case "Axis": return "InputTypes.Axis";
-                case "Vector2": return "InputTypes.Vector2";
-                case "Vector3": return "InputTypes.Vector3";
-                case "Quaternion": return "InputTypes.Quaternion";
-                case "Pose": return "InputTypes.Pose";
-                case "None":
-                case "PassThrough":
-                case "InputValue": return "InputTypes.Value";
-                default: return "ValueTypes." + SanitizeIdentifier(valueType);
-            }
-        }
+                "Button" => "InputTypes.Button",
+                "Axis" => "InputTypes.Axis",
+                "Vector2" => "InputTypes.Vector2",
+                "Vector3" => "InputTypes.Vector3",
+                "Quaternion" => "InputTypes.Quaternion",
+                "Pose" => "InputTypes.Pose",
+                "None" or "PassThrough" or "InputValue" => "InputTypes.Value",
+                _ => "ValueTypes." + SanitizeIdentifier(valueType),
+            };
 
-        private static bool IsBuiltInValueType(string valueType)
-        {
-            switch (valueType)
+        private static bool IsBuiltInValueType(string valueType) =>
+            valueType switch
             {
-                case "None":
-                case "Button":
-                case "Axis":
-                case "Vector2":
-                case "Vector3":
-                case "Quaternion":
-                case "Pose":
-                case "PassThrough":
-                case "InputValue":
-                    return true;
-                default:
-                    return false;
-            }
-        }
+                "None"
+                or "Button"
+                or "Axis"
+                or "Vector2"
+                or "Vector3"
+                or "Quaternion"
+                or "Pose"
+                or "PassThrough"
+                or "InputValue" => true,
+                _ => false,
+            };
 
-        private static string FieldTypeToManagedType(string fieldType)
-        {
-            switch (NormalizeFieldType(fieldType))
+        private static string FieldTypeToManagedType(string fieldType) =>
+            NormalizeFieldType(fieldType) switch
             {
-                case "bool": return "bool";
-                case "float": return "float";
-                case "int": return "int";
-                case "Vector2": return "Vector2";
-                case "Vector3": return "Vector3";
-                case "Quaternion": return "Quaternion";
-                case "InputPose": return "InputPose";
-                default: return "InputValue";
-            }
-        }
+                "bool" => "bool",
+                "float" => "float",
+                "int" => "int",
+                "Vector2" => "Vector2",
+                "Vector3" => "Vector3",
+                "Quaternion" => "Quaternion",
+                "InputPose" => "InputPose",
+                _ => "InputValue",
+            };
 
-        private static string NormalizeFieldType(string fieldType)
-        {
-            switch (fieldType)
+        private static string NormalizeFieldType(string fieldType) =>
+            fieldType switch
             {
-                case "Button":
-                case "bool":
-                case "Boolean":
-                    return "bool";
-                case "Axis":
-                case "float":
-                case "Single":
-                    return "float";
-                case "int":
-                case "Int32":
-                    return "int";
-                case "Vector2":
-                    return "Vector2";
-                case "Vector3":
-                    return "Vector3";
-                case "Quaternion":
-                    return "Quaternion";
-                case "Pose":
-                case "InputPose":
-                    return "InputPose";
-                default:
-                    return "InputValue";
-            }
-        }
+                "Button" or "bool" or "Boolean" => "bool",
+                "Axis" or "float" or "Single" => "float",
+                "int" or "Int32" => "int",
+                "Vector2" => "Vector2",
+                "Vector3" => "Vector3",
+                "Quaternion" => "Quaternion",
+                "Pose" or "InputPose" => "InputPose",
+                _ => "InputValue",
+            };
 
         private static int CustomValueSize(InputValueTypeInfo valueType)
         {
@@ -255,20 +261,18 @@ namespace Acacia.SourceGenerator
             return size;
         }
 
-        private static int FieldSize(string fieldType)
-        {
-            switch (NormalizeFieldType(fieldType))
+        private static int FieldSize(string fieldType) =>
+            NormalizeFieldType(fieldType) switch
             {
-                case "bool": return 1;
-                case "float": return 4;
-                case "int": return 4;
-                case "Vector2": return 8;
-                case "Vector3": return 12;
-                case "Quaternion": return 16;
-                case "InputPose": return 28;
-                default: return 0;
-            }
-        }
+                "bool" => 1,
+                "float" => 4,
+                "int" => 4,
+                "Vector2" => 8,
+                "Vector3" => 12,
+                "Quaternion" => 16,
+                "InputPose" => 28,
+                _ => 0,
+            };
 
         private static string TypeIdLiteral(string name)
         {
@@ -313,9 +317,7 @@ namespace Acacia.SourceGenerator
             for (int i = 0; i < value.Length; i++)
             {
                 char c = value[i];
-                bool valid = i == 0
-                    ? c == '_' || char.IsLetter(c)
-                    : c == '_' || char.IsLetterOrDigit(c);
+                bool valid = i == 0 ? c == '_' || char.IsLetter(c) : c == '_' || char.IsLetterOrDigit(c);
                 sb.Append(valid ? c : '_');
             }
 
@@ -325,9 +327,11 @@ namespace Acacia.SourceGenerator
             }
 
             string identifier = sb.ToString();
-            return SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None
+            return
+                SyntaxFacts.GetKeywordKind(identifier) != SyntaxKind.None
                 || SyntaxFacts.GetContextualKeywordKind(identifier) != SyntaxKind.None
-                ? "@" + identifier : identifier;
+                ? "@" + identifier
+                : identifier;
         }
     }
 }

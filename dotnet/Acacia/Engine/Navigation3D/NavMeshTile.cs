@@ -44,13 +44,12 @@ public sealed class NavMeshTile : IDisposable
                     (uint)bytes.Length,
                     (IntPtr)(&x),
                     (IntPtr)(&z),
-                    (IntPtr)(&polygonCount));
+                    (IntPtr)(&polygonCount)
+                );
             }
         }
         if (handle == 0)
-            throw new ArgumentException(
-                NativeErrors.Describe("Failed to decode tile blob"),
-                nameof(bytes));
+            throw new ArgumentException(NativeErrors.Describe("Failed to decode tile blob"), nameof(bytes));
 
         return new NavMeshTile(handle, new TileCoord(x, z), polygonCount);
     }

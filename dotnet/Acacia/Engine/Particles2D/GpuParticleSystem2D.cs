@@ -13,9 +13,7 @@ namespace Acacia.Engine.Particles2D;
 public sealed class GpuParticleSystem2D : ParticleSystem2D
 {
     internal GpuParticleSystem2D(EntityRef entity)
-        : base(entity, ParticleSystemNative.Gpu, nameof(GpuParticleSystem2D))
-    {
-    }
+        : base(entity, ParticleSystemNative.Gpu, nameof(GpuParticleSystem2D)) { }
 
     /// <summary>The GPU particle system on <paramref name="entity"/>.</summary>
     /// <exception cref="InvalidOperationException">The entity has no <see cref="GpuParticleSystem2D"/>.</exception>

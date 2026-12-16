@@ -1,13 +1,14 @@
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Serialization;
-using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Rendering2D;
 
 /// <summary>Renders a 2D sprite in the world.</summary>
 public sealed class SpriteRenderer : Renderer2D
 {
-    internal SpriteRenderer(EntityRef entity) : base(entity) { }
+    internal SpriteRenderer(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>Add a sprite renderer with white tint, visible, and sorting order zero.</summary>
     public static unsafe SpriteRenderer Add(EntityRef entity, AssetRef<SpriteAsset> sprite)
@@ -17,8 +18,10 @@ public sealed class SpriteRenderer : Renderer2D
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(sprite.Id.Value, new Span<byte>(idBytes, 16));
         ThrowIfFailed(NativeMethods.acacia_sprite_renderer_add(entity.Inner, (nint)idBytes));
-        return (SpriteRenderer)NativeComponentCache.GetOrCreate(
-            entity.Inner, ManagedComponentKind.SpriteRenderer, () => new SpriteRenderer(entity))!;
+        return (SpriteRenderer)
+            NativeComponentCache.GetOrCreate(entity.Inner, ManagedComponentKind.SpriteRenderer, () =>
+                new SpriteRenderer(entity)
+            )!;
     }
 
     /// <summary>Remove the renderer while preserving the entity and its other components.</summary>
@@ -34,7 +37,6 @@ public sealed class SpriteRenderer : Renderer2D
         ComponentRegistry.TryGet<SpriteRenderer>(entity.Inner, out var renderer)
             ? renderer!
             : throw new InvalidOperationException("Entity does not have a SpriteRenderer component.");
-
 
     /// <summary>sRGB tint and alpha multiplier. White preserves the sprite's original appearance.</summary>
     public unsafe Color Color
@@ -52,7 +54,9 @@ public sealed class SpriteRenderer : Renderer2D
         }
     }
 
-    /// <summary>sRGB fill colour; alpha is the fill amount. <see cref="Color.Clear"/> leaves the sprite unchanged.</summary>
+    /// <summary>
+    /// sRGB fill colour; alpha is the fill amount. <see cref="Color.Clear"/> leaves the sprite unchanged.
+    /// </summary>
     /// <remarks>
     /// The fill replaces the sprite's colour by the fill amount and keeps its
     /// alpha mask, so a full fill paints the sprite's silhouette solid. The
@@ -77,18 +81,14 @@ public sealed class SpriteRenderer : Renderer2D
     public bool FlipX
     {
         get => ReadBool(NativeMethods.acacia_sprite_renderer_get_flip_x(Entity.Inner), nameof(FlipX));
-        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_x(
-            Entity.Inner,
-            (byte)(value ? 1 : 0)));
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_x(Entity.Inner, (byte)(value ? 1 : 0)));
     }
 
     /// <summary>Vertical flip.</summary>
     public bool FlipY
     {
         get => ReadBool(NativeMethods.acacia_sprite_renderer_get_flip_y(Entity.Inner), nameof(FlipY));
-        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_y(
-            Entity.Inner,
-            (byte)(value ? 1 : 0)));
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_y(Entity.Inner, (byte)(value ? 1 : 0)));
     }
 
     /// <summary>Whether this sprite participates in 2D sprite rendering.</summary>
@@ -99,9 +99,7 @@ public sealed class SpriteRenderer : Renderer2D
     public bool Visible
     {
         get => ReadBool(NativeMethods.acacia_sprite_renderer_get_visible(Entity.Inner), nameof(Visible));
-        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_visible(
-            Entity.Inner,
-            (byte)(value ? 1 : 0)));
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_visible(Entity.Inner, (byte)(value ? 1 : 0)));
     }
 
     /// <summary>Sorting order within the same layer.</summary>
@@ -112,16 +110,19 @@ public sealed class SpriteRenderer : Renderer2D
             int value = NativeMethods.acacia_sprite_renderer_get_sorting_order(Entity.Inner);
             if (value == int.MinValue)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe("Native SpriteRenderer sorting order read failed", StatusCode.InternalError));
+                    NativeErrors.Describe("Native SpriteRenderer sorting order read failed", StatusCode.InternalError)
+                );
             return value;
         }
         set
         {
             if (value < short.MinValue || value > short.MaxValue)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "SortingOrder must fit in a signed 16-bit integer.");
-            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sorting_order(
-                Entity.Inner,
-                value));
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "SortingOrder must fit in a signed 16-bit integer."
+                );
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sorting_order(Entity.Inner, value));
         }
     }
 
@@ -138,19 +139,18 @@ public sealed class SpriteRenderer : Renderer2D
         get
         {
             byte* idBytes = stackalloc byte[16];
-            StatusCode status = NativeMethods.acacia_sprite_renderer_get_sprite(
-                Entity.Inner, (IntPtr)idBytes);
+            StatusCode status = NativeMethods.acacia_sprite_renderer_get_sprite(Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
             return AssetRef<SpriteAsset>.From(
-                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)))
+            );
         }
         set
         {
             RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             byte* idBytes = stackalloc byte[16];
             UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
-            StatusCode status = NativeMethods.acacia_sprite_renderer_set_sprite(
-                Entity.Inner, (IntPtr)idBytes);
+            StatusCode status = NativeMethods.acacia_sprite_renderer_set_sprite(Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
         }
     }
@@ -158,15 +158,16 @@ public sealed class SpriteRenderer : Renderer2D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Native SpriteRenderer call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native SpriteRenderer call failed", status));
     }
 
-    private static bool ReadBool(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native SpriteRenderer {propertyName} read failed", StatusCode.InternalError)),
-    };
+    private static bool ReadBool(byte value, string propertyName) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(
+                NativeErrors.Describe($"Native SpriteRenderer {propertyName} read failed", StatusCode.InternalError)
+            ),
+        };
 }

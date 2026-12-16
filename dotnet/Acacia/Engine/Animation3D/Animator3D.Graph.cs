@@ -21,13 +21,10 @@ public sealed partial class Animator3D
             unsafe
             {
                 byte* idBytes = stackalloc byte[16];
-                StatusCode status = NativeMethods.acacia_animator3d_graph(
-                    Entity.Inner, (IntPtr)idBytes);
+                StatusCode status = NativeMethods.acacia_animator3d_graph(Entity.Inner, (IntPtr)idBytes);
                 ThrowIfFailed(status, "Animation graph read failed");
                 Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16));
-                return id == Guid.Empty
-                    ? AssetRef<AnimationGraphAsset>.Empty
-                    : AssetRef<AnimationGraphAsset>.From(id);
+                return id == Guid.Empty ? AssetRef<AnimationGraphAsset>.Empty : AssetRef<AnimationGraphAsset>.From(id);
             }
         }
         set
@@ -38,8 +35,7 @@ public sealed partial class Animator3D
             {
                 byte* idBytes = stackalloc byte[16];
                 UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
-                StatusCode status = NativeMethods.acacia_animator3d_set_graph(
-                    Entity.Inner, (IntPtr)idBytes);
+                StatusCode status = NativeMethods.acacia_animator3d_set_graph(Entity.Inner, (IntPtr)idBytes);
                 ThrowIfFailed(status, "Animation graph write failed");
             }
         }

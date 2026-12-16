@@ -8,7 +8,5 @@ namespace Acacia.Weaver.TestFixtures;
 /// </summary>
 public sealed class ImportedSpinner : ImportedScriptBase, IAwake
 {
-    public void Awake()
-    {
-    }
+    public void Awake() { }
 }

@@ -18,7 +18,8 @@ public sealed class ObserveSpriteFrameTask : BehaviorTask<ObserveSpriteFrameTask
     public readonly record struct Config(
         int Frame,
         AnimatorTarget Target = default,
-        AnimationObservation Mode = AnimationObservation.Check);
+        AnimationObservation Mode = AnimationObservation.Check
+    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {

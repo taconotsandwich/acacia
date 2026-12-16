@@ -30,12 +30,16 @@ public sealed class MaterialAsset : Asset
     }
 
     /// <summary>PBR metallic value, or 0 for material types that do not expose metallic.</summary>
-    public float Metallic => RuntimeReferenceGuards.RequireUnitInterval(
-        NativeMethods.acacia_material_asset_metallic(Handle),
-        nameof(Metallic));
+    public float Metallic =>
+        RuntimeReferenceGuards.RequireUnitInterval(
+            NativeMethods.acacia_material_asset_metallic(Handle),
+            nameof(Metallic)
+        );
 
     /// <summary>PBR roughness value, or 0 for material types that do not expose roughness.</summary>
-    public float Roughness => RuntimeReferenceGuards.RequireUnitInterval(
-        NativeMethods.acacia_material_asset_roughness(Handle),
-        nameof(Roughness));
+    public float Roughness =>
+        RuntimeReferenceGuards.RequireUnitInterval(
+            NativeMethods.acacia_material_asset_roughness(Handle),
+            nameof(Roughness)
+        );
 }

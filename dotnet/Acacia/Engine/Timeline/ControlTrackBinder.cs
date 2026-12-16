@@ -18,9 +18,8 @@ public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, IT
             entity => new Node(entity.Inner).Enabled,
             (entity, enabled) => new Node(entity.Inner).Enabled = enabled,
             prefab => World.Spawn(prefab),
-            node => node.Destroy())
-    {
-    }
+            node => node.Destroy()
+        ) { }
 
     // Engine tests have no live world, so they replace the Node.Enabled, World.Spawn and
     // Node.Destroy calls.
@@ -28,7 +27,8 @@ public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, IT
         Func<EntityRef, bool> getEnabled,
         Action<EntityRef, bool> setEnabled,
         Func<AssetRef<NodeAsset>, Node> spawn,
-        Action<Node> destroy)
+        Action<Node> destroy
+    )
     {
         _getEnabled = getEnabled;
         _setEnabled = setEnabled;
@@ -44,11 +44,7 @@ public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, IT
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
 
-    public void Evaluate(
-        TimelineEvaluationContext context,
-        TimelineClip clip,
-        float localTime,
-        float normalizedTime)
+    public void Evaluate(TimelineEvaluationContext context, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineControlClip control)
             throw new ArgumentException("ControlTrackBinder requires a TimelineControlClip.", nameof(clip));
@@ -112,8 +108,7 @@ public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, IT
 
     private void RestoreEntity(TimelineBindingSet bindings, TimelineBindingId bindingId)
     {
-        if (!bindings.TryGetEntity(bindingId, out var entity)
-            || !_enableCaptures.TryGetValue(entity, out var capture))
+        if (!bindings.TryGetEntity(bindingId, out var entity) || !_enableCaptures.TryGetValue(entity, out var capture))
             return;
         if (capture.Clips > 1)
         {
@@ -124,10 +119,7 @@ public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, IT
         _setEnabled(entity, capture.Enabled);
     }
 
-    private void SpawnPrefab(
-        TimelineBindingSet bindings,
-        TimelineBindingId bindingId,
-        TimelineClipId clipId)
+    private void SpawnPrefab(TimelineBindingSet bindings, TimelineBindingId bindingId, TimelineClipId clipId)
     {
         if (!bindings.TryGetAsset<NodeAsset>(bindingId, out var prefab) || prefab.IsEmpty)
             throw new InvalidOperationException($"Timeline prefab binding '{bindingId}' is not assigned.");
@@ -138,13 +130,12 @@ public sealed partial class ControlTrackBinder : ITimelineContextTrackBinder, IT
 
     private void DestroyPrefab(TimelineClipId clipId)
     {
-        if (!SpawnedPrefabs.Remove(clipId, out var spawned)) return;
+        if (!SpawnedPrefabs.Remove(clipId, out var spawned))
+            return;
         _destroy(spawned);
     }
 
-    private static ITimelineTimeControl RequireTimeControl(
-        TimelineBindingSet bindings,
-        TimelineBindingId bindingId)
+    private static ITimelineTimeControl RequireTimeControl(TimelineBindingSet bindings, TimelineBindingId bindingId)
     {
         if (bindings.TryGetTimeControl(bindingId, out var timeControl))
             return timeControl;

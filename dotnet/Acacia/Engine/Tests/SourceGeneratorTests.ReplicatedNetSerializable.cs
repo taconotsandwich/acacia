@@ -49,19 +49,29 @@ public partial class SourceGeneratorTests
         Assert.All(errors, error => Assert.Equal(DiagnosticSeverity.Error, error.Severity));
         Assert.Equal(
             new[] { "Direct", "Listed", "Nested" },
-            errors.Select(error => error.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(error.Location.SourceSpan)).Order());
+            errors
+                .Select(error =>
+                    error
+                        .Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+                        .ToString(error.Location.SourceSpan)
+                )
+                .Order()
+        );
         Assert.Equal(
-            "[Replicated] field 'Direct' on 'Game.Carrier' cannot be replicated: " +
-            "'Game.Packed' implements INetSerializable, and INetSerializable types cannot be [Replicated] " +
-            "because replication copies the field's native storage and never calls Write or Read",
-            errors.Single(error => error.GetMessage().Contains("'Direct'", StringComparison.Ordinal)).GetMessage());
+            "[Replicated] field 'Direct' on 'Game.Carrier' cannot be replicated: "
+                + "'Game.Packed' implements INetSerializable, and INetSerializable types cannot be [Replicated] "
+                + "because replication copies the field's native storage and never calls Write or Read",
+            errors.Single(error => error.GetMessage().Contains("'Direct'", StringComparison.Ordinal)).GetMessage()
+        );
         Assert.Contains(
             "'Game.Packed' at 'Nested.Inner' implements INetSerializable",
             errors.Single(error => error.GetMessage().Contains("'Nested'", StringComparison.Ordinal)).GetMessage(),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             "'Game.Packed' at 'Listed.Inner' implements INetSerializable",
             errors.Single(error => error.GetMessage().Contains("'Listed'", StringComparison.Ordinal)).GetMessage(),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 }

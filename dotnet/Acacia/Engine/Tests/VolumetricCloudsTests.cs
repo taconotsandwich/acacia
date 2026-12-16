@@ -9,11 +9,23 @@ public class VolumetricCloudsTests
     [Fact]
     public unsafe void CloudsNativeBridgeRejectsInvalidDataBeforeWorldAccess()
     {
-        Assert.True(NativeFfiFixture.IsAvailable("environment.clouds", "acacia_environment_clouds_get", "acacia_environment_clouds_set"));
+        Assert.True(
+            NativeFfiFixture.IsAvailable(
+                "environment.clouds",
+                "acacia_environment_clouds_get",
+                "acacia_environment_clouds_set"
+            )
+        );
         Assert.Equal(52, System.Runtime.InteropServices.Marshal.SizeOf<FfiVolumetricClouds>());
         var data = new FfiVolumetricClouds { Thickness = 2000f, Coverage = -1f };
-        Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_environment_clouds_set(new Entity { Bits = 1 }, (nint)(&data)));
-        Assert.Equal(StatusCode.InvalidArgument, NativeMethods.acacia_environment_clouds_get(new Entity { Bits = 1 }, 0));
+        Assert.Equal(
+            StatusCode.InvalidArgument,
+            NativeMethods.acacia_environment_clouds_set(new Entity { Bits = 1 }, (nint)(&data))
+        );
+        Assert.Equal(
+            StatusCode.InvalidArgument,
+            NativeMethods.acacia_environment_clouds_get(new Entity { Bits = 1 }, 0)
+        );
     }
 
     [Fact]

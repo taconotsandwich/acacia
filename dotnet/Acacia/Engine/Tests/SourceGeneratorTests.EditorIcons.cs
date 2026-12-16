@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Text.Json;
-using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -19,9 +18,14 @@ public partial class SourceGeneratorTests
             public class DerivedScript : CameraScript { }
             """;
         GeneratorRunResult result = RunBehaviourGenerator(
-            code, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+            code,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Dictionary<string, JsonElement> descriptors = DescriptorComponents(result);
         Assert.Equal(EditorIcons.Camera, descriptors["CameraScript"].GetProperty("icon").GetString());
         Assert.Equal(EditorIcons.Script, descriptors["PlainScript"].GetProperty("icon").GetString());

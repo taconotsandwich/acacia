@@ -5,10 +5,9 @@ namespace Acacia.Engine;
 
 public sealed partial class AggregateRootWriteBatch
 {
-
     public void StageHashSetComponentRefs<T>(uint fieldId, string name, System.Collections.Generic.HashSet<T>? value)
-        where T : Component
-        => StageHashSet(
+        where T : Component =>
+        StageHashSet(
             fieldId,
             name,
             18,
@@ -17,14 +16,17 @@ public sealed partial class AggregateRootWriteBatch
                 18,
                 ResolveComponentElement<T>,
                 ExtractComponentElement,
-                requireResolvedHashReferences: true));
+                requireResolvedHashReferences: true
+            )
+        );
 
     public void StageHashSetAggregate<T>(
         uint fieldId,
         string name,
         System.Collections.Generic.HashSet<T>? value,
-        Func<T, byte[]> encode)
-        => StageHashSet(
+        Func<T, byte[]> encode
+    ) =>
+        StageHashSet(
             fieldId,
             name,
             19,
@@ -32,14 +34,17 @@ public sealed partial class AggregateRootWriteBatch
             ScriptCollectionCodec<T>.CreateAggregate(
                 encode,
                 _ => throw new InvalidOperationException("Aggregate-root set staging does not decode elements."),
-                requireResolvedHashReferences: true));
+                requireResolvedHashReferences: true
+            )
+        );
 
     public void StageHashSetReferenceAggregate<T>(
         uint fieldId,
         string name,
         System.Collections.Generic.HashSet<T>? value,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
+        AcaciaReferenceAggregateDecoder<T> decode
+    )
     {
         T[]? snapshot = null;
         if (value is not null)
@@ -47,11 +52,7 @@ public sealed partial class AggregateRootWriteBatch
             ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
             snapshot = value.ToArray();
         }
-        ScriptCollectionCodec<T> codec =
-            CreateReferenceAggregateCollectionRoleCodec(
-                encode,
-                decode,
-                isHashRole: true);
+        ScriptCollectionCodec<T> codec = CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: true);
         StageDynamicReference(
             fieldId,
             name,
@@ -59,7 +60,8 @@ public sealed partial class AggregateRootWriteBatch
             elementTag: ScriptReferenceWireEncoding.DynamicTagAggregate,
             keyTag: 0,
             valueTag: 0,
-            writer => WriteReferenceAggregateSet(writer, snapshot, codec, name));
+            writer => WriteReferenceAggregateSet(writer, snapshot, codec, name)
+        );
     }
 
     internal ScriptReferenceCapturedMutation FinishReferenceMutation()
@@ -68,7 +70,8 @@ public sealed partial class AggregateRootWriteBatch
         if (!RequiresReferenceMutation)
         {
             throw new InvalidOperationException(
-                "An aggregate-root batch without RID-bearing leaves must use the native aggregate transaction.");
+                "An aggregate-root batch without RID-bearing leaves must use the native aggregate transaction."
+            );
         }
         _finished = true;
 
@@ -85,7 +88,8 @@ public sealed partial class AggregateRootWriteBatch
             if (!attachment.IsAttached)
             {
                 throw new InvalidOperationException(
-                    $"An aggregate-root batch requires an attached reference owner; its state is {attachment.State}.");
+                    $"An aggregate-root batch requires an attached reference owner; its state is {attachment.State}."
+                );
             }
             entityBits = attachment.EntityBits;
             requiredTableOwnerId = attachment.TableOwnerId;
@@ -93,42 +97,38 @@ public sealed partial class AggregateRootWriteBatch
         var writer = new ScriptReferenceMutationWriter(entityBits, requiredTableOwnerId);
         foreach (Entry entry in _entries)
         {
-            int replacementLength = entry.WriteReferenceReplacement is null
-                ? entry.Payload.Length
-                : sizeof(ulong);
-            byte[] expected = _scriptOwner is not null
-                ? ScriptReferenceRuntime.ReadScriptMutationFieldBytes(
-                    _scriptOwner,
-                    entry.FieldId,
-                    entry.Name)
+            int replacementLength = entry.WriteReferenceReplacement is null ? entry.Payload.Length : sizeof(ulong);
+            byte[] expected =
+                _scriptOwner is not null
+                    ? ScriptReferenceRuntime.ReadScriptMutationFieldBytes(_scriptOwner, entry.FieldId, entry.Name)
                 : entry.Storage == FixedStorage
                     ? ScriptReferenceRuntime.ReadFixedFieldBytes(
                         _referenceOwner!,
                         entry.FieldId,
                         entry.ExpectedOffset,
-                        replacementLength)
-                    : ScriptReferenceRuntime.ReadDynamicFieldBytes(
-                        _referenceOwner!,
-                        entry.FieldId,
-                        entry.Name);
+                        replacementLength
+                    )
+                : ScriptReferenceRuntime.ReadDynamicFieldBytes(_referenceOwner!, entry.FieldId, entry.Name);
             if (entry.Storage == FixedStorage)
             {
                 if (expected.Length != replacementLength)
                 {
                     throw new InvalidOperationException(
-                        $"Aggregate-root fixed field '{entry.Name}' expected {expected.Length} bytes, but its declared tag encodes {replacementLength} bytes.");
+                        $"Aggregate-root fixed field '{entry.Name}' expected {expected.Length} bytes, but its declared "
+                            + $"tag encodes {replacementLength} bytes."
+                    );
                 }
             }
 
-            Action<AcaciaReferenceValueWriter> writeReplacement =
-                entry.WriteReferenceReplacement ??
-                (valueWriter => valueWriter.WriteSerializedBytes(entry.Payload));
+            Action<AcaciaReferenceValueWriter> writeReplacement = entry.WriteReferenceReplacement
+                ?? (valueWriter => valueWriter.WriteSerializedBytes(entry.Payload));
             writer.AddPatch(
                 entry.FieldId,
                 entry.Name,
                 expected,
                 writeReplacement,
-                entry.Storage == FixedStorage ? entry.ExpectedOffset : -1);
+                entry.Storage == FixedStorage ? entry.ExpectedOffset : -1
+            );
         }
         return writer.Finish();
     }
@@ -139,34 +139,40 @@ public sealed partial class AggregateRootWriteBatch
         if (_scriptOwner is null)
         {
             throw new InvalidOperationException(
-                "Reference-object aggregate-root batches must use the generalized reference mutation path.");
+                "Reference-object aggregate-root batches must use the generalized reference mutation path."
+            );
         }
         if (HasSerializedReferences)
         {
             throw new InvalidOperationException(
-                "RID-bearing aggregate-root batches must use the generalized reference mutation path.");
+                "RID-bearing aggregate-root batches must use the generalized reference mutation path."
+            );
         }
         _finished = true;
         return _entries
             .Select(static entry => new ScriptBatchFieldWrite(
                 entry.FieldId,
                 entry.Storage == FixedStorage ? entry.ExpectedOffset : -1,
-                entry.Payload))
+                entry.Payload
+            ))
             .ToArray();
     }
 
-    private void StageFixed(uint fieldId, string name, int offset, byte tag, byte[] payload)
-        => Add(new Entry(
-            fieldId,
-            FixedStorage,
-            FixedKind,
-            tag,
-            0,
-            0,
-            checked((ushort)offset),
-            name,
-            payload,
-            WriteReferenceReplacement: null));
+    private void StageFixed(uint fieldId, string name, int offset, byte tag, byte[] payload) =>
+        Add(
+            new Entry(
+                fieldId,
+                FixedStorage,
+                FixedKind,
+                tag,
+                0,
+                0,
+                checked((ushort)offset),
+                name,
+                payload,
+                WriteReferenceReplacement: null
+            )
+        );
 
     private void StageDynamic(
         uint fieldId,
@@ -175,18 +181,22 @@ public sealed partial class AggregateRootWriteBatch
         byte elementTag,
         byte keyTag,
         byte valueTag,
-        byte[] payload)
-        => Add(new Entry(
-            fieldId,
-            DynamicStorage,
-            kind,
-            elementTag,
-            keyTag,
-            valueTag,
-            0,
-            name,
-            payload,
-            WriteReferenceReplacement: null));
+        byte[] payload
+    ) =>
+        Add(
+            new Entry(
+                fieldId,
+                DynamicStorage,
+                kind,
+                elementTag,
+                keyTag,
+                valueTag,
+                0,
+                name,
+                payload,
+                WriteReferenceReplacement: null
+            )
+        );
 
     private void StageDynamicReference(
         uint fieldId,
@@ -195,20 +205,24 @@ public sealed partial class AggregateRootWriteBatch
         byte elementTag,
         byte keyTag,
         byte valueTag,
-        Action<AcaciaReferenceValueWriter> writeReplacement)
+        Action<AcaciaReferenceValueWriter> writeReplacement
+    )
     {
         ArgumentNullException.ThrowIfNull(writeReplacement);
-        Add(new Entry(
-            fieldId,
-            DynamicStorage,
-            kind,
-            elementTag,
-            keyTag,
-            valueTag,
-            0,
-            name,
-            Array.Empty<byte>(),
-            writeReplacement));
+        Add(
+            new Entry(
+                fieldId,
+                DynamicStorage,
+                kind,
+                elementTag,
+                keyTag,
+                valueTag,
+                0,
+                name,
+                Array.Empty<byte>(),
+                writeReplacement
+            )
+        );
     }
 
     private void StageDictionary<TKey, TValue>(
@@ -218,7 +232,8 @@ public sealed partial class AggregateRootWriteBatch
         byte valueTag,
         System.Collections.Generic.Dictionary<TKey, TValue>? value,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         if (value != null)
@@ -230,7 +245,8 @@ public sealed partial class AggregateRootWriteBatch
             0,
             keyTag,
             valueTag,
-            EncodeDictionaryPayload(value, keyCodec, valueCodec));
+            EncodeDictionaryPayload(value, keyCodec, valueCodec)
+        );
     }
 
     private void StageHashSet<T>(
@@ -238,7 +254,8 @@ public sealed partial class AggregateRootWriteBatch
         string name,
         byte elementTag,
         System.Collections.Generic.HashSet<T>? value,
-        ScriptCollectionCodec<T> codec)
+        ScriptCollectionCodec<T> codec
+    )
     {
         if (value != null)
             ScriptCollectionComparer.RequireSupported(value.Comparer, nameof(value));
@@ -248,7 +265,8 @@ public sealed partial class AggregateRootWriteBatch
     private static ScriptCollectionCodec<TKey> CreateSerializedReferenceKeyCodec<TKey>(
         byte keyTag,
         Func<TKey, byte[]>? keyEncode,
-        Func<byte[], TKey>? keyDecode)
+        Func<byte[], TKey>? keyDecode
+    )
         where TKey : notnull
     {
         if (keyTag == 19)
@@ -256,33 +274,31 @@ public sealed partial class AggregateRootWriteBatch
             if (keyEncode is null || keyDecode is null)
             {
                 throw new InvalidOperationException(
-                    "An aggregate dictionary key requires both generated codec delegates.");
+                    "An aggregate dictionary key requires both generated codec delegates."
+                );
             }
             return ScriptCollectionCodec<TKey>.CreateAggregate(
                 keyEncode,
                 keyDecode,
-                requireResolvedHashReferences: true);
+                requireResolvedHashReferences: true
+            );
         }
         if (keyEncode is not null || keyDecode is not null)
         {
             throw new InvalidOperationException(
-                $"Non-aggregate dictionary key tag {keyTag} cannot carry aggregate codec delegates.");
+                $"Non-aggregate dictionary key tag {keyTag} cannot carry aggregate codec delegates."
+            );
         }
-        return CreateCollectionRoleCodec<TKey>(
-            keyTag,
-            encode: null,
-            decode: null,
-            isHashRole: true);
+        return CreateCollectionRoleCodec<TKey>(keyTag, encode: null, decode: null, isHashRole: true);
     }
 
     private static void WriteSerializedReferenceSequence<T>(
         AcaciaReferenceValueWriter writer,
-        System.Collections.Generic.IReadOnlyList<T>? values)
+        System.Collections.Generic.IReadOnlyList<T>? values
+    )
         where T : class
     {
-        writer.WriteUnmanaged(
-            values?.Count ?? -1,
-            ScriptReferenceWireEncoding.FixedTagI32);
+        writer.WriteUnmanaged(values?.Count ?? -1, ScriptReferenceWireEncoding.FixedTagI32);
         if (values is null)
             return;
         for (int index = 0; index < values.Count; index++)
@@ -292,11 +308,10 @@ public sealed partial class AggregateRootWriteBatch
     private static void WriteCollectionSequence<T>(
         AcaciaReferenceValueWriter writer,
         System.Collections.Generic.IReadOnlyList<T>? values,
-        ScriptCollectionCodec<T> codec)
+        ScriptCollectionCodec<T> codec
+    )
     {
-        writer.WriteUnmanaged(
-            values?.Count ?? -1,
-            ScriptReferenceWireEncoding.FixedTagI32);
+        writer.WriteUnmanaged(values?.Count ?? -1, ScriptReferenceWireEncoding.FixedTagI32);
         if (values is null)
             return;
         for (int index = 0; index < values.Count; index++)
@@ -305,12 +320,11 @@ public sealed partial class AggregateRootWriteBatch
 
     private static void WriteSerializedReferenceDictionary<T>(
         AcaciaReferenceValueWriter writer,
-        System.Collections.Generic.IReadOnlyList<SerializedReferenceDictionaryEntry<T>>? entries)
+        System.Collections.Generic.IReadOnlyList<SerializedReferenceDictionaryEntry<T>>? entries
+    )
         where T : class
     {
-        writer.WriteUnmanaged(
-            entries?.Count ?? -1,
-            ScriptReferenceWireEncoding.FixedTagI32);
+        writer.WriteUnmanaged(entries?.Count ?? -1, ScriptReferenceWireEncoding.FixedTagI32);
         if (entries is null)
             return;
         for (int index = 0; index < entries.Count; index++)
@@ -324,11 +338,10 @@ public sealed partial class AggregateRootWriteBatch
     private static void WriteReferenceAggregateDictionary<T>(
         AcaciaReferenceValueWriter writer,
         System.Collections.Generic.IReadOnlyList<SerializedReferenceDictionaryEntry<T>>? entries,
-        ScriptCollectionCodec<T> valueCodec)
+        ScriptCollectionCodec<T> valueCodec
+    )
     {
-        writer.WriteUnmanaged(
-            entries?.Count ?? -1,
-            ScriptReferenceWireEncoding.FixedTagI32);
+        writer.WriteUnmanaged(entries?.Count ?? -1, ScriptReferenceWireEncoding.FixedTagI32);
         if (entries is null)
             return;
         for (int index = 0; index < entries.Count; index++)
@@ -343,7 +356,8 @@ public sealed partial class AggregateRootWriteBatch
         AcaciaReferenceValueWriter writer,
         System.Collections.Generic.IReadOnlyList<T>? values,
         ScriptCollectionCodec<T> codec,
-        string fieldName)
+        string fieldName
+    )
     {
         if (values is null)
         {
@@ -360,7 +374,8 @@ public sealed partial class AggregateRootWriteBatch
             if (codec.WireEquals(encoded[index - 1], encoded[index]))
             {
                 throw new InvalidOperationException(
-                    $"HashSet field '{fieldName}' contains duplicate serialized elements.");
+                    $"HashSet field '{fieldName}' contains duplicate serialized elements."
+                );
             }
         }
         writer.WriteUnmanaged(encoded.Length, ScriptReferenceWireEncoding.FixedTagI32);
@@ -370,7 +385,8 @@ public sealed partial class AggregateRootWriteBatch
 
     private static void ValidateSerializedReferenceSequence<T>(
         System.Collections.Generic.IReadOnlyList<T>? values,
-        string fieldName)
+        string fieldName
+    )
         where T : class
     {
         if (values is null)
@@ -387,17 +403,20 @@ public sealed partial class AggregateRootWriteBatch
         if (ScriptReferenceRuntime.StoredReferenceIdentity(value) is not IAcaciaReferenceObject reference)
         {
             throw new InvalidOperationException(
-                $"Aggregate-root field '{fieldName}' contains a reference value that was not processed by the Acacia reference weaver.");
+                $"Aggregate-root field '{fieldName}' contains a reference value that was not processed by the Acacia "
+                    + "reference weaver."
+            );
         }
         if (reference.AcaciaReferenceAttachment.IsCollected)
         {
             throw new InvalidOperationException(
-                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId} cannot be staged in aggregate-root field '{fieldName}'.");
+                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId} cannot be staged in aggregate-root "
+                    + $"field '{fieldName}'."
+            );
         }
     }
 
-    private static T[] OrderSerializedReferenceSet<T>(
-        System.Collections.Generic.IEnumerable<T> values)
+    private static T[] OrderSerializedReferenceSet<T>(System.Collections.Generic.IEnumerable<T> values)
         where T : class
     {
         bool hasNull = false;
@@ -419,22 +438,23 @@ public sealed partial class AggregateRootWriteBatch
             else
                 throw new InvalidOperationException("A collected reference cannot be serialized in a set.");
         }
-        attached.Sort(static (left, right) =>
-        {
-            int comparison = left.Attachment.TableOwnerId.CompareTo(right.Attachment.TableOwnerId);
-            if (comparison != 0)
-                return comparison;
-            comparison = left.Attachment.ReferenceId.CompareTo(right.Attachment.ReferenceId);
-            if (comparison != 0)
-                return comparison;
-            comparison = left.Attachment.TypeId.CompareTo(right.Attachment.TypeId);
-            return comparison != 0
-                ? comparison
-                : left.Attachment.LayoutId.CompareTo(right.Attachment.LayoutId);
-        });
+        attached.Sort(
+            static (left, right) =>
+            {
+                int comparison = left.Attachment.TableOwnerId.CompareTo(right.Attachment.TableOwnerId);
+                if (comparison != 0)
+                    return comparison;
+                comparison = left.Attachment.ReferenceId.CompareTo(right.Attachment.ReferenceId);
+                if (comparison != 0)
+                    return comparison;
+                comparison = left.Attachment.TypeId.CompareTo(right.Attachment.TypeId);
+                return comparison != 0 ? comparison : left.Attachment.LayoutId.CompareTo(right.Attachment.LayoutId);
+            }
+        );
 
         var ordered = new System.Collections.Generic.List<T>(
-            checked((hasNull ? 1 : 0) + detached.Count + attached.Count));
+            checked((hasNull ? 1 : 0) + detached.Count + attached.Count)
+        );
         if (hasNull)
             ordered.Add(null!);
         ordered.AddRange(detached);
@@ -470,7 +490,8 @@ public sealed partial class AggregateRootWriteBatch
 
     private static byte[] EncodeGuidSequence<T>(
         System.Collections.Generic.IReadOnlyList<T>? values,
-        Func<T, Guid> extract)
+        Func<T, Guid> extract
+    )
     {
         if (values == null)
             return EncodeGuidArrayPayload(null);
@@ -496,14 +517,11 @@ public sealed partial class AggregateRootWriteBatch
         ushort ExpectedOffset,
         string Name,
         byte[] Payload,
-        Action<AcaciaReferenceValueWriter>? WriteReferenceReplacement);
+        Action<AcaciaReferenceValueWriter>? WriteReferenceReplacement
+    );
 
-    private readonly record struct SerializedReferenceDictionaryEntry<T>(
-        byte[] EncodedKey,
-        T? Value);
+    private readonly record struct SerializedReferenceDictionaryEntry<T>(byte[] EncodedKey, T? Value);
 
-    private readonly record struct SerializedReferenceSetEntry<T>(
-        T Value,
-        ReferenceAttachment Attachment)
+    private readonly record struct SerializedReferenceSetEntry<T>(T Value, ReferenceAttachment Attachment)
         where T : class;
 }

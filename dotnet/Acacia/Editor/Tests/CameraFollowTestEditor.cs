@@ -1,9 +1,6 @@
 using System.Numerics;
-using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
-using Acacia.Engine;
 using Acacia.Engine.Cameras2D;
-using Xunit;
 
 namespace Acacia.Editor.Tests;
 

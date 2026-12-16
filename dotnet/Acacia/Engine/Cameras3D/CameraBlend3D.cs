@@ -1,4 +1,3 @@
-using Acacia.Engine;
 using Acacia.Engine.Cameras;
 
 namespace Acacia.Engine.Cameras3D;
@@ -24,7 +23,8 @@ public sealed class CameraBlend3D
         CameraState3D.Default,
         CinemachineGuards.RequireCameraState3D,
         StatesEqual,
-        CameraState3D.Lerp);
+        CameraState3D.Lerp
+    );
 
     internal CameraBlendCore<CameraState3D> Core => _core;
 

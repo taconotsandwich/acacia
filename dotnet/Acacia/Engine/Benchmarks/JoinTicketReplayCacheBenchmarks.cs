@@ -22,10 +22,7 @@ public class JoinTicketReplayCacheBenchmarks
     public void SetupFill()
     {
         _cache.Clear();
-        if (!_cache.TrySpend(
-                new JoinTicketNonce(_nonceScope, 1),
-                expiresAt: 100,
-                oldestAcceptedExpiration: 0))
+        if (!_cache.TrySpend(new JoinTicketNonce(_nonceScope, 1), expiresAt: 100, oldestAcceptedExpiration: 0))
         {
             throw new InvalidOperationException("Replay cache fill setup failed.");
         }
@@ -37,10 +34,13 @@ public class JoinTicketReplayCacheBenchmarks
         _cache.Clear();
         for (int index = 0; index < Capacity; index++)
         {
-            if (!_cache.TrySpend(
+            if (
+                !_cache.TrySpend(
                     new JoinTicketNonce(_nonceScope, checked((ulong)index + 1)),
                     expiresAt: 100,
-                    oldestAcceptedExpiration: 0))
+                    oldestAcceptedExpiration: 0
+                )
+            )
             {
                 throw new InvalidOperationException("Replay cache replacement setup failed.");
             }
@@ -56,7 +56,8 @@ public class JoinTicketReplayCacheBenchmarks
             accepted &= _cache.TrySpend(
                 new JoinTicketNonce(_nonceScope, checked((ulong)index + 1)),
                 expiresAt: 100,
-                oldestAcceptedExpiration: 0);
+                oldestAcceptedExpiration: 0
+            );
         }
         return accepted;
     }
@@ -70,7 +71,8 @@ public class JoinTicketReplayCacheBenchmarks
             accepted &= _cache.TrySpend(
                 new JoinTicketNonce(unchecked(_nonceScope + 1), checked((ulong)index + 1)),
                 expiresAt: 300,
-                oldestAcceptedExpiration: 101);
+                oldestAcceptedExpiration: 101
+            );
         }
         return accepted;
     }

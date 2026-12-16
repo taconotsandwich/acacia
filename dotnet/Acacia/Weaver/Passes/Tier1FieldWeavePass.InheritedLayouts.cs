@@ -1,5 +1,5 @@
-using Mono.Cecil;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
 
@@ -14,20 +14,24 @@ public sealed partial class Tier1FieldWeavePass
     /// </summary>
     private static void ValidateInheritedLayouts(
         ModuleDefinition module,
-        IReadOnlyList<CanonicalTypeMetadata> scriptTypes)
+        IReadOnlyList<CanonicalTypeMetadata> scriptTypes
+    )
     {
         Dictionary<string, string[]> localTables = scriptTypes.ToDictionary(
             type => type.FullName,
             type => SplitWovenTable(type.WovenFieldTable),
-            StringComparer.Ordinal);
+            StringComparer.Ordinal
+        );
 
         foreach (CanonicalTypeMetadata script in scriptTypes)
         {
             TypeDefinition type = ResolveLocalManifestTypeDefinition(module, script);
             var ownRecords = new HashSet<string>(localTables[script.FullName], StringComparer.Ordinal);
-            for (TypeDefinition? ancestor = type.BaseType?.Resolve();
-                 ancestor is not null && !IsExactEngineType(ancestor, AcaciaScriptFullName);
-                 ancestor = ancestor.BaseType?.Resolve())
+            for (
+                TypeDefinition? ancestor = type.BaseType?.Resolve();
+                ancestor is not null && !IsExactEngineType(ancestor, AcaciaScriptFullName);
+                ancestor = ancestor.BaseType?.Resolve()
+            )
             {
                 bool crossAssembly = ancestor.Module != module;
                 foreach (string record in WovenRecordsOf(ancestor, crossAssembly, localTables))
@@ -43,10 +47,11 @@ public sealed partial class Tier1FieldWeavePass
                     if (!isDynamic && !ownRecords.Contains(record))
                     {
                         throw new WeaverException(
-                            $"script '{script.FullName}' does not keep field '{fieldName}' of its base " +
-                            $"'{ancestor.FullName}' where the base's accessors look for it (expected " +
-                            $"'{record}'). A script's layout must start with its base's, so a base field " +
-                            "cannot be hidden with `new` or kept private from the script deriving from it.");
+                            $"script '{script.FullName}' does not keep field '{fieldName}' of its base "
+                                + $"'{ancestor.FullName}' where the base's accessors look for it (expected "
+                                + $"'{record}'). A script's layout must start with its base's, so a base field "
+                                + "cannot be hidden with `new` or kept private from the script deriving from it."
+                        );
                     }
                 }
             }
@@ -56,12 +61,13 @@ public sealed partial class Tier1FieldWeavePass
     private static IEnumerable<string> WovenRecordsOf(
         TypeDefinition type,
         bool crossAssembly,
-        IReadOnlyDictionary<string, string[]> localTables)
+        IReadOnlyDictionary<string, string[]> localTables
+    )
     {
         if (crossAssembly)
         {
-            return type.CustomAttributes
-                .Where(attribute => attribute.AttributeType.FullName == WovenFieldsAttributeFullName)
+            return type
+                .CustomAttributes.Where(attribute => attribute.AttributeType.FullName == WovenFieldsAttributeFullName)
                 .SelectMany(attribute => SplitWovenTable((string)attribute.ConstructorArguments[2].Value));
         }
 

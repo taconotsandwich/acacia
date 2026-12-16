@@ -10,10 +10,7 @@ internal sealed class NativeHttpRequestCancellations
     private readonly object _sync = new();
     private bool _abandoned;
 
-    internal Lease Register(
-        ulong generation,
-        ulong requestId,
-        CancellationToken lifetime)
+    internal Lease Register(ulong generation, ulong requestId, CancellationToken lifetime)
     {
         var key = new RequestKey(generation, requestId);
         var entry = new Entry(lifetime);
@@ -77,8 +74,7 @@ internal sealed class NativeHttpRequestCancellations
             {
                 if (!ReferenceEquals(removed, entry))
                 {
-                    throw new InvalidOperationException(
-                        "Native HTTP request cancellation lease changed ownership.");
+                    throw new InvalidOperationException("Native HTTP request cancellation lease changed ownership.");
                 }
                 entry.Dispose();
             }
@@ -93,23 +89,19 @@ internal sealed class NativeHttpRequestCancellations
         private readonly RequestKey _key;
         private Entry? _entry;
 
-        internal Lease(
-            NativeHttpRequestCancellations owner,
-            RequestKey key,
-            Entry entry)
+        internal Lease(NativeHttpRequestCancellations owner, RequestKey key, Entry entry)
         {
             _owner = owner;
             _key = key;
             _entry = entry;
         }
 
-        internal CancellationToken Token => Volatile.Read(ref _entry)?.Token
-            ?? throw new ObjectDisposedException(nameof(Lease));
+        internal CancellationToken Token =>
+            Volatile.Read(ref _entry)?.Token ?? throw new ObjectDisposedException(nameof(Lease));
 
         internal bool TryBeginCompletion()
         {
-            Entry entry = Volatile.Read(ref _entry)
-                ?? throw new ObjectDisposedException(nameof(Lease));
+            Entry entry = Volatile.Read(ref _entry) ?? throw new ObjectDisposedException(nameof(Lease));
             return entry.TryBeginCompletion();
         }
 
@@ -143,14 +135,12 @@ internal sealed class NativeHttpRequestCancellations
             {
                 lock (_sync)
                 {
-                    return _source?.Token
-                        ?? throw new ObjectDisposedException(nameof(Entry));
+                    return _source?.Token ?? throw new ObjectDisposedException(nameof(Entry));
                 }
             }
         }
 
-        internal bool TryBeginCompletion() =>
-            Interlocked.CompareExchange(ref _outcome, Completing, Active) == Active;
+        internal bool TryBeginCompletion() => Interlocked.CompareExchange(ref _outcome, Completing, Active) == Active;
 
         internal bool CanAbandon
         {
@@ -216,15 +206,19 @@ internal sealed class NativeHttpRequestCancellations
 
         private static async Task ObserveCancellationAsync(Task cancellation)
         {
-            try { await cancellation.ConfigureAwait(false); }
+            try
+            {
+                await cancellation.ConfigureAwait(false);
+            }
             catch { }
         }
 
-        private static async Task DisposeAfterCancellationAsync(
-            CancellationTokenSource source,
-            Task cancellation)
+        private static async Task DisposeAfterCancellationAsync(CancellationTokenSource source, Task cancellation)
         {
-            try { await cancellation.ConfigureAwait(false); }
+            try
+            {
+                await cancellation.ConfigureAwait(false);
+            }
             catch { }
             source.Dispose();
         }

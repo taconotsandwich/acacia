@@ -2,8 +2,5 @@
 
 namespace Acacia.Engine.Http;
 
-internal readonly record struct HttpBackendRoute(
-    string Method,
-    string Pattern,
-    HttpBackendExecution Execution);
+internal readonly record struct HttpBackendRoute(string Method, string Pattern, HttpBackendExecution Execution);
 #endif

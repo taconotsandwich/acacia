@@ -11,7 +11,10 @@ namespace Acacia.Engine;
 /// </remarks>
 public sealed partial class TextRenderer : Component
 {
-    internal TextRenderer(EntityRef entity) { Entity = entity; }
+    internal TextRenderer(EntityRef entity)
+    {
+        Entity = entity;
+    }
 
     /// <summary>Get an existing TextRenderer, throwing if the entity has none.</summary>
     public static TextRenderer Of(EntityRef entity) =>
@@ -20,14 +23,22 @@ public sealed partial class TextRenderer : Component
             : throw new InvalidOperationException("Entity does not have a TextRenderer component.");
 
     /// <summary>Create world text at runtime. An empty font uses the shared default font.</summary>
-    public static unsafe TextRenderer Add(EntityRef entity, string text = "", AssetRef<FontAsset> font = default,
-        float fontSize = 24f, float pixelsPerUnit = 100f, byte sortLayer = 1, short sortOrder = 0)
+    public static unsafe TextRenderer Add(
+        EntityRef entity,
+        string text = "",
+        AssetRef<FontAsset> font = default,
+        float fontSize = 24f,
+        float pixelsPerUnit = 100f,
+        byte sortLayer = 1,
+        short sortOrder = 0
+    )
     {
         ArgumentNullException.ThrowIfNull(text);
         RequirePositive(fontSize, nameof(fontSize));
         RequirePositive(pixelsPerUnit, nameof(pixelsPerUnit));
         EntityGuards.EnsureAlive(entity.Inner);
-        var data = new FfiTextRenderer {
+        var data = new FfiTextRenderer
+        {
             FontSize = fontSize,
             PixelsPerUnit = pixelsPerUnit,
             Color = Color.White,
@@ -38,9 +49,13 @@ public sealed partial class TextRenderer : Component
         UuidConvert.ToBigEndian(font.Id.Value, new Span<byte>(data.FontId, 16));
         byte[] bytes = TextBytes(text);
         fixed (byte* pointer = bytes)
-            ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_add(entity.Inner, (IntPtr)(&data), (IntPtr)pointer, bytes.Length));
-        return (TextRenderer)NativeComponentCache.GetOrCreate(
-            entity.Inner, ManagedComponentKind.TextRenderer, () => new TextRenderer(entity))!;
+            ThrowIfFailed(
+                NativeMethods.acacia_ui_text_renderer_add(entity.Inner, (IntPtr)(&data), (IntPtr)pointer, bytes.Length)
+            );
+        return (TextRenderer)
+            NativeComponentCache.GetOrCreate(entity.Inner, ManagedComponentKind.TextRenderer, () =>
+                new TextRenderer(entity)
+            )!;
     }
 
     /// <summary>Remove the native component; existing wrappers become invalid.</summary>
@@ -57,13 +72,20 @@ public sealed partial class TextRenderer : Component
         get
         {
             int length = NativeMethods.acacia_ui_text_renderer_text_read(Entity.Inner, IntPtr.Zero, 0);
-            if (length < 0) throw new InvalidOperationException("TextRenderer text could not be read.");
-            if (length == 0) return string.Empty;
+            if (length < 0)
+                throw new InvalidOperationException("TextRenderer text could not be read.");
+            if (length == 0)
+                return string.Empty;
             byte[] bytes = new byte[length];
             fixed (byte* pointer = bytes)
             {
-                int actual = NativeMethods.acacia_ui_text_renderer_text_read(Entity.Inner, (IntPtr)pointer, bytes.Length);
-                if (actual != length) throw new InvalidOperationException("TextRenderer text changed while being read.");
+                int actual = NativeMethods.acacia_ui_text_renderer_text_read(
+                    Entity.Inner,
+                    (IntPtr)pointer,
+                    bytes.Length
+                );
+                if (actual != length)
+                    throw new InvalidOperationException("TextRenderer text changed while being read.");
             }
             return RuntimeReferenceGuards.GetUtf8String(bytes);
         }
@@ -71,7 +93,9 @@ public sealed partial class TextRenderer : Component
         {
             byte[] bytes = TextBytes(value);
             fixed (byte* pointer = bytes)
-                ThrowIfFailed(NativeMethods.acacia_ui_text_renderer_text_set(Entity.Inner, (IntPtr)pointer, bytes.Length));
+                ThrowIfFailed(
+                    NativeMethods.acacia_ui_text_renderer_text_set(Entity.Inner, (IntPtr)pointer, bytes.Length)
+                );
         }
     }
 
@@ -96,43 +120,74 @@ public sealed partial class TextRenderer : Component
     public float FontSize
     {
         get => ReadData().FontSize;
-        set { RequirePositive(value, nameof(value)); var data = ReadData(); data.FontSize = value; WriteData(data); }
+        set
+        {
+            RequirePositive(value, nameof(value));
+            var data = ReadData();
+            data.FontSize = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>Authored sRGB color and alpha.</summary>
     public Color Color
     {
         get => ReadData().Color;
-        set { var data = ReadData(); data.Color = value; WriteData(data); }
+        set
+        {
+            var data = ReadData();
+            data.Color = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>Engine-wide sort layer index shared with 2D renderers and world UI canvases.</summary>
     public byte SortLayer
     {
         get => ReadData().SortLayer;
-        set { var data = ReadData(); data.SortLayer = value; WriteData(data); }
+        set
+        {
+            var data = ReadData();
+            data.SortLayer = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>Draw ordering value within <see cref="SortLayer"/>.</summary>
     public short SortOrder
     {
         get => ReadData().SortOrder;
-        set { var data = ReadData(); data.SortOrder = value; WriteData(data); }
+        set
+        {
+            var data = ReadData();
+            data.SortOrder = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>Whether to emit text, without disabling the node or its scripts.</summary>
     public bool Visible
     {
         get => ReadData().Visible != 0;
-        set { var data = ReadData(); data.Visible = value ? (byte)1 : (byte)0; WriteData(data); }
+        set
+        {
+            var data = ReadData();
+            data.Visible = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
     }
-
 
     /// <summary>Layout pixels per world unit. Camera zoom and DPI affect raster resolution.</summary>
     public float PixelsPerUnit
     {
         get => ReadData().PixelsPerUnit;
-        set { RequirePositive(value, nameof(value)); var data = ReadData(); data.PixelsPerUnit = value; WriteData(data); }
+        set
+        {
+            RequirePositive(value, nameof(value));
+            var data = ReadData();
+            data.PixelsPerUnit = value;
+            WriteData(data);
+        }
     }
 
     /// <summary>Wrap width in world units, or zero for unbounded lines.</summary>
@@ -141,8 +196,11 @@ public sealed partial class TextRenderer : Component
         get => ReadData().MaxWidth;
         set
         {
-            if (!float.IsFinite(value) || value < 0) throw new ArgumentOutOfRangeException(nameof(value));
-            var data = ReadData(); data.MaxWidth = value; WriteData(data);
+            if (!float.IsFinite(value) || value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            var data = ReadData();
+            data.MaxWidth = value;
+            WriteData(data);
         }
     }
 
@@ -160,13 +218,15 @@ public sealed partial class TextRenderer : Component
     {
         ArgumentNullException.ThrowIfNull(text);
         byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(text);
-        if (bytes.Length > 1_048_576) throw new ArgumentOutOfRangeException(nameof(text), "Text exceeds 1 MiB of UTF-8.");
+        if (bytes.Length > 1_048_576)
+            throw new ArgumentOutOfRangeException(nameof(text), "Text exceeds 1 MiB of UTF-8.");
         return bytes;
     }
 
     private static void RequirePositive(float value, string name)
     {
-        if (!float.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(name);
+        if (!float.IsFinite(value) || value <= 0)
+            throw new ArgumentOutOfRangeException(name);
     }
 
     private static void ThrowIfFailed(StatusCode status)

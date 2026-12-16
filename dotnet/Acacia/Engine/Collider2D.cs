@@ -10,7 +10,11 @@ namespace Acacia.Engine;
 /// </summary>
 public abstract partial class Collider2D : Component2D
 {
-    internal Collider2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal Collider2D(EntityRef entity)
+    {
+        Entity = entity;
+        Transform2D = Transform2D.For(entity.Inner);
+    }
 
     /// <summary>The shape type of this collider (Circle, Box, Capsule, Polygon, Edge).</summary>
     public ColliderShapeType2D ShapeType
@@ -22,7 +26,8 @@ public abstract partial class Collider2D : Component2D
                 byte t;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_collider2d_get_type(Entity.Inner, (nint)(&t)),
-                    "Failed to read Collider2D.ShapeType");
+                    "Failed to read Collider2D.ShapeType"
+                );
                 var shape = (ColliderShapeType2D)t;
                 EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
                 return shape;
@@ -78,7 +83,11 @@ public abstract partial class Collider2D : Component2D
 
     public CollisionFilter Filter
     {
-        get { var data = ReadProps(); return new(data.CollisionMembership, data.CollisionMask); }
+        get
+        {
+            var data = ReadProps();
+            return new(data.CollisionMembership, data.CollisionMask);
+        }
         set
         {
             var data = ReadProps();
@@ -105,7 +114,8 @@ public abstract partial class Collider2D : Component2D
         FfiColliderProps2D data;
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_collider_props2d_get(Entity.Inner, (nint)(&data)),
-            "Failed to read Collider2D properties");
+            "Failed to read Collider2D properties"
+        );
         return data;
     }
 
@@ -113,6 +123,7 @@ public abstract partial class Collider2D : Component2D
     {
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_collider_props2d_set(Entity.Inner, (nint)(&data)),
-            "Failed to write Collider2D properties");
+            "Failed to write Collider2D properties"
+        );
     }
 }

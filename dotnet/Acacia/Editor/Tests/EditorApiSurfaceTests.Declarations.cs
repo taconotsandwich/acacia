@@ -1,8 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using Acacia.Editor.Build;
-using Acacia.Editor.Settings;
-using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Xunit;
 
@@ -14,25 +11,31 @@ public sealed partial class EditorApiSurfaceTests
     public void StartupSession_DeclaresMenuItemsAndHooksFromTheGeneratedTable()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(DeclaredMenuItems).Assembly.Location });
+            new[] { typeof(DeclaredMenuItems).Assembly.Location }
+        );
         session.Invoke(() =>
         {
             var commandId = "menu:" + DeclaredMenuItems.Path;
             Assert.Contains(
                 new CommandDeclaration(commandId, "Declared Item", "Tests", string.Empty),
-                session.Declarations.Commands);
+                session.Declarations.Commands
+            );
             Assert.Contains(
                 new MenuItemDeclaration(DeclaredMenuItems.Path, commandId, 7),
-                session.Declarations.MenuItems);
+                session.Declarations.MenuItems
+            );
             Assert.Contains(
                 new EditorHookDeclaration("codeInitializing", typeof(DeclaredMenuItems).FullName!, "Initialize", 0),
-                session.Declarations.Hooks);
+                session.Declarations.Hooks
+            );
 
             // The session runs its own copy of this assembly; the build
             // processor it found there is the way to reach it.
-            var loaded = session.BuildProcessorTypes
-                .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
-            var runs = loaded.GetType(typeof(DeclaredMenuItems).FullName!)!
+            var loaded = session
+                .BuildProcessorTypes.Single(type => type.FullName == typeof(SampleBuildProcessor).FullName)
+                .Assembly;
+            var runs = loaded
+                .GetType(typeof(DeclaredMenuItems).FullName!)!
                 .GetProperty(nameof(DeclaredMenuItems.Runs), BindingFlags.Public | BindingFlags.Static)!;
             Assert.Equal(0, runs.GetValue(null));
             EditorCommands.Execute(commandId);
@@ -41,55 +44,81 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void StartupSession_CreatesDeclaredOverlaysWithTheirPanelContentPerViewportAndDestroysThemWhenTheViewportCloses()
+    public void StartupSession_CreatesDeclaredOverlaysWithPanelContentPerViewportAndDestroysOnClose()
     {
         Assembly? loaded = null;
         string[] Events() =>
-            ((IEnumerable<string>)loaded!.GetType(typeof(DeclaredOverlay).FullName!)!
-                .GetProperty(nameof(DeclaredOverlay.Events))!.GetValue(null)!).ToArray();
+            (
+                (IEnumerable<string>)
+                    loaded!
+                        .GetType(typeof(DeclaredOverlay).FullName!)!
+                        .GetProperty(nameof(DeclaredOverlay.Events))!
+                        .GetValue(null)!
+            ).ToArray();
 
-        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-                   new[] { typeof(DeclaredOverlay).Assembly.Location }))
+        using (
+            var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                new[] { typeof(DeclaredOverlay).Assembly.Location }
+            )
+        )
         {
             session.Invoke(() =>
             {
-                loaded = session.BuildProcessorTypes
-                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
+                loaded = session
+                    .BuildProcessorTypes.Single(type => type.FullName == typeof(SampleBuildProcessor).FullName)
+                    .Assembly;
                 Assert.Contains(
                     new EditorOverlayDeclaration(DeclaredOverlay.Id, "Declared Overlay", true),
-                    session.Declarations.Overlays);
+                    session.Declarations.Overlays
+                );
 
                 session.Overlays.OpenViewport("left");
                 session.Overlays.OpenViewport("right");
                 Assert.Equal(new[] { "created left", "panel left", "created right", "panel right" }, Events());
-                var left = Assert.Single(
-                    session.Overlays.Snapshot(),
-                    state => state.Viewport == "left" && state.Id == DeclaredOverlay.Id);
+                var left = Assert.Single(session.Overlays.Snapshot(), state =>
+                    state.Viewport == "left" && state.Id == DeclaredOverlay.Id
+                );
                 Assert.Equal(
-                    new ViewportOverlayState("left", DeclaredOverlay.Id, true, DeclaredOverlay.Document, 0, left.Instance),
-                    left);
+                    new ViewportOverlayState(
+                        "left",
+                        DeclaredOverlay.Id,
+                        true,
+                        DeclaredOverlay.Document,
+                        0,
+                        left.Instance
+                    ),
+                    left
+                );
                 Assert.NotEqual(
                     left.Instance,
-                    Assert.Single(
-                        session.Overlays.Snapshot(),
-                        state => state.Viewport == "right" && state.Id == DeclaredOverlay.Id).Instance);
+                    Assert
+                        .Single(session.Overlays.Snapshot(), state =>
+                            state.Viewport == "right" && state.Id == DeclaredOverlay.Id
+                        )
+                        .Instance
+                );
 
                 session.Overlays.CloseViewport("left");
-                Assert.Equal(new[] { "created left", "panel left", "created right", "panel right", "destroyed left" }, Events());
+                Assert.Equal(
+                    new[] { "created left", "panel left", "created right", "panel right", "destroyed left" },
+                    Events()
+                );
                 Assert.DoesNotContain(session.Overlays.Snapshot(), state => state.Viewport == "left");
             });
         }
 
         Assert.Equal(
             new[] { "created left", "panel left", "created right", "panel right", "destroyed left", "destroyed right" },
-            Events());
+            Events()
+        );
     }
 
     [Fact]
     public void StartupDeclarations_ListDeclaredSettingsPagesWithTheirScopeAndKeywords()
     {
         var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
-            new[] { typeof(DeclaredSettingsPage).Assembly.Location });
+            new[] { typeof(DeclaredSettingsPage).Assembly.Location }
+        );
 
         var page = Assert.Single(declarations.SettingsPages, entry => entry.Path == DeclaredSettingsPage.Path);
         Assert.Equal("user", page.Scope);
@@ -100,13 +129,16 @@ public sealed partial class EditorApiSurfaceTests
     public void StartupDeclarations_ListAssetPostprocessorsInExecutionOrder()
     {
         var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
-            new[] { typeof(DeclaredAssetPostprocessorZFirst).Assembly.Location });
-        var json = JsonSerializer.SerializeToElement(declarations, new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        });
-        var names = json.GetProperty("assetPostprocessors").EnumerateArray()
-            .Select(entry => entry.GetProperty("typeName").GetString() ?? string.Empty).ToArray();
+            new[] { typeof(DeclaredAssetPostprocessorZFirst).Assembly.Location }
+        );
+        var json = JsonSerializer.SerializeToElement(
+            declarations,
+            new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }
+        );
+        var names = json.GetProperty("assetPostprocessors")
+            .EnumerateArray()
+            .Select(entry => entry.GetProperty("typeName").GetString() ?? string.Empty)
+            .ToArray();
         var first = typeof(DeclaredAssetPostprocessorZFirst).FullName!;
         var last = typeof(DeclaredAssetPostprocessorALast).FullName!;
         Assert.Contains(first, names);
@@ -119,16 +151,25 @@ public sealed partial class EditorApiSurfaceTests
     {
         Assembly? loaded = null;
         string[] Events() =>
-            ((IEnumerable<string>)loaded!.GetType(typeof(DeclaredSettingsPage).FullName!)!
-                .GetProperty(nameof(DeclaredSettingsPage.Events))!.GetValue(null)!).ToArray();
+            (
+                (IEnumerable<string>)
+                    loaded!
+                        .GetType(typeof(DeclaredSettingsPage).FullName!)!
+                        .GetProperty(nameof(DeclaredSettingsPage.Events))!
+                        .GetValue(null)!
+            ).ToArray();
 
-        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-                   new[] { typeof(DeclaredSettingsPage).Assembly.Location }))
+        using (
+            var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                new[] { typeof(DeclaredSettingsPage).Assembly.Location }
+            )
+        )
         {
             session.Invoke(() =>
             {
-                loaded = session.BuildProcessorTypes
-                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
+                loaded = session
+                    .BuildProcessorTypes.Single(type => type.FullName == typeof(SampleBuildProcessor).FullName)
+                    .Assembly;
                 var pages = session.SettingsPages;
                 Assert.Null(pages.Snapshot());
                 Assert.Empty(Events());
@@ -138,15 +179,14 @@ public sealed partial class EditorApiSurfaceTests
                 var first = pages.Snapshot()!;
                 Assert.Equal(
                     new SettingsPageState(DeclaredSettingsPage.Path, DeclaredSettingsPage.Document, 0, first.Instance),
-                    first);
+                    first
+                );
                 Assert.Equal(new[] { "new", "create" }, Events());
 
                 var failed = Assert.Throws<InvalidOperationException>(() => pages.Show(BrokenSettingsPage.Path));
                 Assert.Contains(BrokenSettingsPage.Path, failed.Message);
                 Assert.Null(pages.Snapshot());
-                Assert.Equal(
-                    new[] { "new", "create", "deactivate", "broken:create", "broken:deactivate" },
-                    Events());
+                Assert.Equal(new[] { "new", "create", "deactivate", "broken:create", "broken:deactivate" }, Events());
                 Assert.Throws<ArgumentException>(() => pages.Show("Preferences/No Such Page"));
 
                 // The page is kept for the session; its GUI is built anew.
@@ -156,8 +196,19 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Null(pages.Snapshot());
                 pages.Show(DeclaredSettingsPage.Path);
                 Assert.Equal(
-                    new[] { "new", "create", "deactivate", "broken:create", "broken:deactivate", "create", "deactivate", "create" },
-                    Events());
+                    new[]
+                    {
+                        "new",
+                        "create",
+                        "deactivate",
+                        "broken:create",
+                        "broken:deactivate",
+                        "create",
+                        "deactivate",
+                        "create",
+                    },
+                    Events()
+                );
             });
         }
 

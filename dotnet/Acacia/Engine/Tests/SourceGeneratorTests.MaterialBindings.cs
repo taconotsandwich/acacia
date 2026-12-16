@@ -38,14 +38,21 @@ sampler = "main_sampler"
         GeneratorRunResult result = RunMaterialGenerator(
             new InMemoryAdditionalText("/tmp/CharacterSurface.acaciadata", asset),
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
-        ulong signature = XxHash64.Hash(Encoding.UTF8.GetBytes(
-            "Acacia.ProjectMaterial\0color:base_color\0float:rim_width\0vec3:light_direction\0texture:albedo_texture\0"));
+        ulong signature = XxHash64.Hash(
+            Encoding.UTF8.GetBytes(
+                "Acacia.ProjectMaterial\0color:base_color\0float:rim_width\0vec3:light_direction\0texture:"
+                    + "albedo_texture\0"
+            )
+        );
 
         Assert.Contains("namespace Game.Rendering;", source);
         Assert.Contains("public sealed class CharacterSurfaceMaterial : ProjectMaterial", source);
@@ -73,7 +80,8 @@ managed_type = "Game.SharedMaterial"
             new InMemoryAdditionalText("/tmp/first.acaciadata", first),
             new InMemoryAdditionalText("/tmp/second.acaciadata", second),
             out _,
-            out _);
+            out _
+        );
 
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA302");
     }
@@ -89,7 +97,8 @@ managed_type = "Game.namespace.SurfaceMaterial"
         GeneratorRunResult result = RunMaterialGenerator(
             new InMemoryAdditionalText("/tmp/reserved.acaciadata", asset),
             out _,
-            out _);
+            out _
+        );
 
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA301");
     }
@@ -99,7 +108,8 @@ managed_type = "Game.namespace.SurfaceMaterial"
     {
         GeneratorRunResult result = RunServerBuildWithoutEngine(
             new MaterialBindingsGenerator().AsSourceGenerator(),
-            "type = \"acacia.material.materialshader\"\nmanaged_type = \"Game.Surface\"");
+            "type = \"acacia.material.materialshader\"\nmanaged_type = \"Game.Surface\""
+        );
 
         Assert.Empty(result.GeneratedSources);
         Assert.Empty(result.Diagnostics);
@@ -112,11 +122,13 @@ managed_type = "Game.namespace.SurfaceMaterial"
         CSharpCompilation compilation = CSharpCompilation.Create(
             "ServerBuildDescriptorTest",
             references: TrustedPlatformReferences.Framework,
-            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [generator],
             additionalTexts: [new InMemoryAdditionalText("/project/Descriptor.acaciadata", descriptor)],
-            parseOptions: new CSharpParseOptions(preprocessorSymbols: ["ACACIA_SERVER"]));
+            parseOptions: new CSharpParseOptions(preprocessorSymbols: ["ACACIA_SERVER"])
+        );
         driver = driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
         return Assert.Single(driver.GetRunResult().Results);
     }
@@ -124,29 +136,29 @@ managed_type = "Game.namespace.SurfaceMaterial"
     private static GeneratorRunResult RunMaterialGenerator(
         InMemoryAdditionalText additionalText,
         out Compilation output,
-        out ImmutableArray<Diagnostic> diagnostics) =>
-        RunMaterialGenerator(additionalText, null, out output, out diagnostics);
+        out ImmutableArray<Diagnostic> diagnostics
+    ) => RunMaterialGenerator(additionalText, null, out output, out diagnostics);
 
     private static GeneratorRunResult RunMaterialGenerator(
         InMemoryAdditionalText first,
         InMemoryAdditionalText? second,
         out Compilation output,
-        out ImmutableArray<Diagnostic> diagnostics)
+        out ImmutableArray<Diagnostic> diagnostics
+    )
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText("namespace Test { }");
         CSharpCompilation compilation = CSharpCompilation.Create(
             "MaterialBindingsGeneratorTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         AdditionalText[] additionalTexts = second == null ? new[] { first } : new[] { first, second };
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new MaterialBindingsGenerator().AsSourceGenerator() },
-            additionalTexts: additionalTexts);
-        driver = driver.RunGeneratorsAndUpdateCompilation(
-            compilation,
-            out output,
-            out diagnostics);
+            additionalTexts: additionalTexts
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out output, out diagnostics);
         return Assert.Single(driver.GetRunResult().Results);
     }
 
@@ -166,12 +178,13 @@ managed_type = "Game.namespace.SurfaceMaterial"
             new InMemoryAdditionalText("/tmp/first.acaciadata", first),
             new InMemoryAdditionalText("/tmp/second.acaciadata", second),
             out Compilation output,
-            out _);
+            out _
+        );
 
         Assert.Null(result.Exception);
         Assert.Equal(2, result.GeneratedSources.Length);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
     }
 }

@@ -35,13 +35,16 @@ public sealed class EditorMenuDeclarationsTests
 
         Assert.Contains(
             new ShortcutDeclaration(ValidatedMenu.CommandId, "Ctrl+Alt+V", null),
-            session.Declarations.Shortcuts);
+            session.Declarations.Shortcuts
+        );
         Assert.Contains(
             new ShortcutDeclaration(DeclaredMenuRoots.NextId, "F9", RestoredWindow.Id),
-            session.Declarations.Shortcuts);
+            session.Declarations.Shortcuts
+        );
         Assert.Contains(
             new CommandDeclaration(DeclaredMenuRoots.NextId, "Next", "Shortcuts", string.Empty),
-            session.Declarations.Commands);
+            session.Declarations.Commands
+        );
     }
 
     [Fact]
@@ -55,23 +58,28 @@ public sealed class EditorMenuDeclarationsTests
             var action = Assert.Single(session.Declarations.AssetActions, action => action.Id == reimport);
             Assert.Equal(
                 (DeclaredMenuRoots.ReimportPath, "Tests Reimport", 5, reimport),
-                (action.MenuPath, action.DisplayName, action.Order, action.CommandId));
+                (action.MenuPath, action.DisplayName, action.Order, action.CommandId)
+            );
             Assert.Empty(action.Extensions);
             var creation = Assert.Single(session.Declarations.NodeCreations, creation => creation.Id == spawn);
             Assert.Equal(
                 (DeclaredMenuRoots.SpawnPath, "Spawner", 4, spawn),
-                (creation.MenuPath, creation.DisplayName, creation.Order, creation.CommandId));
+                (creation.MenuPath, creation.DisplayName, creation.Order, creation.CommandId)
+            );
             Assert.Empty(creation.Components);
-            Assert.DoesNotContain(
-                session.Declarations.MenuItems,
-                item => item.CommandId == reimport || item.CommandId == spawn);
+            Assert.DoesNotContain(session.Declarations.MenuItems, item =>
+                item.CommandId == reimport || item.CommandId == spawn
+            );
 
             var before = DeclaredMenuRoots.Reimports;
-            AssetActionRegistry.Execute(new AssetActionContext(
-                reimport,
-                Acacia.Engine.AssetId.New(),
-                "assets/texture.png",
-                new Dictionary<string, string>()));
+            AssetActionRegistry.Execute(
+                new AssetActionContext(
+                    reimport,
+                    Acacia.Engine.AssetId.New(),
+                    "assets/texture.png",
+                    new Dictionary<string, string>()
+                )
+            );
             Assert.Equal(before + 1, DeclaredMenuRoots.Reimports);
         });
     }

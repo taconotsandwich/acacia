@@ -1,4 +1,3 @@
-using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Zones;
@@ -58,35 +57,40 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.True(mid.R > 0.7f);
             Assert.Equal(1.0f, mid.A);
 
-            byte[] wireColor = BinaryValueWriter.EncodeTable(new Dictionary<string, object>
-            {
-                ["type"] = "acacia.zone.zoneprofile",
-                ["overrides"] = new object[]
+            byte[] wireColor = BinaryValueWriter.EncodeTable(
+                new Dictionary<string, object>
                 {
-                    new Dictionary<string, object>
+                    ["type"] = "acacia.zone.zoneprofile",
+                    ["overrides"] = new object[]
                     {
-                        ["type_name"] = "acacia.tests.ParityOverride",
-                        ["fields"] = new object[]
+                        new Dictionary<string, object>
                         {
-                            new Dictionary<string, object>
+                            ["type_name"] = "acacia.tests.ParityOverride",
+                            ["fields"] = new object[]
                             {
-                                ["name"] = "tint",
-                                ["overrides"] = true,
-                                ["value"] = new Dictionary<string, object>
+                                new Dictionary<string, object>
                                 {
-                                    ["r"] = 0.25f, ["g"] = 0.5f, ["b"] = 0.75f, ["a"] = 1.0f,
+                                    ["name"] = "tint",
+                                    ["overrides"] = true,
+                                    ["value"] = new Dictionary<string, object>
+                                    {
+                                        ["r"] = 0.25f,
+                                        ["g"] = 0.5f,
+                                        ["b"] = 0.75f,
+                                        ["a"] = 1.0f,
+                                    },
                                 },
-                            },
-                            new Dictionary<string, object>
-                            {
-                                ["name"] = "mode",
-                                ["overrides"] = true,
-                                ["value"] = 2,
+                                new Dictionary<string, object>
+                                {
+                                    ["name"] = "mode",
+                                    ["overrides"] = true,
+                                    ["value"] = 2,
+                                },
                             },
                         },
                     },
-                },
-            });
+                }
+            );
             using var decoded = ZoneProfileAsset.Decode(wireColor);
             var got = Assert.IsType<ParityZoneOverride>(decoded.Get(parity));
             Assert.Equal(new Color(0.25f, 0.5f, 0.75f, 1.0f), got.Tint.Value);
@@ -96,7 +100,8 @@ public sealed partial class ZoneOverrideRuntimeTests
             var block = new ZoneFieldBlock(dynamicBinding);
             var before = block.Clone();
             var badEnum = Assert.Throws<ZoneError>(() =>
-                block.Set("mode", ZoneValue<ZoneFieldValue>.Set(new ZoneFieldValue.Enum(99))));
+                block.Set("mode", ZoneValue<ZoneFieldValue>.Set(new ZoneFieldValue.Enum(99)))
+            );
             Assert.Equal(ZoneErrorCode.InvalidValue, badEnum.Code);
             Assert.Equal(before.Get("mode"), block.Get("mode"));
 
@@ -133,26 +138,31 @@ public sealed partial class ZoneOverrideRuntimeTests
             Assert.Equal(ZoneErrorCode.StaleBinding, Assert.Throws<ZoneError>(() => _ = oldBinding.Schema).Code);
             Assert.Equal("acacia.tests.ParityOverride", newBinding.Schema.TypeName);
 
-            ZoneDeclarations.Declare("test:managed-asm", new[]
-            {
-                new ZoneSchema(
-                    "acacia.tests.DeclaredOnly",
-                    ZoneResolveMode.Ordered,
-                    new[]
-                    {
-                        new ZoneFieldSchema(
-                            "intensity",
-                            ZoneValueKind.F32,
-                            new ZoneFieldValue.F32(1.0f),
-                            ZoneBlend.Lerp,
-                            "Intensity",
-                            "",
-                            null,
-                            Array.Empty<ZoneEnumValue>(),
-                            null,
-                            null),
-                    }),
-            });
+            ZoneDeclarations.Declare(
+                "test:managed-asm",
+                new[]
+                {
+                    new ZoneSchema(
+                        "acacia.tests.DeclaredOnly",
+                        ZoneResolveMode.Ordered,
+                        new[]
+                        {
+                            new ZoneFieldSchema(
+                                "intensity",
+                                ZoneValueKind.F32,
+                                new ZoneFieldValue.F32(1.0f),
+                                ZoneBlend.Lerp,
+                                "Intensity",
+                                "",
+                                null,
+                                Array.Empty<ZoneEnumValue>(),
+                                null,
+                                null
+                            ),
+                        }
+                    ),
+                }
+            );
             ZoneDeclarations.Begin();
             ZoneDeclarations.Complete();
             Assert.Contains(ZoneOverrideRegistry.Schemas, s => s.TypeName == "acacia.tests.DeclaredOnly");
@@ -191,7 +201,7 @@ public sealed partial class ZoneOverrideRuntimeTests
         {
             using (var batch = ZoneOverrideRegistry.BeginRegistration("acacia-audio-spatial-test"))
             {
-                using var _s = batch.Register<AudioReverbSend>();
+                using var s = batch.Register<AudioReverbSend>();
                 batch.Commit();
             }
 

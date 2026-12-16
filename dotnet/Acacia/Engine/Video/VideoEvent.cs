@@ -10,7 +10,8 @@ public readonly struct VideoEvent
         VideoSurface surface,
         bool surfaceIsStable,
         uint generation,
-        VideoPlaybackError? error)
+        VideoPlaybackError? error
+    )
     {
         Kind = kind;
         Entity = entity;

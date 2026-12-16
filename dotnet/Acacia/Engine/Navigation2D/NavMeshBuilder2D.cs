@@ -24,7 +24,15 @@ public sealed class NavMeshBuilder2D : IDisposable
         unsafe
         {
             fixed (Vec2* ptr = nativePoints)
-                RequireTrue(NativeMethods.acacia_nav2d_builder_add_outline(_handle, (IntPtr)ptr, (uint)nativePoints.Length, areaId ?? 255), nameof(AddOutline));
+                RequireTrue(
+                    NativeMethods.acacia_nav2d_builder_add_outline(
+                        _handle,
+                        (IntPtr)ptr,
+                        (uint)nativePoints.Length,
+                        areaId ?? 255
+                    ),
+                    nameof(AddOutline)
+                );
         }
     }
 
@@ -33,7 +41,10 @@ public sealed class NavMeshBuilder2D : IDisposable
         ThrowIfDisposed();
         NavigationGuards.RequireFinite(center, nameof(center));
         NavigationGuards.RequirePositive(radius, nameof(radius));
-        RequireTrue(NativeMethods.acacia_nav2d_builder_add_obstacle_circle(_handle, ToNative(center), radius), nameof(AddObstacleCircle));
+        RequireTrue(
+            NativeMethods.acacia_nav2d_builder_add_obstacle_circle(_handle, ToNative(center), radius),
+            nameof(AddObstacleCircle)
+        );
     }
 
     public void AddObstacleBox(Vector2 center, Vector2 halfExtents, float rotation = 0f)
@@ -43,7 +54,15 @@ public sealed class NavMeshBuilder2D : IDisposable
         NavigationGuards.RequirePositive(halfExtents.X, nameof(halfExtents));
         NavigationGuards.RequirePositive(halfExtents.Y, nameof(halfExtents));
         NavigationGuards.RequireFinite(rotation, nameof(rotation));
-        RequireTrue(NativeMethods.acacia_nav2d_builder_add_obstacle_box(_handle, ToNative(center), ToNative(halfExtents), rotation), nameof(AddObstacleBox));
+        RequireTrue(
+            NativeMethods.acacia_nav2d_builder_add_obstacle_box(
+                _handle,
+                ToNative(center),
+                ToNative(halfExtents),
+                rotation
+            ),
+            nameof(AddObstacleBox)
+        );
     }
 
     public void AddObstaclePolygon(ReadOnlySpan<Vector2> points)
@@ -53,7 +72,14 @@ public sealed class NavMeshBuilder2D : IDisposable
         unsafe
         {
             fixed (Vec2* ptr = nativePoints)
-                RequireTrue(NativeMethods.acacia_nav2d_builder_add_obstacle_polygon(_handle, (IntPtr)ptr, (uint)nativePoints.Length), nameof(AddObstaclePolygon));
+                RequireTrue(
+                    NativeMethods.acacia_nav2d_builder_add_obstacle_polygon(
+                        _handle,
+                        (IntPtr)ptr,
+                        (uint)nativePoints.Length
+                    ),
+                    nameof(AddObstaclePolygon)
+                );
         }
     }
 
@@ -64,7 +90,14 @@ public sealed class NavMeshBuilder2D : IDisposable
         unsafe
         {
             fixed (Vec2* ptr = nativePoints)
-                RequireTrue(NativeMethods.acacia_nav2d_builder_add_obstacle_polyline(_handle, (IntPtr)ptr, (uint)nativePoints.Length), nameof(AddObstaclePolyline));
+                RequireTrue(
+                    NativeMethods.acacia_nav2d_builder_add_obstacle_polyline(
+                        _handle,
+                        (IntPtr)ptr,
+                        (uint)nativePoints.Length
+                    ),
+                    nameof(AddObstaclePolyline)
+                );
         }
     }
 
@@ -73,7 +106,8 @@ public sealed class NavMeshBuilder2D : IDisposable
         ThrowIfDisposed();
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav2d_builder_add_sources(_handle, root.Inner),
-            $"NavMeshBuilder2D.{nameof(AddSources)} failed");
+            $"NavMeshBuilder2D.{nameof(AddSources)} failed"
+        );
     }
 
     public void Bake(uint agentTypeId, NavMeshBakeSettings2D settings)
@@ -83,7 +117,8 @@ public sealed class NavMeshBuilder2D : IDisposable
             throw new ArgumentOutOfRangeException(nameof(settings), "MaxVertsPerPoly must be at least 3.");
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agentTypeId),
-            $"NavMeshBuilder2D.{nameof(Bake)} failed");
+            $"NavMeshBuilder2D.{nameof(Bake)} failed"
+        );
     }
 
     public void Clear()

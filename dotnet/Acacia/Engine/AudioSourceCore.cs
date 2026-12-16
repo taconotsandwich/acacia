@@ -25,7 +25,8 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
         if (options.Placement.HasValue)
             throw new ArgumentException(
                 "Audio source owns voice placement; omit Placement from play options.",
-                nameof(options));
+                nameof(options)
+            );
         unsafe
         {
             using var scope = new AudioPlayScope(options);
@@ -46,8 +47,10 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
                     scope.Ambisonic,
                     scope.AttenuationCurve,
                     scope.AttenuationCurveCount,
-                    (nint)(&voiceId)),
-                $"{vtable.Label} play failed");
+                    (nint)(&voiceId)
+                ),
+                $"{vtable.Label} play failed"
+            );
             return new AudioVoice(voiceId);
         }
     }
@@ -63,19 +66,17 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
         AudioInterop.Check(vtable.SetSound(Entity, sound.Handle), $"{vtable.Label} sound assignment failed");
     }
 
-    internal void ClearSound() =>
-        AudioInterop.Check(vtable.ClearSound(Entity), $"{vtable.Label} sound clear failed");
+    internal void ClearSound() => AudioInterop.Check(vtable.ClearSound(Entity), $"{vtable.Label} sound clear failed");
 
     internal void StopAll(float fadeSeconds) =>
         AudioInterop.Check(
             vtable.StopAll(Entity, AudioVoice.SecondsToMilliseconds(fadeSeconds)),
-            $"{vtable.Label} stop failed");
+            $"{vtable.Label} stop failed"
+        );
 
-    internal void PauseAll() =>
-        AudioInterop.Check(vtable.PauseAll(Entity), $"{vtable.Label} pause failed");
+    internal void PauseAll() => AudioInterop.Check(vtable.PauseAll(Entity), $"{vtable.Label} pause failed");
 
-    internal void ResumeAll() =>
-        AudioInterop.Check(vtable.ResumeAll(Entity), $"{vtable.Label} resume failed");
+    internal void ResumeAll() => AudioInterop.Check(vtable.ResumeAll(Entity), $"{vtable.Label} resume failed");
 
     internal bool IsPlaying => ReadData().IsPlaying != 0;
 
@@ -180,13 +181,15 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
     internal AudioCone? GetCone(Vector3 forward)
     {
         FfiAudioSource data = ReadData();
-        return data.ConeEnabled == 0 ? null : new AudioCone
-        {
-            InnerAngle = data.ConeInnerAngle,
-            OuterAngle = data.ConeOuterAngle,
-            OuterGain = data.ConeOuterGain,
-            Forward = forward,
-        };
+        return data.ConeEnabled == 0
+            ? null
+            : new AudioCone
+            {
+                InnerAngle = data.ConeInnerAngle,
+                OuterAngle = data.ConeOuterAngle,
+                OuterGain = data.ConeOuterGain,
+                Forward = forward,
+            };
     }
 
     internal void SetCone(AudioCone? value)

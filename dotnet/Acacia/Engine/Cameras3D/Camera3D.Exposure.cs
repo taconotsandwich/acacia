@@ -9,22 +9,44 @@ public sealed partial class Camera3D
     /// <summary>The EV100 this camera exposes at in Fixed mode, and starts from in Automatic mode.</summary>
     public float ExposureEv100
     {
-        get { unsafe { return ReadNativeCamera().ExposureEv100; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureEv100;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureEv100 = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureEv100 = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     /// <summary>Stops added to the exposure in every mode. Positive values brighten the image.</summary>
     public float ExposureCompensation
     {
-        get { unsafe { return ReadNativeCamera().ExposureCompensation; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureCompensation;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureCompensation = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureCompensation = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
@@ -61,22 +83,44 @@ public sealed partial class Camera3D
     /// <summary>The darkest EV100 Automatic exposure goes to.</summary>
     public float ExposureMinEv100
     {
-        get { unsafe { return ReadNativeCamera().ExposureMinEv100; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureMinEv100;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureMinEv100 = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureMinEv100 = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     /// <summary>The brightest EV100 Automatic exposure goes to.</summary>
     public float ExposureMaxEv100
     {
-        get { unsafe { return ReadNativeCamera().ExposureMaxEv100; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureMaxEv100;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureMaxEv100 = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureMaxEv100 = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
@@ -86,44 +130,90 @@ public sealed partial class Camera3D
     /// </summary>
     public float ExposureDarkToLightSpeed
     {
-        get { unsafe { return ReadNativeCamera().ExposureDarkToLightSpeed; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureDarkToLightSpeed;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureDarkToLightSpeed = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureDarkToLightSpeed = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
-    /// <summary>How fast Automatic exposure follows a view that gets darker, as <see cref="ExposureDarkToLightSpeed"/>.</summary>
+    /// <summary>
+    /// How fast Automatic exposure follows a view that gets darker, as <see cref="ExposureDarkToLightSpeed"/>.
+    /// </summary>
     public float ExposureLightToDarkSpeed
     {
-        get { unsafe { return ReadNativeCamera().ExposureLightToDarkSpeed; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureLightToDarkSpeed;
+            }
+        }
         set
         {
             RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureLightToDarkSpeed = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureLightToDarkSpeed = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     /// <summary>Which part of the view Automatic exposure meters.</summary>
     public ExposureMetering ExposureMetering
     {
-        get { unsafe { return ReadNativeCamera().ExposureMetering; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureMetering;
+            }
+        }
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureMetering = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureMetering = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
     /// <summary>The share of the darkest points Automatic exposure leaves out of its average, in percent.</summary>
     public float ExposureLowPercent
     {
-        get { unsafe { return ReadNativeCamera().ExposureLowPercent; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureLowPercent;
+            }
+        }
         set
         {
             RequirePercent(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureLowPercent = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureLowPercent = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
@@ -133,11 +223,22 @@ public sealed partial class Camera3D
     /// </summary>
     public float ExposureHighPercent
     {
-        get { unsafe { return ReadNativeCamera().ExposureHighPercent; } }
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().ExposureHighPercent;
+            }
+        }
         set
         {
             RequirePercent(value, nameof(value));
-            unsafe { var data = ReadNativeCamera(); data.ExposureHighPercent = value; WriteNativeCamera(data); }
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                data.ExposureHighPercent = value;
+                WriteNativeCamera(data);
+            }
         }
     }
 
@@ -156,7 +257,8 @@ public sealed partial class Camera3D
                 float ev100;
                 ThrowIfFailed(
                     NativeMethods.acacia_camera3d_get_exposure_ev100(Entity.Inner, (nint)(&ev100)),
-                    "failed to read the Camera3D exposure");
+                    "failed to read the Camera3D exposure"
+                );
                 return ev100;
             }
         }
@@ -199,7 +301,8 @@ public sealed partial class Camera3D
                 settings.Ev100,
                 settings.Compensation,
                 settings.MinEv100,
-                settings.MaxEv100);
+                settings.MaxEv100
+            );
             var resolved = query.Resolve(binding, @base);
             return settings with
             {

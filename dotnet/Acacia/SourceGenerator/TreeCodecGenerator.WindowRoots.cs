@@ -13,7 +13,9 @@ namespace Acacia.SourceGenerator
     /// </summary>
     public partial class TreeCodecGenerator
     {
-        /// <summary>True when <paramref name="type"/> is a class deriving from <c>Acacia.Editor.Windows.EditorWindow</c>.</summary>
+        /// <summary>
+        /// True when <paramref name="type"/> is a class deriving from <c>Acacia.Editor.Windows.EditorWindow</c>.
+        /// </summary>
         internal static bool IsWindow(INamedTypeSymbol type) =>
             type.TypeKind == TypeKind.Class && GeneratorTypes.InheritsFrom(type, IsWindowBase);
 
@@ -45,14 +47,17 @@ namespace Acacia.SourceGenerator
                     type.CanonicalName(),
                     isClass: true,
                     owned: true,
-                    dataAsset: false);
+                    dataAsset: false
+                );
                 _objects.Add(type, model);
                 _pending.Enqueue(model);
                 roots.Add(model);
                 return true;
             }
 
-            /// <summary>Where the stored fields of a window end: at <c>EditorWindow</c>; null for any other type.</summary>
+            /// <summary>
+            /// Where the stored fields of a window end: at <c>EditorWindow</c>; null for any other type.
+            /// </summary>
             private static Func<INamedTypeSymbol, bool>? WindowStop(INamedTypeSymbol type) =>
                 IsWindow(type) ? IsWindowBase : (Func<INamedTypeSymbol, bool>?)null;
 

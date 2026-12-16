@@ -14,28 +14,32 @@ public class TransformBatchApiTests
             nameof(Transform3D.GetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform3D>),
-            typeof(Span<Vector3>));
+            typeof(Span<Vector3>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform3D),
             nameof(Transform3D.SetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform3D>),
-            typeof(ReadOnlySpan<Vector3>));
+            typeof(ReadOnlySpan<Vector3>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform3D),
             nameof(Transform3D.GetWorldPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform3D>),
-            typeof(Span<Vector3>));
+            typeof(Span<Vector3>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform3D),
             nameof(Transform3D.GetWorldRotations),
             typeof(void),
             typeof(ReadOnlySpan<Transform3D>),
-            typeof(Span<Quaternion>));
+            typeof(Span<Quaternion>)
+        );
     }
 
     [Fact]
@@ -46,42 +50,48 @@ public class TransformBatchApiTests
             nameof(Transform2D.GetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
-            typeof(Span<Vector2>));
+            typeof(Span<Vector2>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.SetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
-            typeof(ReadOnlySpan<Vector2>));
+            typeof(ReadOnlySpan<Vector2>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.GetLocalRotations),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
-            typeof(Span<float>));
+            typeof(Span<float>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.SetLocalRotations),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
-            typeof(ReadOnlySpan<float>));
+            typeof(ReadOnlySpan<float>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.GetWorldPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
-            typeof(Span<Vector2>));
+            typeof(Span<Vector2>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.GetWorldRotations),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
-            typeof(Span<float>));
+            typeof(Span<float>)
+        );
     }
 
     [Fact]
@@ -95,8 +105,12 @@ public class TransformBatchApiTests
         Assert.Throws<ArgumentException>(() => Transform3D.SetLocalPositions(transforms, Array.Empty<Vector3>()));
         Assert.Throws<ArgumentException>(() => Transform3D.GetWorldPositions(transforms, Array.Empty<Vector3>()));
         Assert.Throws<ArgumentException>(() => Transform3D.GetWorldRotations(transforms, Array.Empty<Quaternion>()));
-        Assert.Throws<ArgumentException>(() => Transform3D.GetLocalPositions(new Transform3D[] { null! }, new Vector3[1]));
-        Assert.Throws<ArgumentException>(() => Transform3D.SetLocalPositions(new Transform3D[] { null! }, new Vector3[1]));
+        Assert.Throws<ArgumentException>(() =>
+            Transform3D.GetLocalPositions(new Transform3D[] { null! }, new Vector3[1])
+        );
+        Assert.Throws<ArgumentException>(() =>
+            Transform3D.SetLocalPositions(new Transform3D[] { null! }, new Vector3[1])
+        );
     }
 
     [Fact]
@@ -112,20 +126,28 @@ public class TransformBatchApiTests
         Assert.Throws<ArgumentException>(() => Transform2D.SetLocalRotations(transforms, Array.Empty<float>()));
         Assert.Throws<ArgumentException>(() => Transform2D.GetWorldPositions(transforms, Array.Empty<Vector2>()));
         Assert.Throws<ArgumentException>(() => Transform2D.GetWorldRotations(transforms, Array.Empty<float>()));
-        Assert.Throws<ArgumentException>(() => Transform2D.GetLocalPositions(new Transform2D[] { null! }, new Vector2[1]));
-        Assert.Throws<ArgumentException>(() => Transform2D.SetLocalRotations(new Transform2D[] { null! }, new float[1]));
+        Assert.Throws<ArgumentException>(() =>
+            Transform2D.GetLocalPositions(new Transform2D[] { null! }, new Vector2[1])
+        );
+        Assert.Throws<ArgumentException>(() =>
+            Transform2D.SetLocalRotations(new Transform2D[] { null! }, new float[1])
+        );
     }
 
-    private static void AssertNoPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
+    private static void AssertNoPublicStaticMethod(
+        Type hostType,
+        string name,
+        Type returnType,
+        params Type[] parameterTypes
+    )
     {
         var method = hostType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .SingleOrDefault(candidate =>
                 candidate.Name == name
                 && candidate.ReturnType == returnType
-                && candidate.GetParameters()
-                    .Select(parameter => parameter.ParameterType)
-                    .SequenceEqual(parameterTypes));
+                && candidate.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(parameterTypes)
+            );
 
         Assert.Null(method);
     }

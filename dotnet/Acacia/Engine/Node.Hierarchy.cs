@@ -1,5 +1,5 @@
-using System.Numerics;
 using System.ComponentModel;
+using System.Numerics;
 
 namespace Acacia.Engine;
 
@@ -53,9 +53,10 @@ public partial class Node
             RequireParentWorldPose(Dimension, parent);
         }
 
-        var status = parent == null
-            ? NativeMethods.acacia_entity_remove_parent(Inner)
-            : NativeMethods.acacia_entity_set_parent(Inner, parent.Inner);
+        var status =
+            parent == null
+                ? NativeMethods.acacia_entity_remove_parent(Inner)
+                : NativeMethods.acacia_entity_set_parent(Inner, parent.Inner);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Node reparent failed", status));
 
@@ -77,7 +78,8 @@ public partial class Node
     public AcaciaAwaitable<Node> SpawnChildAsync(
         AssetRef<NodeAsset> asset,
         SpawnOptions options = default,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         EnsureAlive();
         var childOptions = options with { Parent = this };
@@ -119,10 +121,7 @@ public partial class Node
             && options.Parent != null
             && options.KeepWorldPose
             && !options.Pose2D.HasValue;
-        if (!hasRequested3DPose
-            && dimension == NodeDimension.D3
-            && options.Parent != null
-            && options.KeepWorldPose)
+        if (!hasRequested3DPose && dimension == NodeDimension.D3 && options.Parent != null && options.KeepWorldPose)
         {
             var sourcePose = Require<Transform3D>().WorldPose;
             hasRequested3DPose = true;
@@ -131,9 +130,7 @@ public partial class Node
             requested3DScale = sourcePose.Scale;
         }
 
-        bool attachInNative = options.Parent != null
-            && !hasRequested3DPose
-            && !options.Pose2D.HasValue;
+        bool attachInNative = options.Parent != null && !hasRequested3DPose && !options.Pose2D.HasValue;
         Node? nativeParent = attachInNative ? options.Parent : null;
 
         // Without the native attach, the clone is made unparented and reparented below
@@ -143,8 +140,7 @@ public partial class Node
 
         // For a 2D keep-world-pose clone, capture the source's world transform before
         // the clone attaches so it can be restored with 2D math afterwards.
-        NodePose2D? saved2D =
-            keepWorldPose2D ? Require<Transform2D>().WorldPose : null;
+        NodePose2D? saved2D = keepWorldPose2D ? Require<Transform2D>().WorldPose : null;
 
         unsafe
         {
@@ -161,7 +157,8 @@ public partial class Node
                 requested3DRotation.Z,
                 requested3DRotation.W,
                 (byte)(hasRequested3DPose ? 1 : 0),
-                (IntPtr)(&clonedBits));
+                (IntPtr)(&clonedBits)
+            );
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Node clone failed", status));
 
@@ -206,10 +203,10 @@ public partial class Node
             StatusCode status = NativeMethods.acacia_node_destroy_batch(
                 (IntPtr)entityPtr,
                 (IntPtr)statusPtr,
-                (UIntPtr)count);
+                (UIntPtr)count
+            );
             ThrowIfDestroyBatchFailed(status, statuses, "Node destroy batch failed");
         }
-
     }
 
     /// <summary>Destroy this live node and its descendants on a later engine tick.</summary>
@@ -250,7 +247,8 @@ public partial class Node
     /// Try to get a component or script attached to this node.
     /// ECS-backed components return stable wrappers keyed by entity generation and exact component kind.
     /// </summary>
-    public bool TryGet<T>(out T? component) where T : Component
+    public bool TryGet<T>(out T? component)
+        where T : Component
     {
         if (!IsAlive)
         {
@@ -261,21 +259,28 @@ public partial class Node
         return ComponentRegistry.TryGet(Inner, out component);
     }
 
-    /// <summary>Get a component or script attached to this node, or <c>null</c> when the exact component is absent.</summary>
-    public T? Get<T>() where T : Component =>
-        TryGet<T>(out var component) ? component : null;
+    /// <summary>
+    /// Get a component or script attached to this node, or <c>null</c> when the exact component is absent.
+    /// </summary>
+    public T? Get<T>()
+        where T : Component => TryGet<T>(out var component) ? component : null;
 
     /// <summary>Get a required component or script, throwing if absent.</summary>
-    public T Require<T>() where T : Component =>
-        Get<T>() ?? throw new InvalidOperationException(
-            $"Node '{Name}' (dimension {TryGetDimension()}) does not have component {typeof(T).Name}.");
+    public T Require<T>()
+        where T : Component =>
+        Get<T>()
+        ?? throw new InvalidOperationException(
+            $"Node '{Name}' (dimension {TryGetDimension()}) does not have component {typeof(T).Name}."
+        );
 
     /// <summary>Resolve a relative child path from this node.</summary>
     public Node? GetNode(NodePath path)
     {
         string[] segments = RuntimeReferenceGuards.RequirePathSegments(path, nameof(path), allowSelf: true);
-        if (!IsAlive) return null;
-        if (segments.Length == 0) return this;
+        if (!IsAlive)
+            return null;
+        if (segments.Length == 0)
+            return this;
 
         Node? current = this;
         foreach (var segment in segments)
@@ -295,8 +300,11 @@ public partial class Node
     }
 
     public bool Equals(Node? other) => other != null && Inner.Bits == other.Inner.Bits;
+
     public override bool Equals(object? obj) => obj is Node node && Equals(node);
+
     public override int GetHashCode() => Inner.Bits.GetHashCode();
+
     public override string ToString() => $"Node({Name})";
 
     internal void EnsureAlive()
@@ -442,7 +450,8 @@ public partial class Node
         int resultsPerNode,
         int outputLength,
         string resultsPerNodeName,
-        string outputName)
+        string outputName
+    )
     {
         if (resultsPerNode <= 0)
             throw new ArgumentOutOfRangeException(resultsPerNodeName, "Results per node must be greater than zero.");
@@ -457,7 +466,8 @@ public partial class Node
         Span<int> counts,
         Span<Node?> children,
         int queryCount,
-        int childrenPerNode)
+        int childrenPerNode
+    )
     {
         for (var queryIndex = 0; queryIndex < queryCount; queryIndex++)
         {
@@ -469,8 +479,7 @@ public partial class Node
         }
     }
 
-    private static Node? FromHierarchyEntity(Entity entity) =>
-        entity.Bits == 0 ? null : new Node(entity);
+    private static Node? FromHierarchyEntity(Entity entity) => entity.Bits == 0 ? null : new Node(entity);
 
     private static unsafe void WithUtf8(string value, Action<IntPtr, int> action)
     {

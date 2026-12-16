@@ -4,9 +4,11 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Tweening;
 
-internal static class TweenTypedValue<T> where T : unmanaged
+internal static class TweenTypedValue<T>
+    where T : unmanaged
 {
-    internal static ValueShape Shape => typeof(T) == typeof(float) ? ValueShape.Float
+    internal static ValueShape Shape =>
+        typeof(T) == typeof(float) ? ValueShape.Float
         : typeof(T) == typeof(Vector2) ? ValueShape.Vec2
         : typeof(T) == typeof(Vector3) ? ValueShape.Vec3
         : typeof(T) == typeof(Vector4) ? ValueShape.Vec4
@@ -43,11 +45,28 @@ internal static class TweenTypedValue<T> where T : unmanaged
             var color = new Color(value.X, value.Y, value.Z, value.W);
             return Unsafe.As<Color, T>(ref color);
         }
-        if (typeof(T) == typeof(float)) { float v = value.X; return Unsafe.As<float, T>(ref v); }
-        if (typeof(T) == typeof(Vector2)) { var v = new Vector2(value.X, value.Y); return Unsafe.As<Vector2, T>(ref v); }
-        if (typeof(T) == typeof(Vector3)) { var v = new Vector3(value.X, value.Y, value.Z); return Unsafe.As<Vector3, T>(ref v); }
-        if (typeof(T) == typeof(Vector4)) return Unsafe.As<Vector4, T>(ref value);
-        if (typeof(T) == typeof(Quaternion)) { var v = new Quaternion(value.X, value.Y, value.Z, value.W); return Unsafe.As<Quaternion, T>(ref v); }
+        if (typeof(T) == typeof(float))
+        {
+            float v = value.X;
+            return Unsafe.As<float, T>(ref v);
+        }
+        if (typeof(T) == typeof(Vector2))
+        {
+            var v = new Vector2(value.X, value.Y);
+            return Unsafe.As<Vector2, T>(ref v);
+        }
+        if (typeof(T) == typeof(Vector3))
+        {
+            var v = new Vector3(value.X, value.Y, value.Z);
+            return Unsafe.As<Vector3, T>(ref v);
+        }
+        if (typeof(T) == typeof(Vector4))
+            return Unsafe.As<Vector4, T>(ref value);
+        if (typeof(T) == typeof(Quaternion))
+        {
+            var v = new Quaternion(value.X, value.Y, value.Z, value.W);
+            return Unsafe.As<Quaternion, T>(ref v);
+        }
         throw TweenErrors.Create(TweenError.TypeMismatch);
     }
 
@@ -55,8 +74,10 @@ internal static class TweenTypedValue<T> where T : unmanaged
     {
         TweenGuards.RequireQuaternion(value, nameof(value));
         var components = new Vector4(value.X, value.Y, value.Z, value.W);
-        float scale = Math.Max(Math.Max(Math.Abs(value.X), Math.Abs(value.Y)),
-            Math.Max(Math.Abs(value.Z), Math.Abs(value.W)));
+        float scale = Math.Max(
+            Math.Max(Math.Abs(value.X), Math.Abs(value.Y)),
+            Math.Max(Math.Abs(value.Z), Math.Abs(value.W))
+        );
         return Vector4.Normalize(components / scale);
     }
 }

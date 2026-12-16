@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 public sealed class InputDebuggerTests
 {
     [Fact]
-    public void debugger_lists_handlers_by_execution_order_with_their_owner()
+    public void DebuggerListsHandlersByExecutionOrderWithTheirOwner()
     {
         InputSession.End();
         var calls = new List<string>();
@@ -26,8 +26,22 @@ public sealed class InputDebuggerTests
             var snapshot = Input.GetHandlers();
             var started = snapshot.Where(row => row.Event == "Started").ToArray();
             Assert.Equal(new[] { -5, 0, 0, 5 }, started.Select(row => row.ExecutionOrder));
-            Assert.Equal(new[] { typeof(InputDebuggerEarlyScript).FullName!, "Session", "Session", typeof(InputDebuggerLateScript).FullName! }, started.Select(row => row.Owner));
-            Assert.All(started, row => { Assert.Equal(2, row.UserIndex); Assert.Equal(17UL, row.ActionId); Assert.True(row.Enabled); });
+            Assert.Equal(
+                new[]
+                {
+                    typeof(InputDebuggerEarlyScript).FullName!,
+                    "Session",
+                    "Session",
+                    typeof(InputDebuggerLateScript).FullName!,
+                },
+                started.Select(row => row.Owner)
+            );
+            Assert.All(started, row =>
+            {
+                Assert.Equal(2, row.UserIndex);
+                Assert.Equal(17UL, row.ActionId);
+                Assert.True(row.Enabled);
+            });
             Assert.EndsWith(first.Method.Name, started[1].Method);
             Assert.EndsWith(second.Method.Name, started[2].Method);
             var invoker = new Invoker();
@@ -37,7 +51,9 @@ public sealed class InputDebuggerTests
             Assert.Equal(4, Input.GetHandlers().Count);
             Assert.Equal(5, snapshot.Count);
             late.TryDeactivateLifecycle();
-            Assert.All(Input.GetHandlers().Where(row => row.Owner == typeof(InputDebuggerLateScript).FullName), row => Assert.False(row.Enabled));
+            Assert.All(Input.GetHandlers().Where(row => row.Owner == typeof(InputDebuggerLateScript).FullName), row =>
+                Assert.False(row.Enabled)
+            );
         }
         finally
         {

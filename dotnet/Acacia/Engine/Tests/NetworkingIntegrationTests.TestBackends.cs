@@ -24,8 +24,8 @@ using Acacia.Engine.Networking;
 
 namespace Acacia.Engine.Tests;
 
-public sealed partial class NetworkingIntegrationTests {
-
+public sealed partial class NetworkingIntegrationTests
+{
     private sealed class StopFailsOnceBackend : INetBackend, IManagedNetEventSource
     {
         private readonly byte _eventKind;
@@ -43,13 +43,16 @@ public sealed partial class NetworkingIntegrationTests {
         public ulong DroppedEventCount => 0;
 
         public void Tick() { }
+
         public void Listen(NetworkServerOptions options) { }
+
         public ClientId Connect(NetworkClientOptions options) => new(1);
+
         public void Disconnect(ClientId conn) { }
+
         public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => Array.Empty<ClientId>();
-        public bool TryGetAuthenticatedIdentity(
-            ClientId client,
-            out JoinTicketIdentity? identity)
+
+        public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
         {
             identity = null;
             return false;
@@ -63,23 +66,14 @@ public sealed partial class NetworkingIntegrationTests {
         }
 
         public void RegisterSend(ulong typeId, ChannelKind channel) { }
+
         public void RegisterRecv(ulong typeId, ChannelKind channel) { }
-        public void SendBytes(
-            ClientId target,
-            ulong typeId,
-            ChannelKind channel,
-            ReadOnlySpan<byte> payload)
-        { }
-        public void BroadcastBytes(
-            ulong typeId,
-            ChannelKind channel,
-            ReadOnlySpan<byte> payload)
-        { }
-        public uint RpcSend(
-            ulong typeId,
-            byte targetKind,
-            ulong targetConn,
-            ReadOnlySpan<byte> payload) => 0;
+
+        public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
+
+        public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
+
+        public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) => 0;
 
         public int DrainEvents(Span<NetLifecycleEvent> destination)
         {
@@ -89,20 +83,24 @@ public sealed partial class NetworkingIntegrationTests {
                 (NetLifecycleEventKind)_eventKind,
                 new ClientId(1),
                 HasConnection: true,
-                DisconnectReason: 1);
+                DisconnectReason: 1
+            );
             _eventPending = false;
             return 1;
         }
 
         public int InboxLen(ulong typeId) => 0;
+
         public int InboxNextPayloadLen(ulong typeId) => 0;
+
         public int DrainInbox(
             ulong typeId,
             FfiRawIncoming[] records,
             int recordCapacity,
             byte[] payloadBuffer,
             int payloadCapacity,
-            out int payloadUsed)
+            out int payloadUsed
+        )
         {
             payloadUsed = 0;
             return 0;
@@ -223,8 +221,7 @@ public sealed partial class NetworkingIntegrationTests {
 
         public uint CompleteDisconnect(ulong requestId, bool accepted)
         {
-            if (!_activeDisconnectLease.HasValue
-                || _activeDisconnectLease.Value.RequestId != requestId)
+            if (!_activeDisconnectLease.HasValue || _activeDisconnectLease.Value.RequestId != requestId)
             {
                 return (uint)NetError.Conflict;
             }
@@ -243,8 +240,7 @@ public sealed partial class NetworkingIntegrationTests {
                 RequestDisconnect(peer);
                 return 0;
             }
-            if (_inboundStatuses.TryDequeue(out uint status)
-                && status != (uint)NetError.None)
+            if (_inboundStatuses.TryDequeue(out uint status) && status != (uint)NetError.None)
             {
                 return status;
             }
@@ -263,10 +259,7 @@ public sealed partial class NetworkingIntegrationTests {
             return 0;
         }
 
-        public uint LeaseOutbound(
-            byte[] payload,
-            int capacity,
-            out FfiReplicationBridgeLease lease)
+        public uint LeaseOutbound(byte[] payload, int capacity, out FfiReplicationBridgeLease lease)
         {
             if (_activeLease.HasValue)
             {
@@ -334,21 +327,27 @@ public sealed partial class NetworkingIntegrationTests {
         internal void QueueConnected(ulong peer)
         {
             _connections.Add(new ClientId(peer));
-            _events.Enqueue(new NetLifecycleEvent(
-                NetLifecycleEventKind.Connected,
-                new ClientId(peer),
-                HasConnection: true,
-                DisconnectReason: 0));
+            _events.Enqueue(
+                new NetLifecycleEvent(
+                    NetLifecycleEventKind.Connected,
+                    new ClientId(peer),
+                    HasConnection: true,
+                    DisconnectReason: 0
+                )
+            );
         }
 
         internal void QueueDisconnected(ulong peer)
         {
             _connections.Remove(new ClientId(peer));
-            _events.Enqueue(new NetLifecycleEvent(
-                NetLifecycleEventKind.Disconnected,
-                new ClientId(peer),
-                HasConnection: true,
-                DisconnectReason: 1));
+            _events.Enqueue(
+                new NetLifecycleEvent(
+                    NetLifecycleEventKind.Disconnected,
+                    new ClientId(peer),
+                    HasConnection: true,
+                    DisconnectReason: 1
+                )
+            );
         }
 
         internal void AddConnectionWithoutEvent(ulong peer)
@@ -374,8 +373,11 @@ public sealed partial class NetworkingIntegrationTests {
         }
 
         public void Tick() { }
+
         public void Listen(NetworkServerOptions options) { }
+
         public ClientId Connect(NetworkClientOptions options) => new(1);
+
         public void Disconnect(ClientId conn)
         {
             DisconnectCalls.Add(conn.Raw);
@@ -387,7 +389,9 @@ public sealed partial class NetworkingIntegrationTests {
             if (!_connections.Remove(conn) && ReturnNotConnectedForUnknownPeer)
                 throw new NetException("peer is already disconnected", NetError.NotConnected);
         }
+
         public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => _connections.ToArray();
+
         public void Stop()
         {
             StopCalls++;
@@ -410,11 +414,7 @@ public sealed partial class NetworkingIntegrationTests {
                 _inboxes[typeId] = new Queue<(ulong Peer, byte[] Payload)>();
         }
 
-        public void SendBytes(
-            ClientId target,
-            ulong typeId,
-            ChannelKind channel,
-            ReadOnlySpan<byte> payload)
+        public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload)
         {
             Sent.Add((target.Raw, payload.ToArray()));
             if (FailNextSend)
@@ -424,18 +424,9 @@ public sealed partial class NetworkingIntegrationTests {
             }
         }
 
-        public void BroadcastBytes(
-            ulong typeId,
-            ChannelKind channel,
-            ReadOnlySpan<byte> payload)
-        {
-        }
+        public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
-        public uint RpcSend(
-            ulong typeId,
-            byte targetKind,
-            ulong targetConn,
-            ReadOnlySpan<byte> payload) => 0;
+        public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) => 0;
 
         public int DrainEvents(Span<NetLifecycleEvent> destination)
         {
@@ -449,15 +440,13 @@ public sealed partial class NetworkingIntegrationTests {
         }
 
         public int InboxLen(ulong typeId) =>
-            _inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox)
-                ? inbox.Count
-                : 0;
+            _inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox) ? inbox.Count : 0;
 
         public int InboxNextPayloadLen(ulong typeId) =>
             _inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox)
-                && inbox.TryPeek(out (ulong Peer, byte[] Payload) next)
-                    ? next.Payload.Length
-                    : 0;
+            && inbox.TryPeek(out (ulong Peer, byte[] Payload) next)
+                ? next.Payload.Length
+                : 0;
 
         public int DrainInbox(
             ulong typeId,
@@ -465,15 +454,18 @@ public sealed partial class NetworkingIntegrationTests {
             int recordCapacity,
             byte[] payloadBuffer,
             int payloadCapacity,
-            out int payloadUsed)
+            out int payloadUsed
+        )
         {
             payloadUsed = 0;
             if (!_inboxes.TryGetValue(typeId, out Queue<(ulong Peer, byte[] Payload)>? inbox))
                 return 0;
             int written = 0;
-            while (written < recordCapacity
+            while (
+                written < recordCapacity
                 && inbox.TryPeek(out (ulong Peer, byte[] Payload) next)
-                && next.Payload.Length <= payloadCapacity - payloadUsed)
+                && next.Payload.Length <= payloadCapacity - payloadUsed
+            )
             {
                 inbox.Dequeue();
                 next.Payload.CopyTo(payloadBuffer, payloadUsed);
@@ -490,9 +482,7 @@ public sealed partial class NetworkingIntegrationTests {
             return written;
         }
 
-        public bool TryGetAuthenticatedIdentity(
-            ClientId client,
-            out JoinTicketIdentity? identity)
+        public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
         {
             identity = null;
             return false;
@@ -513,10 +503,8 @@ public sealed partial class NetworkingIntegrationTests {
                 tcp.Start();
                 return port;
             }
-            catch (SocketException error) when (error.SocketErrorCode is
-                SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
-            {
-            }
+            catch (SocketException error)
+                when (error.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied) { }
         }
         throw new InvalidOperationException("No loopback port is available for both TCP and UDP.");
     }

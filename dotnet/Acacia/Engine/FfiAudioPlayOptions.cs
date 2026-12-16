@@ -153,7 +153,8 @@ internal struct FfiAudioPlayOptions
         {
             var (kind, value) = time.Native;
             flags |= FfiAudioPlayOptionFlags.StartSample;
-            if (kind == 1) flags |= FfiAudioPlayOptionFlags.MusicalStart;
+            if (kind == 1)
+                flags |= FfiAudioPlayOptionFlags.MusicalStart;
             ffi.StartSample = value;
         }
         ffi.Flags = (uint)flags;

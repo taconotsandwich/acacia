@@ -7,4 +7,5 @@ public sealed record GraphicsSelectionAttempt(
     GraphicsSelectionAdapter? Adapter,
     GraphicsSelectionOutcome Outcome,
     string? Detail,
-    ulong? ReportedBackendId);
+    ulong? ReportedBackendId
+);

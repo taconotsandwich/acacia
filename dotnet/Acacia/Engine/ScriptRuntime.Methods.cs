@@ -2,12 +2,12 @@ namespace Acacia.Engine;
 
 public static partial class ScriptRuntime
 {
-    private static readonly Dictionary<string, ScriptMethodTable> s_methodTablesByFullName =
-        new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ScriptMethodTable> MethodTablesByFullName = new(StringComparer.Ordinal);
 
     // A null value marks a simple name two script types share; only their full names resolve.
-    private static readonly Dictionary<string, ScriptMethodTable?> s_methodTablesBySimpleName =
-        new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, ScriptMethodTable?> MethodTablesBySimpleName = new(
+        StringComparer.Ordinal
+    );
 
     private sealed class ScriptMethodTable<T>(string fullName, Func<string, Action<T>?> methods)
         : ScriptMethodTable(fullName)
@@ -33,10 +33,10 @@ public static partial class ScriptRuntime
         ArgumentNullException.ThrowIfNull(methods);
 
         var table = new ScriptMethodTable<T>(fullName, methods);
-        s_methodTablesByFullName[fullName] = table;
-        s_methodTablesBySimpleName[name] =
-            s_methodTablesBySimpleName.TryGetValue(name, out ScriptMethodTable? existing) &&
-            existing?.FullName != fullName
+        MethodTablesByFullName[fullName] = table;
+        MethodTablesBySimpleName[name] =
+            MethodTablesBySimpleName.TryGetValue(name, out ScriptMethodTable? existing)
+            && existing?.FullName != fullName
                 ? null
                 : table;
     }
@@ -48,9 +48,9 @@ public static partial class ScriptRuntime
     /// </summary>
     internal static ScriptMethodMatch MatchScriptMethods(string typeName, out ScriptMethodTable? table)
     {
-        if (s_methodTablesByFullName.TryGetValue(typeName, out table))
+        if (MethodTablesByFullName.TryGetValue(typeName, out table))
             return ScriptMethodMatch.FullName;
-        if (!s_methodTablesBySimpleName.TryGetValue(typeName, out table))
+        if (!MethodTablesBySimpleName.TryGetValue(typeName, out table))
             return ScriptMethodMatch.None;
         return table is null ? ScriptMethodMatch.SharedSimpleName : ScriptMethodMatch.SimpleName;
     }
@@ -64,7 +64,7 @@ public static partial class ScriptRuntime
 
     private static void ClearScriptMethods()
     {
-        s_methodTablesByFullName.Clear();
-        s_methodTablesBySimpleName.Clear();
+        MethodTablesByFullName.Clear();
+        MethodTablesBySimpleName.Clear();
     }
 }

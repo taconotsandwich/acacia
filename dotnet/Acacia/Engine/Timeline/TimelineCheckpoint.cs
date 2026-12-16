@@ -9,10 +9,14 @@ public sealed partial class TimelineCheckpoint
 {
     private readonly TimelinePlayer.CheckpointState[] _players;
     private readonly TimelineBlendCoordinator.CheckpointOwnership _properties;
-    [ThreadStatic] private static bool t_busy;
 
-    private TimelineCheckpoint(TimelinePlayer.CheckpointState[] players,
-        TimelineBlendCoordinator.CheckpointOwnership properties)
+    [ThreadStatic]
+    private static bool _busy;
+
+    private TimelineCheckpoint(
+        TimelinePlayer.CheckpointState[] players,
+        TimelineBlendCoordinator.CheckpointOwnership properties
+    )
     {
         _players = players;
         _properties = properties;
@@ -25,26 +29,38 @@ public sealed partial class TimelineCheckpoint
         Enter();
         try
         {
-            if (players.Length == 0) throw new ArgumentException("At least one player is required.", nameof(players));
+            if (players.Length == 0)
+                throw new ArgumentException("At least one player is required.", nameof(players));
             var group = new List<TimelinePlayer>();
             var visiting = new HashSet<TimelinePlayer>(ReferenceEqualityComparer.Instance);
             var visited = new HashSet<TimelinePlayer>(ReferenceEqualityComparer.Instance);
-            foreach (var player in players) Visit(player, group, visiting, visited);
+            foreach (var player in players)
+                Visit(player, group, visiting, visited);
             var states = group.Select(player => player.CaptureTimelineState()).ToArray();
             return new(states, TimelineBlendCoordinator.CaptureOwnership(group));
         }
-        finally { t_busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    private static void Visit(TimelinePlayer player, List<TimelinePlayer> group,
-        HashSet<TimelinePlayer> visiting, HashSet<TimelinePlayer> visited)
+    private static void Visit(
+        TimelinePlayer player,
+        List<TimelinePlayer> group,
+        HashSet<TimelinePlayer> visiting,
+        HashSet<TimelinePlayer> visited
+    )
     {
         ArgumentNullException.ThrowIfNull(player);
-        if (visiting.Contains(player)) throw new InvalidOperationException("Nested timeline cycle cannot be checkpointed.");
-        if (!visited.Add(player)) return;
+        if (visiting.Contains(player))
+            throw new InvalidOperationException("Nested timeline cycle cannot be checkpointed.");
+        if (!visited.Add(player))
+            return;
         visiting.Add(player);
         group.Add(player);
-        foreach (var child in player.CheckpointChildren()) Visit(child, group, visiting, visited);
+        foreach (var child in player.CheckpointChildren())
+            Visit(child, group, visiting, visited);
         visiting.Remove(player);
     }
 
@@ -62,30 +78,39 @@ public sealed partial class TimelineCheckpoint
         {
             ValidateRestore();
             if (_players.Any(state => state.Player.RequiresReplayPolicy))
-                throw new InvalidOperationException("Timeline has external effects. Use BeginReplay with an explicit event policy.");
+                throw new InvalidOperationException(
+                    "Timeline has external effects. Use BeginReplay with an explicit event policy."
+                );
             RestoreState();
         }
-        finally { t_busy = false; }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private void ValidateRestore()
     {
-        foreach (var state in _players) state.Validate();
+        foreach (var state in _players)
+            state.Validate();
         _properties.Validate();
     }
 
     private void RestoreState()
     {
         var failures = new CallbackFailures();
-        foreach (var state in _players) state.Restore(ref failures);
+        foreach (var state in _players)
+            state.Restore(ref failures);
         _properties.Restore(ref failures);
         failures.ThrowIfAny();
     }
 
     private static void Enter()
     {
-        if (!ScriptThread.IsCurrent) throw new InvalidOperationException("Timeline checkpoints require the script thread.");
-        if (t_busy) throw new InvalidOperationException("Timeline checkpoint operations cannot reenter.");
-        t_busy = true;
+        if (!ScriptThread.IsCurrent)
+            throw new InvalidOperationException("Timeline checkpoints require the script thread.");
+        if (_busy)
+            throw new InvalidOperationException("Timeline checkpoint operations cannot reenter.");
+        _busy = true;
     }
 }

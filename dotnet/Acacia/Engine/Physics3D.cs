@@ -38,15 +38,16 @@ public static class Physics3D
         Ray ray,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default) =>
-        Raycast(ray.Origin, ray.Direction, out hit, maxDistance, query);
+        PhysicsQueryFilter3D query = default
+    ) => Raycast(ray.Origin, ray.Direction, out hit, maxDistance, query);
 
     public static unsafe bool Raycast(
         Vector3 origin,
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
@@ -60,7 +61,8 @@ public static class Physics3D
             ffiDir,
             nativeMaxDistance,
             nativeQuery,
-            (IntPtr)(&ffiHit));
+            (IntPtr)(&ffiHit)
+        );
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -73,14 +75,15 @@ public static class Physics3D
     public static PhysicsHit3D[] RaycastAll(
         Ray ray,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default) =>
-        RaycastAll(ray.Origin, ray.Direction, maxDistance, query);
+        PhysicsQueryFilter3D query = default
+    ) => RaycastAll(ray.Origin, ray.Direction, maxDistance, query);
 
     public static unsafe PhysicsHit3D[] RaycastAll(
         Vector3 origin,
         Vector3 direction,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         int capacity = 16;
         FfiRaycastHit[] ffiHits;
@@ -104,15 +107,15 @@ public static class Physics3D
                     nativeMaxDistance,
                     nativeQuery,
                     (IntPtr)ptr,
-                    capacity);
+                    capacity
+                );
             }
 
             if (count < capacity)
                 break;
 
             capacity = GrowQueryCapacity(capacity);
-        }
-        while (capacity > 0);
+        } while (capacity > 0);
 
         if (count <= 0)
             return Array.Empty<PhysicsHit3D>();
@@ -128,15 +131,16 @@ public static class Physics3D
         Ray ray,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default) =>
-        Raycast(ray.Origin, ray.Direction, hits, maxDistance, query);
+        PhysicsQueryFilter3D query = default
+    ) => Raycast(ray.Origin, ray.Direction, hits, maxDistance, query);
 
     public static unsafe int Raycast(
         Vector3 origin,
         Vector3 direction,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
@@ -147,9 +151,8 @@ public static class Physics3D
 
         var ffiOrigin = ToVec3(origin);
         var ffiDir = ToVec3(direction);
-        Span<FfiRaycastHit> ffiHits = hits.Length <= 64
-            ? stackalloc FfiRaycastHit[hits.Length]
-            : new FfiRaycastHit[hits.Length];
+        Span<FfiRaycastHit> ffiHits =
+            hits.Length <= 64 ? stackalloc FfiRaycastHit[hits.Length] : new FfiRaycastHit[hits.Length];
 
         int count;
         fixed (FfiRaycastHit* ptr = ffiHits)
@@ -160,7 +163,8 @@ public static class Physics3D
                 nativeMaxDistance,
                 nativeQuery,
                 (IntPtr)ptr,
-                ffiHits.Length);
+                ffiHits.Length
+            );
         }
 
         int written = ClampNativeCount(count, hits.Length);
@@ -176,8 +180,19 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default) =>
-        Shapecast(origin, radius, default, Quaternion.Identity, direction, out hit, maxDistance, query, ShapeCastKind.Sphere);
+        PhysicsQueryFilter3D query = default
+    ) =>
+        Shapecast(
+            origin,
+            radius,
+            default,
+            Quaternion.Identity,
+            direction,
+            out hit,
+            maxDistance,
+            query,
+            ShapeCastKind.Sphere
+        );
 
     public static unsafe bool CapsuleCast(
         Vector3 center,
@@ -187,7 +202,8 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         halfHeight = PhysicsGuards.RequireNonNegative(halfHeight, nameof(halfHeight));
@@ -204,7 +220,8 @@ public static class Physics3D
             ToVec3(direction),
             nativeMaxDistance,
             nativeQuery,
-            (IntPtr)(&ffiHit));
+            (IntPtr)(&ffiHit)
+        );
 
         if (result != 0)
         {
@@ -223,8 +240,8 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default) =>
-        Shapecast(center, 0f, halfExtents, rotation, direction, out hit, maxDistance, query, ShapeCastKind.Box);
+        PhysicsQueryFilter3D query = default
+    ) => Shapecast(center, 0f, halfExtents, rotation, direction, out hit, maxDistance, query, ShapeCastKind.Box);
 
     /// <summary>Cast a 3D query shape along a direction and return the closest hit.</summary>
     public static unsafe bool ShapeCast(
@@ -234,7 +251,8 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         FfiQueryShape3D ffiShape = shape.ToFfi(nameof(shape));
         Vec3 ffiOrigin = ToVec3(origin);
@@ -250,7 +268,8 @@ public static class Physics3D
             ToVec3(direction),
             nativeMaxDistance,
             nativeQuery,
-            (IntPtr)(&ffiHit));
+            (IntPtr)(&ffiHit)
+        );
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -271,7 +290,8 @@ public static class Physics3D
         float halfHeight,
         float radius,
         Quaternion rotation = default,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         return OverlapCapsule(center, halfHeight, radius, rotation, query).Length > 0;
     }
@@ -280,7 +300,8 @@ public static class Physics3D
         Vector3 center,
         Vector3 halfExtents,
         Quaternion rotation = default,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         return OverlapBox(center, halfExtents, rotation, query).Length > 0;
     }
@@ -294,33 +315,33 @@ public static class Physics3D
     public static PhysicsOverlap3D[] OverlapSphere(
         Vector3 center,
         float radius,
-        PhysicsQueryFilter3D query = default) =>
-        OverlapArray(
-            capacity => RawOverlapSphere(center, radius, ToFfiQuery(query), capacity));
+        PhysicsQueryFilter3D query = default
+    ) => OverlapArray(capacity => RawOverlapSphere(center, radius, ToFfiQuery(query), capacity));
 
     public static PhysicsOverlap3D[] OverlapCapsule(
         Vector3 center,
         float halfHeight,
         float radius,
         Quaternion rotation = default,
-        PhysicsQueryFilter3D query = default) =>
-        OverlapArray(
-            capacity => RawOverlapCapsule(center, halfHeight, radius, ToQuat(rotation), ToFfiQuery(query), capacity));
+        PhysicsQueryFilter3D query = default
+    ) =>
+        OverlapArray(capacity =>
+            RawOverlapCapsule(center, halfHeight, radius, ToQuat(rotation), ToFfiQuery(query), capacity)
+        );
 
     public static PhysicsOverlap3D[] OverlapBox(
         Vector3 center,
         Vector3 halfExtents,
         Quaternion rotation = default,
-        PhysicsQueryFilter3D query = default) =>
-        OverlapArray(
-            capacity => RawOverlapBox(center, halfExtents, ToQuat(rotation), ToFfiQuery(query), capacity));
+        PhysicsQueryFilter3D query = default
+    ) => OverlapArray(capacity => RawOverlapBox(center, halfExtents, ToQuat(rotation), ToFfiQuery(query), capacity));
 
     public static int OverlapSphere(
         Vector3 center,
         float radius,
         Span<PhysicsOverlap3D> results,
-        PhysicsQueryFilter3D query = default) =>
-        FillOverlaps(results, RawOverlapSphere(center, radius, ToFfiQuery(query), results.Length));
+        PhysicsQueryFilter3D query = default
+    ) => FillOverlaps(results, RawOverlapSphere(center, radius, ToFfiQuery(query), results.Length));
 
     public static int OverlapCapsule(
         Vector3 center,
@@ -328,30 +349,34 @@ public static class Physics3D
         float radius,
         Span<PhysicsOverlap3D> results,
         Quaternion rotation = default,
-        PhysicsQueryFilter3D query = default) =>
+        PhysicsQueryFilter3D query = default
+    ) =>
         FillOverlaps(
             results,
-            RawOverlapCapsule(center, halfHeight, radius, ToQuat(rotation), ToFfiQuery(query), results.Length));
+            RawOverlapCapsule(center, halfHeight, radius, ToQuat(rotation), ToFfiQuery(query), results.Length)
+        );
 
     public static int OverlapBox(
         Vector3 center,
         Vector3 halfExtents,
         Span<PhysicsOverlap3D> results,
         Quaternion rotation = default,
-        PhysicsQueryFilter3D query = default) =>
-        FillOverlaps(results, RawOverlapBox(center, halfExtents, ToQuat(rotation), ToFfiQuery(query), results.Length));
+        PhysicsQueryFilter3D query = default
+    ) => FillOverlaps(results, RawOverlapBox(center, halfExtents, ToQuat(rotation), ToFfiQuery(query), results.Length));
 
     /// <summary>Find all entities whose colliders contain the given world-space point.</summary>
     public static PhysicsOverlap3D[] PointInside(Vector3 point, PhysicsQueryFilter3D query = default) =>
-        OverlapArray(
-            capacity => RawPointInside(point, ToFfiQuery(query), capacity));
+        OverlapArray(capacity => RawPointInside(point, ToFfiQuery(query), capacity));
 
-    /// <summary>Find all entities whose colliders contain the given world-space point, writing into the caller's span. Returns the number written.</summary>
+    /// <summary>
+    /// Find all entities whose colliders contain the given world-space point, writing into the caller's span. Returns
+    /// the number written.
+    /// </summary>
     public static int PointInside(
         Vector3 point,
         Span<PhysicsOverlap3D> results,
-        PhysicsQueryFilter3D query = default) =>
-        FillOverlaps(results, RawPointInside(point, ToFfiQuery(query), results.Length));
+        PhysicsQueryFilter3D query = default
+    ) => FillOverlaps(results, RawPointInside(point, ToFfiQuery(query), results.Length));
 
     /// <summary>
     /// Compute the minimal translation that pushes a query shape out of any colliders it currently overlaps.
@@ -361,7 +386,8 @@ public static class Physics3D
         Vector3 origin,
         Quaternion rotation = default,
         float skinWidth = 0f,
-        PhysicsQueryFilter3D query = default)
+        PhysicsQueryFilter3D query = default
+    )
     {
         FfiQueryShape3D ffiShape = shape.ToFfi(nameof(shape));
         Vec3 ffiOrigin = ToVec3(origin);
@@ -375,7 +401,8 @@ public static class Physics3D
             ffiRotation,
             nativeSkinWidth,
             nativeQuery,
-            (IntPtr)(&push));
+            (IntPtr)(&push)
+        );
         PhysicsGuards.ThrowIfFailed(status, nameof(Depenetration));
         return new Vector3(push.X, push.Y, push.Z);
     }
@@ -417,7 +444,8 @@ public static class Physics3D
         out PhysicsHit3D hit,
         float maxDistance,
         PhysicsQueryFilter3D query,
-        ShapeCastKind kind)
+        ShapeCastKind kind
+    )
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
@@ -439,7 +467,8 @@ public static class Physics3D
                 ffiDir,
                 nativeMaxDistance,
                 nativeQuery,
-                (IntPtr)(&ffiHit)),
+                (IntPtr)(&ffiHit)
+            ),
             ShapeCastKind.Box => NativeMethods.acacia_physics3d_boxcast(
                 ffiOrigin,
                 ToVec3(size),
@@ -447,7 +476,8 @@ public static class Physics3D
                 ffiDir,
                 nativeMaxDistance,
                 nativeQuery,
-                (IntPtr)(&ffiHit)),
+                (IntPtr)(&ffiHit)
+            ),
             _ => 0,
         };
         if (result != 0)
@@ -491,7 +521,10 @@ public static class Physics3D
 
     private static FfiPhysicsQuery ToFfiQuery(PhysicsQueryFilter3D query)
     {
-        QueryTriggerMode3D triggerMode = PhysicsGuards.RequireQueryTriggerMode3D(query.TriggerMode, nameof(query.TriggerMode));
+        QueryTriggerMode3D triggerMode = PhysicsGuards.RequireQueryTriggerMode3D(
+            query.TriggerMode,
+            nameof(query.TriggerMode)
+        );
         return new FfiPhysicsQuery
         {
             LayerMask = query.LayerMaskValue,
@@ -508,7 +541,8 @@ public static class Physics3D
             new Vector3(hit.Point.X, hit.Point.Y, hit.Point.Z),
             new Vector3(hit.Normal.X, hit.Normal.Y, hit.Normal.Z),
             hit.Distance,
-            new EntityRef(new Entity { Bits = hit.Entity }));
+            new EntityRef(new Entity { Bits = hit.Entity })
+        );
 
     private static unsafe Entity[] RawOverlapSphere(Vector3 center, float radius, FfiPhysicsQuery query, int capacity)
     {
@@ -521,12 +555,7 @@ public static class Physics3D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics3d_overlap_sphere(
-                ffiCenter,
-                radius,
-                query,
-                (IntPtr)ptr,
-                capacity);
+            int count = NativeMethods.acacia_physics3d_overlap_sphere(ffiCenter, radius, query, (IntPtr)ptr, capacity);
             int written = ClampNativeCount(count, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
@@ -541,7 +570,8 @@ public static class Physics3D
         float radius,
         Quat rotation,
         FfiPhysicsQuery query,
-        int capacity)
+        int capacity
+    )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         halfHeight = PhysicsGuards.RequireNonNegative(halfHeight, nameof(halfHeight));
@@ -560,7 +590,8 @@ public static class Physics3D
                 rotation,
                 query,
                 (IntPtr)ptr,
-                capacity);
+                capacity
+            );
             int written = ClampNativeCount(count, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
@@ -574,7 +605,8 @@ public static class Physics3D
         Vector3 halfExtents,
         Quat rotation,
         FfiPhysicsQuery query,
-        int capacity)
+        int capacity
+    )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
@@ -592,7 +624,8 @@ public static class Physics3D
                 rotation,
                 query,
                 (IntPtr)ptr,
-                capacity);
+                capacity
+            );
             int written = ClampNativeCount(count, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
@@ -611,11 +644,7 @@ public static class Physics3D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics3d_point_inside(
-                ffiPoint,
-                query,
-                (IntPtr)ptr,
-                capacity);
+            int count = NativeMethods.acacia_physics3d_point_inside(ffiPoint, query, (IntPtr)ptr, capacity);
             int written = ClampNativeCount(count, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
@@ -634,8 +663,7 @@ public static class Physics3D
             if (entities.Length < capacity)
                 break;
             capacity = GrowQueryCapacity(capacity);
-        }
-        while (capacity > 0);
+        } while (capacity > 0);
 
         if (entities.Length == 0)
             return Array.Empty<PhysicsOverlap3D>();
@@ -656,8 +684,7 @@ public static class Physics3D
         return written;
     }
 
-    private static int ClampNativeCount(int count, int capacity) =>
-        Math.Clamp(count, 0, capacity);
+    private static int ClampNativeCount(int count, int capacity) => Math.Clamp(count, 0, capacity);
 
     private static int GrowQueryCapacity(int capacity)
     {

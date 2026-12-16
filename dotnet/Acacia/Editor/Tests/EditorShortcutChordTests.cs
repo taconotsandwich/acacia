@@ -43,7 +43,8 @@ public sealed class EditorShortcutChordTests
         EditorCommands.Register(new CommandDescriptor("test.chord", "Test", "Tests", ""), _ => { });
 
         Assert.Throws<ArgumentException>(() =>
-            EditorCommands.RegisterShortcut(new ShortcutBinding("test.chord", chord)));
+            EditorCommands.RegisterShortcut(new ShortcutBinding("test.chord", chord))
+        );
         Assert.Empty(EditorCommands.GetRegisteredShortcuts());
     }
 

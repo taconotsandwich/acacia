@@ -3,12 +3,16 @@ namespace Acacia.Engine;
 internal static partial class ScriptDispatchPacket
 {
     private static int ValidateMethodArguments(
-        ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control, int cursor)
+        ReadOnlySpan<byte> packet,
+        ScriptDispatchControlRecord control,
+        int cursor
+    )
     {
         if (control.EntryCount != 1)
             throw new InvalidDataException("Method control must contain exactly one invocation.");
         ScriptDispatchMethodEntry entry = ScriptPacketWire.ReadDispatchMethodEntry(
-            packet[checked((int)control.EntriesOffset)..]);
+            packet[checked((int)control.EntriesOffset)..]
+        );
         if (entry.ArgumentsLength == 0)
             return cursor;
         if (entry.ArgumentsOffset != checked((uint)cursor))
@@ -26,17 +30,21 @@ internal static partial class ScriptDispatchPacket
         return alignedEnd;
     }
 
-    private static Exception? DispatchMethod(
-        ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control)
+    private static Exception? DispatchMethod(ReadOnlySpan<byte> packet, ScriptDispatchControlRecord control)
     {
         ScriptDispatchMethodEntry entry = ScriptPacketWire.ReadDispatchMethodEntry(
-            packet[checked((int)control.EntriesOffset)..]);
-        byte[] arguments = entry.ArgumentsLength == 0
-            ? Array.Empty<byte>()
-            : packet.Slice(checked((int)entry.ArgumentsOffset), checked((int)entry.ArgumentsLength)).ToArray();
-        return InvokeManagedEntry(nameof(ScriptBridge.InvokeMethod), entry.GcHandle,
+            packet[checked((int)control.EntriesOffset)..]
+        );
+        byte[] arguments =
+            entry.ArgumentsLength == 0
+                ? Array.Empty<byte>()
+                : packet.Slice(checked((int)entry.ArgumentsOffset), checked((int)entry.ArgumentsLength)).ToArray();
+        return InvokeManagedEntry(
+            nameof(ScriptBridge.InvokeMethod),
+            entry.GcHandle,
             new MethodInvocation(entry, arguments),
-            static call => ScriptBridge.InvokeMethod(call.Entry, call.Arguments));
+            static call => ScriptBridge.InvokeMethod(call.Entry, call.Arguments)
+        );
     }
 
     private readonly record struct MethodInvocation(ScriptDispatchMethodEntry Entry, byte[] Arguments);

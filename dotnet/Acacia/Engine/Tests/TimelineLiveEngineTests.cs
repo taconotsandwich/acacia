@@ -36,6 +36,7 @@ public class TimelineLiveEngineTests
         public string PropertyPath => "Integration.Vec3";
 
         public void Evaluate(EntityRef _, TimelineClip __, float ___, float ____) { }
+
         public void Apply(EntityRef _, Vector3 value) => Applies.Add(value);
     }
 
@@ -142,7 +143,7 @@ public class TimelineLiveEngineTests
         pB.Play();
         pA.Tick(0.5f);
         pB.Tick(0.5f);
-        pA.LateUpdate();  // first LateUpdate of the frame flushes; later ones are no-ops
+        pA.LateUpdate(); // first LateUpdate of the frame flushes; later ones are no-ops
 
         // Expected: (0 * 0.7 + 10 * 0.3) / 1.0 = 3.0, applied once through the binder of the
         // first player that posted to the shared (entity, property) slot.
@@ -158,7 +159,8 @@ public class TimelineLiveEngineTests
     [Fact]
     public void LiveFfi_TransformBinderIsRegisteredAndPositionExportIsPresent()
     {
-        if (!TimelineFfiAvailability.IsAvailable) return;
+        if (!TimelineFfiAvailability.IsAvailable)
+            return;
 
         // Reinvoke the generated Register so this test is independent of any earlier test
         // that may have called TimelineRegistry.Reset for isolation. The module initializer
@@ -181,16 +183,19 @@ public class TimelineLiveEngineTests
         Assert.True(
             TimelineRegistry.TryCreate(BuiltinTrackTypeId.Transform3DPosition.AsHandle(), out var b)
                 && b is ITrackBinder<Vector3>,
-            "Transform3DPositionBinder must be registered and implement ITrackBinder<Vector3>");
+            "Transform3DPositionBinder must be registered and implement ITrackBinder<Vector3>"
+        );
     }
 
     private static void InvokeGeneratedRegister()
     {
         var t = typeof(BuiltinTrackTypeId).Assembly.GetType("Acacia.Engine.Timeline.GeneratedTrackBinders");
-        var m = t!.GetMethod("Register",
+        var m = t!.GetMethod(
+            "Register",
             System.Reflection.BindingFlags.Static
                 | System.Reflection.BindingFlags.NonPublic
-                | System.Reflection.BindingFlags.Public);
+                | System.Reflection.BindingFlags.Public
+        );
         m!.Invoke(null, null);
     }
 
@@ -205,20 +210,24 @@ public class TimelineLiveEngineTests
         if (NativeFfiFixture.SelectedPath is null)
         {
             // No dylib located. Confirm IsAvailable reports false as expected.
-            Assert.False(TimelineFfiAvailability.IsAvailable,
-                "When the host did not register acacia_ffi, FFI symbols must not be reachable. " +
-                NativeFfiFixture.BootstrapProbe.Describe());
+            Assert.False(
+                TimelineFfiAvailability.IsAvailable,
+                "When the host did not register acacia_ffi, FFI symbols must not be reachable. "
+                    + NativeFfiFixture.BootstrapProbe.Describe()
+            );
             return;
         }
 
         // We registered something. The probe should now report true; if not, the dylib was
         // located but its exports don't match what the probe looks for (a regression in the
         // FFI export set).
-        Assert.True(TimelineFfiAvailability.IsAvailable,
-            $"Bootstrapper selected '{NativeFfiFixture.SelectedPath}' but the FFI probe " +
-            "reports unavailable -- the dylib may be missing " +
-            "acacia_transform3d_set_position. " +
-            NativeFfiFixture.BootstrapProbe.Describe());
+        Assert.True(
+            TimelineFfiAvailability.IsAvailable,
+            $"Bootstrapper selected '{NativeFfiFixture.SelectedPath}' but the FFI probe "
+                + "reports unavailable -- the dylib may be missing "
+                + "acacia_transform3d_set_position. "
+                + NativeFfiFixture.BootstrapProbe.Describe()
+        );
     }
 
     // ---------------------------------------------------------------------
@@ -228,12 +237,9 @@ public class TimelineLiveEngineTests
     private static TimelineDefinition MakeSingleClipAsset(Vector3 constant)
     {
         var curve = new Curve<Vector3>(
-            new[]
-            {
-                new CurveKey<Vector3>(0f, constant),
-                new CurveKey<Vector3>(1f, constant),
-            },
-            CurveInterpolation.Linear);
+            new[] { new CurveKey<Vector3>(0f, constant), new CurveKey<Vector3>(1f, constant) },
+            CurveInterpolation.Linear
+        );
         var track = Track("Pos", IntegrationTypeId);
         track.AddClip(CurveClip("position", 0f, 1f, curve));
         return Asset(1f, new[] { track });

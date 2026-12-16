@@ -2,10 +2,9 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -85,10 +84,17 @@ namespace Game
     [Fact]
     public void SequencesOfEmptyElementsRoundTripPastTheBytesLeft()
     {
-        RunNetworkingGenerator(EmptyElementNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        RunNetworkingGenerator(
+            EmptyElementNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
-        var context = new AssemblyLoadContext(nameof(SequencesOfEmptyElementsRoundTripPastTheBytesLeft), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(SequencesOfEmptyElementsRoundTripPastTheBytesLeft),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
@@ -96,14 +102,19 @@ namespace Game
             // Elements that do take bytes are not drawn from the empty budget,
             // however many a hand-written codec sends.
             int tiny = PostcardReader.MaxEmptyElements + 1;
-            byte[] encoded = Assert.IsType<byte[]>(codec.GetMethod("Encode")!.Invoke(null, new object[] { 1000, 2000, tiny }));
+            byte[] encoded = Assert.IsType<byte[]>(
+                codec.GetMethod("Encode")!.Invoke(null, new object[] { 1000, 2000, tiny })
+            );
             Assert.Equal($"1000,2000,{tiny}", codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded }));
 
             var rpc = new PostcardWriter(8);
             rpc.WriteSeqLen(300);
             Type tallyType = assembly.GetType("Game.Tally", throwOnError: true)!;
             var tally = (IGeneratedScriptMethods)Activator.CreateInstance(tallyType)!;
-            tally.InvokeScriptMethod(XxHash3.HashUtf8("Game::Tally::Count"), NetworkingIntegrationTests.RpcArguments(rpc.ToArray()));
+            tally.InvokeScriptMethod(
+                XxHash3.HashUtf8("Game::Tally::Count"),
+                NetworkingIntegrationTests.RpcArguments(rpc.ToArray())
+            );
             Assert.Equal(300, tallyType.GetField("Received")!.GetValue(tally));
         }
         finally
@@ -115,10 +126,17 @@ namespace Game
     [Fact]
     public void EmptyElementsBeyondThePayloadBudgetAreRejected()
     {
-        RunNetworkingGenerator(EmptyElementNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        RunNetworkingGenerator(
+            EmptyElementNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
-        var context = new AssemblyLoadContext(nameof(EmptyElementsBeyondThePayloadBudgetAreRejected), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(EmptyElementsBeyondThePayloadBudgetAreRejected),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
@@ -140,7 +158,9 @@ namespace Game
             // nesting or repeating sequences cannot multiply it.
             foreach (byte[] payload in new[] { Lengths(int.MaxValue, 0), Lengths(half, half + 1) })
             {
-                TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(() => describe.Invoke(null, new object[] { payload }));
+                TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(() =>
+                    describe.Invoke(null, new object[] { payload })
+                );
                 Assert.IsType<InvalidOperationException>(thrown.InnerException);
             }
 
@@ -150,7 +170,8 @@ namespace Game
             Type tallyType = assembly.GetType("Game.Tally", throwOnError: true)!;
             var tally = (IGeneratedScriptMethods)Activator.CreateInstance(tallyType)!;
             Assert.Throws<InvalidOperationException>(() =>
-                tally.InvokeScriptMethod(XxHash3.HashUtf8("Game::Tally::Count"), arguments));
+                tally.InvokeScriptMethod(XxHash3.HashUtf8("Game::Tally::Count"), arguments)
+            );
             Assert.Equal(-1, tallyType.GetField("Received")!.GetValue(tally));
         }
         finally

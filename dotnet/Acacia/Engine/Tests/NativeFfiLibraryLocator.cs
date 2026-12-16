@@ -8,13 +8,10 @@ internal static class NativeFfiLibraryLocator
     internal static NativeFfiLibraryLocation Locate(
         string assemblyDirectory,
         string libraryFileName,
-        Func<string, bool> fileExists)
+        Func<string, bool> fileExists
+    )
     {
-        string staged = Path.Combine(
-            Path.GetFullPath(assemblyDirectory),
-            libraryFileName);
-        return new NativeFfiLibraryLocation(
-            fileExists(staged) ? staged : null,
-            [staged]);
+        string staged = Path.Combine(Path.GetFullPath(assemblyDirectory), libraryFileName);
+        return new NativeFfiLibraryLocation(fileExists(staged) ? staged : null, [staged]);
     }
 }

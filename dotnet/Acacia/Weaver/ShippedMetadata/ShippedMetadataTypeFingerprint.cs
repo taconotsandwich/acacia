@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Acacia.Weaver.ShippedMetadata;
 
 public sealed record ShippedMetadataTypeFingerprint(
@@ -7,4 +5,5 @@ public sealed record ShippedMetadataTypeFingerprint(
     ulong TypeId,
     ulong LayoutFingerprint,
     ulong NetworkSchemaId,
-    bool IsReferenceType);
+    bool IsReferenceType
+);

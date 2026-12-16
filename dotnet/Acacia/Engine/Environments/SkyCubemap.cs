@@ -10,7 +10,11 @@ namespace Acacia.Engine.Environments;
 /// </summary>
 public sealed partial class SkyCubemap : Component3D
 {
-    internal SkyCubemap(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal SkyCubemap(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
 
     private unsafe FfiSkyCubemap ReadData()
     {
@@ -28,55 +32,97 @@ public sealed partial class SkyCubemap : Component3D
     public AssetRef<TextureAsset> PositiveX
     {
         get => ToAsset(ReadData().PositiveX);
-        set { FfiSkyCubemap data = ReadData(); data.PositiveX = ToFfi(value); WriteData(data); }
+        set
+        {
+            FfiSkyCubemap data = ReadData();
+            data.PositiveX = ToFfi(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>The face seen looking along -X.</summary>
     public AssetRef<TextureAsset> NegativeX
     {
         get => ToAsset(ReadData().NegativeX);
-        set { FfiSkyCubemap data = ReadData(); data.NegativeX = ToFfi(value); WriteData(data); }
+        set
+        {
+            FfiSkyCubemap data = ReadData();
+            data.NegativeX = ToFfi(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>The face seen looking along +Y, up.</summary>
     public AssetRef<TextureAsset> PositiveY
     {
         get => ToAsset(ReadData().PositiveY);
-        set { FfiSkyCubemap data = ReadData(); data.PositiveY = ToFfi(value); WriteData(data); }
+        set
+        {
+            FfiSkyCubemap data = ReadData();
+            data.PositiveY = ToFfi(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>The face seen looking along -Y, down.</summary>
     public AssetRef<TextureAsset> NegativeY
     {
         get => ToAsset(ReadData().NegativeY);
-        set { FfiSkyCubemap data = ReadData(); data.NegativeY = ToFfi(value); WriteData(data); }
+        set
+        {
+            FfiSkyCubemap data = ReadData();
+            data.NegativeY = ToFfi(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>The face seen looking along +Z.</summary>
     public AssetRef<TextureAsset> PositiveZ
     {
         get => ToAsset(ReadData().PositiveZ);
-        set { FfiSkyCubemap data = ReadData(); data.PositiveZ = ToFfi(value); WriteData(data); }
+        set
+        {
+            FfiSkyCubemap data = ReadData();
+            data.PositiveZ = ToFfi(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>The face seen looking along -Z.</summary>
     public AssetRef<TextureAsset> NegativeZ
     {
         get => ToAsset(ReadData().NegativeZ);
-        set { FfiSkyCubemap data = ReadData(); data.NegativeZ = ToFfi(value); WriteData(data); }
+        set
+        {
+            FfiSkyCubemap data = ReadData();
+            data.NegativeZ = ToFfi(value);
+            WriteData(data);
+        }
     }
 
     /// <summary>Luminance of a face texel of one, in cd/m².</summary>
     public float Luminance
     {
         get => ReadData().Luminance;
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); FfiSkyCubemap data = ReadData(); data.Luminance = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            FfiSkyCubemap data = ReadData();
+            data.Luminance = value;
+            WriteData(data);
+        }
     }
 
     public float Rotation
     {
         get => ReadData().Rotation;
-        set { value = RuntimeReferenceGuards.RequireFinite(value, nameof(value)); var data = ReadData(); data.Rotation = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+            var data = ReadData();
+            data.Rotation = value;
+            WriteData(data);
+        }
     }
 
     private static AssetRef<TextureAsset> ToAsset(FfiAssetRef face)

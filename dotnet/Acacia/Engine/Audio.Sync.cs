@@ -6,7 +6,10 @@ public static partial class Audio
     public static unsafe ulong RegisterOwner()
     {
         ulong owner;
-        AudioInterop.Check(NativeMethods.acacia_audio_sync_register_owner((IntPtr)(&owner)), "Audio owner registration failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_sync_register_owner((IntPtr)(&owner)),
+            "Audio owner registration failed"
+        );
         return owner;
     }
 
@@ -20,13 +23,19 @@ public static partial class Audio
 
     public static void SetOwnerBudget(uint budget)
     {
-        AudioInterop.Check(NativeMethods.acacia_audio_sync_set_owner_budget(budget), "Audio owner budget change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_sync_set_owner_budget(budget),
+            "Audio owner budget change failed"
+        );
     }
 
     public static void SetEventOwner(AudioEventInstance instance, ulong owner)
     {
         ArgumentNullException.ThrowIfNull(instance);
-        AudioInterop.Check(NativeMethods.acacia_audio_sync_set_event_owner(instance.Id, owner), "Audio event owner change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_sync_set_event_owner(instance.Id, owner),
+            "Audio event owner change failed"
+        );
     }
 
     public static unsafe void SetOwnerParameter(ulong owner, string name, float value)
@@ -34,7 +43,10 @@ public static partial class Audio
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_sync_set_owner_parameter(owner, (IntPtr)data, bytes.Length, value), "Audio owner parameter change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_sync_set_owner_parameter(owner, (IntPtr)data, bytes.Length, value),
+                "Audio owner parameter change failed"
+            );
     }
 
     public static unsafe float GetOwnerParameter(ulong owner, string name)
@@ -48,7 +60,10 @@ public static partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_sync_clear_owner_parameter(owner, (IntPtr)data, bytes.Length), "Audio owner parameter clear failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_sync_clear_owner_parameter(owner, (IntPtr)data, bytes.Length),
+                "Audio owner parameter clear failed"
+            );
     }
 
     /// <summary>Registers a state group from its JSON form. Registering a known name replaces its definition.</summary>
@@ -56,7 +71,10 @@ public static partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(json, nameof(json));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_sync_register_state_group((IntPtr)data, bytes.Length), "Audio state group registration failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_sync_register_state_group((IntPtr)data, bytes.Length),
+                "Audio state group registration failed"
+            );
     }
 
     /// <summary>Forgets a state group. Its snapshot fades out over the default transition.</summary>
@@ -64,7 +82,10 @@ public static partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_sync_unregister_state_group((IntPtr)data, bytes.Length), "Audio state group removal failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_sync_unregister_state_group((IntPtr)data, bytes.Length),
+                "Audio state group removal failed"
+            );
     }
 
     /// <summary>Asks for a state. The next game sync tick moves the mix there once its snapshot has loaded.</summary>
@@ -72,8 +93,19 @@ public static partial class Audio
     {
         byte[] groupBytes = RuntimeReferenceGuards.GetUtf8Bytes(group, nameof(group));
         byte[] stateBytes = RuntimeReferenceGuards.GetUtf8Bytes(state, nameof(state));
-        fixed (byte* groupData = groupBytes, stateData = stateBytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_sync_set_state((IntPtr)groupData, groupBytes.Length, (IntPtr)stateData, stateBytes.Length), "Audio state change failed");
+        fixed (
+            byte* groupData = groupBytes,
+                stateData = stateBytes
+        )
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_sync_set_state(
+                    (IntPtr)groupData,
+                    groupBytes.Length,
+                    (IntPtr)stateData,
+                    stateBytes.Length
+                ),
+                "Audio state change failed"
+            );
     }
 
     /// <summary>The state the game last asked for.</summary>
@@ -103,20 +135,25 @@ public static partial class Audio
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(json, nameof(json));
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_sync_set_bus_bindings((IntPtr)data, bytes.Length), "Audio bus binding table was refused");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_sync_set_bus_bindings((IntPtr)data, bytes.Length),
+                "Audio bus binding table was refused"
+            );
     }
 
     /// <summary>Why a bus binding cannot reach its target, or an empty string.</summary>
     public static unsafe string GetBusBindingError(uint index)
     {
         return AudioInterop.ReadText(index, (id, buffer, capacity) =>
-            NativeMethods.acacia_audio_sync_get_bus_binding_error(id, buffer, capacity));
+            NativeMethods.acacia_audio_sync_get_bus_binding_error(id, buffer, capacity)
+        );
     }
 
     /// <summary>Why a bus meter cannot read its bus, or an empty string.</summary>
     public static unsafe string GetBusMeterError(uint index)
     {
         return AudioInterop.ReadText(index, (id, buffer, capacity) =>
-            NativeMethods.acacia_audio_sync_get_bus_meter_error(id, buffer, capacity));
+            NativeMethods.acacia_audio_sync_get_bus_meter_error(id, buffer, capacity)
+        );
     }
 }

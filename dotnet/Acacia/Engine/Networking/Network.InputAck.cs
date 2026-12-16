@@ -17,9 +17,15 @@ public static partial class Network
     {
         ArgumentNullException.ThrowIfNull(script);
         FfiNetworkInputAck value = default;
-        NetStatus.ThrowIfError(NativeMethods.acacia_net_input_ack(
-            script.Entity.Inner, script.ScriptTypeId, script.AttachmentIdentity, (IntPtr)(&value)),
-            "Read input acknowledgment");
+        NetStatus.ThrowIfError(
+            NativeMethods.acacia_net_input_ack(
+                script.Entity.Inner,
+                script.ScriptTypeId,
+                script.AttachmentIdentity,
+                (IntPtr)(&value)
+            ),
+            "Read input acknowledgment"
+        );
         acknowledgment = new NetworkInputAck(value.SnapshotSequence, checked((uint)value.Sequence), value.ServerTick);
         return value.Valid != 0;
     }

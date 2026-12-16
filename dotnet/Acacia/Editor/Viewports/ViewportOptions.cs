@@ -1,7 +1,3 @@
-using Acacia.Editor.World;
-using Acacia.Engine.Mathematics;
-using Acacia.Engine.Rendering;
-
 namespace Acacia.Editor.Viewports;
 
 public sealed record ViewportOptions(
@@ -15,4 +11,5 @@ public sealed record ViewportOptions(
     bool ShowAudio = false,
     bool ShowGizmos = true,
     bool ShowSelectionOutlines = true,
-    bool SnapEnabled = false);
+    bool SnapEnabled = false
+);

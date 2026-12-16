@@ -18,4 +18,5 @@ internal sealed record CanonicalDynamicField(
     IReadOnlyList<CanonicalAggregateLeaf> ElementLayout,
     IReadOnlyList<CanonicalAggregateLeaf> KeyLayout,
     IReadOnlyList<CanonicalAggregateLeaf> ValueLayout,
-    IReadOnlyList<string> FormerNames);
+    IReadOnlyList<string> FormerNames
+);

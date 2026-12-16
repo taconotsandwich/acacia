@@ -10,17 +10,16 @@ public readonly record struct AudioFade
     public static AudioFade Immediate => default;
 
     public static AudioFade Linear(float seconds) => Create(seconds, FadeShape.Linear);
+
     public static AudioFade EaseIn(float seconds) => Create(seconds, FadeShape.EaseIn);
+
     public static AudioFade EaseOut(float seconds) => Create(seconds, FadeShape.EaseOut);
+
     public static AudioFade SCurve(float seconds) => Create(seconds, FadeShape.SCurve);
 
     private static AudioFade Create(float seconds, FadeShape shape)
     {
         AudioGuards.RequireFade(new AudioFade { Seconds = seconds, Shape = shape }, nameof(seconds));
-        return new AudioFade
-        {
-            Seconds = seconds,
-            Shape = shape,
-        };
+        return new AudioFade { Seconds = seconds, Shape = shape };
     }
 }

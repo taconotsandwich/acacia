@@ -1,6 +1,7 @@
 namespace Acacia.Engine.Persistence;
 
-public sealed class AutoSaveConfig<T> where T : class, new()
+public sealed class AutoSaveConfig<T>
+    where T : class, new()
 {
     public int SlotIndex { get; set; }
     public float IntervalSeconds { get; set; } = 300f;

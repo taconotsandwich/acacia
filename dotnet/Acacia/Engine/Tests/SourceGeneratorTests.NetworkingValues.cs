@@ -4,10 +4,9 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -92,7 +91,11 @@ namespace Game
     [Fact]
     public void ValueTypesTravelThroughTheirRuntimeWireForms()
     {
-        GeneratorRunResult result = RunNetworkingGenerator(ValueNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunNetworkingGenerator(
+            ValueNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         string registration = Assert.Single(result.GeneratedSources).SourceText.ToString();
         ulong signature = XxHash3.HashUtf8("acacia.rpc:guid,color32,rectint");
@@ -121,7 +124,10 @@ namespace Game
         rpc.WriteRectInt(cells);
         byte[] rpcPayload = rpc.ToArray();
 
-        var context = new AssemblyLoadContext(nameof(ValueTypesTravelThroughTheirRuntimeWireForms), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(ValueTypesTravelThroughTheirRuntimeWireForms),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
@@ -129,13 +135,26 @@ namespace Game
             byte[] encoded = Assert.IsType<byte[]>(codec.GetMethod("EncodeSample")!.Invoke(null, null));
             Assert.Equal(Convert.ToHexString(expected), Convert.ToHexString(encoded));
             Assert.Equal(
-                string.Join("|", siteId, Guid.Empty, swatch, new Vector2Int(-1, 2), new Vector3Int(3, -4, 70_000),
-                    new Rect(0.5f, -1f, 2f, 3f), cells, new Vector3(5f, 6f, 7f)),
-                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded }));
+                string.Join(
+                    "|",
+                    siteId,
+                    Guid.Empty,
+                    swatch,
+                    new Vector2Int(-1, 2),
+                    new Vector3Int(3, -4, 70_000),
+                    new Rect(0.5f, -1f, 2f, 3f),
+                    cells,
+                    new Vector3(5f, 6f, 7f)
+                ),
+                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded })
+            );
 
             Type surveyorType = assembly.GetType("Game.Surveyor", throwOnError: true)!;
             var surveyor = (IGeneratedScriptMethods)Activator.CreateInstance(surveyorType)!;
-            surveyor.InvokeScriptMethod(XxHash3.HashUtf8("Game::Surveyor::Mark"), NetworkingIntegrationTests.RpcArguments(rpcPayload));
+            surveyor.InvokeScriptMethod(
+                XxHash3.HashUtf8("Game::Surveyor::Mark"),
+                NetworkingIntegrationTests.RpcArguments(rpcPayload)
+            );
             Assert.Equal($"{siteId}|{swatch}|{cells}", surveyorType.GetField("Received")!.GetValue(surveyor));
         }
         finally

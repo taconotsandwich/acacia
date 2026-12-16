@@ -30,13 +30,17 @@ public partial class SourceGeneratorTests
 
         Assert.Empty(fixture.Errors);
         int defaultVersion = new global::Acacia.Editor.Assets.AssetImporterAttribute("acme.notes").Version;
-        fixture.Run(declared => Assert.Equal(
-            new[]
-            {
-                "importer acme.csv-table 2147483647 editordeclarationfixture csv,tsv Source Studio.CsvTableImporter",
-                $"importer acme.notes {defaultVersion} editordeclarationfixture note Source Studio.NotesImporter",
-            },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "importer acme.csv-table 2147483647 editordeclarationfixture csv,tsv Source Studio."
+                        + "CsvTableImporter",
+                    $"importer acme.notes {defaultVersion} editordeclarationfixture note Source Studio.NotesImporter",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -90,12 +94,14 @@ public partial class SourceGeneratorTests
 
         EditorFixture fixture = RunEditorGenerator(source);
 
-        string[] messages = fixture.Errors
-            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
         Assert.Equal(7, messages.Length);
-        Assert.Contains(messages, message => message.Contains("'NotAnImporter' must derive from Acacia.Editor.Assets.AssetImporter"));
+        Assert.Contains(messages, message =>
+            message.Contains("'NotAnImporter' must derive from Acacia.Editor.Assets.AssetImporter")
+        );
         Assert.Contains(messages, message => message.Contains("'AbstractImporter' must not be abstract"));
         Assert.Contains(messages, message => message.Contains("id 'Acme Upper' must be nonempty lowercase"));
         Assert.Contains(messages, message => message.Contains("'acme.none' must own at least one extension"));

@@ -1,6 +1,3 @@
-using System;
-using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
@@ -41,14 +38,17 @@ internal static class Consumer
 }
 """,
             new InMemoryAdditionalText("/project/settings/project/input.acaciadata", SchemeSettings),
-            new InMemoryAdditionalText("/project/assets/input/PlayerControls.acaciadata", GameplayJumpAsset));
+            new InMemoryAdditionalText("/project/assets/input/PlayerControls.acaciadata", GameplayJumpAsset)
+        );
 
         INamedTypeSymbol schemes = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.ControlSchemes"));
+            output.GetTypeByMetadataName("Demo.ControlSchemes")
+        );
         Assert.True(schemes.IsStatic);
         Assert.Equal(
             new[] { "Touch", "KeyboardMouse", "Gamepad" },
-            schemes.GetMembers().OfType<IPropertySymbol>().Select(property => property.Name));
+            schemes.GetMembers().OfType<IPropertySymbol>().Select(property => property.Name)
+        );
         Assert.Single(output.SyntaxTrees, tree => tree.ToString().Contains("class ControlSchemes"));
 
         var context = new AssemblyLoadContext("ControlSchemesInOrder", isCollectible: true);
@@ -74,10 +74,12 @@ internal static class Consumer
         Compilation output = RunInputActionsGenerator(
             "Demo",
             "namespace SchemeDefaultFixture { }",
-            new InMemoryAdditionalText("/project/settings/project/input.acaciadata", SchemeSettings));
+            new InMemoryAdditionalText("/project/settings/project/input.acaciadata", SchemeSettings)
+        );
 
         INamedTypeSymbol schemes = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.ControlSchemes"));
+            output.GetTypeByMetadataName("Demo.ControlSchemes")
+        );
         string Documentation(string property) =>
             schemes.GetMembers(property).Single().GetDocumentationCommentXml() ?? string.Empty;
         Assert.Contains("default", Documentation("Gamepad"));

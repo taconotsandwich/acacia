@@ -8,4 +8,5 @@ public sealed record GraphicsSelectionAdapter(
     string Name,
     GraphicsDeviceClass DeviceClass,
     GraphicsFact<GraphicsAddressSpace> AddressSpace,
-    GraphicsFact<GraphicsPowerClass> PowerClass);
+    GraphicsFact<GraphicsPowerClass> PowerClass
+);

@@ -25,10 +25,14 @@ public sealed class InputDevicesTests
         using var world = NativeInputWorld.Install();
         InputControlPath[] paths =
         [
-            InputControlPath.Of(Key.KeyW), InputControlPath.Of(MouseButton.Back),
-            InputControlPath.Of(GamepadButton.South), InputControlPath.Of(GamepadAxis.LeftTrigger),
-            InputControlPath.Of(GamepadStick.Left), InputControlPath.MousePosition,
-            InputControlPath.MouseDelta, InputControlPath.MouseScroll,
+            InputControlPath.Of(Key.KeyW),
+            InputControlPath.Of(MouseButton.Back),
+            InputControlPath.Of(GamepadButton.South),
+            InputControlPath.Of(GamepadAxis.LeftTrigger),
+            InputControlPath.Of(GamepadStick.Left),
+            InputControlPath.MousePosition,
+            InputControlPath.MouseDelta,
+            InputControlPath.MouseScroll,
         ];
         foreach (var path in paths)
         {
@@ -65,11 +69,13 @@ public sealed class InputDevicesTests
     public void GamepadDeviceReadsTheRightPadAfterAReplug()
     {
         using var world = NativeInputWorld.Install();
-        world.DeviceFrame("""
+        world.DeviceFrame(
+            """
             {"devices":[{"id":107,"layout":"Gamepad","name":"First"},{"id":309,"layout":"Gamepad","name":"Second"}],
              "events":[{"device":309,"path":"Gamepad/South","button":true},
                        {"device":309,"path":"Gamepad/LeftStickX","axis":0.75}]}
-            """);
+            """
+        );
         Assert.True(GamepadDevice.TryOf(Input.Devices[1], out var second));
         Assert.True(second.IsPressed(GamepadButton.South));
         Assert.True(second.StartedThisFrame(GamepadButton.South));
@@ -79,11 +85,14 @@ public sealed class InputDevicesTests
         world.DeviceFrame("""{"devices":[]}""");
         Assert.False(second.IsConnected);
         Assert.False(second.IsPressed(GamepadButton.South));
-        world.DeviceFrame("""
-            {"devices":[{"id":805,"layout":"Gamepad","name":"Replacement"},{"id":309,"layout":"Gamepad","name":"Second"}],
+        world.DeviceFrame(
+            """
+            {"devices":[{"id":805,"layout":"Gamepad","name":"Replacement"},
+                        {"id":309,"layout":"Gamepad","name":"Second"}],
              "events":[{"device":805,"path":"Gamepad/South","button":true},
                        {"device":309,"path":"Gamepad/East","button":true}]}
-            """);
+            """
+        );
         Assert.True(second.IsConnected);
         Assert.False(second.IsPressed(GamepadButton.South));
         Assert.True(second.IsPressed(GamepadButton.East));
@@ -93,7 +102,8 @@ public sealed class InputDevicesTests
     public void ProviderControlsKeepTheirTypeAndPerDeviceEdges()
     {
         using var world = NativeInputWorld.Install();
-        const string devices = """[{"id":7,"layout":"TestPad","name":"First"},{"id":9,"layout":"TestPad","name":"Second"}]""";
+        const string devices =
+            """[{"id":7,"layout":"TestPad","name":"First"},{"id":9,"layout":"TestPad","name":"Second"}]""";
         world.DeviceFrame("{\"devices\":" + devices + "}");
         var left = Assert.Single(Input.Devices[0].Controls, control => control.Name == "TouchpadPress");
         var right = Assert.Single(Input.Devices[1].Controls, control => control.Name == "TouchpadPress");
@@ -104,14 +114,24 @@ public sealed class InputDevicesTests
         Assert.Equal(Vector2.Zero, position.Value.Vector2);
         Assert.Equal(0f, trigger.Value.Axis);
         Assert.Contains(InputUsages.Menu, left.Usages);
-        Assert.DoesNotContain(InputUsages.Menu, Assert.Single(Input.Devices[0].Controls, control => control.Name == "Start").Usages);
-        world.DeviceFrame("{\"devices\":" + devices + """, "events":[{"device":7,"path":"TestPad/TouchpadPress","button":true},{"device":7,"path":"TestPad/Touchpad","vector2":[0.2,0.3]}]}""");
+        Assert.DoesNotContain(
+            InputUsages.Menu,
+            Assert.Single(Input.Devices[0].Controls, control => control.Name == "Start").Usages
+        );
+        world.DeviceFrame(
+            "{\"devices\":"
+                + devices
+                + """, "events":[{"device":7,"path":"TestPad/TouchpadPress","button":true},"""
+                + """{"device":7,"path":"TestPad/Touchpad","vector2":[0.2,0.3]}]}"""
+        );
         Assert.True(left.StartedThisFrame);
         Assert.True(left.IsActuated);
         Assert.False(right.IsActuated);
         Assert.False(right.StartedThisFrame);
         Assert.Equal(new Vector2(0.2f, 0.3f), position.Value.Vector2);
-        world.DeviceFrame("{\"devices\":" + devices + """, "events":[{"device":7,"path":"TestPad/TouchpadPress","button":false}]}""");
+        world.DeviceFrame(
+            "{\"devices\":" + devices + """, "events":[{"device":7,"path":"TestPad/TouchpadPress","button":false}]}"""
+        );
         Assert.True(left.CanceledThisFrame);
         Assert.False(left.StartedThisFrame);
         world.DeviceFrame("{\"devices\":" + devices + "}");

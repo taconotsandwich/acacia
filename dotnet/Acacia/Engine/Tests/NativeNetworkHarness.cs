@@ -28,7 +28,8 @@ internal sealed class NativeNetworkHarness : IDisposable
                 _session = session;
                 while (!_commands.IsCompleted)
                 {
-                    if (_commands.TryTake(out Action<NetSession>? command, 5)) command(session);
+                    if (_commands.TryTake(out Action<NetSession>? command, 5))
+                        command(session);
                     session.Tick();
                 }
             }
@@ -42,12 +43,19 @@ internal sealed class NativeNetworkHarness : IDisposable
 
     internal T Invoke<T>(Func<NetSession, T> action)
     {
-        if (Thread.CurrentThread == _thread) return action(_session!);
+        if (Thread.CurrentThread == _thread)
+            return action(_session!);
         var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         _commands.Add(session =>
         {
-            try { result.SetResult(action(session)); }
-            catch (Exception exception) { result.SetException(exception); }
+            try
+            {
+                result.SetResult(action(session));
+            }
+            catch (Exception exception)
+            {
+                result.SetException(exception);
+            }
         });
         Task.WhenAny(result.Task, _finished.Task).WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
         if (_finished.Task.IsCompleted)
@@ -58,28 +66,39 @@ internal sealed class NativeNetworkHarness : IDisposable
         return result.Task.GetAwaiter().GetResult();
     }
 
-    private void Invoke(Action<NetSession> action) => Invoke(session => { action(session); return true; });
+    private void Invoke(Action<NetSession> action) =>
+        Invoke(session =>
+        {
+            action(session);
+            return true;
+        });
 
     internal void StartServer(NetworkServerOptions options) => Invoke(session => session.StartServer(options));
+
     internal void StartClient(NetworkClientOptions options) => Invoke(session => session.StartClient(options));
+
     internal void Stop() => Invoke(session => session.Stop());
+
     internal void Tick() => Invoke(session => session.Tick());
+
     internal IReadOnlyCollection<ClientId> Connections => Invoke(session => session.Connections.ToArray());
     internal bool IsServer => Invoke(session => session.IsServer);
     internal bool IsClient => Invoke(session => session.IsClient);
     internal bool IsHost => Invoke(session => session.IsHost);
     internal ClientId LocalClientId => Invoke(session => session.LocalClientId);
 
-    internal IDisposable OnMessage<T>(Action<ClientId, T> handler) where T : struct, INetMessage =>
-        Invoke(session => session.OnMessage(handler));
+    internal IDisposable OnMessage<T>(Action<ClientId, T> handler)
+        where T : struct, INetMessage => Invoke(session => session.OnMessage(handler));
 
-    internal void Send<T>(in T message, ClientId target, ChannelKind channel) where T : struct, INetMessage
+    internal void Send<T>(in T message, ClientId target, ChannelKind channel)
+        where T : struct, INetMessage
     {
         T copy = message;
         Invoke(session => session.Send(in copy, target, channel));
     }
 
-    internal void Send<T>(in T message, SendTarget target) where T : struct, INetMessage
+    internal void Send<T>(in T message, SendTarget target)
+        where T : struct, INetMessage
     {
         T copy = message;
         Invoke(session => session.Send(in copy, target));

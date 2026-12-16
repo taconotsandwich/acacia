@@ -28,57 +28,33 @@ namespace Acacia.SourceGenerator
         /// (<c>float</c>, <c>int</c>, <c>Vector3</c>, <c>Color32</c>, ...), or null when
         /// <paramref name="category"/> is not one.
         /// </summary>
-        internal static string? ForScalar(string? category)
-        {
-            switch (category)
+        internal static string? ForScalar(string? category) =>
+            category switch
             {
-                case "float":
-                    return "{\"kind\":\"f32\"}";
-                case "double":
-                    return "{\"kind\":\"f64\"}";
-                case "int":
-                case "short":
-                case "sbyte":
-                    return "{\"kind\":\"i32\"}";
-                case "long":
-                    return "{\"kind\":\"i64\"}";
-                case "uint":
-                case "ushort":
-                case "byte":
-                    return "{\"kind\":\"u32\"}";
-                case "ulong":
-                    return "{\"kind\":\"u64\"}";
-                case "bool":
-                    return "{\"kind\":\"bool\"}";
-                case "string":
-                    return StringType;
-                case "Vector2":
-                    return "{\"kind\":\"vec2\"}";
-                case "Vector3":
-                    return "{\"kind\":\"vec3\"}";
-                case "Vector4":
-                    return "{\"kind\":\"vec4\"}";
-                case "Quaternion":
-                    return "{\"kind\":\"quat\"}";
-                case "Color":
-                case "Color32":
-                    return "{\"kind\":\"color\"}";
-                default:
-                    return null;
-            }
-        }
+                "float" => "{\"kind\":\"f32\"}",
+                "double" => "{\"kind\":\"f64\"}",
+                "int" or "short" or "sbyte" => "{\"kind\":\"i32\"}",
+                "long" => "{\"kind\":\"i64\"}",
+                "uint" or "ushort" or "byte" => "{\"kind\":\"u32\"}",
+                "ulong" => "{\"kind\":\"u64\"}",
+                "bool" => "{\"kind\":\"bool\"}",
+                "string" => StringType,
+                "Vector2" => "{\"kind\":\"vec2\"}",
+                "Vector3" => "{\"kind\":\"vec3\"}",
+                "Vector4" => "{\"kind\":\"vec4\"}",
+                "Quaternion" => "{\"kind\":\"quat\"}",
+                "Color" or "Color32" => "{\"kind\":\"color\"}",
+                _ => null,
+            };
 
-        internal static string ForEnum(string variantsJson) =>
-            "{\"kind\":\"enum\",\"variants\":" + variantsJson + "}";
+        internal static string ForEnum(string variantsJson) => "{\"kind\":\"enum\",\"variants\":" + variantsJson + "}";
 
         internal static string ForEnum(string variantsJson, string valuesJson) =>
             "{\"kind\":\"enum\",\"variants\":" + variantsJson + ",\"values\":" + valuesJson + "}";
 
-        internal static string ForArray(string elementJson) =>
-            "{\"kind\":\"array\",\"element\":" + elementJson + "}";
+        internal static string ForArray(string elementJson) => "{\"kind\":\"array\",\"element\":" + elementJson + "}";
 
-        internal static string ForTable(string fieldsJson) =>
-            "{\"kind\":\"table\",\"fields\":" + fieldsJson + "}";
+        internal static string ForTable(string fieldsJson) => "{\"kind\":\"table\",\"fields\":" + fieldsJson + "}";
 
         /// <summary>
         /// The typed <c>assetRef</c> field type for an asset catalog key. The
@@ -89,7 +65,10 @@ namespace Acacia.SourceGenerator
         /// camelCase key would be silently ignored.
         /// </summary>
         internal static string ForAssetRef(string key, Func<string, string> jsonString) =>
-            "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                jsonString(DescriptorIdContract.DescriptorId(key)) + ",\"key\":" + jsonString(key) + "}}";
+            "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":"
+            + jsonString(DescriptorIdContract.DescriptorId(key))
+            + ",\"key\":"
+            + jsonString(key)
+            + "}}";
     }
 }

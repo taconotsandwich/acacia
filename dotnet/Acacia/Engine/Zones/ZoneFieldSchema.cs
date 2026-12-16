@@ -23,11 +23,19 @@ public sealed class ZoneFieldSchema
         ZoneRange? range,
         IEnumerable<ZoneEnumValue> enumValues,
         string? assetType,
-        string? nameScope)
+        string? nameScope
+    )
     {
-        Name = name; ValueKind = valueKind; DefaultValue = defaultValue; Blend = blend;
-        Label = label; Units = units; Range = range; EnumValues = Array.AsReadOnly(enumValues.ToArray());
-        AssetType = assetType; NameScope = nameScope;
+        Name = name;
+        ValueKind = valueKind;
+        DefaultValue = defaultValue;
+        Blend = blend;
+        Label = label;
+        Units = units;
+        Range = range;
+        EnumValues = Array.AsReadOnly(enumValues.ToArray());
+        AssetType = assetType;
+        NameScope = nameScope;
         Validate();
     }
 
@@ -36,26 +44,51 @@ public sealed class ZoneFieldSchema
         void Invalid(string message) => throw new ZoneError(ZoneErrorCode.InvalidSchema, message, field: Name);
         if (string.IsNullOrEmpty(Name) || Name.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')))
             Invalid("A field name must be canonical snake case.");
-        if (!EnumGuards.IsDefined(ValueKind) || !EnumGuards.IsDefined(Blend)) Invalid("Unknown field kind or blend.");
-        if (Blend == ZoneBlend.Lerp && ValueKind is not (ZoneValueKind.F32 or ZoneValueKind.Vec2 or ZoneValueKind.Vec3
-            or ZoneValueKind.Vec4 or ZoneValueKind.Color)) Invalid("Lerp requires a floating field.");
-        if ((ValueKind == ZoneValueKind.NameReference) != !string.IsNullOrEmpty(NameScope)
-            || ValueKind != ZoneValueKind.NameReference && NameScope != null)
+        if (!EnumGuards.IsDefined(ValueKind) || !EnumGuards.IsDefined(Blend))
+            Invalid("Unknown field kind or blend.");
+        if (
+            Blend == ZoneBlend.Lerp
+            && ValueKind
+                is not (
+                    ZoneValueKind.F32
+                    or ZoneValueKind.Vec2
+                    or ZoneValueKind.Vec3
+                    or ZoneValueKind.Vec4
+                    or ZoneValueKind.Color
+                )
+        )
+            Invalid("Lerp requires a floating field.");
+        if (
+            (ValueKind == ZoneValueKind.NameReference) != !string.IsNullOrEmpty(NameScope)
+            || ValueKind != ZoneValueKind.NameReference && NameScope != null
+        )
         {
             Invalid("NameReference requires a name scope.");
         }
-        if ((ValueKind == ZoneValueKind.AssetReference) != !string.IsNullOrEmpty(AssetType)
-            || ValueKind != ZoneValueKind.AssetReference && AssetType != null)
+        if (
+            (ValueKind == ZoneValueKind.AssetReference) != !string.IsNullOrEmpty(AssetType)
+            || ValueKind != ZoneValueKind.AssetReference && AssetType != null
+        )
         {
             Invalid("AssetReference requires an asset type.");
         }
-        if ((ValueKind == ZoneValueKind.Enum) == (EnumValues.Count == 0)
+        if (
+            (ValueKind == ZoneValueKind.Enum) == (EnumValues.Count == 0)
             || EnumValues.Any(v => string.IsNullOrEmpty(v.Name))
             || EnumValues.Select(v => v.Name).Distinct(StringComparer.Ordinal).Count() != EnumValues.Count
-            || EnumValues.Select(v => v.Value).Distinct().Count() != EnumValues.Count) Invalid("Invalid enum domain.");
-        if (Range.HasValue && !DefaultValue.Components.Any()) Invalid("A field range requires a numeric kind.");
-        try { ValidateValue(DefaultValue); }
-        catch (ZoneError error) { throw new ZoneError(ZoneErrorCode.InvalidSchema, error.Message, field: Name); }
+            || EnumValues.Select(v => v.Value).Distinct().Count() != EnumValues.Count
+        )
+            Invalid("Invalid enum domain.");
+        if (Range.HasValue && !DefaultValue.Components.Any())
+            Invalid("A field range requires a numeric kind.");
+        try
+        {
+            ValidateValue(DefaultValue);
+        }
+        catch (ZoneError error)
+        {
+            throw new ZoneError(ZoneErrorCode.InvalidSchema, error.Message, field: Name);
+        }
     }
 
     internal void ValidateValue(ZoneFieldValue value)
@@ -69,7 +102,8 @@ public sealed class ZoneFieldSchema
                 throw new ZoneError(
                     ZoneErrorCode.InvalidValue,
                     "Field is nonfinite or outside its inclusive range.",
-                    field: Name);
+                    field: Name
+                );
             }
         }
         if (value is ZoneFieldValue.Color color)
@@ -81,7 +115,8 @@ public sealed class ZoneFieldSchema
                     throw new ZoneError(
                         ZoneErrorCode.InvalidValue,
                         "Color channels must be finite values within 0..=1.",
-                        field: Name);
+                        field: Name
+                    );
                 }
             }
         }

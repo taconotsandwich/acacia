@@ -2,10 +2,9 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -113,7 +112,13 @@ namespace Game
         public static string Describe(byte[] bytes)
         {
             Roster roster = Acacia.Engine.Generated.Roster_Net.Decode(bytes);
-            return string.Join("|", roster.Captain, roster.Version, string.Join(",", roster.Crew), roster.Reserve, roster.Holder.Inner);
+            return string.Join(
+                "|",
+                roster.Captain,
+                roster.Version,
+                string.Join(",", roster.Crew),
+                roster.Reserve,
+                roster.Holder.Inner);
         }
     }
 }
@@ -122,11 +127,17 @@ namespace Game
     [Fact]
     public void NetSerializableTypesUseTheirOwnCodecFirst()
     {
-        GeneratorRunResult result = RunNetworkingGenerator(CustomNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunNetworkingGenerator(
+            CustomNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         string registration = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.DoesNotContain("Write_Game_002EVersioned(", registration, StringComparison.Ordinal);
-        ulong signature = XxHash3.HashUtf8("acacia.rpc:netserializable<Game.Packed>,seq<netserializable<Game.Versioned>>");
+        ulong signature = XxHash3.HashUtf8(
+            "acacia.rpc:netserializable<Game.Packed>,seq<netserializable<Game.Versioned>>"
+        );
         Assert.Contains($"0x{signature:X16}UL", registration, StringComparison.Ordinal);
 
         var message = new PostcardWriter(64);
@@ -161,11 +172,17 @@ namespace Game
             Type codec = assembly.GetType("Game.RosterCodec", throwOnError: true)!;
             byte[] encoded = Assert.IsType<byte[]>(codec.GetMethod("EncodeSample")!.Invoke(null, null));
             Assert.Equal(Convert.ToHexString(expected), Convert.ToHexString(encoded));
-            Assert.Equal("cap:200|-2/3|c:7|r:9|h:3", codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded }));
+            Assert.Equal(
+                "cap:200|-2/3|c:7|r:9|h:3",
+                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded })
+            );
 
             Type clerkType = assembly.GetType("Game.Clerk", throwOnError: true)!;
             var clerk = (IGeneratedScriptMethods)Activator.CreateInstance(clerkType)!;
-            clerk.InvokeScriptMethod(XxHash3.HashUtf8("Game::Clerk::File"), NetworkingIntegrationTests.RpcArguments(rpcPayload));
+            clerk.InvokeScriptMethod(
+                XxHash3.HashUtf8("Game::Clerk::File"),
+                NetworkingIntegrationTests.RpcArguments(rpcPayload)
+            );
             Assert.Equal("e:42|5/6", clerkType.GetField("Received")!.GetValue(clerk));
         }
         finally

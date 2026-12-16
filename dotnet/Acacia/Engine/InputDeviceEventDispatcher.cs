@@ -4,7 +4,8 @@ internal static class InputDeviceEventDispatcher
 {
     internal static void DrainAndDispatch()
     {
-        if (!ManagedServiceStartGate.IsActive) return;
+        if (!ManagedServiceStartGate.IsActive)
+            return;
         EngineEventDispatcher.DrainAndDispatch(EngineEventBlock.InputMask);
     }
 
@@ -18,7 +19,8 @@ internal static class InputDeviceEventDispatcher
             checked((uint)evt.SourceId),
             new InputDeviceLayout(checked((uint)evt.TargetId)),
             name,
-            new PlatformUserId(evt.SubjectU64));
+            new PlatformUserId(evt.SubjectU64)
+        );
         InputHandlerTable table = InputSession.Current.Handlers;
         if (evt.EventId == EngineEventId.InputUnpairedDeviceUse)
         {
@@ -40,7 +42,9 @@ internal static class InputDeviceEventDispatcher
     private readonly struct ChangedInvoker : IInputHandlerInvoker
     {
         private readonly InputDeviceChange _change;
+
         internal ChangedInvoker(InputDeviceChange change) => _change = change;
+
         public void Invoke(InputHandler handler) =>
             ((InputEventSubscription<InputDeviceChangedHandler>)handler).Callback(in _change);
     }
@@ -48,7 +52,9 @@ internal static class InputDeviceEventDispatcher
     private readonly struct UnpairedInvoker : IInputHandlerInvoker
     {
         private readonly InputUnpairedDeviceUse _use;
+
         internal UnpairedInvoker(InputUnpairedDeviceUse use) => _use = use;
+
         public void Invoke(InputHandler handler) =>
             ((InputEventSubscription<InputUnpairedDeviceHandler>)handler).Callback(in _use);
     }

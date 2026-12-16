@@ -17,9 +17,11 @@ public class PlaybackTaskTests
 
     private static readonly AnimatorTarget Other = new(5);
 
-    private static bool NativeIsAvailable => NativeFfiFixture.IsAvailable(
-        "playback key tasks",
-        ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]);
+    private static bool NativeIsAvailable =>
+        NativeFfiFixture.IsAvailable(
+            "playback key tasks",
+            ["acacia_animator2d_play_owned", .. AnimationNativeWorld.Exports]
+        );
 
     private static AssetRef<SpriteAnimationClipAsset> Clip(AnimationNativeWorld world, uint frames = 8) =>
         world.SpriteClip(frames, AnimationTaskBrain.FrameSeconds);
@@ -34,15 +36,13 @@ public class PlaybackTaskTests
     [Fact]
     public void AWaitEndsWhenAStartedPlaybackCompletes()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world, frames: 2);
         Animator(entity, clip);
-        var brain = new AnimationTaskBrain(
-            world,
-            entity,
-            Sequence(PlaySprite(clip, Key, Started), Wait(Key)));
+        var brain = new AnimationTaskBrain(world, entity, Sequence(PlaySprite(clip, Key, Started), Wait(Key)));
 
         Assert.Equal(LayerStatus.Running, brain.Frame());
         TaskPlayback held = brain.Held(Key);
@@ -58,7 +58,8 @@ public class PlaybackTaskTests
     [InlineData(PlaybackWaitCondition.Ended, LayerStatus.Success)]
     public void AWaitReadsACutPlaybackByItsCondition(PlaybackWaitCondition until, LayerStatus expected)
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
@@ -66,20 +67,20 @@ public class PlaybackTaskTests
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Sequence(PlaySprite(clip, Key, Started), Stop(Key), Wait(Key, until)));
+            Sequence(PlaySprite(clip, Key, Started), Stop(Key), Wait(Key, until))
+        );
 
         Assert.Equal(expected, brain.Frame());
 
         Assert.Equal(PlaybackResult.Cancelled, brain.LastResult(Key));
-        Assert.Equal(
-            expected == LayerStatus.Failure ? AnimationTaskFailureKind.PlaybackEnded : null,
-            brain.Failure);
+        Assert.Equal(expected == LayerStatus.Failure ? AnimationTaskFailureKind.PlaybackEnded : null, brain.Failure);
     }
 
     [Fact]
     public void AWaitOnAnEmptyKeyFailsAndAStopSucceeds()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
 
@@ -95,7 +96,8 @@ public class PlaybackTaskTests
     [Fact]
     public void AWaitOrStopWithNoKeyIsAnExplicitFailure()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
 
@@ -110,7 +112,8 @@ public class PlaybackTaskTests
     [Fact]
     public void AStopEndsAStartedPlaybackAndReleasesIt()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
@@ -118,7 +121,8 @@ public class PlaybackTaskTests
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Sequence(PlaySprite(clip, Key, Started), ObserveFrame(1), Stop(Key)));
+            Sequence(PlaySprite(clip, Key, Started), ObserveFrame(1), Stop(Key))
+        );
 
         brain.Frame();
         TaskPlayback held = brain.Held(Key);
@@ -134,7 +138,8 @@ public class PlaybackTaskTests
     [Fact]
     public void APlayOnAKeyARunningTaskHoldsFails()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
@@ -142,7 +147,8 @@ public class PlaybackTaskTests
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Parallel(ParallelPolicy.RequireAll, PlaySprite(clip, Key), PlaySprite(clip, Key)));
+            Parallel(ParallelPolicy.RequireAll, PlaySprite(clip, Key), PlaySprite(clip, Key))
+        );
 
         Assert.Equal(LayerStatus.Failure, brain.Frame());
 
@@ -153,7 +159,8 @@ public class PlaybackTaskTests
     [Fact]
     public void AStopOnAHeldKeyFailsTheHolderWhichReleasesIt()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
@@ -161,10 +168,8 @@ public class PlaybackTaskTests
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Parallel(
-                ParallelPolicy.RequireAll,
-                PlaySprite(clip, Key),
-                Sequence(ObserveFrame(1), Stop(Key))));
+            Parallel(ParallelPolicy.RequireAll, PlaySprite(clip, Key), Sequence(ObserveFrame(1), Stop(Key)))
+        );
 
         Assert.Equal(LayerStatus.Running, brain.Frame());
         TaskPlayback held = brain.Held(Key);
@@ -179,7 +184,8 @@ public class PlaybackTaskTests
     [Fact]
     public void ANewPlayOnAKeyReleasesWhatItHeld()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
@@ -187,10 +193,8 @@ public class PlaybackTaskTests
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Sequence(
-                PlaySprite(clip, Key, Started),
-                ObserveFrame(1),
-                PlaySprite(clip, Key, Started)));
+            Sequence(PlaySprite(clip, Key, Started), ObserveFrame(1), PlaySprite(clip, Key, Started))
+        );
 
         brain.Frame();
         TaskPlayback first = brain.Held(Key);
@@ -204,15 +208,13 @@ public class PlaybackTaskTests
     [Fact]
     public void APlaybackThatOutlivesItsTaskIsNotEndedByTheBehaviorStopping()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
         Animator(entity, clip);
-        var brain = new AnimationTaskBrain(
-            world,
-            entity,
-            Sequence(PlaySprite(clip, Key, Started), ObserveFrame(4)));
+        var brain = new AnimationTaskBrain(world, entity, Sequence(PlaySprite(clip, Key, Started), ObserveFrame(4)));
 
         brain.Frame();
         TaskPlayback held = brain.Held(Key);
@@ -224,7 +226,8 @@ public class PlaybackTaskTests
     [Fact]
     public void AnUnboundTargetIsAnExplicitFailure()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         AssetRef<SpriteAnimationClipAsset> clip = Clip(world);
@@ -239,7 +242,8 @@ public class PlaybackTaskTests
     [Fact]
     public void ABoundTargetPlaysOnItsEntityAndUnbindingEndsThat()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef owner = world.Spawn();
         EntityRef other = world.Spawn();
@@ -262,14 +266,14 @@ public class PlaybackTaskTests
     [Fact]
     public void TheDefaultTargetCannotBeRebound()
     {
-        Assert.Throws<ArgumentException>(
-            () => new Blackboard().BindAnimatorTarget(default, default));
+        Assert.Throws<ArgumentException>(() => new Blackboard().BindAnimatorTarget(default, default));
     }
 
     [Fact]
     public void ADestroyedTargetIsAnExplicitFailure()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef owner = world.Spawn();
         EntityRef other = world.Spawn();
@@ -287,7 +291,8 @@ public class PlaybackTaskTests
     [Fact]
     public void ATargetDestroyedMidPlayFailsAndExitsCleanly()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef owner = world.Spawn();
         EntityRef other = world.Spawn();

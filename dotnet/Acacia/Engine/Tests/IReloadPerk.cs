@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-public interface IReloadPerk
-{
-}
+public interface IReloadPerk { }

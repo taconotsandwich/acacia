@@ -14,7 +14,8 @@ internal static unsafe class ZoneQueryWire
         uint eligibilityLen,
         IntPtr outPtr,
         uint capacity,
-        IntPtr required);
+        IntPtr required
+    );
 
     internal delegate StatusCode ResolveCall(
         ulong query,
@@ -25,13 +26,15 @@ internal static unsafe class ZoneQueryWire
         uint eligibilityLen,
         IntPtr outPtr,
         uint capacity,
-        IntPtr required);
+        IntPtr required
+    );
 
     internal static IReadOnlyList<ZoneContribution<T>> Contributions<T>(
         ulong queryHandle,
         ZoneType<T> type,
         Func<T, bool>? eligibility,
-        ContributionsCall call)
+        ContributionsCall call
+    )
     {
         ArgumentNullException.ThrowIfNull(type);
         ZoneSchema schema = type.Schema;
@@ -50,10 +53,12 @@ internal static unsafe class ZoneQueryWire
         T @base,
         Func<T, bool>? eligibility,
         ContributionsCall contributionsCall,
-        ResolveCall resolveCall)
+        ResolveCall resolveCall
+    )
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (@base is null) throw new ArgumentNullException(nameof(@base));
+        if (@base is null)
+            throw new ArgumentNullException(nameof(@base));
 
         ZoneSchema schema = type.Schema;
         byte[] baseBytes = type.Encode(@base).Encode();
@@ -65,23 +70,26 @@ internal static unsafe class ZoneQueryWire
                 mask = BuildEligibilityMask(raw, eligibility);
         }
 
-        byte[] resolvedBytes = ZoneNative.Read((outPtr, cap, required) =>
-        {
-            fixed (byte* basePtr = baseBytes)
-            fixed (byte* maskPtr = mask)
+        byte[] resolvedBytes = ZoneNative.Read(
+            (outPtr, cap, required) =>
             {
-                return resolveCall(
-                    queryHandle,
-                    type.Handle,
-                    (IntPtr)basePtr,
-                    checked((uint)baseBytes.Length),
-                    mask is null ? IntPtr.Zero : (IntPtr)maskPtr,
-                    mask is null ? 0u : checked((uint)mask.Length),
-                    outPtr,
-                    cap,
-                    required);
+                fixed (byte* basePtr = baseBytes)
+                fixed (byte* maskPtr = mask)
+                {
+                    return resolveCall(
+                        queryHandle,
+                        type.Handle,
+                        (IntPtr)basePtr,
+                        checked((uint)baseBytes.Length),
+                        mask is null ? IntPtr.Zero : (IntPtr)maskPtr,
+                        mask is null ? 0u : checked((uint)mask.Length),
+                        outPtr,
+                        cap,
+                        required
+                    );
+                }
             }
-        });
+        );
         ZoneFieldBlock block = ZoneFieldBlock.Decode(schema, resolvedBytes);
         return type.Decode(block);
     }
@@ -91,22 +99,26 @@ internal static unsafe class ZoneQueryWire
         ZoneType<T> type,
         ZoneSchema schema,
         byte[]? mask,
-        ContributionsCall call)
+        ContributionsCall call
+    )
     {
-        byte[] packed = ZoneNative.Read((outPtr, cap, required) =>
-        {
-            fixed (byte* maskPtr = mask)
+        byte[] packed = ZoneNative.Read(
+            (outPtr, cap, required) =>
             {
-                return call(
-                    queryHandle,
-                    type.Handle,
-                    mask is null ? IntPtr.Zero : (IntPtr)maskPtr,
-                    mask is null ? 0u : checked((uint)mask.Length),
-                    outPtr,
-                    cap,
-                    required);
+                fixed (byte* maskPtr = mask)
+                {
+                    return call(
+                        queryHandle,
+                        type.Handle,
+                        mask is null ? IntPtr.Zero : (IntPtr)maskPtr,
+                        mask is null ? 0u : checked((uint)mask.Length),
+                        outPtr,
+                        cap,
+                        required
+                    );
+                }
             }
-        });
+        );
         return DecodeContributions(packed, type, schema);
     }
 
@@ -145,9 +157,10 @@ internal static unsafe class ZoneQueryWire
             ZoneFieldBlock block = ZoneFieldBlock.Decode(schema, blockBytes);
             T value = type.Decode(block);
             Guid profileGuid = header.ProfileId.ToGuid();
-            AssetRef<ZoneProfileAsset> profile = profileGuid == Guid.Empty
-                ? AssetRef<ZoneProfileAsset>.Empty
-                : AssetRef<ZoneProfileAsset>.From(profileGuid);
+            AssetRef<ZoneProfileAsset> profile =
+                profileGuid == Guid.Empty
+                    ? AssetRef<ZoneProfileAsset>.Empty
+                    : AssetRef<ZoneProfileAsset>.From(profileGuid);
 
             result[i] = new ZoneContribution<T>(
                 new EntityRef(header.Source),
@@ -156,7 +169,8 @@ internal static unsafe class ZoneQueryWire
                 header.IsGlobal != 0,
                 header.Factor,
                 header.ResolvedWeight,
-                value);
+                value
+            );
         }
         return result;
     }

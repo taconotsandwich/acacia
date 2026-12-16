@@ -121,16 +121,17 @@ public abstract class ZoneShape3D : IEquatable<ZoneShape3D>
     public static bool operator !=(ZoneShape3D? left, ZoneShape3D? right) => !Equals(left, right);
 
     /// <summary>Return an independent copy owning its own copied point array.</summary>
-    public ZoneShape3D Clone() => this switch
-    {
-        Global => new Global(),
-        Box box => new Box(box.Size),
-        Sphere sphere => new Sphere(sphere.Radius),
-        Capsule capsule => new Capsule(capsule.Radius, capsule.HalfHeight),
-        Cylinder cylinder => new Cylinder(cylinder.Radius, cylinder.HalfHeight),
-        ConvexHull hull => new ConvexHull(hull.PointSpan.ToArray()),
-        _ => throw new InvalidOperationException(),
-    };
+    public ZoneShape3D Clone() =>
+        this switch
+        {
+            Global => new Global(),
+            Box box => new Box(box.Size),
+            Sphere sphere => new Sphere(sphere.Radius),
+            Capsule capsule => new Capsule(capsule.Radius, capsule.HalfHeight),
+            Cylinder cylinder => new Cylinder(cylinder.Radius, cylinder.HalfHeight),
+            ConvexHull hull => new ConvexHull(hull.PointSpan.ToArray()),
+            _ => throw new InvalidOperationException(),
+        };
 
     /// <summary>Validate intrinsic authored dimensions and hull geometry.</summary>
     public void Validate() => ZoneShapeValidation.Validate3D(this);

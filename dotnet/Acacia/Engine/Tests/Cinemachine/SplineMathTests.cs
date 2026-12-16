@@ -62,12 +62,7 @@ public class SplineMathTests
     [Fact]
     public void EvaluatePath_RejectsOutOfRangeParameter()
     {
-        var pts = new[]
-        {
-            new Vector3(0f, 0f, 0f),
-            new Vector3(1f, 0f, 0f),
-            new Vector3(2f, 0f, 0f),
-        };
+        var pts = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(2f, 0f, 0f) };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => SplineMath.EvaluatePath(pts, -1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => SplineMath.EvaluatePath(pts, 2f));

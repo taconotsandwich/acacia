@@ -1,5 +1,4 @@
 using System.Reflection;
-using Acacia.Engine;
 
 namespace Acacia.Editor.Reflection;
 
@@ -9,4 +8,5 @@ public sealed record EditorInspectableMember(
     PropertyPath Path,
     string DisplayName,
     Type ValueType,
-    bool IsReadOnly);
+    bool IsReadOnly
+);

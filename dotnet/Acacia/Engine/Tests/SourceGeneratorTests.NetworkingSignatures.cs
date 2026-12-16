@@ -1,9 +1,8 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -44,22 +43,26 @@ namespace Game
         string Signature(string fields, string members)
         {
             string source = SignatureNetworking.Replace("FIELDS", fields).Replace("ENUM", members);
-            GeneratorRunResult result = RunNetworkingGenerator(source, out _, out ImmutableArray<Diagnostic> diagnostics);
+            GeneratorRunResult result = RunNetworkingGenerator(
+                source,
+                out _,
+                out ImmutableArray<Diagnostic> diagnostics
+            );
             Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
             string registration = Assert.Single(result.GeneratedSources).SourceText.ToString();
             return Regex.Match(registration, @"new\(0x[0-9A-F]{16}UL, (0x[0-9A-F]{16})UL").Groups[1].Value;
         }
 
-        const string Fields = "public int Damage; public int Armor;";
-        const string Members = "Melee = 0, Ranged = 1";
-        string baseline = Signature(Fields, Members);
+        const string fields = "public int Damage; public int Armor;";
+        const string members = "Melee = 0, Ranged = 1";
+        string baseline = Signature(fields, members);
         ulong expected = XxHash3.HashUtf8("acacia.rpc:struct<Damage:i32,Armor:i32>,enum<Melee=0,Ranged=1>");
         Assert.Equal($"0x{expected:X16}", baseline);
 
-        Assert.NotEqual(baseline, Signature("public int Armor; public int Damage;", Members));
-        Assert.NotEqual(baseline, Signature("public int Damage; public int Shield;", Members));
-        Assert.NotEqual(baseline, Signature(Fields, "Ranged = 0, Melee = 1"));
-        Assert.NotEqual(baseline, Signature(Fields, "Melee = 0, Ranged = 2"));
-        Assert.NotEqual(baseline, Signature(Fields, "Melee = 0, Thrown = 1"));
+        Assert.NotEqual(baseline, Signature("public int Armor; public int Damage;", members));
+        Assert.NotEqual(baseline, Signature("public int Damage; public int Shield;", members));
+        Assert.NotEqual(baseline, Signature(fields, "Ranged = 0, Melee = 1"));
+        Assert.NotEqual(baseline, Signature(fields, "Melee = 0, Ranged = 2"));
+        Assert.NotEqual(baseline, Signature(fields, "Melee = 0, Thrown = 1"));
     }
 }

@@ -49,17 +49,15 @@ namespace Acacia.Shared
 
         internal static bool IsDynamicScalarTag(byte tag) => tag <= MaxDynamicScalarTag;
 
-        internal static byte WovenTableTagForDynamicKind(int kind)
-        {
-            switch (kind)
+        internal static byte WovenTableTagForDynamicKind(int kind) =>
+            kind switch
             {
-                case DynamicArrayKind: return WovenArrayTableTag;
-                case DynamicListKind: return WovenListTableTag;
-                case DynamicDictionaryKind: return WovenDictionaryTableTag;
-                case DynamicSetKind: return WovenSetTableTag;
-                default: return 0;
-            }
-        }
+                DynamicArrayKind => WovenArrayTableTag,
+                DynamicListKind => WovenListTableTag,
+                DynamicDictionaryKind => WovenDictionaryTableTag,
+                DynamicSetKind => WovenSetTableTag,
+                _ => 0,
+            };
 
         internal static bool TryGetFixedLayout(byte tag, out int size, out int align)
         {

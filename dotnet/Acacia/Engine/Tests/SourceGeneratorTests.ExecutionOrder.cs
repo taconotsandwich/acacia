@@ -11,7 +11,8 @@ public partial class SourceGeneratorTests
     [InlineData(true)]
     public void ExecutionOrder_InheritsTheNearestBaseAndHonorsExplicitOverrides(bool editorTypes)
     {
-        EditorFixture fixture = RunEditorGenerator("""
+        EditorFixture fixture = RunEditorGenerator(
+            """
             using Acacia.Engine;
             using Acacia.Editor;
             using Acacia.Editor.Build;
@@ -42,35 +43,50 @@ public partial class SourceGeneratorTests
                     [OnCodeInitializing, ExecutionOrder(3)] public static void Explicit() { }
                 }
             }
-            """);
+            """
+        );
         Assert.Empty(fixture.Errors);
         if (editorTypes)
         {
             fixture.Run(declared =>
             {
-                Assert.Equal(new[]
-                {
-                    "buildProcessor Tools.GrandProcessor -20",
-                    "buildProcessor Tools.InheritedProcessor -10",
-                    "buildProcessor Tools.ZeroProcessor 0",
-                    "buildProcessor Tools.OwnProcessor 7",
-                }, declared.Entries.Where(entry => entry.StartsWith("buildProcessor ", StringComparison.Ordinal)));
-                Assert.Equal(new[]
-                {
-                    "hook CodeInitializing Tools.Hooks FromBase -10",
-                    "hook CodeInitializing Tools.Hooks Explicit 3",
-                }, declared.Entries.Where(entry => entry.StartsWith("hook ", StringComparison.Ordinal)));
+                Assert.Equal(
+                    new[]
+                    {
+                        "buildProcessor Tools.GrandProcessor -20",
+                        "buildProcessor Tools.InheritedProcessor -10",
+                        "buildProcessor Tools.ZeroProcessor 0",
+                        "buildProcessor Tools.OwnProcessor 7",
+                    },
+                    declared.Entries.Where(entry => entry.StartsWith("buildProcessor ", StringComparison.Ordinal))
+                );
+                Assert.Equal(
+                    new[]
+                    {
+                        "hook CodeInitializing Tools.Hooks FromBase -10",
+                        "hook CodeInitializing Tools.Hooks Explicit 3",
+                    },
+                    declared.Entries.Where(entry => entry.StartsWith("hook ", StringComparison.Ordinal))
+                );
             });
         }
         else
         {
-            string registration = Assert.Single(fixture.Output.SyntaxTrees,
-                tree => tree.FilePath.EndsWith("ScriptRegistration.g.cs", StringComparison.Ordinal)).GetText(TestContext.Current.CancellationToken).ToString();
-            foreach (var (name, order) in new[]
-            {
-                ("Game.GrandScript", -20), ("Game.InheritedScript", -10),
-                ("Game.ZeroScript", 0), ("Game.OwnScript", 7),
-            })
+            string registration = Assert
+                .Single(fixture.Output.SyntaxTrees, tree =>
+                    tree.FilePath.EndsWith("ScriptRegistration.g.cs", StringComparison.Ordinal)
+                )
+                .GetText(TestContext.Current.CancellationToken)
+                .ToString();
+            foreach (
+                var (name, order) in new[]
+                {
+                    ("Game.GrandScript", -20),
+                    ("Game.InheritedScript", -10),
+                    ("Game.ZeroScript", 0),
+                    ("Game.OwnScript", 7),
+                }
+            )
             {
                 ulong id = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
                 string prefix = $"SetScriptExecutionOrder(0x{id:X16}UL";

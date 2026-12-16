@@ -80,11 +80,7 @@ public class BehaviorTaskLifecycleTests
         Assert.Equal(new[] { 1, 1, 2, 2 }, _events.Where(entry => entry.Hook == "tick").Select(entry => entry.Ticks));
     }
 
-    public static TheoryData<ExitCause> StopCauses() => new()
-    {
-        ExitCause.Cancelled,
-        ExitCause.Disabled,
-    };
+    public static TheoryData<ExitCause> StopCauses() => new() { ExitCause.Cancelled, ExitCause.Disabled };
 
     [Theory]
     [MemberData(nameof(StopCauses))]
@@ -255,14 +251,17 @@ public class BehaviorTaskLifecycleTests
     {
         AssetId graph = AssetId.New();
         DataBridge.CacheManaged(graph, new BehaviorGraphAsset(Graph(Task("X"))));
-        ManagedBehaviorOracle oracle = Oracle(Task(
-            "test.recording",
-            BehaviorTaskConfig.Empty
-                .With("Limit", BehaviorTaskValue.Int(5))
-                .With("Label", BehaviorTaskValue.String("custom"))
-                .With("Mode", BehaviorTaskValue.Choice("Slow"))
-                .With("Slot", BehaviorTaskValue.Identifier(9))
-                .With("Graph", BehaviorTaskValue.AssetRef(graph))));
+        ManagedBehaviorOracle oracle = Oracle(
+            Task(
+                "test.recording",
+                BehaviorTaskConfig
+                    .Empty.With("Limit", BehaviorTaskValue.Int(5))
+                    .With("Label", BehaviorTaskValue.String("custom"))
+                    .With("Mode", BehaviorTaskValue.Choice("Slow"))
+                    .With("Slot", BehaviorTaskValue.Identifier(9))
+                    .With("Graph", BehaviorTaskValue.AssetRef(graph))
+            )
+        );
 
         oracle.Tick(0.1f);
 
@@ -275,8 +274,10 @@ public class BehaviorTaskLifecycleTests
                 true,
                 TaskFixtureMode.Slow,
                 new TaskFixtureSlot(9),
-                new AssetRef<BehaviorGraphAsset>(graph)),
-            config);
+                new AssetRef<BehaviorGraphAsset>(graph)
+            ),
+            config
+        );
     }
 
     [Fact]
@@ -288,7 +289,8 @@ public class BehaviorTaskLifecycleTests
 
         Assert.Equal(
             new RecordingTask.Config(1),
-            oracle.Blackboard.GetOrDefault<RecordingTask.Config>(RecordingTask.ConfigKey));
+            oracle.Blackboard.GetOrDefault<RecordingTask.Config>(RecordingTask.ConfigKey)
+        );
     }
 
     [Fact]

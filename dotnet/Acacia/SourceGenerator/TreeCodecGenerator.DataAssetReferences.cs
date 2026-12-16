@@ -17,9 +17,11 @@ namespace Acacia.SourceGenerator
         {
             var diagnostics = new List<Diagnostic>();
             var reported = new HashSet<string>(StringComparer.Ordinal);
-            var queue = new Queue<ObjectModel>(objects
-                .Where(model => model.DataAsset && model.Owned)
-                .OrderBy(model => model.Canonical, StringComparer.Ordinal));
+            var queue = new Queue<ObjectModel>(
+                objects
+                    .Where(model => model.DataAsset && model.Owned)
+                    .OrderBy(model => model.Canonical, StringComparer.Ordinal)
+            );
             var reached = new HashSet<ObjectModel>(queue);
             while (queue.Count > 0)
             {
@@ -44,14 +46,32 @@ namespace Acacia.SourceGenerator
             return diagnostics;
         }
 
-        private static void CheckShortNames(FieldModel field, Shape shape, HashSet<string> reported, List<Diagnostic> diagnostics)
+        private static void CheckShortNames(
+            FieldModel field,
+            Shape shape,
+            HashSet<string> reported,
+            List<Diagnostic> diagnostics
+        )
         {
-            foreach (IGrouping<string, ObjectModel> named in shape.Implementers.GroupBy(implementer => implementer.Symbol.Name))
+            foreach (
+                IGrouping<string, ObjectModel> named in shape.Implementers.GroupBy(implementer =>
+                    implementer.Symbol.Name
+                )
+            )
             {
                 if (named.Count() < 2 || !reported.Add("name\u001f" + shape.Contract + "\u001f" + named.Key))
                     continue;
-                string role = ModelBuilder.RoleOf(field.Symbol.Type).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
-                diagnostics.Add(Diagnostic.Create(SerializationDiagnostics.DuplicateShortNameRule, SourceLocation(field.Symbol), role, named.Key));
+                string role = ModelBuilder
+                    .RoleOf(field.Symbol.Type)
+                    .ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                diagnostics.Add(
+                    Diagnostic.Create(
+                        SerializationDiagnostics.DuplicateShortNameRule,
+                        SourceLocation(field.Symbol),
+                        role,
+                        named.Key
+                    )
+                );
             }
 
             // An old short name, the last segment of an old full name, names one implementation
@@ -69,19 +89,32 @@ namespace Acacia.SourceGenerator
                     string shortName = former.Substring(former.LastIndexOf('.') + 1);
                     if (!owners.TryGetValue(shortName, out ObjectModel? owner))
                         owners.Add(shortName, implementer);
-                    else if (owner != implementer && reported.Add("former\u001f" + shape.Contract + "\u001f" + shortName))
+                    else if (
+                        owner != implementer
+                        && reported.Add("former\u001f" + shape.Contract + "\u001f" + shortName)
+                    )
                         diagnostics.Add(FormerNameInUse(implementer.Symbol, SourceLocation(field.Symbol), shortName));
                 }
             }
         }
 
-        private static void CheckTypeField(FieldModel field, ObjectModel implementer, HashSet<string> reported, List<Diagnostic> diagnostics)
+        private static void CheckTypeField(
+            FieldModel field,
+            ObjectModel implementer,
+            HashSet<string> reported,
+            List<Diagnostic> diagnostics
+        )
         {
             FieldModel? reserved = implementer.Fields.FirstOrDefault(candidate => candidate.Name == "type");
             if (reserved == null || !reported.Add("type\u001f" + implementer.Canonical))
                 return;
             Location location = SourceLocation(reserved.Symbol);
-            diagnostics.Add(Diagnostic.Create(SerializationDiagnostics.ReservedTypeFieldRule, location == Location.None ? SourceLocation(field.Symbol) : location));
+            diagnostics.Add(
+                Diagnostic.Create(
+                    SerializationDiagnostics.ReservedTypeFieldRule,
+                    location == Location.None ? SourceLocation(field.Symbol) : location
+                )
+            );
         }
 
         private static Location SourceLocation(ISymbol symbol) =>

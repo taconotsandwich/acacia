@@ -19,7 +19,8 @@ internal sealed class AudioListenerVtable
         Func<Entity, float> getVolume,
         Func<Entity, float, StatusCode> setVolume,
         Func<Entity, IntPtr, StatusCode> getZoneLayers,
-        Func<Entity, uint, StatusCode> setZoneLayers)
+        Func<Entity, uint, StatusCode> setZoneLayers
+    )
     {
         GetIndex = getIndex;
         SetIndex = setIndex;

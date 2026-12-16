@@ -15,7 +15,8 @@ namespace Acacia.SourceGenerator
 
         private static string BuildTaskManifest(
             IReadOnlyList<TaskTypeInfo> tasks,
-            IEnumerable<LeafClassInfo> leafClasses)
+            IEnumerable<LeafClassInfo> leafClasses
+        )
         {
             string json = BuildTaskManifestJson(tasks, leafClasses);
 
@@ -35,24 +36,37 @@ namespace Acacia.SourceGenerator
 
         private static string BuildTaskManifestJson(
             IReadOnlyList<TaskTypeInfo> tasks,
-            IEnumerable<LeafClassInfo> leafClasses)
+            IEnumerable<LeafClassInfo> leafClasses
+        )
         {
             IEnumerable<string> taskRows = tasks.Select(static task =>
-                "{\"id\":" + GeneratorStrings.JsonString(task.Id) +
-                ",\"fullName\":" + GeneratorStrings.JsonString(task.FullName) +
-                ",\"name\":" + GeneratorStrings.JsonString(task.SimpleName) +
-                ",\"category\":" + NullableJson(task.Category) +
-                ",\"tooltip\":" + NullableJson(task.Tooltip) +
-                ",\"fields\":[" + string.Join(",", task.Fields.Select(TaskFieldJson)) + "]}");
+                "{\"id\":"
+                + GeneratorStrings.JsonString(task.Id)
+                + ",\"fullName\":"
+                + GeneratorStrings.JsonString(task.FullName)
+                + ",\"name\":"
+                + GeneratorStrings.JsonString(task.SimpleName)
+                + ",\"category\":"
+                + NullableJson(task.Category)
+                + ",\"tooltip\":"
+                + NullableJson(task.Tooltip)
+                + ",\"fields\":["
+                + string.Join(",", task.Fields.Select(TaskFieldJson))
+                + "]}"
+            );
 
             List<string> leafRows = new List<string>();
-            foreach (LeafClassInfo owner in leafClasses
-                         .Where(static info => info.IsPartial)
-                         .OrderBy(static info => info.FullyQualifiedName, StringComparer.Ordinal))
+            foreach (
+                LeafClassInfo owner in leafClasses
+                    .Where(static info => info.IsPartial)
+                    .OrderBy(static info => info.FullyQualifiedName, StringComparer.Ordinal)
+            )
             {
-                foreach (IGrouping<string, LeafInfo> sameName in owner.Leaves
-                             .GroupBy(static leaf => leaf.RegisteredName, StringComparer.Ordinal)
-                             .OrderBy(static group => group.Key, StringComparer.Ordinal))
+                foreach (
+                    IGrouping<string, LeafInfo> sameName in owner
+                        .Leaves.GroupBy(static leaf => leaf.RegisteredName, StringComparer.Ordinal)
+                        .OrderBy(static group => group.Key, StringComparer.Ordinal)
+                )
                 {
                     LeafInfo leaf = sameName.First();
                     if (sameName.Count() == 1 && leaf.SignatureError == null)
@@ -60,9 +74,13 @@ namespace Acacia.SourceGenerator
                 }
             }
 
-            return "{\"schemaVersion\":" + TaskManifestSchemaVersion +
-                ",\"tasks\":[" + string.Join(",", taskRows) +
-                "],\"leaves\":[" + string.Join(",", leafRows) + "]}";
+            return "{\"schemaVersion\":"
+                + TaskManifestSchemaVersion
+                + ",\"tasks\":["
+                + string.Join(",", taskRows)
+                + "],\"leaves\":["
+                + string.Join(",", leafRows)
+                + "]}";
         }
 
         private static string TaskFieldJson(TaskFieldInfo field)
@@ -89,12 +107,19 @@ namespace Acacia.SourceGenerator
                 LeafKind.Task => "task",
                 _ => "action",
             };
-            return "{\"owner\":" + GeneratorStrings.JsonString(owner) +
-                ",\"name\":" + GeneratorStrings.JsonString(leaf.RegisteredName) +
-                ",\"kind\":\"" + kind +
-                "\",\"signature\":" + GeneratorStrings.JsonString(leaf.Signature) +
-                ",\"category\":" + NullableJson(leaf.Category) +
-                ",\"tooltip\":" + NullableJson(leaf.Tooltip) + "}";
+            return "{\"owner\":"
+                + GeneratorStrings.JsonString(owner)
+                + ",\"name\":"
+                + GeneratorStrings.JsonString(leaf.RegisteredName)
+                + ",\"kind\":\""
+                + kind
+                + "\",\"signature\":"
+                + GeneratorStrings.JsonString(leaf.Signature)
+                + ",\"category\":"
+                + NullableJson(leaf.Category)
+                + ",\"tooltip\":"
+                + NullableJson(leaf.Tooltip)
+                + "}";
         }
 
         private static string NullableJson(string? value) =>

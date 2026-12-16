@@ -32,9 +32,14 @@ public readonly struct UIWorldPlacement : IEquatable<UIWorldPlacement>
     internal static UIWorldPlacement FromEntityUnchecked(EntityRef entity) => new(entity);
 
     public bool Equals(UIWorldPlacement other) => Inner == other.Inner;
+
     public override bool Equals(object? obj) => obj is UIWorldPlacement other && Equals(other);
+
     public override int GetHashCode() => Inner.GetHashCode();
+
     public static bool operator ==(UIWorldPlacement left, UIWorldPlacement right) => left.Equals(right);
+
     public static bool operator !=(UIWorldPlacement left, UIWorldPlacement right) => !left.Equals(right);
+
     public override string ToString() => Inner.ToString();
 }

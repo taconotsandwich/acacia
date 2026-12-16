@@ -21,16 +21,14 @@ internal static class EnumGuards
     /// declares, as <see cref="Enum.IsDefined{TEnum}(TEnum)"/> answers, without allocating.
     /// </summary>
     internal static bool IsDefined<TEnum>(TEnum value)
-        where TEnum : struct, Enum =>
-        Array.IndexOf(DefinedValues<TEnum>.All, value) >= 0;
+        where TEnum : struct, Enum => Array.IndexOf(DefinedValues<TEnum>.All, value) >= 0;
 
     /// <summary>
     /// Looks <paramref name="name"/> up among the names <typeparamref name="TEnum"/> declares,
     /// case-sensitively, without allocating.
     /// </summary>
     internal static bool TryGetDeclared<TEnum>(string name, out TEnum value)
-        where TEnum : struct, Enum =>
-        DefinedValues<TEnum>.ByName.TryGetValue(name, out value);
+        where TEnum : struct, Enum => DefinedValues<TEnum>.ByName.TryGetValue(name, out value);
 
     internal static void ThrowIfUndefinedFlags<TEnum>(TEnum value, TEnum validMask, string paramName)
         where TEnum : struct, Enum

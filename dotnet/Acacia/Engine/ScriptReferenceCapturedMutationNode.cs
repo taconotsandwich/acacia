@@ -7,4 +7,5 @@ internal sealed record ScriptReferenceCapturedMutationNode(
     IAcaciaReferenceObject Reference,
     ulong ConcreteTypeId,
     ImmutableArray<byte> FixedBlob,
-    ImmutableArray<ScriptReferenceCapturedMutationField> DynamicFields);
+    ImmutableArray<ScriptReferenceCapturedMutationField> DynamicFields
+);

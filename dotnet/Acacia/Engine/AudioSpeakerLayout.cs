@@ -3,10 +3,10 @@ namespace Acacia.Engine;
 public sealed class AudioSpeakerLayout
 {
     public const int MaxChannels = 64;
-    private readonly AudioSpeaker[] speakers;
+    private readonly AudioSpeaker[] _speakers;
     public int Channels { get; }
-    public bool IsDiscrete => speakers.Length == 0;
-    public ReadOnlySpan<AudioSpeaker> Speakers => speakers;
+    public bool IsDiscrete => _speakers.Length == 0;
+    public ReadOnlySpan<AudioSpeaker> Speakers => _speakers;
 
     public AudioSpeakerLayout(ReadOnlySpan<AudioSpeaker> speakers)
     {
@@ -22,7 +22,7 @@ public sealed class AudioSpeakerLayout
                 throw new ArgumentException("Speaker positions must be unique.", nameof(speakers));
             mask |= bit;
         }
-        this.speakers = speakers.ToArray();
+        _speakers = speakers.ToArray();
         Channels = speakers.Length;
     }
 
@@ -30,38 +30,67 @@ public sealed class AudioSpeakerLayout
     {
         RequireChannels(channels);
         Channels = channels;
-        speakers = [];
+        _speakers = [];
     }
 
     public static AudioSpeakerLayout Discrete(int channels) => new(channels);
+
     public static AudioSpeakerLayout Mono => new([AudioSpeaker.FrontCenter]);
     public static AudioSpeakerLayout Stereo => new([AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight]);
-    public static AudioSpeakerLayout Quad => new([AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.BackLeft, AudioSpeaker.BackRight]);
-    public static AudioSpeakerLayout Surround51 => new([
-        AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.FrontCenter,
-        AudioSpeaker.LowFrequency, AudioSpeaker.SideLeft, AudioSpeaker.SideRight]);
-    public static AudioSpeakerLayout Surround71 => new([
-        AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.FrontCenter,
-        AudioSpeaker.LowFrequency, AudioSpeaker.BackLeft, AudioSpeaker.BackRight,
-        AudioSpeaker.SideLeft, AudioSpeaker.SideRight]);
-    public static AudioSpeakerLayout Surround714 => new([
-        AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.FrontCenter,
-        AudioSpeaker.LowFrequency, AudioSpeaker.BackLeft, AudioSpeaker.BackRight,
-        AudioSpeaker.SideLeft, AudioSpeaker.SideRight, AudioSpeaker.TopFrontLeft,
-        AudioSpeaker.TopFrontRight, AudioSpeaker.TopBackLeft, AudioSpeaker.TopBackRight]);
+    public static AudioSpeakerLayout Quad =>
+        new([AudioSpeaker.FrontLeft, AudioSpeaker.FrontRight, AudioSpeaker.BackLeft, AudioSpeaker.BackRight]);
+    public static AudioSpeakerLayout Surround51 =>
+        new([
+            AudioSpeaker.FrontLeft,
+            AudioSpeaker.FrontRight,
+            AudioSpeaker.FrontCenter,
+            AudioSpeaker.LowFrequency,
+            AudioSpeaker.SideLeft,
+            AudioSpeaker.SideRight,
+        ]);
+    public static AudioSpeakerLayout Surround71 =>
+        new([
+            AudioSpeaker.FrontLeft,
+            AudioSpeaker.FrontRight,
+            AudioSpeaker.FrontCenter,
+            AudioSpeaker.LowFrequency,
+            AudioSpeaker.BackLeft,
+            AudioSpeaker.BackRight,
+            AudioSpeaker.SideLeft,
+            AudioSpeaker.SideRight,
+        ]);
+    public static AudioSpeakerLayout Surround714 =>
+        new([
+            AudioSpeaker.FrontLeft,
+            AudioSpeaker.FrontRight,
+            AudioSpeaker.FrontCenter,
+            AudioSpeaker.LowFrequency,
+            AudioSpeaker.BackLeft,
+            AudioSpeaker.BackRight,
+            AudioSpeaker.SideLeft,
+            AudioSpeaker.SideRight,
+            AudioSpeaker.TopFrontLeft,
+            AudioSpeaker.TopFrontRight,
+            AudioSpeaker.TopBackLeft,
+            AudioSpeaker.TopBackRight,
+        ]);
 
-    public static AudioSpeakerLayout ForChannels(int channels) => channels switch
-    {
-        1 => Mono,
-        2 => Stereo,
-        _ => Discrete(channels),
-    };
+    public static AudioSpeakerLayout ForChannels(int channels) =>
+        channels switch
+        {
+            1 => Mono,
+            2 => Stereo,
+            _ => Discrete(channels),
+        };
 
     public static unsafe AudioSpeakerLayout FromWaveMask(uint mask, int channels)
     {
         RequireChannels(channels);
         FfiAudioSpeakerLayout output = default;
-        AudioInterop.Check(NativeMethods.acacia_audio_layout_from_wave_mask(mask, (ushort)channels, (IntPtr)(&output)), "Speaker mask conversion failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_layout_from_wave_mask(mask, (ushort)channels, (IntPtr)(&output)),
+            "Speaker mask conversion failed"
+        );
         return FromNative(output);
     }
 
@@ -72,7 +101,10 @@ public sealed class AudioSpeakerLayout
             FfiAudioSpeakerLayout input = ToNative();
             uint mask = 0;
             byte present = 0;
-            AudioInterop.Check(NativeMethods.acacia_audio_layout_get_wave_mask((IntPtr)(&input), (IntPtr)(&mask), (IntPtr)(&present)), "Speaker mask query failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_layout_get_wave_mask((IntPtr)(&input), (IntPtr)(&mask), (IntPtr)(&present)),
+                "Speaker mask query failed"
+            );
             return present == 0 ? null : mask;
         }
     }
@@ -87,15 +119,16 @@ public sealed class AudioSpeakerLayout
     {
         FfiAudioSpeakerLayout value = default;
         value.Channels = (ushort)Channels;
-        value.SpeakerCount = (ushort)speakers.Length;
-        for (int index = 0; index < speakers.Length; index++)
-            value.Speakers[index] = (byte)speakers[index];
+        value.SpeakerCount = (ushort)_speakers.Length;
+        for (int index = 0; index < _speakers.Length; index++)
+            value.Speakers[index] = (byte)_speakers[index];
         return value;
     }
 
     internal static unsafe AudioSpeakerLayout FromNative(FfiAudioSpeakerLayout value)
     {
-        if (value.SpeakerCount == 0) return Discrete(value.Channels);
+        if (value.SpeakerCount == 0)
+            return Discrete(value.Channels);
         if (value.SpeakerCount > 18 || value.SpeakerCount != value.Channels)
             throw new InvalidOperationException("Native speaker layout is invalid.");
         Span<AudioSpeaker> speakers = stackalloc AudioSpeaker[value.SpeakerCount];

@@ -1,5 +1,3 @@
-using Acacia.Editor.World;
-
 namespace Acacia.Editor.Inspection;
 
 /// <summary>
@@ -21,7 +19,5 @@ public abstract class FieldDrawer
     /// Build the field's GUI on <paramref name="gui"/>. A GUI that loads no
     /// document leaves the field its default row.
     /// </summary>
-    public virtual void CreateFieldGUI(EditorGui gui, FieldHandle field)
-    {
-    }
+    public virtual void CreateFieldGUI(EditorGui gui, FieldHandle field) { }
 }

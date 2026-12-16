@@ -11,7 +11,8 @@ internal static class SpriteTasks
         BehaviorTaskContext context,
         AnimatorTarget target,
         string task,
-        out Animator2D animator)
+        out Animator2D animator
+    )
     {
         animator = null!;
         if (!AnimationTasks.TryResolveTarget(context, target, task, out EntityRef entity))

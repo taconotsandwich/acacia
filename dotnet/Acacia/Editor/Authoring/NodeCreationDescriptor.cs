@@ -1,6 +1,3 @@
-using Acacia.Editor.Assets;
-using Acacia.Editor.Viewports;
-using Acacia.Editor.Windows;
 using Acacia.Engine;
 
 namespace Acacia.Editor.Authoring;
@@ -14,4 +11,5 @@ public sealed record NodeCreationDescriptor(
     string IconId,
     int Order,
     NodeCreationPlacement Placement = NodeCreationPlacement.None,
-    string? CommandId = null);
+    string? CommandId = null
+);

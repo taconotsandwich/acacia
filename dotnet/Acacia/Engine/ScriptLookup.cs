@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 /// <summary>
@@ -66,7 +65,8 @@ internal static class ScriptLookup
     /// <paramref name="entity"/>, preferring an exact script-type match and
     /// otherwise the first assignable script in dispatch order.
     /// </summary>
-    internal static bool TryGet<T>(Entity entity, out T? component) where T : Component
+    internal static bool TryGet<T>(Entity entity, out T? component)
+        where T : Component
     {
         component = null;
         if (entity.Bits == 0)
@@ -87,17 +87,18 @@ internal static class ScriptLookup
     {
         component = null;
 
-        var hasRequestedScriptTypeId =
-            ScriptRuntime.TryGetRegisteredScriptTypeId<T>(out var requestedScriptTypeId);
+        var hasRequestedScriptTypeId = ScriptRuntime.TryGetRegisteredScriptTypeId<T>(out var requestedScriptTypeId);
 
         T? assignable = null;
         for (int i = 0; i < scripts.Count; i++)
         {
             var existing = scripts[i];
 
-            if (hasRequestedScriptTypeId &&
-                ScriptRuntime.TryGetScriptTypeId(existing, out var existingScriptTypeId) &&
-                existingScriptTypeId == requestedScriptTypeId)
+            if (
+                hasRequestedScriptTypeId
+                && ScriptRuntime.TryGetScriptTypeId(existing, out var existingScriptTypeId)
+                && existingScriptTypeId == requestedScriptTypeId
+            )
             {
                 component = (T)(Component)existing;
                 return true;
@@ -124,8 +125,7 @@ internal static class ScriptLookup
     private static unsafe ulong[] CollectHandles(Entity entity)
     {
         int count = 0;
-        var status = NativeMethods.acacia_script_collect_handles(
-            entity, IntPtr.Zero, 0, (IntPtr)(&count));
+        var status = NativeMethods.acacia_script_collect_handles(entity, IntPtr.Zero, 0, (IntPtr)(&count));
         if (status != StatusCode.Ok || count <= 0)
             return Array.Empty<ulong>();
 
@@ -134,7 +134,11 @@ internal static class ScriptLookup
         fixed (ulong* ptr = handles)
         {
             status = NativeMethods.acacia_script_collect_handles(
-                entity, (IntPtr)ptr, handles.Length, (IntPtr)(&filled));
+                entity,
+                (IntPtr)ptr,
+                handles.Length,
+                (IntPtr)(&filled)
+            );
         }
 
         if (status != StatusCode.Ok)

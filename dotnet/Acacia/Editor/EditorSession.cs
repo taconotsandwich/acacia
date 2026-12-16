@@ -6,4 +6,5 @@ public sealed record EditorSession(
     string ProjectName,
     Version EngineVersion,
     bool IsDirty,
-    PlayModeState PlayModeState);
+    PlayModeState PlayModeState
+);

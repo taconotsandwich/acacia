@@ -23,7 +23,8 @@ public sealed partial class CharacterController2D : Component2D
         motion = PhysicsGuards.RequireFinite(motion, nameof(motion));
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_character_controller2d_move_by(Entity.Inner, motion.X, motion.Y),
-            "Failed to move CharacterController2D");
+            "Failed to move CharacterController2D"
+        );
     }
 
     /// <summary>Whether the character is currently standing on ground.</summary>
@@ -33,7 +34,8 @@ public sealed partial class CharacterController2D : Component2D
             Entity.Inner,
             NativeMethods.acacia_character_controller2d_get_is_grounded,
             "Failed to read CharacterController2D.IsGrounded",
-            nameof(IsGrounded));
+            nameof(IsGrounded)
+        );
 
     /// <summary>The normal of the ground surface the character is standing on.</summary>
     [HideInInspector]
@@ -42,7 +44,8 @@ public sealed partial class CharacterController2D : Component2D
             Entity.Inner,
             NativeMethods.acacia_character_controller2d_get_ground_normal,
             "Failed to read CharacterController2D.GroundNormal",
-            nameof(GroundNormal));
+            nameof(GroundNormal)
+        );
 
     /// <summary>The displacement of the character from the last move resolution.</summary>
     [HideInInspector]
@@ -51,7 +54,8 @@ public sealed partial class CharacterController2D : Component2D
             Entity.Inner,
             NativeMethods.acacia_character_controller2d_get_velocity,
             "Failed to read CharacterController2D.Velocity",
-            nameof(Velocity));
+            nameof(Velocity)
+        );
 
     /// <summary>How close the character can get to colliders before being pushed back.</summary>
     [Range(0.001f, 0.1f)]
@@ -62,7 +66,8 @@ public sealed partial class CharacterController2D : Component2D
             value = PhysicsGuards.RequirePositive(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_character_controller2d_set_skin_width(Entity.Inner, value),
-                "Failed to set CharacterController2D.SkinWidth");
+                "Failed to set CharacterController2D.SkinWidth"
+            );
         }
     }
 
@@ -75,7 +80,8 @@ public sealed partial class CharacterController2D : Component2D
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_character_controller2d_set_slope_limit(Entity.Inner, value),
-                "Failed to set CharacterController2D.SlopeLimit");
+                "Failed to set CharacterController2D.SlopeLimit"
+            );
         }
     }
 
@@ -88,7 +94,8 @@ public sealed partial class CharacterController2D : Component2D
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_character_controller2d_set_step_height(Entity.Inner, value),
-                "Failed to set CharacterController2D.StepHeight");
+                "Failed to set CharacterController2D.StepHeight"
+            );
         }
     }
 }

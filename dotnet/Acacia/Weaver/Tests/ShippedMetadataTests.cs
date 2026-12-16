@@ -1,9 +1,8 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Acacia.Shared;
-using Xunit;
 using Acacia.Weaver.ShippedMetadata;
-
+using Xunit;
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
@@ -14,7 +13,8 @@ public sealed partial class ShippedMetadataTests
     public void Extract_reads_the_actual_post_weave_engine_IL()
     {
         ShippedAssemblyMetadata metadata = ShippedMetadataCompiler.Extract(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll")
+        );
 
         Assert.All(metadata.TypeFingerprints, type => Assert.NotEqual(0UL, type.LayoutFingerprint));
     }
@@ -22,13 +22,9 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Extract_requires_the_exact_current_weave_marker()
     {
-        string path = CreateAssembly(
-            "UnwovenMetadata",
-            ScriptManifest("Game.UnwovenScript", 11),
-            markerVersion: null);
+        string path = CreateAssembly("UnwovenMetadata", ScriptManifest("Game.UnwovenScript", 11), markerVersion: null);
 
-        WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Extract(path));
+        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Extract(path));
 
         Assert.Contains("is not woven", error.Message, StringComparison.Ordinal);
     }
@@ -39,10 +35,10 @@ public sealed partial class ShippedMetadataTests
         string path = CreateAssembly(
             "WrongFingerprint",
             ScriptManifest("Game.WrongFingerprintScript", 12),
-            fingerprintDelta: 1);
+            fingerprintDelta: 1
+        );
 
-        WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Extract(path));
+        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Extract(path));
 
         Assert.Contains("layout fingerprint mismatch", error.Message, StringComparison.Ordinal);
     }
@@ -53,10 +49,10 @@ public sealed partial class ShippedMetadataTests
         string path = CreateAssembly(
             "WrongFieldTable",
             ScriptManifest("Game.WrongFieldTableScript", 13),
-            replaceFieldTable: "1:Other:0:4:1");
+            replaceFieldTable: "1:Other:0:4:1"
+        );
 
-        WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Extract(path));
+        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Extract(path));
 
         Assert.Contains("woven field table disagrees", error.Message, StringComparison.Ordinal);
     }
@@ -64,9 +60,9 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Extract_reads_v1_dotted_aggregate_layout_paths()
     {
-        ShippedAssemblyMetadata metadata = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "AggregateLayout",
-            AggregateManifest("Game.AggregateScript", 14)));
+        ShippedAssemblyMetadata metadata = ShippedMetadataCompiler.Extract(
+            CreateAssembly("AggregateLayout", AggregateManifest("Game.AggregateScript", 14))
+        );
 
         Assert.Single(metadata.TypeFingerprints);
         Assert.NotEqual(0UL, metadata.TypeFingerprints[0].LayoutFingerprint);
@@ -75,12 +71,12 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Merge_is_byte_stable_across_assembly_input_order()
     {
-        ShippedAssemblyMetadata alpha = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Alpha.Game",
-            ScriptManifest("Alpha.PlayerScript", 21)));
-        ShippedAssemblyMetadata beta = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Beta.Game",
-            ScriptManifest("Beta.PlayerScript", 22)));
+        ShippedAssemblyMetadata alpha = ShippedMetadataCompiler.Extract(
+            CreateAssembly("Alpha.Game", ScriptManifest("Alpha.PlayerScript", 21))
+        );
+        ShippedAssemblyMetadata beta = ShippedMetadataCompiler.Extract(
+            CreateAssembly("Beta.Game", ScriptManifest("Beta.PlayerScript", 22))
+        );
 
         ShippedMetadataArtifacts forward = ShippedMetadataCompiler.Merge([alpha, beta]);
         ShippedMetadataArtifacts reverse = ShippedMetadataCompiler.Merge([beta, alpha]);
@@ -92,15 +88,9 @@ public sealed partial class ShippedMetadataTests
         Assert.Equal(forward.DescriptorManifest, reverse.DescriptorManifest);
         Assert.Equal("ACSF", Encoding.ASCII.GetString(forward.FieldMap, 0, 4));
         Assert.Equal(2, forward.TypeFingerprints.Count);
-        Assert.Equal(
-            forward.TypeFingerprints[0].LayoutFingerprint,
-            forward.TypeFingerprints[1].LayoutFingerprint);
-        Assert.Contains(
-            $"PlayerScript_{CanonicalTypeId("Alpha.PlayerScript"):x16}Fields",
-            forward.ScriptFields);
-        Assert.Contains(
-            $"PlayerScript_{CanonicalTypeId("Beta.PlayerScript"):x16}Fields",
-            forward.ScriptFields);
+        Assert.Equal(forward.TypeFingerprints[0].LayoutFingerprint, forward.TypeFingerprints[1].LayoutFingerprint);
+        Assert.Contains($"PlayerScript_{CanonicalTypeId("Alpha.PlayerScript"):x16}Fields", forward.ScriptFields);
+        Assert.Contains($"PlayerScript_{CanonicalTypeId("Beta.PlayerScript"):x16}Fields", forward.ScriptFields);
     }
 
     [Fact]
@@ -108,25 +98,25 @@ public sealed partial class ShippedMetadataTests
     {
         string firstReference = "Contracts.FirstPayload";
         string secondReference = "Contracts.SecondPayload";
-        ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Contracts.First",
-            ReplicatedReferenceManifest("Contracts.FirstScript", 31, firstReference)));
-        ShippedAssemblyMetadata second = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Contracts.Second",
-            ReplicatedReferenceManifest("Contracts.SecondScript", 32, secondReference)));
+        ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(
+            CreateAssembly("Contracts.First", ReplicatedReferenceManifest("Contracts.FirstScript", 31, firstReference))
+        );
+        ShippedAssemblyMetadata second = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "Contracts.Second",
+                ReplicatedReferenceManifest("Contracts.SecondScript", 32, secondReference)
+            )
+        );
 
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([second, first]);
-        ulong[] networkSchemaIds = artifacts.TypeFingerprints
-            .Where(type => !type.IsReferenceType)
+        ulong[] networkSchemaIds = artifacts
+            .TypeFingerprints.Where(type => !type.IsReferenceType)
             .Select(type => type.NetworkSchemaId)
             .ToArray();
         Assert.Equal(2, networkSchemaIds.Length);
         Assert.DoesNotContain(0UL, networkSchemaIds);
         Assert.Single(networkSchemaIds.Distinct());
-        using var reader = new BinaryReader(
-            new MemoryStream(artifacts.FieldMap),
-            Encoding.UTF8,
-            leaveOpen: false);
+        using var reader = new BinaryReader(new MemoryStream(artifacts.FieldMap), Encoding.UTF8, leaveOpen: false);
         Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
         _ = reader.ReadUInt16();
         Assert.Equal(1, reader.ReadUInt16());
@@ -153,9 +143,9 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Merge_deduplicates_exact_copies_and_rejects_conflicting_identity()
     {
-        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Duplicate.Game",
-            ScriptManifest("Duplicate.Script", 41)));
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+            CreateAssembly("Duplicate.Game", ScriptManifest("Duplicate.Script", 41))
+        );
 
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly, assembly]);
         Assert.Single(artifacts.TypeFingerprints);
@@ -169,9 +159,11 @@ public sealed partial class ShippedMetadataTests
             assembly.BehaviorManifestJson,
             assembly.DataManifestJson,
             assembly.DescriptorManifestJson,
-            assembly.BehaviorTaskManifestJson);
+            assembly.BehaviorTaskManifestJson
+        );
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([assembly, conflict]));
+            ShippedMetadataCompiler.Merge([assembly, conflict])
+        );
 
         Assert.Contains("conflicting", error.Message, StringComparison.Ordinal);
     }
@@ -190,7 +182,8 @@ public sealed partial class ShippedMetadataTests
             EmptyBehaviorManifest,
             EmptyDataManifest,
             EmptyDescriptorManifest,
-            EmptyBehaviorTaskManifest);
+            EmptyBehaviorTaskManifest
+        );
         var secondAssembly = new ShippedAssemblyMetadata(
             "Collision.Second, Version=1.0.0.0",
             Guid.NewGuid(),
@@ -200,10 +193,12 @@ public sealed partial class ShippedMetadataTests
             EmptyBehaviorManifest,
             EmptyDataManifest,
             EmptyDescriptorManifest,
-            EmptyBehaviorTaskManifest);
+            EmptyBehaviorTaskManifest
+        );
 
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([firstAssembly, secondAssembly]));
+            ShippedMetadataCompiler.Merge([firstAssembly, secondAssembly])
+        );
 
         Assert.Contains("distinct shipped layouts collide", error.Message, StringComparison.Ordinal);
     }
@@ -211,15 +206,12 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Field_map_v1_carries_each_woven_layout_and_network_fingerprint()
     {
-        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "Fingerprint.Game",
-            ScriptManifest("Fingerprint.Script", 61)));
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+            CreateAssembly("Fingerprint.Game", ScriptManifest("Fingerprint.Script", 61))
+        );
 
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly]);
-        using var reader = new BinaryReader(
-            new MemoryStream(artifacts.FieldMap),
-            Encoding.UTF8,
-            leaveOpen: false);
+        using var reader = new BinaryReader(new MemoryStream(artifacts.FieldMap), Encoding.UTF8, leaveOpen: false);
         Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
         _ = reader.ReadUInt16();
         Assert.Equal(0, reader.ReadUInt16());
@@ -232,10 +224,12 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Field_map_v1_preserves_aggregate_layouts_and_defaults()
     {
-        JsonObject type = TypeJson("Metadata.ComplexScript", 76, false, new JsonArray
-        {
-            FixedFieldJson("Count", 1, "i32", 4, 4, null),
-        });
+        JsonObject type = TypeJson(
+            "Metadata.ComplexScript",
+            76,
+            false,
+            new JsonArray { FixedFieldJson("Count", 1, "i32", 4, 4, null) }
+        );
         JsonObject fixedField = type["fixedFields"]!.AsArray()[0]!.AsObject();
         fixedField["hasInitializer"] = true;
         fixedField["defaultValue"] = 7;
@@ -280,10 +274,7 @@ public sealed partial class ShippedMetadataTests
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile([
             CreateAssembly("ComplexMetadata", manifest),
         ]);
-        using var reader = new BinaryReader(
-            new MemoryStream(artifacts.FieldMap),
-            Encoding.UTF8,
-            leaveOpen: false);
+        using var reader = new BinaryReader(new MemoryStream(artifacts.FieldMap), Encoding.UTF8, leaveOpen: false);
 
         Assert.Equal("ACSF", Encoding.ASCII.GetString(reader.ReadBytes(4)));
         _ = reader.ReadUInt16();
@@ -325,7 +316,8 @@ public sealed partial class ShippedMetadataTests
         uint defaultsLength = reader.ReadUInt32();
         Assert.Equal(
             "{\"Count\":7,\"Values\":[]}",
-            Encoding.UTF8.GetString(reader.ReadBytes(checked((int)defaultsLength))));
+            Encoding.UTF8.GetString(reader.ReadBytes(checked((int)defaultsLength)))
+        );
         Assert.Equal(0, reader.ReadUInt16());
         Assert.Equal(reader.BaseStream.Length, reader.BaseStream.Position);
     }
@@ -354,7 +346,8 @@ public sealed partial class ShippedMetadataTests
             bool predict,
             bool selectedShapeChanged,
             bool addLocalField,
-            bool interpolate = false)
+            bool interpolate = false
+        )
         {
             JsonObject selected = selectedShapeChanged
                 ? FixedFieldJson("Health", 0, "f32", 4, 4, null)
@@ -369,14 +362,9 @@ public sealed partial class ShippedMetadataTests
             {
                 ["schemaVersion"] = EcsManifestSchema,
                 ["referenceTypes"] = new JsonArray(),
-                ["types"] = new JsonArray
-                {
-                    TypeJson("Metadata.NetworkShape", 1, false, fields),
-                },
+                ["types"] = new JsonArray { TypeJson("Metadata.NetworkShape", 1, false, fields) },
             }.ToJsonString();
-            return Assert.Single(ShippedMetadataCanonicalizer.Parse(
-                manifest,
-                "Metadata.NetworkShape").ScriptTypes);
+            return Assert.Single(ShippedMetadataCanonicalizer.Parse(manifest, "Metadata.NetworkShape").ScriptTypes);
         }
     }
 
@@ -437,9 +425,7 @@ public sealed partial class ShippedMetadataTests
                 ["referenceTypes"] = new JsonArray(),
                 ["types"] = new JsonArray { type },
             }.ToJsonString();
-            return Assert.Single(ShippedMetadataCanonicalizer.Parse(
-                manifest,
-                "Metadata.RenamedShape").ScriptTypes);
+            return Assert.Single(ShippedMetadataCanonicalizer.Parse(manifest, "Metadata.RenamedShape").ScriptTypes);
         }
     }
 }

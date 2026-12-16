@@ -17,7 +17,8 @@ internal static class TimelineClipBuilderRegistry
     private readonly record struct Registration(
         TimelineClipBuilder Build,
         bool Collectible,
-        Action<IReadOnlyDictionary<string, object?>>? ValidateTrack);
+        Action<IReadOnlyDictionary<string, object?>>? ValidateTrack
+    );
 
     private static readonly ConcurrentDictionary<string, Registration> Builders = new(StringComparer.Ordinal);
 
@@ -29,7 +30,8 @@ internal static class TimelineClipBuilderRegistry
         string trackTypeName,
         TimelineClipBuilder builder,
         bool collectible,
-        Action<IReadOnlyDictionary<string, object?>>? validateTrack = null)
+        Action<IReadOnlyDictionary<string, object?>>? validateTrack = null
+    )
     {
         ArgumentException.ThrowIfNullOrEmpty(trackTypeName);
         ArgumentNullException.ThrowIfNull(builder);

@@ -11,7 +11,8 @@ internal sealed partial class ManagedWebSocketNetBackend
         byte[] credentialSnapshot,
         ClientId conn,
         long generation,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Peer? peer = null;
         bool peerAdmitted = false;
@@ -26,23 +27,25 @@ internal sealed partial class ManagedWebSocketNetBackend
                 byte[] authFrame = ManagedNetWire.EncodeAuthentication(credentialSnapshot);
                 try
                 {
-                    await socket.SendAsync(
-                        authFrame,
-                        WebSocketMessageType.Binary,
-                        true,
-                        authTimeout.Token).ConfigureAwait(false);
+                    await socket
+                        .SendAsync(authFrame, WebSocketMessageType.Binary, true, authTimeout.Token)
+                        .ConfigureAwait(false);
                 }
                 finally
                 {
                     CryptographicOperations.ZeroMemory(authFrame);
                 }
                 identityFrame = await ReceiveOneBinaryMessageAsync(
-                    socket,
-                    ManagedNetWire.IdentityFrameSize,
-                    authTimeout.Token).ConfigureAwait(false);
+                        socket,
+                        ManagedNetWire.IdentityFrameSize,
+                        authTimeout.Token
+                    )
+                    .ConfigureAwait(false);
             }
-            if (!ManagedNetWire.TryDecodeClientIdentityAssignment(identityFrame, out ulong assignedId)
-                || !TrySetInitialClientIdentity(generation, assignedId))
+            if (
+                !ManagedNetWire.TryDecodeClientIdentityAssignment(identityFrame, out ulong assignedId)
+                || !TrySetInitialClientIdentity(generation, assignedId)
+            )
             {
                 throw new NetworkAuthenticationRejectedException();
             }
@@ -52,9 +55,7 @@ internal sealed partial class ManagedWebSocketNetBackend
             peerAdmitted = true;
             await ReceiveLoopAsync(peer, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (NetworkAuthenticationRejectedException)
         {
             _ = TryQueueEventForGeneration(
@@ -63,7 +64,8 @@ internal sealed partial class ManagedWebSocketNetBackend
                 hasConn: true,
                 reason: DisconnectReason.AuthRejected,
                 detail: "authentication rejected",
-                generation: generation);
+                generation: generation
+            );
         }
         catch (Exception ex)
         {
@@ -79,7 +81,8 @@ internal sealed partial class ManagedWebSocketNetBackend
                     hasConn: true,
                     reason: DisconnectReason.Error,
                     detail: ex.Message,
-                    generation: generation);
+                    generation: generation
+                );
             }
         }
         finally
@@ -92,7 +95,8 @@ internal sealed partial class ManagedWebSocketNetBackend
                     DisconnectReason.ClosedByPeer,
                     peerFailure?.Message,
                     requireNonLocalOwner: false,
-                    abortSocket: false);
+                    abortSocket: false
+                );
             }
             lock (_lock)
             {
@@ -111,10 +115,7 @@ internal sealed partial class ManagedWebSocketNetBackend
     {
         lock (_lock)
         {
-            if (!IsGenerationActiveLocked(generation)
-                || !_client
-                || assignedId == 0
-                || _authoritativeClientId != 0)
+            if (!IsGenerationActiveLocked(generation) || !_client || assignedId == 0 || _authoritativeClientId != 0)
             {
                 return false;
             }
@@ -128,10 +129,8 @@ internal sealed partial class ManagedWebSocketNetBackend
         const int receiveBufferBytes = 4096;
         if (!_budget.TryReserveFragmentedReceive(receiveBufferBytes))
         {
-            await ClosePeerAsync(
-                peer,
-                WebSocketCloseStatus.EndpointUnavailable,
-                "receive memory budget exhausted").ConfigureAwait(false);
+            await ClosePeerAsync(peer, WebSocketCloseStatus.EndpointUnavailable, "receive memory budget exhausted")
+                .ConfigureAwait(false);
             return;
         }
         byte[] buffer;
@@ -158,29 +157,26 @@ internal sealed partial class ManagedWebSocketNetBackend
                         result = await peer.Socket.ReceiveAsync(buffer, ct).ConfigureAwait(false);
                         if (result.MessageType == WebSocketMessageType.Close)
                             return;
-                        int maximumFrameBytes = NetworkPayloadLimits.MaxApplicationPayloadBytes
-                            + ManagedNetWire.HeaderSize;
+                        int maximumFrameBytes =
+                            NetworkPayloadLimits.MaxApplicationPayloadBytes + ManagedNetWire.HeaderSize;
                         if (message.Length > maximumFrameBytes - result.Count)
                         {
                             await ClosePeerAsync(peer, WebSocketCloseStatus.MessageTooBig, "frame exceeds limit")
                                 .ConfigureAwait(false);
                             return;
                         }
-                        if (!TryGrowReceiveBuffer(
-                                message,
-                                result.Count,
-                                maximumFrameBytes,
-                                ref reservedCapacity))
+                        if (!TryGrowReceiveBuffer(message, result.Count, maximumFrameBytes, ref reservedCapacity))
                         {
                             await ClosePeerAsync(
-                                peer,
-                                WebSocketCloseStatus.EndpointUnavailable,
-                                "receive memory budget exhausted").ConfigureAwait(false);
+                                    peer,
+                                    WebSocketCloseStatus.EndpointUnavailable,
+                                    "receive memory budget exhausted"
+                                )
+                                .ConfigureAwait(false);
                             return;
                         }
                         message.Write(buffer, 0, result.Count);
-                    }
-                    while (!result.EndOfMessage);
+                    } while (!result.EndOfMessage);
 
                     if (result.MessageType != WebSocketMessageType.Binary)
                     {
@@ -192,44 +188,50 @@ internal sealed partial class ManagedWebSocketNetBackend
                     int frameLength = checked((int)message.Length);
                     if (ManagedNetWire.HasReservedControlMetadata(frame.AsSpan(0, frameLength)))
                     {
-                        if (!ManagedNetWire.TryDecodeClientIdentityAssignment(
+                        if (
+                            !ManagedNetWire.TryDecodeClientIdentityAssignment(
                                 frame.AsSpan(0, frameLength),
-                                out ulong assignedId)
-                            || !TryApplyClientIdentityAssignment(peer, assignedId))
+                                out ulong assignedId
+                            ) || !TryApplyClientIdentityAssignment(peer, assignedId)
+                        )
                         {
                             await ClosePeerAsync(
-                                peer,
-                                WebSocketCloseStatus.PolicyViolation,
-                                "invalid identity assignment").ConfigureAwait(false);
+                                    peer,
+                                    WebSocketCloseStatus.PolicyViolation,
+                                    "invalid identity assignment"
+                                )
+                                .ConfigureAwait(false);
                             return;
                         }
                         continue;
                     }
-                    if (!ManagedNetWire.TryDecode(
+                    if (
+                        !ManagedNetWire.TryDecode(
                             frame.AsSpan(0, frameLength),
                             out ulong typeId,
                             out ChannelKind channel,
-                            out byte[] payload))
+                            out byte[] payload
+                        )
+                    )
                     {
-                        await ClosePeerAsync(
-                            peer,
-                            WebSocketCloseStatus.PolicyViolation,
-                            "invalid network frame").ConfigureAwait(false);
+                        await ClosePeerAsync(peer, WebSocketCloseStatus.PolicyViolation, "invalid network frame")
+                            .ConfigureAwait(false);
                         return;
                     }
                     IncomingEnqueueResult enqueue = TryEnqueueIncoming(
                         peer,
                         typeId,
-                        new ManagedIncoming(peer.Id, channel, payload));
+                        new ManagedIncoming(peer.Id, channel, payload)
+                    );
                     if (enqueue == IncomingEnqueueResult.StalePeer)
                         return;
                     if (enqueue != IncomingEnqueueResult.Accepted)
                     {
-                        string reason = enqueue == IncomingEnqueueResult.PeerCapacity
-                            ? "peer inbound queue is full"
-                            : "inbound queue is full";
-                        await ClosePeerAsync(peer, WebSocketCloseStatus.PolicyViolation, reason)
-                            .ConfigureAwait(false);
+                        string reason =
+                            enqueue == IncomingEnqueueResult.PeerCapacity
+                                ? "peer inbound queue is full"
+                                : "inbound queue is full";
+                        await ClosePeerAsync(peer, WebSocketCloseStatus.PolicyViolation, reason).ConfigureAwait(false);
                         return;
                     }
                 }
@@ -249,12 +251,14 @@ internal sealed partial class ManagedWebSocketNetBackend
     {
         lock (_lock)
         {
-            if (!IsGenerationActiveLocked(peer.Generation)
+            if (
+                !IsGenerationActiveLocked(peer.Generation)
                 || !_peers.TryGetValue(peer.Id, out Peer? current)
                 || !ReferenceEquals(current, peer)
                 || !_client
                 || peer.Id.Raw != ServerConnectionId
-                || assignedId == 0)
+                || assignedId == 0
+            )
                 return false;
             if (_authoritativeClientId == 0)
             {
@@ -264,5 +268,4 @@ internal sealed partial class ManagedWebSocketNetBackend
             return _authoritativeClientId == assignedId;
         }
     }
-
 }

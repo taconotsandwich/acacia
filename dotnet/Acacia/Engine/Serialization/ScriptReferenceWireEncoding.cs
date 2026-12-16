@@ -62,25 +62,30 @@ internal static class ScriptReferenceWireEncoding
         if (!BitConverter.IsLittleEndian)
         {
             throw new PlatformNotSupportedException(
-                "Acacia reference payload capture requires a little-endian target.");
+                "Acacia reference payload capture requires a little-endian target."
+            );
         }
         if (serializedTypeTag is DynamicTagString or DynamicTagAggregate or FixedTagReferenceRid)
         {
             throw new InvalidOperationException(
-                $"Serialized type tag {serializedTypeTag} requires its dedicated reference payload writer.");
+                $"Serialized type tag {serializedTypeTag} requires its dedicated reference payload writer."
+            );
         }
 
         if (!TryGetFixedWidth(serializedTypeTag, out int expectedWidth))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(serializedTypeTag),
-                $"Serialized type tag {serializedTypeTag} is not a supported unmanaged tag.");
+                $"Serialized type tag {serializedTypeTag} is not a supported unmanaged tag."
+            );
         }
         int actualWidth = Unsafe.SizeOf<T>();
         if (actualWidth != expectedWidth)
         {
             throw new InvalidOperationException(
-                $"Managed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width {expectedWidth}.");
+                $"Managed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width "
+                    + $"{expectedWidth}."
+            );
         }
 
         var bytes = new byte[actualWidth];

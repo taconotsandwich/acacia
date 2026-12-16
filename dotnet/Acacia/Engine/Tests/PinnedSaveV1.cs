@@ -6,8 +6,15 @@ namespace Acacia.Engine.Tests;
 [Serializable]
 public sealed class PinnedSaveV1
 {
-    [Reference] public QuestState? pinned;
-    [Reference] public List<QuestState> quests = new();
-    [Reference] public QuestState? recent;
-    [Reference] public QuestState? spare;
+    [Reference]
+    public QuestState? pinned;
+
+    [Reference]
+    public List<QuestState> quests = new();
+
+    [Reference]
+    public QuestState? recent;
+
+    [Reference]
+    public QuestState? spare;
 }

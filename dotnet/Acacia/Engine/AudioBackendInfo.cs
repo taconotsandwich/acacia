@@ -1,6 +1,17 @@
 namespace Acacia.Engine;
 
-/// <summary>Build support and current host availability. Opening a device can still fail because of permissions, server state or device ownership.</summary>
+/// <summary>
+/// Build support and current host availability. Opening a device can still fail because of permissions, server state or
+/// device ownership.
+/// </summary>
 public readonly record struct AudioBackendInfo(
-    AudioBackend Backend, bool Compiled, bool Available, bool IsDefault, bool Input, bool Output,
-    bool ServerControlsRateAndBuffer, bool SharedDuplexRateAndBuffer, bool ExternalPortRouting);
+    AudioBackend Backend,
+    bool Compiled,
+    bool Available,
+    bool IsDefault,
+    bool Input,
+    bool Output,
+    bool ServerControlsRateAndBuffer,
+    bool SharedDuplexRateAndBuffer,
+    bool ExternalPortRouting
+);

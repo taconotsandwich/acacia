@@ -5,5 +5,7 @@ namespace Acacia.Engine.Tests;
 public sealed class TreeLink : ITreeAbility
 {
     public string label = "";
-    [Reference] public HashSet<ITreeAbility> links = new();
+
+    [Reference]
+    public HashSet<ITreeAbility> links = new();
 }

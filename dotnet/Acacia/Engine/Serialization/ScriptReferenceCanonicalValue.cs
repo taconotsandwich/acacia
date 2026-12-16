@@ -2,9 +2,7 @@ namespace Acacia.Engine.Serialization;
 
 internal sealed class ScriptReferenceCanonicalValue : IEquatable<ScriptReferenceCanonicalValue>
 {
-    internal ScriptReferenceCanonicalValue(
-        byte[] bytes,
-        ScriptReferenceCanonicalSlot[] slots)
+    internal ScriptReferenceCanonicalValue(byte[] bytes, ScriptReferenceCanonicalSlot[] slots)
     {
         Bytes = bytes;
         Slots = slots;
@@ -15,15 +13,16 @@ internal sealed class ScriptReferenceCanonicalValue : IEquatable<ScriptReference
 
     public bool Equals(ScriptReferenceCanonicalValue? other)
     {
-        if (other is null || !Bytes.AsSpan().SequenceEqual(other.Bytes) ||
-            Slots.Length != other.Slots.Length)
+        if (other is null || !Bytes.AsSpan().SequenceEqual(other.Bytes) || Slots.Length != other.Slots.Length)
         {
             return false;
         }
         for (int index = 0; index < Slots.Length; index++)
         {
-            if (Slots[index].Offset != other.Slots[index].Offset ||
-                !Slots[index].Identity.Equals(other.Slots[index].Identity))
+            if (
+                Slots[index].Offset != other.Slots[index].Offset
+                || !Slots[index].Identity.Equals(other.Slots[index].Identity)
+            )
             {
                 return false;
             }
@@ -31,8 +30,7 @@ internal sealed class ScriptReferenceCanonicalValue : IEquatable<ScriptReference
         return true;
     }
 
-    public override bool Equals(object? obj) =>
-        obj is ScriptReferenceCanonicalValue other && Equals(other);
+    public override bool Equals(object? obj) => obj is ScriptReferenceCanonicalValue other && Equals(other);
 
     public override int GetHashCode()
     {

@@ -4,7 +4,8 @@ using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Animation3D;
 
-internal sealed class PoseTaskPlayback(Animator3D animator, AnimationPlayback playback, PlaybackOwner owner) : TaskPlayback
+internal sealed class PoseTaskPlayback(Animator3D animator, AnimationPlayback playback, PlaybackOwner owner)
+    : TaskPlayback
 {
     internal override PlaybackResult Result => playback.Result;
 

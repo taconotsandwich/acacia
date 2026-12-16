@@ -9,7 +9,8 @@ public sealed record SetPropertyOperation(
     ComponentTypeRef ComponentType,
     PropertyPath Path,
     PropertyValue PreviousValue,
-    PropertyValue NewValue) : EditorOperation(Label)
+    PropertyValue NewValue
+) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.SetProperty;
 }

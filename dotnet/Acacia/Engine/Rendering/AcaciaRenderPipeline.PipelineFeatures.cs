@@ -18,14 +18,16 @@ public static class AcaciaRenderPipeline
     public static void ApplyRenderer(AcaciaRendererAsset renderer)
     {
         ArgumentNullException.ThrowIfNull(renderer);
-        var errors = renderer.Validate()
+        var errors = renderer
+            .Validate()
             .Where(diagnostic => diagnostic.Severity == RenderPipelineDiagnosticSeverity.Error)
             .ToArray();
         if (errors.Length > 0)
         {
             var message = string.Join(
                 System.Environment.NewLine,
-                errors.Select(error => $"{error.Code}: {error.Message}"));
+                errors.Select(error => $"{error.Code}: {error.Message}")
+            );
             throw new InvalidOperationException($"Renderer asset is invalid:{System.Environment.NewLine}{message}");
         }
 
@@ -53,7 +55,8 @@ public static class AcaciaRenderPipeline
         var renderer = TryLoadProjectCameraRenderer(sourceKind);
         if (renderer is null)
             throw new InvalidOperationException(
-                $"Project render pipeline has no default {sourceKind} renderer assigned.");
+                $"Project render pipeline has no default {sourceKind} renderer assigned."
+            );
         return renderer;
     }
 
@@ -69,14 +72,10 @@ public static class AcaciaRenderPipeline
         return sourceKind switch
         {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            CameraSourceKind.Camera3D => LoadProjectCameraRenderer(
-                settings.DefaultCameraRenderer3D,
-                sourceKind),
+            CameraSourceKind.Camera3D => LoadProjectCameraRenderer(settings.DefaultCameraRenderer3D, sourceKind),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-            CameraSourceKind.Camera2D => LoadProjectCameraRenderer(
-                settings.DefaultCameraRenderer2D,
-                sourceKind),
+            CameraSourceKind.Camera2D => LoadProjectCameraRenderer(settings.DefaultCameraRenderer2D, sourceKind),
 #endif
             _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),
         };
@@ -84,7 +83,9 @@ public static class AcaciaRenderPipeline
 
     private static AcaciaRendererAsset? LoadProjectCameraRenderer<T>(
         AssetRef<T> rendererRef,
-        CameraSourceKind sourceKind) where T : AcaciaRendererAsset
+        CameraSourceKind sourceKind
+    )
+        where T : AcaciaRendererAsset
     {
         if (rendererRef.IsEmpty)
             return null;
@@ -94,7 +95,8 @@ public static class AcaciaRenderPipeline
         {
             var error = handle.Error ?? "Unknown asset load failure.";
             throw new InvalidOperationException(
-                $"Project render pipeline {sourceKind} renderer '{rendererRef}' failed to load: {error}");
+                $"Project render pipeline {sourceKind} renderer '{rendererRef}' failed to load: {error}"
+            );
         }
 
         return handle.Asset;
@@ -110,13 +112,12 @@ public static class AcaciaRenderPipeline
         {
             fixed (byte* ptr = configPayload)
             {
-                var status = NativeMethods.acacia_render_pipeline_apply_config(
-                    (IntPtr)ptr,
-                    configPayload.Length);
+                var status = NativeMethods.acacia_render_pipeline_apply_config((IntPtr)ptr, configPayload.Length);
                 if (status != StatusCode.Ok)
                 {
                     throw new InvalidOperationException(
-                        NativeErrors.Describe("Failed to apply render pipeline config", status));
+                        NativeErrors.Describe("Failed to apply render pipeline config", status)
+                    );
                 }
             }
         }
@@ -134,7 +135,8 @@ public static class AcaciaRenderPipeline
 
         var enabled = RuntimeReferenceGuards.ReadBoolByte(
             NativeMethods.acacia_render_pipeline_get_feature_enabled(index),
-            nameof(AcaciaRenderPipelineFeatureInfo.Enabled));
+            nameof(AcaciaRenderPipelineFeatureInfo.Enabled)
+        );
         return new AcaciaRenderPipelineFeatureInfo(index, new AcaciaRenderFeatureId(id), name, enabled);
     }
 
@@ -164,11 +166,13 @@ public static class AcaciaRenderPipeline
                 var status = NativeMethods.acacia_render_pipeline_set_feature_enabled(
                     (IntPtr)ptr,
                     bytes.Length,
-                    enabled ? (byte)1 : (byte)0);
+                    enabled ? (byte)1 : (byte)0
+                );
                 if (status != StatusCode.Ok)
                 {
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"Failed to set render feature '{id}'", status));
+                        NativeErrors.Describe($"Failed to set render feature '{id}'", status)
+                    );
                 }
             }
         }

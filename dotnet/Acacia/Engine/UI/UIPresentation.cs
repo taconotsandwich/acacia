@@ -1,10 +1,15 @@
 using System.Collections.Immutable;
+
 namespace Acacia.Engine.UI;
 
 public sealed partial class UIPresentation
 {
     private readonly EntityRef _canvas;
-    internal UIPresentation(EntityRef canvas) { _canvas = canvas; }
+
+    internal UIPresentation(EntityRef canvas)
+    {
+        _canvas = canvas;
+    }
 
     public UICommandError? LastCommandError { get; private set; }
 
@@ -21,7 +26,8 @@ public sealed partial class UIPresentation
         uint kind,
         int argumentBytes,
         Action<UIMessageBuilder, Span<byte>> write,
-        out StatusCode status)
+        out StatusCode status
+    )
     {
         using var builder = new UIMessageBuilder();
         Span<byte> arguments = stackalloc byte[argumentBytes];
@@ -34,12 +40,22 @@ public sealed partial class UIPresentation
         fixed (byte* bytes = input)
         {
             status = NativeMethods.acacia_ui_presentation_execute(
-                (nint)bytes, input.Length, (nint)(&result), (nint)(&length));
+                (nint)bytes,
+                input.Length,
+                (nint)(&result),
+                (nint)(&length)
+            );
         }
         if (status != StatusCode.Ok)
             return null;
-        try { return UIWire.DecodeResult(new ReadOnlySpan<byte>((void*)result, length)); }
-        finally { NativeMethods.acacia_ui_presentation_result_release(result, length); }
+        try
+        {
+            return UIWire.DecodeResult(new ReadOnlySpan<byte>((void*)result, length));
+        }
+        finally
+        {
+            NativeMethods.acacia_ui_presentation_result_release(result, length);
+        }
     }
 
     private UIWire.Result Call(uint kind, int argumentBytes, Action<UIMessageBuilder, Span<byte>> write)
@@ -47,35 +63,43 @@ public sealed partial class UIPresentation
         EnsurePresented();
         UIWire.Result answer = TryExecuteCommand(kind, argumentBytes, write, out var status)
             ?? throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to execute UI presentation command", status));
+                NativeErrors.Describe("Failed to execute UI presentation command", status)
+            );
         LastCommandError = answer.Error;
         return answer;
     }
 
     private UIWire.Result Target(uint kind, UIElementId element) =>
-        Call(kind, UIAbi.UICommandTarget.Size, (_, a) => UIMessageBuilder.Element(a, UIAbi.UICommandTarget.element, element));
+        Call(kind, UIAbi.UICommandTarget.Size, (_, a) =>
+            UIMessageBuilder.Element(a, UIAbi.UICommandTarget.element, element)
+        );
 
     public bool IsMounted => TryGetDocumentInstance(out _);
+
     public bool TryGetDocumentInstance(out UIDocumentInstanceId instance)
     {
-        var answer = Call(UIAbi.UIPresentationCommand.TryGetDocumentInstance, UIAbi.UICommandCanvas.Size,
-            (_, a) => UIMessageBuilder.U64(a, UIAbi.UICommandCanvas.canvas, _canvas.Inner.Bits));
+        var answer = Call(UIAbi.UIPresentationCommand.TryGetDocumentInstance, UIAbi.UICommandCanvas.Size, (_, a) =>
+            UIMessageBuilder.U64(a, UIAbi.UICommandCanvas.canvas, _canvas.Inner.Bits)
+        );
         instance = new(answer.Document);
         return answer.Success;
     }
+
     private UIDocumentInstanceId Document => TryGetDocumentInstance(out var id) ? id : default;
 
     public bool TryFindElement(string authoredId, out UIElementId element)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(authoredId);
         var document = Document;
-        var answer = Call(UIAbi.UIPresentationCommand.TryFindElement, UIAbi.UICommandFindElement.Size, (b, a) => {
+        var answer = Call(UIAbi.UIPresentationCommand.TryFindElement, UIAbi.UICommandFindElement.Size, (b, a) =>
+        {
             UIMessageBuilder.U64(a, UIAbi.UICommandFindElement.document_instance, document.Value);
             b.Text(a, UIAbi.UICommandFindElement.authored_id, authoredId);
         });
         element = answer.Element.GetValueOrDefault();
         return answer.Success;
     }
+
     /// <summary>
     /// The first element of this document <paramref name="selector"/> matches,
     /// in document order. Finding none is refused as an unknown element.
@@ -84,9 +108,11 @@ public sealed partial class UIPresentation
     {
         var elements = FindAll(selector);
         element = elements.IsEmpty ? default : elements[0];
-        if (elements.IsEmpty) LastCommandError ??= UICommandError.UnknownElement;
+        if (elements.IsEmpty)
+            LastCommandError ??= UICommandError.UnknownElement;
         return !elements.IsEmpty;
     }
+
     /// <summary>
     /// Every element of this document <paramref name="selector"/> matches, in
     /// document order. A selector that matches nothing answers an empty array,
@@ -96,16 +122,19 @@ public sealed partial class UIPresentation
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(selector.Text, nameof(selector));
         var document = Document;
-        var answer = Call(UIAbi.UIPresentationCommand.FindAll, UIAbi.UICommandFindAll.Size, (b, a) => {
+        var answer = Call(UIAbi.UIPresentationCommand.FindAll, UIAbi.UICommandFindAll.Size, (b, a) =>
+        {
             UIMessageBuilder.U64(a, UIAbi.UICommandFindAll.document_instance, document.Value);
             b.Text(a, UIAbi.UICommandFindAll.selector, selector.Text);
         });
         return answer.Elements;
     }
+
     public bool TryFindCollectionItem(UIElementId view, UICollectionKey key, string authoredId, out UIElementId element)
     {
         ArgumentNullException.ThrowIfNull(authoredId);
-        var answer = Call(UIAbi.UIPresentationCommand.TryFindCollectionItem, UIAbi.UICommandFindItem.Size, (b, a) => {
+        var answer = Call(UIAbi.UIPresentationCommand.TryFindCollectionItem, UIAbi.UICommandFindItem.Size, (b, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandFindItem.view, view);
             b.Key(a, UIAbi.UICommandFindItem.key, key);
             b.Text(a, UIAbi.UICommandFindItem.authored_id, authoredId);
@@ -113,19 +142,26 @@ public sealed partial class UIPresentation
         element = answer.Element.GetValueOrDefault();
         return answer.Success;
     }
+
     public UIStateId ResolveState(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        var answer = Call(UIAbi.UIPresentationCommand.ResolveState, UIAbi.UICommandStateName.Size, (b, a) => b.Text(a, UIAbi.UICommandStateName.name, name));
-        if (!answer.Success) throw new InvalidOperationException("Failed to resolve UI custom state");
+        var answer = Call(UIAbi.UIPresentationCommand.ResolveState, UIAbi.UICommandStateName.Size, (b, a) =>
+            b.Text(a, UIAbi.UICommandStateName.name, name)
+        );
+        if (!answer.Success)
+            throw new InvalidOperationException("Failed to resolve UI custom state");
         return new(answer.State);
     }
+
     public bool TrySetClass(UIElementId element, string name, bool enabled) =>
-        Call(UIAbi.UIPresentationCommand.TrySetClass, UIAbi.UICommandTargetClass.Size, (b, a) => {
+        Call(UIAbi.UIPresentationCommand.TrySetClass, UIAbi.UICommandTargetClass.Size, (b, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetClass.element, element);
             b.Text(a, UIAbi.UICommandTargetClass.@class, name);
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetClass.enabled, enabled ? 1u : 0u);
         }).Success;
+
     /// <summary>
     /// Put <paramref name="text"/> in place of what the text field
     /// <paramref name="element"/> has selected, as typing it would.
@@ -133,63 +169,75 @@ public sealed partial class UIPresentation
     public bool TryReplaceSelection(UIElementId element, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return Call(UIAbi.UIPresentationCommand.TryReplaceSelection, UIAbi.UICommandTargetText.Size, (b, a) => {
+        return Call(UIAbi.UIPresentationCommand.TryReplaceSelection, UIAbi.UICommandTargetText.Size, (b, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetText.element, element);
             b.Text(a, UIAbi.UICommandTargetText.text, text);
         }).Success;
     }
+
     public bool TrySetState(UIElementId element, UIStateId state, bool enabled) =>
-        Call(UIAbi.UIPresentationCommand.TrySetState, UIAbi.UICommandTargetStateFlag.Size, (_, a) => {
+        Call(UIAbi.UIPresentationCommand.TrySetState, UIAbi.UICommandTargetStateFlag.Size, (_, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetStateFlag.element, element);
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetStateFlag.state, state.Value);
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetStateFlag.enabled, enabled ? 1u : 0u);
         }).Success;
+
     public bool TryGetState(UIElementId element, UIStateId state, out bool enabled)
     {
-        var answer = Call(UIAbi.UIPresentationCommand.TryGetState, UIAbi.UICommandTargetState.Size, (_, a) => {
+        var answer = Call(UIAbi.UIPresentationCommand.TryGetState, UIAbi.UICommandTargetState.Size, (_, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetState.element, element);
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetState.state, state.Value);
         });
         enabled = answer.Boolean;
         return answer.Success;
     }
+
     private bool TryGetControl(UIElementId element, uint property, out UIPropertyValue? value)
     {
-        var answer = Call(
-            UIAbi.UIPresentationCommand.ReadControlProperty,
-            UIAbi.UICommandTargetProperty.Size,
-            (_, a) => {
-                UIMessageBuilder.Element(a, UIAbi.UICommandTargetProperty.element, element);
-                UIMessageBuilder.U32(a, UIAbi.UICommandTargetProperty.property, property);
-            });
+        var answer = Call(UIAbi.UIPresentationCommand.ReadControlProperty, UIAbi.UICommandTargetProperty.Size, (_, a) =>
+        {
+            UIMessageBuilder.Element(a, UIAbi.UICommandTargetProperty.element, element);
+            UIMessageBuilder.U32(a, UIAbi.UICommandTargetProperty.property, property);
+        });
         value = answer.Property;
         return answer.Success;
     }
+
     private bool TrySetControl(UIElementId element, uint property, UIPropertyValue value) =>
-        Call(UIAbi.UIPresentationCommand.WriteControlProperty, UIAbi.UICommandTargetValue.Size, (b, a) => {
+        Call(UIAbi.UIPresentationCommand.WriteControlProperty, UIAbi.UICommandTargetValue.Size, (b, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetValue.element, element);
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetValue.property, property);
             b.ControlProperty(a, UIAbi.UICommandTargetValue.value, value);
         }).Success;
+
     private bool TryClearControl(UIElementId element, uint property) =>
-        Call(UIAbi.UIPresentationCommand.ClearControlProperty, UIAbi.UICommandTargetProperty.Size, (_, a) => {
+        Call(UIAbi.UIPresentationCommand.ClearControlProperty, UIAbi.UICommandTargetProperty.Size, (_, a) =>
+        {
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetProperty.element, element);
             UIMessageBuilder.U32(a, UIAbi.UICommandTargetProperty.property, property);
         }).Success;
 
     private readonly record struct ListenerEntry(UIElementId? Element, UIListener Callback);
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<UIListenerId, ListenerEntry>
-        Listeners = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<UIListenerId, ListenerEntry> Listeners =
+        new();
     internal static Action<UIElementId, UIListenerId>? RemoveNativeListenerForTests;
 
     /// <summary>Register a callback on a live element.</summary>
     public UIListenerId? AddEventListener(
-        UIElementId element, UIEventId eventId, UIEventPhase phase, UIListenerOptions options, UIListener listener)
+        UIElementId element,
+        UIEventId eventId,
+        UIEventPhase phase,
+        UIListenerOptions options,
+        UIListener listener
+    )
     {
         ArgumentNullException.ThrowIfNull(listener);
-        var answer = Call(
-            UIAbi.UIPresentationCommand.AddEventListener, UIAbi.UICommandListener.Size, (_, a) =>
+        var answer = Call(UIAbi.UIPresentationCommand.AddEventListener, UIAbi.UICommandListener.Size, (_, a) =>
         {
             UIMessageBuilder.Element(a, UIAbi.UICommandListener.element, element);
             UIMessageBuilder.U64(a, UIAbi.UICommandListener.listener, 0);
@@ -207,8 +255,7 @@ public sealed partial class UIPresentation
         return id;
     }
 
-    internal static void RegisterListenerForTests(
-        UIListenerId id, UIListener listener, UIElementId? element = null)
+    internal static void RegisterListenerForTests(UIListenerId id, UIListener listener, UIElementId? element = null)
     {
         ArgumentNullException.ThrowIfNull(listener);
         if (id.Value == 0)
@@ -226,9 +273,9 @@ public sealed partial class UIPresentation
     /// <summary>Remove a listener previously registered on this element.</summary>
     public bool RemoveEventListener(UIElementId element, UIListenerId listener)
     {
-        var answer = Call(
-            UIAbi.UIPresentationCommand.RemoveEventListener, UIAbi.UICommandListenerId.Size,
-            (_, a) => WriteRemoveEventListener(a, element, listener));
+        var answer = Call(UIAbi.UIPresentationCommand.RemoveEventListener, UIAbi.UICommandListenerId.Size, (_, a) =>
+            WriteRemoveEventListener(a, element, listener)
+        );
         return answer.Success && answer.Boolean && Listeners.TryRemove(listener, out _);
     }
 
@@ -243,9 +290,11 @@ public sealed partial class UIPresentation
     {
         foreach (var entry in Listeners)
         {
-            if (GameplayRegistrationOwner.Resolve(entry.Value.Callback) == context &&
-                Listeners.TryRemove(entry.Key, out var removed) &&
-                removed.Element is { } element)
+            if (
+                GameplayRegistrationOwner.Resolve(entry.Value.Callback) == context
+                && Listeners.TryRemove(entry.Key, out var removed)
+                && removed.Element is { } element
+            )
             {
                 ReleaseNativeListener(element, entry.Key);
             }
@@ -260,9 +309,11 @@ public sealed partial class UIPresentation
             return;
         }
         TryExecuteCommand(
-            UIAbi.UIPresentationCommand.RemoveEventListener, UIAbi.UICommandListenerId.Size,
+            UIAbi.UIPresentationCommand.RemoveEventListener,
+            UIAbi.UICommandListenerId.Size,
             (_, a) => WriteRemoveEventListener(a, element, listener),
-            out _);
+            out _
+        );
     }
 
     public UIActionBatch ReadActions(UIActionCursor cursor)

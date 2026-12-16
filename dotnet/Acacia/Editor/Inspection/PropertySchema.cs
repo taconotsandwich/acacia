@@ -1,7 +1,3 @@
-using Acacia.Editor.World;
-using Acacia.Engine;
-using Acacia.Engine.Mathematics;
-
 namespace Acacia.Editor.Inspection;
 
 public sealed record PropertySchema(
@@ -16,4 +12,5 @@ public sealed record PropertySchema(
     string? Tooltip,
     double? Min,
     double? Max,
-    IReadOnlyList<PropertyOption> Options);
+    IReadOnlyList<PropertyOption> Options
+);

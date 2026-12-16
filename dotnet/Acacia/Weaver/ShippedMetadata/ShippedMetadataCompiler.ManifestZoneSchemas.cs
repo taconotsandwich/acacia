@@ -9,17 +9,29 @@ public static partial class ShippedMetadataCompiler
 
     private static readonly HashSet<string> ZoneValueKinds = new(StringComparer.Ordinal)
     {
-        "Bool", "I32", "U32", "F32", "Vec2", "Vec3", "Vec4", "Color",
-        "Enum", "AssetReference", "NameReference",
+        "Bool",
+        "I32",
+        "U32",
+        "F32",
+        "Vec2",
+        "Vec3",
+        "Vec4",
+        "Color",
+        "Enum",
+        "AssetReference",
+        "NameReference",
     };
 
     private static readonly HashSet<string> ZoneFloatingKinds = new(StringComparer.Ordinal)
     {
-        "F32", "Vec2", "Vec3", "Vec4", "Color",
+        "F32",
+        "Vec2",
+        "Vec3",
+        "Vec4",
+        "Color",
     };
 
-    private static string MergeZoneSchemaManifests(
-        IEnumerable<(string AssemblyIdentity, string Json)> sources)
+    private static string MergeZoneSchemaManifests(IEnumerable<(string AssemblyIdentity, string Json)> sources)
     {
         var schemas = new List<ManifestRow>();
         var typeOwners = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -31,13 +43,16 @@ public static partial class ShippedMetadataCompiler
             if (root.ValueKind != JsonValueKind.Object)
                 throw new WeaverException($"assembly '{assemblyIdentity}' has an invalid zone schema manifest.");
             RequireExactProperties(root, ["schemaVersion", "schemas"], "zone schema manifest root");
-            if (!root.GetProperty("schemaVersion").TryGetInt32(out int schema) ||
-                schema != ManifestSchema ||
-                root.GetProperty("schemas").ValueKind != JsonValueKind.Array)
+            if (
+                !root.GetProperty("schemaVersion").TryGetInt32(out int schema)
+                || schema != ManifestSchema
+                || root.GetProperty("schemas").ValueKind != JsonValueKind.Array
+            )
             {
                 throw new WeaverException(
-                    $"assembly '{assemblyIdentity}' has an invalid zone schema manifest; " +
-                    $"expected schema {ManifestSchema} with a 'schemas' array.");
+                    $"assembly '{assemblyIdentity}' has an invalid zone schema manifest; "
+                        + $"expected schema {ManifestSchema} with a 'schemas' array."
+                );
             }
             foreach (JsonElement entry in root.GetProperty("schemas").EnumerateArray())
             {
@@ -73,7 +88,8 @@ public static partial class ShippedMetadataCompiler
         if (resolveMode is not ("Ordered" or "Normalized"))
         {
             throw new WeaverException(
-                $"assembly '{assemblyIdentity}' zone schema '{typeName}' has unknown resolveMode '{resolveMode}'.");
+                $"assembly '{assemblyIdentity}' zone schema '{typeName}' has unknown resolveMode '{resolveMode}'."
+            );
         }
         JsonElement fields = schema.GetProperty("fields");
         if (fields.ValueKind != JsonValueKind.Array)
@@ -87,19 +103,22 @@ public static partial class ShippedMetadataCompiler
         JsonElement field,
         string assemblyIdentity,
         string typeName,
-        HashSet<string> seenNames)
+        HashSet<string> seenNames
+    )
     {
         if (field.ValueKind != JsonValueKind.Object)
             throw new WeaverException($"assembly '{assemblyIdentity}' zone schema '{typeName}' has non-object field.");
         RequireExactProperties(
             field,
             ["name", "valueKind", "blend", "label", "units", "range", "enumValues", "assetType", "nameScope"],
-            "zone schema field");
+            "zone schema field"
+        );
         string name = RequireManifestKey(field, "name", assemblyIdentity, ZoneSchemaRowKind);
         if (name.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')) || !seenNames.Add(name))
         {
             throw new WeaverException(
-                $"assembly '{assemblyIdentity}' zone schema '{typeName}' field '{name}' is invalid or duplicated.");
+                $"assembly '{assemblyIdentity}' zone schema '{typeName}' field '{name}' is invalid or duplicated."
+            );
         }
         string kind = RequireManifestKey(field, "valueKind", assemblyIdentity, ZoneSchemaRowKind);
         if (!ZoneValueKinds.Contains(kind))
@@ -108,30 +127,31 @@ public static partial class ShippedMetadataCompiler
         if (blend is not ("Lerp" or "Step") || (blend == "Lerp" && !ZoneFloatingKinds.Contains(kind)))
         {
             throw new WeaverException(
-                $"zone schema '{typeName}' field '{name}' has invalid blend '{blend}' for kind '{kind}'.");
+                $"zone schema '{typeName}' field '{name}' has invalid blend '{blend}' for kind '{kind}'."
+            );
         }
-        if (field.GetProperty("label").ValueKind != JsonValueKind.String ||
-            field.GetProperty("units").ValueKind != JsonValueKind.String)
+        if (
+            field.GetProperty("label").ValueKind != JsonValueKind.String
+            || field.GetProperty("units").ValueKind != JsonValueKind.String
+        )
         {
             throw new WeaverException($"zone schema '{typeName}' field '{name}' label/units must be strings.");
         }
         ValidateZoneFieldConstraints(field, typeName, name, kind);
     }
 
-    private static void ValidateZoneFieldConstraints(
-        JsonElement field,
-        string typeName,
-        string name,
-        string kind)
+    private static void ValidateZoneFieldConstraints(JsonElement field, string typeName, string name, string kind)
     {
         JsonElement assetType = field.GetProperty("assetType");
         JsonElement nameScope = field.GetProperty("nameScope");
         bool hasAssetType = assetType.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(assetType.GetString());
         bool hasNameScope = nameScope.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(nameScope.GetString());
-        if ((kind == "AssetReference") != hasAssetType ||
-            (kind != "AssetReference" && assetType.ValueKind != JsonValueKind.Null) ||
-            (kind == "NameReference") != hasNameScope ||
-            (kind != "NameReference" && nameScope.ValueKind != JsonValueKind.Null))
+        if (
+            (kind == "AssetReference") != hasAssetType
+            || (kind != "AssetReference" && assetType.ValueKind != JsonValueKind.Null)
+            || (kind == "NameReference") != hasNameScope
+            || (kind != "NameReference" && nameScope.ValueKind != JsonValueKind.Null)
+        )
         {
             throw new WeaverException($"zone schema '{typeName}' field '{name}' reference constraint mismatch.");
         }
@@ -161,13 +181,16 @@ public static partial class ShippedMetadataCompiler
             if (entry.ValueKind != JsonValueKind.Object)
                 throw new WeaverException($"zone schema '{typeName}' field '{name}' has non-object enum entry.");
             RequireExactProperties(entry, ["name", "value"], "zone enum entry");
-            string entryName = entry.GetProperty("name").ValueKind == JsonValueKind.String
-                ? entry.GetProperty("name").GetString() ?? string.Empty
-                : string.Empty;
-            if (string.IsNullOrEmpty(entryName) ||
-                !entry.GetProperty("value").TryGetInt32(out int entryValue) ||
-                !enumNames.Add(entryName) ||
-                !enumNums.Add(entryValue))
+            string entryName =
+                entry.GetProperty("name").ValueKind == JsonValueKind.String
+                    ? entry.GetProperty("name").GetString() ?? string.Empty
+                    : string.Empty;
+            if (
+                string.IsNullOrEmpty(entryName)
+                || !entry.GetProperty("value").TryGetInt32(out int entryValue)
+                || !enumNames.Add(entryName)
+                || !enumNums.Add(entryValue)
+            )
             {
                 throw new WeaverException($"zone schema '{typeName}' field '{name}' has invalid enum domain.");
             }
@@ -178,8 +201,11 @@ public static partial class ShippedMetadataCompiler
     {
         if (element.ValueKind == JsonValueKind.Null)
             return null;
-        if (element.ValueKind != JsonValueKind.Number || !element.TryGetDouble(out double value) ||
-            !double.IsFinite(value))
+        if (
+            element.ValueKind != JsonValueKind.Number
+            || !element.TryGetDouble(out double value)
+            || !double.IsFinite(value)
+        )
         {
             throw new WeaverException($"zone schema '{typeName}' field '{fieldName}' range bound must be finite.");
         }

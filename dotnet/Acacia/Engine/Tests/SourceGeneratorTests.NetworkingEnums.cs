@@ -1,11 +1,9 @@
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
-using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -65,7 +63,11 @@ namespace Game
         public static string Describe(byte[] bytes)
         {
             MoodUpdate update = Acacia.Engine.Generated.MoodUpdate_Net.Decode(bytes);
-            return update.Current + "|" + string.Join(",", update.History) + "|" + string.Join(",", update.Queue) + "|" + update.Next + "|" + string.Join(";", update.Grants);
+            return update.Current
+                + "|" + string.Join(",", update.History)
+                + "|" + string.Join(",", update.Queue)
+                + "|" + update.Next
+                + "|" + string.Join(";", update.Grants);
         }
     }
 }
@@ -74,23 +76,41 @@ namespace Game
     [Fact]
     public void EnumCollectionsTravelAsDiscriminantsAndRejectUndefinedValues()
     {
-        GeneratorRunResult result = RunNetworkingGenerator(EnumNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunNetworkingGenerator(
+            EnumNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        ulong signature = XxHash3.HashUtf8("acacia.rpc:seq<enum<Calm=0,Angry=2,Happy=5>>,flags<None=0,Read=1,Write=2,Admin=16>");
-        Assert.Contains($"0x{signature:X16}UL", Assert.Single(result.GeneratedSources).SourceText.ToString(), StringComparison.Ordinal);
+        ulong signature = XxHash3.HashUtf8(
+            "acacia.rpc:seq<enum<Calm=0,Angry=2,Happy=5>>,flags<None=0,Read=1,Write=2,Admin=16>"
+        );
+        Assert.Contains(
+            $"0x{signature:X16}UL",
+            Assert.Single(result.GeneratedSources).SourceText.ToString(),
+            StringComparison.Ordinal
+        );
 
-        var context = new AssemblyLoadContext(nameof(EnumCollectionsTravelAsDiscriminantsAndRejectUndefinedValues), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(EnumCollectionsTravelAsDiscriminantsAndRejectUndefinedValues),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
             Type codec = assembly.GetType("Game.MoodCodec", throwOnError: true)!;
             byte[] encoded = Assert.IsType<byte[]>(codec.GetMethod("EncodeSample")!.Invoke(null, null));
             Assert.Equal(new byte[] { 0x05, 0x02, 0x00, 0x02, 0x01, 0x05, 0x01, 0x02, 0x02, 0x03, 0x10 }, encoded);
-            Assert.Equal("Happy|Calm,Angry|Happy|Angry|Read, Write;Admin", codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded }));
+            Assert.Equal(
+                "Happy|Calm,Angry|Happy|Angry|Read, Write;Admin",
+                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded })
+            );
 
             void Rejects(byte[] bytes, string enumName, string value)
             {
-                var error = Assert.Throws<TargetInvocationException>(() => codec.GetMethod("Describe")!.Invoke(null, new object[] { bytes }));
+                var error = Assert.Throws<TargetInvocationException>(() =>
+                    codec.GetMethod("Describe")!.Invoke(null, new object[] { bytes })
+                );
                 var undefined = Assert.IsType<InvalidOperationException>(error.InnerException);
                 Assert.Contains($"'{enumName}'", undefined.Message, StringComparison.Ordinal);
                 Assert.Contains(value, undefined.Message, StringComparison.Ordinal);
@@ -103,10 +123,14 @@ namespace Game
             Type moodyType = assembly.GetType("Game.Moody", throwOnError: true)!;
             var moody = (IGeneratedScriptMethods)Activator.CreateInstance(moodyType)!;
             ulong feel = XxHash3.HashUtf8("Game::Moody::Feel");
-            moody.InvokeScriptMethod(feel, NetworkingIntegrationTests.RpcArguments(new byte[] { 0x02, 0x00, 0x05, 0x13 }));
+            moody.InvokeScriptMethod(
+                feel,
+                NetworkingIntegrationTests.RpcArguments(new byte[] { 0x02, 0x00, 0x05, 0x13 })
+            );
             Assert.Equal("Calm,Happy|Read, Write, Admin", moodyType.GetField("Received")!.GetValue(moody));
-            var rpcError = Assert.Throws<InvalidOperationException>(
-                () => moody.InvokeScriptMethod(feel, NetworkingIntegrationTests.RpcArguments(new byte[] { 0x01, 0x07, 0x00 })));
+            var rpcError = Assert.Throws<InvalidOperationException>(() =>
+                moody.InvokeScriptMethod(feel, NetworkingIntegrationTests.RpcArguments(new byte[] { 0x01, 0x07, 0x00 }))
+            );
             Assert.Contains("'Game.Mood'", rpcError.Message, StringComparison.Ordinal);
             Assert.Contains("7", rpcError.Message, StringComparison.Ordinal);
         }

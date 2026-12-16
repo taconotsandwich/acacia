@@ -1,10 +1,11 @@
 using Acacia.Engine.Serialization;
-using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
 using Xunit;
+using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptReferenceHandleInstallTests {
 
+public sealed partial class ScriptReferenceHandleInstallTests
+{
     [Fact]
     public void Installed_candidate_preserves_unrelated_owner_cache_and_registry_handle()
     {
@@ -14,13 +15,13 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         ScriptOwnerCache source = SourceCache(0x904, exchange);
         ScriptOwnerCache other = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x905, 0x301, 0x401, 0x501),
-            new ScriptPacketTransport(new RejectingExchange()));
+            new ScriptPacketTransport(new RejectingExchange())
+        );
         other.UpdateGraphRevision(1);
 
-        IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(
-            source,
-            Resolved(0x904, 4),
-            (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
+        IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(source, Resolved(0x904, 4), (_, _) =>
+            ReferenceFactoryResult.Created(candidate = new TestReference())
+        );
 
         Assert.Same(candidate, resolved);
         other.UpdateGraphRevision(2);
@@ -34,15 +35,11 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         ScriptOwnerCache.EvictAll();
         RegisteredReference first = RegisterReference(0x906, 10);
         RegisteredReference second = RegisterReference(0x906, 11);
-        ScriptRetirementIdentityRecord invalidSecond = second.Record with
-        {
-            GcHandle = first.Record.GcHandle,
-        };
+        ScriptRetirementIdentityRecord invalidSecond = second.Record with { GcHandle = first.Record.GcHandle };
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.RetireBatch(
-                [first.Record, invalidSecond],
-                0x906));
+            ScriptReferenceHandleRegistry.RetireBatch([first.Record, invalidSecond], 0x906)
+        );
 
         Assert.Same(first.Reference, first.Handle.Target);
         Assert.Same(second.Reference, second.Handle.Target);
@@ -59,9 +56,8 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         RegisteredReference registered = RegisterReference(0x907, 12);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.RetireBatch(
-                [registered.Record, registered.Record],
-                0x907));
+            ScriptReferenceHandleRegistry.RetireBatch([registered.Record, registered.Record], 0x907)
+        );
 
         Assert.Same(registered.Reference, registered.Handle.Target);
         Assert.True(registered.Reference.AcaciaReferenceAttachment.IsAttached);
@@ -75,9 +71,7 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         RegisteredReference first = RegisterReference(0x908, 13);
         RegisteredReference second = RegisterReference(0x908, 14);
 
-        ScriptReferenceHandleRegistry.RetireBatch(
-            [second.Record, first.Record],
-            0x908);
+        ScriptReferenceHandleRegistry.RetireBatch([second.Record, first.Record], 0x908);
 
         Assert.True(first.Reference.AcaciaReferenceAttachment.IsCollected);
         Assert.True(second.Reference.AcaciaReferenceAttachment.IsCollected);
@@ -92,9 +86,8 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         first.Reference.ThrowOnInvalidate = true;
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.RetireBatch(
-                [first.Record, second.Record],
-                0x90c));
+            ScriptReferenceHandleRegistry.RetireBatch([first.Record, second.Record], 0x90c)
+        );
 
         Assert.True(first.Reference.AcaciaReferenceAttachment.IsAttached);
         Assert.True(second.Reference.AcaciaReferenceAttachment.IsCollected);
@@ -105,8 +98,7 @@ public sealed partial class ScriptReferenceHandleInstallTests {
     {
         ScriptOwnerCache.EvictAll();
 
-        Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.Retire(default, 0x90d));
+        Assert.Throws<ScriptDispatchFatalException>(() => ScriptReferenceHandleRegistry.Retire(default, 0x90d));
     }
 
     [Fact]
@@ -117,18 +109,17 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         ManagedGCHandle handle = ManagedGCHandle.Alloc(target);
         try
         {
-            ulong handleValue = unchecked(
-                (ulong)ManagedGCHandle.ToIntPtr(handle).ToInt64());
+            ulong handleValue = unchecked((ulong)ManagedGCHandle.ToIntPtr(handle).ToInt64());
             var retirement = new ScriptRetirementIdentityRecord(
                 0x500,
                 30,
                 0x600,
                 0x700,
                 handleValue,
-                ScriptRetirementReason.Reload);
+                ScriptRetirementReason.Reload
+            );
 
-            Assert.Throws<ScriptDispatchFatalException>(() =>
-                ScriptReferenceHandleRegistry.Retire(retirement, 0x90e));
+            Assert.Throws<ScriptDispatchFatalException>(() => ScriptReferenceHandleRegistry.Retire(retirement, 0x90e));
 
             Assert.Same(target, handle.Target);
         }
@@ -147,18 +138,17 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         ManagedGCHandle handle = ManagedGCHandle.Alloc(reference);
         try
         {
-            ulong handleValue = unchecked(
-                (ulong)ManagedGCHandle.ToIntPtr(handle).ToInt64());
+            ulong handleValue = unchecked((ulong)ManagedGCHandle.ToIntPtr(handle).ToInt64());
             var retirement = new ScriptRetirementIdentityRecord(
                 0x500,
                 32,
                 0x600,
                 0x700,
                 handleValue,
-                ScriptRetirementReason.Reload);
+                ScriptRetirementReason.Reload
+            );
 
-            Assert.Throws<ScriptDispatchFatalException>(() =>
-                ScriptReferenceHandleRegistry.Retire(retirement, 0x90f));
+            Assert.Throws<ScriptDispatchFatalException>(() => ScriptReferenceHandleRegistry.Retire(retirement, 0x90f));
 
             Assert.Same(reference, handle.Target);
             Assert.True(reference.AcaciaReferenceAttachment.IsAttached);
@@ -173,7 +163,8 @@ public sealed partial class ScriptReferenceHandleInstallTests {
                     attachment.TableOwnerId,
                     attachment.ReferenceId,
                     attachment.TypeId,
-                    attachment.LayoutId);
+                    attachment.LayoutId
+                );
             }
             handle.Free();
         }
@@ -183,7 +174,8 @@ public sealed partial class ScriptReferenceHandleInstallTests {
     {
         ScriptOwnerCache cache = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(entityBits, 0x300, 0x400, 0x500),
-            new ScriptPacketTransport(exchange));
+            new ScriptPacketTransport(exchange)
+        );
         cache.UpdateGraphRevision(1);
         return cache;
     }
@@ -204,32 +196,27 @@ public sealed partial class ScriptReferenceHandleInstallTests {
                 0x700,
                 0,
                 1,
-                4),
-            "Type");
+                4
+            ),
+            "Type"
+        );
     }
 
-    private static void AssertCandidateHandleLive(
-        InstallExchange exchange,
-        TestReference candidate)
+    private static void AssertCandidateHandleLive(InstallExchange exchange, TestReference candidate)
     {
         Assert.NotEqual(0UL, exchange.CandidateHandle);
-        ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(
-            new IntPtr(unchecked((long)exchange.CandidateHandle)));
+        ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(new IntPtr(unchecked((long)exchange.CandidateHandle)));
         Assert.Same(candidate, handle.Target);
         Assert.True(candidate.AcaciaReferenceAttachment.IsAttached);
     }
 
-    private static void FreeUnregisteredCandidate(
-        InstallExchange exchange,
-        TestReference candidate)
+    private static void FreeUnregisteredCandidate(InstallExchange exchange, TestReference candidate)
     {
         ScriptReferenceHandleRegistry.ReleaseQuarantinedForTests(exchange.CandidateHandle);
         Assert.True(candidate.AcaciaReferenceAttachment.IsCollected);
     }
 
-    private static void RetireRegisteredCandidate(
-        InstallExchange exchange,
-        TestReference candidate)
+    private static void RetireRegisteredCandidate(InstallExchange exchange, TestReference candidate)
     {
         ReferenceAttachment attachment = candidate.AcaciaReferenceAttachment;
         ScriptReferenceHandleRegistry.Retire(
@@ -239,13 +226,13 @@ public sealed partial class ScriptReferenceHandleInstallTests {
                 attachment.TypeId,
                 attachment.LayoutId,
                 exchange.CandidateHandle,
-                ScriptRetirementReason.Reload),
-            attachment.EntityBits);
+                ScriptRetirementReason.Reload
+            ),
+            attachment.EntityBits
+        );
     }
 
-    private static RegisteredReference RegisterReference(
-        ulong entityBits,
-        ulong referenceId)
+    private static RegisteredReference RegisterReference(ulong entityBits, ulong referenceId)
     {
         var reference = new TestReference();
         reference.BindAcaciaReference(
@@ -253,17 +240,18 @@ public sealed partial class ScriptReferenceHandleInstallTests {
             0x500,
             referenceId,
             reference.AcaciaReferenceTypeId,
-            reference.AcaciaReferenceLayoutId);
+            reference.AcaciaReferenceLayoutId
+        );
         ManagedGCHandle handle = ManagedGCHandle.Alloc(reference);
-        ulong handleValue = unchecked(
-            (ulong)ManagedGCHandle.ToIntPtr(handle).ToInt64());
+        ulong handleValue = unchecked((ulong)ManagedGCHandle.ToIntPtr(handle).ToInt64());
         var owner = new ScriptOwnerKey(
             ScriptOwnerKind.Reference,
             entityBits,
             reference.AcaciaReferenceTypeId,
             reference.AcaciaReferenceLayoutId,
             0x500,
-            referenceId);
+            referenceId
+        );
         ScriptReferenceHandleRegistry.RegisterCommitted(owner, reference, handle);
         return new RegisteredReference(
             reference,
@@ -274,13 +262,16 @@ public sealed partial class ScriptReferenceHandleInstallTests {
                 reference.AcaciaReferenceTypeId,
                 reference.AcaciaReferenceLayoutId,
                 handleValue,
-                ScriptRetirementReason.Reload));
+                ScriptRetirementReason.Reload
+            )
+        );
     }
 
     private readonly record struct RegisteredReference(
         TestReference Reference,
         ManagedGCHandle Handle,
-        ScriptRetirementIdentityRecord Record);
+        ScriptRetirementIdentityRecord Record
+    );
 
     private enum InstallMode
     {
@@ -298,10 +289,7 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         private readonly ulong _winnerHandle;
         private readonly ulong _storageEpoch;
 
-        internal InstallExchange(
-            InstallMode mode,
-            ulong winnerHandle = 0,
-            ulong storageEpoch = 2)
+        internal InstallExchange(InstallMode mode, ulong winnerHandle = 0, ulong storageEpoch = 2)
         {
             Mode = mode;
             _winnerHandle = winnerHandle;
@@ -315,17 +303,16 @@ public sealed partial class ScriptReferenceHandleInstallTests {
         public uint Exchange(Span<byte> packet)
         {
             ScriptPacketHeader request = ScriptPacketWire.ReadHeader(packet);
-            ScriptInstallHandleRequestRecord install =
-                ScriptPacketWire.ReadInstallHandleRequest(
-                    packet.Slice(ScriptPacketWire.HeaderSize));
+            ScriptInstallHandleRequestRecord install = ScriptPacketWire.ReadInstallHandleRequest(
+                packet.Slice(ScriptPacketWire.HeaderSize)
+            );
             CandidateHandle = install.CandidateHandle;
             if (Mode == InstallMode.Throw)
                 throw new InvalidOperationException("injected install trap");
             if (Mode is InstallMode.Rejected or InstallMode.InvalidUtf8Rejected)
             {
-                ReadOnlySpan<byte> detail = Mode == InstallMode.InvalidUtf8Rejected
-                    ? new byte[] { 0xff }
-                    : "rejected"u8;
+                ReadOnlySpan<byte> detail =
+                    Mode == InstallMode.InvalidUtf8Rejected ? new byte[] { 0xff } : "rejected"u8;
                 int errorUsedBytes = ScriptPacketWire.HeaderSize + detail.Length;
                 packet[..errorUsedBytes].Clear();
                 detail.CopyTo(packet[ScriptPacketWire.HeaderSize..]);
@@ -343,30 +330,33 @@ public sealed partial class ScriptReferenceHandleInstallTests {
                         checked((uint)detail.Length),
                         request.RequestId,
                         0,
-                        0));
+                        0
+                    )
+                );
                 return (uint)ScriptPacketStatus.HandleRejected;
             }
 
-            int usedBytes = ScriptPacketWire.HeaderSize +
-                ScriptPacketWire.InstallHandleResultSize +
-                (Mode == InstallMode.TrailingOk ? 1 : 0);
+            int usedBytes =
+                ScriptPacketWire.HeaderSize
+                + ScriptPacketWire.InstallHandleResultSize
+                + (Mode == InstallMode.TrailingOk ? 1 : 0);
             packet[..usedBytes].Clear();
             ScriptPacketWire.WriteInstallHandleResult(
                 packet.Slice(ScriptPacketWire.HeaderSize),
                 Mode == InstallMode.MalformedOk
-                    ? new ScriptInstallHandleResultRecord(
-                        0,
-                        2,
-                        ScriptInstallHandleResultFlags.InstalledCandidate)
+                        ? new ScriptInstallHandleResultRecord(0, 2, ScriptInstallHandleResultFlags.InstalledCandidate)
                     : Mode == InstallMode.InvalidExistingWinner
                         ? new ScriptInstallHandleResultRecord(
                             _winnerHandle,
                             1,
-                            ScriptInstallHandleResultFlags.ExistingWinner)
-                        : new ScriptInstallHandleResultRecord(
+                            ScriptInstallHandleResultFlags.ExistingWinner
+                        )
+                    : new ScriptInstallHandleResultRecord(
                         CandidateHandle,
                         2,
-                        ScriptInstallHandleResultFlags.InstalledCandidate));
+                        ScriptInstallHandleResultFlags.InstalledCandidate
+                    )
+            );
             ScriptPacketWire.WriteHeader(
                 packet,
                 new ScriptPacketHeader(
@@ -381,15 +371,17 @@ public sealed partial class ScriptReferenceHandleInstallTests {
                     0,
                     request.RequestId,
                     0,
-                    _storageEpoch));
+                    _storageEpoch
+                )
+            );
             return (uint)ScriptPacketStatus.Ok;
         }
     }
 
     private sealed class RejectingExchange : IScriptPacketExchange
     {
-        public uint Exchange(Span<byte> packet)
-            => throw new InvalidOperationException("No packet exchange was expected.");
+        public uint Exchange(Span<byte> packet) =>
+            throw new InvalidOperationException("No packet exchange was expected.");
     }
 
     private sealed class TestReference : IAcaciaReferenceObject
@@ -408,8 +400,8 @@ public sealed partial class ScriptReferenceHandleInstallTests {
 
         public ulong AcaciaReferenceLayoutId { get; }
 
-        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-            => throw new NotSupportedException();
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
+            throw new NotSupportedException();
 
         public string AcaciaReferenceConcreteTypeName => "Type";
 
@@ -425,47 +417,42 @@ public sealed partial class ScriptReferenceHandleInstallTests {
 
         public ReadOnlyMemory<byte> AcaciaReferenceFixedBytes => ReadOnlyMemory<byte>.Empty;
 
-        public IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>>
-            AcaciaReferenceDynamicFields => Array.Empty<KeyValuePair<string, ReadOnlyMemory<byte>>>();
+        public IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> AcaciaReferenceDynamicFields =>
+            Array.Empty<KeyValuePair<string, ReadOnlyMemory<byte>>>();
 
-        public IReadOnlyList<ScriptReferenceCapturedDynamicField>
-            AcaciaReferenceDynamicFieldRecords => Array.Empty<ScriptReferenceCapturedDynamicField>();
+        public IReadOnlyList<ScriptReferenceCapturedDynamicField> AcaciaReferenceDynamicFieldRecords =>
+            Array.Empty<ScriptReferenceCapturedDynamicField>();
 
-        public IReadOnlyList<IAcaciaReferenceObject?> AcaciaReferenceChildren =>
-            Array.Empty<IAcaciaReferenceObject?>();
+        public IReadOnlyList<IAcaciaReferenceObject?> AcaciaReferenceChildren => Array.Empty<IAcaciaReferenceObject?>();
 
-        public void ClearAcaciaReferenceScratch()
-        {
-        }
+        public void ClearAcaciaReferenceScratch() { }
 
         public void BindAcaciaReference(
             ulong entityBits,
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
-            => _attachment = _attachment.Bind(
+            ulong layoutId
+        ) =>
+            _attachment = _attachment.Bind(
                 entityBits,
                 tableOwnerId,
                 BindReferenceIdOverride == 0 ? referenceId : BindReferenceIdOverride,
                 typeId,
-                layoutId);
+                layoutId
+            );
 
         public void InvalidateAcaciaReference(
             ulong entityBits,
             ulong tableOwnerId,
             ulong referenceId,
             ulong typeId,
-            ulong layoutId)
+            ulong layoutId
+        )
         {
             if (ThrowOnInvalidate)
                 throw new InvalidOperationException("injected reference invalidation failure");
-            _attachment = _attachment.Invalidate(
-                entityBits,
-                tableOwnerId,
-                referenceId,
-                typeId,
-                layoutId);
+            _attachment = _attachment.Invalidate(entityBits, tableOwnerId, referenceId, typeId, layoutId);
         }
     }
 }

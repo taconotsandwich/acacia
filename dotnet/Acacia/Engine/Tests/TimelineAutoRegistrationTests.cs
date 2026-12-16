@@ -24,7 +24,8 @@ public class TimelineAutoRegistrationTests
         {
             Assert.True(
                 TimelineRegistry.IsRegistered(id.AsHandle()),
-                $"{id} should be registered after GeneratedTrackBinders.Register()");
+                $"{id} should be registered after GeneratedTrackBinders.Register()"
+            );
         }
     }
 
@@ -54,7 +55,8 @@ public class TimelineAutoRegistrationTests
         TimelineRegistry.RegisterTrack<TimelineClip, MethodCallBinder>(
             customName,
             customId,
-            static (id, start, duration, _, _) => new TimelineClip(id, start, duration));
+            static (id, start, duration, _, _) => new TimelineClip(id, start, duration)
+        );
 
         TimelineRegistry.ResetForPlayExit();
 
@@ -71,9 +73,11 @@ public class TimelineAutoRegistrationTests
     {
         var customId = new TrackTypeId(60_002);
         Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register("Transform3DPosition", customId, static () => new MethodCallBinder()));
+            TimelineRegistry.Register("Transform3DPosition", customId, static () => new MethodCallBinder())
+        );
         Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.RegisterMarker("Signal", new MarkerTypeId(60_002), static () => new NoMarkerHandler()));
+            TimelineRegistry.RegisterMarker("Signal", new MarkerTypeId(60_002), static () => new NoMarkerHandler())
+        );
         try
         {
             TimelineRegistry.Register("7", customId, static () => new MethodCallBinder());
@@ -98,18 +102,18 @@ public class TimelineAutoRegistrationTests
     {
         var t = typeof(BuiltinTrackTypeId).Assembly.GetType("Acacia.Engine.Timeline.GeneratedTrackBinders");
         Assert.NotNull(t);
-        var m = t!.GetMethod("Register",
-            System.Reflection.BindingFlags.Static |
-            System.Reflection.BindingFlags.NonPublic |
-            System.Reflection.BindingFlags.Public);
+        var m = t!.GetMethod(
+            "Register",
+            System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Public
+        );
         Assert.NotNull(m);
         m!.Invoke(null, null);
     }
 
     private sealed class NoMarkerHandler : ITimelineMarkerHandler
     {
-        public void OnMarker(TimelineMarkerEvent marker)
-        {
-        }
+        public void OnMarker(TimelineMarkerEvent marker) { }
     }
 }

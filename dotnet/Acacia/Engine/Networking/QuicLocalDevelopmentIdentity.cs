@@ -1,5 +1,7 @@
+#if !ACACIA_BROWSER
 using System.Security.Cryptography;
 using System.Text;
+#endif
 
 namespace Acacia.Engine.Networking;
 
@@ -9,9 +11,7 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
     private readonly QuicClientTrust _clientTrust;
     private bool _disposed;
 
-    private QuicLocalDevelopmentIdentity(
-        NetworkServerIdentity serverIdentity,
-        QuicClientTrust clientTrust)
+    private QuicLocalDevelopmentIdentity(NetworkServerIdentity serverIdentity, QuicClientTrust clientTrust)
     {
         _serverIdentity = serverIdentity;
         _clientTrust = clientTrust;
@@ -38,8 +38,7 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
     public static QuicLocalDevelopmentIdentity Generate(string serverName = "localhost")
     {
 #if ACACIA_BROWSER
-        throw new PlatformNotSupportedException(
-            "Browser builds do not support QUIC identities.");
+        throw new PlatformNotSupportedException("Browser builds do not support QUIC identities.");
 #else
         byte[] name = Encoding.UTF8.GetBytes(serverName);
         if (name.Length is < 1 or > QuicClientTrust.MaxServerNameBytes)
@@ -68,7 +67,8 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
                             (IntPtr)(&certificateLength),
                             (IntPtr)privateKeyPtr,
                             privateKey.Length,
-                            (IntPtr)(&privateKeyLength));
+                            (IntPtr)(&privateKeyLength)
+                        );
                     }
                 }
 
@@ -77,12 +77,14 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
                     byte[] certificateDer = certificate.AsSpan(0, certificateLength).ToArray();
                     NetworkServerIdentity identity = NetworkServerIdentity.FromDer(
                         new[] { certificateDer },
-                        privateKey.AsSpan(0, privateKeyLength));
+                        privateKey.AsSpan(0, privateKeyLength)
+                    );
                     try
                     {
                         return new QuicLocalDevelopmentIdentity(
                             identity,
-                            QuicClientTrust.PinnedCertificate(serverName, certificateDer));
+                            QuicClientTrust.PinnedCertificate(serverName, certificateDer)
+                        );
                     }
                     catch
                     {
@@ -93,18 +95,26 @@ public sealed class QuicLocalDevelopmentIdentity : IDisposable
 
                 if (certificateLength <= certificate.Length && privateKeyLength <= privateKey.Length)
                     NetStatus.ThrowIfError(status, "acacia_net_quic_generate_local_development_identity");
-                if (certificateLength is < 1 or > NetworkServerIdentity.MaxCertificateBytes
-                    || privateKeyLength is < 1 or > NetworkServerIdentity.MaxPrivateKeyBytes)
+                if (
+                    certificateLength is < 1 or > NetworkServerIdentity.MaxCertificateBytes
+                    || privateKeyLength is < 1 or > NetworkServerIdentity.MaxPrivateKeyBytes
+                )
                     NetStatus.ThrowIfError(status, "acacia_net_quic_generate_local_development_identity");
 
                 NetStatus.ConsumeAndIgnoreLastError();
-                certificate = new byte[Math.Min(
-                    NetworkServerIdentity.MaxCertificateBytes,
-                    Math.Max(certificateLength + 1024, certificate.Length * 2))];
+                certificate = new byte[
+                    Math.Min(
+                        NetworkServerIdentity.MaxCertificateBytes,
+                        Math.Max(certificateLength + 1024, certificate.Length * 2)
+                    )
+                ];
                 CryptographicOperations.ZeroMemory(privateKey);
-                privateKey = new byte[Math.Min(
-                    NetworkServerIdentity.MaxPrivateKeyBytes,
-                    Math.Max(privateKeyLength + 1024, privateKey.Length * 2))];
+                privateKey = new byte[
+                    Math.Min(
+                        NetworkServerIdentity.MaxPrivateKeyBytes,
+                        Math.Max(privateKeyLength + 1024, privateKey.Length * 2)
+                    )
+                ];
             }
 
             throw new InvalidOperationException("Local QUIC identity output did not stabilize.");

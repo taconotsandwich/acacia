@@ -179,12 +179,8 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
 
         player.SetTimeline(AudioTimeline(Cue("wind", 0f, Wind), Cue("rain", 1f, Rain)), RootBindings(Speaker));
 
-        Assert.Equal(
-            new[] { $"load {Door}", $"load {Wind}", $"load {Wind}", $"load {Rain}" },
-            _loader.Log.Take(4));
-        Assert.Equal(
-            new[] { $"release {Door}", $"release {Wind}" }.Order(),
-            _loader.Log.Skip(4).Order());
+        Assert.Equal(new[] { $"load {Door}", $"load {Wind}", $"load {Wind}", $"load {Rain}" }, _loader.Log.Take(4));
+        Assert.Equal(new[] { $"release {Door}", $"release {Wind}" }.Order(), _loader.Log.Skip(4).Order());
     }
 
     [Fact]
@@ -192,14 +188,18 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     {
         var a = Player(Cue("door", 0, Door, 3));
         var b = Player(Cue("wind", 0, Wind, 3));
-        a.Play(); b.Play(); a.Tick(0.5f); b.Tick(0.5f);
+        a.Play();
+        b.Play();
+        a.Tick(0.5f);
+        b.Tick(0.5f);
         var checkpoint = TimelineCheckpoint.Capture(a);
         a.Tick(0.2f);
         Assert.Throws<InvalidOperationException>(() => checkpoint.Restore());
         using (checkpoint.BeginReplay(TimelineReplayPolicy.SuppressEvents))
         {
             Assert.Equal(new[] { new AudioVoice(1) }, _stoppedVoices);
-            a.Tick(0.5f); b.Tick(0.5f);
+            a.Tick(0.5f);
+            b.Tick(0.5f);
             Assert.Equal(2, _starts.Count);
         }
         a.Tick(0.1f);
@@ -214,12 +214,18 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     public void PausedAudioCheckpointWaitsForNormalPlayingTick()
     {
         var player = Player(Cue("door", 0, Door, 3));
-        player.Play(); player.Tick(0.5f); player.Pause();
+        player.Play();
+        player.Tick(0.5f);
+        player.Pause();
         var checkpoint = TimelineCheckpoint.Capture(player);
-        player.Play(); player.Tick(0.3f);
-        using (checkpoint.BeginReplay(TimelineReplayPolicy.SuppressEvents)) player.Tick(1);
-        player.Tick(1); Assert.Single(_starts);
-        player.Play(); player.Tick(0);
+        player.Play();
+        player.Tick(0.3f);
+        using (checkpoint.BeginReplay(TimelineReplayPolicy.SuppressEvents))
+            player.Tick(1);
+        player.Tick(1);
+        Assert.Single(_starts);
+        player.Play();
+        player.Tick(0);
         Assert.Equal((Speaker, Door, 0.5f), _starts[^1]);
     }
 
@@ -228,13 +234,17 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     {
         _loader.Hold(Door);
         var player = Player(Cue("door", 0, Door, 3));
-        player.Play(); player.Tick(0.5f);
+        player.Play();
+        player.Tick(0.5f);
         var checkpoint = TimelineCheckpoint.Capture(player);
         using (checkpoint.BeginReplay(TimelineReplayPolicy.SuppressEvents))
         {
-            _loader.Complete(Door); player.Tick(0.5f); Assert.Empty(_starts);
+            _loader.Complete(Door);
+            player.Tick(0.5f);
+            Assert.Empty(_starts);
         }
-        player.Tick(0); Assert.Equal((Speaker, Door, 1f), Assert.Single(_starts));
+        player.Tick(0);
+        Assert.Equal((Speaker, Door, 1f), Assert.Single(_starts));
     }
 
     private static TimelinePlayer Player(params TimelineAudioClip[] clips)
@@ -259,7 +269,8 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
     private sealed class RecordingOutput(
         List<(EntityRef Entity, AssetId Sound, float StartTime)> starts,
         List<float> stops,
-        List<AudioVoice> stoppedVoices) : ITimelineAudioOutput
+        List<AudioVoice> stoppedVoices
+    ) : ITimelineAudioOutput
     {
         public void Validate(EntityRef target) { }
 
@@ -274,6 +285,7 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
         : ITimelineAudioVoice
     {
         public void Pause() { }
+
         public void Resume() { }
 
         public void Stop(float fadeSeconds)
@@ -313,7 +325,8 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
                 state: () => _notLoaded.TryGetValue(asset.Id, out var entry) ? entry.State : AssetState.Loaded,
                 progress: () => 1f,
                 // Never null: a null error falls back to reading the fake handle natively.
-                error: () => _notLoaded.TryGetValue(asset.Id, out var entry) ? entry.Error : "");
+                error: () => _notLoaded.TryGetValue(asset.Id, out var entry) ? entry.Error : ""
+            );
         }
     }
 }

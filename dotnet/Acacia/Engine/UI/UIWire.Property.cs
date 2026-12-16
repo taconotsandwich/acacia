@@ -16,10 +16,10 @@ internal static partial class UIWire
     private static UIPropertyValue ReadPropertyValue(
         ReadOnlySpan<byte> message,
         Envelope envelope,
-        ReadOnlySpan<byte> record)
+        ReadOnlySpan<byte> record
+    )
     {
-        var kind = (UIPropertyValueKind)ReadEnum(
-            record, 0, UIAbi.UIPropertyValue.Vec4, "property value kind");
+        var kind = (UIPropertyValueKind)ReadEnum(record, 0, UIAbi.UIPropertyValue.Vec4, "property value kind");
         if (!UIPropertyValueLayout.TryPayloadBytes(kind, out int used))
             throw Malformed($"unsupported control property value kind {kind}");
         RequireZero(record[4..UIAbi.UIPropertyValue.Payload], "property value reserved bytes");
@@ -39,7 +39,8 @@ internal static partial class UIWire
             "property value",
             ReadU32(reference, 0),
             checked(count * (uint)layout.RecordBytes),
-            layout.Align);
+            layout.Align
+        );
         if (layout.PointsAtText)
             RequireUtf8(records);
 
@@ -59,7 +60,13 @@ internal static partial class UIWire
             {
                 Span<byte> text = arena.AsSpan(at, UIAbi.UIStringRef.Size);
                 ReadOnlySpan<byte> bytes = ArenaSlice(
-                    message, envelope, "property value text", ReadU32(text, 0), ReadU32(text, 4), 1);
+                    message,
+                    envelope,
+                    "property value text",
+                    ReadU32(text, 0),
+                    ReadU32(text, 4),
+                    1
+                );
                 RequireUtf8(bytes);
                 bytes.CopyTo(arena.AsSpan(next));
                 BinaryPrimitives.WriteUInt32LittleEndian(text, bytes.IsEmpty ? 0 : (uint)next);

@@ -69,8 +69,9 @@ internal static class SerializationFixtures
     }
 
     private static string BytesPath(string relativePath) =>
-        Path.GetFullPath(Path.Combine(
-            TestsDirectory(), "..", "..", "..", "..", "testdata", "serialization", relativePath));
+        Path.GetFullPath(
+            Path.Combine(TestsDirectory(), "..", "..", "..", "..", "testdata", "serialization", relativePath)
+        );
 
     private static string TestsDirectory([CallerFilePath] string sourceFile = "")
     {
@@ -78,7 +79,6 @@ internal static class SerializationFixtures
         if (File.Exists(Path.Combine(directory, "Acacia.Engine.Tests.csproj")))
             return directory;
 
-        throw new DirectoryNotFoundException(
-            $"Could not locate Acacia.Engine.Tests.csproj beside '{sourceFile}'.");
+        throw new DirectoryNotFoundException($"Could not locate Acacia.Engine.Tests.csproj beside '{sourceFile}'.");
     }
 }

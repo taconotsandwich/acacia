@@ -10,4 +10,5 @@ public sealed record AnimationIKTwoBoneNodeDescriptor(
     BoneIndex Tip,
     AnimationParameterId Target,
     AnimationParameterId Pole,
-    AnimationParameterId Weight) : AnimationNodeDescriptor(Id, AnimationNodeKind.IKTwoBone);
+    AnimationParameterId Weight
+) : AnimationNodeDescriptor(Id, AnimationNodeKind.IKTwoBone);

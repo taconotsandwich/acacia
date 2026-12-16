@@ -62,7 +62,9 @@ namespace Acacia.SourceGenerator
             internal INamedTypeSymbol? QueuedImplementer(string canonicalName) =>
                 _queuedTypes.Keys.FirstOrDefault(type => type.CanonicalName() == canonicalName);
 
-            /// <summary>Why a generic implementation of <paramref name="field"/>'s base cannot be closed from it, or null.</summary>
+            /// <summary>
+            /// Why a generic implementation of <paramref name="field"/>'s base cannot be closed from it, or null.
+            /// </summary>
             internal string? Unclosed(IFieldSymbol field) =>
                 _unclosed.TryGetValue(field, out string? detail) ? detail : null;
         }

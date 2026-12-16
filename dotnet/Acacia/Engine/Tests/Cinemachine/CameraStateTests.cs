@@ -6,25 +6,27 @@ namespace Acacia.Engine.Tests.Cinemachine;
 
 public class CameraStateTests
 {
-    private static CameraState3D SampleA() => new CameraState3D
-    {
-        Position = new Vector3(0f, 0f, 0f),
-        Rotation = Quaternion.Identity,
-        FieldOfView = 30f,
-        NearClip = 0.1f,
-        FarClip = 500f,
-        Dutch = 0f,
-    };
+    private static CameraState3D SampleA() =>
+        new CameraState3D
+        {
+            Position = new Vector3(0f, 0f, 0f),
+            Rotation = Quaternion.Identity,
+            FieldOfView = 30f,
+            NearClip = 0.1f,
+            FarClip = 500f,
+            Dutch = 0f,
+        };
 
-    private static CameraState3D SampleB() => new CameraState3D
-    {
-        Position = new Vector3(10f, 20f, -30f),
-        Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f), // 90 deg yaw
-        FieldOfView = 90f,
-        NearClip = 0.3f,
-        FarClip = 1500f,
-        Dutch = 40f,
-    };
+    private static CameraState3D SampleB() =>
+        new CameraState3D
+        {
+            Position = new Vector3(10f, 20f, -30f),
+            Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f), // 90 deg yaw
+            FieldOfView = 90f,
+            NearClip = 0.3f,
+            FarClip = 1500f,
+            Dutch = 40f,
+        };
 
     [Fact]
     public void Lerp_AtZero_ReturnsA()
@@ -64,10 +66,10 @@ public class CameraStateTests
         var r = CameraState3D.Lerp(a, b, 0.5f);
 
         Assert.Equal(new Vector3(5f, 10f, -15f), r.Position);
-        Assert.Equal(60f, r.FieldOfView, 4);     // 30 -> 90
-        Assert.Equal(20f, r.Dutch, 4);           // 0 -> 40
-        Assert.Equal(0.2f, r.NearClip, 4);       // 0.1 -> 0.3
-        Assert.Equal(1000f, r.FarClip, 3);       // 500 -> 1500
+        Assert.Equal(60f, r.FieldOfView, 4); // 30 -> 90
+        Assert.Equal(20f, r.Dutch, 4); // 0 -> 40
+        Assert.Equal(0.2f, r.NearClip, 4); // 0.1 -> 0.3
+        Assert.Equal(1000f, r.FarClip, 3); // 500 -> 1500
     }
 
     [Fact]

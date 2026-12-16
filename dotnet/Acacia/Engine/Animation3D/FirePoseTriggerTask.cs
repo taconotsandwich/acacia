@@ -17,9 +17,10 @@ public sealed class FirePoseTriggerTask : PoseParameterTask<FirePoseTriggerTask.
     /// <param name="Graph">The graph whose trigger parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "trigger")]
-        string Parameter,
+            string Parameter,
         AnimatorTarget Target = default,
-        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
+        AssetRef<AnimationGraphAsset> Graph = default
+    ) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 

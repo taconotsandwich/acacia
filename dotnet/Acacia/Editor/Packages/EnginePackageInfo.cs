@@ -7,4 +7,5 @@ public sealed record EnginePackageInfo(
     bool Required,
     IReadOnlyList<string> Requires,
     bool Requested,
-    bool Enabled);
+    bool Enabled
+);

@@ -1,8 +1,7 @@
-using Mono.Cecil;
-using Mono.Cecil.Cil;
-
 using Acacia.Shared;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
 
 namespace Acacia.Weaver.Passes;
 
@@ -19,12 +18,14 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
         if (leaf.ValueType is not ArrayType array || array.Rank != 1)
         {
             throw new WeaverException(
-                $"reference aggregate array leaf '{leaf.StorageName}' is not a one-dimensional array.");
+                $"reference aggregate array leaf '{leaf.StorageName}' is not a one-dimensional array."
+            );
         }
         TypeReference elementType = module.ImportReference(array.ElementType);
         AggregateRoleCodec? codec = ValidateAggregateRole(
@@ -33,18 +34,15 @@ public sealed partial class Tier1FieldWeavePass
             "element",
             manifest.ElementTag,
             elementType,
-            manifest.ElementLayout);
-        ValidateScalarCollectionType(
-            synthetic,
-            "array",
-            "element",
-            manifest.ElementTag,
-            elementType);
+            manifest.ElementLayout
+        );
+        ValidateScalarCollectionType(synthetic, "array", "element", manifest.ElementTag, elementType);
         (ElementMarshalKind kind, TypeReference referenceType) = ClassifyElement(
             manifest.ElementTag,
             elementType,
             synthetic,
-            manifest.ReferenceContract);
+            manifest.ReferenceContract
+        );
         var woven = new WovenArrayField(
             plan.Type,
             synthetic,
@@ -52,7 +50,8 @@ public sealed partial class Tier1FieldWeavePass
             elementType,
             kind,
             module.ImportReference(referenceType),
-            manifest.HasInitializer)
+            manifest.HasInitializer
+        )
         {
             AggregateCodec = codec,
             PreserveConstructorScratch = true,
@@ -71,7 +70,8 @@ public sealed partial class Tier1FieldWeavePass
             isHashRole: false,
             valueWriterType,
             valueWriterWriteCollectionValue,
-            valueWriterWriteReferenceAggregateCollectionValue);
+            valueWriterWriteReferenceAggregateCollectionValue
+        );
         leaf.Getter = CreateReferenceAggregateSequenceSnapshotGetter(
             module,
             plan.Type,
@@ -81,7 +81,8 @@ public sealed partial class Tier1FieldWeavePass
             codec,
             codec?.ContainsSerializedReferences == true
                 ? runtime.ReadReferenceAggregateArraySnapshot
-                : runtime.ReadArraySnapshot);
+                : runtime.ReadArraySnapshot
+        );
     }
 
     private static void CreateReferenceAggregateListLeaf(
@@ -95,14 +96,16 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
-        if (leaf.ValueType is not GenericInstanceType list ||
-            list.ElementType.FullName != ListOpenTypeFullName ||
-            list.GenericArguments.Count != 1)
+        if (
+            leaf.ValueType is not GenericInstanceType list
+            || list.ElementType.FullName != ListOpenTypeFullName
+            || list.GenericArguments.Count != 1
+        )
         {
-            throw new WeaverException(
-                $"reference aggregate list leaf '{leaf.StorageName}' is not List<T>.");
+            throw new WeaverException($"reference aggregate list leaf '{leaf.StorageName}' is not List<T>.");
         }
         TypeReference elementType = module.ImportReference(list.GenericArguments[0]);
         AggregateRoleCodec? codec = ValidateAggregateRole(
@@ -111,25 +114,23 @@ public sealed partial class Tier1FieldWeavePass
             "element",
             manifest.ElementTag,
             elementType,
-            manifest.ElementLayout);
-        ValidateScalarCollectionType(
-            synthetic,
-            "list",
-            "element",
-            manifest.ElementTag,
-            elementType);
+            manifest.ElementLayout
+        );
+        ValidateScalarCollectionType(synthetic, "list", "element", manifest.ElementTag, elementType);
         (ElementMarshalKind kind, TypeReference _) = ClassifyElement(
             manifest.ElementTag,
             elementType,
             synthetic,
-            manifest.ReferenceContract);
+            manifest.ReferenceContract
+        );
         var woven = new WovenListField(
             plan.Type,
             synthetic,
             manifest.ElementTag,
             elementType,
             kind,
-            manifest.HasInitializer)
+            manifest.HasInitializer
+        )
         {
             AggregateCodec = codec,
             PreserveConstructorScratch = true,
@@ -148,7 +149,8 @@ public sealed partial class Tier1FieldWeavePass
             isHashRole: false,
             valueWriterType,
             valueWriterWriteCollectionValue,
-            valueWriterWriteReferenceAggregateCollectionValue);
+            valueWriterWriteReferenceAggregateCollectionValue
+        );
         leaf.Getter = CreateReferenceAggregateSequenceSnapshotGetter(
             module,
             plan.Type,
@@ -158,7 +160,8 @@ public sealed partial class Tier1FieldWeavePass
             codec,
             codec?.ContainsSerializedReferences == true
                 ? runtime.ReadReferenceAggregateListSnapshot
-                : runtime.ReadListSnapshot);
+                : runtime.ReadListSnapshot
+        );
     }
 
     private static void CreateReferenceAggregateDictionaryLeaf(
@@ -172,14 +175,18 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
-        if (leaf.ValueType is not GenericInstanceType dictionary ||
-            dictionary.ElementType.FullName != DictionaryOpenTypeFullName ||
-            dictionary.GenericArguments.Count != 2)
+        if (
+            leaf.ValueType is not GenericInstanceType dictionary
+            || dictionary.ElementType.FullName != DictionaryOpenTypeFullName
+            || dictionary.GenericArguments.Count != 2
+        )
         {
             throw new WeaverException(
-                $"reference aggregate dictionary leaf '{leaf.StorageName}' is not Dictionary<TKey,TValue>.");
+                $"reference aggregate dictionary leaf '{leaf.StorageName}' is not Dictionary<TKey,TValue>."
+            );
         }
         TypeReference keyType = module.ImportReference(dictionary.GenericArguments[0]);
         TypeReference valueType = module.ImportReference(dictionary.GenericArguments[1]);
@@ -189,35 +196,30 @@ public sealed partial class Tier1FieldWeavePass
             "key",
             manifest.KeyTag,
             keyType,
-            manifest.KeyLayout);
+            manifest.KeyLayout
+        );
         AggregateRoleCodec? valueCodec = ValidateAggregateRole(
             module,
             synthetic,
             "value",
             manifest.ValueTag,
             valueType,
-            manifest.ValueLayout);
-        if (manifest.KeyTag != ScriptFieldTagContract.Aggregate &&
-            ScalarTagForType(keyType) != manifest.KeyTag)
+            manifest.ValueLayout
+        );
+        if (manifest.KeyTag != ScriptFieldTagContract.Aggregate && ScalarTagForType(keyType) != manifest.KeyTag)
         {
             throw new WeaverException(
-                $"reference aggregate dictionary leaf '{leaf.StorageName}' has key tag/type skew.");
+                $"reference aggregate dictionary leaf '{leaf.StorageName}' has key tag/type skew."
+            );
         }
-        ValidateScalarCollectionType(
-            synthetic,
-            "dictionary",
-            "value",
-            manifest.ValueTag,
-            valueType);
-        (ElementMarshalKind keyKind, TypeReference _) = ClassifyElement(
-            manifest.KeyTag,
-            keyType,
-            synthetic);
+        ValidateScalarCollectionType(synthetic, "dictionary", "value", manifest.ValueTag, valueType);
+        (ElementMarshalKind keyKind, TypeReference _) = ClassifyElement(manifest.KeyTag, keyType, synthetic);
         (ElementMarshalKind valueKind, TypeReference _) = ClassifyElement(
             manifest.ValueTag,
             valueType,
             synthetic,
-            manifest.ReferenceContract);
+            manifest.ReferenceContract
+        );
         var woven = new WovenDictionaryField(
             plan.Type,
             synthetic,
@@ -227,7 +229,8 @@ public sealed partial class Tier1FieldWeavePass
             valueType,
             keyKind,
             valueKind,
-            manifest.HasInitializer)
+            manifest.HasInitializer
+        )
         {
             KeyAggregateCodec = keyCodec,
             ValueAggregateCodec = valueCodec,
@@ -249,7 +252,8 @@ public sealed partial class Tier1FieldWeavePass
             isHashRole: true,
             valueWriterType,
             valueWriterWriteCollectionValue,
-            valueWriterWriteReferenceAggregateCollectionValue);
+            valueWriterWriteReferenceAggregateCollectionValue
+        );
         leaf.CaptureValueEncoder = CreateReferenceRoleValueEncoder(
             module,
             plan.Type,
@@ -260,7 +264,8 @@ public sealed partial class Tier1FieldWeavePass
             isHashRole: false,
             valueWriterType,
             valueWriterWriteCollectionValue,
-            valueWriterWriteReferenceAggregateCollectionValue);
+            valueWriterWriteReferenceAggregateCollectionValue
+        );
         leaf.Getter = CreateReferenceAggregateDictionarySnapshotGetter(
             module,
             plan.Type,
@@ -268,7 +273,8 @@ public sealed partial class Tier1FieldWeavePass
             woven,
             valueCodec?.ContainsSerializedReferences == true
                 ? runtime.ReadReferenceAggregateDictionarySnapshot
-                : runtime.ReadDictionarySnapshot);
+                : runtime.ReadDictionarySnapshot
+        );
     }
 
     private static void CreateReferenceAggregateSetLeaf(
@@ -282,14 +288,16 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
-        if (leaf.ValueType is not GenericInstanceType set ||
-            set.ElementType.FullName != HashSetOpenTypeFullName ||
-            set.GenericArguments.Count != 1)
+        if (
+            leaf.ValueType is not GenericInstanceType set
+            || set.ElementType.FullName != HashSetOpenTypeFullName
+            || set.GenericArguments.Count != 1
+        )
         {
-            throw new WeaverException(
-                $"reference aggregate set leaf '{leaf.StorageName}' is not HashSet<T>.");
+            throw new WeaverException($"reference aggregate set leaf '{leaf.StorageName}' is not HashSet<T>.");
         }
         TypeReference elementType = module.ImportReference(set.GenericArguments[0]);
         AggregateRoleCodec? codec = ValidateAggregateRole(
@@ -298,25 +306,23 @@ public sealed partial class Tier1FieldWeavePass
             "element",
             manifest.ElementTag,
             elementType,
-            manifest.ElementLayout);
-        ValidateScalarCollectionType(
-            synthetic,
-            "set",
-            "element",
-            manifest.ElementTag,
-            elementType);
+            manifest.ElementLayout
+        );
+        ValidateScalarCollectionType(synthetic, "set", "element", manifest.ElementTag, elementType);
         (ElementMarshalKind kind, TypeReference _) = ClassifyElement(
             manifest.ElementTag,
             elementType,
             synthetic,
-            manifest.ReferenceContract);
+            manifest.ReferenceContract
+        );
         var woven = new WovenSetField(
             plan.Type,
             synthetic,
             manifest.ElementTag,
             elementType,
             kind,
-            manifest.HasInitializer)
+            manifest.HasInitializer
+        )
         {
             AggregateCodec = codec,
             PreserveConstructorScratch = true,
@@ -335,7 +341,8 @@ public sealed partial class Tier1FieldWeavePass
             isHashRole: true,
             valueWriterType,
             valueWriterWriteCollectionValue,
-            valueWriterWriteReferenceAggregateCollectionValue);
+            valueWriterWriteReferenceAggregateCollectionValue
+        );
         leaf.Getter = CreateReferenceAggregateSequenceSnapshotGetter(
             module,
             plan.Type,
@@ -345,7 +352,8 @@ public sealed partial class Tier1FieldWeavePass
             codec,
             codec?.ContainsSerializedReferences == true
                 ? runtime.ReadReferenceAggregateSetSnapshot
-                : runtime.ReadSetSnapshot);
+                : runtime.ReadSetSnapshot
+        );
     }
 
     /// <summary>
@@ -360,14 +368,16 @@ public sealed partial class Tier1FieldWeavePass
         string memberName,
         MethodAttributes visibility,
         MethodReference isDetached,
-        ReferenceAggregateRuntimeApi runtime)
+        ReferenceAggregateRuntimeApi runtime
+    )
     {
         WovenArrayField woven = fieldPlan.Woven;
         bool referenceAggregate = woven.AggregateCodec?.ContainsSerializedReferences == true;
         var snapshot = new MethodDefinition(
             $"<{memberName}>k__ReferenceArraySnapshot",
             visibility | MethodAttributes.HideBySig,
-            module.ImportReference(woven.Field.FieldType));
+            module.ImportReference(woven.Field.FieldType)
+        );
         ILProcessor il = snapshot.Body.GetILProcessor();
         Instruction attached = il.Create(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldarg_0);
@@ -389,9 +399,13 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
             EmitOptionalAggregateCodecDelegates(module, il, woven.AggregateCodec, woven.ElementType);
         }
-        il.Emit(OpCodes.Call, GenericMethodOver(
-            referenceAggregate ? runtime.ReadReferenceAggregateArraySnapshot : runtime.ReadArraySnapshot,
-            woven.ElementType));
+        il.Emit(
+            OpCodes.Call,
+            GenericMethodOver(
+                referenceAggregate ? runtime.ReadReferenceAggregateArraySnapshot : runtime.ReadArraySnapshot,
+                woven.ElementType
+            )
+        );
         il.Emit(OpCodes.Ret);
         woven.DeclaringType.Methods.Add(snapshot);
         return snapshot;
@@ -404,12 +418,14 @@ public sealed partial class Tier1FieldWeavePass
         TypeReference elementType,
         byte elementTag,
         AggregateRoleCodec? codec,
-        MethodReference openRead)
+        MethodReference openRead
+    )
     {
         var getter = new MethodDefinition(
             $"<{SafeGeneratedIdentifier(leaf.StorageName)}>k__ReferenceAggregateLeafGet",
             MethodAttributes.Private | MethodAttributes.HideBySig,
-            module.ImportReference(leaf.ValueType));
+            module.ImportReference(leaf.ValueType)
+        );
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
@@ -434,14 +450,15 @@ public sealed partial class Tier1FieldWeavePass
         TypeDefinition owner,
         AggregateRootLeaf leaf,
         WovenDictionaryField woven,
-        MethodReference openRead)
+        MethodReference openRead
+    )
     {
-        bool referenceAggregate =
-            woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
+        bool referenceAggregate = woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
         var getter = new MethodDefinition(
             $"<{SafeGeneratedIdentifier(leaf.StorageName)}>k__ReferenceAggregateLeafGet",
             MethodAttributes.Private | MethodAttributes.HideBySig,
-            module.ImportReference(leaf.ValueType));
+            module.ImportReference(leaf.ValueType)
+        );
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
@@ -449,35 +466,18 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ldc_I4, (int)woven.KeyTag);
         if (referenceAggregate)
         {
-            EmitOptionalAggregateCodecDelegates(
-                module,
-                il,
-                woven.KeyAggregateCodec,
-                woven.KeyType);
-            EmitReferenceAggregateCodecDelegates(
-                module,
-                il,
-                woven.ValueAggregateCodec!,
-                woven.ValueType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitReferenceAggregateCodecDelegates(module, il, woven.ValueAggregateCodec!, woven.ValueType);
         }
         else
         {
             il.Emit(OpCodes.Ldc_I4, (int)woven.ValueTag);
-            EmitOptionalAggregateCodecDelegates(
-                module,
-                il,
-                woven.KeyAggregateCodec,
-                woven.KeyType);
-            EmitOptionalAggregateCodecDelegates(
-                module,
-                il,
-                woven.ValueAggregateCodec,
-                woven.ValueType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.KeyAggregateCodec, woven.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, woven.ValueAggregateCodec, woven.ValueType);
         }
         il.Emit(OpCodes.Call, GenericMethodOver(openRead, woven.KeyType, woven.ValueType));
         il.Emit(OpCodes.Ret);
         owner.Methods.Add(getter);
         return getter;
     }
-
 }

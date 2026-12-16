@@ -58,7 +58,8 @@ public static partial class TimelineBlendCoordinator
 
         public void Apply()
         {
-            if (TotalWeight <= 0f || Binder is null) return;
+            if (TotalWeight <= 0f || Binder is null)
+                return;
             Binder.Apply(Entity, Sum / TotalWeight);
         }
     }
@@ -73,7 +74,8 @@ public static partial class TimelineBlendCoordinator
 
         public void Apply()
         {
-            if (TotalWeight <= 0f || Binder is null) return;
+            if (TotalWeight <= 0f || Binder is null)
+                return;
             Binder.Apply(Entity, Sum / TotalWeight);
         }
     }
@@ -88,7 +90,8 @@ public static partial class TimelineBlendCoordinator
 
         public void Apply()
         {
-            if (TotalWeight <= 0f || Binder is null) return;
+            if (TotalWeight <= 0f || Binder is null)
+                return;
             Binder.Apply(Entity, Sum / TotalWeight);
         }
     }
@@ -103,7 +106,8 @@ public static partial class TimelineBlendCoordinator
 
         public void Apply()
         {
-            if (TotalWeight <= 0f || Binder is null) return;
+            if (TotalWeight <= 0f || Binder is null)
+                return;
             Binder.Apply(Entity, Color.FromLinear(LinearSum / TotalWeight));
         }
     }
@@ -118,7 +122,8 @@ public static partial class TimelineBlendCoordinator
 
         public void Apply()
         {
-            if (TotalWeight <= 0f || Binder is null) return;
+            if (TotalWeight <= 0f || Binder is null)
+                return;
             Binder.Apply(Entity, Sum / TotalWeight);
         }
     }
@@ -142,7 +147,8 @@ public static partial class TimelineBlendCoordinator
                 return;
             }
             float combined = TotalWeight + weight;
-            if (combined <= 0f) return;
+            if (combined <= 0f)
+                return;
             float alpha = weight / combined;
             Current = Quaternion.Slerp(Current, value, alpha);
             TotalWeight = combined;
@@ -150,7 +156,8 @@ public static partial class TimelineBlendCoordinator
 
         public void Apply()
         {
-            if (TotalWeight <= 0f || !HasFirst || Binder is null) return;
+            if (TotalWeight <= 0f || !HasFirst || Binder is null)
+                return;
             Binder.Apply(Entity, Current);
         }
     }
@@ -173,65 +180,105 @@ public static partial class TimelineBlendCoordinator
     /// posts sharing a <c>(entity, propertyPath)</c> pair combine into one weighted blend.
     /// </summary>
     public static void PostVec3(
-        EntityRef entity, string propertyPath, Vector3 value, float weight, ITrackBinder<Vector3> binder)
+        EntityRef entity,
+        string propertyPath,
+        Vector3 value,
+        float weight,
+        ITrackBinder<Vector3> binder
+    )
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+            return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
-        if (!TryAccept(key, typeof(Vector3), out Vec3Accumulator? acc)) return;
-        if (acc is null) Pending[key] = acc = new Vec3Accumulator { Entity = entity, Binder = binder };
+        if (!TryAccept(key, typeof(Vector3), out Vec3Accumulator? acc))
+            return;
+        if (acc is null)
+            Pending[key] = acc = new Vec3Accumulator { Entity = entity, Binder = binder };
         acc.Sum += value * weight;
         acc.TotalWeight += weight;
     }
 
     /// <summary>Post a Vector2 value from a value-track sample.</summary>
     public static void PostVec2(
-        EntityRef entity, string propertyPath, Vector2 value, float weight, ITrackBinder<Vector2> binder)
+        EntityRef entity,
+        string propertyPath,
+        Vector2 value,
+        float weight,
+        ITrackBinder<Vector2> binder
+    )
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+            return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
-        if (!TryAccept(key, typeof(Vector2), out Vec2Accumulator? acc)) return;
-        if (acc is null) Pending[key] = acc = new Vec2Accumulator { Entity = entity, Binder = binder };
+        if (!TryAccept(key, typeof(Vector2), out Vec2Accumulator? acc))
+            return;
+        if (acc is null)
+            Pending[key] = acc = new Vec2Accumulator { Entity = entity, Binder = binder };
         acc.Sum += value * weight;
         acc.TotalWeight += weight;
     }
 
     /// <summary>Post a Vector4 value from a value-track sample.</summary>
     public static void PostVec4(
-        EntityRef entity, string propertyPath, Vector4 value, float weight, ITrackBinder<Vector4> binder)
+        EntityRef entity,
+        string propertyPath,
+        Vector4 value,
+        float weight,
+        ITrackBinder<Vector4> binder
+    )
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+            return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
-        if (!TryAccept(key, typeof(Vector4), out Vec4Accumulator? acc)) return;
-        if (acc is null) Pending[key] = acc = new Vec4Accumulator { Entity = entity, Binder = binder };
+        if (!TryAccept(key, typeof(Vector4), out Vec4Accumulator? acc))
+            return;
+        if (acc is null)
+            Pending[key] = acc = new Vec4Accumulator { Entity = entity, Binder = binder };
         acc.Sum += value * weight;
         acc.TotalWeight += weight;
     }
 
     /// <summary>Post a float value from a value-track sample.</summary>
     public static void PostFloat(
-        EntityRef entity, string propertyPath, float value, float weight, ITrackBinder<float> binder)
+        EntityRef entity,
+        string propertyPath,
+        float value,
+        float weight,
+        ITrackBinder<float> binder
+    )
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+            return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
-        if (!TryAccept(key, typeof(float), out FloatAccumulator? acc)) return;
-        if (acc is null) Pending[key] = acc = new FloatAccumulator { Entity = entity, Binder = binder };
+        if (!TryAccept(key, typeof(float), out FloatAccumulator? acc))
+            return;
+        if (acc is null)
+            Pending[key] = acc = new FloatAccumulator { Entity = entity, Binder = binder };
         acc.Sum += value * weight;
         acc.TotalWeight += weight;
     }
 
     /// <summary>Post a Quaternion value from a value-track sample.</summary>
     public static void PostQuaternion(
-        EntityRef entity, string propertyPath, Quaternion value, float weight, ITrackBinder<Quaternion> binder)
+        EntityRef entity,
+        string propertyPath,
+        Quaternion value,
+        float weight,
+        ITrackBinder<Quaternion> binder
+    )
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+            return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
-        if (!TryAccept(key, typeof(Quaternion), out QuatAccumulator? acc)) return;
-        if (acc is null) Pending[key] = acc = new QuatAccumulator { Entity = entity, Binder = binder };
+        if (!TryAccept(key, typeof(Quaternion), out QuatAccumulator? acc))
+            return;
+        if (acc is null)
+            Pending[key] = acc = new QuatAccumulator { Entity = entity, Binder = binder };
         acc.Push(value, weight);
     }
 
@@ -240,13 +287,21 @@ public static partial class TimelineBlendCoordinator
     /// and encoded back to sRGB when the blend is applied.
     /// </summary>
     public static void PostColor(
-        EntityRef entity, string propertyPath, Color value, float weight, ITrackBinder<Color> binder)
+        EntityRef entity,
+        string propertyPath,
+        Color value,
+        float weight,
+        ITrackBinder<Color> binder
+    )
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+            return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
-        if (!TryAccept(key, typeof(Color), out ColorAccumulator? acc)) return;
-        if (acc is null) Pending[key] = acc = new ColorAccumulator { Entity = entity, Binder = binder };
+        if (!TryAccept(key, typeof(Color), out ColorAccumulator? acc))
+            return;
+        if (acc is null)
+            Pending[key] = acc = new ColorAccumulator { Entity = entity, Binder = binder };
         acc.LinearSum += value.ToLinear() * weight;
         acc.TotalWeight += weight;
     }
@@ -258,14 +313,22 @@ public static partial class TimelineBlendCoordinator
     /// weight goes to the later post.
     /// </summary>
     public static void PostDiscrete<T>(
-        EntityRef entity, string propertyPath, T value, float weight, ITrackBinder<T> binder)
+        EntityRef entity,
+        string propertyPath,
+        T value,
+        float weight,
+        ITrackBinder<T> binder
+    )
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+            return;
         ArgumentNullException.ThrowIfNull(propertyPath);
         ArgumentNullException.ThrowIfNull(binder);
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
-        if (!TryAccept(key, typeof(T), out DiscreteSelection<T>? held)) return;
-        if (held is not null && held.Weight > weight) return;
+        if (!TryAccept(key, typeof(T), out DiscreteSelection<T>? held))
+            return;
+        if (held is not null && held.Weight > weight)
+            return;
         Pending[key] = new DiscreteSelection<T>(entity, value, weight, binder);
     }
 
@@ -278,9 +341,11 @@ public static partial class TimelineBlendCoordinator
         where TAccumulator : class, IBlendAccumulator
     {
         accumulator = null;
-        if (!Pending.TryGetValue(key, out var entry)) return OwnerAccepts(key, valueType);
+        if (!Pending.TryGetValue(key, out var entry))
+            return OwnerAccepts(key, valueType);
         accumulator = entry as TAccumulator;
-        if (accumulator is null) ReportMismatch(key, entry.ValueType, valueType);
+        if (accumulator is null)
+            ReportMismatch(key, entry.ValueType, valueType);
         return accumulator is not null;
     }
 
@@ -311,7 +376,7 @@ public static partial class TimelineBlendCoordinator
     /// <summary>Drop pending posts, owners and reported mismatches without restoring anything.</summary>
     internal static void ResetForPlayExit()
     {
-        s_checkpointGeneration++;
+        _checkpointGeneration++;
         Pending.Clear();
         Owned.Clear();
         ReportedMismatches.Clear();

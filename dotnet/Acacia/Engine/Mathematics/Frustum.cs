@@ -66,7 +66,8 @@ public readonly struct Frustum : IEquatable<Frustum>
             PlaneFromClipRow(col3 + col1),
             PlaneFromClipRow(col3 - col1),
             PlaneFromClipRow(col3 + col2),
-            PlaneFromClipRow(col3 - col2));
+            PlaneFromClipRow(col3 - col2)
+        );
     }
 
     /// <summary>Returns <c>true</c> if the sphere overlaps or lies inside the frustum.</summary>
@@ -96,16 +97,17 @@ public readonly struct Frustum : IEquatable<Frustum>
             && IntersectsPlane(Far, aabb);
     }
 
-    public Plane this[int index] => index switch
-    {
-        0 => Left,
-        1 => Right,
-        2 => Bottom,
-        3 => Top,
-        4 => Near,
-        5 => Far,
-        _ => throw new ArgumentOutOfRangeException(nameof(index), index, "Frustum plane index must be in [0, 5]."),
-    };
+    public Plane this[int index] =>
+        index switch
+        {
+            0 => Left,
+            1 => Right,
+            2 => Bottom,
+            3 => Top,
+            4 => Near,
+            5 => Far,
+            _ => throw new ArgumentOutOfRangeException(nameof(index), index, "Frustum plane index must be in [0, 5]."),
+        };
 
     public bool Equals(Frustum other) =>
         Left.Equals(other.Left)
@@ -137,7 +139,8 @@ public readonly struct Frustum : IEquatable<Frustum>
         var pVertex = new Vector3(
             plane.Normal.X >= 0.0f ? aabb.Max.X : aabb.Min.X,
             plane.Normal.Y >= 0.0f ? aabb.Max.Y : aabb.Min.Y,
-            plane.Normal.Z >= 0.0f ? aabb.Max.Z : aabb.Min.Z);
+            plane.Normal.Z >= 0.0f ? aabb.Max.Z : aabb.Min.Z
+        );
         return plane.SignedDistance(pVertex) >= 0.0f;
     }
 }

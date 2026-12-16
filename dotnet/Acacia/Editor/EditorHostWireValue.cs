@@ -1,14 +1,4 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
-using Acacia.Editor.Build;
-using Acacia.Editor.Diagnostics;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.Launcher;
-using Acacia.Editor.World;
-using Acacia.Editor.Undo;
-using Acacia.Editor.Viewports;
-using Acacia.Engine;
-using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
 
@@ -43,14 +33,10 @@ internal sealed class EditorHostWireValue
     public static EditorHostWireValue Object(IReadOnlyDictionary<string, EditorHostWireValue> value) =>
         new(EditorHostWireValueKind.Object, value);
 
-    public string AsString() =>
-        Value as string
-            ?? throw new InvalidOperationException($"expected string, got {Kind}");
+    public string AsString() => Value as string ?? throw new InvalidOperationException($"expected string, got {Kind}");
 
     public bool AsBool() =>
-        Value is bool typed
-            ? typed
-            : throw new InvalidOperationException($"expected bool, got {Kind}");
+        Value is bool typed ? typed : throw new InvalidOperationException($"expected bool, got {Kind}");
 
     public long AsI64() =>
         Value switch
@@ -79,9 +65,9 @@ internal sealed class EditorHostWireValue
 
     public IReadOnlyList<EditorHostWireValue> AsList() =>
         Value as IReadOnlyList<EditorHostWireValue>
-            ?? throw new InvalidOperationException($"expected list, got {Kind}");
+        ?? throw new InvalidOperationException($"expected list, got {Kind}");
 
     public IReadOnlyDictionary<string, EditorHostWireValue> AsObject() =>
         Value as IReadOnlyDictionary<string, EditorHostWireValue>
-            ?? throw new InvalidOperationException($"expected object, got {Kind}");
+        ?? throw new InvalidOperationException($"expected object, got {Kind}");
 }

@@ -40,4 +40,5 @@ public readonly record struct NetStats(
     ulong TypedInboxBytesDropped,
     ulong TypedDecodeErrors,
     ulong TapMessagesDropped,
-    ulong TapBytesDropped);
+    ulong TapBytesDropped
+);

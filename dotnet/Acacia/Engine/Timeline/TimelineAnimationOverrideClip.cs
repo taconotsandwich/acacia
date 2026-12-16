@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
@@ -26,7 +25,8 @@ public sealed class TimelineAnimationOverrideClip : TimelineClip
         float startTime,
         float duration,
         Curve<float> curve,
-        string parameterName)
+        string parameterName
+    )
         : base(id, startTime, duration)
     {
         ArgumentNullException.ThrowIfNull(curve);

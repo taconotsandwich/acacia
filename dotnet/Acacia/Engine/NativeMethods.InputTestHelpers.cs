@@ -35,7 +35,11 @@ internal static partial class NativeMethods
     /// </summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_test_world_inject_button(int userIndex, ulong actionId, ActionPhase phase);
+    internal static partial StatusCode acacia_input_test_world_inject_button(
+        int userIndex,
+        ulong actionId,
+        ActionPhase phase
+    );
 
     /// <summary>
     /// Declare the control scheme named by <paramref name="namePtr"/> in the
@@ -95,5 +99,11 @@ internal static partial class NativeMethods
     /// </summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_test_world_text(int kind, IntPtr textPtr, int textLen, int selectionStart, int selectionEnd);
+    internal static partial StatusCode acacia_input_test_world_text(
+        int kind,
+        IntPtr textPtr,
+        int textLen,
+        int selectionStart,
+        int selectionEnd
+    );
 }

@@ -4,6 +4,7 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
 {
     // Clips entered and not exited yet, keyed like _firedMethodCallClips.
     private readonly HashSet<long> _enteredClips = new();
+
     // Set when the head jumps outside travel (Play from Stopped, Seek, a new timeline, OnDisable):
     // the next Tick brings the entered set in line with the clips at the head before it advances.
     private bool _reconcilePending;
@@ -15,7 +16,8 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
         get
         {
             var entered = new List<TimelineClip>();
-            if (Timeline is not { } timeline) return entered;
+            if (Timeline is not { } timeline)
+                return entered;
             for (int trackIndex = 0; trackIndex < timeline.Tracks.Count; trackIndex++)
             {
                 var clips = timeline.Tracks[trackIndex].Clips;
@@ -81,13 +83,15 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
 
     private void ReconcileMutedTracks(float time, ref CallbackFailures failures)
     {
-        if (Timeline is not { } timeline) return;
+        if (Timeline is not { } timeline)
+            return;
         // Only reconcile changed tracks: reconciling every clip would undo the directional
         // enter/exit semantics when reverse travel lands exactly on a clip boundary.
         for (int index = 0; index < timeline.Tracks.Count; index++)
         {
             var track = timeline.Tracks[index];
-            if (!track.Muted || _trackMuted[index]) continue;
+            if (!track.Muted || _trackMuted[index])
+                continue;
             _trackMuted[index] = true;
             for (int clip = 0; clip < track.Clips.Count; clip++)
                 ExitClip(index, clip, time, ref failures);
@@ -95,7 +99,8 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
         for (int index = 0; index < timeline.Tracks.Count; index++)
         {
             var track = timeline.Tracks[index];
-            if (track.Muted || !_trackMuted[index]) continue;
+            if (track.Muted || !_trackMuted[index])
+                continue;
             _trackMuted[index] = false;
             for (int clip = 0; clip < track.Clips.Count; clip++)
                 if (IsActive(track, track.Clips[clip], time))
@@ -110,7 +115,8 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     /// </summary>
     private void ReconcileEnteredClips(float time, ref CallbackFailures failures)
     {
-        if (Timeline is not { } timeline) return;
+        if (Timeline is not { } timeline)
+            return;
         for (int trackIndex = 0; trackIndex < timeline.Tracks.Count; trackIndex++)
         {
             var track = timeline.Tracks[trackIndex];
@@ -140,7 +146,8 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     /// </summary>
     private void ProcessClipCrossings(float from, float to, ref CallbackFailures failures)
     {
-        if (Timeline is not { } timeline || from == to) return;
+        if (Timeline is not { } timeline || from == to)
+            return;
         bool forward = to > from;
         float low = forward ? from : to;
         float high = forward ? to : from;
@@ -151,17 +158,23 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
             for (int clipIndex = 0; clipIndex < track.Clips.Count; clipIndex++)
             {
                 var clip = track.Clips[clipIndex];
-                if (clip.EndTime <= clip.StartTime) continue;
+                if (clip.EndTime <= clip.StartTime)
+                    continue;
                 float enterAt = forward ? clip.StartTime : clip.EndTime;
                 float exitAt = forward ? clip.EndTime : clip.StartTime;
                 // Exits ignore Muted, so a clip entered before its track was muted still exits.
                 if (!track.Muted && low < enterAt && enterAt <= high)
-                    (events ??= new()).Add(new ClipEvent(forward ? enterAt : -enterAt, Exit: false, trackIndex, clipIndex));
+                    (events ??= new()).Add(
+                        new ClipEvent(forward ? enterAt : -enterAt, Exit: false, trackIndex, clipIndex)
+                    );
                 if (low < exitAt && exitAt <= high)
-                    (events ??= new()).Add(new ClipEvent(forward ? exitAt : -exitAt, Exit: true, trackIndex, clipIndex));
+                    (events ??= new()).Add(
+                        new ClipEvent(forward ? exitAt : -exitAt, Exit: true, trackIndex, clipIndex)
+                    );
             }
         }
-        if (events is null) return;
+        if (events is null)
+            return;
 
         events.Sort(CompareClipEvents);
         foreach (var clipEvent in events)
@@ -176,7 +189,8 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     /// <summary>Exit every entered clip, in track then clip order.</summary>
     private void ExitAllClips(ref CallbackFailures failures)
     {
-        if (_enteredClips.Count == 0) return;
+        if (_enteredClips.Count == 0)
+            return;
         if (Timeline is { } timeline)
         {
             for (int trackIndex = 0; trackIndex < timeline.Tracks.Count; trackIndex++)
@@ -191,7 +205,8 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     // An enter that throws still counts as entered, so the exit can undo its partial work.
     private void EnterClip(int trackIndex, int clipIndex, float time, ref CallbackFailures failures)
     {
-        if (!_enteredClips.Add(ClipKey(trackIndex, clipIndex))) return;
+        if (!_enteredClips.Add(ClipKey(trackIndex, clipIndex)))
+            return;
         try
         {
             DispatchClipEvent(trackIndex, clipIndex, exit: false, time);
@@ -204,7 +219,8 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
 
     private void ExitClip(int trackIndex, int clipIndex, float time, ref CallbackFailures failures)
     {
-        if (!_enteredClips.Remove(ClipKey(trackIndex, clipIndex))) return;
+        if (!_enteredClips.Remove(ClipKey(trackIndex, clipIndex)))
+            return;
         try
         {
             DispatchClipEvent(trackIndex, clipIndex, exit: true, time);
@@ -243,8 +259,10 @@ public partial class TimelinePlayer : IOnDisable, IOnDestroy
     private static int CompareClipEvents(ClipEvent a, ClipEvent b)
     {
         int order = a.Order.CompareTo(b.Order);
-        if (order == 0) order = b.Exit.CompareTo(a.Exit);
-        if (order == 0) order = a.TrackIndex.CompareTo(b.TrackIndex);
+        if (order == 0)
+            order = b.Exit.CompareTo(a.Exit);
+        if (order == 0)
+            order = a.TrackIndex.CompareTo(b.TrackIndex);
         return order != 0 ? order : a.ClipIndex.CompareTo(b.ClipIndex);
     }
 }

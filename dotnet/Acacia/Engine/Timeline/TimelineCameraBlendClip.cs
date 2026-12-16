@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Timeline;
 
 /// <summary>Camera blend clip between two camera-rig bindings.</summary>
@@ -10,7 +9,8 @@ public sealed class TimelineCameraBlendClip : TimelineClip
         float duration,
         TimelineBindingId fromCameraBindingId,
         TimelineBindingId toCameraBindingId,
-        Ease blendCurve = default)
+        Ease blendCurve = default
+    )
         : base(id, startTime, duration)
     {
         FromCameraBindingId = fromCameraBindingId;

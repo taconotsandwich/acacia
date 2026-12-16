@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
 {
@@ -16,7 +15,8 @@ namespace Acacia.SourceGenerator
         public FieldAttributeData(
             string kind,
             Dictionary<string, string> parameters,
-            Dictionary<string, string> jsonParameters)
+            Dictionary<string, string> jsonParameters
+        )
         {
             Kind = kind;
             Params = parameters;

@@ -2,27 +2,27 @@ namespace Acacia.Editor;
 
 internal sealed class EditorHostBridge : IEditorBridge
 {
-    private readonly IEditorHost host;
-    private readonly int ownerThread = Environment.CurrentManagedThreadId;
-    private bool retired;
+    private readonly IEditorHost _host;
+    private readonly int _ownerThread = Environment.CurrentManagedThreadId;
+    private bool _retired;
 
-    internal void Retire() => retired = true;
+    internal void Retire() => _retired = true;
 
     private void VerifyAccess()
     {
-        if (retired || Environment.CurrentManagedThreadId != ownerThread)
+        if (_retired || Environment.CurrentManagedThreadId != _ownerThread)
             throw new EditorBridgeUnavailableException("Editor access requires the active session's owning thread");
     }
 
     public EditorHostBridge(IEditorHost host)
     {
-        this.host = host ?? throw new ArgumentNullException(nameof(host));
+        _host = host ?? throw new ArgumentNullException(nameof(host));
     }
 
     public T Invoke<T>(string api, IReadOnlyDictionary<string, object?> arguments)
     {
         VerifyAccess();
-        var response = host.Dispatch(new EditorHostRequest(api, arguments, typeof(T)));
+        var response = _host.Dispatch(new EditorHostRequest(api, arguments, typeof(T)));
         ThrowIfFailed(response);
         if (response.Value is T typed)
         {
@@ -35,13 +35,15 @@ internal sealed class EditorHostBridge : IEditorBridge
         }
 
         throw new InvalidOperationException(
-            $"Editor host route '{api}' returned {response.Value?.GetType().FullName ?? "null"} for requested type {typeof(T).FullName}.");
+            $"Editor host route '{api}' returned {response.Value?.GetType().FullName ?? "null"} for requested type "
+                + $"{typeof(T).FullName}."
+        );
     }
 
     public void Invoke(string api, IReadOnlyDictionary<string, object?> arguments)
     {
         VerifyAccess();
-        var response = host.Dispatch(new EditorHostRequest(api, arguments, ExpectedResultType: null));
+        var response = _host.Dispatch(new EditorHostRequest(api, arguments, ExpectedResultType: null));
         ThrowIfFailed(response);
     }
 

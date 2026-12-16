@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
@@ -26,7 +24,8 @@ public partial class SourceGeneratorTests
         Compilation output = RunInputActionsGenerator(
             "Demo",
             "namespace InputIdentityFixture { }",
-            new InMemoryAdditionalText("/project/Assets/Input/IdentityControls.acaciadata", asset));
+            new InMemoryAdditionalText("/project/Assets/Input/IdentityControls.acaciadata", asset)
+        );
 
         var context = new AssemblyLoadContext("InputMapIdentity_" + map, isCollectible: true);
         try

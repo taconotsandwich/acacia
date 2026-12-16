@@ -8,8 +8,8 @@ public static partial class SaveSystem
     private static readonly ConcurrentDictionary<int, SemaphoreSlim> SlotLocks = new();
     private static readonly ConcurrentDictionary<ulong, NativeSaveOperation> PendingNativeOperations = new();
     private static readonly object AutoSaveGate = new();
-    private static IAutoSaveRunner? s_autoSaveRunner;
-    private static float s_autoSaveElapsed;
+    private static IAutoSaveRunner? _autoSaveRunner;
+    private static float _autoSaveElapsed;
 
     public static void Register<T>()
         where T : class, new()
@@ -17,10 +17,7 @@ public static partial class SaveSystem
         _ = PersistenceRegistry.GetSave<T>();
     }
 
-    public static void Write<T>(
-        int slotIndex,
-        T data,
-        SaveMetadata? metadata = null)
+    public static void Write<T>(int slotIndex, T data, SaveMetadata? metadata = null)
         where T : class, new()
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -96,7 +93,8 @@ public static partial class SaveSystem
                 byte exists = 0;
                 StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_exists(
                     (uint)slotIndex,
-                    (nint)(&exists));
+                    (nint)(&exists)
+                );
                 ThrowIfFailed(status, "Failed to check save slot existence");
                 return ReadNativeBoolByte(exists, "save slot existence");
             }
@@ -141,7 +139,8 @@ public static partial class SaveSystem
         int slotIndex,
         T data,
         SaveMetadata? metadata = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
         where T : class, new()
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -152,8 +151,7 @@ public static partial class SaveSystem
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await WriteEncodedCoreAsync(slotIndex, Encode(data), metadata, cancellationToken)
-                .ConfigureAwait(false);
+            await WriteEncodedCoreAsync(slotIndex, Encode(data), metadata, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -163,7 +161,8 @@ public static partial class SaveSystem
 
     public static async ValueTask<SaveReadResult<T>> ReadAsync<T>(
         int slotIndex,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
         where T : class, new()
     {
         ValidateSlotIndex(slotIndex);
@@ -190,9 +189,7 @@ public static partial class SaveSystem
         }
     }
 
-    public static async ValueTask<T> ReadOrDefaultAsync<T>(
-        int slotIndex,
-        CancellationToken cancellationToken = default)
+    public static async ValueTask<T> ReadOrDefaultAsync<T>(int slotIndex, CancellationToken cancellationToken = default)
         where T : class, new()
     {
         var result = await ReadAsync<T>(slotIndex, cancellationToken).ConfigureAwait(false);
@@ -200,12 +197,11 @@ public static partial class SaveSystem
     }
 
     public static async ValueTask<IReadOnlyList<SaveSlotInfo>> ListSlotsAsync(
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        NativeSaveResult result = await StartListNativeOperation()
-            .WaitAsync(cancellationToken)
-            .ConfigureAwait(false);
+        NativeSaveResult result = await StartListNativeOperation().WaitAsync(cancellationToken).ConfigureAwait(false);
         byte[] bytes = result.Bytes;
         if (bytes.Length == 0)
             return Array.Empty<SaveSlotInfo>();
@@ -218,9 +214,7 @@ public static partial class SaveSystem
         return slots;
     }
 
-    public static async ValueTask<bool> ExistsAsync(
-        int slotIndex,
-        CancellationToken cancellationToken = default)
+    public static async ValueTask<bool> ExistsAsync(int slotIndex, CancellationToken cancellationToken = default)
     {
         ValidateSlotIndex(slotIndex);
 
@@ -240,9 +234,7 @@ public static partial class SaveSystem
         }
     }
 
-    public static async ValueTask DeleteSlotAsync(
-        int slotIndex,
-        CancellationToken cancellationToken = default)
+    public static async ValueTask DeleteSlotAsync(int slotIndex, CancellationToken cancellationToken = default)
     {
         ValidateSlotIndex(slotIndex);
 
@@ -251,9 +243,7 @@ public static partial class SaveSystem
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await StartDeleteNativeOperation(slotIndex)
-                .WaitAsync(cancellationToken)
-                .ConfigureAwait(false);
+            await StartDeleteNativeOperation(slotIndex).WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -261,7 +251,8 @@ public static partial class SaveSystem
         }
     }
 
-    public static void ConfigureAutoSave<T>(AutoSaveConfig<T>? config) where T : class, new()
+    public static void ConfigureAutoSave<T>(AutoSaveConfig<T>? config)
+        where T : class, new()
     {
         if (config is not null)
         {
@@ -273,8 +264,8 @@ public static partial class SaveSystem
 
         lock (AutoSaveGate)
         {
-            s_autoSaveRunner = config is null ? null : new AutoSaveRunner<T>(config);
-            s_autoSaveElapsed = 0f;
+            _autoSaveRunner = config is null ? null : new AutoSaveRunner<T>(config);
+            _autoSaveElapsed = 0f;
         }
     }
 
@@ -285,15 +276,15 @@ public static partial class SaveSystem
         IAutoSaveRunner runner;
         lock (AutoSaveGate)
         {
-            if (s_autoSaveRunner is null)
+            if (_autoSaveRunner is null)
                 return;
 
-            s_autoSaveElapsed += Math.Max(0f, deltaSeconds);
-            if (s_autoSaveElapsed < s_autoSaveRunner.IntervalSeconds)
+            _autoSaveElapsed += Math.Max(0f, deltaSeconds);
+            if (_autoSaveElapsed < _autoSaveRunner.IntervalSeconds)
                 return;
 
-            s_autoSaveElapsed = 0f;
-            runner = s_autoSaveRunner;
+            _autoSaveElapsed = 0f;
+            runner = _autoSaveRunner;
         }
 
         var gate = SlotLock(runner.SlotIndex);
@@ -323,14 +314,16 @@ public static partial class SaveSystem
     {
         lock (AutoSaveGate)
         {
-            s_autoSaveRunner = null;
-            s_autoSaveElapsed = 0f;
+            _autoSaveRunner = null;
+            _autoSaveElapsed = 0f;
         }
 
         foreach ((ulong handle, NativeSaveOperation operation) in PendingNativeOperations.ToArray())
         {
-            if (PendingNativeOperations.TryRemove(handle, out NativeSaveOperation? removed) &&
-                ReferenceEquals(removed, operation))
+            if (
+                PendingNativeOperations.TryRemove(handle, out NativeSaveOperation? removed)
+                && ReferenceEquals(removed, operation)
+            )
             {
                 operation.AbandonForPlayExit();
             }
@@ -338,7 +331,8 @@ public static partial class SaveSystem
         SlotLocks.Clear();
     }
 
-    internal static byte[] Encode<T>(T data) where T : class, new()
+    internal static byte[] Encode<T>(T data)
+        where T : class, new()
     {
         _ = PersistenceRegistry.GetSave<T>();
         return TreeSerializer.Write(data);
@@ -346,7 +340,8 @@ public static partial class SaveSystem
 
     // Strict: a stored key the type no longer has, a value of the wrong type or an unknown enum
     // name throws a TreeValueException naming its path. A missing key keeps the initializer.
-    internal static T Decode<T>(ReadOnlySpan<byte> bytes) where T : class, new()
+    internal static T Decode<T>(ReadOnlySpan<byte> bytes)
+        where T : class, new()
     {
         _ = PersistenceRegistry.GetSave<T>();
         return TreeSerializer.Read<T>(bytes, TreeLoadMode.Strict);
@@ -362,5 +357,4 @@ public static partial class SaveSystem
         if (slotIndex < 0)
             throw new ArgumentOutOfRangeException(nameof(slotIndex));
     }
-
 }

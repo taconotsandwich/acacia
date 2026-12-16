@@ -6,4 +6,5 @@ public sealed record EditorWindowDescriptor(
     string Category,
     DockArea DefaultDockArea,
     EditorWindowInstances Instances = EditorWindowInstances.Single,
-    IReadOnlyList<EditorWindowOpens>? Opens = null);
+    IReadOnlyList<EditorWindowOpens>? Opens = null
+);

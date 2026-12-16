@@ -4,49 +4,35 @@ internal static class ManagedTypeNames
 {
     internal const string EngineNamespacePrefix = "Acacia.Engine.";
     internal const string EngineInterfacePrefix = EngineNamespacePrefix + "I";
-    internal const string SerializationNamespacePrefix =
-        EngineNamespacePrefix + "Serialization.";
+    internal const string SerializationNamespacePrefix = EngineNamespacePrefix + "Serialization.";
 
     internal const string AcaciaDataAsset = EngineNamespacePrefix + "AcaciaDataAsset";
     internal const string AcaciaReferenceAggregateDecoder =
         SerializationNamespacePrefix + "AcaciaReferenceAggregateDecoder`1";
-    internal const string AcaciaReferenceObject =
-        EngineNamespacePrefix + "IAcaciaReferenceObject";
-    internal const string AcaciaReferencePayloadWriter =
-        SerializationNamespacePrefix + "AcaciaReferencePayloadWriter";
-    internal const string AcaciaReferenceValueEncoder =
-        SerializationNamespacePrefix + "AcaciaReferenceValueEncoder`1";
-    internal const string AcaciaReferenceValueResolver =
-        SerializationNamespacePrefix + "AcaciaReferenceValueResolver";
-    internal const string AcaciaReferenceValueWriter =
-        SerializationNamespacePrefix + "AcaciaReferenceValueWriter";
+    internal const string AcaciaReferenceObject = EngineNamespacePrefix + "IAcaciaReferenceObject";
+    internal const string AcaciaReferencePayloadWriter = SerializationNamespacePrefix + "AcaciaReferencePayloadWriter";
+    internal const string AcaciaReferenceValueEncoder = SerializationNamespacePrefix + "AcaciaReferenceValueEncoder`1";
+    internal const string AcaciaReferenceValueResolver = SerializationNamespacePrefix + "AcaciaReferenceValueResolver";
+    internal const string AcaciaReferenceValueWriter = SerializationNamespacePrefix + "AcaciaReferenceValueWriter";
     internal const string AcaciaScript = EngineNamespacePrefix + "AcaciaScript";
     internal const string AcaciaScript2D = EngineNamespacePrefix + "AcaciaScript2D";
     internal const string AcaciaScript3D = EngineNamespacePrefix + "AcaciaScript3D";
-    internal const string AcaciaScriptDictionary =
-        EngineNamespacePrefix + "AcaciaScriptDictionary`2";
-    internal const string AcaciaScriptHashSet =
-        EngineNamespacePrefix + "AcaciaScriptHashSet`1";
+    internal const string AcaciaScriptDictionary = EngineNamespacePrefix + "AcaciaScriptDictionary`2";
+    internal const string AcaciaScriptHashSet = EngineNamespacePrefix + "AcaciaScriptHashSet`1";
     internal const string AcaciaScriptList = EngineNamespacePrefix + "AcaciaScriptList`1";
-    internal const string AcaciaWeavedAttribute =
-        EngineNamespacePrefix + "AcaciaWeavedAttribute";
-    internal const string AcaciaWovenFieldsAttribute =
-        EngineNamespacePrefix + "AcaciaWovenFieldsAttribute";
+    internal const string AcaciaWeavedAttribute = EngineNamespacePrefix + "AcaciaWeavedAttribute";
+    internal const string AcaciaWovenFieldsAttribute = EngineNamespacePrefix + "AcaciaWovenFieldsAttribute";
     internal const string AssetRef = EngineNamespacePrefix + "AssetRef`1";
     internal const string Component = EngineNamespacePrefix + "Component";
-    internal const string ExecutionOrderAttribute =
-        EngineNamespacePrefix + "ExecutionOrderAttribute";
-    internal const string GeneratedDescriptorManifest =
-        EngineNamespacePrefix + "GeneratedDescriptorManifest";
+    internal const string ExecutionOrderAttribute = EngineNamespacePrefix + "ExecutionOrderAttribute";
+    internal const string GeneratedDescriptorManifest = EngineNamespacePrefix + "GeneratedDescriptorManifest";
     internal const string GeneratedReferenceFactoryRegistration =
         EngineNamespacePrefix + "GeneratedReferenceFactoryRegistration";
     internal const string IAwake = EngineNamespacePrefix + "IAwake";
     internal const string IFixedUpdate = EngineNamespacePrefix + "IFixedUpdate";
     internal const string ILateUpdate = EngineNamespacePrefix + "ILateUpdate";
-    internal const string IOnApplicationFocusGained =
-        EngineNamespacePrefix + "IOnApplicationFocusGained";
-    internal const string IOnApplicationFocusLost =
-        EngineNamespacePrefix + "IOnApplicationFocusLost";
+    internal const string IOnApplicationFocusGained = EngineNamespacePrefix + "IOnApplicationFocusGained";
+    internal const string IOnApplicationFocusLost = EngineNamespacePrefix + "IOnApplicationFocusLost";
     internal const string IOnApplicationQuit = EngineNamespacePrefix + "IOnApplicationQuit";
     internal const string IOnDestroy = EngineNamespacePrefix + "IOnDestroy";
     internal const string IOnDisable = EngineNamespacePrefix + "IOnDisable";
@@ -56,14 +42,10 @@ internal static class ManagedTypeNames
     internal const string Node = EngineNamespacePrefix + "Node";
     internal const string ReferenceAttachment = EngineNamespacePrefix + "ReferenceAttachment";
     internal const string ReferenceAttribute = EngineNamespacePrefix + "ReferenceAttribute";
-    internal const string RequireComponentAttribute =
-        EngineNamespacePrefix + "RequireComponentAttribute";
-    internal const string ScriptReferenceRuntime =
-        EngineNamespacePrefix + "ScriptReferenceRuntime";
+    internal const string RequireComponentAttribute = EngineNamespacePrefix + "RequireComponentAttribute";
+    internal const string ScriptReferenceRuntime = EngineNamespacePrefix + "ScriptReferenceRuntime";
     internal const string ScriptRegistration = EngineNamespacePrefix + "ScriptRegistration";
     internal const string ScriptRuntime = EngineNamespacePrefix + "ScriptRuntime";
-    internal const string ScriptStringFieldCache =
-        EngineNamespacePrefix + "ScriptStringFieldCache";
-    internal const string SerializeFieldAttribute =
-        EngineNamespacePrefix + "SerializeFieldAttribute";
+    internal const string ScriptStringFieldCache = EngineNamespacePrefix + "ScriptStringFieldCache";
+    internal const string SerializeFieldAttribute = EngineNamespacePrefix + "SerializeFieldAttribute";
 }

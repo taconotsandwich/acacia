@@ -2,7 +2,9 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-/// <summary>Built-in input value schemas. Editor-generated schemas are emitted under generated action classes.</summary>
+/// <summary>
+/// Built-in input value schemas. Editor-generated schemas are emitted under generated action classes.
+/// </summary>
 public static partial class InputTypes
 {
     public static InputValueType<InputValue> Value { get; } =
@@ -40,8 +42,7 @@ public static partial class InputTypes
 
     private static bool ReadVector3(InputValue value, out Vector3 result) => value.TryGetVector3(out result);
 
-    private static bool ReadQuaternion(InputValue value, out Quaternion result) =>
-        value.TryGetQuaternion(out result);
+    private static bool ReadQuaternion(InputValue value, out Quaternion result) => value.TryGetQuaternion(out result);
 
     private static bool ReadPose(InputValue value, out InputPose result) => value.TryGetPose(out result);
 }

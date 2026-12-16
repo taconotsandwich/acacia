@@ -1,8 +1,3 @@
-using Acacia.Editor.Assets;
-using Acacia.Editor.Viewports;
-using Acacia.Editor.Windows;
-using Acacia.Engine;
-
 namespace Acacia.Editor.Authoring;
 
 /// <summary>
@@ -17,4 +12,5 @@ public sealed record AssetActionDescriptor(
     IReadOnlyList<string> Extensions,
     string IconId,
     int Order,
-    string? CommandId = null);
+    string? CommandId = null
+);

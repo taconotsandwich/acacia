@@ -53,14 +53,17 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     /// <summary>Default easing curve applied to blends.</summary>
     public Ease DefaultBlendEase
     {
-        get => new(new FfiEase
-        {
-            Tag = _defaultBlendEaseTag,
-            A = _defaultBlendEaseA,
-            B = _defaultBlendEaseB,
-            C = _defaultBlendEaseC,
-            D = _defaultBlendEaseD,
-        });
+        get =>
+            new(
+                new FfiEase
+                {
+                    Tag = _defaultBlendEaseTag,
+                    A = _defaultBlendEaseA,
+                    B = _defaultBlendEaseB,
+                    C = _defaultBlendEaseC,
+                    D = _defaultBlendEaseD,
+                }
+            );
         set
         {
             FfiEase wire = value.Wire;
@@ -72,17 +75,19 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         }
     }
 
-    /// <summary>Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves single-brain behavior.</summary>
+    /// <summary>
+    /// Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves
+    /// single-brain behavior.
+    /// </summary>
     public CameraChannel ChannelMask = CameraChannel.Default;
 
     private readonly CameraBrainResolver<Candidate, CameraState2D> _resolver;
 
     public CameraBrain2D()
     {
-        _resolver = new(
-            new CameraBlend2D().Core,
-            ReadAndValidateCandidate,
-            () => (DefaultBlendDuration, DefaultBlendEase, ChannelMask));
+        _resolver = new(new CameraBlend2D().Core, ReadAndValidateCandidate, () =>
+            (DefaultBlendDuration, DefaultBlendEase, ChannelMask)
+        );
     }
 
     /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
@@ -98,14 +103,14 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     public CameraState2D OutputState => _resolver.OutputState;
 
     /// <summary>Resolve and blend the winning 2D candidate.</summary>
-    public CameraState2D Resolve(IReadOnlyList<Candidate> candidates, float dt) =>
-        _resolver.Resolve(candidates, dt);
+    public CameraState2D Resolve(IReadOnlyList<Candidate> candidates, float dt) => _resolver.Resolve(candidates, dt);
 
     private static CameraState2D ReadAndValidateCandidate(
         in Candidate candidate,
         int index,
         out int priority,
-        out ulong entityIndex)
+        out ulong entityIndex
+    )
     {
         string name = $"{nameof(candidate)}[{index}]";
         CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");

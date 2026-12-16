@@ -17,7 +17,10 @@ public partial class SerializationGoldenTests
     {
         SaveSystem.Register<GoldenSave>();
 
-        byte[] fixture = SerializationFixtures.AssertBytes("persistence/save.aval", SaveSystem.Encode(GoldenSave.Sample()));
+        byte[] fixture = SerializationFixtures.AssertBytes(
+            "persistence/save.aval",
+            SaveSystem.Encode(GoldenSave.Sample())
+        );
 
         Dictionary<string, object> table = BinaryValueReader.DecodeTable(fixture);
         Assert.Equal(Items(0.0, 0.0, 0.0, 1.0), table["facing"]);
@@ -26,8 +29,10 @@ public partial class SerializationGoldenTests
         Assert.Equal(
             Items(
                 Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.GoldenQuest"), ("name", "dragon"), ("stage", 2L)),
-                TreeRef(1)),
-            table["quests"]);
+                TreeRef(1)
+            ),
+            table["quests"]
+        );
         GoldenSave copy = SaveSystem.Decode<GoldenSave>(fixture);
         Assert.Same(copy.quests[0], copy.quests[1]);
         AssertRewritesTo(fixture, copy);
@@ -38,7 +43,8 @@ public partial class SerializationGoldenTests
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
             "persistence/options.aval",
-            TreeSerializer.Write(new GoldenOptions { masterVolume = 0.5f, quality = "ultra" }));
+            TreeSerializer.Write(new GoldenOptions { masterVolume = 0.5f, quality = "ultra" })
+        );
 
         Assert.Equal(Table(("masterVolume", 0.5), ("quality", "ultra")), BinaryValueReader.DecodeTable(fixture));
         AssertRewritesTo(fixture, TreeSerializer.Read<GoldenOptions>(fixture, TreeLoadMode.Strict));
@@ -52,7 +58,10 @@ public partial class SerializationGoldenTests
 
         Assert.Equal(1_700_000_000L, timestamp);
         Assert.Equal(new Dictionary<string, string> { ["chapter"] = "2", ["character"] = "Aría" }, metadata);
-        Assert.Equal(Convert.ToHexString(SerializationFixtures.Read("persistence/save.aval")), Convert.ToHexString(payload));
+        Assert.Equal(
+            Convert.ToHexString(SerializationFixtures.Read("persistence/save.aval")),
+            Convert.ToHexString(payload)
+        );
         GoldenSave save = SaveSystem.Decode<GoldenSave>(payload);
         Assert.Equal(("forest", Quaternion.Identity), (save.level, save.facing));
         Assert.Same(save.quests[0], save.quests[1]);
@@ -76,7 +85,10 @@ public partial class SerializationGoldenTests
         file.End();
 
         byte[] payload = entries[Options.TypeId<GoldenOptions>()];
-        Assert.Equal(Convert.ToHexString(SerializationFixtures.Read("persistence/options.aval")), Convert.ToHexString(payload));
+        Assert.Equal(
+            Convert.ToHexString(SerializationFixtures.Read("persistence/options.aval")),
+            Convert.ToHexString(payload)
+        );
         GoldenOptions options = TreeSerializer.Read<GoldenOptions>(payload, TreeLoadMode.Strict);
         Assert.Equal((0.5f, "ultra"), (options.masterVolume, options.quality));
     }

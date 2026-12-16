@@ -23,15 +23,26 @@ public sealed class PlayMontageTask : BehaviorTask<PlayMontageTask.Config>
     /// <param name="Completion">How long the task stays running.</param>
     /// <param name="OnExit">How the montage leaves when the task ends first.</param>
     public readonly record struct Config(
-        [BehaviorTaskClaim("montage", With = new[] { nameof(Target) }, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
-        AssetRef<MontageAsset> Montage,
+        [BehaviorTaskClaim(
+            "montage",
+            With = new[] { nameof(Target) },
+            HeldWhile = nameof(Completion),
+            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
+        )]
+            AssetRef<MontageAsset> Montage,
         AnimatorTarget Target = default,
-        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
-        PlaybackKey Playback = default,
+        [BehaviorTaskClaim(
+            AnimationTasks.PlaybackKeyClaim,
+            ZeroIsFree = true,
+            HeldWhile = nameof(Completion),
+            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
+        )]
+            PlaybackKey Playback = default,
         float Speed = 1f,
         SlotReplacement Replacement = SlotReplacement.BlendOut,
         AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,
-        PlaybackStop OnExit = PlaybackStop.BlendOut);
+        PlaybackStop OnExit = PlaybackStop.BlendOut
+    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {
@@ -40,7 +51,12 @@ public sealed class PlayMontageTask : BehaviorTask<PlayMontageTask.Config>
 
         _asset ??= Assets.Load(Configuration.Montage);
         if (_asset.HasFailed)
-            return AnimationTasks.Fail(context, Id, AnimationTaskFailureKind.MissingAsset, $"Montage '{Configuration.Montage}' did not load.");
+            return AnimationTasks.Fail(
+                context,
+                Id,
+                AnimationTaskFailureKind.MissingAsset,
+                $"Montage '{Configuration.Montage}' did not load."
+            );
         return _asset.IsLoaded ? Start(context, _asset) : LayerStatus.Running;
     }
 
@@ -61,7 +77,13 @@ public sealed class PlayMontageTask : BehaviorTask<PlayMontageTask.Config>
             return LayerStatus.Failure;
         try
         {
-            AnimationPlayback playback = animator.PlayMontage(asset, config.Replacement, config.Speed, owner, config.OnExit);
+            AnimationPlayback playback = animator.PlayMontage(
+                asset,
+                config.Replacement,
+                config.Speed,
+                owner,
+                config.OnExit
+            );
             _run = run;
             return run.Begin(context, new PoseTaskPlayback(animator, playback, owner));
         }

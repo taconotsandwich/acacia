@@ -6,4 +6,5 @@ public sealed record SystemTiming(
     double StartUs,
     double DurationUs,
     int ThreadIndex,
-    bool Exclusive);
+    bool Exclusive
+);

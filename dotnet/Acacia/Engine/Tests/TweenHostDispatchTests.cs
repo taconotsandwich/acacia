@@ -7,13 +7,19 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TweenHostDispatchTests
 {
-    [ThreadStatic] private static Exception? _crossingError;
+    [ThreadStatic]
+    private static Exception? _crossingError;
 
     [Fact]
     public unsafe void HostDispatchLendsTheWorldToReentrantUserCallbacks()
     {
-        Assert.True(NativeFfiFixture.IsAvailable("tween host dispatch",
-            "acacia_test_tween_host_dispatch", "acacia_test_world_install"));
+        Assert.True(
+            NativeFfiFixture.IsAvailable(
+                "tween host dispatch",
+                "acacia_test_tween_host_dispatch",
+                "acacia_test_world_install"
+            )
+        );
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
@@ -29,9 +35,11 @@ public sealed class TweenHostDispatchTests
                 calls.Add(kind);
             }
             var output = TweenTargets.Output(0f, _ => Reenter("output"));
-            var handle = TweenClip.To(output, 1f, 1, manual)
+            var handle = TweenClip
+                .To(output, 1f, 1, manual)
                 .Join(TweenClip.Callback(() => Reenter("marker")))
-                .With(manual).Play()
+                .With(manual)
+                .Play()
                 .OnComplete(() => Reenter("complete"))
                 .OnTerminated(_ => Reenter("terminated"));
             var wait = handle.WaitAsync(TestContext.Current.CancellationToken);
@@ -53,7 +61,13 @@ public sealed class TweenHostDispatchTests
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Drain()
     {
-        try { TweenPlugin.DrainCompletions(); }
-        catch (Exception error) { _crossingError = error; }
+        try
+        {
+            TweenPlugin.DrainCompletions();
+        }
+        catch (Exception error)
+        {
+            _crossingError = error;
+        }
     }
 }

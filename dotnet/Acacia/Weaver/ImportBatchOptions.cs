@@ -1,8 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-using Mono.Cecil;
-using Acacia.Weaver.Passes;
-
 namespace Acacia.Weaver;
 
 /// <summary>
@@ -36,4 +31,5 @@ public sealed record ImportBatchOptions(
     string CacheDir,
     string OriginalsOut,
     string WovensOut,
-    string MetadataOut);
+    string MetadataOut
+);

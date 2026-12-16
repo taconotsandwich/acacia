@@ -6,21 +6,23 @@ namespace Acacia.Engine.Tests.Cinemachine;
 
 public class CameraState2DTests
 {
-    private static CameraState2D SampleA() => new()
-    {
-        Position = new Vector2(0f, 0f),
-        Rotation = 0f,
-        Zoom = 1f,
-        Background = new Vector4(0f, 0f, 0f, 1f),
-    };
+    private static CameraState2D SampleA() =>
+        new()
+        {
+            Position = new Vector2(0f, 0f),
+            Rotation = 0f,
+            Zoom = 1f,
+            Background = new Vector4(0f, 0f, 0f, 1f),
+        };
 
-    private static CameraState2D SampleB() => new()
-    {
-        Position = new Vector2(10f, -20f),
-        Rotation = MathF.PI,
-        Zoom = 3f,
-        Background = new Vector4(0.2f, 0.4f, 0.6f, 1f),
-    };
+    private static CameraState2D SampleB() =>
+        new()
+        {
+            Position = new Vector2(10f, -20f),
+            Rotation = MathF.PI,
+            Zoom = 3f,
+            Background = new Vector4(0.2f, 0.4f, 0.6f, 1f),
+        };
 
     [Fact]
     public void Default_MatchesCamera2DDefaults()

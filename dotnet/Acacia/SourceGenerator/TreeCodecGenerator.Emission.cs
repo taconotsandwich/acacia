@@ -22,9 +22,13 @@ namespace Acacia.SourceGenerator
             private readonly StringBuilder _sb = new StringBuilder();
             private readonly StringBuilder _accessors = new StringBuilder();
             private readonly Dictionary<string, int> _helpers = new Dictionary<string, int>(StringComparer.Ordinal);
-            private readonly Dictionary<string, string> _accessorNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, string> _accessorNames = new Dictionary<string, string>(
+                StringComparer.Ordinal
+            );
             private readonly StringBuilder _tables = new StringBuilder();
-            private readonly Dictionary<string, string> _enumTables = new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly Dictionary<string, string> _enumTables = new Dictionary<string, string>(
+                StringComparer.Ordinal
+            );
             private readonly Queue<Shape> _queue = new Queue<Shape>();
 
             /// <summary>The reserved key a type with a nondefault version stores it under.</summary>
@@ -49,10 +53,19 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("        {");
                 foreach (ObjectModel model in objects)
                 {
-                    _sb.Append("            TreeSerializer.Register<").Append(model.Code).Append(">(W_").Append(model.Index)
-                        .Append(", static (ref ").Append(model.Code).Append(" value, Dictionary<string, object> table, TreeReader r) => R_")
-                        .Append(model.Index).Append("(ref value, table, r, 0), ").Append(Create(model))
-                        .Append(", owned: ").Append(model.Owned ? "true" : "false").AppendLine(");");
+                    _sb.Append("            TreeSerializer.Register<")
+                        .Append(model.Code)
+                        .Append(">(W_")
+                        .Append(model.Index)
+                        .Append(", static (ref ")
+                        .Append(model.Code)
+                        .Append(" value, Dictionary<string, object> table, TreeReader r) => R_")
+                        .Append(model.Index)
+                        .Append("(ref value, table, r, 0), ")
+                        .Append(Create(model))
+                        .Append(", owned: ")
+                        .Append(model.Owned ? "true" : "false")
+                        .AppendLine(");");
                 }
                 _sb.AppendLine("        }");
                 foreach (ObjectModel model in objects)
@@ -84,26 +97,41 @@ namespace Acacia.SourceGenerator
                 bool checkKeys = !model.IgnoreUnknownKeys && !model.Upgradable;
                 if (checkKeys)
                 {
-                    List<string> known = fields.Select(field => field.Name).Concat(former.SelectMany(keys => keys)).ToList();
+                    List<string> known = fields
+                        .Select(field => field.Name)
+                        .Concat(former.SelectMany(keys => keys))
+                        .ToList();
                     _sb.AppendLine();
                     _sb.Append("        private static readonly string[] K_").Append(n).Append(" = ");
                     if (known.Count == 0)
                         _sb.AppendLine("Array.Empty<string>();");
                     else
-                        _sb.Append("{ ").Append(string.Join(", ", known.Select(GeneratorStrings.Quote))).AppendLine(" };");
+                        _sb.Append("{ ")
+                            .Append(string.Join(", ", known.Select(GeneratorStrings.Quote)))
+                            .AppendLine(" };");
                 }
 
                 string[] access = fields.Select(Access).ToArray();
 
                 _sb.AppendLine();
-                _sb.Append("        private static Dictionary<string, object> W_").Append(n).Append('(').Append(model.Code).AppendLine(" value, TreeWriter w)");
+                _sb.Append("        private static Dictionary<string, object> W_")
+                    .Append(n)
+                    .Append('(')
+                    .Append(model.Code)
+                    .AppendLine(" value, TreeWriter w)");
                 _sb.AppendLine("        {");
                 if (model.Callbacks)
                     _sb.AppendLine("            TreeWriter.BeforeSave(ref value);");
                 int version = model.Version;
-                _sb.Append("            var t = new Dictionary<string, object>(").Append(fields.Count + (version == GeneratorTypes.DefaultTreeVersion ? 0 : 1)).AppendLine(");");
+                _sb.Append("            var t = new Dictionary<string, object>(")
+                    .Append(fields.Count + (version == GeneratorTypes.DefaultTreeVersion ? 0 : 1))
+                    .AppendLine(");");
                 if (version != GeneratorTypes.DefaultTreeVersion)
-                    _sb.Append("            t.Add(").Append(GeneratorStrings.Quote(VersionKey)).Append(", ").Append(version).AppendLine("L);");
+                    _sb.Append("            t.Add(")
+                        .Append(GeneratorStrings.Quote(VersionKey))
+                        .Append(", ")
+                        .Append(version)
+                        .AppendLine("L);");
                 if (fields.Count > 0)
                 {
                     _sb.AppendLine("            string at = null;");
@@ -114,7 +142,11 @@ namespace Acacia.SourceGenerator
                     {
                         string key = GeneratorStrings.Quote(fields[j].Name);
                         _sb.Append("                at = ").Append(key).AppendLine(";");
-                        _sb.Append("                t.Add(").Append(key).Append(", ").Append(Write(fields[j].Shape, access[j])).AppendLine(");");
+                        _sb.Append("                t.Add(")
+                            .Append(key)
+                            .Append(", ")
+                            .Append(Write(fields[j].Shape, access[j]))
+                            .AppendLine(");");
                     }
                     _sb.AppendLine("            }");
                     _sb.AppendLine("            catch (Exception e) when (TreeWriter.IsValueError(e))");
@@ -127,11 +159,17 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("        }");
 
                 _sb.AppendLine();
-                _sb.Append("        private static void R_").Append(n).Append("(ref ").Append(model.Code)
+                _sb.Append("        private static void R_")
+                    .Append(n)
+                    .Append("(ref ")
+                    .Append(model.Code)
                     .AppendLine(" value, Dictionary<string, object> table, TreeReader r, int reserved)");
                 _sb.AppendLine("        {");
-                _sb.Append("            if (!r.Version(table, ").Append(model.Version).Append(", out ")
-                    .Append(model.Upgradable ? "int version" : "_").AppendLine("))");
+                _sb.Append("            if (!r.Version(table, ")
+                    .Append(model.Version)
+                    .Append(", out ")
+                    .Append(model.Upgradable ? "int version" : "_")
+                    .AppendLine("))");
                 _sb.AppendLine("                return;");
                 if (checkKeys)
                     _sb.AppendLine("            int found = reserved;");
@@ -149,11 +187,19 @@ namespace Acacia.SourceGenerator
                         _sb.AppendLine("                found++;");
                     _sb.AppendLine("                try");
                     _sb.AppendLine("                {");
-                    _sb.Append("                    ").Append(access[j]).Append(" = ").Append(Read(fields[j].Shape, "v", access[j])).AppendLine(";");
+                    _sb.Append("                    ")
+                        .Append(access[j])
+                        .Append(" = ")
+                        .Append(Read(fields[j].Shape, "v", access[j]))
+                        .AppendLine(";");
                     _sb.AppendLine("                }");
                     _sb.AppendLine("                catch (Exception e) when (TreeReader.IsValueError(e))");
                     _sb.AppendLine("                {");
-                    _sb.Append("                    r.").Append(model.Upgradable ? "UpgradableField" : "Field").Append("(e, ").Append(key).AppendLine(");");
+                    _sb.Append("                    r.")
+                        .Append(model.Upgradable ? "UpgradableField" : "Field")
+                        .Append("(e, ")
+                        .Append(key)
+                        .AppendLine(");");
                     _sb.AppendLine("                }");
                     _sb.AppendLine("            }");
                 }
@@ -205,7 +251,8 @@ namespace Acacia.SourceGenerator
             {
                 if (!field.NeedsAccessor)
                 {
-                    string member = SyntaxFacts.GetKeywordKind(field.Name) == SyntaxKind.None ? field.Name : "@" + field.Name;
+                    string member =
+                        SyntaxFacts.GetKeywordKind(field.Name) == SyntaxKind.None ? field.Name : "@" + field.Name;
                     return field.OwnerCast == null ? "value." + member : "((" + field.OwnerCast + ")value)." + member;
                 }
                 INamedTypeSymbol owner = field.Symbol.ContainingType;
@@ -213,7 +260,12 @@ namespace Acacia.SourceGenerator
                 string accessor = Accessor(field.Symbol);
                 return owner.TypeArguments.Length == 0
                     ? accessor + "(" + argument + ")"
-                    : accessor + "<" + string.Join(", ", owner.TypeArguments.Select(Code)) + ">.Field(" + argument + ")";
+                    : accessor
+                        + "<"
+                        + string.Join(", ", owner.TypeArguments.Select(Code))
+                        + ">.Field("
+                        + argument
+                        + ")";
             }
 
             /// <summary>
@@ -230,27 +282,45 @@ namespace Acacia.SourceGenerator
                 bool generic = definition.TypeParameters.Length > 0;
                 name = (generic ? "A_" : "F_") + _accessorNames.Count;
                 _accessorNames.Add(key, name);
-                string attribute = "[UnsafeAccessor(UnsafeAccessorKind.Field, Name = " + GeneratorStrings.Quote(field.Name) + ")]";
+                string attribute =
+                    "[UnsafeAccessor(UnsafeAccessorKind.Field, Name = " + GeneratorStrings.Quote(field.Name) + ")]";
                 string owner = (definition.IsValueType ? "ref " : string.Empty) + Code(definition) + " owner);";
                 string type = Code(field.OriginalDefinition.Type);
                 _accessors.AppendLine();
                 if (!generic)
                 {
                     _accessors.Append("        ").AppendLine(attribute);
-                    _accessors.Append("        private static extern ref ").Append(type).Append(' ').Append(name).Append('(').AppendLine(owner);
+                    _accessors
+                        .Append("        private static extern ref ")
+                        .Append(type)
+                        .Append(' ')
+                        .Append(name)
+                        .Append('(')
+                        .AppendLine(owner);
                     return name;
                 }
-                _accessors.Append("        private static class ").Append(name).Append('<')
-                    .Append(string.Join(", ", definition.TypeParameters.Select(parameter => parameter.Name))).Append('>')
+                _accessors
+                    .Append("        private static class ")
+                    .Append(name)
+                    .Append('<')
+                    .Append(string.Join(", ", definition.TypeParameters.Select(parameter => parameter.Name)))
+                    .Append('>')
                     .AppendLine(Constraints(definition));
                 _accessors.AppendLine("        {");
                 _accessors.Append("            ").AppendLine(attribute);
-                _accessors.Append("            internal static extern ref ").Append(type).Append(" Field(").AppendLine(owner);
+                _accessors
+                    .Append("            internal static extern ref ")
+                    .Append(type)
+                    .Append(" Field(")
+                    .AppendLine(owner);
                 _accessors.AppendLine("        }");
                 return name;
             }
 
-            /// <summary>The constraints of <paramref name="definition"/>'s type parameters, which an accessor class over them repeats.</summary>
+            /// <summary>
+            /// The constraints of <paramref name="definition"/>'s type parameters, which an accessor class over them
+            /// repeats.
+            /// </summary>
             private static string Constraints(INamedTypeSymbol definition)
             {
                 var clauses = new StringBuilder();
@@ -272,7 +342,8 @@ namespace Acacia.SourceGenerator
                 return clauses.ToString();
             }
 
-            private static string Code(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            private static string Code(ITypeSymbol type) =>
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
             /// <summary>The tree node of <paramref name="value"/>.</summary>
             private string Write(Shape shape, string value) =>
@@ -280,13 +351,22 @@ namespace Acacia.SourceGenerator
                     ? shape.WriteTemplate.Replace("{0}", value)
                     : "WV_" + Helper(shape) + "(" + value + ", w)";
 
-            /// <summary>The value <paramref name="node"/> holds; <paramref name="current"/> is what a missing key keeps.</summary>
+            /// <summary>
+            /// The value <paramref name="node"/> holds; <paramref name="current"/> is what a missing key keeps.
+            /// </summary>
             private string Read(Shape shape, string node, string current)
             {
                 if (shape.Kind != ShapeKind.Leaf)
-                    return "RV_" + Helper(shape) + "(" + node + (ReadsCurrent(shape) ? ", " + current : string.Empty) + ", r)";
+                    return "RV_"
+                        + Helper(shape)
+                        + "("
+                        + node
+                        + (ReadsCurrent(shape) ? ", " + current : string.Empty)
+                        + ", r)";
                 string read = shape.ReadTemplate.Replace("{0}", node);
-                return shape.FormerMembers.Length == 0 ? read : read.Replace("{1}", FormerMembers(shape.Code, shape.FormerMembers));
+                return shape.FormerMembers.Length == 0
+                    ? read
+                    : read.Replace("{1}", FormerMembers(shape.Code, shape.FormerMembers));
             }
 
             /// <summary>
@@ -300,12 +380,18 @@ namespace Acacia.SourceGenerator
                 name = "E_" + _enumTables.Count;
                 _enumTables.Add(code, name);
                 _tables.AppendLine();
-                _tables.Append("        private static readonly string[] ").Append(name).Append(" = { ")
-                    .Append(string.Join(", ", pairs.Select(GeneratorStrings.Quote))).AppendLine(" };");
+                _tables
+                    .Append("        private static readonly string[] ")
+                    .Append(name)
+                    .Append(" = { ")
+                    .Append(string.Join(", ", pairs.Select(GeneratorStrings.Quote)))
+                    .AppendLine(" };");
                 return name;
             }
 
-            /// <summary>The value a new element starts from: <c>new T()</c> for a struct, so its initializers run.</summary>
+            /// <summary>
+            /// The value a new element starts from: <c>new T()</c> for a struct, so its initializers run.
+            /// </summary>
             private static string Fresh(Shape shape) => shape.IsStruct ? "new " + shape.Code + "()" : "default";
 
             private int Helper(Shape shape)

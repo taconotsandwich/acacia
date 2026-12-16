@@ -1,7 +1,18 @@
 namespace Acacia.Engine;
 
 public sealed record AudioVoiceInspection(
-    AudioVoiceId Id, uint Bus, float Volume, float PlaybackRate, float Pan, byte Priority,
-    AudioVoiceStatus Status, bool Looping, AudioLoopRegion? LoopRegion,
-    AudioListenerSelection Listeners, IReadOnlyList<AudioVoiceSend> Sends,
-    IReadOnlyList<AudioEffectInspection> Effects, IReadOnlyList<AudioGraphInterfacePin>? GraphInputs, ulong? GraphId);
+    AudioVoiceId Id,
+    uint Bus,
+    float Volume,
+    float PlaybackRate,
+    float Pan,
+    byte Priority,
+    AudioVoiceStatus Status,
+    bool Looping,
+    AudioLoopRegion? LoopRegion,
+    AudioListenerSelection Listeners,
+    IReadOnlyList<AudioVoiceSend> Sends,
+    IReadOnlyList<AudioEffectInspection> Effects,
+    IReadOnlyList<AudioGraphInterfacePin>? GraphInputs,
+    ulong? GraphId
+);

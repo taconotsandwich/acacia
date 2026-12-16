@@ -8,6 +8,7 @@ public readonly record struct AudioBankLoadOptions(AudioCodec Codec, AudioClipLo
     {
         EnumGuards.ThrowIfUndefined(Codec, nameof(Codec));
         EnumGuards.ThrowIfUndefined(LoadType, nameof(LoadType));
-        if (LoadType == AudioClipLoadType.Buffer) ArgumentOutOfRangeException.ThrowIfZero(MaxFrames);
+        if (LoadType == AudioClipLoadType.Buffer)
+            ArgumentOutOfRangeException.ThrowIfZero(MaxFrames);
     }
 }

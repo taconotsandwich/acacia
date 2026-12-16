@@ -47,14 +47,28 @@ internal sealed class NativeCollectionHandle : SafeHandle
     internal TResult WithHandle<TResult>(string ownerType, Func<ulong, TResult> action)
     {
         ulong raw = Acquire(ownerType, out bool retained);
-        try { return action(raw); }
-        finally { if (retained) DangerousRelease(); }
+        try
+        {
+            return action(raw);
+        }
+        finally
+        {
+            if (retained)
+                DangerousRelease();
+        }
     }
 
     internal void WithHandle(string ownerType, Action<ulong> action)
     {
         ulong raw = Acquire(ownerType, out bool retained);
-        try { action(raw); }
-        finally { if (retained) DangerousRelease(); }
+        try
+        {
+            action(raw);
+        }
+        finally
+        {
+            if (retained)
+                DangerousRelease();
+        }
     }
 }

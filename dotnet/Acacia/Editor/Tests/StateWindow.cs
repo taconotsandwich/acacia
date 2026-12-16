@@ -14,10 +14,18 @@ public sealed class StateWindow : EditorWindow
     public List<string> Recent = new() { "default" };
     public Dictionary<string, int> Widths = new(StringComparer.OrdinalIgnoreCase);
     public EditorWindowTreeStateTests.Mode Mode = EditorWindowTreeStateTests.Mode.Edit;
-    [SerializeField] private string note = "default";
-    [Reference] public EditorWindowTreeStateTests.IShape? First;
-    [Reference] public EditorWindowTreeStateTests.IShape? Second;
-    [NonSerialized] public int Transient;
+
+    [SerializeField]
+    private string note = "default";
+
+    [Reference]
+    public EditorWindowTreeStateTests.IShape? First;
+
+    [Reference]
+    public EditorWindowTreeStateTests.IShape? Second;
+
+    [NonSerialized]
+    public int Transient;
 
     public void Fill()
     {
@@ -32,21 +40,25 @@ public sealed class StateWindow : EditorWindow
         Transient = 9;
     }
 
-    public string Describe() => string.Join("|",
-        Layout.Label + ":" + Layout.Columns,
-        string.Join(",", Recent),
-        ReferenceEquals(Widths.Comparer, StringComparer.OrdinalIgnoreCase) ? "ignore-case" : "other",
-        string.Join(",", Widths.Select(pair => pair.Key + "=" + pair.Value)),
-        Mode,
-        note,
-        First is EditorWindowTreeStateTests.Circle circle && ReferenceEquals(First, Second)
-            ? "shared:" + circle.Radius.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : First is null ? "none" : "apart",
-        "transient=" + Transient);
+    public string Describe() =>
+        string.Join(
+            "|",
+            Layout.Label + ":" + Layout.Columns,
+            string.Join(",", Recent),
+            ReferenceEquals(Widths.Comparer, StringComparer.OrdinalIgnoreCase) ? "ignore-case" : "other",
+            string.Join(",", Widths.Select(pair => pair.Key + "=" + pair.Value)),
+            Mode,
+            note,
+            First is EditorWindowTreeStateTests.Circle circle && ReferenceEquals(First, Second)
+                    ? "shared:" + circle.Radius.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : First is null ? "none"
+                : "apart",
+            "transient=" + Transient
+        );
 
     [OnCodeInitializing]
     private static void Register() =>
-        EditorWindowRegistry.Register(
-            new EditorWindowDescriptor(Id, "Tree state", "Tests", DockArea.Right),
-            () => new StateWindow());
+        EditorWindowRegistry.Register(new EditorWindowDescriptor(Id, "Tree state", "Tests", DockArea.Right), () =>
+            new StateWindow()
+        );
 }

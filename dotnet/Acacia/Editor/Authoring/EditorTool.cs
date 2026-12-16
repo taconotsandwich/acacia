@@ -1,6 +1,3 @@
-using Acacia.Engine;
-using Acacia.Engine.Mathematics;
-
 namespace Acacia.Editor.Authoring;
 
 /// <summary>
@@ -15,13 +12,9 @@ public abstract class EditorTool
     /// <summary>Whether the tool can be activated now; checked on activation.</summary>
     public virtual bool IsAvailable() => true;
 
-    protected virtual void OnEnable()
-    {
-    }
+    protected virtual void OnEnable() { }
 
-    protected virtual void OnActivated()
-    {
-    }
+    protected virtual void OnActivated() { }
 
     /// <summary>
     /// The pointer in the world viewport, with the initiating button on captured drags. Return
@@ -35,17 +28,11 @@ public abstract class EditorTool
     protected virtual ToolResponse OnKey(in ToolKeyEvent e) => ToolResponse.Ignored;
 
     /// <summary>Draws the tool for the frame the world viewport is about to show.</summary>
-    protected virtual void OnDraw(ToolDrawContext draw)
-    {
-    }
+    protected virtual void OnDraw(ToolDrawContext draw) { }
 
-    protected virtual void OnWillBeDeactivated()
-    {
-    }
+    protected virtual void OnWillBeDeactivated() { }
 
-    protected virtual void OnDisable()
-    {
-    }
+    protected virtual void OnDisable() { }
 
     internal void Enable() => OnEnable();
 

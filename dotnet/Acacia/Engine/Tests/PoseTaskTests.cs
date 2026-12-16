@@ -16,9 +16,11 @@ public class PoseTaskTests
     private const uint Key = 1;
     private const AnimationTaskCompletion Started = AnimationTaskCompletion.WhenStarted;
 
-    private static bool NativeIsAvailable => NativeFfiFixture.IsAvailable(
-        "pose tasks",
-        ["acacia_animator3d_parameter_kind", .. AnimationNativeWorld.Exports]);
+    private static bool NativeIsAvailable =>
+        NativeFfiFixture.IsAvailable(
+            "pose tasks",
+            ["acacia_animator3d_parameter_kind", .. AnimationNativeWorld.Exports]
+        );
 
     private static PoseRig Rig(AnimationNativeWorld world, EntityRef entity)
     {
@@ -33,7 +35,8 @@ public class PoseTaskTests
     [Fact]
     public void APlayedStateRunsUntilItsClipEnds()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -53,14 +56,16 @@ public class PoseTaskTests
     [Fact]
     public void AChannelTheGraphDoesNotHaveFailsAtTheNextEvaluation()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            PlayState(new AnimationState(new AnimationNodeId(uint.MaxValue), 0, "Nope"), Key));
+            PlayState(new AnimationState(new AnimationNodeId(uint.MaxValue), 0, "Nope"), Key)
+        );
 
         Assert.Equal(LayerStatus.Running, brain.Frame());
         Assert.Equal(LayerStatus.Failure, brain.Frame());
@@ -72,14 +77,16 @@ public class PoseTaskTests
     [Fact]
     public void ATagObservationReadsClipsAndNotTheStateItself()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Sequence(PlayState(rig.Shot, Key, AnimationTaskCompletion.WhenStarted), ObserveTag(PoseRig.StateTag)));
+            Sequence(PlayState(rig.Shot, Key, AnimationTaskCompletion.WhenStarted), ObserveTag(PoseRig.StateTag))
+        );
 
         Assert.Equal(LayerStatus.Failure, brain.Frame());
 
@@ -90,14 +97,16 @@ public class PoseTaskTests
     [Fact]
     public void AStateTheChannelDoesNotHaveFailsAtTheNextEvaluation()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            PlayState(new AnimationState(rig.Shot.Channel, 99, "Nope"), Key));
+            PlayState(new AnimationState(rig.Shot.Channel, 99, "Nope"), Key)
+        );
 
         Assert.Equal(LayerStatus.Running, brain.Frame());
         Assert.Equal(LayerStatus.Failure, brain.Frame());
@@ -109,7 +118,8 @@ public class PoseTaskTests
     [Fact]
     public void StoppingTheBehaviorReleasesTheState()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -127,14 +137,16 @@ public class PoseTaskTests
     [Fact]
     public void AQueuedStateFollowsAndTheTaskRunsUntilItEnds()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Sequence(PlayState(rig.Shot, Key, Started), QueueState(Key, rig.Land)));
+            Sequence(PlayState(rig.Shot, Key, Started), QueueState(Key, rig.Land))
+        );
 
         Assert.Equal(LayerStatus.Running, brain.Frame());
         Assert.True(rig.Shows("firing"));
@@ -150,7 +162,8 @@ public class PoseTaskTests
     [Fact]
     public void OneReleaseEndsAStateAndItsFollowOn()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -160,7 +173,9 @@ public class PoseTaskTests
             Sequence(
                 PlayState(rig.Shot, Key, Started),
                 ObserveTag("firing", AnimationObservation.Wait),
-                QueueState(Key, rig.Land)));
+                QueueState(Key, rig.Land)
+            )
+        );
 
         brain.Frame();
         TaskPlayback first = brain.Held(Key);
@@ -178,7 +193,8 @@ public class PoseTaskTests
     [Fact]
     public void QueueingNeedsAKeyHoldingAFinishedPlayOfAPoseState()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -191,10 +207,12 @@ public class PoseTaskTests
             (QueueState(Key, rig.Land), AnimationTaskFailureKind.NoPlayback),
             (
                 Sequence(PlaySprite(clip, Key, Started), QueueState(Key, rig.Land)),
-                AnimationTaskFailureKind.IncompatiblePlayback),
+                AnimationTaskFailureKind.IncompatiblePlayback
+            ),
             (
                 Parallel(ParallelPolicy.RequireAll, PlayState(rig.Shot, Key), QueueState(Key, rig.Land)),
-                AnimationTaskFailureKind.PlaybackHeldByTask),
+                AnimationTaskFailureKind.PlaybackHeldByTask
+            ),
         ];
         foreach ((BtNode node, AnimationTaskFailureKind kind) in cases)
         {
@@ -208,14 +226,12 @@ public class PoseTaskTests
     [Fact]
     public void AStartedStateIsWaitedOnAndStoppedThroughItsKey()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
-        var brain = new AnimationTaskBrain(
-            world,
-            entity,
-            Sequence(PlayState(rig.Shot, Key, Started), Wait(Key)));
+        var brain = new AnimationTaskBrain(world, entity, Sequence(PlayState(rig.Shot, Key, Started), Wait(Key)));
 
         Assert.Equal(LayerStatus.Success, brain.RunToEnd());
         Assert.Equal(PlaybackResult.Completed, brain.LastResult(Key));
@@ -223,7 +239,8 @@ public class PoseTaskTests
         var stopped = new AnimationTaskBrain(
             world,
             entity,
-            Sequence(PlayState(rig.Land, Key, Started), Stop(Key, PlaybackStop.Immediate)));
+            Sequence(PlayState(rig.Land, Key, Started), Stop(Key, PlaybackStop.Immediate))
+        );
         Assert.Equal(LayerStatus.Success, stopped.Frame());
         Assert.Equal(PlaybackResult.Cancelled, stopped.LastResult(Key));
     }
@@ -231,7 +248,8 @@ public class PoseTaskTests
     [Fact]
     public void APlayedMontageHoldsItsSlotUntilItEnds()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -249,14 +267,16 @@ public class PoseTaskTests
     [Fact]
     public void StoppingTheBehaviorTakesTheMontageOutOfItsSlot()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            PlayMontage(Montage(world, rig), Key, onExit: PlaybackStop.Immediate));
+            PlayMontage(Montage(world, rig), Key, onExit: PlaybackStop.Immediate)
+        );
         brain.RunUntil(() => rig.SlotHeld);
         TaskPlayback held = brain.Held(Key);
         Assert.True(rig.SlotHeld);
@@ -271,7 +291,8 @@ public class PoseTaskTests
     [Fact]
     public void AMontageThatWillNotLoadFailsAsMissing()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         Rig(world, entity);
@@ -285,7 +306,8 @@ public class PoseTaskTests
     [Fact]
     public void ObservingATagWaitsForItOrFailsAtOnce()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -303,15 +325,14 @@ public class PoseTaskTests
     [Fact]
     public void ObservingASlotWaitsForAMontageOrFailsAtOnce()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         AssetRef<MontageAsset> montage = Montage(world, rig);
 
-        Assert.Equal(
-            LayerStatus.Failure,
-            new AnimationTaskBrain(world, entity, ObserveSlot(PoseRig.SlotName)).Frame());
+        Assert.Equal(LayerStatus.Failure, new AnimationTaskBrain(world, entity, ObserveSlot(PoseRig.SlotName)).Frame());
 
         var brain = new AnimationTaskBrain(
             world,
@@ -319,7 +340,9 @@ public class PoseTaskTests
             Parallel(
                 ParallelPolicy.RequireOne,
                 PlayMontage(montage, Key),
-                ObserveSlot(PoseRig.SlotName, AnimationObservation.Wait)));
+                ObserveSlot(PoseRig.SlotName, AnimationObservation.Wait)
+            )
+        );
         Assert.Equal(LayerStatus.Success, brain.RunToEnd());
         Assert.Null(brain.Failure);
     }
@@ -327,19 +350,22 @@ public class PoseTaskTests
     [Fact]
     public void AnEntityWithNoAnimatorFailsEveryTask()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         EntityRef plain = world.Spawn();
         PoseRig rig = Rig(world, entity);
 
-        foreach (BtNode node in new[]
-        {
-            PlayState(rig.Shot),
-            PlayMontage(Montage(world, rig)),
-            ObserveTag("calm"),
-            ObserveSlot(PoseRig.SlotName),
-        })
+        foreach (
+            BtNode node in new[]
+            {
+                PlayState(rig.Shot),
+                PlayMontage(Montage(world, rig)),
+                ObserveTag("calm"),
+                ObserveSlot(PoseRig.SlotName),
+            }
+        )
         {
             var brain = new AnimationTaskBrain(world, plain, node);
             Assert.Equal(LayerStatus.Failure, brain.RunToEnd());
@@ -350,17 +376,22 @@ public class PoseTaskTests
     [Fact]
     public void AnInvalidFadeIsAnExplicitFailure()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
         var brain = new AnimationTaskBrain(
             world,
             entity,
-            Task(PlayPoseStateTask.Id, BehaviorTaskConfig.Empty
-                .With("Channel", BehaviorTaskValue.Identifier(rig.Shot.Channel.Value))
-                .With("State", BehaviorTaskValue.Identifier(rig.Shot.Index))
-                .With("FadeSeconds", BehaviorTaskValue.Float(-1f))));
+            Task(
+                PlayPoseStateTask.Id,
+                BehaviorTaskConfig
+                    .Empty.With("Channel", BehaviorTaskValue.Identifier(rig.Shot.Channel.Value))
+                    .With("State", BehaviorTaskValue.Identifier(rig.Shot.Index))
+                    .With("FadeSeconds", BehaviorTaskValue.Float(-1f))
+            )
+        );
 
         Assert.Equal(LayerStatus.Failure, brain.Frame());
 
@@ -370,7 +401,8 @@ public class PoseTaskTests
     [Fact]
     public void DirectPlayThenAndSeekRoundTripThroughNative()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);

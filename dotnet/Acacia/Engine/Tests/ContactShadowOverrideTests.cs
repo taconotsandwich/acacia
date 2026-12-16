@@ -17,11 +17,14 @@ public sealed class ContactShadowOverrideTests
             using var contact = batch.Register<ContactShadowOverride>();
             batch.Commit();
 
-            using var baseProfile = new ZoneProfileAsset().With(contact, new ContactShadowOverride
-            {
-                Length = ZoneValue<float>.Set(2.5f),
-                Thickness = ZoneValue<float>.Set(0.3f),
-            });
+            using var baseProfile = new ZoneProfileAsset().With(
+                contact,
+                new ContactShadowOverride
+                {
+                    Length = ZoneValue<float>.Set(2.5f),
+                    Thickness = ZoneValue<float>.Set(0.3f),
+                }
+            );
 
             using var clone = baseProfile.Clone();
             Assert.True(clone.Remove(contact));
@@ -32,26 +35,28 @@ public sealed class ContactShadowOverrideTests
             Assert.False(preserved.MaxDistance.Overrides);
             Assert.Equal(50.0f, preserved.MaxDistance.Value);
 
-            byte[] wire = BinaryValueWriter.EncodeTable(new Dictionary<string, object>
-            {
-                ["type"] = "acacia.zone.zoneprofile",
-                ["overrides"] = new object[]
+            byte[] wire = BinaryValueWriter.EncodeTable(
+                new Dictionary<string, object>
                 {
-                    new Dictionary<string, object>
+                    ["type"] = "acacia.zone.zoneprofile",
+                    ["overrides"] = new object[]
                     {
-                        ["type_name"] = "acacia.material.ContactShadows",
-                        ["fields"] = new object[]
+                        new Dictionary<string, object>
                         {
-                            new Dictionary<string, object>
+                            ["type_name"] = "acacia.material.ContactShadows",
+                            ["fields"] = new object[]
                             {
-                                ["name"] = "length",
-                                ["overrides"] = true,
-                                ["value"] = 3.25,
+                                new Dictionary<string, object>
+                                {
+                                    ["name"] = "length",
+                                    ["overrides"] = true,
+                                    ["value"] = 3.25,
+                                },
                             },
                         },
                     },
-                },
-            });
+                }
+            );
 
             using var decoded = ZoneProfileAsset.Decode(wire);
             var decodedValue = Assert.IsType<ContactShadowOverride>(decoded.Get(contact));
@@ -72,37 +77,41 @@ public sealed class ContactShadowOverrideTests
             batch.Commit();
 
             using var profile = new ZoneProfileAsset();
-            foreach (var bad in new[]
-            {
-                new ContactShadowOverride { Length = ZoneValue<float>.Set(-1f) },
-                new ContactShadowOverride { MaxDistance = ZoneValue<float>.Set(float.NaN) },
-                new ContactShadowOverride { Thickness = ZoneValue<float>.Set(float.PositiveInfinity) },
-            })
+            foreach (
+                var bad in new[]
+                {
+                    new ContactShadowOverride { Length = ZoneValue<float>.Set(-1f) },
+                    new ContactShadowOverride { MaxDistance = ZoneValue<float>.Set(float.NaN) },
+                    new ContactShadowOverride { Thickness = ZoneValue<float>.Set(float.PositiveInfinity) },
+                }
+            )
             {
                 var err = Assert.Throws<ZoneError>(() => profile.Insert(contact, bad));
                 Assert.Equal(ZoneErrorCode.InvalidValue, err.Code);
             }
 
-            byte[] unknownWire = BinaryValueWriter.EncodeTable(new Dictionary<string, object>
-            {
-                ["type"] = "acacia.zone.zoneprofile",
-                ["overrides"] = new object[]
+            byte[] unknownWire = BinaryValueWriter.EncodeTable(
+                new Dictionary<string, object>
                 {
-                    new Dictionary<string, object>
+                    ["type"] = "acacia.zone.zoneprofile",
+                    ["overrides"] = new object[]
                     {
-                        ["type_name"] = "application.Other",
-                        ["fields"] = new object[]
+                        new Dictionary<string, object>
                         {
-                            new Dictionary<string, object>
+                            ["type_name"] = "application.Other",
+                            ["fields"] = new object[]
                             {
-                                ["name"] = "amount",
-                                ["overrides"] = true,
-                                ["value"] = 7.0,
+                                new Dictionary<string, object>
+                                {
+                                    ["name"] = "amount",
+                                    ["overrides"] = true,
+                                    ["value"] = 7.0,
+                                },
                             },
                         },
                     },
-                },
-            });
+                }
+            );
             using var preservedUnknown = ZoneProfileAsset.Decode(unknownWire);
             Assert.Contains("application.Other", preservedUnknown.TypeNames);
             byte[] reencoded = preservedUnknown.Encode();
@@ -110,7 +119,8 @@ public sealed class ContactShadowOverrideTests
             Assert.Contains("application.Other", reloadedUnknown.TypeNames);
 
             var badAsset = Assert.Throws<ZoneError>(() =>
-                ZoneProfileAsset.Decode(TestDataPayload.Encode("type = \"AcaciaContactShadowFeatureAsset\"")));
+                ZoneProfileAsset.Decode(TestDataPayload.Encode("type = \"AcaciaContactShadowFeatureAsset\""))
+            );
             Assert.Equal(ZoneErrorCode.InvalidValue, badAsset.Code);
         });
     }

@@ -8,15 +8,22 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TweenSerializationTests
 {
-    private static byte[] Fixture => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures/tween-clip.json"));
+    private static byte[] Fixture =>
+        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures/tween-clip.json"));
 
     [Fact]
     public void DefinitionValidationDoesNotRequireAnActiveWorld()
     {
-        if (!NativeFfiFixture.IsAvailable("serialized tween clips", "acacia_tween_clip_validate_definition")) return;
+        if (!NativeFfiFixture.IsAvailable("serialized tween clips", "acacia_tween_clip_validate_definition"))
+            return;
         Assert.Equal(2.5, TweenClip.Deserialize(Fixture).Duration);
-        var clip = TweenClip.FromTo(TweenTarget<Quaternion>.Named("rotation"),
-            Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1), 2)
+        var clip = TweenClip
+            .FromTo(
+                TweenTarget<Quaternion>.Named("rotation"),
+                Quaternion.Identity,
+                Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1),
+                2
+            )
             .With(new() { Repeat = TweenRepeat.Yoyo(2), Ease = Ease.Elastic(EaseDirection.Out, 1, 0.3f) });
         Assert.Equal(8, TweenClip.Deserialize(clip.Serialize()).Duration);
     }
@@ -33,7 +40,9 @@ public sealed class TweenSerializationTests
             Assert.Equal(2.5, roundtrip.Duration);
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
             int arrived = 0;
-            var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)).BindCallback("arrived", () => arrived++);
+            var bindings = new TweenBindings()
+                .BindTarget("position", TweenTargets.LocalPosition3D(entity))
+                .BindCallback("arrived", () => arrived++);
             var handle = roundtrip.Play(bindings);
             var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             foreach (var (delta, x) in new[] { (0.5, 2.5f), (1.25, 11.5f), (0.75, 10f) })
@@ -61,8 +70,10 @@ public sealed class TweenSerializationTests
             Assert.Contains("position", document.RootElement.ToString());
             Assert.DoesNotContain("entity", document.RootElement.ToString());
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            Assert.Throws<TweenException>(() => TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).Serialize());
-            Assert.Throws<TweenException>(() => TweenClip.Callback(() => {}).Serialize());
+            Assert.Throws<TweenException>(() =>
+                TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).Serialize()
+            );
+            Assert.Throws<TweenException>(() => TweenClip.Callback(() => { }).Serialize());
             var malformed = JsonNode.Parse(Fixture)!;
             malformed["nodes"]![0]!["join_at"] = 5;
             Assert.Throws<TweenException>(() => TweenClip.Deserialize(JsonSerializer.SerializeToUtf8Bytes(malformed)));
@@ -75,11 +86,25 @@ public sealed class TweenSerializationTests
 
     private static void WithWorld(Action action)
     {
-        if (!NativeFfiFixture.IsAvailable("serialized tween clips", "acacia_tween_clip_validate_definition", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "serialized tween clips",
+                "acacia_tween_clip_validate_definition",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         TweenCallbackRegistry.Clear();
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { action(); }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

@@ -13,7 +13,8 @@ internal sealed class ManagedWebSocketBudget
     internal ManagedWebSocketBudget(
         int maximumOutboundCount,
         int maximumOutboundBytes,
-        int maximumFragmentedReceiveBytes)
+        int maximumFragmentedReceiveBytes
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumOutboundCount);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumOutboundBytes);
@@ -29,8 +30,10 @@ internal sealed class ManagedWebSocketBudget
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frameBytes);
         lock (_lock)
         {
-            if (recipientCount > _maximumOutboundCount - _outboundCount
-                || frameBytes > _maximumOutboundBytes - _outboundBytes)
+            if (
+                recipientCount > _maximumOutboundCount - _outboundCount
+                || frameBytes > _maximumOutboundBytes - _outboundBytes
+            )
             {
                 return false;
             }

@@ -19,9 +19,7 @@ public sealed class AcaciaReferenceValueWriter
 
     internal static AcaciaReferenceValueWriter CreateNonReference() => new();
 
-    private AcaciaReferenceValueWriter()
-    {
-    }
+    private AcaciaReferenceValueWriter() { }
 
     private AcaciaReferenceValueWriter(bool canonical)
     {
@@ -31,8 +29,7 @@ public sealed class AcaciaReferenceValueWriter
     }
 
     public void WriteUnmanaged<T>(T value, byte serializedTypeTag)
-        where T : unmanaged =>
-        Append(ScriptReferenceWireEncoding.EncodeUnmanaged(value, serializedTypeTag));
+        where T : unmanaged => Append(ScriptReferenceWireEncoding.EncodeUnmanaged(value, serializedTypeTag));
 
     public void WriteString(string? value)
     {
@@ -44,7 +41,11 @@ public sealed class AcaciaReferenceValueWriter
         }
         catch (EncoderFallbackException error)
         {
-            throw new ArgumentException("A serialized reference string must contain valid Unicode.", nameof(value), error);
+            throw new ArgumentException(
+                "A serialized reference string must contain valid Unicode.",
+                nameof(value),
+                error
+            );
         }
         Append(bytes);
     }
@@ -57,16 +58,15 @@ public sealed class AcaciaReferenceValueWriter
             Span<byte> placeholder = stackalloc byte[sizeof(ulong)];
             placeholder.Clear();
             Append(placeholder);
-            _canonicalSlots.Add(new ScriptReferenceCanonicalSlot(
-                offset,
-                ScriptReferenceCanonicalIdentity.Create(value)));
+            _canonicalSlots.Add(
+                new ScriptReferenceCanonicalSlot(offset, ScriptReferenceCanonicalIdentity.Create(value))
+            );
             return;
         }
 
         if (_graph is null)
         {
-            throw new InvalidOperationException(
-                "A non-reference value writer cannot encode serialized reference IDs.");
+            throw new InvalidOperationException("A non-reference value writer cannot encode serialized reference IDs.");
         }
 
         ulong encoded = _graph.EncodeReference(value);
@@ -81,19 +81,22 @@ public sealed class AcaciaReferenceValueWriter
         byte serializedTypeTag,
         Func<T, byte[]>? encodeAggregate,
         Func<byte[], T>? decodeAggregate,
-        bool isHashRole)
+        bool isHashRole
+    )
     {
-        ScriptCollectionCodec<T> codec = serializedTypeTag ==
-            ScriptReferenceWireEncoding.FixedTagReferenceRid
-            ? encodeAggregate is null && decodeAggregate is null
-                ? ScriptCollectionCodec<T>.CreateReferenceRid()
-                : throw new InvalidOperationException(
-                    "A direct RID collection role cannot carry aggregate codec delegates.")
-            : AcaciaScript.CreateCollectionRoleCodec(
-                serializedTypeTag,
-                encodeAggregate,
-                decodeAggregate,
-                isHashRole);
+        ScriptCollectionCodec<T> codec =
+            serializedTypeTag == ScriptReferenceWireEncoding.FixedTagReferenceRid
+                ? encodeAggregate is null && decodeAggregate is null
+                    ? ScriptCollectionCodec<T>.CreateReferenceRid()
+                    : throw new InvalidOperationException(
+                        "A direct RID collection role cannot carry aggregate codec delegates."
+                    )
+                : AcaciaScript.CreateCollectionRoleCodec(
+                    serializedTypeTag,
+                    encodeAggregate,
+                    decodeAggregate,
+                    isHashRole
+                );
         codec.WriteDetachedValue(this, value);
     }
 
@@ -102,13 +105,14 @@ public sealed class AcaciaReferenceValueWriter
         T value,
         AcaciaReferenceValueEncoder<T> encodeAggregate,
         AcaciaReferenceAggregateDecoder<T> decodeAggregate,
-        bool isHashRole)
+        bool isHashRole
+    )
     {
-        ScriptCollectionCodec<T> codec =
-            AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
-                encodeAggregate,
-                decodeAggregate,
-                isHashRole);
+        ScriptCollectionCodec<T> codec = AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
+            encodeAggregate,
+            decodeAggregate,
+            isHashRole
+        );
         codec.WriteDetachedValue(this, value);
     }
 
@@ -126,17 +130,16 @@ public sealed class AcaciaReferenceValueWriter
         ArgumentNullException.ThrowIfNull(value);
         if (value.Length < sizeof(int))
         {
-            throw new ArgumentException(
-                "An encoded aggregate value is missing its body-length prefix.",
-                nameof(value));
+            throw new ArgumentException("An encoded aggregate value is missing its body-length prefix.", nameof(value));
         }
         int bodyLength = BinaryPrimitives.ReadInt32LittleEndian(value);
         if (bodyLength < 0 || bodyLength != value.Length - sizeof(int))
         {
             throw new ArgumentException(
-                $"An encoded aggregate value declared body length {bodyLength} but supplied " +
-                $"{value.Length - sizeof(int)} bytes.",
-                nameof(value));
+                $"An encoded aggregate value declared body length {bodyLength} but supplied "
+                    + $"{value.Length - sizeof(int)} bytes.",
+                nameof(value)
+            );
         }
         Append(value);
     }
@@ -144,20 +147,19 @@ public sealed class AcaciaReferenceValueWriter
     internal void WriteSerializedBytes(ReadOnlySpan<byte> value) => Append(value);
 
     internal AcaciaReferenceValueWriter CreateNested() =>
-        _canonicalSlots is not null
-            ? new AcaciaReferenceValueWriter(canonical: true)
-            : _graph is not null
-                ? new AcaciaReferenceValueWriter(_graph)
-                : CreateNonReference();
+        _canonicalSlots is not null ? new AcaciaReferenceValueWriter(canonical: true)
+        : _graph is not null ? new AcaciaReferenceValueWriter(_graph)
+        : CreateNonReference();
 
     internal void AppendNestedAggregate(AcaciaReferenceValueWriter nested)
     {
         ArgumentNullException.ThrowIfNull(nested);
-        if ((_canonicalSlots is null) != (nested._canonicalSlots is null) ||
-            (_graph is null) != (nested._graph is null))
+        if (
+            (_canonicalSlots is null) != (nested._canonicalSlots is null)
+            || (_graph is null) != (nested._graph is null)
+        )
         {
-            throw new InvalidOperationException(
-                "An aggregate reference value writer cannot mix encoding modes.");
+            throw new InvalidOperationException("An aggregate reference value writer cannot mix encoding modes.");
         }
 
         if (_canonicalSlots is null)
@@ -174,16 +176,11 @@ public sealed class AcaciaReferenceValueWriter
         Append(canonical.Bytes);
         foreach (ScriptReferenceCanonicalSlot slot in canonical.Slots)
         {
-            _canonicalSlots.Add(slot with
-            {
-                Offset = checked(bodyOffset + slot.Offset),
-            });
+            _canonicalSlots.Add(slot with { Offset = checked(bodyOffset + slot.Offset) });
         }
     }
 
-    internal static ScriptReferenceCanonicalValue Canonicalize<T>(
-        T value,
-        AcaciaReferenceValueEncoder<T> encoder)
+    internal static ScriptReferenceCanonicalValue Canonicalize<T>(T value, AcaciaReferenceValueEncoder<T> encoder)
     {
         ArgumentNullException.ThrowIfNull(encoder);
         var writer = new AcaciaReferenceValueWriter(canonical: true);
@@ -197,7 +194,8 @@ public sealed class AcaciaReferenceValueWriter
         if (_canonicalSlots is not null)
         {
             throw new InvalidOperationException(
-                "A canonical reference value writer must be finished as a canonical value.");
+                "A canonical reference value writer must be finished as a canonical value."
+            );
         }
         _finished = true;
         return _bytes.ToArray();
@@ -209,12 +207,11 @@ public sealed class AcaciaReferenceValueWriter
         if (_canonicalSlots is null)
         {
             throw new InvalidOperationException(
-                "A graph reference value writer cannot be finished as a canonical value.");
+                "A graph reference value writer cannot be finished as a canonical value."
+            );
         }
         _finished = true;
-        return new ScriptReferenceCanonicalValue(
-            _bytes.ToArray(),
-            _canonicalSlots.ToArray());
+        return new ScriptReferenceCanonicalValue(_bytes.ToArray(), _canonicalSlots.ToArray());
     }
 
     private void WriteInt32(int value)

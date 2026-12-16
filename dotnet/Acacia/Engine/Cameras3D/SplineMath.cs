@@ -29,11 +29,13 @@ public static class SplineMath
         float t3 = t2 * t;
 
         // Standard uniform Catmull-Rom basis (tension 0.5).
-        return 0.5f * (
-            (2f * p1) +
-            (-p0 + p2) * t +
-            (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 +
-            (-p0 + 3f * p1 - 3f * p2 + p3) * t3);
+        return 0.5f
+            * (
+                (2f * p1)
+                + (-p0 + p2) * t
+                + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2
+                + (-p0 + 3f * p1 - 3f * p2 + p3) * t3
+            );
     }
 
     /// <summary>
@@ -51,14 +53,16 @@ public static class SplineMath
         for (int i = 0; i < points.Count; i++)
             RuntimeReferenceGuards.RequireFinite(points[i], $"{nameof(points)}[{i}]");
 
-        if (points.Count == 1) return points[0];
+        if (points.Count == 1)
+            return points[0];
 
         int segmentCount = points.Count - 1;
 
         // Map the global parameter onto a segment index plus a local [0, 1] t.
         float scaled = u * segmentCount;
         int segment = (int)MathF.Floor(scaled);
-        if (segment >= segmentCount) segment = segmentCount - 1;
+        if (segment >= segmentCount)
+            segment = segmentCount - 1;
         float localT = scaled - segment;
 
         Vector3 p1 = points[segment];

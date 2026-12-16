@@ -14,7 +14,5 @@ public readonly record struct GraphicsFact<T>
 
     public GraphicsFactQuality Quality { get; }
     public bool IsAvailable => Quality != GraphicsFactQuality.Unavailable;
-    public T Value => IsAvailable
-        ? _value
-        : throw new InvalidOperationException("This graphics fact is unavailable.");
+    public T Value => IsAvailable ? _value : throw new InvalidOperationException("This graphics fact is unavailable.");
 }

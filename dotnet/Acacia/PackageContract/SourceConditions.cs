@@ -15,16 +15,22 @@ internal sealed class SourceConditions
     {
         Path = input.Path;
         Text = File.ReadAllText(Path);
-        int source = logic.All(input.Requirements.Select(clause => logic.Any(clause.Select(package =>
-            symbols[package]))));
-        if (input.EditorOnly) source = logic.And(source, logic.Variable("ACACIA_EDITOR"));
+        int source = logic.All(
+            input.Requirements.Select(clause => logic.Any(clause.Select(package => symbols[package])))
+        );
+        if (input.EditorOnly)
+            source = logic.And(source, logic.Variable("ACACIA_EDITOR"));
         Dictionary<string, int> local = new(symbols, StringComparer.Ordinal);
         Stack<(int Parent, int Seen)> stack = [];
         int current = Conditions.True;
         _regions.Add((0, source));
         SyntaxTree tree = CSharpSyntaxTree.ParseText(Text, path: Path);
-        foreach (DirectiveTriviaSyntax directive in tree.GetRoot().DescendantTrivia(descendIntoTrivia: true)
-            .Select(trivia => trivia.GetStructure()).OfType<DirectiveTriviaSyntax>())
+        foreach (
+            DirectiveTriviaSyntax directive in tree.GetRoot()
+                .DescendantTrivia(descendIntoTrivia: true)
+                .Select(trivia => trivia.GetStructure())
+                .OfType<DirectiveTriviaSyntax>()
+        )
         {
             switch (directive)
             {
@@ -47,27 +53,35 @@ internal sealed class SourceConditions
                     current = stack.Pop().Parent;
                     break;
                 case DefineDirectiveTriviaSyntax define:
-                    local[define.Name.ValueText] = logic.Or(current,
-                        local.GetValueOrDefault(define.Name.ValueText, logic.Variable(define.Name.ValueText)));
+                    local[define.Name.ValueText] = logic.Or(
+                        current,
+                        local.GetValueOrDefault(define.Name.ValueText, logic.Variable(define.Name.ValueText))
+                    );
                     break;
                 case UndefDirectiveTriviaSyntax undefine:
-                    local[undefine.Name.ValueText] = logic.And(-current,
-                        local.GetValueOrDefault(undefine.Name.ValueText, logic.Variable(undefine.Name.ValueText)));
+                    local[undefine.Name.ValueText] = logic.And(
+                        -current,
+                        local.GetValueOrDefault(undefine.Name.ValueText, logic.Variable(undefine.Name.ValueText))
+                    );
                     break;
             }
             _regions.Add((directive.FullSpan.End, logic.And(source, current)));
         }
-        if (stack.Count != 0) throw new InvalidOperationException($"Unbalanced conditionals in {Path}");
+        if (stack.Count != 0)
+            throw new InvalidOperationException($"Unbalanced conditionals in {Path}");
     }
 
     public int At(int position)
     {
-        int low = 0, high = _regions.Count;
+        int low = 0,
+            high = _regions.Count;
         while (low + 1 < high)
         {
             int middle = (low + high) / 2;
-            if (_regions[middle].Start <= position) low = middle;
-            else high = middle;
+            if (_regions[middle].Start <= position)
+                low = middle;
+            else
+                high = middle;
         }
         return _regions[low].Condition;
     }

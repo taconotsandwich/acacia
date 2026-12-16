@@ -14,22 +14,39 @@ internal static class InputActionReads
     }
 
     internal static TimeSpan PhaseDuration(int user, ulong actionId) =>
-        TimeSpan.FromSeconds(RequireDuration(
-            NativeMethods.acacia_input_phase_duration(user, actionId),
-            nameof(PhaseDuration)));
+        TimeSpan.FromSeconds(
+            RequireDuration(NativeMethods.acacia_input_phase_duration(user, actionId), nameof(PhaseDuration))
+        );
 
     internal static bool WasPerformedWithin(int user, ulong actionId, TimeSpan window) =>
         ReadNativeBool(
-            NativeMethods.acacia_input_was_performed_within(user, actionId, InputGuards.RequireWindow(window, nameof(window))),
-            nameof(WasPerformedWithin));
+            NativeMethods.acacia_input_was_performed_within(
+                user,
+                actionId,
+                InputGuards.RequireWindow(window, nameof(window))
+            ),
+            nameof(WasPerformedWithin)
+        );
 
     internal static bool WasCanceledWithin(int user, ulong actionId, TimeSpan window) =>
         ReadNativeBool(
-            NativeMethods.acacia_input_was_released_within(user, actionId, InputGuards.RequireWindow(window, nameof(window))),
-            nameof(WasCanceledWithin));
+            NativeMethods.acacia_input_was_released_within(
+                user,
+                actionId,
+                InputGuards.RequireWindow(window, nameof(window))
+            ),
+            nameof(WasCanceledWithin)
+        );
 
     internal static int PressCount(int user, ulong actionId, TimeSpan window) =>
-        checked((int)NativeMethods.acacia_input_press_count(user, actionId, InputGuards.RequireWindow(window, nameof(window))));
+        checked(
+            (int)
+                NativeMethods.acacia_input_press_count(
+                    user,
+                    actionId,
+                    InputGuards.RequireWindow(window, nameof(window))
+                )
+        );
 
     internal static int ReadHistory(int user, ulong actionId, Span<InputIntent> destination, TimeSpan window) =>
         InputIntentReads.History(user, actionId, destination, InputGuards.RequireWindow(window, nameof(window)));
@@ -40,7 +57,8 @@ internal static class InputActionReads
         string path,
         InputValueKind valueKind,
         ulong customTypeId = 0UL,
-        ulong customSchemaHash = 0UL)
+        ulong customSchemaHash = 0UL
+    )
     {
         switch (valueKind)
         {
@@ -48,14 +66,17 @@ internal static class InputActionReads
                 return ReadTaggedValue(user, actionId);
             case InputValueKind.Button:
                 return InputValue.FromButton(
-                    ReadNativeBool(NativeMethods.acacia_input_get_value_bool(user, actionId), nameof(valueKind)));
+                    ReadNativeBool(NativeMethods.acacia_input_get_value_bool(user, actionId), nameof(valueKind))
+                );
             case InputValueKind.Axis:
                 unsafe
                 {
                     float value;
                     StatusCode status = NativeMethods.acacia_input_get_value(user, actionId, (IntPtr)(&value));
                     if (status != StatusCode.Ok)
-                        throw new InvalidOperationException(NativeErrors.Describe($"Input action '{path}' axis read failed", status));
+                        throw new InvalidOperationException(
+                            NativeErrors.Describe($"Input action '{path}' axis read failed", status)
+                        );
                     return InputValue.FromAxis(value);
                 }
             case InputValueKind.Vector2:
@@ -64,7 +85,9 @@ internal static class InputActionReads
                     Vec2 raw;
                     StatusCode status = NativeMethods.acacia_input_get_value_vec2(user, actionId, (IntPtr)(&raw));
                     if (status != StatusCode.Ok)
-                        throw new InvalidOperationException(NativeErrors.Describe($"Input action '{path}' vector2 read failed", status));
+                        throw new InvalidOperationException(
+                            NativeErrors.Describe($"Input action '{path}' vector2 read failed", status)
+                        );
                     return InputValue.FromVector2(new System.Numerics.Vector2(raw.X, raw.Y));
                 }
             case InputValueKind.Vector3:
@@ -89,12 +112,14 @@ internal static class InputActionReads
 
         if (value.ValueType == 255)
         {
-            ulong typeId = value.CustomTypeId != 0UL
-                ? value.CustomTypeId
-                : NativeMethods.acacia_input_action_value_type_id(user, actionId);
-            ulong schemaHash = value.CustomSchemaHash != 0UL
-                ? value.CustomSchemaHash
-                : NativeMethods.acacia_input_action_value_schema_hash(user, actionId);
+            ulong typeId =
+                value.CustomTypeId != 0UL
+                    ? value.CustomTypeId
+                    : NativeMethods.acacia_input_action_value_type_id(user, actionId);
+            ulong schemaHash =
+                value.CustomSchemaHash != 0UL
+                    ? value.CustomSchemaHash
+                    : NativeMethods.acacia_input_action_value_schema_hash(user, actionId);
             if (typeId == 0UL || schemaHash == 0UL)
                 throw new InvalidOperationException("Input custom action schema is missing.");
             InputGuards.RequireBoolByte(value.CustomActuated, nameof(value));
@@ -109,7 +134,8 @@ internal static class InputActionReads
             value.ValueF3,
             value.ValueF4,
             value.ValueF5,
-            value.ValueF6);
+            value.ValueF6
+        );
     }
 
     private static unsafe InputValue ReadCustomValue(
@@ -117,14 +143,15 @@ internal static class InputActionReads
         ulong actionId,
         ulong customTypeId,
         ulong customSchemaHash,
-        bool? customActuated = null)
+        bool? customActuated = null
+    )
     {
-        ulong typeId = customTypeId != 0UL
-            ? customTypeId
-            : NativeMethods.acacia_input_action_value_type_id(user, actionId);
-        ulong schemaHash = customSchemaHash != 0UL
-            ? customSchemaHash
-            : NativeMethods.acacia_input_action_value_schema_hash(user, actionId);
+        ulong typeId =
+            customTypeId != 0UL ? customTypeId : NativeMethods.acacia_input_action_value_type_id(user, actionId);
+        ulong schemaHash =
+            customSchemaHash != 0UL
+                ? customSchemaHash
+                : NativeMethods.acacia_input_action_value_schema_hash(user, actionId);
         if (typeId == 0UL || schemaHash == 0UL)
             throw new InvalidOperationException("Input custom action schema is missing.");
 
@@ -134,7 +161,9 @@ internal static class InputActionReads
             ControlValue tagged;
             StatusCode taggedStatus = NativeMethods.acacia_input_get_value_tagged(user, actionId, (IntPtr)(&tagged));
             if (taggedStatus != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Input action tagged value read failed", taggedStatus));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Input action tagged value read failed", taggedStatus)
+                );
             if (tagged.ValueType == 255)
             {
                 InputGuards.RequireBoolByte(tagged.CustomActuated, nameof(tagged));
@@ -144,14 +173,18 @@ internal static class InputActionReads
 
         int required = 0;
         StatusCode status = NativeMethods.acacia_input_get_value_custom(
-            user, actionId,
+            user,
+            actionId,
             typeId,
             schemaHash,
             IntPtr.Zero,
             0,
-            (IntPtr)(&required));
+            (IntPtr)(&required)
+        );
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Input action custom value size read failed", status));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Input action custom value size read failed", status)
+            );
         if (required < 0)
             throw new InvalidOperationException("Input action custom value size read failed.");
         if (required == 0)
@@ -161,12 +194,14 @@ internal static class InputActionReads
         fixed (byte* payloadPtr = payload)
         {
             status = NativeMethods.acacia_input_get_value_custom(
-                user, actionId,
+                user,
+                actionId,
                 typeId,
                 schemaHash,
                 (IntPtr)payloadPtr,
                 payload.Length,
-                (IntPtr)(&required));
+                (IntPtr)(&required)
+            );
         }
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Input action custom value read failed", status));

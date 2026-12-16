@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Timeline;
 
 public partial class TimelinePlayer
@@ -15,13 +14,19 @@ public partial class TimelinePlayer
             TimelineBindingId? binding = clip switch
             {
                 TimelineNestedTimelineClip nested => nested.TimelineBindingId,
-                TimelineControlClip { Mode: TimelineControlMode.DriveNestedTimeline or TimelineControlMode.DriveTimeControl } control => control.ControlledBindingId,
+                TimelineControlClip
+                {
+                    Mode: TimelineControlMode.DriveNestedTimeline or TimelineControlMode.DriveTimeControl
+                } control => control.ControlledBindingId,
                 TimelinePlayableClip playable => playable.PlayableBindingId,
                 _ => null,
             };
-            if (binding is not { } id) continue;
+            if (binding is not { } id)
+                continue;
             if (!Bindings!.TryGetTimeControl(id, out var target) || target is not TimelinePlayer child)
-                throw new NotSupportedException($"Checkpoint binding '{id}' must target a TimelinePlayer, not an arbitrary time control.");
+                throw new NotSupportedException(
+                    $"Checkpoint binding '{id}' must target a TimelinePlayer, not an arbitrary time control."
+                );
             yield return child;
         }
     }
@@ -30,15 +35,23 @@ public partial class TimelinePlayer
     {
         if (_ticking || _destroyed || _replay is not null || Timeline is null || Bindings is null)
             throw new InvalidOperationException("Checkpoint requires an assigned, live timeline between ticks.");
-        if (_authoredSource is { } source && (!source.Handle.IsLoaded || !ReferenceEquals(source.Handle.Asset.Timeline, Timeline)))
+        if (
+            _authoredSource is { } source
+            && (!source.Handle.IsLoaded || !ReferenceEquals(source.Handle.Asset.Timeline, Timeline))
+        )
             throw new InvalidOperationException("Authored timeline revision changed or is unavailable.");
     }
 
     internal CheckpointState CaptureTimelineState()
     {
         RequireCheckpointBoundary();
-        if (!float.IsFinite(_currentTime) || !float.IsFinite(_previousTime) || !float.IsFinite(_speed)
-            || !float.IsFinite(_weight) || !float.IsFinite(_initialTime))
+        if (
+            !float.IsFinite(_currentTime)
+            || !float.IsFinite(_previousTime)
+            || !float.IsFinite(_speed)
+            || !float.IsFinite(_weight)
+            || !float.IsFinite(_initialTime)
+        )
             throw new InvalidOperationException("Cannot checkpoint non-finite playback state.");
         EnumGuards.ThrowIfUndefined(_wrapMode, nameof(WrapMode));
         return new CheckpointState(this);
@@ -54,11 +67,17 @@ public partial class TimelinePlayer
         private readonly ITrackBinder?[] _binders;
         private readonly ITimelineTrackCheckpoint[] _tracks;
         private readonly ClipStamp[][] _clips;
-        private readonly bool[] _muted, _observedMuted;
-        private readonly long[] _entered, _methods;
+        private readonly bool[] _muted,
+            _observedMuted;
+        private readonly long[] _entered,
+            _methods;
         private readonly int[] _markers;
         private readonly TimelineBlendCoordinator.BlendKey[] _owned;
-        private readonly float _time, _previous, _speed, _weight, _initial;
+        private readonly float _time,
+            _previous,
+            _speed,
+            _weight,
+            _initial;
         private readonly WrapMode _wrap;
         private readonly PlaybackState _state;
         private readonly int _direction;
@@ -89,17 +108,26 @@ public partial class TimelinePlayer
             _methods = player._firedMethodCallClips.ToArray();
             _markers = player._firedMarkers.ToArray();
             _owned = player._ownedProperties.ToArray();
-            _time = player._currentTime; _previous = player._previousTime;
-            _speed = player._speed; _weight = player._weight; _initial = player._initialTime;
-            _wrap = player._wrapMode; _state = player.State; _direction = player._direction;
+            _time = player._currentTime;
+            _previous = player._previousTime;
+            _speed = player._speed;
+            _weight = player._weight;
+            _initial = player._initialTime;
+            _wrap = player._wrapMode;
+            _state = player.State;
+            _direction = player._direction;
             _reconcile = player._reconcilePending;
         }
 
         internal void Validate()
         {
             _player.RequireCheckpointBoundary();
-            if (!ReferenceEquals(_player.Timeline, _timeline) || !ReferenceEquals(_player.Bindings, _bindings)
-                || _bindings.Revision != _bindingRevision || !ReferenceEquals(_player._binders, _binders))
+            if (
+                !ReferenceEquals(_player.Timeline, _timeline)
+                || !ReferenceEquals(_player.Bindings, _bindings)
+                || _bindings.Revision != _bindingRevision
+                || !ReferenceEquals(_player._binders, _binders)
+            )
                 throw new InvalidOperationException("Timeline assignment or bindings changed since capture.");
             for (int i = 0; i < _tracks.Length; i++)
             {
@@ -113,9 +141,14 @@ public partial class TimelinePlayer
         internal void Restore(ref CallbackFailures failures)
         {
             var player = _player;
-            player._currentTime = _time; player._previousTime = _previous;
-            player._speed = _speed; player._weight = _weight; player._initialTime = _initial;
-            player._wrapMode = _wrap; player.State = _state; player._direction = _direction;
+            player._currentTime = _time;
+            player._previousTime = _previous;
+            player._speed = _speed;
+            player._weight = _weight;
+            player._initialTime = _initial;
+            player._wrapMode = _wrap;
+            player.State = _state;
+            player._direction = _direction;
             player._reconcilePending = _reconcile;
             player._trackMuted = (bool[])_observedMuted.Clone();
             Replace(player._enteredClips, _entered);
@@ -125,21 +158,49 @@ public partial class TimelinePlayer
             player._claimedProperties.Clear();
             for (int i = 0; i < _tracks.Length; i++)
             {
-                try { _tracks[i].Restore(player.CreateEvaluationContext(_timeline.Tracks[i], _time)); }
-                catch (Exception exception) { failures.Add(exception); }
+                try
+                {
+                    _tracks[i].Restore(player.CreateEvaluationContext(_timeline.Tracks[i], _time));
+                }
+                catch (Exception exception)
+                {
+                    failures.Add(exception);
+                }
             }
         }
 
-        private static void Replace<T>(HashSet<T> target, T[] values) { target.Clear(); target.UnionWith(values); }
+        private static void Replace<T>(HashSet<T> target, T[] values)
+        {
+            target.Clear();
+            target.UnionWith(values);
+        }
     }
 
-    private readonly record struct ClipStamp(TimelineClip Clip, float Speed, Ease BlendIn, float InSeconds,
-        Ease BlendOut, float OutSeconds, ClipExtrapolation Pre, ClipExtrapolation Post, bool Active, float Fade)
+    private readonly record struct ClipStamp(
+        TimelineClip Clip,
+        float Speed,
+        Ease BlendIn,
+        float InSeconds,
+        Ease BlendOut,
+        float OutSeconds,
+        ClipExtrapolation Pre,
+        ClipExtrapolation Post,
+        bool Active,
+        float Fade
+    )
     {
-        internal static ClipStamp Capture(TimelineClip clip) => new(clip, clip.SpeedMultiplier,
-            clip.BlendInCurve, clip.BlendInDuration, clip.BlendOutCurve, clip.BlendOutDuration,
-            clip.PreExtrapolation, clip.PostExtrapolation,
-            clip is TimelineActivationClip activation && activation.ActiveWhenInClip,
-            clip is TimelineAudioClip audio ? audio.FadeOutSeconds : 0f);
+        internal static ClipStamp Capture(TimelineClip clip) =>
+            new(
+                clip,
+                clip.SpeedMultiplier,
+                clip.BlendInCurve,
+                clip.BlendInDuration,
+                clip.BlendOutCurve,
+                clip.BlendOutDuration,
+                clip.PreExtrapolation,
+                clip.PostExtrapolation,
+                clip is TimelineActivationClip activation && activation.ActiveWhenInClip,
+                clip is TimelineAudioClip audio ? audio.FadeOutSeconds : 0f
+            );
     }
 }

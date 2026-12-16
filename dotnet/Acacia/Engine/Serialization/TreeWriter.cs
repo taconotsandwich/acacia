@@ -46,16 +46,21 @@ public sealed class TreeWriter
         _depth = current._depth;
     }
 
-    /// <summary>Runs <see cref="ISerializationCallbacks.OnBeforeSave"/> on the value about to be written, in place.</summary>
+    /// <summary>
+    /// Runs <see cref="ISerializationCallbacks.OnBeforeSave"/> on the value about to be written, in place.
+    /// </summary>
     public static void BeforeSave<T>(ref T value)
         where T : ISerializationCallbacks => value.OnBeforeSave();
 
-    /// <summary>Starts writing one object's fields; fails past <see cref="BinaryValueReader.MaxDepth"/> levels.</summary>
+    /// <summary>
+    /// Starts writing one object's fields; fails past <see cref="BinaryValueReader.MaxDepth"/> levels.
+    /// </summary>
     public void Enter()
     {
         if (++_depth > MaxObjectDepth)
             throw new FormatException(
-                $"objects nest deeper than {MaxObjectDepth} levels; a by-value class may refer back to itself.");
+                $"objects nest deeper than {MaxObjectDepth} levels; a by-value class may refer back to itself."
+            );
     }
 
     /// <summary>Ends the object <see cref="Enter"/> started.</summary>
@@ -75,7 +80,9 @@ public sealed class TreeWriter
         return id;
     }
 
-    /// <summary>The first occurrence of a <c>[Reference]</c> object: its fields plus <c>$id</c> and <c>$type</c>.</summary>
+    /// <summary>
+    /// The first occurrence of a <c>[Reference]</c> object: its fields plus <c>$id</c> and <c>$type</c>.
+    /// </summary>
     public static Dictionary<string, object> Identify(Dictionary<string, object> fields, long id, string typeName)
     {
         fields.Add(IdKey, id);
@@ -104,13 +111,16 @@ public sealed class TreeWriter
 
     public static string Index(int index) => "[" + index.ToString(CultureInfo.InvariantCulture) + "]";
 
-    public static string Key(string encodedKey) => "[\"" + encodedKey.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"]";
+    public static string Key(string encodedKey) =>
+        "[\"" + encodedKey.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"]";
 
     /// <summary>A runtime type that no implementation of the <c>[Reference]</c> base lists.</summary>
     public static FormatException UnknownImplementation(object value, string contract) =>
         new($"'{value.GetType().FullName}' is not a known [Reference] implementation of '{contract}'.");
 
-    /// <summary>Orders encoded dictionary entries by the UTF-8 bytes of their keys, the order they are written in.</summary>
+    /// <summary>
+    /// Orders encoded dictionary entries by the UTF-8 bytes of their keys, the order they are written in.
+    /// </summary>
     public static void SortByKey<TValue>(List<KeyValuePair<string, TValue>> entries) =>
         entries.Sort(static (left, right) => CompareUtf8(left.Key, right.Key));
 
@@ -118,18 +128,21 @@ public sealed class TreeWriter
     /// Orders encoded set elements: null first, then integers by value, then strings by
     /// their UTF-8 bytes. Sets of <c>[Reference]</c> objects use <see cref="OrderReferenceSet"/>.
     /// </summary>
-    public static void SortSet(List<object> items) => items.Sort(static (left, right) =>
-    {
-        int rank = Rank(left).CompareTo(Rank(right));
-        if (rank != 0)
-            return rank;
-        return left switch
-        {
-            long number => number.CompareTo((long)right),
-            string text => CompareUtf8(text, (string)right),
-            _ => 0,
-        };
-    });
+    public static void SortSet(List<object> items) =>
+        items.Sort(
+            static (left, right) =>
+            {
+                int rank = Rank(left).CompareTo(Rank(right));
+                if (rank != 0)
+                    return rank;
+                return left switch
+                {
+                    long number => number.CompareTo((long)right),
+                    string text => CompareUtf8(text, (string)right),
+                    _ => 0,
+                };
+            }
+        );
 
     /// <summary>
     /// The elements of a set of <c>[Reference]</c> objects in the order they are written, so
@@ -145,18 +158,22 @@ public sealed class TreeWriter
         foreach (T item in set)
         {
             int index = keyed.Count;
-            keyed.Add(item is not null && TryGetId(item, out long id)
-                ? (id, [], index, item)
-                : (long.MaxValue, WrittenNext(item, write, index), index, item));
+            keyed.Add(
+                item is not null && TryGetId(item, out long id)
+                    ? (id, [], index, item)
+                    : (long.MaxValue, WrittenNext(item, write, index), index, item)
+            );
         }
 
-        keyed.Sort(static (left, right) =>
-        {
-            int order = left.Id.CompareTo(right.Id);
-            if (order == 0)
-                order = left.Bytes.AsSpan().SequenceCompareTo(right.Bytes);
-            return order != 0 ? order : left.Index.CompareTo(right.Index);
-        });
+        keyed.Sort(
+            static (left, right) =>
+            {
+                int order = left.Id.CompareTo(right.Id);
+                if (order == 0)
+                    order = left.Bytes.AsSpan().SequenceCompareTo(right.Bytes);
+                return order != 0 ? order : left.Index.CompareTo(right.Index);
+            }
+        );
         return keyed.ConvertAll(static entry => entry.Item);
     }
 
@@ -177,15 +194,19 @@ public sealed class TreeWriter
         return BinaryValueWriter.EncodeTable(new Dictionary<string, object>(1) { ["v"] = tree });
     }
 
-    private static int Rank(object item) => item switch
-    {
-        long => 1,
-        string => 2,
-        _ => 0,
-    };
+    private static int Rank(object item) =>
+        item switch
+        {
+            long => 1,
+            string => 2,
+            _ => 0,
+        };
 
     private static int CompareUtf8(string left, string right) =>
-        RuntimeReferenceGuards.StrictUtf8.GetBytes(left).AsSpan().SequenceCompareTo(RuntimeReferenceGuards.StrictUtf8.GetBytes(right));
+        RuntimeReferenceGuards
+            .StrictUtf8.GetBytes(left)
+            .AsSpan()
+            .SequenceCompareTo(RuntimeReferenceGuards.StrictUtf8.GetBytes(right));
 
     // Dictionary keys are strings: text as is (one more `$` in front of a leading `$`), an
     // enum by its declared name, an integer in canonical decimal.
@@ -200,7 +221,8 @@ public sealed class TreeWriter
 
     public static string KeyOf(ulong key) => key.ToString(CultureInfo.InvariantCulture);
 
-    public static string EnumKeyOf<TEnum>(TEnum key) where TEnum : struct, Enum => DataValueReader.EnumName(key);
+    public static string EnumKeyOf<TEnum>(TEnum key)
+        where TEnum : struct, Enum => DataValueReader.EnumName(key);
 
     // Leaf encodings. Integers are i64; a ulong keeps its bit pattern. Floats are f64 and
     // must be finite. A char is a one-char string. A Guid is its "D" text. An enum is its
@@ -227,10 +249,11 @@ public sealed class TreeWriter
 
     public static object Of(Guid value) => value.ToString("D");
 
-    public static object OfEnum<TEnum>(TEnum value) where TEnum : struct, Enum => DataValueReader.EnumName(value);
+    public static object OfEnum<TEnum>(TEnum value)
+        where TEnum : struct, Enum => DataValueReader.EnumName(value);
 
-    public static object Of<TAsset>(AssetRef<TAsset> value) where TAsset : Asset =>
-        value.IsEmpty ? string.Empty : value.Id.Value.ToString("D");
+    public static object Of<TAsset>(AssetRef<TAsset> value)
+        where TAsset : Asset => value.IsEmpty ? string.Empty : value.Id.Value.ToString("D");
 
     public static object Of(EntityRef value) => unchecked((long)value.Inner.Bits);
 
@@ -251,11 +274,25 @@ public sealed class TreeWriter
         : throw new FormatException("a rotation must be a non-zero quaternion with a finite length.");
 
     /// <summary>A matrix as 16 floats, row by row.</summary>
-    public static object Of(Matrix4x4 value) => Floats(
-        value.M11, value.M12, value.M13, value.M14,
-        value.M21, value.M22, value.M23, value.M24,
-        value.M31, value.M32, value.M33, value.M34,
-        value.M41, value.M42, value.M43, value.M44);
+    public static object Of(Matrix4x4 value) =>
+        Floats(
+            value.M11,
+            value.M12,
+            value.M13,
+            value.M14,
+            value.M21,
+            value.M22,
+            value.M23,
+            value.M24,
+            value.M31,
+            value.M32,
+            value.M33,
+            value.M34,
+            value.M41,
+            value.M42,
+            value.M43,
+            value.M44
+        );
 
     public static object Of(Color value) => Floats(value.R, value.G, value.B, value.A);
 
@@ -265,8 +302,7 @@ public sealed class TreeWriter
     public static object Of(Rect value) => Floats(value.X, value.Y, value.Width, value.Height);
 
     /// <summary>A rectangle as <c>[x, y, width, height]</c>.</summary>
-    public static object Of(RectInt value) =>
-        Integers(value.Position.X, value.Position.Y, value.Size.X, value.Size.Y);
+    public static object Of(RectInt value) => Integers(value.Position.X, value.Position.Y, value.Size.X, value.Size.Y);
 
     /// <summary>A range as <c>[start, length]</c>.</summary>
     public static object Of(RangeInt value) => Integers(value.Start, value.Length);

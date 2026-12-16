@@ -12,9 +12,13 @@ public sealed partial class TweenNativeTimelineTests
         WithWorld(() =>
         {
             var entity = Entity();
-            int markers = 0, completions = 0;
-            var handle = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 20, 2)
-                .Insert(0.5, TweenClip.Callback(() => markers++)).With(Manual).Play()
+            int markers = 0,
+                completions = 0;
+            var handle = TweenClip
+                .To(TweenTargets.LocalPosition3D(entity), Vector3.UnitX * 20, 2)
+                .Insert(0.5, TweenClip.Callback(() => markers++))
+                .With(Manual)
+                .Play()
                 .OnComplete(() => completions++);
             TweenPlugin.Advance(0.75);
             Assert.Equal(1, markers);

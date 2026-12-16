@@ -27,9 +27,7 @@ public readonly struct ControlScheme : IEquatable<ControlScheme>
 
     /// <summary>The handle of a scheme the native side reports by name; <see cref="None"/> for an empty name.</summary>
     internal static ControlScheme FromName(string name) =>
-        string.IsNullOrEmpty(name)
-            ? None
-            : new ControlScheme(XxHash64.HashUtf8(name), name);
+        string.IsNullOrEmpty(name) ? None : new ControlScheme(XxHash64.HashUtf8(name), name);
 
     public bool Equals(ControlScheme other) => Id == other.Id;
 

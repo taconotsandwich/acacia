@@ -23,20 +23,20 @@ internal static class FfiCallProfiler
 
     private static readonly object Gate = new();
     private static readonly Dictionary<string, Counter> Counters = new(StringComparer.Ordinal);
-    private static volatile bool s_enabled;
+    private static volatile bool _enabled;
 
-    internal static bool Enabled => s_enabled;
+    internal static bool Enabled => _enabled;
 
     internal static void SetEnabled(bool enabled)
     {
-        s_enabled = enabled;
+        _enabled = enabled;
     }
 
     internal static long GetTimestamp() => Stopwatch.GetTimestamp();
 
     internal static void Record(string group, FfiCallMode mode, string name, long startTimestamp)
     {
-        if (!s_enabled)
+        if (!_enabled)
             return;
 
         long elapsed = Stopwatch.GetTimestamp() - startTimestamp;
@@ -71,14 +71,14 @@ internal static class FfiCallProfiler
         lock (Gate)
         {
             var metrics = Counters
-                .Values
-                .Select(counter => new FfiCallMetric(
+                .Values.Select(counter => new FfiCallMetric(
                     counter.Group,
                     counter.Mode,
                     counter.Name,
                     counter.Count,
                     ToTimeSpan(counter.TotalTicks),
-                    ToTimeSpan(counter.MaxTicks)))
+                    ToTimeSpan(counter.MaxTicks)
+                ))
                 .OrderByDescending(metric => metric.TotalTime)
                 .ThenBy(metric => metric.Name, StringComparer.Ordinal)
                 .ToArray();

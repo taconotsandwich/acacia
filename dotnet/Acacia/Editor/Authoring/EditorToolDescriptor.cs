@@ -1,8 +1,3 @@
-using Acacia.Editor.Assets;
-using Acacia.Editor.Viewports;
-using Acacia.Editor.Windows;
-using Acacia.Engine;
-
 namespace Acacia.Editor.Authoring;
 
 /// <summary>
@@ -20,7 +15,8 @@ public sealed record EditorToolDescriptor(
     EditorTargetDimensions Dimensions,
     string Icon,
     int Order,
-    string? ComponentTarget = null)
+    string? ComponentTarget = null
+)
 {
     internal bool Engine { get; init; }
 }

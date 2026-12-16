@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation2D;
 using Acacia.Engine.Navigation3D;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -46,7 +45,8 @@ public class NavMeshDebugTests
             polygonCount: 4,
             offMeshLinkCount: 1,
             boundsMin: new Vector3(-5, 0, -5),
-            boundsMax: new Vector3(5, 1, 5));
+            boundsMax: new Vector3(5, 1, 5)
+        );
         Assert.Equal(1024ul, stats.EstimatedBytes);
         Assert.Equal(10u, stats.VertexCount);
         Assert.Equal(4u, stats.PolygonCount);
@@ -63,7 +63,8 @@ public class NavMeshDebugTests
             vertexCount: 6,
             polygonCount: 2,
             boundsMin: new Vector2(-3, -4),
-            boundsMax: new Vector2(3, 4));
+            boundsMax: new Vector2(3, 4)
+        );
         Assert.Equal(512ul, stats.EstimatedBytes);
         Assert.Equal(6u, stats.VertexCount);
         Assert.Equal(2u, stats.PolygonCount);

@@ -4,20 +4,15 @@ namespace Acacia.Engine.Tests;
 
 internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBackend
 {
-    private delegate bool ByteSequenceComparer(
-        ReadOnlySpan<byte> left,
-        ReadOnlySpan<byte> right);
+    private delegate bool ByteSequenceComparer(ReadOnlySpan<byte> left, ReadOnlySpan<byte> right);
 
     private readonly List<(byte[] Key, byte[] Value)> _dictionary = new();
     private readonly List<byte[]> _set = new();
     private ulong _version = 1;
 
-    public void RequireThread()
-    {
-    }
+    public void RequireThread() { }
 
-    public ulong GetListVersion(uint fieldId, string fieldName) =>
-        throw new NotSupportedException();
+    public ulong GetListVersion(uint fieldId, string fieldName) => throw new NotSupportedException();
 
     public int GetListCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
         throw new NotSupportedException();
@@ -25,19 +20,10 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
     public bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
         throw new NotSupportedException();
 
-    public T GetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec) =>
+    public T GetListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec) =>
         throw new NotSupportedException();
 
-    public void SetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec) =>
+    public void SetListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec) =>
         throw new NotSupportedException();
 
     public void InsertListElement<T>(
@@ -45,21 +31,13 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         string fieldName,
         int index,
         T value,
-        ScriptCollectionCodec<T> codec) =>
+        ScriptCollectionCodec<T> codec
+    ) => throw new NotSupportedException();
+
+    public void RemoveListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec) =>
         throw new NotSupportedException();
 
-    public void RemoveListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec) =>
-        throw new NotSupportedException();
-
-    public void ReplaceList<T>(
-        uint fieldId,
-        string fieldName,
-        T[] values,
-        ScriptCollectionCodec<T> codec) =>
+    public void ReplaceList<T>(uint fieldId, string fieldName, T[] values, ScriptCollectionCodec<T> codec) =>
         throw new NotSupportedException();
 
     public ulong GetHashCollectionVersion(uint fieldId, string fieldName)
@@ -72,7 +50,8 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireField(fieldId, fieldName, 2, "Values");
@@ -83,7 +62,8 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireField(fieldId, fieldName, 2, "Values");
@@ -96,7 +76,8 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
-        out TValue value)
+        out TValue value
+    )
         where TKey : notnull
     {
         RequireField(fieldId, fieldName, 2, "Values");
@@ -118,16 +99,14 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
         TValue value,
-        bool addOnly)
+        bool addOnly
+    )
         where TKey : notnull
     {
         RequireField(fieldId, fieldName, 2, "Values");
         byte[] encodedKey = keyCodec.Encode(key);
         byte[] encodedValue = valueCodec.Encode(value);
-        int index = Find(
-            _dictionary.Select(entry => entry.Key),
-            encodedKey,
-            keyCodec.WireEquals);
+        int index = Find(_dictionary.Select(entry => entry.Key), encodedKey, keyCodec.WireEquals);
         if (index >= 0)
         {
             if (addOnly)
@@ -146,15 +125,13 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        TKey key)
+        TKey key
+    )
         where TKey : notnull
     {
         RequireField(fieldId, fieldName, 2, "Values");
         byte[] encodedKey = keyCodec.Encode(key);
-        int index = Find(
-            _dictionary.Select(entry => entry.Key),
-            encodedKey,
-            keyCodec.WireEquals);
+        int index = Find(_dictionary.Select(entry => entry.Key), encodedKey, keyCodec.WireEquals);
         if (index < 0)
             return false;
         _dictionary.RemoveAt(index);
@@ -167,7 +144,8 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        int index)
+        int index
+    )
         where TKey : notnull
     {
         RequireField(fieldId, fieldName, 2, "Values");
@@ -179,7 +157,8 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireField(fieldId, fieldName, 2, "Values");
@@ -189,40 +168,26 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         _version++;
     }
 
-    public int GetHashSetCount<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    public int GetHashSetCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         return _set.Count;
     }
 
-    public bool IsHashSetNull<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    public bool IsHashSetNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         return false;
     }
 
-    public bool HashSetContains<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool HashSetContains<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         byte[] encoded = codec.Encode(element);
         return Find(_set, encoded, codec.WireEquals) >= 0;
     }
 
-    public bool AddHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool AddHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         byte[] encoded = codec.Encode(element);
@@ -233,11 +198,7 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         return true;
     }
 
-    public bool RemoveHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool RemoveHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         byte[] encoded = codec.Encode(element);
@@ -249,20 +210,13 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         return true;
     }
 
-    public T GetHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        int index)
+    public T GetHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, int index)
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         return codec.Decode(_set[index]);
     }
 
-    public void ClearHashSet<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    public void ClearHashSet<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         RequireField(fieldId, fieldName, 3, "Tags");
         if (_set.Count == 0)
@@ -278,23 +232,17 @@ internal sealed class FakeCollectionStorageBackend : IScriptCollectionStorageBac
         throw new InvalidOperationException($"Unexpected collection field {fieldId}:{fieldName}.");
     }
 
-    private static void RequireField(
-        uint fieldId,
-        string fieldName,
-        uint expectedFieldId,
-        string expectedFieldName)
+    private static void RequireField(uint fieldId, string fieldName, uint expectedFieldId, string expectedFieldName)
     {
         if (fieldId != expectedFieldId || fieldName != expectedFieldName)
         {
             throw new InvalidOperationException(
-                $"Expected collection field {expectedFieldId}:{expectedFieldName}, got {fieldId}:{fieldName}.");
+                $"Expected collection field {expectedFieldId}:{expectedFieldName}, got {fieldId}:{fieldName}."
+            );
         }
     }
 
-    private static int Find(
-        IEnumerable<byte[]> values,
-        byte[] candidate,
-        ByteSequenceComparer equals)
+    private static int Find(IEnumerable<byte[]> values, byte[] candidate, ByteSequenceComparer equals)
     {
         int index = 0;
         foreach (byte[] value in values)

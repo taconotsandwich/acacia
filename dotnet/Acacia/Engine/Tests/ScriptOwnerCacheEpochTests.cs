@@ -35,9 +35,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         Assert.Equal([0xb0], ownerB.DynamicField(FieldId).Bytes);
         exchange.MutateOwnerB();
 
-        ownerA.WriteBatch([
-            new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 }),
-        ]);
+        ownerA.WriteBatch([new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 })]);
 
         Assert.Equal([0UL, 10UL, 0UL], exchange.OwnerAKnownRevisions);
         Assert.Throws<InvalidOperationException>(() => ownerB.DynamicField(FieldId));
@@ -56,9 +54,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
 
         Assert.Equal([0xa0], ownerA.DynamicField(FieldId).Bytes);
         Assert.Equal([0xb0], ownerB.DynamicField(FieldId).Bytes);
-        ownerA.WriteBatch([
-            new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 }),
-        ]);
+        ownerA.WriteBatch([new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 })]);
 
         Assert.Equal([0UL, 10UL], exchange.OwnerAKnownRevisions);
         Assert.Throws<InvalidOperationException>(() => ownerB.DynamicField(FieldId));
@@ -76,15 +72,12 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         exchange.BeginNetworkMutation();
         ScriptOwnerCache.ObserveStorageEpoch(exchange.Epoch, reset: false);
         Assert.Throws<InvalidOperationException>(() => initial.DynamicField(FieldId));
-        ScriptOwnerCache refilledDuringDestroy = ScriptOwnerCache.For(
-            EpochExchange.OwnerB,
-            transport);
+        ScriptOwnerCache refilledDuringDestroy = ScriptOwnerCache.For(EpochExchange.OwnerB, transport);
         Assert.Equal([0xb0], refilledDuringDestroy.DynamicField(FieldId).Bytes);
 
         exchange.CommitOwnerBWithPostcommitEpoch();
         ScriptOwnerCache.ObserveStorageEpoch(exchange.Epoch, reset: false);
-        Assert.Throws<InvalidOperationException>(() =>
-            refilledDuringDestroy.DynamicField(FieldId));
+        Assert.Throws<InvalidOperationException>(() => refilledDuringDestroy.DynamicField(FieldId));
         ScriptOwnerCache refreshed = ScriptOwnerCache.For(EpochExchange.OwnerB, transport);
         Assert.Equal([0xb1], refreshed.DynamicField(FieldId).Bytes);
     }
@@ -101,9 +94,8 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         Assert.Equal([0xa0], ownerA.DynamicField(FieldId).Bytes);
         Assert.Equal([0xb0], ownerB.DynamicField(FieldId).Bytes);
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ownerA.WriteBatch([
-                new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa1 }),
-            ]));
+            ownerA.WriteBatch([new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa1 })])
+        );
         Assert.Throws<InvalidOperationException>(() => ownerB.DynamicField(FieldId));
     }
 
@@ -120,9 +112,8 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         exchange.ReturnMismatchedSameEpochFetch = true;
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ownerA.WriteBatch([
-                new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 }),
-            ]));
+            ownerA.WriteBatch([new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 })])
+        );
 
         Assert.Throws<InvalidOperationException>(() => ownerA.DynamicField(FieldId));
         Assert.Throws<InvalidOperationException>(() => ownerB.DynamicField(FieldId));
@@ -137,13 +128,9 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         ScriptOwnerCache ownerA = ScriptOwnerCache.For(EpochExchange.OwnerA, transport);
         Assert.Equal([0xa0], ownerA.DynamicField(FieldId).Bytes);
 
-        ownerA.WriteBatch([
-            new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa1 }),
-        ]);
+        ownerA.WriteBatch([new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa1 })]);
         exchange.ReturnFullSameEpochFetch = true;
-        ownerA.WriteBatch([
-            new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa1 }),
-        ]);
+        ownerA.WriteBatch([new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa1 })]);
 
         Assert.Equal([0xa1], ownerA.DynamicField(FieldId).Bytes);
         Assert.Equal([0UL, 10UL, 11UL], exchange.OwnerAKnownRevisions);
@@ -152,10 +139,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
     [Fact]
     public void Resolved_scope_comparison_ignores_packet_locations_and_occurrence_numbers()
     {
-        var key = new ScriptResolvedReferenceKey(
-            FieldId,
-            ScriptResolvedReferenceRole.DynamicElement,
-            8);
+        var key = new ScriptResolvedReferenceKey(FieldId, ScriptResolvedReferenceRole.DynamicElement, 8);
         var existing = new Dictionary<ScriptResolvedReferenceKey, ScriptResolvedReferenceValue>
         {
             [key] = new ScriptResolvedReferenceValue(
@@ -164,16 +148,17 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
                     FieldId,
                     8,
                     ScriptResolvedReferenceRole.DynamicElement,
-                    ScriptResolvedReferenceFlags.HandlePresent |
-                        ScriptResolvedReferenceFlags.NamePresent,
+                    ScriptResolvedReferenceFlags.HandlePresent | ScriptResolvedReferenceFlags.NamePresent,
                     20,
                     30,
                     40,
                     50,
                     60,
                     200,
-                    9),
-                "Reference"),
+                    9
+                ),
+                "Reference"
+            ),
         };
         var parsed = new Dictionary<ScriptResolvedReferenceKey, ScriptResolvedReferenceValue>
         {
@@ -183,29 +168,28 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
                     FieldId,
                     8,
                     ScriptResolvedReferenceRole.DynamicElement,
-                    ScriptResolvedReferenceFlags.HandlePresent |
-                        ScriptResolvedReferenceFlags.NamePresent,
+                    ScriptResolvedReferenceFlags.HandlePresent | ScriptResolvedReferenceFlags.NamePresent,
                     20,
                     30,
                     40,
                     50,
                     60,
                     400,
-                    9),
-                "Reference"),
+                    9
+                ),
+                "Reference"
+            ),
         };
 
-        Assert.True(ScriptOwnerCache.ResolvedScopeMatches(
-            existing,
-            parsed,
-            static candidate => candidate.FieldId == FieldId));
+        Assert.True(
+            ScriptOwnerCache.ResolvedScopeMatches(existing, parsed, static candidate => candidate.FieldId == FieldId)
+        );
 
         ScriptResolvedReferenceValue value = parsed[key];
         parsed[key] = value with { Record = value.Record with { ReferenceId = 21 } };
-        Assert.False(ScriptOwnerCache.ResolvedScopeMatches(
-            existing,
-            parsed,
-            static candidate => candidate.FieldId == FieldId));
+        Assert.False(
+            ScriptOwnerCache.ResolvedScopeMatches(existing, parsed, static candidate => candidate.FieldId == FieldId)
+        );
     }
 
     [Fact]
@@ -233,9 +217,8 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         exchange.ThrowOnNextFetch = true;
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ownerA.WriteBatch([
-                new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 }),
-            ]));
+            ownerA.WriteBatch([new ScriptBatchFieldWrite(FieldId, FixedOffset: -1, new byte[] { 0xa0 })])
+        );
 
         Assert.Throws<InvalidOperationException>(() => ownerA.DynamicField(FieldId));
         Assert.Throws<InvalidOperationException>(() => ownerB.DynamicField(FieldId));
@@ -251,8 +234,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         ScriptOwnerCache ownerB = ScriptOwnerCache.For(EpochExchange.OwnerB, transport);
         Assert.Equal([0xb0], ownerB.DynamicField(FieldId).Bytes);
 
-        Assert.Throws<ScriptDispatchFatalException>(() =>
-            ownerA.DynamicReferenceField(FieldId));
+        Assert.Throws<ScriptDispatchFatalException>(() => ownerA.DynamicReferenceField(FieldId));
 
         Assert.Throws<InvalidOperationException>(() => ownerB.DynamicField(FieldId));
     }
@@ -280,7 +262,8 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         ScriptOwnerCache.ObserveStorageEpoch(10, reset: false);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptOwnerCache.ObserveStorageEpoch(invalidEpoch, reset: false));
+            ScriptOwnerCache.ObserveStorageEpoch(invalidEpoch, reset: false)
+        );
         Assert.Throws<InvalidOperationException>(() => source.UpdateGraphRevision(2));
         Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(2));
     }
@@ -300,12 +283,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         const ulong typeId = 0x600;
         const ulong layoutId = 0x700;
         var reference = new EpochReference();
-        reference.BindAcaciaReference(
-            entityBits,
-            tableOwnerId,
-            referenceId,
-            typeId,
-            layoutId);
+        reference.BindAcaciaReference(entityBits, tableOwnerId, referenceId, typeId, layoutId);
         RuntimeGCHandle handle = RuntimeGCHandle.Alloc(reference);
         ulong handleBits = unchecked((ulong)RuntimeGCHandle.ToIntPtr(handle).ToInt64());
         try
@@ -325,15 +303,13 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
                     ScriptPacketWire.RetirementIdentitySize,
                     91,
                     0,
-                    11));
+                    11
+                )
+            );
             ScriptPacketWire.WriteDispatchControl(
                 packet.AsSpan(ScriptPacketWire.HeaderSize),
-                new ScriptDispatchControlRecord(
-                    ScriptDispatchControlKind.RetireReferences,
-                    96,
-                    1,
-                    1,
-                    entityBits));
+                new ScriptDispatchControlRecord(ScriptDispatchControlKind.RetireReferences, 96, 1, 1, entityBits)
+            );
             ScriptPacketWire.WriteRetirementIdentity(
                 packet.AsSpan(96),
                 new ScriptRetirementIdentityRecord(
@@ -342,13 +318,16 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
                     typeId,
                     layoutId,
                     handleBits,
-                    ScriptRetirementReason.Sweep));
+                    ScriptRetirementReason.Sweep
+                )
+            );
 
             fixed (byte* pointer = packet)
             {
                 Assert.Equal(
                     (uint)ScriptPacketStatus.Ok,
-                    ScriptDispatchPacket.Invoke((nint)pointer, checked((uint)packet.Length)));
+                    ScriptDispatchPacket.Invoke((nint)pointer, checked((uint)packet.Length))
+                );
             }
 
             Assert.Throws<InvalidOperationException>(() => surviving.DynamicField(FieldId));
@@ -358,12 +337,7 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         {
             if (reference.AcaciaReferenceAttachment.IsAttached)
             {
-                reference.InvalidateAcaciaReference(
-                    entityBits,
-                    tableOwnerId,
-                    referenceId,
-                    typeId,
-                    layoutId);
+                reference.InvalidateAcaciaReference(entityBits, tableOwnerId, referenceId, typeId, layoutId);
                 handle.Free();
             }
             ScriptOwnerCache.EvictAll();
@@ -387,7 +361,8 @@ public sealed partial class ScriptOwnerCacheEpochTests : IDisposable
         try
         {
             Assert.Throws<InvalidOperationException>(() =>
-                ScriptBridge.InvokeDestroy(handle, EpochExchange.OwnerB.EntityBits));
+                ScriptBridge.InvokeDestroy(handle, EpochExchange.OwnerB.EntityBits)
+            );
 
             Assert.Throws<InvalidOperationException>(() => cache.DynamicField(FieldId));
             Assert.Null(MarshalHelper.GetBehaviour(handle));

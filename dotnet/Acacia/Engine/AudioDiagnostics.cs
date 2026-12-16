@@ -25,4 +25,5 @@ public readonly record struct AudioDiagnostics(
     ulong RenderWindow,
     ulong RenderMeasurements,
     ulong StreamWindow,
-    ulong StreamMeasurements);
+    ulong StreamMeasurements
+);

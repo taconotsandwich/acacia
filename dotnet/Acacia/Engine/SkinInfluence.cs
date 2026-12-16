@@ -23,7 +23,8 @@ public struct SkinInfluence : IEquatable<SkinInfluence>
         float weight0,
         float weight1,
         float weight2,
-        float weight3)
+        float weight3
+    )
     {
         Joint0 = joint0;
         Joint1 = joint1;
@@ -47,8 +48,8 @@ public struct SkinInfluence : IEquatable<SkinInfluence>
 
     public override bool Equals(object? obj) => obj is SkinInfluence other && Equals(other);
 
-    public override int GetHashCode() => HashCode.Combine(
-        Joint0, Joint1, Joint2, Joint3, Weight0, Weight1, Weight2, Weight3);
+    public override int GetHashCode() =>
+        HashCode.Combine(Joint0, Joint1, Joint2, Joint3, Weight0, Weight1, Weight2, Weight3);
 
     public static bool operator ==(SkinInfluence left, SkinInfluence right) => left.Equals(right);
 

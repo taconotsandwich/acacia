@@ -31,16 +31,14 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     private readonly JoinTicketSigningKey _joinTicketKey;
     private readonly JoinTicketIssuer _joinTicketIssuer;
     private readonly List<IDisposable> _authenticationResources = new();
+
     // -----------------------------------------------------------------------
     // Native-library probe. Returns true iff `acacia_net` is loadable from
     // this process; used as the gate for any test that crosses the FFI.
     // -----------------------------------------------------------------------
 
-    private static readonly Lazy<NativeFfiProbeResult> _nativeProbe =
-        new(ProbeNativeAvailable);
-    private static bool NativeAvailable => NativeFfiRequirement.Check(
-        "networking",
-        () => _nativeProbe.Value);
+    private static readonly Lazy<NativeFfiProbeResult> NativeProbe = new(ProbeNativeAvailable);
+    private static bool NativeAvailable => NativeFfiRequirement.Check("networking", () => NativeProbe.Value);
 
     private static NativeFfiProbeResult ProbeNativeAvailable()
     {
@@ -50,9 +48,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
         // the symbols reached by ungated managed smoke tests so a missing
         // entry-point fails the probe rather than the test body.
         //
-        string attemptedPath = Path.Combine(
-            AppContext.BaseDirectory,
-            NativeNetworkLibraryFileName());
+        string attemptedPath = Path.Combine(AppContext.BaseDirectory, NativeNetworkLibraryFileName());
         string? selectedPath = File.Exists(attemptedPath) ? attemptedPath : null;
         string[] attemptedPaths = [attemptedPath];
         const string exportName = "acacia_net_message_type_id_from_path";
@@ -66,7 +62,10 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
                 fixed (byte* p = path)
                 {
                     uint hashStatus = NativeMethods.acacia_net_message_type_id_from_path(
-                        (IntPtr)p, path.Length, (IntPtr)(&outId));
+                        (IntPtr)p,
+                        path.Length,
+                        (IntPtr)(&outId)
+                    );
                     if (hashStatus != 0)
                     {
                         // Even the pure hashing path (which needs no world)
@@ -78,15 +77,12 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
                             selectedPath,
                             attemptedPaths,
                             exportName,
-                            $"'{exportName}' returned status {hashStatus}");
+                            $"'{exportName}' returned status {hashStatus}"
+                        );
                     }
                 }
             }
-            return NativeFfiProbeResult.Available(
-                "networking",
-                selectedPath,
-                attemptedPaths,
-                exportName);
+            return NativeFfiProbeResult.Available("networking", selectedPath, attemptedPaths, exportName);
         }
         catch (DllNotFoundException error)
         {
@@ -96,7 +92,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
                 selectedPath,
                 attemptedPaths,
                 null,
-                $"{error.GetType().FullName}: {error.Message}");
+                $"{error.GetType().FullName}: {error.Message}"
+            );
         }
         catch (EntryPointNotFoundException error)
         {
@@ -106,7 +103,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
                 selectedPath,
                 attemptedPaths,
                 exportName,
-                $"{error.GetType().FullName}: {error.Message}");
+                $"{error.GetType().FullName}: {error.Message}"
+            );
         }
         catch (BadImageFormatException error)
         {
@@ -116,7 +114,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
                 selectedPath,
                 attemptedPaths,
                 null,
-                $"{error.GetType().FullName}: {error.Message}");
+                $"{error.GetType().FullName}: {error.Message}"
+            );
         }
         catch (Exception error)
         {
@@ -126,7 +125,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
                 selectedPath,
                 attemptedPaths,
                 exportName,
-                $"{error.GetType().FullName}: {error.Message}");
+                $"{error.GetType().FullName}: {error.Message}"
+            );
         }
     }
 
@@ -147,7 +147,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     public NetworkingIntegrationTests()
     {
-        byte[] secret = Enumerable.Range(1, JoinTicketSigningKey.SecretSize)
+        byte[] secret = Enumerable
+            .Range(1, JoinTicketSigningKey.SecretSize)
             .Select(static value => (byte)value)
             .ToArray();
         _joinTicketKey = JoinTicketSigningKey.FromBytes(7, secret);
@@ -170,16 +171,15 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     {
         JoinTicketAuthenticator authenticator = JoinTicketAuthenticator.Create(
             _joinTicketKey,
-            new JoinTicketValidationOptions { Audience = TestJoinAudience });
+            new JoinTicketValidationOptions { Audience = TestJoinAudience }
+        );
         _authenticationResources.Add(authenticator);
         return authenticator;
     }
 
     private NetworkCredentials NewCredentials()
     {
-        using IssuedJoinTicket ticket = _joinTicketIssuer.Issue(
-            Guid.NewGuid(),
-            TimeSpan.FromSeconds(30));
+        using IssuedJoinTicket ticket = _joinTicketIssuer.Issue(Guid.NewGuid(), TimeSpan.FromSeconds(30));
         NetworkCredentials credentials = ticket.CreateCredentials();
         _authenticationResources.Add(credentials);
         return credentials;
@@ -189,8 +189,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
         ushort port,
         string host = "127.0.0.1",
         string path = "/",
-        WebSocketServerSecurity? security = null) =>
-        NetworkServerOptions.WebSocket(port, NewAuthenticator(), host, path, security);
+        WebSocketServerSecurity? security = null
+    ) => NetworkServerOptions.WebSocket(port, NewAuthenticator(), host, path, security);
 
     private NetworkClientOptions WebSocketClient(NetworkEndpoint endpoint) =>
         NetworkClientOptions.WebSocket(
@@ -198,7 +198,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
             NewCredentials(),
             endpoint.Secure
                 ? NetworkCredentialTransportPolicy.RequireEncryption
-                : NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment);
+                : NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment
+        );
 
     private static int _registered;
 
@@ -216,22 +217,19 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     /// </summary>
     private static void EnsureTestMessagesRegistered()
     {
-        if (Interlocked.Exchange(ref _registered, 1) != 0) return;
+        if (Interlocked.Exchange(ref _registered, 1) != 0)
+            return;
 
         SafeRegister<Ping>(PingTypeId, PingEncode, PingDecode);
         SafeRegister<Pong>(PongTypeId, PongEncode, PongDecode);
     }
 
-    private static void SafeRegister<T>(
-        ulong typeId,
-        EncodeDelegate<T> encode,
-        DecodeDelegate<T> decode)
+    private static void SafeRegister<T>(ulong typeId, EncodeDelegate<T> encode, DecodeDelegate<T> decode)
         where T : struct, INetMessage
     {
         try
         {
-            NetTypeRegistry.Register<T>(
-                typeId, ChannelKind.ReliableOrdered, encode, decode, encodeBufferHint: 16);
+            NetTypeRegistry.Register<T>(typeId, ChannelKind.ReliableOrdered, encode, decode, encodeBufferHint: 16);
         }
         catch (DllNotFoundException)
         {
@@ -245,10 +243,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     // The type id of the canonical type name, as the C# source generator
     // would emit it for a [NetMessage].
-    public static readonly ulong PingTypeId =
-        XxHash64.HashUtf8("Acacia.Engine.Tests.Ping");
-    public static readonly ulong PongTypeId =
-        XxHash64.HashUtf8("Acacia.Engine.Tests.Pong");
+    public static readonly ulong PingTypeId = XxHash64.HashUtf8("Acacia.Engine.Tests.Ping");
+    public static readonly ulong PongTypeId = XxHash64.HashUtf8("Acacia.Engine.Tests.Pong");
 
     private static int PingEncode(in Ping value, Span<byte> dest)
     {

@@ -1,19 +1,19 @@
 using System.Numerics;
 using Acacia.Engine.Cameras2D;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
 
 public class CameraBlend2DTests
 {
-    private static CameraState2D At(float x) => new()
-    {
-        Position = new Vector2(x, 0f),
-        Rotation = 0f,
-        Zoom = 1f,
-        Background = new Vector4(0f, 0f, 0f, 1f),
-    };
+    private static CameraState2D At(float x) =>
+        new()
+        {
+            Position = new Vector2(x, 0f),
+            Rotation = 0f,
+            Zoom = 1f,
+            Background = new Vector4(0f, 0f, 0f, 1f),
+        };
 
     [Fact]
     public void FirstTarget_SnapsImmediately_NoBlend()

@@ -3,7 +3,8 @@ namespace Acacia.Engine.Animation3D;
 
 public readonly record struct AnimationClipSource(
     AssetRef<AnimationClipAsset> Clip,
-    AssetRef<RetargetMapAsset>? RetargetMap = null)
+    AssetRef<RetargetMapAsset>? RetargetMap = null
+)
 {
     public static implicit operator AnimationClipSource(AssetRef<AnimationClipAsset> clip) => new(clip);
 

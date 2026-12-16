@@ -4,12 +4,13 @@ internal static unsafe class AudioInterop
 {
     internal delegate int TextReader(uint id, IntPtr buffer, int capacity);
 
-    internal static bool ReadBool(byte value, string operation) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(NativeErrors.Describe(operation)),
-    };
+    internal static bool ReadBool(byte value, string operation) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(NativeErrors.Describe(operation)),
+        };
 
     internal static void Check(StatusCode status, string operation)
     {
@@ -34,7 +35,8 @@ internal static unsafe class AudioInterop
     internal static string ReadEntityString(
         Entity entity,
         Func<Entity, IntPtr, int, IntPtr, StatusCode> reader,
-        string operation)
+        string operation
+    )
     {
         int length;
         Check(reader(entity, IntPtr.Zero, 0, (IntPtr)(&length)), operation);
@@ -50,7 +52,8 @@ internal static unsafe class AudioInterop
         Entity entity,
         string value,
         Func<Entity, IntPtr, int, StatusCode> writer,
-        string operation)
+        string operation
+    )
     {
         ArgumentNullException.ThrowIfNull(value);
         byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value);
@@ -61,7 +64,8 @@ internal static unsafe class AudioInterop
     internal static string? ReadOptionalEntityString(
         Entity entity,
         Func<Entity, IntPtr, IntPtr, int, IntPtr, StatusCode> reader,
-        string operation)
+        string operation
+    )
     {
         byte has;
         int length;
@@ -80,7 +84,8 @@ internal static unsafe class AudioInterop
         Entity entity,
         string? value,
         Func<Entity, byte, IntPtr, int, StatusCode> writer,
-        string operation)
+        string operation
+    )
     {
         if (value is null)
         {
@@ -92,10 +97,7 @@ internal static unsafe class AudioInterop
             Check(writer(entity, 1, (IntPtr)buffer, bytes.Length), operation);
     }
 
-    internal static float ReadEntityFloat(
-        Entity entity,
-        Func<Entity, IntPtr, StatusCode> reader,
-        string operation)
+    internal static float ReadEntityFloat(Entity entity, Func<Entity, IntPtr, StatusCode> reader, string operation)
     {
         float value;
         Check(reader(entity, (IntPtr)(&value)), operation);
@@ -106,6 +108,6 @@ internal static unsafe class AudioInterop
         Entity entity,
         float value,
         Func<Entity, float, StatusCode> writer,
-        string operation)
-        => Check(writer(entity, value), operation);
+        string operation
+    ) => Check(writer(entity, value), operation);
 }

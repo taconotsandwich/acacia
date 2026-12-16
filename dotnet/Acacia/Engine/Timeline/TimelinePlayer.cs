@@ -28,14 +28,19 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
     private float _currentTime;
     private float _previousTime;
+
     [SerializeField]
     private float _speed = 1f;
+
     [SerializeField]
     private float _weight = 1f;
+
     [SerializeField]
     private WrapMode _wrapMode = WrapMode.Once;
+
     [SerializeField]
     private float _initialTime = 0f;
+
     /// <summary>Playback direction for PingPong mode. +1 forward, -1 backward.</summary>
     private int _direction = 1;
 
@@ -76,12 +81,16 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     }
 
     private void AssignTimeline(
-        TimelineDefinition asset, TimelineBindingSet bindings, bool retainAuthoredSource,
-        ref CallbackFailures failures)
+        TimelineDefinition asset,
+        TimelineBindingSet bindings,
+        bool retainAuthoredSource,
+        ref CallbackFailures failures
+    )
     {
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(bindings);
-        if (IsReplaying) throw new InvalidOperationException("Cannot replace a timeline during checkpoint replay.");
+        if (IsReplaying)
+            throw new InvalidOperationException("Cannot replace a timeline during checkpoint replay.");
 
         var binders = TimelineRegistry.CreateBinders(asset);
         // Load before releasing the replaced binders so an asset both timelines use stays loaded.
@@ -97,7 +106,8 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         Bindings = bindings;
         _binders = binders;
         _trackMuted = new bool[asset.Tracks.Count];
-        if (!retainAuthoredSource) ReleaseAuthoredSource();
+        if (!retainAuthoredSource)
+            ReleaseAuthoredSource();
         ResolveMarkerHandlers(asset, _markerHandlers);
         _reconcilePending = true;
     }
@@ -123,7 +133,8 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
                 new TimelineValidationDiagnostic(
                     TimelineDiagnosticSeverity.Error,
                     "TimelineMissing",
-                    "timeline player has no timeline assigned"),
+                    "timeline player has no timeline assigned"
+                ),
             };
         }
 
@@ -141,12 +152,14 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
     private static void ResolveMarkerHandlers(
         TimelineDefinition asset,
-        Dictionary<MarkerTypeId, ITimelineMarkerHandler> handlers)
+        Dictionary<MarkerTypeId, ITimelineMarkerHandler> handlers
+    )
     {
         handlers.Clear();
         foreach (var marker in asset.Markers)
         {
-            if (handlers.ContainsKey(marker.TypeId)) continue;
+            if (handlers.ContainsKey(marker.TypeId))
+                continue;
             if (TimelineRegistry.TryCreateMarkerHandler(marker.TypeId, out var handler) && handler is not null)
                 handlers[marker.TypeId] = handler;
         }
@@ -238,11 +251,11 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         catch (AggregateException failures)
         {
             foreach (var failure in failures.InnerExceptions)
-                s_errorSink($"TimelinePlayer on {Entity}: {failure}");
+                _errorSink($"TimelinePlayer on {Entity}: {failure}");
         }
         catch (Exception failure) when (failure is not EngineAccessException)
         {
-            s_errorSink($"TimelinePlayer on {Entity}: {failure}");
+            _errorSink($"TimelinePlayer on {Entity}: {failure}");
         }
     }
 
@@ -259,18 +272,27 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     /// </summary>
     internal void Tick(float deltaTime)
     {
-        if (_ticking) throw new InvalidOperationException("Timeline tick cannot reenter.");
+        if (_ticking)
+            throw new InvalidOperationException("Timeline tick cannot reenter.");
         _ticking = true;
-        try { TickCore(deltaTime); }
-        finally { _ticking = false; }
+        try
+        {
+            TickCore(deltaTime);
+        }
+        finally
+        {
+            _ticking = false;
+        }
     }
 
     private void TickCore(float deltaTime)
     {
         RefreshAuthoredTimeline();
-        if (State != PlaybackState.Playing) return;
+        if (State != PlaybackState.Playing)
+            return;
 
-        if (Timeline is null) return;
+        if (Timeline is null)
+            return;
 
         float effectiveDelta = deltaTime * _speed * _direction;
         var failures = new CallbackFailures();
@@ -292,10 +314,9 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
                 break;
 
             default:
-                failures.Add(new ArgumentOutOfRangeException(
-                    nameof(WrapMode),
-                    WrapMode,
-                    "Unsupported timeline wrap mode."));
+                failures.Add(
+                    new ArgumentOutOfRangeException(nameof(WrapMode), WrapMode, "Unsupported timeline wrap mode.")
+                );
                 Stop(ref failures);
                 failures.ThrowIfAny();
                 return;
@@ -307,15 +328,19 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         _currentTime = newTime;
 
         // A finished timeline holds only properties still contributing at its endpoint.
-        if (State == PlaybackState.Stopped) ReleaseAllProperties(ref failures);
+        if (State == PlaybackState.Stopped)
+            ReleaseAllProperties(ref failures);
         else
         {
-            if (finished) HoldEndingProperties(newTime, ref failures);
+            if (finished)
+                HoldEndingProperties(newTime, ref failures);
             ReleaseUnclaimedProperties(ref failures);
         }
-        if (finished) State = PlaybackState.Stopped;
+        if (finished)
+            State = PlaybackState.Stopped;
         // Also covers a callback that stopped the player during this tick.
-        if (State == PlaybackState.Stopped) ExitAllClips(ref failures);
+        if (State == PlaybackState.Stopped)
+            ExitAllClips(ref failures);
         if (finished && !SuppressReplayEvents)
         {
             try
@@ -362,7 +387,8 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
     private float AdvanceLoop(float effectiveDelta, ref CallbackFailures failures)
     {
-        if (Timeline is null) return _currentTime;
+        if (Timeline is null)
+            return _currentTime;
         float duration = Timeline.Duration;
         if (duration <= 0f)
         {

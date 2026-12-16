@@ -8,7 +8,8 @@ public readonly struct TouchscreenDevice
 
     public Touch GetTouch(int index)
     {
-        if (index < 0 || !TryRead(index, out var touch)) throw new ArgumentOutOfRangeException(nameof(index));
+        if (index < 0 || !TryRead(index, out var touch))
+            throw new ArgumentOutOfRangeException(nameof(index));
         return touch;
     }
 
@@ -19,8 +20,17 @@ public readonly struct TouchscreenDevice
         InputTouch value = default;
         byte found = NativeMethods.acacia_input_get_touch(index, (IntPtr)(&value));
         InputGuards.RequireBoolByte(found, nameof(found));
-        touch = found == 0 ? default : new(value.FingerId, (TouchPhase)value.Phase,
-            new(value.PositionX, value.PositionY), new(value.DeltaX, value.DeltaY), value.Pressure, value.Radius);
+        touch =
+            found == 0
+                ? default
+                : new(
+                    value.FingerId,
+                    (TouchPhase)value.Phase,
+                    new(value.PositionX, value.PositionY),
+                    new(value.DeltaX, value.DeltaY),
+                    value.Pressure,
+                    value.Radius
+                );
         return found != 0;
     }
 }

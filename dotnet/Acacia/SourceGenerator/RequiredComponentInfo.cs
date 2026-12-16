@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using Microsoft.CodeAnalysis;
-
 namespace Acacia.SourceGenerator
 {
     /// <summary>A class attribute whose arguments the script cannot carry.</summary>

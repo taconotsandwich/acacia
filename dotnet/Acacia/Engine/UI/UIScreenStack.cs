@@ -26,9 +26,7 @@ public static class UIScreenStack
         byte popped;
         unsafe
         {
-            ThrowIfFailed(
-                NativeMethods.acacia_ui_screen_pop(windowId, (nint)(&popped)),
-                "Failed to pop UI screen");
+            ThrowIfFailed(NativeMethods.acacia_ui_screen_pop(windowId, (nint)(&popped)), "Failed to pop UI screen");
         }
         return popped != 0;
     }
@@ -44,7 +42,8 @@ public static class UIScreenStack
         {
             ThrowIfFailed(
                 NativeMethods.acacia_ui_screen_depth(windowId, (nint)(&depth)),
-                "Failed to read UI screen stack depth");
+                "Failed to read UI screen stack depth"
+            );
         }
         return depth;
     }
@@ -61,7 +60,8 @@ public static class UIScreenStack
         {
             ThrowIfFailed(
                 NativeMethods.acacia_ui_screen_top(windowId, (nint)(&canvasBits), (nint)(&screenId)),
-                "Failed to read top UI screen");
+                "Failed to read top UI screen"
+            );
         }
         if (canvasBits == 0 || screenId == 0)
             return null;
@@ -78,9 +78,7 @@ public static class UIScreenStack
         byte[]? mapBytes = string.IsNullOrEmpty(descriptor.ContextMap)
             ? null
             : Encoding.UTF8.GetBytes(descriptor.ContextMap);
-        byte[]? nameBytes = string.IsNullOrEmpty(descriptor.Name)
-            ? null
-            : Encoding.UTF8.GetBytes(descriptor.Name);
+        byte[]? nameBytes = string.IsNullOrEmpty(descriptor.Name) ? null : Encoding.UTF8.GetBytes(descriptor.Name);
 
         ulong screenId;
         unsafe
@@ -102,7 +100,8 @@ public static class UIScreenStack
                         mapBytes?.Length ?? 0,
                         (nint)namePtr,
                         nameBytes?.Length ?? 0,
-                        (nint)(&screenId))
+                        (nint)(&screenId)
+                    )
                     : NativeMethods.acacia_ui_screen_push(
                         descriptor.Canvas.Inner,
                         modal,
@@ -113,7 +112,8 @@ public static class UIScreenStack
                         mapBytes?.Length ?? 0,
                         (nint)namePtr,
                         nameBytes?.Length ?? 0,
-                        (nint)(&screenId));
+                        (nint)(&screenId)
+                    );
                 ThrowIfFailed(status, replace ? "Failed to replace UI screen" : "Failed to push UI screen");
             }
         }

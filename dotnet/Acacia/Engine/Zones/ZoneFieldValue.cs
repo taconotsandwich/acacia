@@ -6,46 +6,75 @@ namespace Acacia.Engine.Zones;
 public abstract record ZoneFieldValue
 {
     private ZoneFieldValue() { }
+
     public sealed record Bool(bool Value) : ZoneFieldValue;
+
     public sealed record I32(int Value) : ZoneFieldValue;
+
     public sealed record U32(uint Value) : ZoneFieldValue;
+
     public sealed record F32(float Value) : ZoneFieldValue;
+
     public sealed record Vec2(Vector2 Value) : ZoneFieldValue;
+
     public sealed record Vec3(Vector3 Value) : ZoneFieldValue;
+
     public sealed record Vec4(Vector4 Value) : ZoneFieldValue;
+
     public sealed record Color(EngineColor Value) : ZoneFieldValue;
+
     public sealed record Enum(int Value) : ZoneFieldValue;
+
     public sealed record AssetReference(AssetId Value) : ZoneFieldValue;
+
     public sealed record NameReference(string Value) : ZoneFieldValue;
 
-    internal ZoneValueKind Kind => this switch
-    {
-        Bool => ZoneValueKind.Bool, I32 => ZoneValueKind.I32, U32 => ZoneValueKind.U32,
-        F32 => ZoneValueKind.F32, Vec2 => ZoneValueKind.Vec2, Vec3 => ZoneValueKind.Vec3,
-        Vec4 => ZoneValueKind.Vec4, Color => ZoneValueKind.Color, Enum => ZoneValueKind.Enum,
-        AssetReference => ZoneValueKind.AssetReference, NameReference => ZoneValueKind.NameReference,
-        _ => throw new InvalidOperationException(),
-    };
-
-    internal object WireValue => this switch
-    {
-        Bool v => v.Value, I32 v => v.Value, U32 v => v.Value, F32 v => v.Value,
-        Vec2 v => new object[] { v.Value.X, v.Value.Y },
-        Vec3 v => new object[] { v.Value.X, v.Value.Y, v.Value.Z },
-        Vec4 v => new object[] { v.Value.X, v.Value.Y, v.Value.Z, v.Value.W },
-        Color v => new Dictionary<string, object>(StringComparer.Ordinal)
+    internal ZoneValueKind Kind =>
+        this switch
         {
-            ["r"] = v.Value.R, ["g"] = v.Value.G, ["b"] = v.Value.B, ["a"] = v.Value.A,
-        },
-        Enum v => v.Value, AssetReference v => v.Value.Value.ToString(), NameReference v => v.Value,
-        _ => throw new InvalidOperationException(),
-    };
+            Bool => ZoneValueKind.Bool,
+            I32 => ZoneValueKind.I32,
+            U32 => ZoneValueKind.U32,
+            F32 => ZoneValueKind.F32,
+            Vec2 => ZoneValueKind.Vec2,
+            Vec3 => ZoneValueKind.Vec3,
+            Vec4 => ZoneValueKind.Vec4,
+            Color => ZoneValueKind.Color,
+            Enum => ZoneValueKind.Enum,
+            AssetReference => ZoneValueKind.AssetReference,
+            NameReference => ZoneValueKind.NameReference,
+            _ => throw new InvalidOperationException(),
+        };
+
+    internal object WireValue =>
+        this switch
+        {
+            Bool v => v.Value,
+            I32 v => v.Value,
+            U32 v => v.Value,
+            F32 v => v.Value,
+            Vec2 v => new object[] { v.Value.X, v.Value.Y },
+            Vec3 v => new object[] { v.Value.X, v.Value.Y, v.Value.Z },
+            Vec4 v => new object[] { v.Value.X, v.Value.Y, v.Value.Z, v.Value.W },
+            Color v => new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["r"] = v.Value.R,
+                ["g"] = v.Value.G,
+                ["b"] = v.Value.B,
+                ["a"] = v.Value.A,
+            },
+            Enum v => v.Value,
+            AssetReference v => v.Value.Value.ToString(),
+            NameReference v => v.Value,
+            _ => throw new InvalidOperationException(),
+        };
 
     internal static ZoneFieldValue FromWire(ZoneValueKind kind, object value)
     {
-        float Number(object v) => v is double or float or long or int
-            ? checked((float)Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture))
-            : throw new ZoneError(ZoneErrorCode.InvalidValue, "Numeric field value expected.");
+        float Number(object v) =>
+            v is double or float or long or int
+                ? checked((float)Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture))
+                : throw new ZoneError(ZoneErrorCode.InvalidValue, "Numeric field value expected.");
         float[] Vector(int size)
         {
             if (value is not IReadOnlyList<object> values || values.Count != size)
@@ -54,13 +83,19 @@ public abstract record ZoneFieldValue
         }
         EngineColor ParseColor()
         {
-            if (value is not IReadOnlyDictionary<string, object> table || table.Count != 4
+            if (
+                value is not IReadOnlyDictionary<string, object> table
+                || table.Count != 4
                 || !table.TryGetValue("r", out object? r)
                 || !table.TryGetValue("g", out object? g)
                 || !table.TryGetValue("b", out object? b)
-                || !table.TryGetValue("a", out object? a))
+                || !table.TryGetValue("a", out object? a)
+            )
                 throw new ZoneError(ZoneErrorCode.InvalidValue, "Color value must provide r, g, b, and a.");
-            try { return new EngineColor(Number(r), Number(g), Number(b), Number(a)); }
+            try
+            {
+                return new EngineColor(Number(r), Number(g), Number(b), Number(a));
+            }
             catch (Exception error) when (error is ArgumentOutOfRangeException or OverflowException)
             {
                 throw new ZoneError(ZoneErrorCode.InvalidValue, "Color channels must be finite values within 0..=1.");
@@ -83,13 +118,17 @@ public abstract record ZoneFieldValue
         };
     }
 
-    internal IEnumerable<double> Components => this switch
-    {
-        I32 v => new double[] { v.Value }, U32 v => new double[] { v.Value }, F32 v => new double[] { v.Value },
-        Enum v => new double[] { v.Value }, Vec2 v => new double[] { v.Value.X, v.Value.Y },
-        Vec3 v => new double[] { v.Value.X, v.Value.Y, v.Value.Z },
-        Vec4 v => new double[] { v.Value.X, v.Value.Y, v.Value.Z, v.Value.W },
-        Color v => new double[] { v.Value.R, v.Value.G, v.Value.B, v.Value.A },
-        _ => Array.Empty<double>(),
-    };
+    internal IEnumerable<double> Components =>
+        this switch
+        {
+            I32 v => new double[] { v.Value },
+            U32 v => new double[] { v.Value },
+            F32 v => new double[] { v.Value },
+            Enum v => new double[] { v.Value },
+            Vec2 v => new double[] { v.Value.X, v.Value.Y },
+            Vec3 v => new double[] { v.Value.X, v.Value.Y, v.Value.Z },
+            Vec4 v => new double[] { v.Value.X, v.Value.Y, v.Value.Z, v.Value.W },
+            Color v => new double[] { v.Value.R, v.Value.G, v.Value.B, v.Value.A },
+            _ => Array.Empty<double>(),
+        };
 }

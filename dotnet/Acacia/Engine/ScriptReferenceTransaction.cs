@@ -10,7 +10,8 @@ internal static partial class ScriptReferenceTransaction
             ScriptAdoptionNodeData node,
             ScriptAdoptionIdentityRecord identity,
             ManagedGCHandle handle,
-            ulong value)
+            ulong value
+        )
         {
             Node = node;
             Identity = identity;
@@ -25,12 +26,13 @@ internal static partial class ScriptReferenceTransaction
         internal bool NativeOwns { get; set; }
     }
 
-    private static long s_requestId;
+    private static long _requestId;
 
     internal static ulong Execute(
         ScriptOwnerKey owner,
         ScriptReferenceCapturedMutation mutation,
-        ScriptPacketTransport? transport = null)
+        ScriptPacketTransport? transport = null
+    )
     {
         owner.Validate();
         ArgumentNullException.ThrowIfNull(mutation);
@@ -48,7 +50,8 @@ internal static partial class ScriptReferenceTransaction
             mutation.ExternalTableOwnerId,
             patches,
             nodes,
-            NextRequestId());
+            NextRequestId()
+        );
         ulong transactionId = 0;
         var pendingHandles = new List<PendingHandle>(nodes.Count);
         bool retainHandles = false;
@@ -63,7 +66,8 @@ internal static partial class ScriptReferenceTransaction
                 receipt = ParsePrepareReceipt(response, nodes.Count);
                 ScriptOwnerCache.ObserveStorageEpoch(
                     response.Header.StorageEpoch,
-                    reset: (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0);
+                    reset: (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0
+                );
             }
             catch (ScriptPacketException error) when (!error.Fatal)
             {
@@ -75,7 +79,8 @@ internal static partial class ScriptReferenceTransaction
                 throw FatalTransaction(
                     owner,
                     "Script reference PREPARE response could not be observed safely",
-                    [error]);
+                    [error]
+                );
             }
 
             PreparedPlan plan;
@@ -85,13 +90,16 @@ internal static partial class ScriptReferenceTransaction
                     ScriptPacketRequests.TransactionHeader(
                         ScriptPacketOpcode.FetchPrepared,
                         NextRequestId(),
-                        transactionId),
-                    checked((int)receipt.FetchBytes));
+                        transactionId
+                    ),
+                    checked((int)receipt.FetchBytes)
+                );
                 response.ThrowIfFailed("Script reference prepared-plan fetch");
                 plan = ParsePreparedPlan(response, receipt, nodes, owner.EntityBits);
                 ScriptOwnerCache.ObserveStorageEpoch(
                     response.Header.StorageEpoch,
-                    reset: (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0);
+                    reset: (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0
+                );
             }
             catch (ScriptPacketException error) when (!error.Fatal)
             {
@@ -103,17 +111,18 @@ internal static partial class ScriptReferenceTransaction
                 throw FatalTransaction(
                     owner,
                     "Script reference FETCH_PREPARED response could not be observed safely",
-                    [error]);
+                    [error]
+                );
             }
 
             BindAndAllocate(owner.EntityBits, nodes, plan.Adoptions, pendingHandles);
             foreach (ScriptRetirementIdentityRecord retirement in plan.Retirements)
                 ScriptReferenceHandleRegistry.ValidateRetirement(retirement, owner.EntityBits);
             ScriptDigest128 planDigest = new(receipt.DigestLow, receipt.DigestHigh);
-            ScriptDigest128 retirementDigest =
-                ScriptTransactionDigests.RetirementAcknowledgement(
-                    planDigest,
-                    plan.Retirements);
+            ScriptDigest128 retirementDigest = ScriptTransactionDigests.RetirementAcknowledgement(
+                planDigest,
+                plan.Retirements
+            );
             ScriptCommitHandleRecord[] handles = pendingHandles
                 .Select(handle => new ScriptCommitHandleRecord(
                     handle.Identity.LocalId,
@@ -122,12 +131,15 @@ internal static partial class ScriptReferenceTransaction
                     handle.Identity.TableOwnerId,
                     handle.Identity.ReferenceId,
                     handle.Identity.TypeId,
-                    handle.Identity.LayoutId))
+                    handle.Identity.LayoutId
+                ))
                 .ToArray();
-            uint handlesOffset = handles.Length == 0
-                ? 0
-                : checked((uint)ScriptPacketWire.Align8(
-                    ScriptPacketWire.HeaderSize + ScriptPacketWire.CommitBodySize));
+            uint handlesOffset =
+                handles.Length == 0
+                    ? 0
+                    : checked(
+                        (uint)ScriptPacketWire.Align8(ScriptPacketWire.HeaderSize + ScriptPacketWire.CommitBodySize)
+                    );
             var body = new ScriptCommitBodyRecord(
                 planDigest.Low,
                 planDigest.High,
@@ -136,12 +148,14 @@ internal static partial class ScriptReferenceTransaction
                 handlesOffset,
                 checked((uint)handles.Length),
                 checked((uint)plan.Retirements.Length),
-                0);
+                0
+            );
             ScriptPacketRequest commitRequest = ScriptPacketRequests.Commit(
                 body,
                 handles,
                 NextRequestId(),
-                transactionId);
+                transactionId
+            );
             ScriptPacketResponse commitResponse;
             try
             {
@@ -160,7 +174,8 @@ internal static partial class ScriptReferenceTransaction
                             AdoptedOwner(owner.EntityBits, pending.Identity),
                             pending.Node.Reference,
                             pending.Handle,
-                            pending.Value);
+                            pending.Value
+                        );
                     }
                     catch (Exception quarantineFailure)
                     {
@@ -171,7 +186,8 @@ internal static partial class ScriptReferenceTransaction
                 throw FatalTransaction(
                     owner,
                     "Script reference COMMIT outcome is ambiguous; retained all proposed handles",
-                    failures);
+                    failures
+                );
             }
 
             using (commitResponse)
@@ -192,43 +208,36 @@ internal static partial class ScriptReferenceTransaction
                 {
                     if (commitResponse.Header.StorageEpoch == 0)
                     {
-                        throw new InvalidDataException(
-                            "Committed reference transaction returned storage epoch zero.");
+                        throw new InvalidDataException("Committed reference transaction returned storage epoch zero.");
                     }
-                    ScriptOwnerCache.ObserveStorageEpoch(
-                        commitResponse.Header.StorageEpoch,
-                        reset: true);
+                    ScriptOwnerCache.ObserveStorageEpoch(commitResponse.Header.StorageEpoch, reset: true);
                     commitReceipt = ParseCommitReceipt(
                         commitResponse,
                         planDigest,
                         plan.Adoptions.Length,
-                        plan.Retirements.Length);
+                        plan.Retirements.Length
+                    );
                 }
                 catch (Exception error)
                 {
                     committedFailures.Add(error);
                 }
 
-                ReconcileCommittedState(
-                    owner,
-                    nodes,
-                    pendingHandles,
-                    plan.Retirements,
-                    committedFailures);
+                ReconcileCommittedState(owner, nodes, pendingHandles, plan.Retirements, committedFailures);
                 if (committedFailures.Count != 0)
                 {
                     throw FatalTransaction(
                         owner,
                         "Committed reference transaction could not be reconciled safely",
-                        committedFailures);
+                        committedFailures
+                    );
                 }
                 return commitReceipt.TableOwnerId;
             }
         }
         catch (Exception error)
         {
-            if (!retainHandles &&
-                (error is IScriptDispatchFatal or ScriptPacketException { Fatal: true }))
+            if (!retainHandles && (error is IScriptDispatchFatal or ScriptPacketException { Fatal: true }))
             {
                 ScriptOwnerCache.EvictAll();
             }
@@ -238,15 +247,14 @@ internal static partial class ScriptReferenceTransaction
                 try
                 {
                     using ScriptPacketResponse abort = packetTransport.Send(
-                        ScriptPacketRequests.TransactionHeader(
-                            ScriptPacketOpcode.Abort,
-                            NextRequestId(),
-                            transactionId));
+                        ScriptPacketRequests.TransactionHeader(ScriptPacketOpcode.Abort, NextRequestId(), transactionId)
+                    );
                     abort.ThrowIfFailed("Script reference abort");
                     RequireHeaderOnly(abort, "ABORT");
                     ScriptOwnerCache.ObserveStorageEpoch(
                         abort.Header.StorageEpoch,
-                        reset: (abort.Header.Flags & ScriptPacketFlags.ResetCaches) != 0);
+                        reset: (abort.Header.Flags & ScriptPacketFlags.ResetCaches) != 0
+                    );
                 }
                 catch (Exception abortFailure)
                 {
@@ -268,7 +276,8 @@ internal static partial class ScriptReferenceTransaction
                             pending.Identity.TableOwnerId,
                             pending.Identity.ReferenceId,
                             pending.Identity.TypeId,
-                            pending.Identity.LayoutId);
+                            pending.Identity.LayoutId
+                        );
                     }
                 }
                 catch (Exception cleanupFailure)
@@ -291,14 +300,16 @@ internal static partial class ScriptReferenceTransaction
                     throw FatalTransaction(
                         owner,
                         "Script reference transaction received a fatal native response",
-                        [error]);
+                        [error]
+                    );
                 }
                 if (error is InvalidDataException or OverflowException)
                 {
                     throw FatalTransaction(
                         owner,
                         "Script reference transaction response violated the trusted packet contract",
-                        [error]);
+                        [error]
+                    );
                 }
                 throw;
             }
@@ -306,10 +317,7 @@ internal static partial class ScriptReferenceTransaction
             if (abortError is not null)
                 failures.Add(abortError);
             failures.AddRange(cleanupErrors);
-            throw FatalTransaction(
-                owner,
-                "Script reference transaction failed and cleanup was not clean",
-                failures);
+            throw FatalTransaction(owner, "Script reference transaction failed and cleanup was not clean", failures);
         }
     }
 
@@ -318,7 +326,8 @@ internal static partial class ScriptReferenceTransaction
         IReadOnlyList<ScriptAdoptionNodeData> nodes,
         IReadOnlyList<PendingHandle> pendingHandles,
         IReadOnlyList<ScriptRetirementIdentityRecord> retirements,
-        List<Exception> failures)
+        List<Exception> failures
+    )
     {
         try
         {
@@ -347,7 +356,8 @@ internal static partial class ScriptReferenceTransaction
                     AdoptedOwner(owner.EntityBits, pending.Identity),
                     pending.Node.Reference,
                     pending.Handle,
-                    pending.Value);
+                    pending.Value
+                );
             }
             catch (Exception error)
             {
@@ -367,36 +377,33 @@ internal static partial class ScriptReferenceTransaction
         }
     }
 
-    private static ScriptOwnerKey AdoptedOwner(
-        ulong entityBits,
-        ScriptAdoptionIdentityRecord identity)
-        => new(
+    private static ScriptOwnerKey AdoptedOwner(ulong entityBits, ScriptAdoptionIdentityRecord identity) =>
+        new(
             ScriptOwnerKind.Reference,
             entityBits,
             identity.TypeId,
             identity.LayoutId,
             identity.TableOwnerId,
-            identity.ReferenceId);
+            identity.ReferenceId
+        );
 
     private static ScriptDispatchFatalException FatalTransaction(
         ScriptOwnerKey owner,
         string message,
-        IReadOnlyList<Exception> failures)
+        IReadOnlyList<Exception> failures
+    )
     {
         string details = string.Join(
             " | ",
-            failures.Select(static error => $"{error.GetType().Name}: {error.Message}"));
-        string ownerText =
-            $"owner {owner.Kind} entity 0x{owner.EntityBits:X16} type 0x{owner.TypeId:X16}";
+            failures.Select(static error => $"{error.GetType().Name}: {error.Message}")
+        );
+        string ownerText = $"owner {owner.Kind} entity 0x{owner.EntityBits:X16} type 0x{owner.TypeId:X16}";
         return new ScriptDispatchFatalException(
-            details.Length == 0
-                ? $"{message} ({ownerText})."
-                : $"{message} ({ownerText}): {details}");
+            details.Length == 0 ? $"{message} ({ownerText})." : $"{message} ({ownerText}): {details}"
+        );
     }
 
-    private static List<ScriptFieldPatch> BuildPatches(
-        ScriptOwnerCache cache,
-        ScriptReferenceCapturedMutation mutation)
+    private static List<ScriptFieldPatch> BuildPatches(ScriptOwnerCache cache, ScriptReferenceCapturedMutation mutation)
     {
         var patches = new List<ScriptFieldPatch>(mutation.Patches.Length);
         foreach (ScriptReferenceCapturedPatch captured in mutation.Patches)
@@ -409,7 +416,8 @@ internal static partial class ScriptReferenceTransaction
                 current = cache.ReadFixedBytes(
                     captured.FieldId,
                     captured.FixedOffset,
-                    captured.ExpectedPrevious.Length);
+                    captured.ExpectedPrevious.Length
+                );
             }
             else
             {
@@ -420,13 +428,17 @@ internal static partial class ScriptReferenceTransaction
             if (!current.SequenceEqual(captured.ExpectedPrevious.AsSpan()))
             {
                 throw new InvalidOperationException(
-                    $"Serialized field '{captured.FieldName}' changed before reference prepare.");
+                    $"Serialized field '{captured.FieldName}' changed before reference prepare."
+                );
             }
-            patches.Add(new ScriptFieldPatch(
-                captured.FieldId,
-                revision,
-                ScriptMutationPatchFlags.DetachedReferenceIds,
-                captured.DetachedReplacement.ToArray()));
+            patches.Add(
+                new ScriptFieldPatch(
+                    captured.FieldId,
+                    revision,
+                    ScriptMutationPatchFlags.DetachedReferenceIds,
+                    captured.DetachedReplacement.ToArray()
+                )
+            );
         }
         return patches;
     }

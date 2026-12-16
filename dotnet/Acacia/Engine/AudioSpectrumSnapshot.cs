@@ -7,17 +7,23 @@ public sealed class AudioSpectrumSnapshot
     /// Linear magnitudes for the selected bin range. A full-scale sine centered on a bin reads 1.0 there.
     /// </summary>
     public float[] Magnitudes { get; internal set; } = [];
+
     /// <summary>Phase in radians (-PI..PI), relative to the oldest window sample; zero for a zero-valued bin.</summary>
     public float[] Phases { get; internal set; } = [];
+
     /// <summary>Index of the first selected bin in the full DC-to-Nyquist transform.</summary>
     public int FirstBin { get; internal set; }
+
     /// <summary>The rate the analyzed audio ran at.</summary>
     public uint SampleRate { get; internal set; }
     public int WindowSize { get; internal set; }
+
     /// <summary>The output DSP clock just past the last sample analyzed.</summary>
     public ulong DspSample { get; internal set; }
+
     /// <summary>Analyses completed since the tap started; the same value as last time means nothing new.</summary>
     public ulong Sequence { get; internal set; }
+
     /// <summary>The RMS level of the analyzed window, before the taper.</summary>
     public float Rms { get; internal set; }
 

@@ -22,7 +22,8 @@ public sealed class JoinTicketAuthenticator : IDisposable
         long clockSkewSeconds,
         long maxLifetimeSeconds,
         int replayCapacity,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider
+    )
     {
         _key = key;
         _audience = audience;
@@ -36,9 +37,7 @@ public sealed class JoinTicketAuthenticator : IDisposable
 
     public string Audience => _audience;
 
-    public static JoinTicketAuthenticator Create(
-        JoinTicketSigningKey key,
-        JoinTicketValidationOptions options)
+    public static JoinTicketAuthenticator Create(JoinTicketSigningKey key, JoinTicketValidationOptions options)
     {
         return Create(key, options, TimeProvider.System);
     }
@@ -46,7 +45,8 @@ public sealed class JoinTicketAuthenticator : IDisposable
     internal static JoinTicketAuthenticator Create(
         JoinTicketSigningKey key,
         JoinTicketValidationOptions options,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider
+    )
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(options);
@@ -58,7 +58,8 @@ public sealed class JoinTicketAuthenticator : IDisposable
         {
             throw new ArgumentOutOfRangeException(
                 nameof(options),
-                $"Replay capacity must be between 1 and {JoinTicketWire.MaxReplayCapacity}.");
+                $"Replay capacity must be between 1 and {JoinTicketWire.MaxReplayCapacity}."
+            );
         }
         return new JoinTicketAuthenticator(
             key.CreateSnapshot(),
@@ -67,7 +68,8 @@ public sealed class JoinTicketAuthenticator : IDisposable
             skew,
             lifetime,
             options.ReplayCapacity,
-            timeProvider);
+            timeProvider
+        );
     }
 
     public bool TryValidate(ReadOnlySpan<byte> ticket, out JoinTicketIdentity? identity)
@@ -75,10 +77,10 @@ public sealed class JoinTicketAuthenticator : IDisposable
         identity = null;
         lock (_gate)
         {
-            JoinTicketKeySnapshot key = _key
-                ?? throw new ObjectDisposedException(nameof(JoinTicketAuthenticator));
+            JoinTicketKeySnapshot key = _key ?? throw new ObjectDisposedException(nameof(JoinTicketAuthenticator));
             long now = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
-            if (!JoinTicketWire.TryVerify(
+            if (
+                !JoinTicketWire.TryVerify(
                     ticket,
                     key.KeyId,
                     key.Secret,
@@ -86,14 +88,13 @@ public sealed class JoinTicketAuthenticator : IDisposable
                     now,
                     _clockSkewSeconds,
                     _maxLifetimeSeconds,
-                    out ParsedJoinTicket parsed))
+                    out ParsedJoinTicket parsed
+                )
+            )
             {
                 return false;
             }
-            if (!_replayCache.TrySpend(
-                    parsed.Nonce,
-                    parsed.ExpiresAt,
-                    now - _clockSkewSeconds))
+            if (!_replayCache.TrySpend(parsed.Nonce, parsed.ExpiresAt, now - _clockSkewSeconds))
             {
                 return false;
             }
@@ -101,7 +102,8 @@ public sealed class JoinTicketAuthenticator : IDisposable
                 parsed.Subject,
                 DateTimeOffset.FromUnixTimeSeconds(parsed.IssuedAt),
                 DateTimeOffset.FromUnixTimeSeconds(parsed.ExpiresAt),
-                parsed.Claims);
+                parsed.Claims
+            );
             return true;
         }
     }

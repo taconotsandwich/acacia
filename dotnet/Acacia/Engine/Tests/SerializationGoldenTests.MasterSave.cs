@@ -19,7 +19,10 @@ public partial class SerializationGoldenTests
     [Fact]
     public void MasterSaveV1_MatchesTheFixture()
     {
-        SerializationFixtures.AssertBytes("persistence/master_save_v1.aval", BinaryValueWriter.EncodeTable(MasterSaveTree(LegacyMasterSaveVersion)));
+        SerializationFixtures.AssertBytes(
+            "persistence/master_save_v1.aval",
+            BinaryValueWriter.EncodeTable(MasterSaveTree(LegacyMasterSaveVersion))
+        );
     }
 
     [Fact]
@@ -28,7 +31,10 @@ public partial class SerializationGoldenTests
         SaveSystem.Register<MasterSave>();
         (long timestamp, Dictionary<string, string> metadata, byte[] payload) = SlotFile("storage/master_save_v1.acsv");
         Assert.Equal((1_690_000_000L, "1"), (timestamp, metadata["chapter"]));
-        Assert.Equal(Convert.ToHexString(SerializationFixtures.Read("persistence/master_save_v1.aval")), Convert.ToHexString(payload));
+        Assert.Equal(
+            Convert.ToHexString(SerializationFixtures.Read("persistence/master_save_v1.aval")),
+            Convert.ToHexString(payload)
+        );
 
         MasterSave upgraded = SaveSystem.Decode<MasterSave>(payload);
 
@@ -49,8 +55,14 @@ public partial class SerializationGoldenTests
     {
         Assert.Equal(120, save.coins);
         Assert.Equal(
-            new Dictionary<string, bool> { ["found_map"] = true, ["met_king"] = true, ["saw_ending"] = true },
-            save.storyFlags);
+            new Dictionary<string, bool>
+            {
+                ["found_map"] = true,
+                ["met_king"] = true,
+                ["saw_ending"] = true,
+            },
+            save.storyFlags
+        );
         Assert.Equal(new HashSet<string> { "forge", "mill" }, save.builtHouses);
         Assert.Equal(
             new Dictionary<EquipmentSlotType, AssetRef<EquipmentData>>
@@ -58,7 +70,8 @@ public partial class SerializationGoldenTests
                 [EquipmentSlotType.Head] = AssetRef<EquipmentData>.Parse(HelmId),
                 [EquipmentSlotType.Weapon] = AssetRef<EquipmentData>.Parse(SwordId),
             },
-            save.equipped);
+            save.equipped
+        );
         Assert.Equal((6, 18), (save.spawnWindows["forest"].min, save.spawnWindows["forest"].max));
         Assert.Equal(new Vector3(1.5f, 0f, -3f), save.playerPosition);
 
@@ -83,20 +96,30 @@ public partial class SerializationGoldenTests
             ("builtHouses", Items("forge", "mill")),
             ("equipped", Table(("Head", HelmId), (old ? "Hand" : "Weapon", SwordId))),
             ("playerPosition", Items(1.5, 0.0, -3.0)),
-            ("quests", Items(
-                Table(
-                    ("$id", 1L),
-                    ("$type", old ? "Acacia.Engine.Tests.Saves.HuntQuest" : "Acacia.Engine.Tests.Saves.SlayQuest"),
-                    ("stage", 2L),
-                    ("target", "wolf"),
-                    ("unlocks", Table(
-                        ("$id", 2L),
-                        ("$type", "Acacia.Engine.Tests.Saves.DeliverQuest"),
-                        ("item", "pelt"),
-                        ("stage", 0L),
-                        ("unlocks", TreeRef(1))))),
-                TreeRef(2))),
-            ("spawnWindows", Table(("forest", Table(("max", 18L), ("min", 6L))))));
+            (
+                "quests",
+                Items(
+                    Table(
+                        ("$id", 1L),
+                        ("$type", old ? "Acacia.Engine.Tests.Saves.HuntQuest" : "Acacia.Engine.Tests.Saves.SlayQuest"),
+                        ("stage", 2L),
+                        ("target", "wolf"),
+                        (
+                            "unlocks",
+                            Table(
+                                ("$id", 2L),
+                                ("$type", "Acacia.Engine.Tests.Saves.DeliverQuest"),
+                                ("item", "pelt"),
+                                ("stage", 0L),
+                                ("unlocks", TreeRef(1))
+                            )
+                        )
+                    ),
+                    TreeRef(2)
+                )
+            ),
+            ("spawnWindows", Table(("forest", Table(("max", 18L), ("min", 6L)))))
+        );
         if (old)
         {
             tree.Add("gold", 120L);

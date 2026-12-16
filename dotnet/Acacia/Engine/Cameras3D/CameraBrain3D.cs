@@ -67,14 +67,17 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// <summary>Default easing curve applied to blends.</summary>
     public Ease DefaultBlendEase
     {
-        get => new(new FfiEase
-        {
-            Tag = _defaultBlendEaseTag,
-            A = _defaultBlendEaseA,
-            B = _defaultBlendEaseB,
-            C = _defaultBlendEaseC,
-            D = _defaultBlendEaseD,
-        });
+        get =>
+            new(
+                new FfiEase
+                {
+                    Tag = _defaultBlendEaseTag,
+                    A = _defaultBlendEaseA,
+                    B = _defaultBlendEaseB,
+                    C = _defaultBlendEaseC,
+                    D = _defaultBlendEaseD,
+                }
+            );
         set
         {
             FfiEase wire = value.Wire;
@@ -86,7 +89,10 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         }
     }
 
-    /// <summary>Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves single-brain behavior.</summary>
+    /// <summary>
+    /// Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves
+    /// single-brain behavior.
+    /// </summary>
     public CameraChannel ChannelMask = CameraChannel.Default;
 
     /// <summary>
@@ -102,10 +108,9 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
 
     public CameraBrain3D()
     {
-        _resolver = new(
-            new CameraBlend3D().Core,
-            ReadAndValidateCandidate,
-            () => (DefaultBlendDuration, DefaultBlendEase, ChannelMask));
+        _resolver = new(new CameraBlend3D().Core, ReadAndValidateCandidate, () =>
+            (DefaultBlendDuration, DefaultBlendEase, ChannelMask)
+        );
     }
 
     /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
@@ -130,14 +135,14 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// throws — this is the documented no-VCams no-op.
     /// </para>
     /// </summary>
-    public CameraState3D Resolve(IReadOnlyList<Candidate> candidates, float dt) =>
-        _resolver.Resolve(candidates, dt);
+    public CameraState3D Resolve(IReadOnlyList<Candidate> candidates, float dt) => _resolver.Resolve(candidates, dt);
 
     private static CameraState3D ReadAndValidateCandidate(
         in Candidate candidate,
         int index,
         out int priority,
-        out ulong entityIndex)
+        out ulong entityIndex
+    )
     {
         string name = $"{nameof(candidate)}[{index}]";
         CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");
@@ -214,9 +219,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     {
         RuntimeReferenceGuards.RequireFinite(rotation, nameof(rotation));
         RuntimeReferenceGuards.RequireFinite(dutchDegrees, nameof(dutchDegrees));
-        return rotation * Quaternion.CreateFromAxisAngle(
-            Vector3.UnitZ,
-            -dutchDegrees * (MathF.PI / 180f));
+        return rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -dutchDegrees * (MathF.PI / 180f));
     }
 
     /// <summary>

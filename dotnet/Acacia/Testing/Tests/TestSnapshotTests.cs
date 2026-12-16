@@ -10,12 +10,23 @@ public sealed class TestSnapshotTests
     {
         var commands = new List<JsonElement>();
         var snapshots = new TestSnapshots(commands.Add);
-        snapshots.Match("state", new Dictionary<string, object?>
-        {
-            ["health"] = 42,
-            ["frame"] = ulong.MaxValue,
-            ["items"] = new object?[] { "sword", null, new Dictionary<string, int> { ["durability"] = 9 } },
-        }, absoluteTolerance: 0.01, file: "Case.cs", line: 12);
+        snapshots.Match(
+            "state",
+            new Dictionary<string, object?>
+            {
+                ["health"] = 42,
+                ["frame"] = ulong.MaxValue,
+                ["items"] = new object?[]
+                {
+                    "sword",
+                    null,
+                    new Dictionary<string, int> { ["durability"] = 9 },
+                },
+            },
+            absoluteTolerance: 0.01,
+            file: "Case.cs",
+            line: 12
+        );
 
         JsonElement command = Assert.Single(commands);
         Assert.Equal("match_snapshot", command.GetProperty("op").GetString());

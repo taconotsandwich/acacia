@@ -44,8 +44,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default) =>
-        Raycast(DefaultWorldId, origin, direction, out hit, maxDistance, query);
+        PhysicsQueryFilter2D query = default
+    ) => Raycast(DefaultWorldId, origin, direction, out hit, maxDistance, query);
 
     /// <summary>Cast a 2D ray in a specific world.</summary>
     public static unsafe bool Raycast(
@@ -54,7 +54,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default)
+        PhysicsQueryFilter2D query = default
+    )
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
@@ -67,7 +68,8 @@ public static class Physics2D
             ToVec2(direction),
             nativeMaxDistance,
             nativeQuery,
-            (nint)(&ffiHit));
+            (nint)(&ffiHit)
+        );
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -82,8 +84,8 @@ public static class Physics2D
         Vector2 origin,
         Vector2 direction,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default) =>
-        RaycastAll(DefaultWorldId, origin, direction, maxDistance, query);
+        PhysicsQueryFilter2D query = default
+    ) => RaycastAll(DefaultWorldId, origin, direction, maxDistance, query);
 
     /// <summary>Cast a 2D ray in a specific world and return all hits.</summary>
     public static unsafe PhysicsHit2D[] RaycastAll(
@@ -91,7 +93,8 @@ public static class Physics2D
         Vector2 origin,
         Vector2 direction,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default)
+        PhysicsQueryFilter2D query = default
+    )
     {
         int capacity = 16;
         FfiRaycastHit2D[] ffiHits;
@@ -115,13 +118,13 @@ public static class Physics2D
                     nativeMaxDistance,
                     nativeQuery,
                     (nint)ptr,
-                    capacity);
+                    capacity
+                );
             }
             if (count < capacity)
                 break;
             capacity = GrowQueryCapacity(capacity);
-        }
-        while (capacity > 0);
+        } while (capacity > 0);
 
         int written = ClampNativeCount(count, ffiHits.Length);
         if (written <= 0)
@@ -139,8 +142,8 @@ public static class Physics2D
         Vector2 direction,
         Span<PhysicsHit2D> hits,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default) =>
-        Raycast(DefaultWorldId, origin, direction, hits, maxDistance, query);
+        PhysicsQueryFilter2D query = default
+    ) => Raycast(DefaultWorldId, origin, direction, hits, maxDistance, query);
 
     /// <summary>Cast a 2D ray in a specific world and write hits into a caller-provided span.</summary>
     public static unsafe int Raycast(
@@ -149,7 +152,8 @@ public static class Physics2D
         Vector2 direction,
         Span<PhysicsHit2D> hits,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default)
+        PhysicsQueryFilter2D query = default
+    )
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
@@ -160,21 +164,21 @@ public static class Physics2D
 
         var ffiOrigin = ToVec2(origin);
         var ffiDir = ToVec2(direction);
-        Span<FfiRaycastHit2D> ffiHits = hits.Length <= 64
-            ? stackalloc FfiRaycastHit2D[hits.Length]
-            : new FfiRaycastHit2D[hits.Length];
+        Span<FfiRaycastHit2D> ffiHits =
+            hits.Length <= 64 ? stackalloc FfiRaycastHit2D[hits.Length] : new FfiRaycastHit2D[hits.Length];
 
         int count;
         fixed (FfiRaycastHit2D* ptr = ffiHits)
         {
             count = NativeMethods.acacia_physics2d_raycast_all(
                 worldId,
-                    ffiOrigin,
-                    ffiDir,
-                    nativeMaxDistance,
-                    nativeQuery,
-                    (nint)ptr,
-                ffiHits.Length);
+                ffiOrigin,
+                ffiDir,
+                nativeMaxDistance,
+                nativeQuery,
+                (nint)ptr,
+                ffiHits.Length
+            );
         }
 
         int written = ClampNativeCount(count, hits.Length);
@@ -193,8 +197,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default) =>
-        CircleCast(DefaultWorldId, origin, radius, direction, out hit, maxDistance, query);
+        PhysicsQueryFilter2D query = default
+    ) => CircleCast(DefaultWorldId, origin, radius, direction, out hit, maxDistance, query);
 
     /// <summary>Cast a circle along a direction in a specific world.</summary>
     public static unsafe bool CircleCast(
@@ -204,7 +208,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default)
+        PhysicsQueryFilter2D query = default
+    )
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
@@ -219,7 +224,8 @@ public static class Physics2D
             ToVec2(direction),
             nativeMaxDistance,
             nativeQuery,
-            (nint)(&ffiHit));
+            (nint)(&ffiHit)
+        );
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -237,8 +243,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default) =>
-        BoxCast(DefaultWorldId, center, halfExtents, angle, direction, out hit, maxDistance, query);
+        PhysicsQueryFilter2D query = default
+    ) => BoxCast(DefaultWorldId, center, halfExtents, angle, direction, out hit, maxDistance, query);
 
     /// <summary>Cast a (rotated) box along a direction in a specific world.</summary>
     public static unsafe bool BoxCast(
@@ -249,7 +255,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default)
+        PhysicsQueryFilter2D query = default
+    )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
@@ -266,7 +273,8 @@ public static class Physics2D
             ToVec2(direction),
             nativeMaxDistance,
             nativeQuery,
-            (nint)(&ffiHit));
+            (nint)(&ffiHit)
+        );
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -284,8 +292,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default) =>
-        ShapeCast(DefaultWorldId, shape, origin, angle, direction, out hit, maxDistance, query);
+        PhysicsQueryFilter2D query = default
+    ) => ShapeCast(DefaultWorldId, shape, origin, angle, direction, out hit, maxDistance, query);
 
     /// <summary>Cast a 2D query shape along a direction in a specific world.</summary>
     public static unsafe bool ShapeCast(
@@ -296,7 +304,8 @@ public static class Physics2D
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQueryFilter2D query = default)
+        PhysicsQueryFilter2D query = default
+    )
     {
         FfiQueryShape2D ffiShape = shape.ToFfi(nameof(shape));
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
@@ -313,7 +322,8 @@ public static class Physics2D
             ToVec2(direction),
             nativeMaxDistance,
             nativeQuery,
-            (nint)(&ffiHit));
+            (nint)(&ffiHit)
+        );
         if (result != 0)
         {
             hit = ToPhysicsHit(ffiHit);
@@ -331,8 +341,8 @@ public static class Physics2D
         Vector2 origin,
         float angle = 0f,
         float skinWidth = 0f,
-        PhysicsQueryFilter2D query = default) =>
-        Depenetration(DefaultWorldId, shape, origin, angle, skinWidth, query);
+        PhysicsQueryFilter2D query = default
+    ) => Depenetration(DefaultWorldId, shape, origin, angle, skinWidth, query);
 
     /// <summary>
     /// Compute the minimal translation pushing a 2D query shape out of overlapping colliders in a specific world.
@@ -343,7 +353,8 @@ public static class Physics2D
         Vector2 origin,
         float angle = 0f,
         float skinWidth = 0f,
-        PhysicsQueryFilter2D query = default)
+        PhysicsQueryFilter2D query = default
+    )
     {
         FfiQueryShape2D ffiShape = shape.ToFfi(nameof(shape));
         Vec2 ffiOrigin = ToVec2(origin);
@@ -358,7 +369,8 @@ public static class Physics2D
             angle,
             nativeSkinWidth,
             nativeQuery,
-            (nint)(&push));
+            (nint)(&push)
+        );
         PhysicsGuards.ThrowIfFailed(status, nameof(Depenetration));
         return new Vector2(push.X, push.Y);
     }
@@ -369,24 +381,24 @@ public static class Physics2D
     public static PhysicsOverlap2D[] OverlapCircle(
         Vector2 center,
         float radius,
-        PhysicsQueryFilter2D query = default) =>
-        OverlapCircle(DefaultWorldId, center, radius, query);
+        PhysicsQueryFilter2D query = default
+    ) => OverlapCircle(DefaultWorldId, center, radius, query);
 
     /// <summary>Find all entities whose colliders overlap a circle in a specific world.</summary>
     public static PhysicsOverlap2D[] OverlapCircle(
         uint worldId,
         Vector2 center,
         float radius,
-        PhysicsQueryFilter2D query = default) =>
-        OverlapArray(capacity => RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), capacity));
+        PhysicsQueryFilter2D query = default
+    ) => OverlapArray(capacity => RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), capacity));
 
     /// <summary>Find all entities whose colliders overlap a (rotated) box (default world).</summary>
     public static PhysicsOverlap2D[] OverlapBox(
         Vector2 center,
         Vector2 halfExtents,
         float angle = 0f,
-        PhysicsQueryFilter2D query = default) =>
-        OverlapBox(DefaultWorldId, center, halfExtents, angle, query);
+        PhysicsQueryFilter2D query = default
+    ) => OverlapBox(DefaultWorldId, center, halfExtents, angle, query);
 
     /// <summary>Find all entities whose colliders overlap a (rotated) box in a specific world.</summary>
     public static PhysicsOverlap2D[] OverlapBox(
@@ -394,8 +406,8 @@ public static class Physics2D
         Vector2 center,
         Vector2 halfExtents,
         float angle = 0f,
-        PhysicsQueryFilter2D query = default) =>
-        OverlapArray(capacity => RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity));
+        PhysicsQueryFilter2D query = default
+    ) => OverlapArray(capacity => RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity));
 
     /// <summary>Find all entities whose colliders contain the given 2D point (default world).</summary>
     public static PhysicsOverlap2D[] PointInside(Vector2 point, PhysicsQueryFilter2D query = default) =>
@@ -418,8 +430,8 @@ public static class Physics2D
         Vector2 center,
         Vector2 halfExtents,
         float angle = 0f,
-        PhysicsQueryFilter2D query = default) =>
-        CheckBox(DefaultWorldId, center, halfExtents, angle, query);
+        PhysicsQueryFilter2D query = default
+    ) => CheckBox(DefaultWorldId, center, halfExtents, angle, query);
 
     /// <summary>Return true when any collider overlaps a rotated box in a specific world.</summary>
     public static bool CheckBox(
@@ -427,8 +439,8 @@ public static class Physics2D
         Vector2 center,
         Vector2 halfExtents,
         float angle = 0f,
-        PhysicsQueryFilter2D query = default) =>
-        RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity: 1).Length > 0;
+        PhysicsQueryFilter2D query = default
+    ) => RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), capacity: 1).Length > 0;
 
     /// <summary>Return true when any collider contains the point in the default world.</summary>
     public static bool CheckPoint(Vector2 point, PhysicsQueryFilter2D query = default) =>
@@ -443,8 +455,8 @@ public static class Physics2D
         Vector2 center,
         float radius,
         Span<PhysicsOverlap2D> results,
-        PhysicsQueryFilter2D query = default) =>
-        OverlapCircle(DefaultWorldId, center, radius, results, query);
+        PhysicsQueryFilter2D query = default
+    ) => OverlapCircle(DefaultWorldId, center, radius, results, query);
 
     /// <summary>Find circle overlaps in a specific world and write them into a caller-provided span.</summary>
     public static int OverlapCircle(
@@ -452,8 +464,8 @@ public static class Physics2D
         Vector2 center,
         float radius,
         Span<PhysicsOverlap2D> results,
-        PhysicsQueryFilter2D query = default) =>
-        FillOverlaps(results, RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), results.Length));
+        PhysicsQueryFilter2D query = default
+    ) => FillOverlaps(results, RawOverlapCircle(worldId, center, radius, ToFfiQuery(query), results.Length));
 
     /// <summary>Find box overlaps in the default world and write them into a caller-provided span.</summary>
     public static int OverlapBox(
@@ -461,8 +473,8 @@ public static class Physics2D
         Vector2 halfExtents,
         Span<PhysicsOverlap2D> results,
         float angle = 0f,
-        PhysicsQueryFilter2D query = default) =>
-        OverlapBox(DefaultWorldId, center, halfExtents, results, angle, query);
+        PhysicsQueryFilter2D query = default
+    ) => OverlapBox(DefaultWorldId, center, halfExtents, results, angle, query);
 
     /// <summary>Find box overlaps in a specific world and write them into a caller-provided span.</summary>
     public static int OverlapBox(
@@ -471,23 +483,27 @@ public static class Physics2D
         Vector2 halfExtents,
         Span<PhysicsOverlap2D> results,
         float angle = 0f,
-        PhysicsQueryFilter2D query = default) =>
-        FillOverlaps(results, RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), results.Length));
+        PhysicsQueryFilter2D query = default
+    ) => FillOverlaps(results, RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), results.Length));
 
-    /// <summary>Find point-containing colliders in the default world and write them into a caller-provided span.</summary>
+    /// <summary>
+    /// Find point-containing colliders in the default world and write them into a caller-provided span.
+    /// </summary>
     public static int PointInside(
         Vector2 point,
         Span<PhysicsOverlap2D> results,
-        PhysicsQueryFilter2D query = default) =>
-        PointInside(DefaultWorldId, point, results, query);
+        PhysicsQueryFilter2D query = default
+    ) => PointInside(DefaultWorldId, point, results, query);
 
-    /// <summary>Find point-containing colliders in a specific world and write them into a caller-provided span.</summary>
+    /// <summary>
+    /// Find point-containing colliders in a specific world and write them into a caller-provided span.
+    /// </summary>
     public static int PointInside(
         uint worldId,
         Vector2 point,
         Span<PhysicsOverlap2D> results,
-        PhysicsQueryFilter2D query = default) =>
-        FillOverlaps(results, RawPointInside(worldId, point, ToFfiQuery(query), results.Length));
+        PhysicsQueryFilter2D query = default
+    ) => FillOverlaps(results, RawPointInside(worldId, point, ToFfiQuery(query), results.Length));
 
     // -- Helpers ----------------------------------------------------------
 
@@ -496,7 +512,8 @@ public static class Physics2D
         Vector2 center,
         float radius,
         FfiPhysicsQuery2D query,
-        int capacity)
+        int capacity
+    )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         radius = PhysicsGuards.RequirePositive(radius, nameof(radius));
@@ -513,7 +530,8 @@ public static class Physics2D
                 radius,
                 query,
                 (nint)ptr,
-                capacity);
+                capacity
+            );
             int written = ClampNativeCount(count, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
@@ -527,7 +545,8 @@ public static class Physics2D
         Vector2 halfExtents,
         float angle,
         FfiPhysicsQuery2D query,
-        int capacity)
+        int capacity
+    )
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
         halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
@@ -547,7 +566,8 @@ public static class Physics2D
                 angle,
                 query,
                 (nint)ptr,
-                capacity);
+                capacity
+            );
             int written = ClampNativeCount(count, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
@@ -555,11 +575,7 @@ public static class Physics2D
         return entities;
     }
 
-    private static unsafe Entity[] RawPointInside(
-        uint worldId,
-        Vector2 point,
-        FfiPhysicsQuery2D query,
-        int capacity)
+    private static unsafe Entity[] RawPointInside(uint worldId, Vector2 point, FfiPhysicsQuery2D query, int capacity)
     {
         point = PhysicsGuards.RequireFinite(point, nameof(point));
         if (capacity <= 0)
@@ -569,12 +585,7 @@ public static class Physics2D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics2d_point_inside(
-                worldId,
-                ffiPoint,
-                query,
-                (nint)ptr,
-                capacity);
+            int count = NativeMethods.acacia_physics2d_point_inside(worldId, ffiPoint, query, (nint)ptr, capacity);
             int written = ClampNativeCount(count, entities.Length);
             if (written < entities.Length)
                 Array.Resize(ref entities, written);
@@ -592,8 +603,7 @@ public static class Physics2D
             if (entities.Length < capacity)
                 break;
             capacity = GrowQueryCapacity(capacity);
-        }
-        while (capacity > 0);
+        } while (capacity > 0);
 
         if (entities.Length == 0)
             return Array.Empty<PhysicsOverlap2D>();
@@ -614,7 +624,10 @@ public static class Physics2D
 
     private static FfiPhysicsQuery2D ToFfiQuery(PhysicsQueryFilter2D query)
     {
-        QueryTriggerMode2D triggerMode = PhysicsGuards.RequireQueryTriggerMode2D(query.TriggerMode, nameof(query.TriggerMode));
+        QueryTriggerMode2D triggerMode = PhysicsGuards.RequireQueryTriggerMode2D(
+            query.TriggerMode,
+            nameof(query.TriggerMode)
+        );
         return new FfiPhysicsQuery2D
         {
             LayerMask = query.LayerMaskValue,
@@ -637,13 +650,13 @@ public static class Physics2D
             new Vector2(hit.Point.X, hit.Point.Y),
             new Vector2(hit.Normal.X, hit.Normal.Y),
             hit.Distance,
-            new EntityRef(new Entity { Bits = hit.Entity }));
+            new EntityRef(new Entity { Bits = hit.Entity })
+        );
 
     private static float NormalizeMaxDistance(float maxDistance) =>
         PhysicsGuards.NormalizeMaxDistance(maxDistance, nameof(maxDistance));
 
-    private static int ClampNativeCount(int count, int capacity) =>
-        Math.Clamp(count, 0, capacity);
+    private static int ClampNativeCount(int count, int capacity) => Math.Clamp(count, 0, capacity);
 
     private static int GrowQueryCapacity(int capacity)
     {

@@ -11,9 +11,7 @@ public sealed partial class CameraConfiner2D : AcaciaScript2D, ILateUpdate
 
     public void LateUpdate()
     {
-        Transform2D.WorldPosition = Clamp(
-            Transform2D.WorldPosition,
-            Aabb2D.FromCenterSize(BoundsCenter, BoundsSize));
+        Transform2D.WorldPosition = Clamp(Transform2D.WorldPosition, Aabb2D.FromCenterSize(BoundsCenter, BoundsSize));
     }
 
     internal static Vector2 Clamp(Vector2 position, Aabb2D bounds)
@@ -26,8 +24,6 @@ public sealed partial class CameraConfiner2D : AcaciaScript2D, ILateUpdate
         if (min.X > max.X || min.Y > max.Y)
             throw new ArgumentOutOfRangeException(nameof(bounds), bounds, "Bounds size must be non-negative.");
 
-        return new Vector2(
-            Math.Clamp(position.X, min.X, max.X),
-            Math.Clamp(position.Y, min.Y, max.Y));
+        return new Vector2(Math.Clamp(position.X, min.X, max.X), Math.Clamp(position.Y, min.Y, max.Y));
     }
 }

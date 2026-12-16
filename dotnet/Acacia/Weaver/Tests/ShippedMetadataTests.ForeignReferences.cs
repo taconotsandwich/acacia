@@ -1,6 +1,6 @@
 using System.Text;
-using Xunit;
 using Acacia.Weaver.ShippedMetadata;
+using Xunit;
 
 namespace Acacia.Weaver.Tests;
 
@@ -29,10 +29,12 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Merge_rejects_a_reference_type_that_two_consumers_describe_differently()
     {
-        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([
-            ForeignReferenceConsumer("Consumer.A", ForeignReferenceType(0x77, [7])),
-            ForeignReferenceConsumer("Consumer.B", ForeignReferenceType(0x78, [8])),
-        ]));
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            ShippedMetadataCompiler.Merge([
+                ForeignReferenceConsumer("Consumer.A", ForeignReferenceType(0x77, [7])),
+                ForeignReferenceConsumer("Consumer.B", ForeignReferenceType(0x78, [8])),
+            ])
+        );
 
         Assert.Contains(ForeignReferenceName, error.Message, StringComparison.Ordinal);
         Assert.Contains("differing layouts", error.Message, StringComparison.Ordinal);
@@ -51,11 +53,13 @@ public sealed partial class ShippedMetadataTests
             signature,
             string.Empty,
             new Dictionary<string, uint>(StringComparer.Ordinal),
-            true);
+            true
+        );
 
     private static ShippedAssemblyMetadata ForeignReferenceConsumer(
         string assemblyIdentity,
-        CanonicalTypeMetadata stored) =>
+        CanonicalTypeMetadata stored
+    ) =>
         new(
             assemblyIdentity,
             Guid.NewGuid(),
@@ -64,11 +68,16 @@ public sealed partial class ShippedMetadataTests
             new CanonicalAssemblyMetadata(
                 [],
                 [stored],
-                [new CanonicalReferenceContract(
-                    "Library.IAbility",
-                    [new CanonicalReferenceImplementer(ForeignReferenceName, ForeignReferenceId)])]),
+                [
+                    new CanonicalReferenceContract(
+                        "Library.IAbility",
+                        [new CanonicalReferenceImplementer(ForeignReferenceName, ForeignReferenceId)]
+                    ),
+                ]
+            ),
             EmptyBehaviorManifest,
             EmptyDataManifest,
             EmptyDescriptorManifest,
-            EmptyBehaviorTaskManifest);
+            EmptyBehaviorTaskManifest
+        );
 }

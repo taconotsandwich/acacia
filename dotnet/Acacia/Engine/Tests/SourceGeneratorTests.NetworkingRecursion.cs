@@ -3,10 +3,9 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -70,14 +69,22 @@ namespace Game
             Children = new List<Node>
             {
                 new Node { Value = 2, Children = new List<Node>() },
-                new Node { Value = 3, Children = new List<Node> { new Node { Value = 4, Children = new List<Node>() } } },
+                new Node
+                {
+                    Value = 3,
+                    Children = new List<Node> { new Node { Value = 4, Children = new List<Node>() } },
+                },
             },
         };
 
         public static Branch Trunk() => new Branch
         {
             Name = "trunk",
-            Leaves = new[] { new Leaf { Sub = new Branch { Name = "twig", Leaves = new[] { new Leaf() } } }, new Leaf() },
+            Leaves = new[]
+            {
+                new Leaf { Sub = new Branch { Name = "twig", Leaves = new[] { new Leaf() } } },
+                new Leaf(),
+            },
         };
 
         public static Node Chain(int depth)
@@ -146,16 +153,27 @@ namespace Game
     [Fact]
     public void RecursiveStructsRoundTripThroughAListArrayOrNullable()
     {
-        GeneratorRunResult result = RunNetworkingGenerator(RecursiveNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunNetworkingGenerator(
+            RecursiveNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
         string registration = Assert.Single(result.GeneratedSources).SourceText.ToString();
         ulong signature = XxHash3.HashUtf8(
-            "acacia.rpc:struct<Value:i32,Children:seq<back<0>>>," +
-            "struct<Name:string,Leaves:seq<struct<Sub:option<back<1>>>>>");
-        Assert.Equal($"0x{signature:X16}", Regex.Match(registration, @"new\(0x[0-9A-F]{16}UL, (0x[0-9A-F]{16})UL").Groups[1].Value);
+            "acacia.rpc:struct<Value:i32,Children:seq<back<0>>>,"
+                + "struct<Name:string,Leaves:seq<struct<Sub:option<back<1>>>>>"
+        );
+        Assert.Equal(
+            $"0x{signature:X16}",
+            Regex.Match(registration, @"new\(0x[0-9A-F]{16}UL, (0x[0-9A-F]{16})UL").Groups[1].Value
+        );
 
-        var context = new AssemblyLoadContext(nameof(RecursiveStructsRoundTripThroughAListArrayOrNullable), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(RecursiveStructsRoundTripThroughAListArrayOrNullable),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
@@ -168,7 +186,10 @@ namespace Game
             // The message holds the RPC's arguments in the same order.
             Type gardenerType = assembly.GetType("Game.Gardener", throwOnError: true)!;
             var gardener = (IGeneratedScriptMethods)Activator.CreateInstance(gardenerType)!;
-            gardener.InvokeScriptMethod(XxHash3.HashUtf8("Game::Gardener::Plant"), NetworkingIntegrationTests.RpcArguments(encoded));
+            gardener.InvokeScriptMethod(
+                XxHash3.HashUtf8("Game::Gardener::Plant"),
+                NetworkingIntegrationTests.RpcArguments(encoded)
+            );
             Assert.Equal(expected, gardenerType.GetField("Planted")!.GetValue(gardener));
         }
         finally
@@ -222,7 +243,11 @@ namespace Game
                 return writer.ToArray();
             }
 
-            Assert.StartsWith("1(2(3", Assert.IsType<string>(decode.Invoke(null, new object[] { Chain(cap) })), StringComparison.Ordinal);
+            Assert.StartsWith(
+                "1(2(3",
+                Assert.IsType<string>(decode.Invoke(null, new object[] { Chain(cap) })),
+                StringComparison.Ordinal
+            );
             AssertRejected(() => decode.Invoke(null, new object[] { Chain(cap + 1) }));
         }
         finally
@@ -242,7 +267,10 @@ namespace Game
         RunNetworkingGenerator(RecursiveNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
-        var context = new AssemblyLoadContext(nameof(StructsThatHoldEachOtherBothCountTowardTheCap), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(StructsThatHoldEachOtherBothCountTowardTheCap),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
@@ -280,7 +308,11 @@ namespace Game
                 return writer.ToArray();
             }
 
-            Assert.StartsWith("1|b[b[b", Assert.IsType<string>(decode.Invoke(null, new object[] { Trunk(deepest) })), StringComparison.Ordinal);
+            Assert.StartsWith(
+                "1|b[b[b",
+                Assert.IsType<string>(decode.Invoke(null, new object[] { Trunk(deepest) })),
+                StringComparison.Ordinal
+            );
             AssertRejected(() => decode.Invoke(null, new object[] { Trunk(deepest + 1) }));
         }
         finally

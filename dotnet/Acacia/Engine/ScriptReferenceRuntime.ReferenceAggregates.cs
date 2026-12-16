@@ -2,24 +2,28 @@ using System.ComponentModel;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
+
 public static partial class ScriptReferenceRuntime
 {
-
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static T[]? ReadReferenceObjectReferenceAggregateArraySnapshot<T>(
         IAcaciaReferenceObject source,
         uint fieldId,
         string fieldName,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeArray(
                 fieldId,
                 fieldName,
                 AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
                     encodeElement,
                     decodeElement,
-                    isHashRole: false));
+                    isHashRole: false
+                )
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static List<T>? ReadReferenceObjectReferenceAggregateListSnapshot<T>(
@@ -27,58 +31,56 @@ public static partial class ScriptReferenceRuntime
         uint fieldId,
         string fieldName,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeList(
                 fieldId,
                 fieldName,
                 AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
                     encodeElement,
                     decodeElement,
-                    isHashRole: false));
+                    isHashRole: false
+                )
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static Dictionary<TKey, TValue>?
-        ReadReferenceObjectReferenceAggregateDictionaryValueSnapshot<TKey, TValue>(
-            IAcaciaReferenceObject source,
-            uint fieldId,
-            string fieldName,
-            byte keyTag,
-            Func<TKey, byte[]>? encodeKey,
-            Func<byte[], TKey>? decodeKey,
-            AcaciaReferenceValueEncoder<TValue> encodeValue,
-            AcaciaReferenceAggregateDecoder<TValue> decodeValue)
-        where TKey : notnull
-        => ScriptReferenceCollectionStorageBackend.For(source)
+    public static Dictionary<TKey, TValue>? ReadReferenceObjectReferenceAggregateDictionaryValueSnapshot<TKey, TValue>(
+        IAcaciaReferenceObject source,
+        uint fieldId,
+        string fieldName,
+        byte keyTag,
+        Func<TKey, byte[]>? encodeKey,
+        Func<byte[], TKey>? decodeKey,
+        AcaciaReferenceValueEncoder<TValue> encodeValue,
+        AcaciaReferenceAggregateDecoder<TValue> decodeValue
+    )
+        where TKey : notnull =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeDictionary(
                 fieldId,
                 fieldName,
-                CreateCollectionRoleCodec(
-                    keyTag,
-                    encodeKey,
-                    decodeKey,
-                    isHashRole: true),
-                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
-                    encodeValue,
-                    decodeValue,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(encodeValue, decodeValue, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static HashSet<T>?
-        ReadReferenceObjectReferenceAggregateHashSetSnapshot<T>(
-            IAcaciaReferenceObject source,
-            uint fieldId,
-            string fieldName,
-            AcaciaReferenceValueEncoder<T> encodeElement,
-            AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+    public static HashSet<T>? ReadReferenceObjectReferenceAggregateHashSetSnapshot<T>(
+        IAcaciaReferenceObject source,
+        uint fieldId,
+        string fieldName,
+        AcaciaReferenceValueEncoder<T> encodeElement,
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReadWholeSet(
                 fieldId,
                 fieldName,
-                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
-                    encodeElement,
-                    decodeElement,
-                    isHashRole: true));
+                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(encodeElement, decodeElement, isHashRole: true)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectReferenceAggregateList<T>(
@@ -87,8 +89,10 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         List<T>? value,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeList(
                 fieldId,
                 fieldName,
@@ -96,7 +100,9 @@ public static partial class ScriptReferenceRuntime
                 AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
                     encodeElement,
                     decodeElement,
-                    isHashRole: false));
+                    isHashRole: false
+                )
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectReferenceAggregateDictionaryValue<TKey, TValue>(
@@ -108,22 +114,18 @@ public static partial class ScriptReferenceRuntime
         Func<TKey, byte[]>? encodeKey,
         Func<byte[], TKey>? decodeKey,
         AcaciaReferenceValueEncoder<TValue> encodeValue,
-        AcaciaReferenceAggregateDecoder<TValue> decodeValue)
-        where TKey : notnull
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<TValue> decodeValue
+    )
+        where TKey : notnull =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeDictionary(
                 fieldId,
                 fieldName,
                 value,
-                CreateCollectionRoleCodec(
-                    keyTag,
-                    encodeKey,
-                    decodeKey,
-                    isHashRole: true),
-                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
-                    encodeValue,
-                    decodeValue,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(encodeValue, decodeValue, isHashRole: false)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteWholeReferenceObjectReferenceAggregateHashSet<T>(
@@ -132,16 +134,16 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         HashSet<T>? value,
         AcaciaReferenceValueEncoder<T> encodeElement,
-        AcaciaReferenceAggregateDecoder<T> decodeElement)
-        => ScriptReferenceCollectionStorageBackend.For(source)
+        AcaciaReferenceAggregateDecoder<T> decodeElement
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(source)
             .ReplaceWholeSet(
                 fieldId,
                 fieldName,
                 value,
-                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(
-                    encodeElement,
-                    decodeElement,
-                    isHashRole: true));
+                AcaciaScript.CreateReferenceAggregateCollectionRoleCodec(encodeElement, decodeElement, isHashRole: true)
+            );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static AcaciaScriptList<T> CreateReferenceObjectListView<T>(
@@ -151,15 +153,17 @@ public static partial class ScriptReferenceRuntime
         byte elementTag,
         Func<T, byte[]>? encodeElement,
         Func<byte[], T>? decodeElement,
-        List<T>? managedScratch)
-        => ScriptReferenceCollectionViewRegistry.CreateList(
+        List<T>? managedScratch
+    ) =>
+        ScriptReferenceCollectionViewRegistry.CreateList(
             source,
             fieldId,
             fieldName,
             elementTag,
             encodeElement,
             decodeElement,
-            managedScratch);
+            managedScratch
+        );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static AcaciaScriptList<T> CreateReferenceObjectReferenceAggregateListView<T>(
@@ -168,14 +172,16 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         AcaciaReferenceValueEncoder<T> encodeElement,
         AcaciaReferenceAggregateDecoder<T> decodeElement,
-        List<T>? managedScratch)
-        => ScriptReferenceCollectionViewRegistry.CreateReferenceAggregateList(
+        List<T>? managedScratch
+    ) =>
+        ScriptReferenceCollectionViewRegistry.CreateReferenceAggregateList(
             source,
             fieldId,
             fieldName,
             encodeElement,
             decodeElement,
-            managedScratch);
+            managedScratch
+        );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static AcaciaScriptDictionary<TKey, TValue> CreateReferenceObjectDictionaryView<TKey, TValue>(
@@ -188,9 +194,10 @@ public static partial class ScriptReferenceRuntime
         Func<byte[], TKey>? decodeKey,
         Func<TValue, byte[]>? encodeValue,
         Func<byte[], TValue>? decodeValue,
-        Dictionary<TKey, TValue>? managedScratch)
-        where TKey : notnull
-        => ScriptReferenceCollectionViewRegistry.CreateDictionary(
+        Dictionary<TKey, TValue>? managedScratch
+    )
+        where TKey : notnull =>
+        ScriptReferenceCollectionViewRegistry.CreateDictionary(
             source,
             fieldId,
             fieldName,
@@ -200,22 +207,26 @@ public static partial class ScriptReferenceRuntime
             decodeKey,
             encodeValue,
             decodeValue,
-            managedScratch);
+            managedScratch
+        );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static AcaciaScriptDictionary<TKey, TValue>
-        CreateReferenceObjectReferenceAggregateDictionaryValueView<TKey, TValue>(
-            IAcaciaReferenceObject source,
-            uint fieldId,
-            string fieldName,
-            byte keyTag,
-            Func<TKey, byte[]>? encodeKey,
-            Func<byte[], TKey>? decodeKey,
-            AcaciaReferenceValueEncoder<TValue> encodeValue,
-            AcaciaReferenceAggregateDecoder<TValue> decodeValue,
-            Dictionary<TKey, TValue>? managedScratch)
-        where TKey : notnull
-        => ScriptReferenceCollectionViewRegistry.CreateReferenceAggregateDictionaryValue(
+    public static AcaciaScriptDictionary<TKey, TValue> CreateReferenceObjectReferenceAggregateDictionaryValueView<
+        TKey,
+        TValue
+    >(
+        IAcaciaReferenceObject source,
+        uint fieldId,
+        string fieldName,
+        byte keyTag,
+        Func<TKey, byte[]>? encodeKey,
+        Func<byte[], TKey>? decodeKey,
+        AcaciaReferenceValueEncoder<TValue> encodeValue,
+        AcaciaReferenceAggregateDecoder<TValue> decodeValue,
+        Dictionary<TKey, TValue>? managedScratch
+    )
+        where TKey : notnull =>
+        ScriptReferenceCollectionViewRegistry.CreateReferenceAggregateDictionaryValue(
             source,
             fieldId,
             fieldName,
@@ -224,7 +235,8 @@ public static partial class ScriptReferenceRuntime
             decodeKey,
             encodeValue,
             decodeValue,
-            managedScratch);
+            managedScratch
+        );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static AcaciaScriptHashSet<T> CreateReferenceObjectHashSetView<T>(
@@ -234,15 +246,17 @@ public static partial class ScriptReferenceRuntime
         byte elementTag,
         Func<T, byte[]>? encodeElement,
         Func<byte[], T>? decodeElement,
-        HashSet<T>? managedScratch)
-        => ScriptReferenceCollectionViewRegistry.CreateHashSet(
+        HashSet<T>? managedScratch
+    ) =>
+        ScriptReferenceCollectionViewRegistry.CreateHashSet(
             source,
             fieldId,
             fieldName,
             elementTag,
             encodeElement,
             decodeElement,
-            managedScratch);
+            managedScratch
+        );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static AcaciaScriptHashSet<T> CreateReferenceObjectReferenceAggregateHashSetView<T>(
@@ -251,69 +265,70 @@ public static partial class ScriptReferenceRuntime
         string fieldName,
         AcaciaReferenceValueEncoder<T> encodeElement,
         AcaciaReferenceAggregateDecoder<T> decodeElement,
-        HashSet<T>? managedScratch)
-        => ScriptReferenceCollectionViewRegistry.CreateReferenceAggregateHashSet(
+        HashSet<T>? managedScratch
+    ) =>
+        ScriptReferenceCollectionViewRegistry.CreateReferenceAggregateHashSet(
             source,
             fieldId,
             fieldName,
             encodeElement,
             decodeElement,
-            managedScratch);
+            managedScratch
+        );
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteReferenceObjectListView<T>(
         IAcaciaReferenceObject source,
         string fieldName,
         AcaciaScriptList<T> view,
-        List<T>? value)
-        => ScriptReferenceCollectionViewRegistry.WriteList(source, fieldName, view, value);
+        List<T>? value
+    ) => ScriptReferenceCollectionViewRegistry.WriteList(source, fieldName, view, value);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteReferenceObjectDictionaryView<TKey, TValue>(
         IAcaciaReferenceObject source,
         string fieldName,
         AcaciaScriptDictionary<TKey, TValue> view,
-        Dictionary<TKey, TValue>? value)
-        where TKey : notnull
-        => ScriptReferenceCollectionViewRegistry.WriteDictionary(source, fieldName, view, value);
+        Dictionary<TKey, TValue>? value
+    )
+        where TKey : notnull => ScriptReferenceCollectionViewRegistry.WriteDictionary(source, fieldName, view, value);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void WriteReferenceObjectHashSetView<T>(
         IAcaciaReferenceObject source,
         string fieldName,
         AcaciaScriptHashSet<T> view,
-        HashSet<T>? value)
-        => ScriptReferenceCollectionViewRegistry.WriteHashSet(source, fieldName, view, value);
+        HashSet<T>? value
+    ) => ScriptReferenceCollectionViewRegistry.WriteHashSet(source, fieldName, view, value);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static List<T>? GetDetachedReferenceObjectList<T>(
         IAcaciaReferenceObject source,
         string fieldName,
-        AcaciaScriptList<T> view)
-        => ScriptReferenceCollectionViewRegistry.GetDetachedList(source, fieldName, view);
+        AcaciaScriptList<T> view
+    ) => ScriptReferenceCollectionViewRegistry.GetDetachedList(source, fieldName, view);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static Dictionary<TKey, TValue>? GetDetachedReferenceObjectDictionary<TKey, TValue>(
         IAcaciaReferenceObject source,
         string fieldName,
-        AcaciaScriptDictionary<TKey, TValue> view)
-        where TKey : notnull
-        => ScriptReferenceCollectionViewRegistry.GetDetachedDictionary(source, fieldName, view);
+        AcaciaScriptDictionary<TKey, TValue> view
+    )
+        where TKey : notnull => ScriptReferenceCollectionViewRegistry.GetDetachedDictionary(source, fieldName, view);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static HashSet<T>? GetDetachedReferenceObjectHashSet<T>(
         IAcaciaReferenceObject source,
         string fieldName,
-        AcaciaScriptHashSet<T> view)
-        => ScriptReferenceCollectionViewRegistry.GetDetachedHashSet(source, fieldName, view);
+        AcaciaScriptHashSet<T> view
+    ) => ScriptReferenceCollectionViewRegistry.GetDetachedHashSet(source, fieldName, view);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static void ClearReferenceObjectCollectionScratch(IAcaciaReferenceObject source)
-        => ScriptReferenceCollectionViewRegistry.ClearScratch(source);
+    public static void ClearReferenceObjectCollectionScratch(IAcaciaReferenceObject source) =>
+        ScriptReferenceCollectionViewRegistry.ClearScratch(source);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static AggregateRootWriteBatch BeginReferenceObjectAggregateWrite(
-        IAcaciaReferenceObject source)
+    public static AggregateRootWriteBatch BeginReferenceObjectAggregateWrite(IAcaciaReferenceObject source)
     {
         ArgumentNullException.ThrowIfNull(source);
         RequireScriptThread();
@@ -322,9 +337,7 @@ public static partial class ScriptReferenceRuntime
     }
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static void CommitReferenceObjectAggregateWrite(
-        IAcaciaReferenceObject source,
-        AggregateRootWriteBatch batch)
+    public static void CommitReferenceObjectAggregateWrite(IAcaciaReferenceObject source, AggregateRootWriteBatch batch)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(batch);
@@ -332,11 +345,11 @@ public static partial class ScriptReferenceRuntime
         if (!batch.IsOwnedBy(source))
         {
             throw new InvalidOperationException(
-                "A reference-object aggregate-root batch can only be committed by its owning object.");
+                "A reference-object aggregate-root batch can only be committed by its owning object."
+            );
         }
         ReferenceAttachment attachment = RequireAttached(source);
-        _ = ScriptOwnerCache.For(ReferenceOwner(source, attachment))
-            .PrepareReferenceOperationTarget();
+        _ = ScriptOwnerCache.For(ReferenceOwner(source, attachment)).PrepareReferenceOperationTarget();
         ScriptReferenceCapturedMutation mutation = batch.FinishReferenceMutation();
         _ = SubmitCapturedMutation(source, mutation);
     }

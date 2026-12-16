@@ -11,7 +11,9 @@ internal sealed class GoldenSave
     public HashSet<string> built = new();
     public AssetRef<TextureAsset> portrait;
     public Quaternion facing;
-    [Reference] public List<IGoldenQuest?> quests = new();
+
+    [Reference]
+    public List<IGoldenQuest?> quests = new();
 
     internal static GoldenSave Sample()
     {

@@ -16,18 +16,26 @@ public sealed unsafe class MidiDecoder : IDisposable
             throw new ArgumentOutOfRangeException(nameof(maxMessageBytes));
         _buffer = new byte[maxMessageBytes];
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_midi_decoder_create((uint)maxMessageBytes, (IntPtr)(&handle)), "MIDI decoder creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_midi_decoder_create((uint)maxMessageBytes, (IntPtr)(&handle)),
+            "MIDI decoder creation failed"
+        );
         _handle = handle;
     }
 
     private ulong Handle
     {
-        get { ObjectDisposedException.ThrowIf(_handle == 0, this); return _handle; }
+        get
+        {
+            ObjectDisposedException.ThrowIf(_handle == 0, this);
+            return _handle;
+        }
     }
 
     private void RequireIdle()
     {
-        if (_pushing) throw new InvalidOperationException("A MIDI decoder cannot be changed from its message callback.");
+        if (_pushing)
+            throw new InvalidOperationException("A MIDI decoder cannot be changed from its message callback.");
     }
 
     public MidiDecoderStatus Status
@@ -37,7 +45,10 @@ public sealed unsafe class MidiDecoder : IDisposable
             lock (_gate)
             {
                 FfiMidiDecoderStatus value;
-                AudioInterop.Check(NativeMethods.acacia_audio_midi_decoder_status(Handle, (IntPtr)(&value)), "MIDI decoder status failed");
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_midi_decoder_status(Handle, (IntPtr)(&value)),
+                    "MIDI decoder status failed"
+                );
                 return MidiDecoderStatus.FromNative(value);
             }
         }
@@ -59,16 +70,29 @@ public sealed unsafe class MidiDecoder : IDisposable
                     {
                         FfiMidiDecodeResult result;
                         fixed (byte* input = bytes)
-                            AudioInterop.Check(NativeMethods.acacia_audio_midi_decoder_read(handle, (IntPtr)input, bytes.Length,
-                                (IntPtr)output, _buffer.Length, (IntPtr)(&result)), "MIDI decoding failed");
+                            AudioInterop.Check(
+                                NativeMethods.acacia_audio_midi_decoder_read(
+                                    handle,
+                                    (IntPtr)input,
+                                    bytes.Length,
+                                    (IntPtr)output,
+                                    _buffer.Length,
+                                    (IntPtr)(&result)
+                                ),
+                                "MIDI decoding failed"
+                            );
                         if (result.Consumed == 0 || result.Consumed > bytes.Length || result.ByteCount > _buffer.Length)
                             throw new InvalidOperationException("Invalid MIDI decoder response.");
                         bytes = bytes[(int)result.Consumed..];
-                        if (result.ByteCount != 0) emit(_buffer.AsSpan(0, (int)result.ByteCount));
+                        if (result.ByteCount != 0)
+                            emit(_buffer.AsSpan(0, (int)result.ByteCount));
                     }
                 }
             }
-            finally { _pushing = false; }
+            finally
+            {
+                _pushing = false;
+            }
         }
     }
 
@@ -86,7 +110,8 @@ public sealed unsafe class MidiDecoder : IDisposable
         lock (_gate)
         {
             RequireIdle();
-            if (_handle == 0) return;
+            if (_handle == 0)
+                return;
             ulong handle = _handle;
             _handle = 0;
             AudioInterop.Check(NativeMethods.acacia_audio_midi_release(handle), "MIDI decoder release failed");

@@ -9,16 +9,16 @@ namespace Acacia.Editor.Assets;
 /// </summary>
 internal sealed class ManagedAssetPostprocessors
 {
-    private readonly EditorAssetPostprocessorEntry[] postprocessors;
+    private readonly EditorAssetPostprocessorEntry[] _postprocessors;
 
     public ManagedAssetPostprocessors(IEnumerable<EditorAssetPostprocessorEntry> entries)
     {
-        postprocessors = entries.OrderBy(entry => entry.Order).ToArray();
+        _postprocessors = entries.OrderBy(entry => entry.Order).ToArray();
     }
 
     public static ManagedAssetPostprocessors Empty { get; } = new(Array.Empty<EditorAssetPostprocessorEntry>());
 
-    public IReadOnlyList<Type> Types => postprocessors.Select(entry => entry.PostprocessorType).ToArray();
+    public IReadOnlyList<Type> Types => _postprocessors.Select(entry => entry.PostprocessorType).ToArray();
 
     /// <summary>Run every postprocessor with the changes the native editor sent; returns the failures.</summary>
     public IReadOnlyList<string> Run(string changesJson)
@@ -35,7 +35,7 @@ internal sealed class ManagedAssetPostprocessors
     public IReadOnlyList<string> Postprocess(AssetChanges changes)
     {
         var failures = new List<string>();
-        foreach (var entry in postprocessors)
+        foreach (var entry in _postprocessors)
         {
             try
             {

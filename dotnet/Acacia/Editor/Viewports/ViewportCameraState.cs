@@ -1,6 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Mathematics;
-using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Viewports;
 
@@ -11,4 +9,5 @@ public readonly record struct ViewportCameraState(
     float OrthographicSize,
     bool Orthographic,
     float Near,
-    float Far);
+    float Far
+);

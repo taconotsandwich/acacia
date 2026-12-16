@@ -25,9 +25,15 @@ internal static class Tilemap3DCreation
             throw new InvalidOperationException("Exit play mode before creating a tileset.");
         if (!EnginePackages.GetPackages().Enabled.Contains("acacia-tilemap3d"))
             throw new InvalidOperationException("Enable the Tilemap 3D package before creating a tileset.");
-        var result = EditorApi.Invoke<Tilemap3DModelSource>(EditorRoutes.TILESET3D_FROM_SELECTED_MODEL,
-            EditorApi.Arg("collision", collision));
-        EditorAssets.WriteBytes(result.Path, System.Text.Encoding.UTF8.GetBytes(result.Source), "Create tileset 3D from model");
+        var result = EditorApi.Invoke<Tilemap3DModelSource>(
+            EditorRoutes.TILESET3D_FROM_SELECTED_MODEL,
+            EditorApi.Arg("collision", collision)
+        );
+        EditorAssets.WriteBytes(
+            result.Path,
+            System.Text.Encoding.UTF8.GetBytes(result.Source),
+            "Create tileset 3D from model"
+        );
     }
 
     [MenuItem("Create/3D/Tilemap 3D")]

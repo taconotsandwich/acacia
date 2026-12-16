@@ -10,7 +10,10 @@ internal static class InputCallbackDispatcher
         InputSession.Current.Handlers.Add(action.User.Index, id, kind, new InputActionSubscription<T>(action, handler));
     }
 
-    /// <summary>Removes the last subscription of <paramref name="handler"/>; a default handle or a null handler is a no-op, as for any event.</summary>
+    /// <summary>
+    /// Removes the last subscription of <paramref name="handler"/>; a default handle or a null handler is a no-op, as
+    /// for any event.
+    /// </summary>
     internal static void Unsubscribe<T>(InputAction<T> action, InputHandlerEvent kind, InputActionHandler<T>? handler)
     {
         int user = action.User.Index;
@@ -25,11 +28,7 @@ internal static class InputCallbackDispatcher
         EngineEventDispatcher.DrainAndDispatch(EngineEventBlock.InputMask);
     }
 
-    internal static void DispatchEvent(
-        in FfiEngineEvent evt,
-        byte[] arena,
-        int payloadOffset,
-        int payloadLength)
+    internal static void DispatchEvent(in FfiEngineEvent evt, byte[] arena, int payloadOffset, int payloadLength)
     {
         int user = checked((int)evt.SourceId);
         if (user < 0)

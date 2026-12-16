@@ -14,7 +14,9 @@ internal static class ScriptCollectionComparer
             return;
 
         throw new NotSupportedException(
-            $"{parameterName} uses a custom comparer. Woven collections support only the default comparer or StringComparer.Ordinal.");
+            $"{parameterName} uses a custom comparer. Woven collections support only the default comparer or "
+                + "StringComparer.Ordinal."
+        );
     }
 
     internal static void ValidateCopyTo<T>(T[]? array, int index, int count)

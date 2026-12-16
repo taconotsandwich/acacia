@@ -25,19 +25,46 @@ public sealed class ZoneQuery2D : IDisposable
         {
             _handle = 0;
             _disposed = true;
-            try { NativeMethods.acacia_zone_query2d_release(handle); }
-            finally { _leasedBuffer?.EndLease(); }
+            try
+            {
+                NativeMethods.acacia_zone_query2d_release(handle);
+            }
+            finally
+            {
+                _leasedBuffer?.EndLease();
+            }
             throw;
         }
     }
 
     internal static ZoneQuery2D FromNativeHandle(ulong handle) => new(handle, null);
 
-    public ulong SnapshotRevision { get { RequireLive(); return _info.SnapshotRevision; } }
+    public ulong SnapshotRevision
+    {
+        get
+        {
+            RequireLive();
+            return _info.SnapshotRevision;
+        }
+    }
 
-    public Vector2 Point { get { RequireLive(); return new Vector2(_info.Point.X, _info.Point.Y); } }
+    public Vector2 Point
+    {
+        get
+        {
+            RequireLive();
+            return new Vector2(_info.Point.X, _info.Point.Y);
+        }
+    }
 
-    public ZoneLayerMask Layers { get { RequireLive(); return new ZoneLayerMask(_info.Layers); } }
+    public ZoneLayerMask Layers
+    {
+        get
+        {
+            RequireLive();
+            return new ZoneLayerMask(_info.Layers);
+        }
+    }
 
     public IReadOnlyList<ZoneContribution<T>> Contributions<T>(ZoneType<T> type, Func<T, bool>? eligibility = null)
     {
@@ -54,7 +81,8 @@ public sealed class ZoneQuery2D : IDisposable
             @base,
             eligibility,
             NativeMethods.acacia_zone_query2d_contributions,
-            NativeMethods.acacia_zone_query2d_resolve);
+            NativeMethods.acacia_zone_query2d_resolve
+        );
     }
 
     internal void RequireLive()
@@ -65,7 +93,8 @@ public sealed class ZoneQuery2D : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         ulong handle = _handle;
         _handle = 0;

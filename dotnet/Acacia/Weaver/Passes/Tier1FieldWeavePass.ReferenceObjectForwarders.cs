@@ -30,7 +30,8 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue)
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue
+    )
     {
         foreach (ReferenceArrayFieldPlan fieldPlan in plan.Arrays)
         {
@@ -38,40 +39,34 @@ public sealed partial class Tier1FieldWeavePass
             TypeDefinition physicalOwner = woven.DeclaringType;
             if (woven.AggregateCodec is not null)
             {
-                CreateAggregateRoleCodecMethods(
-                    module, api, physicalOwner, woven.AggregateCodec);
+                CreateAggregateRoleCodecMethods(module, api, physicalOwner, woven.AggregateCodec);
             }
             string memberName = PrepareReferenceCollectionScratch(woven.Field);
             MethodAttributes visibility = AccessorVisibility(woven.Field);
-            bool referenceAggregate =
-                woven.AggregateCodec?.ContainsSerializedReferences == true;
+            bool referenceAggregate = woven.AggregateCodec?.ContainsSerializedReferences == true;
             MethodReference readLength = GenericMethodOver(
-                referenceAggregate
-                    ? readReferenceAggregateArrayLength
-                    : readArrayLength,
-                woven.ElementType);
+                referenceAggregate ? readReferenceAggregateArrayLength : readArrayLength,
+                woven.ElementType
+            );
             MethodReference readElement = GenericMethodOver(
-                referenceAggregate
-                    ? readReferenceAggregateArrayElement
-                    : readArrayElement,
-                woven.ElementType);
+                referenceAggregate ? readReferenceAggregateArrayElement : readArrayElement,
+                woven.ElementType
+            );
             MethodReference writeElement = GenericMethodOver(
-                referenceAggregate
-                    ? writeReferenceAggregateArrayElement
-                    : writeArrayElement,
-                woven.ElementType);
+                referenceAggregate ? writeReferenceAggregateArrayElement : writeArrayElement,
+                woven.ElementType
+            );
             MethodReference replaceWhole = GenericMethodOver(
-                referenceAggregate
-                    ? writeWholeReferenceAggregateArray
-                    : writeWholeArray,
-                woven.ElementType);
+                referenceAggregate ? writeWholeReferenceAggregateArray : writeWholeArray,
+                woven.ElementType
+            );
 
             var getter = new MethodDefinition(
                 $"<{memberName}>k__ReferenceArrayGet",
                 visibility | MethodAttributes.HideBySig,
-                woven.ElementType);
-            getter.Parameters.Add(new ParameterDefinition(
-                "index", ParameterAttributes.None, module.TypeSystem.Int32));
+                woven.ElementType
+            );
+            getter.Parameters.Add(new ParameterDefinition("index", ParameterAttributes.None, module.TypeSystem.Int32));
             ILProcessor getterIl = getter.Body.GetILProcessor();
             Instruction attachedGet = getterIl.Create(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
@@ -89,17 +84,12 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Ldarg_1);
             if (referenceAggregate)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    getterIl,
-                    woven.AggregateCodec!,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, getterIl, woven.AggregateCodec!, woven.ElementType);
             }
             else
             {
                 getterIl.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-                EmitOptionalAggregateCodecDelegates(
-                    module, getterIl, woven.AggregateCodec, woven.ElementType);
+                EmitOptionalAggregateCodecDelegates(module, getterIl, woven.AggregateCodec, woven.ElementType);
             }
             getterIl.Emit(OpCodes.Call, readElement);
             getterIl.Emit(OpCodes.Ret);
@@ -109,11 +99,10 @@ public sealed partial class Tier1FieldWeavePass
             var setter = new MethodDefinition(
                 $"<{memberName}>k__ReferenceArraySet",
                 visibility | MethodAttributes.HideBySig,
-                module.TypeSystem.Void);
-            setter.Parameters.Add(new ParameterDefinition(
-                "index", ParameterAttributes.None, module.TypeSystem.Int32));
-            setter.Parameters.Add(new ParameterDefinition(
-                "value", ParameterAttributes.None, woven.ElementType));
+                module.TypeSystem.Void
+            );
+            setter.Parameters.Add(new ParameterDefinition("index", ParameterAttributes.None, module.TypeSystem.Int32));
+            setter.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, woven.ElementType));
             ILProcessor setterIl = setter.Body.GetILProcessor();
             Instruction attachedSet = setterIl.Create(OpCodes.Ldarg_0);
             setterIl.Emit(OpCodes.Ldarg_0);
@@ -133,17 +122,12 @@ public sealed partial class Tier1FieldWeavePass
             setterIl.Emit(OpCodes.Ldarg_2);
             if (referenceAggregate)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    setterIl,
-                    woven.AggregateCodec!,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, setterIl, woven.AggregateCodec!, woven.ElementType);
             }
             else
             {
                 setterIl.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-                EmitOptionalAggregateCodecDelegates(
-                    module, setterIl, woven.AggregateCodec, woven.ElementType);
+                EmitOptionalAggregateCodecDelegates(module, setterIl, woven.AggregateCodec, woven.ElementType);
             }
             setterIl.Emit(OpCodes.Call, writeElement);
             setterIl.Emit(OpCodes.Ret);
@@ -153,7 +137,8 @@ public sealed partial class Tier1FieldWeavePass
             var length = new MethodDefinition(
                 $"<{memberName}>k__ReferenceArrayLength",
                 visibility | MethodAttributes.HideBySig,
-                module.TypeSystem.Int32);
+                module.TypeSystem.Int32
+            );
             ILProcessor lengthIl = length.Body.GetILProcessor();
             Instruction attachedLength = lengthIl.Create(OpCodes.Ldarg_0);
             lengthIl.Emit(OpCodes.Ldarg_0);
@@ -170,17 +155,12 @@ public sealed partial class Tier1FieldWeavePass
             lengthIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             if (referenceAggregate)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    lengthIl,
-                    woven.AggregateCodec!,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, lengthIl, woven.AggregateCodec!, woven.ElementType);
             }
             else
             {
                 lengthIl.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-                EmitOptionalAggregateCodecDelegates(
-                    module, lengthIl, woven.AggregateCodec, woven.ElementType);
+                EmitOptionalAggregateCodecDelegates(module, lengthIl, woven.AggregateCodec, woven.ElementType);
             }
             lengthIl.Emit(OpCodes.Call, readLength);
             lengthIl.Emit(OpCodes.Ret);
@@ -190,9 +170,9 @@ public sealed partial class Tier1FieldWeavePass
             var setAll = new MethodDefinition(
                 $"<{memberName}>k__ReferenceArraySetAll",
                 visibility | MethodAttributes.HideBySig,
-                module.TypeSystem.Void);
-            setAll.Parameters.Add(new ParameterDefinition(
-                "value", ParameterAttributes.None, woven.Field.FieldType));
+                module.TypeSystem.Void
+            );
+            setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, woven.Field.FieldType));
             ILProcessor setAllIl = setAll.Body.GetILProcessor();
             Instruction attachedReplace = setAllIl.Create(OpCodes.Ldarg_0);
             setAllIl.Emit(OpCodes.Ldarg_0);
@@ -209,24 +189,26 @@ public sealed partial class Tier1FieldWeavePass
             setAllIl.Emit(OpCodes.Ldarg_1);
             if (referenceAggregate)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    setAllIl,
-                    woven.AggregateCodec!,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, setAllIl, woven.AggregateCodec!, woven.ElementType);
             }
             else
             {
                 setAllIl.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-                EmitOptionalAggregateCodecDelegates(
-                    module, setAllIl, woven.AggregateCodec, woven.ElementType);
+                EmitOptionalAggregateCodecDelegates(module, setAllIl, woven.AggregateCodec, woven.ElementType);
             }
             setAllIl.Emit(OpCodes.Call, replaceWhole);
             setAllIl.Emit(OpCodes.Ret);
             physicalOwner.Methods.Add(setAll);
             woven.SetAll = setAll;
             woven.Snapshot = CreateReferenceArraySnapshot(
-                module, plan, fieldPlan, memberName, visibility, isDetached, runtime);
+                module,
+                plan,
+                fieldPlan,
+                memberName,
+                visibility,
+                isDetached,
+                runtime
+            );
 
             fieldPlan.ValueEncoder = CreateReferenceRoleValueEncoder(
                 module,
@@ -238,7 +220,8 @@ public sealed partial class Tier1FieldWeavePass
                 isHashRole: false,
                 valueWriterType,
                 valueWriterWriteCollectionValue,
-                valueWriterWriteReferenceAggregateCollectionValue);
+                valueWriterWriteReferenceAggregateCollectionValue
+            );
         }
 
         foreach (ReferenceListFieldPlan fieldPlan in plan.Lists)
@@ -247,26 +230,25 @@ public sealed partial class Tier1FieldWeavePass
             TypeDefinition physicalOwner = woven.DeclaringType;
             if (woven.AggregateCodec is not null)
             {
-                CreateAggregateRoleCodecMethods(
-                    module, api, physicalOwner, woven.AggregateCodec);
+                CreateAggregateRoleCodecMethods(module, api, physicalOwner, woven.AggregateCodec);
             }
             string memberName = PrepareReferenceCollectionScratch(woven.Field);
             MethodAttributes visibility = AccessorVisibility(woven.Field);
-            bool referenceAggregate =
-                woven.AggregateCodec?.ContainsSerializedReferences == true;
-            GenericInstanceType viewType = MakeClosedType(
-                module, api.AcaciaScriptListDef, woven.ElementType);
+            bool referenceAggregate = woven.AggregateCodec?.ContainsSerializedReferences == true;
+            GenericInstanceType viewType = MakeClosedType(module, api.AcaciaScriptListDef, woven.ElementType);
             var cache = new FieldDefinition(
                 $"<{memberName}>k__ReferenceListViewCache",
                 FieldAttributes.Family | FieldAttributes.NotSerialized,
-                viewType);
+                viewType
+            );
             physicalOwner.Fields.Add(cache);
             woven.ShimCache = cache;
 
             var getter = new MethodDefinition(
                 $"<{memberName}>k__ReferenceListView",
                 visibility | MethodAttributes.HideBySig,
-                viewType);
+                viewType
+            );
             ILProcessor getterIl = getter.Body.GetILProcessor();
             Instruction reload = getterIl.Create(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
@@ -278,27 +260,22 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             if (referenceAggregate)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    getterIl,
-                    woven.AggregateCodec!,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, getterIl, woven.AggregateCodec!, woven.ElementType);
             }
             else
             {
                 getterIl.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-                EmitOptionalAggregateCodecDelegates(
-                    module, getterIl, woven.AggregateCodec, woven.ElementType);
+                EmitOptionalAggregateCodecDelegates(module, getterIl, woven.AggregateCodec, woven.ElementType);
             }
             getterIl.Emit(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldfld, woven.Field);
             getterIl.Emit(
                 OpCodes.Call,
                 GenericMethodOver(
-                    referenceAggregate
-                        ? createReferenceAggregateListView
-                        : createListView,
-                    woven.ElementType));
+                    referenceAggregate ? createReferenceAggregateListView : createListView,
+                    woven.ElementType
+                )
+            );
             getterIl.Emit(OpCodes.Stfld, cache);
             getterIl.Append(reload);
             getterIl.Emit(OpCodes.Ldfld, cache);
@@ -309,18 +286,16 @@ public sealed partial class Tier1FieldWeavePass
             var setAll = new MethodDefinition(
                 $"<{memberName}>k__ReferenceListSetAll",
                 visibility | MethodAttributes.HideBySig,
-                module.TypeSystem.Void);
-            setAll.Parameters.Add(new ParameterDefinition(
-                "value", ParameterAttributes.None, woven.Field.FieldType));
+                module.TypeSystem.Void
+            );
+            setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, woven.Field.FieldType));
             ILProcessor setAllIl = setAll.Body.GetILProcessor();
             setAllIl.Emit(OpCodes.Ldarg_0);
             setAllIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             setAllIl.Emit(OpCodes.Ldarg_0);
             setAllIl.Emit(OpCodes.Call, getter);
             setAllIl.Emit(OpCodes.Ldarg_1);
-            setAllIl.Emit(
-                OpCodes.Call,
-                GenericMethodOver(writeListView, woven.ElementType));
+            setAllIl.Emit(OpCodes.Call, GenericMethodOver(writeListView, woven.ElementType));
             setAllIl.Emit(OpCodes.Ret);
             physicalOwner.Methods.Add(setAll);
             woven.SetAll = setAll;
@@ -335,7 +310,8 @@ public sealed partial class Tier1FieldWeavePass
                 isHashRole: false,
                 valueWriterType,
                 valueWriterWriteCollectionValue,
-                valueWriterWriteReferenceAggregateCollectionValue);
+                valueWriterWriteReferenceAggregateCollectionValue
+            );
         }
 
         foreach (ReferenceDictionaryFieldPlan fieldPlan in plan.Dictionaries)
@@ -344,34 +320,34 @@ public sealed partial class Tier1FieldWeavePass
             TypeDefinition physicalOwner = woven.DeclaringType;
             if (woven.KeyAggregateCodec is not null)
             {
-                CreateAggregateRoleCodecMethods(
-                    module, api, physicalOwner, woven.KeyAggregateCodec);
+                CreateAggregateRoleCodecMethods(module, api, physicalOwner, woven.KeyAggregateCodec);
             }
             if (woven.ValueAggregateCodec is not null)
             {
-                CreateAggregateRoleCodecMethods(
-                    module, api, physicalOwner, woven.ValueAggregateCodec);
+                CreateAggregateRoleCodecMethods(module, api, physicalOwner, woven.ValueAggregateCodec);
             }
             string memberName = PrepareReferenceCollectionScratch(woven.Field);
             MethodAttributes visibility = AccessorVisibility(woven.Field);
-            bool referenceAggregate =
-                woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
+            bool referenceAggregate = woven.ValueAggregateCodec?.ContainsSerializedReferences == true;
             GenericInstanceType viewType = MakeClosedType(
                 module,
                 api.AcaciaScriptDictionaryDef,
                 woven.KeyType,
-                woven.ValueType);
+                woven.ValueType
+            );
             var cache = new FieldDefinition(
                 $"<{memberName}>k__ReferenceDictionaryViewCache",
                 FieldAttributes.Family | FieldAttributes.NotSerialized,
-                viewType);
+                viewType
+            );
             physicalOwner.Fields.Add(cache);
             woven.ShimCache = cache;
 
             var getter = new MethodDefinition(
                 $"<{memberName}>k__ReferenceDictionaryView",
                 visibility | MethodAttributes.HideBySig,
-                viewType);
+                viewType
+            );
             ILProcessor getterIl = getter.Body.GetILProcessor();
             Instruction reload = getterIl.Create(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
@@ -384,32 +360,25 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Ldc_I4, (int)woven.KeyTag);
             if (referenceAggregate)
             {
-                EmitOptionalAggregateCodecDelegates(
-                    module, getterIl, woven.KeyAggregateCodec, woven.KeyType);
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    getterIl,
-                    woven.ValueAggregateCodec!,
-                    woven.ValueType);
+                EmitOptionalAggregateCodecDelegates(module, getterIl, woven.KeyAggregateCodec, woven.KeyType);
+                EmitReferenceAggregateCodecDelegates(module, getterIl, woven.ValueAggregateCodec!, woven.ValueType);
             }
             else
             {
                 getterIl.Emit(OpCodes.Ldc_I4, (int)woven.ValueTag);
-                EmitOptionalAggregateCodecDelegates(
-                    module, getterIl, woven.KeyAggregateCodec, woven.KeyType);
-                EmitOptionalAggregateCodecDelegates(
-                    module, getterIl, woven.ValueAggregateCodec, woven.ValueType);
+                EmitOptionalAggregateCodecDelegates(module, getterIl, woven.KeyAggregateCodec, woven.KeyType);
+                EmitOptionalAggregateCodecDelegates(module, getterIl, woven.ValueAggregateCodec, woven.ValueType);
             }
             getterIl.Emit(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldfld, woven.Field);
             getterIl.Emit(
                 OpCodes.Call,
                 GenericMethodOver(
-                    referenceAggregate
-                        ? createReferenceAggregateDictionaryValueView
-                        : createDictionaryView,
+                    referenceAggregate ? createReferenceAggregateDictionaryValueView : createDictionaryView,
                     woven.KeyType,
-                    woven.ValueType));
+                    woven.ValueType
+                )
+            );
             getterIl.Emit(OpCodes.Stfld, cache);
             getterIl.Append(reload);
             getterIl.Emit(OpCodes.Ldfld, cache);
@@ -420,19 +389,16 @@ public sealed partial class Tier1FieldWeavePass
             var setAll = new MethodDefinition(
                 $"<{memberName}>k__ReferenceDictionarySetAll",
                 visibility | MethodAttributes.HideBySig,
-                module.TypeSystem.Void);
-            setAll.Parameters.Add(new ParameterDefinition(
-                "value", ParameterAttributes.None, woven.Field.FieldType));
+                module.TypeSystem.Void
+            );
+            setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, woven.Field.FieldType));
             ILProcessor setAllIl = setAll.Body.GetILProcessor();
             setAllIl.Emit(OpCodes.Ldarg_0);
             setAllIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             setAllIl.Emit(OpCodes.Ldarg_0);
             setAllIl.Emit(OpCodes.Call, getter);
             setAllIl.Emit(OpCodes.Ldarg_1);
-            setAllIl.Emit(
-                OpCodes.Call,
-                GenericMethodOver(
-                    writeDictionaryView, woven.KeyType, woven.ValueType));
+            setAllIl.Emit(OpCodes.Call, GenericMethodOver(writeDictionaryView, woven.KeyType, woven.ValueType));
             setAllIl.Emit(OpCodes.Ret);
             physicalOwner.Methods.Add(setAll);
             woven.SetAll = setAll;
@@ -447,7 +413,8 @@ public sealed partial class Tier1FieldWeavePass
                 isHashRole: true,
                 valueWriterType,
                 valueWriterWriteCollectionValue,
-                valueWriterWriteReferenceAggregateCollectionValue);
+                valueWriterWriteReferenceAggregateCollectionValue
+            );
             fieldPlan.ValueEncoder = CreateReferenceRoleValueEncoder(
                 module,
                 physicalOwner,
@@ -458,7 +425,8 @@ public sealed partial class Tier1FieldWeavePass
                 isHashRole: false,
                 valueWriterType,
                 valueWriterWriteCollectionValue,
-                valueWriterWriteReferenceAggregateCollectionValue);
+                valueWriterWriteReferenceAggregateCollectionValue
+            );
         }
 
         foreach (ReferenceSetFieldPlan fieldPlan in plan.Sets)
@@ -467,26 +435,25 @@ public sealed partial class Tier1FieldWeavePass
             TypeDefinition physicalOwner = woven.DeclaringType;
             if (woven.AggregateCodec is not null)
             {
-                CreateAggregateRoleCodecMethods(
-                    module, api, physicalOwner, woven.AggregateCodec);
+                CreateAggregateRoleCodecMethods(module, api, physicalOwner, woven.AggregateCodec);
             }
             string memberName = PrepareReferenceCollectionScratch(woven.Field);
             MethodAttributes visibility = AccessorVisibility(woven.Field);
-            bool referenceAggregate =
-                woven.AggregateCodec?.ContainsSerializedReferences == true;
-            GenericInstanceType viewType = MakeClosedType(
-                module, api.AcaciaScriptHashSetDef, woven.ElementType);
+            bool referenceAggregate = woven.AggregateCodec?.ContainsSerializedReferences == true;
+            GenericInstanceType viewType = MakeClosedType(module, api.AcaciaScriptHashSetDef, woven.ElementType);
             var cache = new FieldDefinition(
                 $"<{memberName}>k__ReferenceHashSetViewCache",
                 FieldAttributes.Family | FieldAttributes.NotSerialized,
-                viewType);
+                viewType
+            );
             physicalOwner.Fields.Add(cache);
             woven.ShimCache = cache;
 
             var getter = new MethodDefinition(
                 $"<{memberName}>k__ReferenceHashSetView",
                 visibility | MethodAttributes.HideBySig,
-                viewType);
+                viewType
+            );
             ILProcessor getterIl = getter.Body.GetILProcessor();
             Instruction reload = getterIl.Create(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldarg_0);
@@ -498,27 +465,22 @@ public sealed partial class Tier1FieldWeavePass
             getterIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             if (referenceAggregate)
             {
-                EmitReferenceAggregateCodecDelegates(
-                    module,
-                    getterIl,
-                    woven.AggregateCodec!,
-                    woven.ElementType);
+                EmitReferenceAggregateCodecDelegates(module, getterIl, woven.AggregateCodec!, woven.ElementType);
             }
             else
             {
                 getterIl.Emit(OpCodes.Ldc_I4, (int)woven.ElementTag);
-                EmitOptionalAggregateCodecDelegates(
-                    module, getterIl, woven.AggregateCodec, woven.ElementType);
+                EmitOptionalAggregateCodecDelegates(module, getterIl, woven.AggregateCodec, woven.ElementType);
             }
             getterIl.Emit(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldfld, woven.Field);
             getterIl.Emit(
                 OpCodes.Call,
                 GenericMethodOver(
-                    referenceAggregate
-                        ? createReferenceAggregateSetView
-                        : createSetView,
-                    woven.ElementType));
+                    referenceAggregate ? createReferenceAggregateSetView : createSetView,
+                    woven.ElementType
+                )
+            );
             getterIl.Emit(OpCodes.Stfld, cache);
             getterIl.Append(reload);
             getterIl.Emit(OpCodes.Ldfld, cache);
@@ -529,18 +491,16 @@ public sealed partial class Tier1FieldWeavePass
             var setAll = new MethodDefinition(
                 $"<{memberName}>k__ReferenceHashSetSetAll",
                 visibility | MethodAttributes.HideBySig,
-                module.TypeSystem.Void);
-            setAll.Parameters.Add(new ParameterDefinition(
-                "value", ParameterAttributes.None, woven.Field.FieldType));
+                module.TypeSystem.Void
+            );
+            setAll.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, woven.Field.FieldType));
             ILProcessor setAllIl = setAll.Body.GetILProcessor();
             setAllIl.Emit(OpCodes.Ldarg_0);
             setAllIl.Emit(OpCodes.Ldstr, fieldPlan.Manifest.Name);
             setAllIl.Emit(OpCodes.Ldarg_0);
             setAllIl.Emit(OpCodes.Call, getter);
             setAllIl.Emit(OpCodes.Ldarg_1);
-            setAllIl.Emit(
-                OpCodes.Call,
-                GenericMethodOver(writeSetView, woven.ElementType));
+            setAllIl.Emit(OpCodes.Call, GenericMethodOver(writeSetView, woven.ElementType));
             setAllIl.Emit(OpCodes.Ret);
             physicalOwner.Methods.Add(setAll);
             woven.SetAll = setAll;
@@ -555,8 +515,8 @@ public sealed partial class Tier1FieldWeavePass
                 isHashRole: true,
                 valueWriterType,
                 valueWriterWriteCollectionValue,
-                valueWriterWriteReferenceAggregateCollectionValue);
+                valueWriterWriteReferenceAggregateCollectionValue
+            );
         }
     }
-
 }

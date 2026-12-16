@@ -3,4 +3,8 @@
 namespace Acacia.Engine.Animation3D;
 
 public sealed record AnimationTransitionSnapshot(
-    ushort Target, float? TargetNormalizedTime, float Progress, bool Frozen);
+    ushort Target,
+    float? TargetNormalizedTime,
+    float Progress,
+    bool Frozen
+);

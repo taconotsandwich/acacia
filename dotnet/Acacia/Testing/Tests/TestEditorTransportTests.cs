@@ -13,7 +13,8 @@ public sealed class TestEditorTransportTests
 {
     private static readonly List<string> Requests = [];
     private static readonly byte[] Response = Encoding.UTF8.GetBytes(
-        """{"value":null,"error":null,"message":"","refreshHints":[]}""");
+        """{"value":null,"error":null,"message":"","refreshHints":[]}"""
+    );
     private static int _copies;
 
     [Fact]
@@ -23,7 +24,9 @@ public sealed class TestEditorTransportTests
         _copies = 0;
         Type scheduler = typeof(Engine.Acacia).Assembly.GetType("Acacia.Engine.ContinuationScheduler")!;
         var tick = scheduler.GetMethod("Tick", BindingFlags.NonPublic | BindingFlags.Static)!.CreateDelegate<Action>();
-        var clear = scheduler.GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Static)!.CreateDelegate<Action>();
+        var clear = scheduler
+            .GetMethod("Clear", BindingFlags.NonPublic | BindingFlags.Static)!
+            .CreateDelegate<Action>();
         clear();
         try
         {
@@ -44,25 +47,37 @@ public sealed class TestEditorTransportTests
             Assert.Equal(2, _copies);
             Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.SaveAll());
         }
-        finally { clear(); }
+        finally
+        {
+            clear();
+        }
     }
 
     [Fact]
     public void MissingEditorCapabilitiesAreClassifiedWithoutAnSdkEditorDependency()
     {
-        var execution = new TestExecution(TestExecutionTests.Definition(() => new TestInvocation(
-            _ => throw new EditorBridgeUnavailableException(), [],
-            [_ => throw new EditorBridgeUnavailableException("teardown unavailable")])), TestExecutionTests.Context());
+        var execution = new TestExecution(
+            TestExecutionTests.Definition(() =>
+                new TestInvocation(
+                    _ => throw new EditorBridgeUnavailableException(),
+                    [],
+                    [_ => throw new EditorBridgeUnavailableException("teardown unavailable")]
+                )
+            ),
+            TestExecutionTests.Context()
+        );
         execution.Start();
         Assert.Equal("failed", execution.Status);
-        Assert.Collection(execution.Failures,
+        Assert.Collection(
+            execution.Failures,
             failure => Assert.Equal("capability", failure.Kind),
-            failure => Assert.Equal("teardown", failure.Kind));
+            failure => Assert.Equal("teardown", failure.Kind)
+        );
         Assert.Throws<ArgumentException>(() => ProjectTestEditorHost.CreateScope(0));
     }
 
-    private static unsafe Func<IDisposable> CreateScope() => ProjectTestEditorHost.CreateScope(
-        (nint)(delegate* unmanaged[Cdecl]<nint, int, nint, int, int>)&Dispatch);
+    private static unsafe Func<IDisposable> CreateScope() =>
+        ProjectTestEditorHost.CreateScope((nint)(delegate* unmanaged[Cdecl]<nint, int, nint, int, int>)&Dispatch);
 
     private static async Task SaveOnNextFrame()
     {
@@ -79,7 +94,8 @@ public sealed class TestEditorTransportTests
             Requests.Add(document.RootElement.GetProperty("api").GetString()!);
             return Response.Length;
         }
-        if (capacity < Response.Length) return Response.Length;
+        if (capacity < Response.Length)
+            return Response.Length;
         Response.CopyTo(new Span<byte>((void*)output, capacity));
         _copies++;
         return Response.Length;

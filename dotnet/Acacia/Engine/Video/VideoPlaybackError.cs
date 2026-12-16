@@ -5,11 +5,7 @@ namespace Acacia.Engine.Video;
 /// <summary>Why one video surface stopped playing.</summary>
 public readonly struct VideoPlaybackError
 {
-    internal VideoPlaybackError(
-        VideoErrorCategory category,
-        VideoBackend backend,
-        bool isRetryable,
-        string message)
+    internal VideoPlaybackError(VideoErrorCategory category, VideoBackend backend, bool isRetryable, string message)
     {
         Category = category;
         Backend = backend;

@@ -99,23 +99,26 @@ public sealed class TweenHandleContractTests
     [Fact]
     public void StaleHandleCannotReachThePlaybackReusingItsSlot()
     {
-        WithWorld(() =>
-        {
-            var old = TweenClip.Delay(1).With(Manual).Play();
-            old.Kill();
-            TweenPlugin.DrainCallbacks();
-            var next = TweenClip.Delay(1).With(Manual).Play();
-            Assert.NotEqual(old, next);
-            old.Pause();
-            old.Kill();
-            old.Seek(0.5);
-            Assert.False(old.IsActive);
-            Assert.Null(old.GetSnapshot());
-            Assert.True(next.IsActive);
-            var snapshot = next.GetSnapshot()!.Value;
-            Assert.Equal(0, snapshot.Elapsed);
-            Assert.NotEqual(TweenPlaybackState.Paused, snapshot.State);
-        }, capacity: 1);
+        WithWorld(
+            () =>
+            {
+                var old = TweenClip.Delay(1).With(Manual).Play();
+                old.Kill();
+                TweenPlugin.DrainCallbacks();
+                var next = TweenClip.Delay(1).With(Manual).Play();
+                Assert.NotEqual(old, next);
+                old.Pause();
+                old.Kill();
+                old.Seek(0.5);
+                Assert.False(old.IsActive);
+                Assert.Null(old.GetSnapshot());
+                Assert.True(next.IsActive);
+                var snapshot = next.GetSnapshot()!.Value;
+                Assert.Equal(0, snapshot.Elapsed);
+                Assert.NotEqual(TweenPlaybackState.Paused, snapshot.State);
+            },
+            capacity: 1
+        );
     }
 
     [Fact]
@@ -130,7 +133,9 @@ public sealed class TweenHandleContractTests
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.GetSnapshot());
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.OnComplete(() => { }));
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.OnTerminated(_ => { }));
-                Assert.ThrowsAny<InvalidOperationException>(() => handle.WaitAsync(TestContext.Current.CancellationToken));
+                Assert.ThrowsAny<InvalidOperationException>(() =>
+                    handle.WaitAsync(TestContext.Current.CancellationToken)
+                );
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.Pause());
             });
             Assert.True(handle.IsActive);
@@ -155,21 +160,25 @@ public sealed class TweenHandleContractTests
     [Fact]
     public void ReplayingAStoredClipUnobservedAllocatesNoManagedMemory()
     {
-        WithWorld(() =>
-        {
-            var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            var clip = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).With(Manual);
-            for (int i = 0; i < 64; i++) clip.Play().Kill();
-            long bytes = 0;
-            for (int i = 0; i < 64; i++)
+        WithWorld(
+            () =>
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                var handle = clip.Play();
-                bytes += GC.GetAllocatedBytesForCurrentThread() - before;
-                handle.Kill();
-            }
-            Assert.Equal(0, bytes);
-        }, capacity: 4);
+                var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
+                var clip = TweenClip.To(TweenTargets.LocalPosition3D(entity), Vector3.One, 1).With(Manual);
+                for (int i = 0; i < 64; i++)
+                    clip.Play().Kill();
+                long bytes = 0;
+                for (int i = 0; i < 64; i++)
+                {
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    var handle = clip.Play();
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                    handle.Kill();
+                }
+                Assert.Equal(0, bytes);
+            },
+            capacity: 4
+        );
     }
 
     // A pooled thread can still hold a world pointer an earlier test left behind.
@@ -178,21 +187,40 @@ public sealed class TweenHandleContractTests
         Exception? failure = null;
         var thread = new Thread(() =>
         {
-            try { action(); }
-            catch (Exception error) { failure = error; }
+            try
+            {
+                action();
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
         });
         thread.Start();
         thread.Join();
-        if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
+        if (failure is not null)
+            ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     private static void WithWorld(Action action, int capacity = 8)
     {
-        if (!NativeFfiFixture.IsAvailable("tween handles", "acacia_tween_playback_observe", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable("tween handles", "acacia_tween_playback_observe", "acacia_test_world_install")
+        )
+            return;
         TweenCallbackRegistry.Clear();
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { TweenPlugin.Initialize(capacity); action(); }
-        finally { TweenPlugin.Reset(); TweenCallbackRegistry.Clear(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        try
+        {
+            TweenPlugin.Initialize(capacity);
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            TweenCallbackRegistry.Clear();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

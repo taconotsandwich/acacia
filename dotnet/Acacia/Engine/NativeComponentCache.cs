@@ -5,10 +5,7 @@ internal static class NativeComponentCache
     private static readonly object Gate = new();
     private static readonly Dictionary<ulong, Dictionary<ManagedComponentKind, Component>> ComponentsByEntity = new();
 
-    internal static Component? GetOrCreate(
-        Entity entity,
-        ManagedComponentKind kind,
-        Func<Component?> create)
+    internal static Component? GetOrCreate(Entity entity, ManagedComponentKind kind, Func<Component?> create)
     {
         EnumGuards.ThrowIfUndefined(kind, nameof(kind));
         ArgumentNullException.ThrowIfNull(create);
@@ -17,8 +14,10 @@ internal static class NativeComponentCache
 
         lock (Gate)
         {
-            if (ComponentsByEntity.TryGetValue(entity.Bits, out var entityComponents) &&
-                entityComponents.TryGetValue(kind, out var existing))
+            if (
+                ComponentsByEntity.TryGetValue(entity.Bits, out var entityComponents)
+                && entityComponents.TryGetValue(kind, out var existing)
+            )
                 return existing;
 
             var component = create();
@@ -67,9 +66,7 @@ internal static class NativeComponentCache
     {
         lock (Gate)
         {
-            return (
-                ComponentsByEntity.Count,
-                ComponentsByEntity.Values.Sum(components => components.Count));
+            return (ComponentsByEntity.Count, ComponentsByEntity.Values.Sum(components => components.Count));
         }
     }
 

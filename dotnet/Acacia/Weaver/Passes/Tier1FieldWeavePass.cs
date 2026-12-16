@@ -1,6 +1,6 @@
 using Acacia.Shared;
-using Mono.Cecil;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
 
@@ -49,8 +49,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 {
     private const string EngineAssemblyName = "Acacia.Engine";
     private const string AcaciaScriptFullName = ManagedTypeNames.AcaciaScript;
-    private const string AcaciaReferenceObjectFullName =
-        ManagedTypeNames.AcaciaReferenceObject;
+    private const string AcaciaReferenceObjectFullName = ManagedTypeNames.AcaciaReferenceObject;
     private const string ManifestTypeFullName = "Acacia.Generated.EcsFieldManifest";
     private const string ManifestConstName = "Json";
     private const string InheritableBasesConstName = "InheritableBasesJson";
@@ -68,10 +67,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private const string ListEnumeratorFullName = "System.Collections.Generic.List`1/Enumerator";
     private const string DictionaryOpenTypeFullName = "System.Collections.Generic.Dictionary`2";
     private const string DictionaryEnumeratorFullName = "System.Collections.Generic.Dictionary`2/Enumerator";
-    private const string DictionaryKeyCollectionFullName =
-        "System.Collections.Generic.Dictionary`2/KeyCollection";
-    private const string DictionaryValueCollectionFullName =
-        "System.Collections.Generic.Dictionary`2/ValueCollection";
+    private const string DictionaryKeyCollectionFullName = "System.Collections.Generic.Dictionary`2/KeyCollection";
+    private const string DictionaryValueCollectionFullName = "System.Collections.Generic.Dictionary`2/ValueCollection";
     private const string DictionaryKeyEnumeratorFullName =
         "System.Collections.Generic.Dictionary`2/KeyCollection/Enumerator";
     private const string DictionaryValueEnumeratorFullName =
@@ -92,7 +89,9 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         /// <summary>Node world ref (tag 18): <c>ReadNodeRefField&lt;T&gt;</c> / <c>WriteNodeRefField</c>.</summary>
         NodeRef,
 
-        /// <summary>Component world ref (tag 18): <c>ReadComponentRefField&lt;T&gt;</c> / <c>WriteComponentRefField</c>.</summary>
+        /// <summary>
+        /// Component world ref (tag 18): <c>ReadComponentRefField&lt;T&gt;</c> / <c>WriteComponentRefField</c>.
+        /// </summary>
         ComponentRef,
 
         SerializedReference,
@@ -134,7 +133,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         byte elementTag,
         TypeReference elementType,
         FieldReference field,
-        CanonicalReferenceContract? referenceContract = null)
+        CanonicalReferenceContract? referenceContract = null
+    )
     {
         if (elementTag == ScriptFieldTagContract.String)
         {
@@ -153,15 +153,18 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
         if (elementTag == ScriptFieldTagContract.AssetRef)
         {
-            if (elementType is not GenericInstanceType asset ||
-                !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
-                asset.GenericArguments.Count != 1)
+            if (
+                elementType is not GenericInstanceType asset
+                || !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName)
+                || asset.GenericArguments.Count != 1
+            )
             {
                 throw new WeaverException(
-                    $"field '{field.FullName}' has a collection element tagged as an asset reference " +
-                    $"(tag {ScriptFieldTagContract.AssetRef}) but its element type is " +
-                    $"'{elementType.FullName}', not an AssetRef<T>. The generated manifest and the " +
-                    "compiled assembly are out of step; rebuild.");
+                    $"field '{field.FullName}' has a collection element tagged as an asset reference "
+                        + $"(tag {ScriptFieldTagContract.AssetRef}) but its element type is "
+                        + $"'{elementType.FullName}', not an AssetRef<T>. The generated manifest and the "
+                        + "compiled assembly are out of step; rebuild."
+                );
             }
 
             return (ElementMarshalKind.AssetRef, asset.GenericArguments[0]);
@@ -172,7 +175,8 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             ValidateCompiledReferenceContract(
                 elementType,
                 referenceContract,
-                $"dynamic collection field '{field.FullName}'");
+                $"dynamic collection field '{field.FullName}'"
+            );
             return (ElementMarshalKind.SerializedReference, elementType);
         }
 
@@ -189,37 +193,45 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             }
 
             throw new WeaverException(
-                $"field '{field.FullName}' has a collection element tagged as a world reference " +
-                $"(tag {ScriptFieldTagContract.WorldRef}) but its element type '{elementType.FullName}' " +
-                "is neither a Node nor a Component. The generated manifest and the compiled assembly " +
-                "are out of step; rebuild.");
+                $"field '{field.FullName}' has a collection element tagged as a world reference "
+                    + $"(tag {ScriptFieldTagContract.WorldRef}) but its element type '{elementType.FullName}' "
+                    + "is neither a Node nor a Component. The generated manifest and the compiled assembly "
+                    + "are out of step; rebuild."
+            );
         }
 
         throw new WeaverException(
-            $"field '{field.FullName}' carries unknown collection element tag {elementTag}; the source " +
-            "generator and the weaver are out of step.");
+            $"field '{field.FullName}' carries unknown collection element tag {elementTag}; the source "
+                + "generator and the weaver are out of step."
+        );
     }
 
     private static void ValidateCompiledReferenceContract(
         TypeReference compiledType,
         CanonicalReferenceContract? referenceContract,
-        string site)
+        string site
+    )
     {
         TypeDefinition? definition = SafeResolve(compiledType);
-        if (referenceContract is null || definition is null || definition.IsValueType ||
-            !string.Equals(
+        if (
+            referenceContract is null
+            || definition is null
+            || definition.IsValueType
+            || !string.Equals(
                 CanonicalCecilTypeName(definition),
                 referenceContract.DeclaredType,
-                StringComparison.Ordinal))
+                StringComparison.Ordinal
+            )
+        )
         {
             throw new WeaverException(
-                $"{site} carries serialized-reference RID tag {ScriptFieldTagContract.ReferenceRid}, but " +
-                $"compiled type '{compiledType.FullName}' does not exactly match manifest contract " +
-                $"'{referenceContract?.DeclaredType ?? "<missing>"}'. The generated manifest and " +
-                "compiled assembly are out of step; rebuild.");
+                $"{site} carries serialized-reference RID tag {ScriptFieldTagContract.ReferenceRid}, but "
+                    + $"compiled type '{compiledType.FullName}' does not exactly match manifest contract "
+                    + $"'{referenceContract?.DeclaredType ?? "<missing>"}'. The generated manifest and "
+                    + "compiled assembly are out of step; rebuild."
+            );
         }
     }
 
     public string Name => "tier1-field-weave";
-
 }

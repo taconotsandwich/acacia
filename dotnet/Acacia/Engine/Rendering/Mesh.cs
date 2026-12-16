@@ -32,8 +32,7 @@ public static class Mesh
 
         StatusCode status = Upload(idBytes, data, isUpdate: false);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Mesh creation failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Mesh creation failed", status));
 
         return AssetRef<MeshAsset>.From(id);
     }
@@ -58,8 +57,7 @@ public static class Mesh
 
         StatusCode status = Upload(idBytes, data, isUpdate: true);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Mesh update failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Mesh update failed", status));
     }
 
     /// <summary>
@@ -79,8 +77,7 @@ public static class Mesh
 
         StatusCode status = NativeMethods.acacia_mesh_release((nint)idBytes);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Mesh release failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Mesh release failed", status));
     }
 
     private static void Validate(in MeshData data)
@@ -98,18 +95,16 @@ public static class Mesh
             if (index >= (uint)vertexCount)
                 throw new ArgumentException(
                     $"MeshData.Indices contains {index}, out of range for {vertexCount} vertices.",
-                    nameof(data));
+                    nameof(data)
+                );
         }
 
         if (data.Normals.Length != 0 && data.Normals.Length != vertexCount)
-            throw new ArgumentException(
-                "MeshData.Normals must be empty or match the vertex count.", nameof(data));
+            throw new ArgumentException("MeshData.Normals must be empty or match the vertex count.", nameof(data));
         if (data.Uvs.Length != 0 && data.Uvs.Length != vertexCount)
-            throw new ArgumentException(
-                "MeshData.Uvs must be empty or match the vertex count.", nameof(data));
+            throw new ArgumentException("MeshData.Uvs must be empty or match the vertex count.", nameof(data));
         if (data.Colors.Length != 0 && data.Colors.Length != vertexCount)
-            throw new ArgumentException(
-                "MeshData.Colors must be empty or match the vertex count.", nameof(data));
+            throw new ArgumentException("MeshData.Colors must be empty or match the vertex count.", nameof(data));
     }
 
     /// <summary>
@@ -122,11 +117,14 @@ public static class Mesh
     /// </summary>
     private static unsafe StatusCode Upload(byte* idBytes, in MeshData data, bool isUpdate)
     {
-        Span<float> colorBuffer = data.Colors.Length == 0
-            ? Span<float>.Empty
-            : (data.Colors.Length <= 256
-                ? stackalloc float[data.Colors.Length * 4]
-                : new float[data.Colors.Length * 4]);
+        Span<float> colorBuffer =
+            data.Colors.Length == 0
+                ? Span<float>.Empty
+                : (
+                    data.Colors.Length <= 256
+                        ? stackalloc float[data.Colors.Length * 4]
+                        : new float[data.Colors.Length * 4]
+                );
         for (int i = 0; i < data.Colors.Length; i++)
         {
             Color c = data.Colors[i];
@@ -156,11 +154,31 @@ public static class Mesh
 
             return isUpdate
                 ? NativeMethods.acacia_mesh_update_from_data(
-                    assetId, positionsPtr, vertexCount, normalsPtr, normalCount,
-                    uvsPtr, uvCount, colorsPtr, colorCount, indicesPtr, indexCount)
+                    assetId,
+                    positionsPtr,
+                    vertexCount,
+                    normalsPtr,
+                    normalCount,
+                    uvsPtr,
+                    uvCount,
+                    colorsPtr,
+                    colorCount,
+                    indicesPtr,
+                    indexCount
+                )
                 : NativeMethods.acacia_mesh_create_from_data(
-                    assetId, positionsPtr, vertexCount, normalsPtr, normalCount,
-                    uvsPtr, uvCount, colorsPtr, colorCount, indicesPtr, indexCount);
+                    assetId,
+                    positionsPtr,
+                    vertexCount,
+                    normalsPtr,
+                    normalCount,
+                    uvsPtr,
+                    uvCount,
+                    colorsPtr,
+                    colorCount,
+                    indicesPtr,
+                    indexCount
+                );
         }
     }
 }

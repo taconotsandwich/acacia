@@ -48,8 +48,7 @@ public partial class DataAssetTests
         Assert.Same(handle.Asset, cached);
         Assert.Same(handle.Asset, awaiterResult(handle));
 
-        static InputSettingsAsset awaiterResult(AssetHandle<InputSettingsAsset> h) =>
-            h.Ready.GetAwaiter().GetResult();
+        static InputSettingsAsset awaiterResult(AssetHandle<InputSettingsAsset> h) => h.Ready.GetAwaiter().GetResult();
     }
 
     [Fact]
@@ -80,19 +79,20 @@ public partial class DataAssetTests
     }
 
     [Theory]
-    [InlineData("Common", "Negative", "Large", HarvestedRarity.Common,
-        HarvestedSigned.Negative, HarvestedWide.Large)]
-    [InlineData("Epic", "Positive", "Small", HarvestedRarity.Epic,
-        HarvestedSigned.Positive, HarvestedWide.Small)]
+    [InlineData("Common", "Negative", "Large", HarvestedRarity.Common, HarvestedSigned.Negative, HarvestedWide.Large)]
+    [InlineData("Epic", "Positive", "Small", HarvestedRarity.Epic, HarvestedSigned.Positive, HarvestedWide.Small)]
     public void Load_HarvestedEnumNames_BindsTheirDeclaredValues(
-        string rarity, string signed, string wide,
-        HarvestedRarity expectedRarity, HarvestedSigned expectedSigned,
-        HarvestedWide expectedWide)
+        string rarity,
+        string signed,
+        string wide,
+        HarvestedRarity expectedRarity,
+        HarvestedSigned expectedSigned,
+        HarvestedWide expectedWide
+    )
     {
         DataBridge.ClearCache();
         var id = AssetId.New();
-        var toml = "type = \"EnumDataAsset\"\n" +
-            $"rarity = \"{rarity}\"\nsigned = \"{signed}\"\nwide = \"{wide}\"\n";
+        var toml = "type = \"EnumDataAsset\"\n" + $"rarity = \"{rarity}\"\nsigned = \"{signed}\"\nwide = \"{wide}\"\n";
 
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
         var asset = Assert.IsType<EnumDataAsset>(DataBridge.GetCached(id));
@@ -110,12 +110,12 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var id = AssetId.New();
         var toml =
-            "type = \"NestedDataAsset\"\n" +
-            "name = \"root\"\n" +
-            "[atlas]\n" +
-            "columns = 4\n" +
-            "rows = 8\n" +
-            "uv_inset = 0.0078\n";
+            "type = \"NestedDataAsset\"\n"
+            + "name = \"root\"\n"
+            + "[atlas]\n"
+            + "columns = 4\n"
+            + "rows = 8\n"
+            + "uv_inset = 0.0078\n";
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
@@ -134,14 +134,14 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var id = AssetId.New();
         var toml =
-            "type = \"NestedDataAsset\"\n" +
-            "name = \"world\"\n" +
-            "[[blocks]]\n" +
-            "id = 1\n" +
-            "label = \"Grass\"\n" +
-            "[[blocks]]\n" +
-            "id = 2\n" +
-            "label = \"Dirt\"\n";
+            "type = \"NestedDataAsset\"\n"
+            + "name = \"world\"\n"
+            + "[[blocks]]\n"
+            + "id = 1\n"
+            + "label = \"Grass\"\n"
+            + "[[blocks]]\n"
+            + "id = 2\n"
+            + "label = \"Dirt\"\n";
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
@@ -161,16 +161,16 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var id = AssetId.New();
         var toml =
-            "type = \"NestedDataAsset\"\n" +
-            "name = \"mixed\"\n" +
-            "weights = [1.0, 2.0, 3.0]\n" +
-            "[atlas]\n" +
-            "columns = 2\n" +
-            "rows = 2\n" +
-            "uv_inset = 0.01\n" +
-            "[[blocks]]\n" +
-            "id = 7\n" +
-            "label = \"Log\"\n";
+            "type = \"NestedDataAsset\"\n"
+            + "name = \"mixed\"\n"
+            + "weights = [1.0, 2.0, 3.0]\n"
+            + "[atlas]\n"
+            + "columns = 2\n"
+            + "rows = 2\n"
+            + "uv_inset = 0.01\n"
+            + "[[blocks]]\n"
+            + "id = 7\n"
+            + "label = \"Log\"\n";
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
@@ -190,13 +190,13 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var id = AssetId.New();
         var toml =
-            "type = \"NestedArrayDataAsset\"\n" +
-            "[[ores]]\n" +
-            "block = 6\n" +
-            "veins = 2\n" +
-            "[[ores]]\n" +
-            "block = 9\n" +
-            "veins = 1\n";
+            "type = \"NestedArrayDataAsset\"\n"
+            + "[[ores]]\n"
+            + "block = 6\n"
+            + "veins = 2\n"
+            + "[[ores]]\n"
+            + "block = 9\n"
+            + "veins = 1\n";
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
 
         using var handle = Assets.Load(AssetRef<NestedArrayDataAsset>.From(id));
@@ -212,7 +212,11 @@ public partial class DataAssetTests
     [Theory]
     [InlineData("[atlas]\ncolumns = 4\nbogus = 3\n", "atlas.bogus", "unknown key.")]
     [InlineData("atlas = 5\n", "atlas", "Expected a table, found an integer.")]
-    [InlineData("[[blocks]]\nid = 1\n[[blocks]]\nid = \"two\"\n", "blocks[1].id", "Expected an integer, found the string 'two'.")]
+    [InlineData(
+        "[[blocks]]\nid = 1\n[[blocks]]\nid = \"two\"\n",
+        "blocks[1].id",
+        "Expected an integer, found the string 'two'."
+    )]
     [InlineData("weights = [1.0, \"x\"]\n", "weights[1]", "Expected a number, found the string 'x'.")]
     [InlineData("bogus = 3\n", "bogus", "unknown key.")]
     public void Load_ABadValueNamesItsFieldPath(string body, string path, string detail)
@@ -220,8 +224,9 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var toml = "type = \"NestedDataAsset\"\n" + body;
 
-        var error = Assert.Throws<TreeValueException>(
-            () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
+        var error = Assert.Throws<TreeValueException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml))
+        );
 
         Assert.Equal(path, error.Path);
         Assert.Equal(detail, error.Detail);
@@ -254,11 +259,13 @@ public partial class DataAssetTests
         Assert.Equal("No managed data type 'MissingDataAsset' is registered.", NativeErrors.TakeLastError());
     }
 
-    private static bool NativeLoadErrorsAvailable() => NativeFfiFixture.IsAvailable(
-        "data.load-error",
-        "acacia_data_report_load_error",
-        "acacia_error_get_last",
-        "acacia_error_clear");
+    private static bool NativeLoadErrorsAvailable() =>
+        NativeFfiFixture.IsAvailable(
+            "data.load-error",
+            "acacia_data_report_load_error",
+            "acacia_error_get_last",
+            "acacia_error_clear"
+        );
 
     // ---- Native-serde data types must pass through the managed pre-cache without aborting ----
 
@@ -275,22 +282,23 @@ public partial class DataAssetTests
         DataBridge.ClearCache();
         var id = AssetId.New();
         var toml =
-            "type = \"InputActionMapAsset\"\n" +
-            "[maps.Gameplay.actions.Move]\n" +
-            "type = \"Vector2\"\n" +
-            "[[maps.Gameplay.actions.Move.bindings]]\n" +
-            "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/KeyW\"\ndown = \"Keyboard/KeyS\"\nleft = \"Keyboard/KeyA\"\nright = \"Keyboard/KeyD\"\n" +
-            "[maps.Gameplay.actions.Ascend]\n" +
-            "type = \"Axis\"\n" +
-            "[[maps.Gameplay.actions.Ascend.bindings]]\n" +
-            "composite = \"TwoKey\"\n" +
-            "[maps.Gameplay.actions.Ascend.bindings.parts]\n" +
-            "positive = \"Keyboard/Space\"\n" +
-            "negative = \"Keyboard/ShiftLeft\"\n" +
-            "[maps.Gameplay.actions.Jump]\n" +
-            "type = \"Button\"\n" +
-            "[[maps.Gameplay.actions.Jump.bindings]]\n" +
-            "path = \"Keyboard/Space\"\n";
+            "type = \"InputActionMapAsset\"\n"
+            + "[maps.Gameplay.actions.Move]\n"
+            + "type = \"Vector2\"\n"
+            + "[[maps.Gameplay.actions.Move.bindings]]\n"
+            + "composite = \"Directions\"\n[maps.Gameplay.actions.Move.bindings.parts]\nup = \"Keyboard/KeyW\"\ndown = "
+            + "\"Keyboard/KeyS\"\nleft = \"Keyboard/KeyA\"\nright = \"Keyboard/KeyD\"\n"
+            + "[maps.Gameplay.actions.Ascend]\n"
+            + "type = \"Axis\"\n"
+            + "[[maps.Gameplay.actions.Ascend.bindings]]\n"
+            + "composite = \"TwoKey\"\n"
+            + "[maps.Gameplay.actions.Ascend.bindings.parts]\n"
+            + "positive = \"Keyboard/Space\"\n"
+            + "negative = \"Keyboard/ShiftLeft\"\n"
+            + "[maps.Gameplay.actions.Jump]\n"
+            + "type = \"Button\"\n"
+            + "[[maps.Gameplay.actions.Jump.bindings]]\n"
+            + "path = \"Keyboard/Space\"\n";
 
         // 0 == managed parse + create + populate succeeded; the native loader proceeds to intern.
         Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(toml)));
@@ -316,4 +324,3 @@ public partial class DataAssetTests
         }
     }
 }
-

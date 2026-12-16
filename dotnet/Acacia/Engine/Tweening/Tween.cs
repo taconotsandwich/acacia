@@ -5,8 +5,8 @@ namespace Acacia.Engine.Tweening;
 /// <summary>Immediate playback conveniences over immutable native clips.</summary>
 public static partial class Tween
 {
-    public static TweenHandle To<T>(TweenTarget<T> target, T to, double duration,
-        TweenSettings? settings = null) where T : unmanaged
+    public static TweenHandle To<T>(TweenTarget<T> target, T to, double duration, TweenSettings? settings = null)
+        where T : unmanaged
     {
         settings ??= TweenSettings.Default;
         if (target.Binding is { Transform: { } property } binding && settings.Curve is null)
@@ -16,10 +16,18 @@ public static partial class Tween
 
     // Plain tweens skip the clip, its encoded definition and its native handle,
     // none of which a start nothing replays would use again.
-    private const byte WritesTransform = 0, WritesField = 1, OnlyWaits = 2;
+    private const byte WritesTransform = 0,
+        WritesField = 1,
+        OnlyWaits = 2;
 
-    private static TweenHandle StartTransform<T>(EntityRef entity, TweenTransformProperty property, T to,
-        double duration, TweenSettings settings) where T : unmanaged
+    private static TweenHandle StartTransform<T>(
+        EntityRef entity,
+        TweenTransformProperty property,
+        T to,
+        double duration,
+        TweenSettings settings
+    )
+        where T : unmanaged
     {
         TweenSettings.RequireTime(duration, nameof(duration));
         settings.Validate(duration);
@@ -29,11 +37,18 @@ public static partial class Tween
         return Start(request);
     }
 
-    private static TweenHandle StartField<T>(EntityRef entity, TweenBinding<T> binding, T to, double duration,
-        TweenSettings? settings) where T : unmanaged
+    private static TweenHandle StartField<T>(
+        EntityRef entity,
+        TweenBinding<T> binding,
+        T to,
+        double duration,
+        TweenSettings? settings
+    )
+        where T : unmanaged
     {
         settings ??= TweenSettings.Default;
-        if (settings.Curve is not null) return To(TweenTargets.Component(entity, binding), to, duration, settings);
+        if (settings.Curve is not null)
+            return To(TweenTargets.Component(entity, binding), to, duration, settings);
         TweenTargets.RequireEntityIdentity(entity);
         binding.Validate();
         TweenSettings.RequireTime(duration, nameof(duration));
@@ -103,38 +118,87 @@ public static partial class Tween
 
     public static TweenHandle Position(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
     {
-        TweenGuards.RequireVector3(to, nameof(to)); RequireCreation(entity, duration);
-        return StartOrClip(entity, TweenTransformProperty.LocalPosition3D, TweenTargets.LocalPosition3D, to, duration, settings);
+        TweenGuards.RequireVector3(to, nameof(to));
+        RequireCreation(entity, duration);
+        return StartOrClip(
+            entity,
+            TweenTransformProperty.LocalPosition3D,
+            TweenTargets.LocalPosition3D,
+            to,
+            duration,
+            settings
+        );
     }
+
     public static TweenHandle Rotation(EntityRef entity, Quaternion to, double duration, TweenSettings? settings = null)
     {
-        TweenGuards.RequireQuaternion(to, nameof(to)); RequireCreation(entity, duration);
-        return StartOrClip(entity, TweenTransformProperty.LocalRotation3D, TweenTargets.LocalRotation3D, to, duration, settings);
+        TweenGuards.RequireQuaternion(to, nameof(to));
+        RequireCreation(entity, duration);
+        return StartOrClip(
+            entity,
+            TweenTransformProperty.LocalRotation3D,
+            TweenTargets.LocalRotation3D,
+            to,
+            duration,
+            settings
+        );
     }
+
     public static TweenHandle Scale(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
     {
-        TweenGuards.RequireVector3(to, nameof(to)); RequireCreation(entity, duration);
-        return StartOrClip(entity, TweenTransformProperty.LocalScale3D, TweenTargets.LocalScale3D, to, duration, settings);
+        TweenGuards.RequireVector3(to, nameof(to));
+        RequireCreation(entity, duration);
+        return StartOrClip(
+            entity,
+            TweenTransformProperty.LocalScale3D,
+            TweenTargets.LocalScale3D,
+            to,
+            duration,
+            settings
+        );
     }
+
     public static TweenHandle UniformScale(EntityRef entity, float to, double duration, TweenSettings? settings = null)
     {
-        TweenGuards.RequireFloat(to, nameof(to)); RequireCreation(entity, duration);
+        TweenGuards.RequireFloat(to, nameof(to));
+        RequireCreation(entity, duration);
         return To(TweenTargets.UniformScale3D(entity), to, duration, settings);
     }
-    public static TweenHandle Float(EntityRef entity, TweenBinding<float> binding, float to, double duration, TweenSettings? settings = null)
-        => StartField(entity, binding, to, duration, settings);
-    public static TweenHandle Color(EntityRef entity, TweenBinding<Mathematics.Color> binding, Mathematics.Color to, double duration, TweenSettings? settings = null)
-        => StartField(entity, binding, to, duration, settings);
-    public static TweenHandle Color(EntityRef entity, TweenBinding<Vector4> binding, Vector4 to, double duration, TweenSettings? settings = null)
+
+    public static TweenHandle Float(
+        EntityRef entity,
+        TweenBinding<float> binding,
+        float to,
+        double duration,
+        TweenSettings? settings = null
+    ) => StartField(entity, binding, to, duration, settings);
+
+    public static TweenHandle Color(
+        EntityRef entity,
+        TweenBinding<Mathematics.Color> binding,
+        Mathematics.Color to,
+        double duration,
+        TweenSettings? settings = null
+    ) => StartField(entity, binding, to, duration, settings);
+
+    public static TweenHandle Color(
+        EntityRef entity,
+        TweenBinding<Vector4> binding,
+        Vector4 to,
+        double duration,
+        TweenSettings? settings = null
+    )
     {
         TweenGuards.RequireVector4(to, nameof(to));
         return StartField(entity, binding, to, duration, settings);
     }
+
     public static void KillAll(EntityRef entity)
     {
         TweenTargets.RequireEntityIdentity(entity);
         TweenLease.Check(NativeMethods.acacia_tween_kill_all(entity.Inner));
     }
+
     public static unsafe uint ActiveCount
     {
         get
@@ -144,8 +208,16 @@ public static partial class Tween
             return count;
         }
     }
-    private static TweenHandle StartOrClip<T>(EntityRef entity, TweenTransformProperty property,
-        Func<EntityRef, TweenTarget<T>> target, T to, double duration, TweenSettings? settings) where T : unmanaged
+
+    private static TweenHandle StartOrClip<T>(
+        EntityRef entity,
+        TweenTransformProperty property,
+        Func<EntityRef, TweenTarget<T>> target,
+        T to,
+        double duration,
+        TweenSettings? settings
+    )
+        where T : unmanaged
     {
         settings ??= TweenSettings.Default;
         return settings.Curve is null

@@ -46,7 +46,8 @@ public sealed class RingBuffer<T>
     {
         get
         {
-            if (_count == 0) throw new InvalidOperationException("RingBuffer is empty.");
+            if (_count == 0)
+                throw new InvalidOperationException("RingBuffer is empty.");
             return _storage[_readHead];
         }
     }
@@ -57,7 +58,8 @@ public sealed class RingBuffer<T>
     {
         get
         {
-            if (_count == 0) throw new InvalidOperationException("RingBuffer is empty.");
+            if (_count == 0)
+                throw new InvalidOperationException("RingBuffer is empty.");
             int backIndex = (_readHead + _count - 1) % _storage.Length;
             return _storage[backIndex];
         }
@@ -70,7 +72,11 @@ public sealed class RingBuffer<T>
         get
         {
             if ((uint)index >= (uint)_count)
-                throw new ArgumentOutOfRangeException(nameof(index), index, "Index is outside the current element range [0, Count).");
+                throw new ArgumentOutOfRangeException(
+                    nameof(index),
+                    index,
+                    "Index is outside the current element range [0, Count)."
+                );
             int physical = (_readHead + index) % _storage.Length;
             return _storage[physical];
         }

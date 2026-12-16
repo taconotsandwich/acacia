@@ -8,4 +8,5 @@ public sealed record BuildProfile(
     string OutputPath,
     string StartupNodeAsset,
     bool Development,
-    bool? Aot);
+    bool? Aot
+);

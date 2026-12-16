@@ -11,8 +11,8 @@ namespace Acacia.Editor.Authoring;
 /// </summary>
 internal sealed class EditorToolHost
 {
-    private readonly Dictionary<string, EditorTool> tools = new(StringComparer.Ordinal);
-    private EditorTool? active;
+    private readonly Dictionary<string, EditorTool> _tools = new(StringComparer.Ordinal);
+    private EditorTool? _active;
 
     /// <summary>Create the declared tools and run their OnEnable. A tool that fails is reported and left out.</summary>
     public void Enable(IEnumerable<EditorToolEntry> entries)
@@ -23,7 +23,7 @@ internal sealed class EditorToolHost
             {
                 var tool = entry.Create();
                 tool.Enable();
-                tools[entry.Descriptor.Id] = tool;
+                _tools[entry.Descriptor.Id] = tool;
             }
             catch (Exception error)
             {
@@ -44,7 +44,7 @@ internal sealed class EditorToolHost
             Console.Error.WriteLine($"Acacia editor tool failed while it was deactivated: {error}");
         }
 
-        foreach (var (id, tool) in tools)
+        foreach (var (id, tool) in _tools)
         {
             try
             {
@@ -56,7 +56,7 @@ internal sealed class EditorToolHost
             }
         }
 
-        tools.Clear();
+        _tools.Clear();
     }
 
     /// <summary>
@@ -72,7 +72,7 @@ internal sealed class EditorToolHost
             return true;
         }
 
-        if (!tools.TryGetValue(id, out var tool))
+        if (!_tools.TryGetValue(id, out var tool))
         {
             throw new InvalidOperationException($"Editor tool '{id}' is not enabled.");
         }
@@ -82,47 +82,51 @@ internal sealed class EditorToolHost
             return false;
         }
 
-        active = tool;
+        _active = tool;
         try
         {
             tool.Activated();
         }
         catch
         {
-            active = null;
+            _active = null;
             throw;
         }
 
         return true;
     }
 
-    public bool IsAvailable(string id) => tools.TryGetValue(id, out var tool) && tool.IsAvailable();
+    public bool IsAvailable(string id) => _tools.TryGetValue(id, out var tool) && tool.IsAvailable();
 
-    public ToolResponse Pointer(in ToolPointerEvent e) => active?.Pointer(e) ?? ToolResponse.Ignored;
+    public ToolResponse Pointer(in ToolPointerEvent e) => _active?.Pointer(e) ?? ToolResponse.Ignored;
 
-    /// <summary>Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Key"/> name, to the active tool.</summary>
+    /// <summary>
+    /// Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Key"/> name, to the active tool.
+    /// </summary>
     public ToolResponse Key(string name, bool pressed, ToolModifiers modifiers)
     {
-        if (active is null || !DataValueReader.TryParseEnum(name, out Key key))
+        if (_active is null || !DataValueReader.TryParseEnum(name, out Key key))
         {
             return ToolResponse.Ignored;
         }
 
-        return active.Key(new ToolKeyEvent(key, pressed, modifiers));
+        return _active.Key(new ToolKeyEvent(key, pressed, modifiers));
     }
 
-    /// <summary>The active tool's shapes for the view, as the JSON array the native editor reads; none without an active tool.</summary>
+    /// <summary>
+    /// The active tool's shapes for the view, as the JSON array the native editor reads; none without an active tool.
+    /// </summary>
     public byte[] Draw(Matrix4x4 viewProjection, Vector2 viewSize)
     {
         var context = new ToolDrawContext(viewProjection, viewSize);
-        active?.Draw(context);
+        _active?.Draw(context);
         return context.ToBytes();
     }
 
     private void Deactivate()
     {
-        var previous = active;
-        active = null;
+        var previous = _active;
+        _active = null;
         previous?.WillBeDeactivated();
     }
 }

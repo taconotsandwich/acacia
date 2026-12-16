@@ -40,7 +40,9 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
             return;
         using NativeInputWorld world = InstallWorld("gamepad", "touch");
         var delivered = new List<string>();
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) => delivered.Add(change.Current.Name));
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) =>
+            delivered.Add(change.Current.Name)
+        );
 
         world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
         world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));
@@ -59,7 +61,9 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
         string longName = "scheme_" + new string('界', 200);
         using NativeInputWorld world = InstallWorld(longName);
         string? delivered = null;
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) => delivered = change.Current.Name);
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) =>
+            delivered = change.Current.Name
+        );
 
         world.SetScheme(Input.PrimaryUser, ControlScheme.FromName(longName));
 
@@ -109,7 +113,9 @@ public sealed class SchemeChangedDispatcherTests : IDisposable
             SchemeChangedDispatcher.Unregister(Input.PrimaryUser, selfRemoving!);
         };
         SchemeChangedDispatcher.Register(Input.PrimaryUser, selfRemoving);
-        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) => delivered.Add(change.Current.Name));
+        SchemeChangedDispatcher.Register(Input.PrimaryUser, (in ControlSchemeChanged change) =>
+            delivered.Add(change.Current.Name)
+        );
 
         world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("gamepad"));
         world.SetScheme(Input.PrimaryUser, ControlScheme.FromName("touch"));

@@ -4,5 +4,10 @@ using System.Numerics;
 namespace Acacia.Engine.Animation3D;
 
 public sealed record AnimationParameterSnapshot(
-    IReadOnlyList<float> Floats, IReadOnlyList<bool> Bools, IReadOnlyList<int> Ints,
-    IReadOnlyList<bool> Triggers, IReadOnlyList<Vector3> Vectors, ulong Revision);
+    IReadOnlyList<float> Floats,
+    IReadOnlyList<bool> Bools,
+    IReadOnlyList<int> Ints,
+    IReadOnlyList<bool> Triggers,
+    IReadOnlyList<Vector3> Vectors,
+    ulong Revision
+);

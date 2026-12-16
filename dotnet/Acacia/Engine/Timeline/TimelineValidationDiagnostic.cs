@@ -11,4 +11,5 @@ public readonly record struct TimelineValidationDiagnostic(
     TimelineClipId? ClipId = null,
     TimelineBindingId? BindingId = null,
     TimelineMarkerId? MarkerId = null,
-    TimelineGroupId? GroupId = null);
+    TimelineGroupId? GroupId = null
+);

@@ -1,16 +1,15 @@
 using Acacia.Shared;
-using Mono.Cecil;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
 {
-    private static bool IsSupportedDictionaryKeyTag(byte tag)
-        => ScriptFieldTagContract.IsDynamicScalarTag(tag) || tag == ScriptFieldTagContract.Aggregate;
+    private static bool IsSupportedDictionaryKeyTag(byte tag) =>
+        ScriptFieldTagContract.IsDynamicScalarTag(tag) || tag == ScriptFieldTagContract.Aggregate;
 
-    private static bool IsDefinedCollectionElementTag(byte tag)
-        => tag <= ScriptFieldTagContract.ReferenceRid;
+    private static bool IsDefinedCollectionElementTag(byte tag) => tag <= ScriptFieldTagContract.ReferenceRid;
 
     private static AggregateRoleCodec? ValidateAggregateRole(
         ModuleDefinition module,
@@ -18,16 +17,18 @@ public sealed partial class Tier1FieldWeavePass
         string role,
         byte tag,
         TypeReference compiledType,
-        IReadOnlyList<CanonicalAggregateLeaf> layout)
+        IReadOnlyList<CanonicalAggregateLeaf> layout
+    )
     {
         if (tag != ScriptFieldTagContract.Aggregate)
         {
             if (layout.Count != 0)
             {
                 throw new WeaverException(
-                    $"dynamic collection field '{field.FullName}' supplies a non-empty {role}Layout " +
-                    $"for scalar/reference {role} tag {tag}; only aggregate tag " +
-                    $"{ScriptFieldTagContract.Aggregate} may carry a flattened role layout.");
+                    $"dynamic collection field '{field.FullName}' supplies a non-empty {role}Layout "
+                        + $"for scalar/reference {role} tag {tag}; only aggregate tag "
+                        + $"{ScriptFieldTagContract.Aggregate} may carry a flattened role layout."
+                );
             }
             return null;
         }
@@ -36,33 +37,36 @@ public sealed partial class Tier1FieldWeavePass
         if (definition is null || !definition.IsValueType || definition.IsEnum)
         {
             throw new WeaverException(
-                $"dynamic collection field '{field.FullName}' marks its {role} as aggregate tag " +
-                $"{ScriptFieldTagContract.Aggregate}, but compiled {role} type " +
-                $"'{compiledType.FullName}' is not a struct. Aggregate collection roles require " +
-                "[Serializable] struct types.");
+                $"dynamic collection field '{field.FullName}' marks its {role} as aggregate tag "
+                    + $"{ScriptFieldTagContract.Aggregate}, but compiled {role} type "
+                    + $"'{compiledType.FullName}' is not a struct. Aggregate collection roles require "
+                    + "[Serializable] struct types."
+            );
         }
         if (!definition.IsSerializable)
         {
             throw new WeaverException(
-                $"dynamic collection field '{field.FullName}' marks compiled {role} struct " +
-                $"'{compiledType.FullName}' as aggregate tag {ScriptFieldTagContract.Aggregate}, but " +
-                "the type is not [Serializable].");
+                $"dynamic collection field '{field.FullName}' marks compiled {role} struct "
+                    + $"'{compiledType.FullName}' as aggregate tag {ScriptFieldTagContract.Aggregate}, but "
+                    + "the type is not [Serializable]."
+            );
         }
         if (layout.Count == 0)
         {
             throw new WeaverException(
-                $"dynamic collection field '{field.FullName}' marks its {role} as aggregate tag " +
-                $"{ScriptFieldTagContract.Aggregate}, but {role}Layout is empty.");
+                $"dynamic collection field '{field.FullName}' marks its {role} as aggregate tag "
+                    + $"{ScriptFieldTagContract.Aggregate}, but {role}Layout is empty."
+            );
         }
 
         ValidateAggregateReferenceLayoutContracts(
             module,
             compiledType,
             layout,
-            $"dynamic collection field '{field.FullName}' {role}");
+            $"dynamic collection field '{field.FullName}' {role}"
+        );
 
-        return new AggregateRoleCodec(
-            $"{field.Name}_{role}", module.ImportReference(compiledType), layout);
+        return new AggregateRoleCodec($"{field.Name}_{role}", module.ImportReference(compiledType), layout);
     }
 
     private static void ValidateScalarCollectionType(
@@ -70,7 +74,8 @@ public sealed partial class Tier1FieldWeavePass
         string collectionKind,
         string role,
         byte tag,
-        TypeReference compiledType)
+        TypeReference compiledType
+    )
     {
         if (tag > ScriptFieldTagContract.MaxDynamicScalarTag)
         {
@@ -80,10 +85,11 @@ public sealed partial class Tier1FieldWeavePass
         if (compiledTag is null || compiledTag.Value != tag)
         {
             throw new WeaverException(
-                $"dynamic {collectionKind} field '{field.FullName}' carries {role} tag {tag}, but its " +
-                $"compiled {role} type '{compiledType.FullName}' maps to " +
-                $"{(compiledTag is null ? $"no supported scalar {role} tag" : $"tag {compiledTag.Value}")}. " +
-                "The source generator and the compiled assembly are out of step; rebuild.");
+                $"dynamic {collectionKind} field '{field.FullName}' carries {role} tag {tag}, but its "
+                    + $"compiled {role} type '{compiledType.FullName}' maps to "
+                    + $"{(compiledTag is null ? $"no supported scalar {role} tag" : $"tag {compiledTag.Value}")}. "
+                    + "The source generator and the compiled assembly are out of step; rebuild."
+            );
         }
     }
 
@@ -121,7 +127,8 @@ public sealed partial class Tier1FieldWeavePass
 
     private static Dictionary<FieldDefinition, WovenSetField> BuildSetPlan(
         ModuleDefinition module,
-        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes
+    )
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -151,30 +158,37 @@ public sealed partial class Tier1FieldWeavePass
                 if (!IsDefinedCollectionElementTag(dynamicField.ElementTag))
                 {
                     throw new WeaverException(
-                        $"dynamic set field '{manifestType.FullName}.{dynamicField.Name}' carries unsupported " +
-                        $"element tag {dynamicField.ElementTag}; the source generator and weaver are out of step.");
+                        $"dynamic set field '{manifestType.FullName}.{dynamicField.Name}' carries unsupported "
+                            + $"element tag {dynamicField.ElementTag}; the source generator and weaver are out of step."
+                    );
                 }
 
-                (TypeDefinition declaring, FieldDefinition definition)? located =
-                    LocateField(scriptType, dynamicField.MemberPath[0]);
+                (TypeDefinition declaring, FieldDefinition definition)? located = LocateField(
+                    scriptType,
+                    dynamicField.MemberPath[0]
+                );
                 if (located is null)
                 {
                     throw new WeaverException(
-                        $"ECS field manifest lists dynamic set field '{dynamicField.Name}' on " +
-                        $"'{manifestType.FullName}', but no such instance field exists on the type or its " +
-                        "base chain. The generated manifest and the compiled assembly are out of step; rebuild.");
+                        $"ECS field manifest lists dynamic set field '{dynamicField.Name}' on "
+                            + $"'{manifestType.FullName}', but no such instance field exists on the type or its "
+                            + "base chain. The generated manifest and the compiled assembly are out of step; rebuild."
+                    );
                 }
 
                 (TypeDefinition declaring, FieldDefinition definition) = located.Value;
-                if (definition.FieldType is not GenericInstanceType setType ||
-                    setType.ElementType.FullName != HashSetOpenTypeFullName ||
-                    setType.GenericArguments.Count != 1)
+                if (
+                    definition.FieldType is not GenericInstanceType setType
+                    || setType.ElementType.FullName != HashSetOpenTypeFullName
+                    || setType.GenericArguments.Count != 1
+                )
                 {
                     throw new WeaverException(
-                        $"field '{definition.FullName}' is tagged as a dynamic set (kind " +
-                        $"{ScriptFieldTagContract.DynamicSetKind}) but its type is " +
-                        $"'{definition.FieldType.FullName}', not a HashSet<T>. The generated " +
-                        "manifest and compiled assembly are out of step; rebuild.");
+                        $"field '{definition.FullName}' is tagged as a dynamic set (kind "
+                            + $"{ScriptFieldTagContract.DynamicSetKind}) but its type is "
+                            + $"'{definition.FieldType.FullName}', not a HashSet<T>. The generated "
+                            + "manifest and compiled assembly are out of step; rebuild."
+                    );
                 }
 
                 if (declaring.Module != module)
@@ -189,33 +203,43 @@ public sealed partial class Tier1FieldWeavePass
 
                 TypeReference elementType = module.ImportReference(setType.GenericArguments[0]);
                 AggregateRoleCodec? aggregateCodec = ValidateAggregateRole(
-                    module, definition, "element", dynamicField.ElementTag, elementType,
-                    dynamicField.ElementLayout);
+                    module,
+                    definition,
+                    "element",
+                    dynamicField.ElementTag,
+                    elementType,
+                    dynamicField.ElementLayout
+                );
                 if (dynamicField.ElementTag <= ScriptFieldTagContract.MaxDynamicScalarTag)
                 {
                     byte? compiledElementTag = ScalarTagForType(elementType);
                     if (compiledElementTag is null || compiledElementTag.Value != dynamicField.ElementTag)
                     {
+                        string elementTagDetail = compiledElementTag is null
+                            ? "no supported scalar element tag"
+                            : $"tag {compiledElementTag.Value}";
                         throw new WeaverException(
-                            $"dynamic set field '{definition.FullName}' carries element tag " +
-                            $"{dynamicField.ElementTag}, but its compiled element type '{elementType.FullName}' maps to " +
-                            $"{(compiledElementTag is null ? "no supported scalar element tag" : $"tag {compiledElementTag.Value}")}. " +
-                            "The source generator and the compiled assembly are out of step; rebuild.");
+                            $"dynamic set field '{definition.FullName}' carries element tag "
+                                + $"{dynamicField.ElementTag}, but its compiled element type '{elementType.FullName}' "
+                                + $"maps to {elementTagDetail}. "
+                                + "The source generator and the compiled assembly are out of step; rebuild."
+                        );
                     }
                 }
-                (ElementMarshalKind elementKind, TypeReference _) =
-                    ClassifyElement(
-                        dynamicField.ElementTag,
-                        elementType,
-                        definition,
-                        dynamicField.ReferenceContract);
+                (ElementMarshalKind elementKind, TypeReference _) = ClassifyElement(
+                    dynamicField.ElementTag,
+                    elementType,
+                    definition,
+                    dynamicField.ReferenceContract
+                );
                 var woven = new WovenSetField(
                     declaring,
                     definition,
                     dynamicField.ElementTag,
                     elementType,
                     elementKind,
-                    dynamicField.HasInitializer)
+                    dynamicField.HasInitializer
+                )
                 {
                     AggregateCodec = aggregateCodec,
                     FieldId = manifestType.FieldIds[dynamicField.Name],
@@ -237,7 +261,8 @@ public sealed partial class Tier1FieldWeavePass
     private static (FieldWeaveKind, TypeReference?) ClassifyField(
         CanonicalFixedField field,
         FieldDefinition definition,
-        TypeReference? effectiveFieldType = null)
+        TypeReference? effectiveFieldType = null
+    )
     {
         TypeReference compiledFieldType = effectiveFieldType ?? definition.FieldType;
         if (ScriptFieldTagContract.IsValueTag(field.TypeTag))
@@ -246,10 +271,11 @@ public sealed partial class Tier1FieldWeavePass
             if (compiledTag != field.TypeTag)
             {
                 throw new WeaverException(
-                    $"fixed field '{definition.FullName}' carries tag {field.TypeTag}, but compiled type " +
-                    $"'{compiledFieldType.FullName}' maps to " +
-                    $"{(compiledTag is null ? "no supported fixed scalar tag" : $"tag {compiledTag.Value}")}. " +
-                    "The source generator and compiled assembly are out of step; rebuild.");
+                    $"fixed field '{definition.FullName}' carries tag {field.TypeTag}, but compiled type "
+                        + $"'{compiledFieldType.FullName}' maps to "
+                        + $"{(compiledTag is null ? "no supported fixed scalar tag" : $"tag {compiledTag.Value}")}. "
+                        + "The source generator and compiled assembly are out of step; rebuild."
+                );
             }
             ValidateFixedStorageShape(field, definition.FullName);
             return (FieldWeaveKind.Value, null);
@@ -257,15 +283,18 @@ public sealed partial class Tier1FieldWeavePass
 
         if (field.TypeTag == ScriptFieldTagContract.AssetRef)
         {
-            if (compiledFieldType is not GenericInstanceType asset ||
-                !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
-                asset.GenericArguments.Count != 1)
+            if (
+                compiledFieldType is not GenericInstanceType asset
+                || !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName)
+                || asset.GenericArguments.Count != 1
+            )
             {
                 throw new WeaverException(
-                    $"field '{definition.FullName}' is tagged as an asset reference " +
-                    $"(tag {ScriptFieldTagContract.AssetRef}) but its type is " +
-                    $"'{compiledFieldType.FullName}', not an AssetRef<T>. The generated manifest and the " +
-                    "compiled assembly are out of step; rebuild.");
+                    $"field '{definition.FullName}' is tagged as an asset reference "
+                        + $"(tag {ScriptFieldTagContract.AssetRef}) but its type is "
+                        + $"'{compiledFieldType.FullName}', not an AssetRef<T>. The generated manifest and the "
+                        + "compiled assembly are out of step; rebuild."
+                );
             }
 
             ValidateFixedStorageShape(field, definition.FullName);
@@ -287,10 +316,11 @@ public sealed partial class Tier1FieldWeavePass
             }
 
             throw new WeaverException(
-                $"field '{definition.FullName}' is tagged as a world reference " +
-                $"(tag {ScriptFieldTagContract.WorldRef}) but its type '{compiledFieldType.FullName}' " +
-                "is neither a Node nor a Component. The generated manifest and the compiled assembly " +
-                "are out of step; rebuild.");
+                $"field '{definition.FullName}' is tagged as a world reference "
+                    + $"(tag {ScriptFieldTagContract.WorldRef}) but its type '{compiledFieldType.FullName}' "
+                    + "is neither a Node nor a Component. The generated manifest and the compiled assembly "
+                    + "are out of step; rebuild."
+            );
         }
 
         if (field.TypeTag == ScriptFieldTagContract.ReferenceRid)
@@ -298,24 +328,30 @@ public sealed partial class Tier1FieldWeavePass
             if (compiledFieldType.IsValueType || compiledFieldType is ByReferenceType)
             {
                 throw new WeaverException(
-                    $"field '{definition.FullName}' is tagged as a serialized reference RID (tag " +
-                    $"{ScriptFieldTagContract.ReferenceRid}) but its compiled type " +
-                    $"'{compiledFieldType.FullName}' is not a reference type. The generated manifest " +
-                    "and the compiled assembly are out of step; rebuild.");
+                    $"field '{definition.FullName}' is tagged as a serialized reference RID (tag "
+                        + $"{ScriptFieldTagContract.ReferenceRid}) but its compiled type "
+                        + $"'{compiledFieldType.FullName}' is not a reference type. The generated manifest "
+                        + "and the compiled assembly are out of step; rebuild."
+                );
             }
 
             TypeDefinition? declaredType = SafeResolve(compiledFieldType);
-            if (field.ReferenceContract is null || declaredType is null ||
-                !string.Equals(
+            if (
+                field.ReferenceContract is null
+                || declaredType is null
+                || !string.Equals(
                     CanonicalClosedCecilTypeName(compiledFieldType),
                     field.ReferenceContract.DeclaredType,
-                    StringComparison.Ordinal))
+                    StringComparison.Ordinal
+                )
+            )
             {
                 throw new WeaverException(
-                    $"field '{definition.FullName}' is tagged as a serialized reference RID, but its " +
-                    $"compiled type '{compiledFieldType.FullName}' does not match manifest contract " +
-                    $"'{field.ReferenceContract?.DeclaredType ?? "<missing>"}'. The generated manifest " +
-                    "and the compiled assembly are out of step; rebuild.");
+                    $"field '{definition.FullName}' is tagged as a serialized reference RID, but its "
+                        + $"compiled type '{compiledFieldType.FullName}' does not match manifest contract "
+                        + $"'{field.ReferenceContract?.DeclaredType ?? "<missing>"}'. The generated manifest "
+                        + "and the compiled assembly are out of step; rebuild."
+                );
             }
 
             ValidateFixedStorageShape(field, definition.FullName);
@@ -323,27 +359,25 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         throw new WeaverException(
-            $"field '{definition.FullName}' carries unknown ECS type tag {field.TypeTag}; the source generator " +
-            "and the weaver are out of step.");
+            $"field '{definition.FullName}' carries unknown ECS type tag {field.TypeTag}; the source generator "
+                + "and the weaver are out of step."
+        );
     }
 
     private static void ValidateFixedStorageShape(CanonicalFixedField field, string site)
     {
-        if (!ScriptFieldTagContract.TryGetFixedLayout(
-                field.TypeTag,
-                out int expectedSize,
-                out int expectedAlign))
+        if (!ScriptFieldTagContract.TryGetFixedLayout(field.TypeTag, out int expectedSize, out int expectedAlign))
         {
-            throw new WeaverException(
-                $"fixed field '{site}' carries unsupported storage tag {field.TypeTag}.");
+            throw new WeaverException($"fixed field '{site}' carries unsupported storage tag {field.TypeTag}.");
         }
         if (field.Size != expectedSize || field.Align != expectedAlign)
         {
             throw new WeaverException(
-                $"fixed field '{site}' carries size/align {field.Size}/{field.Align} for tag " +
-                $"{field.TypeTag}, but the compiled storage contract requires " +
-                $"{expectedSize}/{expectedAlign}. The source generator and compiled " +
-                "assembly are out of step; rebuild.");
+                $"fixed field '{site}' carries size/align {field.Size}/{field.Align} for tag "
+                    + $"{field.TypeTag}, but the compiled storage contract requires "
+                    + $"{expectedSize}/{expectedAlign}. The source generator and compiled "
+                    + "assembly are out of step; rebuild."
+            );
         }
     }
 
@@ -354,9 +388,7 @@ public sealed partial class Tier1FieldWeavePass
     /// </summary>
     private static bool InheritsFrom(TypeReference type, string baseFullName)
     {
-        for (TypeDefinition? current = SafeResolve(type);
-             current is not null;
-             current = SafeResolve(current.BaseType))
+        for (TypeDefinition? current = SafeResolve(type); current is not null; current = SafeResolve(current.BaseType))
         {
             if (IsExactEngineType(current, baseFullName))
             {
@@ -370,5 +402,4 @@ public sealed partial class Tier1FieldWeavePass
     // ------------------------------------------------------------------
     // Property synthesis
     // ------------------------------------------------------------------
-
 }

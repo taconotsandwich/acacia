@@ -12,8 +12,7 @@ internal static class PhysicsGuards
             throw new InvalidOperationException(NativeErrors.Describe(context, status));
     }
 
-    internal static bool ReadBoolByte(byte value, string name) =>
-        RuntimeReferenceGuards.ReadBoolByte(value, name);
+    internal static bool ReadBoolByte(byte value, string name) => RuntimeReferenceGuards.ReadBoolByte(value, name);
 
     internal static float RequireNonNegative(float value, string name) =>
         RuntimeReferenceGuards.RequireNonNegative(value, name);
@@ -21,8 +20,7 @@ internal static class PhysicsGuards
     internal static float RequirePositive(float value, string name) =>
         RuntimeReferenceGuards.RequirePositive(value, name);
 
-    internal static float RequireFinite(float value, string name) =>
-        RuntimeReferenceGuards.RequireFinite(value, name);
+    internal static float RequireFinite(float value, string name) => RuntimeReferenceGuards.RequireFinite(value, name);
 
     internal static Vector2 RequireFinite(Vector2 value, string name)
     {
@@ -47,7 +45,11 @@ internal static class PhysicsGuards
         RuntimeReferenceGuards.RequireFinite(value, name);
         float lengthSquared = value.LengthSquared();
         if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and must not be the zero vector.");
+            throw new ArgumentOutOfRangeException(
+                name,
+                value,
+                $"{name} must be finite and must not be the zero vector."
+            );
         return value;
     }
 
@@ -82,13 +84,16 @@ internal static class PhysicsGuards
         if (float.IsPositiveInfinity(value))
             return float.MaxValue;
         if (!float.IsFinite(value) || value < 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and non-negative, or positive infinity.");
+            throw new ArgumentOutOfRangeException(
+                name,
+                value,
+                $"{name} must be finite and non-negative, or positive infinity."
+            );
         return value;
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    internal static BodyType RequireBodyType(BodyType value, string name) =>
-        EnumGuards.RequireDefined(value, name);
+    internal static BodyType RequireBodyType(BodyType value, string name) => EnumGuards.RequireDefined(value, name);
 
     internal static CombineMode RequireCombineMode(CombineMode value, string name) =>
         EnumGuards.RequireDefined(value, name);
@@ -107,10 +112,8 @@ internal static class PhysicsGuards
         EnumGuards.RequireDefined(value, name);
 #endif
 
-    internal static unsafe T ReadNativeStruct<T>(
-        Entity entity,
-        Func<Entity, IntPtr, StatusCode> reader,
-        string context) where T : unmanaged
+    internal static unsafe T ReadNativeStruct<T>(Entity entity, Func<Entity, IntPtr, StatusCode> reader, string context)
+        where T : unmanaged
     {
         T data;
         ThrowIfFailed(reader(entity, (nint)(&data)), context);
@@ -121,7 +124,9 @@ internal static class PhysicsGuards
         Entity entity,
         in T data,
         Func<Entity, IntPtr, StatusCode> writer,
-        string context) where T : unmanaged
+        string context
+    )
+        where T : unmanaged
     {
         fixed (T* ptr = &data)
             ThrowIfFailed(writer(entity, (nint)ptr), context);
@@ -131,7 +136,8 @@ internal static class PhysicsGuards
         Entity entity,
         Func<Entity, IntPtr, StatusCode> reader,
         string context,
-        string propertyName)
+        string propertyName
+    )
     {
         byte value;
         ThrowIfFailed(reader(entity, (nint)(&value)), context);
@@ -142,7 +148,8 @@ internal static class PhysicsGuards
         Entity entity,
         Func<Entity, IntPtr, StatusCode> reader,
         string context,
-        string propertyName)
+        string propertyName
+    )
     {
         Vec2 value;
         ThrowIfFailed(reader(entity, (nint)(&value)), context);
@@ -153,14 +160,16 @@ internal static class PhysicsGuards
         Entity entity,
         Func<Entity, IntPtr, StatusCode> reader,
         string context,
-        string propertyName)
+        string propertyName
+    )
     {
         Vec3 value;
         ThrowIfFailed(reader(entity, (nint)(&value)), context);
         return RequireFinite(new Vector3(value.X, value.Y, value.Z), propertyName);
     }
 
-    internal delegate void NativeStructUpdate<T>(ref T data) where T : unmanaged;
+    internal delegate void NativeStructUpdate<T>(ref T data)
+        where T : unmanaged;
 
     internal static void UpdateNativeStruct<T>(
         Entity entity,
@@ -168,7 +177,9 @@ internal static class PhysicsGuards
         Func<Entity, IntPtr, StatusCode> writer,
         string readContext,
         string writeContext,
-        NativeStructUpdate<T> update) where T : unmanaged
+        NativeStructUpdate<T> update
+    )
+        where T : unmanaged
     {
         T data = ReadNativeStruct<T>(entity, reader, readContext);
         update(ref data);

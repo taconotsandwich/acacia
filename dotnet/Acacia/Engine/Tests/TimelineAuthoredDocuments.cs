@@ -54,7 +54,10 @@ internal static class TimelineAuthoredDocuments
         start = 1.0
         duration = 2.5
         interpolation = "Linear"
-        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 2.5, value = [0.0, 0.7071067690849304, 0.0, 0.7071067690849304] }]
+        keyframes = [
+            { time = 0.0, value = [0.0, 0.0, 0.0, 1.0] },
+            { time = 2.5, value = [0.0, 0.7071067690849304, 0.0, 0.7071067690849304] },
+        ]
 
         [[tracks]]
         id = "track-3c4d5e6f"
@@ -140,7 +143,10 @@ internal static class TimelineAuthoredDocuments
         start = 1.0
         duration = 2.5
         interpolation = "Linear"
-        keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 2.5, value = [0.0, 0.7071067690849304, 0.0, 0.7071067690849304] }]
+        keyframes = [
+            { time = 0.0, value = [0.0, 0.0, 0.0, 1.0] },
+            { time = 2.5, value = [0.0, 0.7071067690849304, 0.0, 0.7071067690849304] },
+        ]
 
         [[markers]]
         id = "marker-0c1d2e3f"
@@ -370,8 +376,7 @@ internal static class TimelineAuthoredDocuments
         """;
 
     /// <summary>Encode <paramref name="toml"/> the way the importer bakes a typed data asset.</summary>
-    internal static byte[] Bake(string toml) =>
-        BinaryValueWriter.EncodeTable(TimelineTomlText.Parse(toml)!);
+    internal static byte[] Bake(string toml) => BinaryValueWriter.EncodeTable(TimelineTomlText.Parse(toml)!);
 
     /// <summary>Hand the baked document to the data-asset reader under a new asset id.</summary>
     internal static AssetId Cache(string toml)

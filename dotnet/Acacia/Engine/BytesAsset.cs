@@ -15,9 +15,11 @@ public sealed class BytesAsset : Asset
     internal ulong Handle => _state.Handle;
 
     /// <summary>Number of bytes in this asset.</summary>
-    public int Length => AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_binary_asset_len(Handle),
-        "BytesAsset is not loaded.");
+    public int Length =>
+        AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_binary_asset_len(Handle),
+            "BytesAsset is not loaded."
+        );
 
     /// <summary>Copy the asset bytes into a managed array.</summary>
     public unsafe byte[] Bytes

@@ -62,17 +62,20 @@ public sealed partial class EnemyBrain : AgentBrain
     {
         var builder = new GraphBuilder();
 
-        builder.Fsm("AI", initial: "Idle", root: true)
+        builder
+            .Fsm("AI", initial: "Idle", root: true)
             .State("Idle", onUpdate: new[] { nameof(TickIdle) })
-            .State("Combat", onEnter: new[] { nameof(EnterCombat) }, onExit: new[] { nameof(ExitCombat) }, body: "CombatTree")
+            .State(
+                "Combat",
+                onEnter: new[] { nameof(EnterCombat) },
+                onExit: new[] { nameof(ExitCombat) },
+                body: "CombatTree"
+            )
             .State("Dead", terminal: Success)
             .Transition("Idle", "Combat", condition: nameof(SeesTarget))
             .Transition(FsmWildcard.AnyState, "Dead", condition: nameof(IsDead));
 
-        builder.Bt("CombatTree")
-            .Root(Bt.Sequence(
-                Bt.Condition(nameof(AmmoAvailable)),
-                Bt.Task(nameof(Attack))));
+        builder.Bt("CombatTree").Root(Bt.Sequence(Bt.Condition(nameof(AmmoAvailable)), Bt.Task(nameof(Attack))));
 
         return new BehaviorGraphAsset(builder.Build(), targetBrain: typeof(EnemyBrain).FullName);
     }

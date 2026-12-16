@@ -93,17 +93,19 @@ public sealed class EditorActionReadsTests
         private static UIActionBatch Refused(UIActionCursor cursor, UIActionReadError error) =>
             new(cursor, LiveEnd, error, []);
 
-        private static UIActionEvent Action(ulong sequence) => new(
-            Frame: 3,
-            Sequence: sequence,
-            Window: 0,
-            Source: UIElementId.None,
-            Event: default,
-            Phase: UIEventPhase.End,
-            Modifiers: default,
-            Payload: new UIActionPayload.None(),
-            AuthoredId: "",
-            CollectionView: null,
-            CollectionKey: null);
+        private static UIActionEvent Action(ulong sequence) =>
+            new(
+                Frame: 3,
+                Sequence: sequence,
+                Window: 0,
+                Source: UIElementId.None,
+                Event: default,
+                Phase: UIEventPhase.End,
+                Modifiers: default,
+                Payload: new UIActionPayload.None(),
+                AuthoredId: "",
+                CollectionView: null,
+                CollectionKey: null
+            );
     }
 }

@@ -18,8 +18,10 @@ public static class BehaviorGraphDebug
     {
         ArgumentNullException.ThrowIfNull(runner);
         var recorder = new BehaviorGraphHistoryRecorder(capacity);
-        runner.OnStateChanged += (_, e) => recorder.Record(
-            new BehaviorStateChangeRecord(e.Region, e.FromState, e.ToState, e.TransitionPriority, e.WasForced));
+        runner.OnStateChanged += (_, e) =>
+            recorder.Record(
+                new BehaviorStateChangeRecord(e.Region, e.FromState, e.ToState, e.TransitionPriority, e.WasForced)
+            );
         return recorder;
     }
 

@@ -14,26 +14,34 @@ public sealed class DataBridgeDiagnosticTests : IDisposable
     [InlineData(true)]
     public unsafe void InvalidTimelinePayload_ReportsTheOriginalFailureToTheNativeCaller(bool reload)
     {
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "data.load-error",
                 "acacia_data_report_load_error",
                 "acacia_error_get_last",
-                "acacia_error_clear"))
+                "acacia_error_clear"
+            )
+        )
             return;
         AssetId id = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.EditorAuthored);
         var original = DataBridge.GetCached(id);
         byte[] name = Encoding.UTF8.GetBytes(id.ToString());
         byte[] payload = TimelineAuthoredDocuments.Bake(
-            TimelineAuthoredDocuments.OneKeyframe("Transform3DPosition", "[1.0, 2.0]"));
+            TimelineAuthoredDocuments.OneKeyframe("Transform3DPosition", "[1.0, 2.0]")
+        );
         int result;
         fixed (byte* namePointer = name)
         fixed (byte* payloadPointer = payload)
         {
             result = reload
-                ? DataBridge.InvokeReloadDataAsset(
-                    (nint)namePointer, name.Length, (nint)payloadPointer, payload.Length)
+                ? DataBridge.InvokeReloadDataAsset((nint)namePointer, name.Length, (nint)payloadPointer, payload.Length)
                 : DataBridge.InvokeLoadDataAsset(
-                    (nint)namePointer, name.Length, 0, (nint)payloadPointer, payload.Length);
+                    (nint)namePointer,
+                    name.Length,
+                    0,
+                    (nint)payloadPointer,
+                    payload.Length
+                );
         }
 
         Assert.Equal(-2, result);

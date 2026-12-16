@@ -11,7 +11,8 @@ internal static class TweenClipSerialization
             throw TweenErrors.Create(
                 TweenError.InvalidComposition,
                 "A serialized clip must contain at most 16 MiB.",
-                nameof(data));
+                nameof(data)
+            );
         fixed (byte* bytes = data)
             TweenLease.Check(NativeMethods.acacia_tween_clip_validate_definition((IntPtr)bytes, (uint)data.Length));
         // Validation and semantics are shared with Rust. Rebuild the immutable
@@ -30,15 +31,20 @@ internal static class TweenClipSerialization
             var node = nodes[i];
             var kind = (TweenClip.ContentKind)node.GetProperty("kind").GetByte();
             var settings = ReadSettings(node.GetProperty("settings"));
-            var placements = (children[i] ?? []).Select(child =>
-                new TweenClip.Placement(nodes[child].GetProperty("at").GetDouble(), clips[child])).ToArray();
-            double duration = kind == TweenClip.ContentKind.Sequence
-                ? placements.Select(p => p.At + p.Clip.Duration).DefaultIfEmpty().Max()
-                : node.GetProperty("duration").GetDouble();
+            var placements = (children[i] ?? [])
+                .Select(child => new TweenClip.Placement(nodes[child].GetProperty("at").GetDouble(), clips[child]))
+                .ToArray();
+            double duration =
+                kind == TweenClip.ContentKind.Sequence
+                    ? placements.Select(p => p.At + p.Clip.Duration).DefaultIfEmpty().Max()
+                    : node.GetProperty("duration").GetDouble();
             ValueShape valueShape = default;
             Vector4 toValue = node.TryGetProperty("to", out var to) ? ReadValue(to, out valueShape) : default;
             Vector4? fromValue = node.TryGetProperty("from", out var from) ? ReadValue(from, out _) : null;
-            clips[i] = new(kind, duration, settings,
+            clips[i] = new(
+                kind,
+                duration,
+                settings,
                 target: node.TryGetProperty("target", out var target) ? ReadTarget(target) : null,
                 valueShape: valueShape,
                 from: fromValue,
@@ -46,7 +52,8 @@ internal static class TweenClipSerialization
                 callbackName: node.TryGetProperty("callback_name", out var callback) ? callback.GetString() : null,
                 children: new TweenPlacements(placements),
                 joinAt: node.TryGetProperty("join_at", out var join) ? join.GetDouble() : 0,
-                effect: node.TryGetProperty("effect", out var effect) ? ReadEffect(effect) : null);
+                effect: node.TryGetProperty("effect", out var effect) ? ReadEffect(effect) : null
+            );
         }
         return clips[0];
     }
@@ -72,79 +79,98 @@ internal static class TweenClipSerialization
                         prop.Value[0].GetSingle(),
                         prop.Value[1].GetSingle(),
                         prop.Value[2].GetSingle(),
-                        prop.Value[3].GetSingle());
+                        prop.Value[3].GetSingle()
+                    );
                 case "quat":
                     shape = ValueShape.Quat;
                     return new(
                         prop.Value[0].GetSingle(),
                         prop.Value[1].GetSingle(),
                         prop.Value[2].GetSingle(),
-                        prop.Value[3].GetSingle());
+                        prop.Value[3].GetSingle()
+                    );
                 case "color":
                     shape = ValueShape.Color;
                     return new(
                         prop.Value.GetProperty("r").GetSingle(),
                         prop.Value.GetProperty("g").GetSingle(),
                         prop.Value.GetProperty("b").GetSingle(),
-                        prop.Value.GetProperty("a").GetSingle());
+                        prop.Value.GetProperty("a").GetSingle()
+                    );
             }
         }
         throw TweenErrors.Create(TweenError.InvalidValue);
     }
 
-    private static ValueShape ParseShape(string name) => name switch
-    {
-        "float" => ValueShape.Float,
-        "vec2" => ValueShape.Vec2,
-        "vec3" => ValueShape.Vec3,
-        "vec4" => ValueShape.Vec4,
-        "quat" => ValueShape.Quat,
-        "color" => ValueShape.Color,
-        _ => throw TweenErrors.Create(TweenError.TypeMismatch),
-    };
+    private static ValueShape ParseShape(string name) =>
+        name switch
+        {
+            "float" => ValueShape.Float,
+            "vec2" => ValueShape.Vec2,
+            "vec3" => ValueShape.Vec3,
+            "vec4" => ValueShape.Vec4,
+            "quat" => ValueShape.Quat,
+            "color" => ValueShape.Color,
+            _ => throw TweenErrors.Create(TweenError.TypeMismatch),
+        };
 
     private static TweenTargetBinding ReadTarget(JsonElement target)
     {
-        if (target.TryGetProperty("name", out var name)) return new(default, Name: name.GetString());
+        if (target.TryGetProperty("name", out var name))
+            return new(default, Name: name.GetString());
         return new(
             default,
             Source: ReadTarget(target.GetProperty("source")),
             SourceShape: ParseShape(target.GetProperty("source_shape").GetString()!),
-            Mask: target.GetProperty("mask").GetByte());
+            Mask: target.GetProperty("mask").GetByte()
+        );
     }
 
-    private static TweenEffect ReadEffect(JsonElement value) => new(
-        value.GetProperty("kind").GetByte(), value.GetProperty("frequency").GetSingle(),
-        value.GetProperty("damping").GetSingle(), value.TryGetProperty("seed", out var seed) ? seed.GetUInt32() : null);
+    private static TweenEffect ReadEffect(JsonElement value) =>
+        new(
+            value.GetProperty("kind").GetByte(),
+            value.GetProperty("frequency").GetSingle(),
+            value.GetProperty("damping").GetSingle(),
+            value.TryGetProperty("seed", out var seed) ? seed.GetUInt32() : null
+        );
 
     private static TweenSettings ReadSettings(JsonElement value)
     {
         ulong legs = value.GetProperty("cycles").GetUInt64();
         var mode = (TweenCycleMode)value.GetProperty("cycle_mode").GetByte();
-        var repeat = legs == 0 ? TweenRepeat.Forever(mode) : mode switch {
-            TweenCycleMode.Yoyo => TweenRepeat.Yoyo(checked((uint)(legs / 2))),
-            TweenCycleMode.Rewind => TweenRepeat.Rewind(checked((uint)(legs / 2))),
-            TweenCycleMode.Incremental => TweenRepeat.Incremental(checked((uint)legs)),
-            _ => TweenRepeat.Restart(checked((uint)legs)),
-        };
+        var repeat =
+            legs == 0
+                ? TweenRepeat.Forever(mode)
+                : mode switch
+                {
+                    TweenCycleMode.Yoyo => TweenRepeat.Yoyo(checked((uint)(legs / 2))),
+                    TweenCycleMode.Rewind => TweenRepeat.Rewind(checked((uint)(legs / 2))),
+                    TweenCycleMode.Incremental => TweenRepeat.Incremental(checked((uint)legs)),
+                    _ => TweenRepeat.Restart(checked((uint)legs)),
+                };
         var clockJson = value.GetProperty("clock");
-        TweenClock clock = clockJson.ValueKind == JsonValueKind.Number
-            ? clockJson.GetByte() switch
-            {
-                0 => TweenClock.Game,
-                1 => TweenClock.Real,
-                _ => TweenClock.Manual,
-            }
-            : TweenClock.Named(clockJson.GetString()!);
-        Curve<float>? curve = value.TryGetProperty("curve", out var curveEl) && curveEl.ValueKind != JsonValueKind.Null
-            ? Curve<float>.ReadScalarJson(curveEl)
-            : null;
-        return new() {
+        TweenClock clock =
+            clockJson.ValueKind == JsonValueKind.Number
+                ? clockJson.GetByte() switch
+                {
+                    0 => TweenClock.Game,
+                    1 => TweenClock.Real,
+                    _ => TweenClock.Manual,
+                }
+                : TweenClock.Named(clockJson.GetString()!);
+        Curve<float>? curve =
+            value.TryGetProperty("curve", out var curveEl) && curveEl.ValueKind != JsonValueKind.Null
+                ? Curve<float>.ReadScalarJson(curveEl)
+                : null;
+        return new()
+        {
             Ease = Ease.ReadJson(value.GetProperty("ease")),
             Curve = curve,
             Repeat = repeat,
-            Delay = value.GetProperty("delay").GetDouble(), TimeScale = value.GetProperty("time_scale").GetDouble(),
-            Clock = clock, UpdatePhase = (TweenUpdatePhase)value.GetProperty("update_phase").GetByte(),
+            Delay = value.GetProperty("delay").GetDouble(),
+            TimeScale = value.GetProperty("time_scale").GetDouble(),
+            Clock = clock,
+            UpdatePhase = (TweenUpdatePhase)value.GetProperty("update_phase").GetByte(),
             Conflict = (TweenConflictPolicy)value.GetProperty("conflict").GetByte(),
         };
     }

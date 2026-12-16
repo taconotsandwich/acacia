@@ -5,7 +5,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using Acacia.Shared;
 using Microsoft.CodeAnalysis;
@@ -79,7 +78,8 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             EditorMenuScan menus,
             IMethodSymbol method,
-            AttributeData attribute)
+            AttributeData attribute
+        )
         {
             const string label = "[MenuItem]";
             bool validate = NamedArgument(attribute, "Validate") is true;
@@ -89,13 +89,13 @@ namespace Acacia.SourceGenerator
                 scan,
                 method,
                 validate ? "[MenuItem(Validate = true)]" : label,
-                validate);
+                validate
+            );
             if (run is null)
                 return;
 
-            string? path = attribute.ConstructorArguments.Length == 1
-                ? attribute.ConstructorArguments[0].Value as string
-                : null;
+            string? path =
+                attribute.ConstructorArguments.Length == 1 ? attribute.ConstructorArguments[0].Value as string : null;
             string? pathError = EditorDeclarationValidation.EditorMenuPathError(path);
             if (pathError is not null)
             {
@@ -110,25 +110,38 @@ namespace Acacia.SourceGenerator
                     ReportEditorDeclaration(
                         scan,
                         method,
-                        $"{label} validator '{method.ToDisplayString()}' must not name a Shortcut; give it to the item it validates.");
+                        $"{label} validator '{method.ToDisplayString()}' must not name a Shortcut; give it to the item "
+                            + "it validates."
+                    );
                     return;
                 }
 
-                menus.Validators.Add(new KeyValuePair<IMethodSymbol, EditorMenuValidatorModel>(
-                    method,
-                    scan.Owned(new EditorMenuValidatorModel(path!, run), method)));
+                menus.Validators.Add(
+                    new KeyValuePair<IMethodSymbol, EditorMenuValidatorModel>(
+                        method,
+                        scan.Owned(new EditorMenuValidatorModel(path!, run), method)
+                    )
+                );
                 return;
             }
 
             if (shortcut is not null && string.IsNullOrWhiteSpace(shortcut))
             {
-                ReportEditorDeclaration(scan, method, $"{label} on '{method.ToDisplayString()}': the shortcut must not be empty.");
+                ReportEditorDeclaration(
+                    scan,
+                    method,
+                    $"{label} on '{method.ToDisplayString()}': the shortcut must not be empty."
+                );
                 return;
             }
 
             if (shortcut is not null && Acacia.Shared.EditorShortcutChord.Error(shortcut) is string shortcutError)
             {
-                ReportEditorDeclaration(scan, method, $"{label} on '{method.ToDisplayString()}': invalid shortcut '{shortcut}': {shortcutError}.");
+                ReportEditorDeclaration(
+                    scan,
+                    method,
+                    $"{label} on '{method.ToDisplayString()}': invalid shortcut '{shortcut}': {shortcutError}."
+                );
                 return;
             }
 
@@ -137,7 +150,8 @@ namespace Acacia.SourceGenerator
                 ReportEditorDeclaration(
                     scan,
                     method,
-                    $"{label} on '{method.ToDisplayString()}': menu path '{path}' is already declared in this assembly.");
+                    $"{label} on '{method.ToDisplayString()}': menu path '{path}' is already declared in this assembly."
+                );
                 return;
             }
 
@@ -151,7 +165,8 @@ namespace Acacia.SourceGenerator
             EditorMenuScan menus,
             IMethodSymbol method,
             AttributeData attribute,
-            INamedTypeSymbol? windowBase)
+            INamedTypeSymbol? windowBase
+        )
         {
             const string label = "[Shortcut]";
             string? run = StaticDelegateExpression(compilation, scan, method, label, predicate: false);
@@ -159,31 +174,48 @@ namespace Acacia.SourceGenerator
                 return;
 
             string name = method.ToDisplayString();
-            string? id = attribute.ConstructorArguments.Length == 2 ? attribute.ConstructorArguments[0].Value as string : null;
-            string? chord = attribute.ConstructorArguments.Length == 2 ? attribute.ConstructorArguments[1].Value as string : null;
+            string? id =
+                attribute.ConstructorArguments.Length == 2 ? attribute.ConstructorArguments[0].Value as string : null;
+            string? chord =
+                attribute.ConstructorArguments.Length == 2 ? attribute.ConstructorArguments[1].Value as string : null;
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(chord))
             {
-                ReportEditorDeclaration(scan, method, $"{label} on '{name}': the command id and the shortcut must not be empty.");
+                ReportEditorDeclaration(
+                    scan,
+                    method,
+                    $"{label} on '{name}': the command id and the shortcut must not be empty."
+                );
                 return;
             }
 
             if (Acacia.Shared.EditorShortcutChord.Error(chord!) is string chordError)
             {
-                ReportEditorDeclaration(scan, method, $"{label} on '{name}': invalid shortcut '{chord}': {chordError}.");
+                ReportEditorDeclaration(
+                    scan,
+                    method,
+                    $"{label} on '{name}': invalid shortcut '{chord}': {chordError}."
+                );
                 return;
             }
 
             string? contextCode = null;
             if (NamedArgument(attribute, "Context") is ITypeSymbol contextType)
             {
-                if (contextType is not INamedTypeSymbol context || windowBase is null ||
-                    !InheritsFrom(context, windowBase) || context.IsAbstract || IsInGenericType(context) ||
-                    !compilation.IsSymbolAccessibleWithin(context, compilation.Assembly))
+                if (
+                    contextType is not INamedTypeSymbol context
+                    || windowBase is null
+                    || !InheritsFrom(context, windowBase)
+                    || context.IsAbstract
+                    || IsInGenericType(context)
+                    || !compilation.IsSymbolAccessibleWithin(context, compilation.Assembly)
+                )
                 {
                     ReportEditorDeclaration(
                         scan,
                         method,
-                        $"{label} on '{name}': Context '{contextType.ToDisplayString()}' must be a non-generic, non-abstract EditorWindow subclass visible to this assembly.");
+                        $"{label} on '{name}': Context '{contextType.ToDisplayString()}' must be a non-generic, non-"
+                            + "abstract EditorWindow subclass visible to this assembly."
+                    );
                     return;
                 }
 
@@ -192,7 +224,11 @@ namespace Acacia.SourceGenerator
 
             if (!menus.ShortcutIds.Add(id!))
             {
-                ReportEditorDeclaration(scan, method, $"{label} on '{name}': command '{id}' is already declared in this assembly.");
+                ReportEditorDeclaration(
+                    scan,
+                    method,
+                    $"{label} on '{name}': command '{id}' is already declared in this assembly."
+                );
                 return;
             }
 
@@ -209,7 +245,11 @@ namespace Acacia.SourceGenerator
                 string path = entry.Value.Path;
                 string prefix = $"[MenuItem(Validate = true)] on '{entry.Key.ToDisplayString()}'";
                 if (!menus.Paths.Contains(path))
-                    ReportEditorDeclaration(scan, entry.Key, $"{prefix}: no [MenuItem(\"{path}\")] in this assembly to validate.");
+                    ReportEditorDeclaration(
+                        scan,
+                        entry.Key,
+                        $"{prefix}: no [MenuItem(\"{path}\")] in this assembly to validate."
+                    );
                 else if (!validated.Add(path))
                     ReportEditorDeclaration(scan, entry.Key, $"{prefix}: menu path '{path}' already has a validator.");
                 else
@@ -242,19 +282,22 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             IMethodSymbol method,
             string label,
-            bool predicate)
+            bool predicate
+        )
         {
             string name = method.ToDisplayString();
-            bool returns = predicate
-                ? method.ReturnType.SpecialType == SpecialType.System_Boolean
-                : method.ReturnsVoid;
+            bool returns = predicate ? method.ReturnType.SpecialType == SpecialType.System_Boolean : method.ReturnsVoid;
             string? error = null;
             if (!method.IsStatic || !returns || method.Parameters.Length != 0)
-                error = $"{label} method '{name}' must be static, return {(predicate ? "bool" : "void")} and take no parameters.";
+                error =
+                    $"{label} method '{name}' must be static, return {(predicate ? "bool" : "void")} and take no "
+                    + "parameters.";
             else if (method.IsGenericMethod || IsInGenericType(method.ContainingType))
                 error = $"{label} method '{name}' must not be generic or declared in a generic type.";
             else if (!compilation.IsSymbolAccessibleWithin(method.ContainingType, compilation.Assembly))
-                error = $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in a private or protected nested type.";
+                error =
+                    $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in a "
+                    + "private or protected nested type.";
 
             if (error is not null)
             {
@@ -266,8 +309,13 @@ namespace Acacia.SourceGenerator
             if (compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
                 return "static () => " + type + "." + method.Name + "()";
 
-            return "global::Acacia.Editor.EditorDeclarationTable." + (predicate ? "StaticPredicate" : "StaticAction") +
-                "(typeof(" + type + "), " + SymbolDisplay.FormatLiteral(method.Name, true) + ")";
+            return "global::Acacia.Editor.EditorDeclarationTable."
+                + (predicate ? "StaticPredicate" : "StaticAction")
+                + "(typeof("
+                + type
+                + "), "
+                + SymbolDisplay.FormatLiteral(method.Name, true)
+                + ")";
         }
 
         // Each item as a command, then as an asset action under Assets/, a
@@ -282,48 +330,92 @@ namespace Acacia.SourceGenerator
                 string path = SymbolDisplay.FormatLiteral(item.Path, true);
                 string displayName = SymbolDisplay.FormatLiteral(segments[segments.Length - 1], true);
                 string order = item.Order.ToString(CultureInfo.InvariantCulture);
-                sb.Append(TableCall(item)).Append("Command(")
-                    .Append(commandId).Append(", ")
-                    .Append(displayName).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(segments[0], true)).Append(", \"\", ")
-                    .Append(item.Run).AppendLine(");");
+                sb.Append(TableCall(item))
+                    .Append("Command(")
+                    .Append(commandId)
+                    .Append(", ")
+                    .Append(displayName)
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(segments[0], true))
+                    .Append(", \"\", ")
+                    .Append(item.Run)
+                    .AppendLine(");");
                 switch (segments[0])
                 {
                     case "Assets":
-                        sb.Append(TableCall(item)).Append("AssetAction(").Append(commandId).Append(", ").Append(path)
-                            .Append(", ").Append(displayName).Append(", ").Append(order).AppendLine(");");
+                        sb.Append(TableCall(item))
+                            .Append("AssetAction(")
+                            .Append(commandId)
+                            .Append(", ")
+                            .Append(path)
+                            .Append(", ")
+                            .Append(displayName)
+                            .Append(", ")
+                            .Append(order)
+                            .AppendLine(");");
                         break;
                     case "Create":
-                        sb.Append(TableCall(item)).Append("NodeCreation(").Append(commandId).Append(", ").Append(path)
-                            .Append(", ").Append(displayName).Append(", ").Append(order).AppendLine(");");
+                        sb.Append(TableCall(item))
+                            .Append("NodeCreation(")
+                            .Append(commandId)
+                            .Append(", ")
+                            .Append(path)
+                            .Append(", ")
+                            .Append(displayName)
+                            .Append(", ")
+                            .Append(order)
+                            .AppendLine(");");
                         break;
                     default:
-                        sb.Append(TableCall(item)).Append("MenuItem(").Append(path).Append(", ").Append(commandId)
-                            .Append(", ").Append(order).AppendLine(");");
+                        sb.Append(TableCall(item))
+                            .Append("MenuItem(")
+                            .Append(path)
+                            .Append(", ")
+                            .Append(commandId)
+                            .Append(", ")
+                            .Append(order)
+                            .AppendLine(");");
                         break;
                 }
 
                 if (item.Shortcut is not null)
                 {
-                    sb.Append(TableCall(item)).Append("Shortcut(").Append(commandId).Append(", ")
-                        .Append(SymbolDisplay.FormatLiteral(item.Shortcut, true)).AppendLine(", null);");
+                    sb.Append(TableCall(item))
+                        .Append("Shortcut(")
+                        .Append(commandId)
+                        .Append(", ")
+                        .Append(SymbolDisplay.FormatLiteral(item.Shortcut, true))
+                        .AppendLine(", null);");
                 }
             }
 
             foreach (EditorMenuValidatorModel validator in scan.MenuValidators)
             {
-                sb.Append(TableCall(validator)).Append("MenuValidator(").Append(MenuCommandLiteral(validator.Path)).Append(", ")
-                    .Append(validator.Validate).AppendLine(");");
+                sb.Append(TableCall(validator))
+                    .Append("MenuValidator(")
+                    .Append(MenuCommandLiteral(validator.Path))
+                    .Append(", ")
+                    .Append(validator.Validate)
+                    .AppendLine(");");
             }
 
             foreach (EditorShortcutModel shortcut in scan.Shortcuts)
             {
                 string commandId = SymbolDisplay.FormatLiteral(shortcut.Id, true);
-                sb.Append(TableCall(shortcut)).Append("Command(").Append(commandId).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(shortcut.MethodName, true)).Append(", \"Shortcuts\", \"\", ")
-                    .Append(shortcut.Run).AppendLine(");");
-                sb.Append(TableCall(shortcut)).Append("Shortcut(").Append(commandId).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(shortcut.Chord, true)).Append(", ")
+                sb.Append(TableCall(shortcut))
+                    .Append("Command(")
+                    .Append(commandId)
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(shortcut.MethodName, true))
+                    .Append(", \"Shortcuts\", \"\", ")
+                    .Append(shortcut.Run)
+                    .AppendLine(");");
+                sb.Append(TableCall(shortcut))
+                    .Append("Shortcut(")
+                    .Append(commandId)
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(shortcut.Chord, true))
+                    .Append(", ")
                     .Append(shortcut.ContextCode is null ? "null" : "typeof(" + shortcut.ContextCode + ")")
                     .AppendLine(");");
             }

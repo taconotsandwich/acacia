@@ -8,7 +8,9 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-/// <summary>Manages loading and hot-reloading of the gameplay script assembly via a collectible AssemblyLoadContext.</summary>
+/// <summary>
+/// Manages loading and hot-reloading of the gameplay script assembly via a collectible AssemblyLoadContext.
+/// </summary>
 internal static partial class GameplayAssemblyLoader
 {
     private static AssemblyLoadContext? _context;
@@ -59,7 +61,8 @@ internal static partial class GameplayAssemblyLoader
 
     internal static void Shutdown()
     {
-        if (_context != null) Zones.ZoneDeclarations.Unload();
+        if (_context != null)
+            Zones.ZoneDeclarations.Unload();
         ReleaseGameplayAssembly();
         DataBridge.ClearCache();
         _assemblyPath = null;
@@ -97,7 +100,8 @@ internal static partial class GameplayAssemblyLoader
                 throw new AggregateException(
                     "Gameplay assembly loading and cleanup both failed.",
                     loadFailure,
-                    cleanupFailure);
+                    cleanupFailure
+                );
             }
             throw;
         }
@@ -155,11 +159,13 @@ internal static partial class GameplayAssemblyLoader
         var bootstrap = assembly.GetType("Acacia.Engine.GeneratedRuntimeBootstrap", throwOnError: true)!;
         var initialize = bootstrap.GetMethod(
             "InitializeForAcaciaHostManaged",
-            BindingFlags.Static | BindingFlags.NonPublic);
+            BindingFlags.Static | BindingFlags.NonPublic
+        );
 
         if (initialize == null)
             throw new InvalidOperationException(
-                "GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged was not found.");
+                "GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged was not found."
+            );
 
         // A message left by an earlier bootstrap belongs to that failure.
         ManagedBootstrapError.Take();
@@ -170,7 +176,8 @@ internal static partial class GameplayAssemblyLoader
             var suffix = string.IsNullOrWhiteSpace(detail) ? "" : System.Environment.NewLine + detail;
             throw new InvalidOperationException(
                 $"GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged failed with code {result ?? "<null>"}."
-                + suffix);
+                    + suffix
+            );
         }
     }
 
@@ -218,16 +225,17 @@ internal static partial class GameplayAssemblyLoader
         AssemblyLoadContext? hostContext = AssemblyLoadContext.GetLoadContext(typeof(ScriptRuntime).Assembly);
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly.IsCollectible ||
-                !AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), assemblyName))
+            if (assembly.IsCollectible || !AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), assemblyName))
             {
                 continue;
             }
 
             AssemblyLoadContext? owner = AssemblyLoadContext.GetLoadContext(assembly);
-            if (owner is null ||
-                ReferenceEquals(owner, AssemblyLoadContext.Default) ||
-                ReferenceEquals(owner, hostContext))
+            if (
+                owner is null
+                || ReferenceEquals(owner, AssemblyLoadContext.Default)
+                || ReferenceEquals(owner, hostContext)
+            )
             {
                 return assembly;
             }
@@ -238,10 +246,7 @@ internal static partial class GameplayAssemblyLoader
     private static Assembly? ResolveHostAssemblyOverride(AssemblyName assemblyName)
     {
         var hostEngine = typeof(ScriptRuntime).Assembly;
-        return string.Equals(
-            assemblyName.Name,
-            hostEngine.GetName().Name,
-            StringComparison.Ordinal)
+        return string.Equals(assemblyName.Name, hostEngine.GetName().Name, StringComparison.Ordinal)
             ? hostEngine
             : null;
     }

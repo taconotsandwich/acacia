@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
-using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 using Xunit;
+using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Tests;
 
@@ -19,28 +19,56 @@ public unsafe class AudioProcessorTests
         public int Steps = 1;
         public bool Enabled = true;
         public byte Data = 1;
+
         public void Process(Span<float> samples, int frames)
         {
-            if (counts.Fail) throw new InvalidOperationException("processor failed");
-            for (int i = 0; i < samples.Length; i++) samples[i] *= Enabled ? GainValue * Steps * Data : 0;
+            if (counts.Fail)
+                throw new InvalidOperationException("processor failed");
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] *= Enabled ? GainValue * Steps * Data : 0;
         }
-        public void Reset() { if (counts.Fail) throw new InvalidOperationException(); GainValue = 1; }
+
+        public void Reset()
+        {
+            if (counts.Fail)
+                throw new InvalidOperationException();
+            GainValue = 1;
+        }
+
         public ulong LatencyFrames => counts.Fail ? throw new InvalidOperationException() : 3ul;
         public ulong TailFrames => counts.Fail ? throw new InvalidOperationException() : 8ul;
+
         public void SetDirection(float azimuth, float elevation) => GainValue = azimuth + elevation;
+
         public void SetParameter(int index, AudioEffectParameterValueView value)
         {
-            if (counts.Fail) throw new InvalidOperationException();
+            if (counts.Fail)
+                throw new InvalidOperationException();
             switch (index)
             {
-                case 0: GainValue = value.Float; break;
-                case 1: Steps = value.Integer; break;
-                case 2: Enabled = value.Boolean; break;
-                case 3: Data = value.Data[0]; break;
-                default: throw new ArgumentOutOfRangeException(nameof(index));
+                case 0:
+                    GainValue = value.Float;
+                    break;
+                case 1:
+                    Steps = value.Integer;
+                    break;
+                case 2:
+                    Enabled = value.Boolean;
+                    break;
+                case 3:
+                    Data = value.Data[0];
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(index));
             }
         }
-        public void Dispose() { counts.Disposed++; if (counts.Fail) throw new InvalidOperationException(); }
+
+        public void Dispose()
+        {
+            counts.Disposed++;
+            if (counts.Fail)
+                throw new InvalidOperationException();
+        }
     }
 
     private sealed class Factory(Counts counts)
@@ -62,15 +90,20 @@ public unsafe class AudioProcessorTests
         return (AudioProcessorThunks.Descriptor(RuntimeGCHandle.ToIntPtr(handle), effect), new WeakReference(factory));
     }
 
-    private static void Collect() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }
+    private static void Collect()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference FailedRegistration()
     {
         var owner = new Factory(new Counts());
         Assert.Throws<InvalidOperationException>(() =>
-            AudioProcessors.RegisterEffect(
-                "unavailable", [], format => (IAudioEffectProcessor)owner.Create(format)));
+            AudioProcessors.RegisterEffect("unavailable", [], format => (IAudioEffectProcessor)owner.Create(format))
+        );
         return new WeakReference(owner);
     }
 
@@ -87,7 +120,12 @@ public unsafe class AudioProcessorTests
         var latency = (delegate* unmanaged[Cdecl]<IntPtr, ulong*, byte>)descriptor.LatencyFrames;
         var destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)descriptor.Destroy;
         var release = (delegate* unmanaged[Cdecl]<IntPtr, void>)descriptor.ReleaseContext;
-        var format = new FfiAudioProcessorFormat { MaxFrames = 8, Channels = 2, SampleRate = 48_000 };
+        var format = new FfiAudioProcessorFormat
+        {
+            MaxFrames = 8,
+            Channels = 2,
+            SampleRate = 48_000,
+        };
         Collect();
         Assert.True(weak.IsAlive);
         float* samples = stackalloc float[16];
@@ -105,7 +143,12 @@ public unsafe class AudioProcessorTests
                 value = new() { Kind = 2, BoolValue = 1 };
                 Assert.Equal(1, set(instance, 2, &value));
                 byte data = 2;
-                value = new() { Kind = 3, Data = (IntPtr)(&data), DataLen = 1 };
+                value = new()
+                {
+                    Kind = 3,
+                    Data = (IntPtr)(&data),
+                    DataLen = 1,
+                };
                 Assert.Equal(1, set(instance, 3, &value));
                 data = 0;
                 value = new() { Kind = 1, IntValue = 2 };
@@ -117,7 +160,8 @@ public unsafe class AudioProcessorTests
                 Assert.Equal(1, latency(instance, &frames));
                 Assert.Equal(3ul, frames);
                 Assert.Equal(1, reset(instance));
-                for (int i = 0; i < 100; i++) process(instance, samples, 8);
+                for (int i = 0; i < 100; i++)
+                    process(instance, samples, 8);
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 for (int i = 0; i < 1_000; i++)
                 {
@@ -133,7 +177,11 @@ public unsafe class AudioProcessorTests
                 Assert.Equal(0, latency(instance, &frames));
                 Assert.Equal(0, set(instance, 1, &value));
             }
-            finally { destroy(instance); counts.Fail = false; }
+            finally
+            {
+                destroy(instance);
+                counts.Fail = false;
+            }
         }
         Assert.Equal(16, counts.Created);
         Assert.Equal(16, counts.Disposed);
@@ -152,7 +200,12 @@ public unsafe class AudioProcessorTests
         var process = (delegate* unmanaged[Cdecl]<IntPtr, float*, uint, byte>)descriptor.Process;
         var destroy = (delegate* unmanaged[Cdecl]<IntPtr, void>)descriptor.Destroy;
         var release = (delegate* unmanaged[Cdecl]<IntPtr, void>)descriptor.ReleaseContext;
-        var format = new FfiAudioProcessorFormat { MaxFrames = 8, Channels = 2, SampleRate = 48_000 };
+        var format = new FfiAudioProcessorFormat
+        {
+            MaxFrames = 8,
+            Channels = 2,
+            SampleRate = 48_000,
+        };
         IntPtr instance = IntPtr.Zero;
         try
         {
@@ -167,17 +220,25 @@ public unsafe class AudioProcessorTests
             Assert.Equal(0, create(descriptor.Context, &format, &rejected));
             Assert.Equal(IntPtr.Zero, rejected);
         }
-        finally { if (instance != IntPtr.Zero) destroy(instance); release(descriptor.Context); }
+        finally
+        {
+            if (instance != IntPtr.Zero)
+                destroy(instance);
+            release(descriptor.Context);
+        }
     }
 
     [Fact]
     public void RegistryCallsValidateArgumentsAndReportMissingNativeWorld()
     {
-        Func<AudioProcessorFormat, IAudioEffectProcessor> factory = _ => throw new InvalidOperationException("must not create");
+        Func<AudioProcessorFormat, IAudioEffectProcessor> factory = _ =>
+            throw new InvalidOperationException("must not create");
         Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterEffect("", [], factory));
         Assert.Throws<ArgumentException>(() => AudioProcessors.RegisterEffect("bad\0name", [], factory));
         Assert.Throws<ArgumentNullException>(() => AudioProcessors.RegisterEffect("gain", [], null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioProcessors.RegisterEffect("gain", new AudioEffectParameterInfo[65], factory));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioProcessors.RegisterEffect("gain", new AudioEffectParameterInfo[65], factory)
+        );
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.RegisterEffect("gain", [], factory));
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.List());
         Assert.Throws<InvalidOperationException>(() => AudioProcessors.Find("gain"));

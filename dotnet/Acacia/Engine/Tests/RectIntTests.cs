@@ -30,10 +30,12 @@ public class RectIntTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Rect(0, 0, -1, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Rect(int.MaxValue, 0, 1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => RectInt.FromMinMax(new Vector2Int(int.MinValue, 0), new Vector2Int(1, 1)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => RectInt.FromMinMax(new Vector2Int(2, 0), new Vector2Int(1, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            RectInt.FromMinMax(new Vector2Int(int.MinValue, 0), new Vector2Int(1, 1))
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            RectInt.FromMinMax(new Vector2Int(2, 0), new Vector2Int(1, 1))
+        );
         Assert.Equal(Rect(-1, 2, 2, 3), RectInt.FromMinMax(new Vector2Int(-1, 2), new Vector2Int(1, 5)));
     }
 
@@ -44,10 +46,15 @@ public class RectIntTests
         Assert.Equal(
             new[]
             {
-                new Vector2Int(-1, -1), new Vector2Int(0, -1), new Vector2Int(1, -1),
-                new Vector2Int(-1, 0), new Vector2Int(0, 0), new Vector2Int(1, 0),
+                new Vector2Int(-1, -1),
+                new Vector2Int(0, -1),
+                new Vector2Int(1, -1),
+                new Vector2Int(-1, 0),
+                new Vector2Int(0, 0),
+                new Vector2Int(1, 0),
             },
-            cells);
+            cells
+        );
     }
 
     [Fact]
@@ -69,9 +76,7 @@ public class RectIntTests
         Assert.Equal(r, r.Intersect(Rect(-1, -1, 6, 6)));
         Assert.Equal(default(RectInt), r.Intersect(Rect(4, 0, 2, 2)));
         Assert.Equal(default(RectInt), r.Intersect(Rect(1, 1, 0, 2)));
-        Assert.Equal(
-            default(RectInt),
-            Rect(int.MaxValue - 1, 0, 1, 1).Intersect(Rect(int.MinValue, 0, 1, 1)));
+        Assert.Equal(default(RectInt), Rect(int.MaxValue - 1, 0, 1, 1).Intersect(Rect(int.MinValue, 0, 1, 1)));
     }
 
     [Fact]

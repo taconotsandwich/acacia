@@ -7,4 +7,5 @@ public sealed record AnimationFootPlacementSettings(
     float RaycastDistance = 2f,
     float FootOffset = 0.05f,
     float HipAdjustmentSpeed = 5f,
-    float MaxCorrection = 0.5f);
+    float MaxCorrection = 0.5f
+);

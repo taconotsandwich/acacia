@@ -4,10 +4,7 @@ namespace Acacia.Engine;
 
 internal static partial class ScriptReferenceHandleRegistry
 {
-
-    internal static void RetireBatch(
-        ReadOnlySpan<ScriptRetirementIdentityRecord> retirements,
-        ulong entityBits)
+    internal static void RetireBatch(ReadOnlySpan<ScriptRetirementIdentityRecord> retirements, ulong entityBits)
     {
         if (retirements.IsEmpty)
             return;
@@ -26,8 +23,7 @@ internal static partial class ScriptReferenceHandleRegistry
             {
                 if (work[index - 1].Owner == work[index].Owner)
                 {
-                    throw new InvalidDataException(
-                        "Retirement batch contains a duplicate reference owner identity.");
+                    throw new InvalidDataException("Retirement batch contains a duplicate reference owner identity.");
                 }
             }
 
@@ -48,12 +44,12 @@ internal static partial class ScriptReferenceHandleRegistry
                     }
                     else if (item.Record.GcHandle != 0)
                     {
-                        ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(
-                            HandlePointer(item.Record.GcHandle));
+                        ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(HandlePointer(item.Record.GcHandle));
                         if (handle.Target is not IAcaciaReferenceObject reference)
                         {
                             throw new InvalidDataException(
-                                "Retirement handle does not target a managed reference object.");
+                                "Retirement handle does not target a managed reference object."
+                            );
                         }
                         RequireExactReference(reference, item.Owner);
                         item.UntrackedHandle = handle;
@@ -68,20 +64,21 @@ internal static partial class ScriptReferenceHandleRegistry
                     bool removed;
                     if (item.IsQuarantined)
                     {
-                        removed = Quarantined.Remove(
-                            item.Record.GcHandle,
-                            out Entry? removedEntry) &&
-                            ReferenceEquals(removedEntry, item.Entry);
+                        removed =
+                            Quarantined.Remove(item.Record.GcHandle, out Entry? removedEntry)
+                            && ReferenceEquals(removedEntry, item.Entry);
                     }
                     else
                     {
-                        removed = Entries.Remove(item.Owner, out Entry? removedEntry) &&
-                            ReferenceEquals(removedEntry, item.Entry);
+                        removed =
+                            Entries.Remove(item.Owner, out Entry? removedEntry)
+                            && ReferenceEquals(removedEntry, item.Entry);
                     }
                     if (!removed)
                     {
                         throw new InvalidOperationException(
-                            "Validated retirement registry state changed before removal.");
+                            "Validated retirement registry state changed before removal."
+                        );
                     }
                 }
             }
@@ -98,10 +95,7 @@ internal static partial class ScriptReferenceHandleRegistry
                     }
                     else if (item.UntrackedHandle is ManagedGCHandle untracked)
                     {
-                        InvalidateAndFree(
-                            item.UntrackedReference!,
-                            item.Owner,
-                            untracked);
+                        InvalidateAndFree(item.UntrackedReference!, item.Owner, untracked);
                     }
                 }
                 catch (Exception error)
@@ -120,22 +114,20 @@ internal static partial class ScriptReferenceHandleRegistry
         {
             throw new ScriptDispatchFatalException(
                 "Managed reference retirement batch violated exact ownership invariants.",
-                error);
+                error
+            );
         }
     }
 
-    internal static void Retire(ScriptRetirementIdentityRecord retired, ulong entityBits)
-        => RetireBatch([retired], entityBits);
+    internal static void Retire(ScriptRetirementIdentityRecord retired, ulong entityBits) =>
+        RetireBatch([retired], entityBits);
 
     internal static void ReleaseAllForPlayExit()
     {
         Entry[] entries;
         lock (Gate)
         {
-            entries = Entries.Values
-                .Concat(Quarantined.Values)
-                .DistinctBy(static entry => entry.HandleValue)
-                .ToArray();
+            entries = Entries.Values.Concat(Quarantined.Values).DistinctBy(static entry => entry.HandleValue).ToArray();
             Entries.Clear();
             Quarantined.Clear();
         }
@@ -147,11 +139,7 @@ internal static partial class ScriptReferenceHandleRegistry
             bool handleFreed = false;
             try
             {
-                InvalidateAndFree(
-                    entry.Reference,
-                    entry.Owner,
-                    entry.Handle,
-                    out handleFreed);
+                InvalidateAndFree(entry.Reference, entry.Owner, entry.Handle, out handleFreed);
             }
             catch (Exception error)
             {
@@ -178,10 +166,7 @@ internal static partial class ScriptReferenceHandleRegistry
         Entry[] entries;
         lock (Gate)
         {
-            entries = Entries.Values
-                .Concat(Quarantined.Values)
-                .DistinctBy(static entry => entry.HandleValue)
-                .ToArray();
+            entries = Entries.Values.Concat(Quarantined.Values).DistinctBy(static entry => entry.HandleValue).ToArray();
             Entries.Clear();
             Quarantined.Clear();
         }
@@ -227,10 +212,7 @@ internal static partial class ScriptReferenceHandleRegistry
         get
         {
             lock (Gate)
-                return Entries.Values
-                    .Concat(Quarantined.Values)
-                    .DistinctBy(static entry => entry.HandleValue)
-                    .Count();
+                return Entries.Values.Concat(Quarantined.Values).DistinctBy(static entry => entry.HandleValue).Count();
         }
     }
 
@@ -238,7 +220,8 @@ internal static partial class ScriptReferenceHandleRegistry
         ScriptOwnerKey owner,
         IAcaciaReferenceObject reference,
         ManagedGCHandle handle,
-        ulong handleValue)
+        ulong handleValue
+    )
     {
         lock (Gate)
         {
@@ -247,37 +230,33 @@ internal static partial class ScriptReferenceHandleRegistry
                 if (existing.Owner != owner || !ReferenceEquals(existing.Reference, reference))
                 {
                     throw new InvalidOperationException(
-                        "Quarantined reference handle collided with a different owner.");
+                        "Quarantined reference handle collided with a different owner."
+                    );
                 }
                 return;
             }
-            Quarantined.Add(
-                handleValue,
-                new Entry(owner, reference, handle, handleValue));
+            Quarantined.Add(handleValue, new Entry(owner, reference, handle, handleValue));
         }
     }
 
     private static void ValidateTrackedRetirement(
         ScriptRetirementIdentityRecord retired,
         ScriptOwnerKey owner,
-        Entry entry)
+        Entry entry
+    )
     {
         if (retired.GcHandle == 0 || retired.GcHandle != entry.HandleValue)
         {
-            throw new InvalidDataException(
-                "Retirement handle does not match the exact managed registry entry.");
+            throw new InvalidDataException("Retirement handle does not match the exact managed registry entry.");
         }
         RequireExactReference(entry.Reference, owner);
         if (!ReferenceEquals(entry.Handle.Target, entry.Reference))
         {
-            throw new InvalidDataException(
-                "Retirement registry handle no longer targets its exact reference object.");
+            throw new InvalidDataException("Retirement registry handle no longer targets its exact reference object.");
         }
     }
 
-    private static IAcaciaReferenceObject RegisterExisting(
-        ScriptOwnerKey owner,
-        ulong handleValue)
+    private static IAcaciaReferenceObject RegisterExisting(ScriptOwnerKey owner, ulong handleValue)
     {
         if (handleValue == 0)
             throw new InvalidDataException("Resolved reference uses reserved handle zero.");
@@ -302,40 +281,32 @@ internal static partial class ScriptReferenceHandleRegistry
         return reference;
     }
 
-    private static Entry? FindQuarantined(
-        ScriptOwnerKey owner,
-        IAcaciaReferenceObject reference,
-        ulong handleValue)
+    private static Entry? FindQuarantined(ScriptOwnerKey owner, IAcaciaReferenceObject reference, ulong handleValue)
     {
         if (!Quarantined.TryGetValue(handleValue, out Entry? quarantined))
             return null;
         if (quarantined.Owner != owner || !ReferenceEquals(quarantined.Reference, reference))
         {
-            throw new InvalidDataException(
-                "Quarantined reference handle disagrees with its reconciled owner.");
+            throw new InvalidDataException("Quarantined reference handle disagrees with its reconciled owner.");
         }
         return quarantined;
     }
 
-    private static void CommitQuarantineAdoption(
-        ScriptOwnerKey owner,
-        ulong handleValue,
-        Entry expected)
+    private static void CommitQuarantineAdoption(ScriptOwnerKey owner, ulong handleValue, Entry expected)
     {
-        if (Quarantined.Remove(handleValue, out Entry? removed) &&
-            ReferenceEquals(removed, expected))
+        if (Quarantined.Remove(handleValue, out Entry? removed) && ReferenceEquals(removed, expected))
         {
             return;
         }
         Entries.Remove(owner);
-        throw new InvalidOperationException(
-            "Quarantined reference handle changed during registry adoption.");
+        throw new InvalidOperationException("Quarantined reference handle changed during registry adoption.");
     }
 
     private static void InvalidateAndFree(
         IAcaciaReferenceObject reference,
         ScriptOwnerKey owner,
-        ManagedGCHandle handle)
+        ManagedGCHandle handle
+    )
     {
         InvalidateAndFree(reference, owner, handle, out _);
     }
@@ -344,7 +315,8 @@ internal static partial class ScriptReferenceHandleRegistry
         IAcaciaReferenceObject reference,
         ScriptOwnerKey owner,
         ManagedGCHandle handle,
-        out bool handleFreed)
+        out bool handleFreed
+    )
     {
         handleFreed = false;
         Exception? invalidationFailure = null;
@@ -376,32 +348,33 @@ internal static partial class ScriptReferenceHandleRegistry
             throw invalidationFailure;
     }
 
-    private static IAcaciaReferenceObject RequireExactReference(
-        IAcaciaReferenceObject reference,
-        ScriptOwnerKey owner)
+    private static IAcaciaReferenceObject RequireExactReference(IAcaciaReferenceObject reference, ScriptOwnerKey owner)
     {
         ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
-        if (!attachment.IsAttached ||
-            reference.AcaciaReferenceTypeId != owner.TypeId ||
-            reference.AcaciaReferenceLayoutId != owner.LayoutId ||
-            attachment.EntityBits != owner.EntityBits ||
-            attachment.TableOwnerId != owner.TableOwnerId ||
-            attachment.ReferenceId != owner.ReferenceId ||
-            attachment.TypeId != owner.TypeId ||
-            attachment.LayoutId != owner.LayoutId)
+        if (
+            !attachment.IsAttached
+            || reference.AcaciaReferenceTypeId != owner.TypeId
+            || reference.AcaciaReferenceLayoutId != owner.LayoutId
+            || attachment.EntityBits != owner.EntityBits
+            || attachment.TableOwnerId != owner.TableOwnerId
+            || attachment.ReferenceId != owner.ReferenceId
+            || attachment.TypeId != owner.TypeId
+            || attachment.LayoutId != owner.LayoutId
+        )
         {
             throw new InvalidDataException("Managed reference object does not exactly match its OwnerKey.");
         }
         return reference;
     }
 
-    private static void Invalidate(IAcaciaReferenceObject reference, ScriptOwnerKey owner)
-        => reference.InvalidateAcaciaReference(
+    private static void Invalidate(IAcaciaReferenceObject reference, ScriptOwnerKey owner) =>
+        reference.InvalidateAcaciaReference(
             owner.EntityBits,
             owner.TableOwnerId,
             owner.ReferenceId,
             owner.TypeId,
-            owner.LayoutId);
+            owner.LayoutId
+        );
 
     private static void InvalidateObservedAttachment(IAcaciaReferenceObject reference)
     {
@@ -411,30 +384,29 @@ internal static partial class ScriptReferenceHandleRegistry
             attachment.TableOwnerId,
             attachment.ReferenceId,
             attachment.TypeId,
-            attachment.LayoutId);
+            attachment.LayoutId
+        );
     }
 
-    private static ScriptOwnerKey ReferenceOwner(
-        ulong entityBits,
-        ScriptResolvedReferenceRecord record)
-        => new(
+    private static ScriptOwnerKey ReferenceOwner(ulong entityBits, ScriptResolvedReferenceRecord record) =>
+        new(
             ScriptOwnerKind.Reference,
             entityBits,
             record.TypeId,
             record.LayoutId,
             record.TableOwnerId,
-            record.ReferenceId);
+            record.ReferenceId
+        );
 
-    private static ScriptOwnerKey RetirementOwner(
-        ScriptRetirementIdentityRecord record,
-        ulong entityBits)
-        => new(
+    private static ScriptOwnerKey RetirementOwner(ScriptRetirementIdentityRecord record, ulong entityBits) =>
+        new(
             ScriptOwnerKind.Reference,
             entityBits,
             record.TypeId,
             record.LayoutId,
             record.TableOwnerId,
-            record.ReferenceId);
+            record.ReferenceId
+        );
 
     private static ulong HandleValue(ManagedGCHandle handle)
     {
@@ -442,17 +414,13 @@ internal static partial class ScriptReferenceHandleRegistry
         return unchecked((ulong)value);
     }
 
-    private static IntPtr HandlePointer(ulong value)
-        => IntPtr.Size == sizeof(long)
-            ? new IntPtr(unchecked((long)value))
-            : new IntPtr(checked((int)value));
+    private static IntPtr HandlePointer(ulong value) =>
+        IntPtr.Size == sizeof(long) ? new IntPtr(unchecked((long)value)) : new IntPtr(checked((int)value));
 
     private static ulong NextRequestId()
     {
-        ulong value = unchecked((ulong)Interlocked.Increment(ref s_requestId));
-        return value == 0
-            ? unchecked((ulong)Interlocked.Increment(ref s_requestId))
-            : value;
+        ulong value = unchecked((ulong)Interlocked.Increment(ref _requestId));
+        return value == 0 ? unchecked((ulong)Interlocked.Increment(ref _requestId)) : value;
     }
 
     private sealed class RegisterFaultScope : IDisposable
@@ -466,7 +434,7 @@ internal static partial class ScriptReferenceHandleRegistry
 
         public void Dispose()
         {
-            s_registerFault = _previous;
+            _registerFault = _previous;
             _previous = null;
         }
     }

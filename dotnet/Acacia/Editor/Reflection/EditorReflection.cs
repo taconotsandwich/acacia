@@ -10,22 +10,39 @@ namespace Acacia.Editor.Reflection;
 public static class EditorReflection
 {
     public static IReadOnlyList<EditorInspectableType> GetInspectableTypes() =>
-        EditorApi.Invoke<IReadOnlyList<EditorInspectableType>>(EditorRoutes.REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_TYPES);
+        EditorApi.Invoke<IReadOnlyList<EditorInspectableType>>(
+            EditorRoutes.REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_TYPES
+        );
 
     public static IReadOnlyList<EditorInspectableMember> GetInspectableMembers(Type type) =>
-        EditorApi.Invoke<IReadOnlyList<EditorInspectableMember>>(EditorRoutes.REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_MEMBERS, EditorApi.Arg("type", type));
+        EditorApi.Invoke<IReadOnlyList<EditorInspectableMember>>(
+            EditorRoutes.REFLECTION_EDITOR_REFLECTION_GET_INSPECTABLE_MEMBERS,
+            EditorApi.Arg("type", type)
+        );
 
     public static ComponentSchema BuildComponentSchema(Type componentType) =>
-        EditorApi.Invoke<ComponentSchema>(EditorRoutes.REFLECTION_EDITOR_REFLECTION_BUILD_COMPONENT_SCHEMA, EditorApi.Arg("componentType", componentType));
+        EditorApi.Invoke<ComponentSchema>(
+            EditorRoutes.REFLECTION_EDITOR_REFLECTION_BUILD_COMPONENT_SCHEMA,
+            EditorApi.Arg("componentType", componentType)
+        );
 
     public static ComponentTypeRef GetComponentTypeRef(Type componentType) =>
-        EditorApi.Invoke<ComponentTypeRef>(EditorRoutes.REFLECTION_EDITOR_REFLECTION_GET_COMPONENT_TYPE_REF, EditorApi.Arg("componentType", componentType));
+        EditorApi.Invoke<ComponentTypeRef>(
+            EditorRoutes.REFLECTION_EDITOR_REFLECTION_GET_COMPONENT_TYPE_REF,
+            EditorApi.Arg("componentType", componentType)
+        );
 
     public static void RegisterSchemaProvider(IEditorSchemaProvider provider) =>
-        EditorApi.Invoke(EditorRoutes.REFLECTION_EDITOR_REFLECTION_REGISTER_SCHEMA_PROVIDER, EditorApi.Arg("provider", provider));
+        EditorApi.Invoke(
+            EditorRoutes.REFLECTION_EDITOR_REFLECTION_REGISTER_SCHEMA_PROVIDER,
+            EditorApi.Arg("provider", provider)
+        );
 
     public static void UnregisterSchemaProvider(IEditorSchemaProvider provider) =>
-        EditorApi.Invoke(EditorRoutes.REFLECTION_EDITOR_REFLECTION_UNREGISTER_SCHEMA_PROVIDER, EditorApi.Arg("provider", provider));
+        EditorApi.Invoke(
+            EditorRoutes.REFLECTION_EDITOR_REFLECTION_UNREGISTER_SCHEMA_PROVIDER,
+            EditorApi.Arg("provider", provider)
+        );
 
     public static bool IsInspectableComponent(Type type) =>
         typeof(Component).IsAssignableFrom(type) && !type.IsAbstract;

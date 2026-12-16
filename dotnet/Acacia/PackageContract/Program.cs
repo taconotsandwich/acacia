@@ -11,7 +11,8 @@ internal static class Program
             ContractTests.Run();
             return;
         }
-        if (args.Length != 2) throw new ArgumentException("Expected contract-input.json and report.json.");
+        if (args.Length != 2)
+            throw new ArgumentException("Expected contract-input.json and report.json.");
         JsonSerializerOptions json = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -23,13 +24,16 @@ internal static class Program
         File.WriteAllText(args[1], JsonSerializer.Serialize(report, json));
         Console.WriteLine(
             $"Managed package contract: {report.Sources} sources, {report.Contexts} conditional contexts, "
-            + $"{report.References} references, {report.Findings.Count} violations.");
+                + $"{report.References} references, {report.Findings.Count} violations."
+        );
         foreach (Finding finding in report.Findings.Take(30))
         {
             Console.Error.WriteLine(
                 $"{finding.Path}({finding.Line}): {finding.Kind}: {finding.Reference}; "
-                + $"packages=[{string.Join(',', finding.Packages)}]; defines=[{string.Join(',', finding.Defines)}]");
+                    + $"packages=[{string.Join(',', finding.Packages)}]; defines=[{string.Join(',', finding.Defines)}]"
+            );
         }
-        if (report.Findings.Count != 0) Environment.ExitCode = 1;
+        if (report.Findings.Count != 0)
+            Environment.ExitCode = 1;
     }
 }

@@ -44,7 +44,8 @@ public readonly struct QueryShape3D : IEquatable<QueryShape3D>
             KindCapsule,
             PhysicsGuards.RequireNonNegative(halfHeight, nameof(halfHeight)),
             PhysicsGuards.RequirePositive(radius, nameof(radius)),
-            0f);
+            0f
+        );
 
     internal FfiQueryShape3D ToFfi(string paramName)
     {

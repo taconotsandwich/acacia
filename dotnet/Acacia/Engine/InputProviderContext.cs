@@ -10,17 +10,21 @@ public sealed partial class InputProviderContext
             Controls = device.Controls.ToArray();
             Kinds = Controls.ToDictionary(control => control.Path, control => control.ValueKind);
         }
+
         internal readonly InputDevice Device;
         internal readonly InputControl[] Controls;
         internal readonly Dictionary<InputControlPath, InputValueKind> Kinds;
         internal readonly Dictionary<InputControlPath, (string? Label, Guid? Glyph)> Display = new();
     }
+
     private readonly record struct WriteEvent(InputDevice Device, InputControlPath Path, InputValue Value);
+
     private readonly object _gate = new();
     private readonly int _thread = System.Environment.CurrentManagedThreadId;
     private readonly Dictionary<uint, DeviceState> _devices = new();
     private DeviceState[] _snapshot = Array.Empty<DeviceState>();
-    private List<WriteEvent> _pending = new(), _ready = new();
+    private List<WriteEvent> _pending = new(),
+        _ready = new();
     private bool _closed;
     private readonly ulong _handle;
 
@@ -28,27 +32,50 @@ public sealed partial class InputProviderContext
 
     internal unsafe InputProviderContext(InputResolution resolution)
     {
-        if (!EnumGuards.IsDefined(resolution)) throw new ArgumentOutOfRangeException(nameof(resolution));
+        if (!EnumGuards.IsDefined(resolution))
+            throw new ArgumentOutOfRangeException(nameof(resolution));
         _resolution = resolution;
         _handle = NativeMethods.acacia_input_provider_create((byte)resolution, InputProviderRuntime.PanelCallback);
-        if (_handle == 0) throw new InvalidOperationException("Input provider could not start.");
+        if (_handle == 0)
+            throw new InvalidOperationException("Input provider could not start.");
         Events = new InputEventWriter(this);
     }
 
     public InputEventWriter Events { get; }
-    internal bool IsClosed { get { lock (_gate) return _closed; } }
+    internal bool IsClosed
+    {
+        get
+        {
+            lock (_gate)
+                return _closed;
+        }
+    }
 
     public unsafe InputDevice AddDevice(in InputDeviceDescription description)
     {
         RequireMain();
-        if (!description.Layout.IsValid) throw new ArgumentException("Device layout is invalid.", nameof(description));
+        if (!description.Layout.IsValid)
+            throw new ArgumentException("Device layout is invalid.", nameof(description));
         ArgumentException.ThrowIfNullOrWhiteSpace(description.Name);
         byte[] name = RuntimeReferenceGuards.StrictUtf8.GetBytes(description.Name);
         uint id;
         fixed (byte* ptr = name)
-            Check(NativeMethods.acacia_input_provider_add_device(_handle, description.Layout.Id, (IntPtr)ptr, name.Length, description.PlatformUser.Value, (IntPtr)(&id)));
+            Check(
+                NativeMethods.acacia_input_provider_add_device(
+                    _handle,
+                    description.Layout.Id,
+                    (IntPtr)ptr,
+                    name.Length,
+                    description.PlatformUser.Value,
+                    (IntPtr)(&id)
+                )
+            );
         var device = new InputDevice(id, description.Layout, description.Name, description.PlatformUser);
-        lock (_gate) { _devices.Add(id, new DeviceState(device)); _snapshot = _devices.Values.ToArray(); }
+        lock (_gate)
+        {
+            _devices.Add(id, new DeviceState(device));
+            _snapshot = _devices.Values.ToArray();
+        }
         return device;
     }
 
@@ -71,7 +98,8 @@ public sealed partial class InputProviderContext
         lock (_gate)
         {
             var state = RequireDevice(device);
-            if (usage.IsNone || !state.Kinds.ContainsKey(control)) throw new ArgumentException("Usage and control must be declared for this device.");
+            if (usage.IsNone || !state.Kinds.ContainsKey(control))
+                throw new ArgumentException("Usage and control must be declared for this device.");
             Check(NativeMethods.acacia_input_provider_usage(_handle, device.Id.Value, usage.Id, control.Id));
         }
     }
@@ -100,20 +128,33 @@ public sealed partial class InputProviderContext
         {
             foreach (var write in _ready)
             {
-                if (!Owns(write.Device)) continue;
+                if (!Owns(write.Device))
+                    continue;
                 var value = InputEventWriter.NativeValue(write.Value);
-                Check(NativeMethods.acacia_input_provider_write(_handle, write.Device.Id.Value, write.Path.Id, (IntPtr)(&value)));
+                Check(
+                    NativeMethods.acacia_input_provider_write(
+                        _handle,
+                        write.Device.Id.Value,
+                        write.Path.Id,
+                        (IntPtr)(&value)
+                    )
+                );
             }
             FlushActions();
         }
-        finally { _ready.Clear(); _readyActions.Clear(); }
+        finally
+        {
+            _ready.Clear();
+            _readyActions.Clear();
+        }
     }
 
     internal void Close()
     {
         lock (_gate)
         {
-            if (_closed) return;
+            if (_closed)
+                return;
             _closed = true;
             _pending.Clear();
             _pendingActions.Clear();
@@ -126,15 +167,25 @@ public sealed partial class InputProviderContext
 
     private void RequireMain()
     {
-        if (System.Environment.CurrentManagedThreadId != _thread) throw new InvalidOperationException("Device administration runs on the provider thread.");
+        if (System.Environment.CurrentManagedThreadId != _thread)
+            throw new InvalidOperationException("Device administration runs on the provider thread.");
         ObjectDisposedException.ThrowIf(IsClosed, this);
     }
+
     private DeviceState RequireDevice(InputDevice device) =>
         _devices.TryGetValue(device.Id.Value, out var state) && state.Device == device
-            ? state : throw new ArgumentException("Device belongs to another provider or was removed.", nameof(device));
-    private bool Owns(InputDevice device) { lock (_gate) return !_closed && _devices.ContainsKey(device.Id.Value); }
+            ? state
+            : throw new ArgumentException("Device belongs to another provider or was removed.", nameof(device));
+
+    private bool Owns(InputDevice device)
+    {
+        lock (_gate)
+            return !_closed && _devices.ContainsKey(device.Id.Value);
+    }
+
     private static void Check(StatusCode status)
     {
-        if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Input provider operation failed", status));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input provider operation failed", status));
     }
 }

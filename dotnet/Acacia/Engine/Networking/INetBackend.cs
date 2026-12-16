@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine.Networking;
 
 internal interface INetBackend : IDisposable
@@ -23,7 +22,8 @@ internal interface INetBackend : IDisposable
         int recordCapacity,
         byte[] payloadBuffer,
         int payloadCapacity,
-        out int payloadUsed);
+        out int payloadUsed
+    );
     bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity);
     ClientId LocalClientId { get; }
     ulong DroppedEventCount { get; }

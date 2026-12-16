@@ -4,61 +4,54 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public abstract partial class AcaciaScript {
-
+public abstract partial class AcaciaScript
+{
     protected AcaciaScriptList<T> CreateReferenceAggregateListShim<T>(
         uint fieldId,
         string name,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => new(
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        new(
             ScriptReferenceCollectionStorageBackend.For(this),
             fieldId,
             name,
-            CreateReferenceAggregateCollectionRoleCodec(
-                encode,
-                decode,
-                isHashRole: false));
+            CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
+        );
 
     protected void WriteWholeReferenceAggregateList<T>(
         uint fieldId,
         string name,
         System.Collections.Generic.List<T>? value,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReplaceWholeList(
                 fieldId,
                 name,
                 value,
-                CreateReferenceAggregateCollectionRoleCodec(
-                    encode,
-                    decode,
-                    isHashRole: false));
+                CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: false)
+            );
 
-    protected AcaciaScriptDictionary<TKey, TValue>
-        CreateReferenceAggregateDictionaryValueShim<TKey, TValue>(
-            uint fieldId,
-            string name,
-            byte keyTag,
-            Func<TKey, byte[]>? encodeKey,
-            Func<byte[], TKey>? decodeKey,
-            AcaciaReferenceValueEncoder<TValue> encodeValue,
-            AcaciaReferenceAggregateDecoder<TValue> decodeValue)
-        where TKey : notnull
-        => new(
+    protected AcaciaScriptDictionary<TKey, TValue> CreateReferenceAggregateDictionaryValueShim<TKey, TValue>(
+        uint fieldId,
+        string name,
+        byte keyTag,
+        Func<TKey, byte[]>? encodeKey,
+        Func<byte[], TKey>? decodeKey,
+        AcaciaReferenceValueEncoder<TValue> encodeValue,
+        AcaciaReferenceAggregateDecoder<TValue> decodeValue
+    )
+        where TKey : notnull =>
+        new(
             ScriptReferenceCollectionStorageBackend.For(this),
             fieldId,
             name,
-            CreateCollectionRoleCodec(
-                keyTag,
-                encodeKey,
-                decodeKey,
-                isHashRole: true),
-            CreateReferenceAggregateCollectionRoleCodec(
-                encodeValue,
-                decodeValue,
-                isHashRole: false));
+            CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+            CreateReferenceAggregateCollectionRoleCodec(encodeValue, decodeValue, isHashRole: false)
+        );
 
     protected void WriteWholeReferenceAggregateDictionary<TKey, TValue>(
         uint fieldId,
@@ -68,74 +61,80 @@ public abstract partial class AcaciaScript {
         Func<byte[], TKey>? decodeKey,
         System.Collections.Generic.Dictionary<TKey, TValue>? value,
         AcaciaReferenceValueEncoder<TValue> encodeValue,
-        AcaciaReferenceAggregateDecoder<TValue> decodeValue)
-        where TKey : notnull
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        AcaciaReferenceAggregateDecoder<TValue> decodeValue
+    )
+        where TKey : notnull =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReplaceWholeDictionary(
                 fieldId,
                 name,
                 value,
-                CreateCollectionRoleCodec(
-                    keyTag,
-                    encodeKey,
-                    decodeKey,
-                    isHashRole: true),
-                CreateReferenceAggregateCollectionRoleCodec(
-                    encodeValue,
-                    decodeValue,
-                    isHashRole: false));
+                CreateCollectionRoleCodec(keyTag, encodeKey, decodeKey, isHashRole: true),
+                CreateReferenceAggregateCollectionRoleCodec(encodeValue, decodeValue, isHashRole: false)
+            );
 
     protected AcaciaScriptHashSet<T> CreateReferenceAggregateHashSetShim<T>(
         uint fieldId,
         string name,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => new(
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        new(
             ScriptReferenceCollectionStorageBackend.For(this),
             fieldId,
             name,
-            CreateReferenceAggregateCollectionRoleCodec(
-                encode,
-                decode,
-                isHashRole: true));
+            CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: true)
+        );
 
     protected void WriteWholeReferenceAggregateHashSet<T>(
         uint fieldId,
         string name,
         System.Collections.Generic.HashSet<T>? value,
         AcaciaReferenceValueEncoder<T> encode,
-        AcaciaReferenceAggregateDecoder<T> decode)
-        => ScriptReferenceCollectionStorageBackend.For(this)
+        AcaciaReferenceAggregateDecoder<T> decode
+    ) =>
+        ScriptReferenceCollectionStorageBackend
+            .For(this)
             .ReplaceWholeSet(
                 fieldId,
                 name,
                 value,
-                CreateReferenceAggregateCollectionRoleCodec(
-                    encode,
-                    decode,
-                    isHashRole: true));
-
+                CreateReferenceAggregateCollectionRoleCodec(encode, decode, isHashRole: true)
+            );
 
     /// <summary>Bind a live view over a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field.</summary>
-    protected AcaciaScriptList<T> CreateAssetRefListShim<T>(uint fieldId, string name)
-        => new AcaciaScriptList<T>(this, fieldId, name, ArrayElementAssetRefTag, GuidToAssetRef<T>, AssetRefToGuid<T>);
+    protected AcaciaScriptList<T> CreateAssetRefListShim<T>(uint fieldId, string name) =>
+        new AcaciaScriptList<T>(this, fieldId, name, ArrayElementAssetRefTag, GuidToAssetRef<T>, AssetRefToGuid<T>);
 
     /// <summary>Bind a live view over a woven <c>List&lt;T&gt;</c> field of node references.</summary>
-    protected AcaciaScriptList<T> CreateNodeRefListShim<T>(uint fieldId, string name) where T : Node
-        => new AcaciaScriptList<T>(this, fieldId, name, ArrayElementNodeRefTag, ResolveNodeElement<T>, ExtractNodeElement);
+    protected AcaciaScriptList<T> CreateNodeRefListShim<T>(uint fieldId, string name)
+        where T : Node =>
+        new AcaciaScriptList<T>(this, fieldId, name, ArrayElementNodeRefTag, ResolveNodeElement<T>, ExtractNodeElement);
 
     /// <summary>Bind a live view over a woven <c>List&lt;T&gt;</c> field of component references.</summary>
-    protected AcaciaScriptList<T> CreateComponentRefListShim<T>(uint fieldId, string name) where T : Component
-        => new AcaciaScriptList<T>(this, fieldId, name, ArrayElementNodeRefTag, ResolveComponentElement<T>, ExtractComponentElement);
+    protected AcaciaScriptList<T> CreateComponentRefListShim<T>(uint fieldId, string name)
+        where T : Component =>
+        new AcaciaScriptList<T>(
+            this,
+            fieldId,
+            name,
+            ArrayElementNodeRefTag,
+            ResolveComponentElement<T>,
+            ExtractComponentElement
+        );
 
-    /// <summary>Reinterpret a stored GUID as an <see cref="AssetRef{T}"/> (layout-identical to <see cref="Guid"/>).</summary>
+    /// <summary>
+    /// Reinterpret a stored GUID as an <see cref="AssetRef{T}"/> (layout-identical to <see cref="Guid"/>).
+    /// </summary>
     internal static T GuidToAssetRef<T>(Guid id) => Unsafe.As<Guid, T>(ref id);
 
     /// <summary>Reinterpret an <see cref="AssetRef{T}"/> element as its stored GUID.</summary>
     internal static Guid AssetRefToGuid<T>(T value) => Unsafe.As<T, Guid>(ref value);
 
     /// <summary>Resolve a node-reference list element; empty/dead/mismatch is <c>null</c>.</summary>
-    internal static T ResolveNodeElement<T>(Guid id) where T : Node
+    internal static T ResolveNodeElement<T>(Guid id)
+        where T : Node
     {
         if (id == Guid.Empty)
             return null!;
@@ -143,11 +142,14 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Extract a node-reference list element's stored id (empty for null/dead).</summary>
-    internal static Guid ExtractNodeElement<T>(T value) where T : Node
-        => value is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
+    internal static Guid ExtractNodeElement<T>(T value)
+        where T : Node => value is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
 
-    /// <summary>Resolve a component-reference list element via the owning node; empty/dead/missing is <c>null</c>.</summary>
-    internal static T ResolveComponentElement<T>(Guid id) where T : Component
+    /// <summary>
+    /// Resolve a component-reference list element via the owning node; empty/dead/missing is <c>null</c>.
+    /// </summary>
+    internal static T ResolveComponentElement<T>(Guid id)
+        where T : Component
     {
         if (id == Guid.Empty)
             return null!;
@@ -157,8 +159,8 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Extract a component-reference list element's OWNING node id (empty for null/dead).</summary>
-    internal static Guid ExtractComponentElement<T>(T value) where T : Component
-        => value is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
+    internal static Guid ExtractComponentElement<T>(T value)
+        where T : Component => value is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
 
     /// <summary>Replace a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field from a whole-list assignment.</summary>
     protected void WriteWholeListAssetRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
@@ -170,7 +172,8 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Replace a woven node-reference list field from a whole-list assignment.</summary>
-    protected void WriteWholeListNodeRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value) where T : Node
+    protected void WriteWholeListNodeRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
+        where T : Node
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -179,7 +182,8 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Replace a woven component-reference list field from a whole-list assignment.</summary>
-    protected void WriteWholeListComponentRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value) where T : Component
+    protected void WriteWholeListComponentRefs<T>(uint fieldId, string name, System.Collections.Generic.List<T>? value)
+        where T : Component
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -187,7 +191,9 @@ public abstract partial class AcaciaScript {
         StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, ExtractComponentElement));
     }
 
-    /// <summary>Encode a whole reference list to the shared GUID-collection wire format (<c>null</c> list is <c>-1</c>).</summary>
+    /// <summary>
+    /// Encode a whole reference list to the shared GUID-collection wire format (<c>null</c> list is <c>-1</c>).
+    /// </summary>
     internal static byte[] EncodeGuidListPayload<T>(System.Collections.Generic.List<T>? value, Func<T, Guid> extract)
     {
         if (value == null)
@@ -205,7 +211,12 @@ public abstract partial class AcaciaScript {
     /// restamping the field. The weaver-emitted set-all forwarder passes the
     /// assigned <see cref="System.Collections.Generic.List{T}"/> straight through.
     /// </summary>
-    protected void WriteWholeListValue<T>(uint fieldId, string name, byte tag, System.Collections.Generic.List<T>? value)
+    protected void WriteWholeListValue<T>(
+        uint fieldId,
+        string name,
+        byte tag,
+        System.Collections.Generic.List<T>? value
+    )
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
@@ -226,13 +237,13 @@ public abstract partial class AcaciaScript {
         uint fieldId,
         string name,
         System.Collections.Generic.List<T>? value,
-        Func<T, byte[]> encode)
+        Func<T, byte[]> encode
+    )
     {
         if (!ScriptThread.IsCurrent)
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
         StoreDynamicFieldPayload(fieldId, EncodeAggregateSequence(value, encode));
     }
-
 
     /// <summary>
     /// Encode the fixed-width array/list wire format without an <c>unmanaged</c>
@@ -262,9 +273,16 @@ public abstract partial class AcaciaScript {
         uint fieldId,
         string name,
         byte keyTag,
-        byte valueTag)
-        where TKey : notnull
-        => new(this, fieldId, name, ScriptCollectionCodec<TKey>.CreateValue(keyTag), ScriptCollectionCodec<TValue>.CreateValue(valueTag));
+        byte valueTag
+    )
+        where TKey : notnull =>
+        new(
+            this,
+            fieldId,
+            name,
+            ScriptCollectionCodec<TKey>.CreateValue(keyTag),
+            ScriptCollectionCodec<TValue>.CreateValue(valueTag)
+        );
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateAggregateDictionaryShim<TKey, TValue>(
         uint fieldId,
@@ -274,75 +292,83 @@ public abstract partial class AcaciaScript {
         Func<TKey, byte[]>? keyEncode,
         Func<byte[], TKey>? keyDecode,
         Func<TValue, byte[]>? valueEncode,
-        Func<byte[], TValue>? valueDecode)
-        where TKey : notnull
-        => new(
+        Func<byte[], TValue>? valueDecode
+    )
+        where TKey : notnull =>
+        new(
             this,
             fieldId,
             name,
             CreateCollectionRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
-            CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+            CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false)
+        );
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateAssetRefDictionaryShim<TKey, TValue>(
         uint fieldId,
         string name,
-        byte keyTag)
-        where TKey : notnull
-        => new(
+        byte keyTag
+    )
+        where TKey : notnull =>
+        new(
             this,
             fieldId,
             name,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
-            ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
+            ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>)
+        );
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateNodeRefDictionaryShim<TKey, TValue>(
         uint fieldId,
         string name,
-        byte keyTag)
+        byte keyTag
+    )
         where TKey : notnull
-        where TValue : Node
-        => new(
+        where TValue : Node =>
+        new(
             this,
             fieldId,
             name,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
-            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
+            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement)
+        );
 
     protected AcaciaScriptDictionary<TKey, TValue> CreateComponentRefDictionaryShim<TKey, TValue>(
         uint fieldId,
         string name,
-        byte keyTag)
+        byte keyTag
+    )
         where TKey : notnull
-        where TValue : Component
-        => new(
+        where TValue : Component =>
+        new(
             this,
             fieldId,
             name,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
-            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement));
+            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveComponentElement<TValue>, ExtractComponentElement)
+        );
 
-    protected AcaciaScriptHashSet<T> CreateHashSetShim<T>(uint fieldId, string name, byte elementTag)
-        => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateValue(elementTag));
+    protected AcaciaScriptHashSet<T> CreateHashSetShim<T>(uint fieldId, string name, byte elementTag) =>
+        new(this, fieldId, name, ScriptCollectionCodec<T>.CreateValue(elementTag));
 
     protected AcaciaScriptHashSet<T> CreateAggregateHashSetShim<T>(
         uint fieldId,
         string name,
         Func<T, byte[]> encode,
-        Func<byte[], T> decode)
-        => new(
+        Func<byte[], T> decode
+    ) =>
+        new(
             this,
             fieldId,
             name,
-            ScriptCollectionCodec<T>.CreateAggregate(
-                encode,
-                decode,
-                requireResolvedHashReferences: true));
+            ScriptCollectionCodec<T>.CreateAggregate(encode, decode, requireResolvedHashReferences: true)
+        );
 
-    protected AcaciaScriptHashSet<T> CreateAssetRefHashSetShim<T>(uint fieldId, string name)
-        => new(this, fieldId, name, ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
+    protected AcaciaScriptHashSet<T> CreateAssetRefHashSetShim<T>(uint fieldId, string name) =>
+        new(this, fieldId, name, ScriptCollectionCodec<T>.CreateReference(17, GuidToAssetRef<T>, AssetRefToGuid<T>));
 
-    protected AcaciaScriptHashSet<T> CreateNodeRefHashSetShim<T>(uint fieldId, string name) where T : Node
-        => new(
+    protected AcaciaScriptHashSet<T> CreateNodeRefHashSetShim<T>(uint fieldId, string name)
+        where T : Node =>
+        new(
             this,
             fieldId,
             name,
@@ -350,10 +376,13 @@ public abstract partial class AcaciaScript {
                 18,
                 ResolveNodeElement<T>,
                 ExtractNodeElement,
-                requireResolvedHashReferences: true));
+                requireResolvedHashReferences: true
+            )
+        );
 
-    protected AcaciaScriptHashSet<T> CreateComponentRefHashSetShim<T>(uint fieldId, string name) where T : Component
-        => new(
+    protected AcaciaScriptHashSet<T> CreateComponentRefHashSetShim<T>(uint fieldId, string name)
+        where T : Component =>
+        new(
             this,
             fieldId,
             name,
@@ -361,21 +390,25 @@ public abstract partial class AcaciaScript {
                 18,
                 ResolveComponentElement<T>,
                 ExtractComponentElement,
-                requireResolvedHashReferences: true));
+                requireResolvedHashReferences: true
+            )
+        );
 
     protected void WriteWholeDictionaryValue<TKey, TValue>(
         uint fieldId,
         string name,
         byte keyTag,
         byte valueTag,
-        System.Collections.Generic.Dictionary<TKey, TValue>? value)
-        where TKey : notnull
-        => WriteWholeDictionary(
+        System.Collections.Generic.Dictionary<TKey, TValue>? value
+    )
+        where TKey : notnull =>
+        WriteWholeDictionary(
             fieldId,
             name,
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
-            ScriptCollectionCodec<TValue>.CreateValue(valueTag));
+            ScriptCollectionCodec<TValue>.CreateValue(valueTag)
+        );
 
     protected void WriteWholeAggregateDictionary<TKey, TValue>(
         uint fieldId,
@@ -386,39 +419,45 @@ public abstract partial class AcaciaScript {
         Func<TKey, byte[]>? keyEncode,
         Func<byte[], TKey>? keyDecode,
         Func<TValue, byte[]>? valueEncode,
-        Func<byte[], TValue>? valueDecode)
-        where TKey : notnull
-        => WriteWholeDictionary(
+        Func<byte[], TValue>? valueDecode
+    )
+        where TKey : notnull =>
+        WriteWholeDictionary(
             fieldId,
             name,
             value,
             CreateCollectionRoleCodec(keyTag, keyEncode, keyDecode, isHashRole: true),
-            CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false));
+            CreateCollectionRoleCodec(valueTag, valueEncode, valueDecode, isHashRole: false)
+        );
 
     protected void WriteWholeDictionaryAssetRefs<TKey, TValue>(
         uint fieldId,
         string name,
         byte keyTag,
-        System.Collections.Generic.Dictionary<TKey, TValue>? value)
-        where TKey : notnull
-        => WriteWholeDictionary(
+        System.Collections.Generic.Dictionary<TKey, TValue>? value
+    )
+        where TKey : notnull =>
+        WriteWholeDictionary(
             fieldId,
             name,
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
-            ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>));
+            ScriptCollectionCodec<TValue>.CreateReference(17, GuidToAssetRef<TValue>, AssetRefToGuid<TValue>)
+        );
 
     protected void WriteWholeDictionaryNodeRefs<TKey, TValue>(
         uint fieldId,
         string name,
         byte keyTag,
-        System.Collections.Generic.Dictionary<TKey, TValue>? value)
+        System.Collections.Generic.Dictionary<TKey, TValue>? value
+    )
         where TKey : notnull
-        where TValue : Node
-        => WriteWholeDictionary(
+        where TValue : Node =>
+        WriteWholeDictionary(
             fieldId,
             name,
             value,
             ScriptCollectionCodec<TKey>.CreateValue(keyTag),
-            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement));
+            ScriptCollectionCodec<TValue>.CreateReference(18, ResolveNodeElement<TValue>, ExtractNodeElement)
+        );
 }

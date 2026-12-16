@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-public interface ITreeSpell
-{
-}
+public interface ITreeSpell { }

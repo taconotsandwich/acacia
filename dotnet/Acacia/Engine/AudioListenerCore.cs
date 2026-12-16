@@ -56,11 +56,11 @@ internal sealed class AudioListenerCore(Entity entity, AudioListenerVtable vtabl
             uint layers;
             AudioInterop.Check(
                 vtable.GetZoneLayers(entity, (IntPtr)(&layers)),
-                "Audio listener zone layers read failed");
+                "Audio listener zone layers read failed"
+            );
             return new ZoneLayerMask(layers);
         }
-        set => AudioInterop.Check(
-            vtable.SetZoneLayers(entity, value.Value),
-            "Audio listener zone layers change failed");
+        set =>
+            AudioInterop.Check(vtable.SetZoneLayers(entity, value.Value), "Audio listener zone layers change failed");
     }
 }

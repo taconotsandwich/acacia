@@ -22,18 +22,18 @@ namespace Acacia.Engine;
 internal static class ScriptThread
 {
     [ThreadStatic]
-    private static bool t_isScriptThread;
+    private static bool _isScriptThread;
 
     /// <summary>
     /// Mark the calling thread as an engine script-dispatch thread. Called by
     /// <see cref="ScriptBridge.Guard"/> at each managed callback entry; idempotent
     /// and cheap (a single thread-local write).
     /// </summary>
-    internal static void MarkCurrent() => t_isScriptThread = true;
+    internal static void MarkCurrent() => _isScriptThread = true;
 
     /// <summary>
     /// <c>true</c> when the calling thread is an engine script-dispatch thread. A
     /// single thread-local read; safe to call on the woven per-access hot path.
     /// </summary>
-    internal static bool IsCurrent => t_isScriptThread;
+    internal static bool IsCurrent => _isScriptThread;
 }

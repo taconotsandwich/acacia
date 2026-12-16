@@ -9,6 +9,4 @@ namespace Acacia.Weaver.TestFixtures;
 // synthesizes both from this IL. See WeaverTests import-mode cases.
 
 /// <summary>A component referenced by <c>[RequireComponent]</c>; not a script.</summary>
-public sealed class SampleRequiredComponent : Component
-{
-}
+public sealed class SampleRequiredComponent : Component { }

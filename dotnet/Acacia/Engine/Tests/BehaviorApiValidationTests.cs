@@ -39,7 +39,9 @@ public class BehaviorApiValidationTests
         Assert.Throws<ArgumentException>(() => new StateDescriptor(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => new StateDescriptor("Idle", terminal: (LayerStatus)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => new TransitionDescriptor("Idle", "Run", delay: float.NaN));
-        Assert.Throws<ArgumentException>(() => new TransitionDescriptor("Idle", "Run", condition: "Ready", onStatus: LayerStatus.Success));
+        Assert.Throws<ArgumentException>(() =>
+            new TransitionDescriptor("Idle", "Run", condition: "Ready", onStatus: LayerStatus.Success)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => new RegionDescriptor("Root", (RegionKind)99));
     }
 
@@ -54,7 +56,9 @@ public class BehaviorApiValidationTests
             builder.Bt("Root");
         });
         Assert.Throws<ArgumentException>(() => new GraphBuilder().Fsm("Root", "Idle").State("Idle", body: " "));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new GraphBuilder().Fsm("Root", "Idle").Transition("Idle", "Run", delay: float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new GraphBuilder().Fsm("Root", "Idle").Transition("Idle", "Run", delay: float.NaN)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => Wait(float.PositiveInfinity));
         Assert.Throws<ArgumentOutOfRangeException>(() => Parallel((ParallelPolicy)99, Wait(0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Guard("Ready", Wait(0f), (AbortPolicy)99));
@@ -66,16 +70,20 @@ public class BehaviorApiValidationTests
     public void BehaviorGraphDescriptor_RejectsMalformedTopologyAtConstruction()
     {
         Assert.Throws<ArgumentNullException>(() => new BehaviorGraphDescriptor("Root", null!));
-        Assert.Throws<ArgumentException>(() => new BehaviorGraphDescriptor(
-            "Root",
-            new[]
-            {
-                new RegionDescriptor(
-                    "Root",
-                    RegionKind.Fsm,
-                    initialState: "Missing",
-                    states: new[] { new StateDescriptor("Idle") }),
-            }));
+        Assert.Throws<ArgumentException>(() =>
+            new BehaviorGraphDescriptor(
+                "Root",
+                new[]
+                {
+                    new RegionDescriptor(
+                        "Root",
+                        RegionKind.Fsm,
+                        initialState: "Missing",
+                        states: new[] { new StateDescriptor("Idle") }
+                    ),
+                }
+            )
+        );
     }
 
     [Fact]
@@ -103,15 +111,20 @@ public class BehaviorApiValidationTests
     [Fact]
     public void BehaviorSnapshot_RejectsInvalidDebugValues()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new BtNodeStatus("Root/0", (BtNodeKind)99, LayerStatus.Running));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BtNodeStatus("Root/0", (BtNodeKind)99, LayerStatus.Running)
+        );
         Assert.Throws<ArgumentException>(() => new ActiveDelayTimer("Root", "Idle", " ", 0f, 1f));
-        Assert.Throws<ArgumentNullException>(() => new BehaviorSnapshot(
-            null,
-            null,
-            LayerStatus.Running,
-            null!,
-            Array.Empty<BtNodeStatus>(),
-            Array.Empty<ActiveDelayTimer>()));
+        Assert.Throws<ArgumentNullException>(() =>
+            new BehaviorSnapshot(
+                null,
+                null,
+                LayerStatus.Running,
+                null!,
+                Array.Empty<BtNodeStatus>(),
+                Array.Empty<ActiveDelayTimer>()
+            )
+        );
     }
 
     [Fact]
@@ -121,8 +134,7 @@ public class BehaviorApiValidationTests
         var wrongTarget = new BehaviorGraphAsset(patrolGraph.Descriptor!, targetBrain: typeof(EnemyBrain).FullName);
         var brain = BrainTestHarness.CreateBrain<PatrolBrain>();
 
-        var ex = Assert.Throws<InvalidOperationException>(
-            () => BrainTestHarness.BindAndValidate(brain, wrongTarget));
+        var ex = Assert.Throws<InvalidOperationException>(() => BrainTestHarness.BindAndValidate(brain, wrongTarget));
         Assert.Contains("authored for", ex.Message);
     }
 }

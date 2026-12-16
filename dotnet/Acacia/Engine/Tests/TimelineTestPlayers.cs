@@ -8,7 +8,8 @@ internal static class TimelineTestPlayers
         WrapMode wrapMode = WrapMode.Once,
         float speed = 1f,
         float initialTime = 0f,
-        float weight = 1f)
+        float weight = 1f
+    )
     {
         var player = DetachedScripts.Create<TimelinePlayer>();
         player.WrapMode = wrapMode;

@@ -22,11 +22,14 @@ internal static class ParticleEventDispatcher2D
                 if (lifetime < 0f)
                     throw new InvalidOperationException("Particle death event lifetime must be non-negative.");
 
-                Events.Send(new ParticleDeathEvent2D(
-                    ParticleEventDispatcher.NodeOf(evt.SourceEntity),
-                    position,
-                    velocity,
-                    lifetime));
+                Events.Send(
+                    new ParticleDeathEvent2D(
+                        ParticleEventDispatcher.NodeOf(evt.SourceEntity),
+                        position,
+                        velocity,
+                        lifetime
+                    )
+                );
                 break;
             case EngineEventId.ParticleCollision2D:
                 Vector2 hitPosition = ParticleEventDispatcher.ToVector2(evt.F320, evt.F321);
@@ -34,11 +37,14 @@ internal static class ParticleEventDispatcher2D
                 RuntimeReferenceGuards.RequireFinite(hitPosition, nameof(ParticleCollisionEvent2D.Position));
                 RuntimeReferenceGuards.RequireFinite(normal, nameof(ParticleCollisionEvent2D.Normal));
 
-                Events.Send(new ParticleCollisionEvent2D(
-                    ParticleEventDispatcher.NodeOf(evt.SourceEntity),
-                    hitPosition,
-                    normal,
-                    ParticleEventDispatcher.NodeOf(evt.TargetEntity)));
+                Events.Send(
+                    new ParticleCollisionEvent2D(
+                        ParticleEventDispatcher.NodeOf(evt.SourceEntity),
+                        hitPosition,
+                        normal,
+                        ParticleEventDispatcher.NodeOf(evt.TargetEntity)
+                    )
+                );
                 break;
             case EngineEventId.ParticleFinished2D:
                 Events.Send(new ParticleSystemFinishedEvent2D(ParticleEventDispatcher.NodeOf(evt.SourceEntity)));

@@ -39,16 +39,21 @@ namespace Acacia.SourceGenerator
             Compilation compilation,
             EditorDeclarationScan scan,
             HashSet<string> importerIds,
-            INamedTypeSymbol type)
+            INamedTypeSymbol type
+        )
         {
-            AttributeData? attribute = type.GetAttributes().FirstOrDefault(candidate =>
-                candidate.AttributeClass is { Name: AssetImporterAttributeName } attributeClass
-                && attributeClass.ContainingNamespace?.ToDisplayString() == EditorAssetsNamespace);
+            AttributeData? attribute = type.GetAttributes()
+                .FirstOrDefault(candidate =>
+                    candidate.AttributeClass is { Name: AssetImporterAttributeName } attributeClass
+                    && attributeClass.ContainingNamespace?.ToDisplayString() == EditorAssetsNamespace
+                );
             if (attribute is null)
                 return;
 
             string name = type.ToDisplayString();
-            INamedTypeSymbol? importerBase = compilation.GetTypeByMetadataName(EditorAssetsNamespace + ".AssetImporter");
+            INamedTypeSymbol? importerBase = compilation.GetTypeByMetadataName(
+                EditorAssetsNamespace + ".AssetImporter"
+            );
             string? error = null;
             if (importerBase is null || !InheritsFrom(type, importerBase))
                 error = $"Asset importer '{name}' must derive from Acacia.Editor.Assets.AssetImporter.";
@@ -57,7 +62,9 @@ namespace Acacia.SourceGenerator
             else if (IsInGenericType(type))
                 error = $"Asset importer '{name}' must not be generic.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
-                error = $"Asset importer '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+                error =
+                    $"Asset importer '{name}' must be visible to its assembly; it cannot be a private or protected "
+                    + "nested type.";
             else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Asset importer '{name}' must have a public or internal parameterless constructor.";
 
@@ -81,11 +88,11 @@ namespace Acacia.SourceGenerator
             AttributeData attribute,
             INamedTypeSymbol type,
             HashSet<string> importerIds,
-            out string? error)
+            out string? error
+        )
         {
-            string? id = attribute.ConstructorArguments.Length == 1
-                ? attribute.ConstructorArguments[0].Value as string
-                : null;
+            string? id =
+                attribute.ConstructorArguments.Length == 1 ? attribute.ConstructorArguments[0].Value as string : null;
             int version = DefaultAssetImporterVersion;
             var extensions = new List<string>();
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
@@ -93,7 +100,9 @@ namespace Acacia.SourceGenerator
                 if (argument.Key == "Version" && argument.Value.Value is int value)
                     version = value;
                 else if (argument.Key == "Extensions" && argument.Value.Kind == TypedConstantKind.Array)
-                    extensions.AddRange(argument.Value.Values.Select(element => element.Value as string ?? string.Empty));
+                    extensions.AddRange(
+                        argument.Value.Values.Select(element => element.Value as string ?? string.Empty)
+                    );
             }
 
             string package = (compilation.AssemblyName ?? string.Empty).ToLowerInvariant();
@@ -108,7 +117,9 @@ namespace Acacia.SourceGenerator
             else if (extensions.Count == 0)
                 error = $"[AssetImporter] '{id}' must own at least one extension.";
             else if (package.Length == 0 || !IsCanonicalImporterToken(package))
-                error = $"[AssetImporter] '{id}' is declared in assembly '{compilation.AssemblyName}', whose lowercase name is not a valid importer package; use letters, digits, '-', '_', '.' or ':'.";
+                error =
+                    $"[AssetImporter] '{id}' is declared in assembly '{compilation.AssemblyName}', whose lowercase "
+                    + "name is not a valid importer package; use letters, digits, '-', '_', '.' or ':'.";
 
             if (error is not null)
                 return null;
@@ -118,7 +129,9 @@ namespace Acacia.SourceGenerator
                 string bare = extension.StartsWith(".", StringComparison.Ordinal) ? extension.Substring(1) : extension;
                 string lower = bare.ToLowerInvariant();
                 if (bare.Length == 0 || !bare.All(c => c < 128 && (char.IsLetterOrDigit(c) || c == '-' || c == '_')))
-                    error = $"[AssetImporter] '{id}' extension '{extension}' must be letters, digits, '-' or '_' after an optional leading '.'.";
+                    error =
+                        $"[AssetImporter] '{id}' extension '{extension}' must be letters, digits, '-' or '_' after an "
+                        + "optional leading '.'.";
                 else if (normalized.Contains(lower))
                     error = $"[AssetImporter] '{id}' declares extension '{lower}' more than once.";
                 if (error is not null)
@@ -132,24 +145,43 @@ namespace Acacia.SourceGenerator
                 version,
                 package,
                 normalized.ToArray(),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+            );
         }
 
         private static bool IsCanonicalImporterToken(string value) =>
-            value.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == ':');
+            value.All(c =>
+                (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == ':'
+            );
 
         private static void AppendEditorImporters(StringBuilder sb, EditorDeclarationScan scan)
         {
             foreach (EditorImporterModel importer in scan.Importers)
             {
-                string extensions = string.Join(", ", importer.Extensions.Select(extension => SymbolDisplay.FormatLiteral(extension, true)));
-                sb.Append(TableCall(importer)).Append("Importer(new global::Acacia.Editor.Assets.AssetImporterDescriptor(")
-                    .Append(SymbolDisplay.FormatLiteral(importer.Id, true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(importer.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(importer.Package, true)).Append(", ")
-                    .Append("new string[] { ").Append(extensions).Append(" }, ")
+                string extensions = string.Join(
+                    ", ",
+                    importer.Extensions.Select(extension => SymbolDisplay.FormatLiteral(extension, true))
+                );
+                sb.Append(TableCall(importer))
+                    .Append("Importer(new global::Acacia.Editor.Assets.AssetImporterDescriptor(")
+                    .Append(SymbolDisplay.FormatLiteral(importer.Id, true))
+                    .Append(", ")
+                    .Append(
+                        SymbolDisplay.FormatLiteral(
+                            importer.Version.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            true
+                        )
+                    )
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(importer.Package, true))
+                    .Append(", ")
+                    .Append("new string[] { ")
+                    .Append(extensions)
+                    .Append(" }, ")
                     .Append("global::Acacia.Editor.Assets.AssetImportStage.Source), ")
-                    .Append("static () => new ").Append(importer.CodeName).AppendLine("());");
+                    .Append("static () => new ")
+                    .Append(importer.CodeName)
+                    .AppendLine("());");
             }
         }
     }

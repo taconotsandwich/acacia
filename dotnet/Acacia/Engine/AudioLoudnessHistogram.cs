@@ -11,5 +11,6 @@ public sealed class AudioLoudnessHistogram
     public const int BinCount = 1000;
     public AudioLoudnessSnapshot Snapshot { get; internal set; }
     public ulong[] Counts { get; internal set; } = [];
+
     public float BinLufs(int bin) => MinLufs + (bin + 0.5f) * BinWidthLu;
 }

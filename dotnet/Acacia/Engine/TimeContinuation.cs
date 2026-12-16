@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal sealed class TimeContinuation : IContinuation
@@ -16,11 +15,14 @@ internal sealed class TimeContinuation : IContinuation
 
     internal PendingContinuation CreatePending(CancellationToken ct)
     {
-        _pending = new PendingContinuation(() =>
-        {
-            _elapsed += Time.DeltaTime;
-            return _elapsed >= _duration;
-        }, ct: ct);
+        _pending = new PendingContinuation(
+            () =>
+            {
+                _elapsed += Time.DeltaTime;
+                return _elapsed >= _duration;
+            },
+            ct: ct
+        );
         return _pending;
     }
 

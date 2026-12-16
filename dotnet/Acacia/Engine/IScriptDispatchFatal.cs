@@ -1,5 +1,3 @@
 namespace Acacia.Engine;
 
-internal interface IScriptDispatchFatal
-{
-}
+internal interface IScriptDispatchFatal { }

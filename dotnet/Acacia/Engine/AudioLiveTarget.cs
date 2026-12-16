@@ -6,6 +6,16 @@ public readonly record struct AudioLiveTarget
     internal uint NativeId { get; }
     public AudioBusId? Bus => Kind == AudioEffectTargetKind.Bus ? new(NativeId) : null;
     public AudioVoiceId? Voice => Kind == AudioEffectTargetKind.Voice ? AudioVoiceId.FromNative(NativeId) : null;
-    public AudioLiveTarget(AudioBusId bus) { Kind = AudioEffectTargetKind.Bus; NativeId = bus.Value; }
-    public AudioLiveTarget(AudioVoiceId voice) { Kind = AudioEffectTargetKind.Voice; NativeId = voice.NativeValue; }
+
+    public AudioLiveTarget(AudioBusId bus)
+    {
+        Kind = AudioEffectTargetKind.Bus;
+        NativeId = bus.Value;
+    }
+
+    public AudioLiveTarget(AudioVoiceId voice)
+    {
+        Kind = AudioEffectTargetKind.Voice;
+        NativeId = voice.NativeValue;
+    }
 }

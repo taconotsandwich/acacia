@@ -14,10 +14,10 @@ internal static unsafe class EditorReports
     private const int WarningLevel = 1;
     private const int ErrorLevel = 2;
 
-    private static nint sink;
+    private static nint _sink;
 
     internal static void Bind(delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
-        Volatile.Write(ref sink, (nint)callback);
+        Volatile.Write(ref _sink, (nint)callback);
 
     public static void Warn(string message) => Report(WarningLevel, message);
 
@@ -25,7 +25,7 @@ internal static unsafe class EditorReports
 
     private static void Report(int level, string message)
     {
-        var callback = Volatile.Read(ref sink);
+        var callback = Volatile.Read(ref _sink);
         if (callback == 0)
         {
             Console.Error.WriteLine(message);

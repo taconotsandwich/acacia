@@ -1,3 +1,8 @@
 namespace Acacia.Engine;
 
-public enum MidiFileFormat : byte { SingleTrack, SimultaneousTracks, IndependentSequences }
+public enum MidiFileFormat : byte
+{
+    SingleTrack,
+    SimultaneousTracks,
+    IndependentSequences,
+}

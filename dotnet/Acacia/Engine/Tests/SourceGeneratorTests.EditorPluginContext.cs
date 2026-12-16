@@ -51,12 +51,16 @@ public partial class SourceGeneratorTests
             }
             Assert.False(ScriptRuntime.IsInEditorPluginContext);
 
-            Assert.Throws<InvalidOperationException>((Action)(() =>
-            {
-                using var scope = ScriptRuntime.EnterEditorPluginContext();
-                LoadCandidate(false);
-                throw new InvalidOperationException("Rejected declaration candidate");
-            }));
+            Assert.Throws<InvalidOperationException>(
+                (Action)(
+                    () =>
+                    {
+                        using var scope = ScriptRuntime.EnterEditorPluginContext();
+                        LoadCandidate(false);
+                        throw new InvalidOperationException("Rejected declaration candidate");
+                    }
+                )
+            );
             Assert.False(ScriptRuntime.IsInEditorPluginContext);
             AssertGameplayBindings();
 
@@ -113,18 +117,21 @@ public partial class SourceGeneratorTests
         void RegisterExistingSerializer()
         {
             ScriptSerializer.RegisterGeneratedModule(
-                "Existing", new[] { "Existing.Script" },
-                _ => new Dictionary<string, object>(), (_, _, _) => { },
-                value => ReferenceEquals(value, script) ? "Existing.Script" : null);
+                "Existing",
+                new[] { "Existing.Script" },
+                _ => new Dictionary<string, object>(),
+                (_, _, _) => { },
+                value => ReferenceEquals(value, script) ? "Existing.Script" : null
+            );
         }
 
         void RecordGameplayBindings(Assembly assembly)
         {
             gameplayAssembly = assembly;
-            optionsSchema = PersistenceRegistry.GetOptionsSchemas().Single(schema =>
-                schema.Name == "EditorContextOptions");
-            saveSchema = PersistenceRegistry.GetSaveSchemas().Single(schema =>
-                schema.Name == "EditorContextOptions");
+            optionsSchema = PersistenceRegistry
+                .GetOptionsSchemas()
+                .Single(schema => schema.Name == "EditorContextOptions");
+            saveSchema = PersistenceRegistry.GetSaveSchemas().Single(schema => schema.Name == "EditorContextOptions");
             var field = Assert.Single(optionsSchema.Fields);
             Assert.Equal(new PersistenceFieldSchema("Value", "int"), field);
         }
@@ -140,15 +147,21 @@ public partial class SourceGeneratorTests
             Assert.Equal(1, ScriptReferenceRuntime.RegisteredFactoryCount);
             Assert.Same(reference, ScriptReferenceRuntime.Create(2, "Existing.Reference").Reference);
             var assetId = AssetId.New();
-            Assert.Equal(0, DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode(
-                "type = \"EditorContextData\"\nValue = 37")));
+            Assert.Equal(
+                0,
+                DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode("type = \"EditorContextData\"\nValue = 37"))
+            );
             var data = Assert.IsAssignableFrom<AcaciaDataAsset>(DataBridge.GetCached(assetId));
             Assert.Same(gameplayAssembly, data.GetType().Assembly);
             Assert.Equal(37, data.GetType().GetField("Value")!.GetValue(data));
-            Assert.Same(optionsSchema, PersistenceRegistry.GetOptionsSchemas().Single(schema =>
-                schema.Name == "EditorContextOptions"));
-            Assert.Same(saveSchema, PersistenceRegistry.GetSaveSchemas().Single(schema =>
-                schema.Name == "EditorContextOptions"));
+            Assert.Same(
+                optionsSchema,
+                PersistenceRegistry.GetOptionsSchemas().Single(schema => schema.Name == "EditorContextOptions")
+            );
+            Assert.Same(
+                saveSchema,
+                PersistenceRegistry.GetSaveSchemas().Single(schema => schema.Name == "EditorContextOptions")
+            );
         }
     }
 
@@ -233,15 +246,17 @@ public partial class SourceGeneratorTests
         var compilation = CSharpCompilation.Create(
             "EditorContextRuntimeFixture",
             new[] { CSharpSyntaxTree.ParseText(source) },
-            PlatformReferences().Where(reference =>
-                reference.Display != typeof(SourceGeneratorTests).Assembly.Location),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+            PlatformReferences()
+                .Where(reference => reference.Display != typeof(SourceGeneratorTests).Assembly.Location),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
         var options = new TestAnalyzerConfigOptionsProvider(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
                 ["build_property.AcaciaEntryAssembly"] = "true",
-            });
+            }
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[]
             {
@@ -252,7 +267,8 @@ public partial class SourceGeneratorTests
                 new NetworkingGenerator().AsSourceGenerator(),
                 new HttpGenerator().AsSourceGenerator(),
             },
-            optionsProvider: options);
+            optionsProvider: options
+        );
         driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         using var image = new MemoryStream();
@@ -266,12 +282,26 @@ public partial class SourceGeneratorTests
         public ReferenceAttachment AcaciaReferenceAttachment => default;
         public ulong AcaciaReferenceTypeId => 2;
         public ulong AcaciaReferenceLayoutId => 3;
-        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-            => throw new NotSupportedException();
+
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) =>
+            throw new NotSupportedException();
+
         public void ClearAcaciaReferenceScratch() { }
-        public void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId,
-            ulong typeId, ulong layoutId) => throw new NotSupportedException();
-        public void InvalidateAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId,
-            ulong typeId, ulong layoutId) => throw new NotSupportedException();
+
+        public void BindAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) => throw new NotSupportedException();
+
+        public void InvalidateAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) => throw new NotSupportedException();
     }
 }

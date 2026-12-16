@@ -9,8 +9,11 @@ public sealed class TestDispatcherTests
     [Fact]
     public unsafe void DiscoveryUsesCachedUtf8ResponseUntilTheNextRequest()
     {
-        var dispatcher = new TestDispatcher([TestExecutionTests.Definition(() =>
-            throw new InvalidOperationException("Discovery must not construct a fixture."))]);
+        var dispatcher = new TestDispatcher([
+            TestExecutionTests.Definition(() =>
+                throw new InvalidOperationException("Discovery must not construct a fixture.")
+            ),
+        ]);
         byte[] request = Encoding.UTF8.GetBytes("{\"op\":\"discover\"}");
         int required;
         fixed (byte* input = request)
@@ -42,12 +45,21 @@ public sealed class TestDispatcherTests
     {
         object?[] parameters =
         [
-            double.NaN, double.PositiveInfinity, double.NegativeInfinity,
-            float.NaN, float.PositiveInfinity, float.NegativeInfinity, 1.5, 2.5f,
+            double.NaN,
+            double.PositiveInfinity,
+            double.NegativeInfinity,
+            float.NaN,
+            float.PositiveInfinity,
+            float.NegativeInfinity,
+            1.5,
+            2.5f,
         ];
-        var dispatcher = new TestDispatcher([new TestCaseDefinition(
-            new TestDescriptor("case", "case", "tests/Case.cs", 1, new TestOptions(), [], parameters),
-            () => throw new InvalidOperationException("Discovery must not construct a fixture."))]);
+        var dispatcher = new TestDispatcher([
+            new TestCaseDefinition(
+                new TestDescriptor("case", "case", "tests/Case.cs", 1, new TestOptions(), [], parameters),
+                () => throw new InvalidOperationException("Discovery must not construct a fixture.")
+            ),
+        ]);
         byte[] request = Encoding.UTF8.GetBytes("{\"op\":\"discover\"}");
         int required;
         fixed (byte* input = request)
@@ -59,7 +71,8 @@ public sealed class TestDispatcherTests
         JsonElement descriptor = Assert.Single(document.RootElement.GetProperty("tests").EnumerateArray());
         Assert.Equal(
             ["NaN", "Infinity", "-Infinity", "NaN", "Infinity", "-Infinity"],
-            descriptor.GetProperty("parameters").EnumerateArray().Take(6).Select(value => value.GetString()));
+            descriptor.GetProperty("parameters").EnumerateArray().Take(6).Select(value => value.GetString())
+        );
         Assert.Equal(1.5, descriptor.GetProperty("parameters")[6].GetDouble());
         Assert.Equal(2.5, descriptor.GetProperty("parameters")[7].GetDouble());
     }

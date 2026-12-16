@@ -4,8 +4,8 @@ using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
 using Acacia.Editor.Packages;
-using Acacia.Editor.World;
 using Acacia.Editor.Viewports;
+using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
@@ -14,15 +14,16 @@ namespace Acacia.Editor;
 
 internal static partial class NativeEditorHostWire
 {
-
     private static EditorHostWireValue ToWireColor(Color value) =>
-        EditorHostWireValue.Object(new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
-        {
-            ["r"] = EditorHostWireValue.F64(value.R),
-            ["g"] = EditorHostWireValue.F64(value.G),
-            ["b"] = EditorHostWireValue.F64(value.B),
-            ["a"] = EditorHostWireValue.F64(value.A),
-        });
+        EditorHostWireValue.Object(
+            new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+            {
+                ["r"] = EditorHostWireValue.F64(value.R),
+                ["g"] = EditorHostWireValue.F64(value.G),
+                ["b"] = EditorHostWireValue.F64(value.B),
+                ["a"] = EditorHostWireValue.F64(value.A),
+            }
+        );
 
     private static EditorHostWireValue PropertyValueInnerWireValue(PropertyValue value)
     {
@@ -61,7 +62,8 @@ internal static partial class NativeEditorHostWire
                     {
                         ["value"] = EditorHostWireValue.F64(value.FloatValue),
                         ["unit"] = EditorHostWireValue.String(value.TextValue ?? "px"),
-                    });
+                    }
+                );
                 break;
             case ValueShape.Asset:
                 inner["asset"] = EditorHostWireValue.String(value.AssetValue.Value.ToString());
@@ -74,7 +76,8 @@ internal static partial class NativeEditorHostWire
                 break;
             case ValueShape.List:
                 inner["list"] = EditorHostWireValue.List(
-                    (value.Items ?? Array.Empty<PropertyValue>()).Select(PropertyValueInnerWireValue).ToArray());
+                    (value.Items ?? Array.Empty<PropertyValue>()).Select(PropertyValueInnerWireValue).ToArray()
+                );
                 break;
             default:
                 throw new InvalidOperationException($"unsupported property value shape '{shape}'");
@@ -82,9 +85,7 @@ internal static partial class NativeEditorHostWire
         return EditorHostWireValue.Object(inner);
     }
 
-    private static EditorHostWireValue PropertyValueWireValue(
-        PropertyValue value,
-        NativeEditorHostEntityMap? entities)
+    private static EditorHostWireValue PropertyValueWireValue(PropertyValue value, NativeEditorHostEntityMap? entities)
     {
         var fields = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
         {
@@ -113,15 +114,17 @@ internal static partial class NativeEditorHostWire
                 fields["items"] = EditorHostWireValue.List(
                     (value.Items ?? Array.Empty<PropertyValue>())
                         .Select(item => PropertyValueWireValue(item, entities))
-                        .ToArray());
+                        .ToArray()
+                );
                 break;
             case PropertyValueKind.Table:
                 fields["fields"] = EditorHostWireValue.Object(
-                    (value.Fields ?? new Dictionary<string, PropertyValue>(StringComparer.Ordinal))
-                        .ToDictionary(
-                            member => member.Key,
-                            member => PropertyValueWireValue(member.Value, entities),
-                            StringComparer.Ordinal));
+                    (value.Fields ?? new Dictionary<string, PropertyValue>(StringComparer.Ordinal)).ToDictionary(
+                        member => member.Key,
+                        member => PropertyValueWireValue(member.Value, entities),
+                        StringComparer.Ordinal
+                    )
+                );
                 break;
             default:
                 throw new InvalidOperationException($"unsupported property value kind '{value.Kind}'");
@@ -143,12 +146,14 @@ internal static partial class NativeEditorHostWire
             new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
             {
                 ["mode"] = EditorHostWireValue.String(options.Mode.ToString()),
-            });
+            }
+        );
 
     private static object? ToClrValue(
         EditorHostWireValue? value,
         Type expectedType,
-        NativeEditorHostEntityMap? entities)
+        NativeEditorHostEntityMap? entities
+    )
     {
         if (value is null || value.Kind == EditorHostWireValueKind.Null)
         {
@@ -261,9 +266,12 @@ internal static partial class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(SnapSettings))
         {
             var fields = value.AsObject();
-            return new SnapSettings(fields["enabled"].AsBool(),
-                (float)fields["moveStep"].AsF64(), (float)fields["rotateDegrees"].AsF64(),
-                (float)fields["scaleStep"].AsF64());
+            return new SnapSettings(
+                fields["enabled"].AsBool(),
+                (float)fields["moveStep"].AsF64(),
+                (float)fields["rotateDegrees"].AsF64(),
+                (float)fields["scaleStep"].AsF64()
+            );
         }
 
         if (nonNullableExpectedType == typeof(NodePose2D))

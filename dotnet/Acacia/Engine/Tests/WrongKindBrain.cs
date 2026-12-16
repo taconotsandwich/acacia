@@ -9,9 +9,7 @@ namespace Acacia.Engine.Tests;
 public sealed partial class WrongKindBrain : AgentBrain
 {
     [Action("Work")]
-    public void WorkAction()
-    {
-    }
+    public void WorkAction() { }
 
     public static BehaviorGraphAsset BuildGraphRequiringTask()
     {

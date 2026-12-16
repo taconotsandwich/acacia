@@ -26,30 +26,222 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
     // Column-vector rotation matrix rows by index: Rotations[i * 9 + r * 3 + c].
     private static readonly sbyte[] Rotations =
     [
-        1, 0, 0, 0, 1, 0, 0, 0, 1,
-        0, 0, 1, 0, 1, 0, -1, 0, 0,
-        -1, 0, 0, 0, 1, 0, 0, 0, -1,
-        0, 0, -1, 0, 1, 0, 1, 0, 0,
-        1, 0, 0, 0, -1, 0, 0, 0, -1,
-        0, 0, 1, 0, -1, 0, 1, 0, 0,
-        -1, 0, 0, 0, -1, 0, 0, 0, 1,
-        0, 0, -1, 0, -1, 0, -1, 0, 0,
-        0, 1, 0, -1, 0, 0, 0, 0, 1,
-        0, 1, 0, 0, 0, -1, -1, 0, 0,
-        0, 1, 0, 1, 0, 0, 0, 0, -1,
-        0, 1, 0, 0, 0, 1, 1, 0, 0,
-        0, -1, 0, 1, 0, 0, 0, 0, 1,
-        0, -1, 0, 0, 0, 1, -1, 0, 0,
-        0, -1, 0, -1, 0, 0, 0, 0, -1,
-        0, -1, 0, 0, 0, -1, 1, 0, 0,
-        1, 0, 0, 0, 0, -1, 0, 1, 0,
-        0, 0, 1, 1, 0, 0, 0, 1, 0,
-        -1, 0, 0, 0, 0, 1, 0, 1, 0,
-        0, 0, -1, -1, 0, 0, 0, 1, 0,
-        1, 0, 0, 0, 0, 1, 0, -1, 0,
-        0, 0, 1, -1, 0, 0, 0, -1, 0,
-        -1, 0, 0, 0, 0, -1, 0, -1, 0,
-        0, 0, -1, 1, 0, 0, 0, -1, 0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        1,
+        0,
+        -1,
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0,
+        -1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        1,
+        -1,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        -1,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        1,
+        -1,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        0,
+        -1,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        -1,
+        1,
+        0,
+        0,
+        0,
+        -1,
+        0,
     ];
 
     // Right-handed quarter turns about the world axes.
@@ -102,10 +294,23 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
         // System.Numerics transforms row vectors (v * M), so M is the
         // transpose of the column-vector rows.
         return new Matrix4x4(
-            At(0, 0), At(1, 0), At(2, 0), 0f,
-            At(0, 1), At(1, 1), At(2, 1), 0f,
-            At(0, 2), At(1, 2), At(2, 2), 0f,
-            0f, 0f, 0f, 1f);
+            At(0, 0),
+            At(1, 0),
+            At(2, 0),
+            0f,
+            At(0, 1),
+            At(1, 1),
+            At(2, 1),
+            0f,
+            At(0, 2),
+            At(1, 2),
+            At(2, 2),
+            0f,
+            0f,
+            0f,
+            0f,
+            1f
+        );
     }
 
     /// <summary>The rotation as a unit quaternion.</summary>
@@ -114,18 +319,15 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
     /// <summary>Rotates a cell offset, as for a rotated paste.</summary>
     /// <remarks>Each component of the result is a component of
     /// <paramref name="offset"/> or its negation, wrapping at <see cref="int.MinValue"/>.</remarks>
-    public Vector3Int Rotate(Vector3Int offset) => new(
-        Row(0, offset),
-        Row(1, offset),
-        Row(2, offset));
+    public Vector3Int Rotate(Vector3Int offset) => new(Row(0, offset), Row(1, offset), Row(2, offset));
 
     /// <summary>The orientation that undoes this one.</summary>
     public CellOrientation Inverse()
     {
         Span<int> transposed = stackalloc int[9];
         for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 3; c++)
-                transposed[r * 3 + c] = At(c, r);
+        for (int c = 0; c < 3; c++)
+            transposed[r * 3 + c] = At(c, r);
         return FromRows(transposed);
     }
 
@@ -139,12 +341,7 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
     {
         Matrix4x4 m = Matrix4x4.CreateFromQuaternion(rotation);
         // Column-vector entries: at[r, c] is M(c + 1, r + 1).
-        ReadOnlySpan<float> at =
-        [
-            m.M11, m.M21, m.M31,
-            m.M12, m.M22, m.M32,
-            m.M13, m.M23, m.M33,
-        ];
+        ReadOnlySpan<float> at = [m.M11, m.M21, m.M31, m.M12, m.M22, m.M32, m.M13, m.M23, m.M33];
         int best = 0;
         float bestTrace = float.NegativeInfinity;
         for (int index = 0; index < Count; index++)
@@ -177,8 +374,8 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
     {
         Span<int> product = stackalloc int[9];
         for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 3; c++)
-                product[r * 3 + c] = a.At(r, 0) * b.At(0, c) + a.At(r, 1) * b.At(1, c) + a.At(r, 2) * b.At(2, c);
+        for (int c = 0; c < 3; c++)
+            product[r * 3 + c] = a.At(r, 0) * b.At(0, c) + a.At(r, 1) * b.At(1, c) + a.At(r, 2) * b.At(2, c);
         return FromRows(product);
     }
 
@@ -209,9 +406,14 @@ public readonly struct CellOrientation : IEquatable<CellOrientation>
     private int Row(int row, Vector3Int v) => unchecked(At(row, 0) * v.X + At(row, 1) * v.Y + At(row, 2) * v.Z);
 
     public bool Equals(CellOrientation other) => _index == other._index;
+
     public override bool Equals(object? obj) => obj is CellOrientation o && Equals(o);
+
     public override int GetHashCode() => _index;
+
     public static bool operator ==(CellOrientation a, CellOrientation b) => a.Equals(b);
+
     public static bool operator !=(CellOrientation a, CellOrientation b) => !a.Equals(b);
+
     public override string ToString() => $"CellOrientation({Index}: up {Up}, {QuarterTurns} turns)";
 }

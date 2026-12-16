@@ -22,8 +22,7 @@ public class UIActionBatchDecoderTests
     public void ActionBatchesDecodeTheEventsTheyCarry()
     {
         byte[] text = Encoding.UTF8.GetBytes("hello");
-        byte[] moved = ActionRecord(4, 9, UIEventId.Hover, UIEventPhase.Update,
-            UIActionPayloadKind.Pointer, data =>
+        byte[] moved = ActionRecord(4, 9, UIEventId.Hover, UIEventPhase.Update, UIActionPayloadKind.Pointer, data =>
         {
             WriteU64(data, 0, 1);
             WriteF32(data, 20, 12.5f);
@@ -33,8 +32,7 @@ public class UIActionBatchDecoderTests
             WriteF32(data, 36, 1.0f);
             WriteU32(data, 40, 2);
         });
-        byte[] changed = ActionRecord(4, 10, UIEventId.Change, UIEventPhase.End,
-            UIActionPayloadKind.Value, data =>
+        byte[] changed = ActionRecord(4, 10, UIEventId.Change, UIEventPhase.End, UIActionPayloadKind.Value, data =>
         {
             WriteU32(data, 0, (uint)UIValueKind.Text);
             WriteU32(data, 8, (uint)(ArenaStart + (2 * EventBytes)));
@@ -68,8 +66,7 @@ public class UIActionBatchDecoderTests
     [Fact]
     public void ChangedValuesDecodeTheirTypedNumber()
     {
-        byte[] changed = ActionRecord(2, 5, UIEventId.Change, UIEventPhase.End,
-            UIActionPayloadKind.Value, data =>
+        byte[] changed = ActionRecord(2, 5, UIEventId.Change, UIEventPhase.End, UIActionPayloadKind.Value, data =>
         {
             WriteU32(data, 0, (uint)UIValueKind.Number);
             BinaryPrimitives.WriteDoubleLittleEndian(data.AsSpan(8, 8), 0.75);
@@ -86,8 +83,9 @@ public class UIActionBatchDecoderTests
     public void CollectionActionsRetainTheirAuthoredControlAndRow()
     {
         byte[] context = Encoding.UTF8.GetBytes("field-valueoriginal-row");
-        byte[] action = ActionRecord(2, 5, UIEventId.Mount, UIEventPhase.Start,
-            UIActionPayloadKind.Mount, data => WriteU32(data, 0, 1));
+        byte[] action = ActionRecord(2, 5, UIEventId.Mount, UIEventPhase.Start, UIActionPayloadKind.Mount, data =>
+            WriteU32(data, 0, 1)
+        );
         WriteU32(action, 200, ArenaStart + EventBytes);
         WriteU32(action, 204, 11);
         WriteU32(action, 208, 1);
@@ -113,11 +111,9 @@ public class UIActionBatchDecoderTests
         WriteU64(error, 8, 12);
         WriteU64(error, 16, 3);
 
-        UIActionBatch batch = UIActionBatch.Decode(
-            Message(2, 12, Array.Empty<byte[]>(), Array.Empty<byte>(), error));
+        UIActionBatch batch = UIActionBatch.Decode(Message(2, 12, Array.Empty<byte[]>(), Array.Empty<byte>(), error));
 
-        UIActionReadError.CursorOverrun overrun =
-            Assert.IsType<UIActionReadError.CursorOverrun>(batch.Error);
+        UIActionReadError.CursorOverrun overrun = Assert.IsType<UIActionReadError.CursorOverrun>(batch.Error);
         Assert.Equal(new UIActionCursor(12), overrun.OldestAvailable);
         Assert.Equal(3ul, overrun.OldestFrame);
         Assert.Empty(batch.Events);
@@ -126,70 +122,70 @@ public class UIActionBatchDecoderTests
     [Fact]
     public void PayloadsThatDoNotBelongToTheirActionAreRejected()
     {
-        byte[] mounted = ActionRecord(1, 1, UIEventId.Mount, UIEventPhase.Start,
-            UIActionPayloadKind.Pointer, data => WriteF32(data, 36, 1.0f));
+        byte[] mounted = ActionRecord(1, 1, UIEventId.Mount, UIEventPhase.Start, UIActionPayloadKind.Pointer, data =>
+            WriteF32(data, 36, 1.0f)
+        );
 
-        Assert.Throws<InvalidDataException>(
-            () => UIActionBatch.Decode(Message(0, 2, new[] { mounted }, Array.Empty<byte>())));
+        Assert.Throws<InvalidDataException>(() =>
+            UIActionBatch.Decode(Message(0, 2, new[] { mounted }, Array.Empty<byte>()))
+        );
     }
 
     [Fact]
     public void TextThatIsNotUtf8IsRejected()
     {
         byte[] text = new byte[] { 0xff, 0xfe };
-        byte[] changed = ActionRecord(1, 1, UIEventId.Change, UIEventPhase.End,
-            UIActionPayloadKind.Value, data =>
+        byte[] changed = ActionRecord(1, 1, UIEventId.Change, UIEventPhase.End, UIActionPayloadKind.Value, data =>
         {
             WriteU32(data, 0, (uint)UIValueKind.Text);
             WriteU32(data, 8, (uint)(ArenaStart + EventBytes));
             WriteU32(data, 12, (uint)text.Length);
         });
 
-        Assert.Throws<InvalidDataException>(
-            () => UIActionBatch.Decode(Message(0, 2, new[] { changed }, text)));
+        Assert.Throws<InvalidDataException>(() => UIActionBatch.Decode(Message(0, 2, new[] { changed }, text)));
     }
 
     [Fact]
     public void ReferencesOutsideTheArenaAreRejected()
     {
-        byte[] changed = ActionRecord(1, 1, UIEventId.Change, UIEventPhase.End,
-            UIActionPayloadKind.Value, data =>
+        byte[] changed = ActionRecord(1, 1, UIEventId.Change, UIEventPhase.End, UIActionPayloadKind.Value, data =>
         {
             WriteU32(data, 0, (uint)UIValueKind.Text);
             WriteU32(data, 8, 4096);
             WriteU32(data, 12, 4);
         });
 
-        Assert.Throws<InvalidDataException>(
-            () => UIActionBatch.Decode(Message(0, 2, new[] { changed }, Array.Empty<byte>())));
+        Assert.Throws<InvalidDataException>(() =>
+            UIActionBatch.Decode(Message(0, 2, new[] { changed }, Array.Empty<byte>()))
+        );
     }
 
     [Fact]
     public void PanStartsThatReportMovementOfTheirOwnAreRejected()
     {
-        byte[] pan = ActionRecord(1, 1, UIEventId.Pan, UIEventPhase.Start,
-            UIActionPayloadKind.Pointer, data =>
+        byte[] pan = ActionRecord(1, 1, UIEventId.Pan, UIEventPhase.Start, UIActionPayloadKind.Pointer, data =>
         {
             WriteF32(data, 28, 1.0f);
             WriteF32(data, 36, 1.0f);
         });
 
-        Assert.Throws<InvalidDataException>(
-            () => UIActionBatch.Decode(Message(0, 2, new[] { pan }, Array.Empty<byte>())));
+        Assert.Throws<InvalidDataException>(() =>
+            UIActionBatch.Decode(Message(0, 2, new[] { pan }, Array.Empty<byte>()))
+        );
     }
 
     [Fact]
     public void InactiveUnionFieldsThatAreNotZeroAreRejected()
     {
-        byte[] mounted = ActionRecord(1, 1, UIEventId.Mount, UIEventPhase.Start,
-            UIActionPayloadKind.Mount, data =>
+        byte[] mounted = ActionRecord(1, 1, UIEventId.Mount, UIEventPhase.Start, UIActionPayloadKind.Mount, data =>
         {
             WriteU32(data, 0, 2);
             data[119] = 1;
         });
 
-        Assert.Throws<InvalidDataException>(
-            () => UIActionBatch.Decode(Message(0, 2, new[] { mounted }, Array.Empty<byte>())));
+        Assert.Throws<InvalidDataException>(() =>
+            UIActionBatch.Decode(Message(0, 2, new[] { mounted }, Array.Empty<byte>()))
+        );
     }
 
     [Fact]
@@ -239,7 +235,10 @@ public class UIActionBatchDecoderTests
         WriteU32(message, 0, uint.MaxValue);
 
         var error = Assert.Throws<InvalidDataException>(() => UIActionBatch.Decode(message));
-        Assert.Equal($"UI message header: unsupported version {uint.MaxValue}; expected {UIAbi.Schema}.", error.Message);
+        Assert.Equal(
+            $"UI message header: unsupported version {uint.MaxValue}; expected {UIAbi.Schema}.",
+            error.Message
+        );
     }
 
     /// <summary>One action record addressed to element 3, generation 1.</summary>
@@ -249,7 +248,8 @@ public class UIActionBatchDecoderTests
         UIEventId @event,
         UIEventPhase phase,
         UIActionPayloadKind payloadKind,
-        Action<byte[]> writePayload)
+        Action<byte[]> writePayload
+    )
     {
         byte[] record = new byte[EventBytes];
         WriteU64(record, 0, frame);
@@ -278,7 +278,8 @@ public class UIActionBatchDecoderTests
         ulong nextCursor,
         IReadOnlyList<byte[]> events,
         byte[] arenaTail,
-        byte[]? error = null)
+        byte[]? error = null
+    )
     {
         int listBytes = events.Count * EventBytes;
         int arenaBytes = listBytes + arenaTail.Length;

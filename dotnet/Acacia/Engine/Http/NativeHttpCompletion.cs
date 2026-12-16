@@ -8,7 +8,8 @@ internal sealed record NativeHttpCompletion(
     ulong RequestId,
     ushort StatusCode,
     byte[] Body,
-    IReadOnlyList<KeyValuePair<string, string>> Headers)
+    IReadOnlyList<KeyValuePair<string, string>> Headers
+)
 {
     internal static long EstimateBytes(HttpBackendResponse response)
     {
@@ -32,19 +33,14 @@ internal sealed record NativeHttpCompletion(
             foreach (KeyValuePair<string, string> header in Headers)
             {
                 bytes = checked(
-                    bytes
-                    + 8
-                    + Encoding.UTF8.GetByteCount(header.Key)
-                    + Encoding.UTF8.GetByteCount(header.Value));
+                    bytes + 8 + Encoding.UTF8.GetByteCount(header.Key) + Encoding.UTF8.GetByteCount(header.Value)
+                );
             }
             return bytes;
         }
     }
 
-    internal static NativeHttpCompletion Create(
-        ulong generation,
-        ulong requestId,
-        HttpBackendResponse response)
+    internal static NativeHttpCompletion Create(ulong generation, ulong requestId, HttpBackendResponse response)
     {
         var headers = new List<KeyValuePair<string, string>>();
         foreach ((string name, IReadOnlyList<string> values) in response.Headers)
@@ -57,7 +53,8 @@ internal sealed record NativeHttpCompletion(
             requestId,
             checked((ushort)response.StatusCode),
             response.Body.ToArray(),
-            headers.AsReadOnly());
+            headers.AsReadOnly()
+        );
     }
 
     internal static NativeHttpCompletion Error(ulong generation, ulong requestId, ushort statusCode) =>

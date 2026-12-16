@@ -20,12 +20,16 @@ internal static class GizmoDrawers
     };
 
     [ThreadStatic]
-    private static List<GizmoShape>? drawing;
+    private static List<GizmoShape>? _drawing;
 
     internal static void Add(GizmoShape shape) =>
-        (drawing ?? throw new InvalidOperationException("EditorGizmos draws only inside a [DrawGizmo] method.")).Add(shape);
+        (_drawing ?? throw new InvalidOperationException("EditorGizmos draws only inside a [DrawGizmo] method.")).Add(
+            shape
+        );
 
-    /// <summary>Run <paramref name="request"/>'s batch with <paramref name="drawers"/> and return the result as camelCase JSON.</summary>
+    /// <summary>
+    /// Run <paramref name="request"/>'s batch with <paramref name="drawers"/> and return the result as camelCase JSON.
+    /// </summary>
     internal static byte[] Draw(IReadOnlyList<GizmoDrawerEntry> drawers, byte[] request)
     {
         var batch = JsonSerializer.Deserialize<GizmoBatch>(request, JsonOptions)
@@ -35,7 +39,8 @@ internal static class GizmoDrawers
         foreach (var run in batch.Runs)
         {
             var drawer = drawers.FirstOrDefault(entry =>
-                entry.Component == batch.Component && entry.TypeName == run.TypeName && entry.MethodName == run.Method);
+                entry.Component == batch.Component && entry.TypeName == run.TypeName && entry.MethodName == run.Method
+            );
             if (drawer is null)
             {
                 errors.Add($"Gizmo drawer '{run.TypeName}.{run.Method}' is not loaded.");
@@ -44,12 +49,13 @@ internal static class GizmoDrawers
 
             foreach (var index in run.Targets)
             {
-                var target = index >= 0 && index < batch.Targets.Count
-                    ? batch.Targets[index]
-                    : throw new InvalidOperationException($"Gizmo batch target {index} does not exist.");
+                var target =
+                    index >= 0 && index < batch.Targets.Count
+                        ? batch.Targets[index]
+                        : throw new InvalidOperationException($"Gizmo batch target {index} does not exist.");
                 var drawn = new List<GizmoShape>();
-                var previous = drawing;
-                drawing = drawn;
+                var previous = _drawing;
+                _drawing = drawn;
                 try
                 {
                     drawer.Draw(target);
@@ -58,11 +64,13 @@ internal static class GizmoDrawers
                 catch (Exception error)
                 {
                     errors.Add(
-                        $"Gizmo drawer '{run.TypeName}.{run.Method}' failed on node '{target.Node}': {error.GetType().Name}: {error.Message}");
+                        $"Gizmo drawer '{run.TypeName}.{run.Method}' failed on node '{target.Node}': "
+                            + $"{error.GetType().Name}: {error.Message}"
+                    );
                 }
                 finally
                 {
-                    drawing = previous;
+                    _drawing = previous;
                 }
             }
         }
@@ -72,14 +80,17 @@ internal static class GizmoDrawers
 
     internal static Action<GizmoBatchTarget> Bind<T>(Action<GizmoTarget<T>, GizmoType> draw)
         where T : AcaciaScript =>
-        target => draw(
-            new GizmoTarget<T>(
-                new NodeRef(target.Node),
-                Vector(target.Position),
-                new Quaternion(target.Rotation[0], target.Rotation[1], target.Rotation[2], target.Rotation[3]),
-                Vector(target.Scale),
-                target.Fields),
-            target.Selected ? GizmoType.Selected : GizmoType.NotSelected);
+        target =>
+            draw(
+                new GizmoTarget<T>(
+                    new NodeRef(target.Node),
+                    Vector(target.Position),
+                    new Quaternion(target.Rotation[0], target.Rotation[1], target.Rotation[2], target.Rotation[3]),
+                    Vector(target.Scale),
+                    target.Fields
+                ),
+                target.Selected ? GizmoType.Selected : GizmoType.NotSelected
+            );
 
     private static Vector3 Vector(float[] value) => new(value[0], value[1], value[2]);
 }

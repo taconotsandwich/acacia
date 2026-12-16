@@ -42,8 +42,16 @@ public sealed class TextInputSession : IDisposable
             string text = ReadComposition(out byte[] bytes, out (int Start, int End)? selection);
             if (selection is not { } bytesSelected)
                 return new Range(text.Length, text.Length);
-            int start = RuntimeReferenceGuards.StrictUtf8.GetCharCount(bytes, 0, Math.Clamp(bytesSelected.Start, 0, bytes.Length));
-            int end = RuntimeReferenceGuards.StrictUtf8.GetCharCount(bytes, 0, Math.Clamp(bytesSelected.End, 0, bytes.Length));
+            int start = RuntimeReferenceGuards.StrictUtf8.GetCharCount(
+                bytes,
+                0,
+                Math.Clamp(bytesSelected.Start, 0, bytes.Length)
+            );
+            int end = RuntimeReferenceGuards.StrictUtf8.GetCharCount(
+                bytes,
+                0,
+                Math.Clamp(bytesSelected.End, 0, bytes.Length)
+            );
             return new Range(start, Math.Max(start, end));
         }
     }
@@ -61,9 +69,17 @@ public sealed class TextInputSession : IDisposable
             throw new InvalidOperationException("The text input session has ended.");
         bool hasArea = area != default;
         StatusCode status = NativeMethods.acacia_input_text_session_set_candidate_area(
-            _handle, area.X, area.Y, area.Width, area.Height, hasArea ? (byte)1 : (byte)0);
+            _handle,
+            area.X,
+            area.Y,
+            area.Width,
+            area.Height,
+            hasArea ? (byte)1 : (byte)0
+        );
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Text input candidate area update failed", status));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Text input candidate area update failed", status)
+            );
     }
 
     /// <summary>Ends this session's claim on text input. Ending an ended session does nothing.</summary>

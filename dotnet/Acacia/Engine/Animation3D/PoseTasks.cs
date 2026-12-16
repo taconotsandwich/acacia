@@ -11,7 +11,8 @@ internal static class PoseTasks
         BehaviorTaskContext context,
         AnimatorTarget target,
         string task,
-        out Animator3D animator)
+        out Animator3D animator
+    )
     {
         animator = null!;
         if (!AnimationTasks.TryResolveTarget(context, target, task, out EntityRef entity))

@@ -14,8 +14,22 @@ internal sealed class NetworkServerCredentialSnapshot : IDisposable
         _privateKeyDer = privateKeyDer;
     }
 
-    internal IReadOnlyList<byte[]> Certificates { get { ThrowIfDisposed(); return _certificateChainDer; } }
-    internal byte[] PrivateKey { get { ThrowIfDisposed(); return _privateKeyDer; } }
+    internal IReadOnlyList<byte[]> Certificates
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _certificateChainDer;
+        }
+    }
+    internal byte[] PrivateKey
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _privateKeyDer;
+        }
+    }
 
     internal int CertificateCount
     {

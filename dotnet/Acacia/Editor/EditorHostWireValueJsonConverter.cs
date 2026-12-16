@@ -1,14 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Acacia.Editor.Build;
-using Acacia.Editor.Diagnostics;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.Launcher;
-using Acacia.Editor.World;
-using Acacia.Editor.Undo;
-using Acacia.Editor.Viewports;
-using Acacia.Engine;
-using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
 
@@ -19,7 +10,8 @@ internal sealed class EditorHostWireValueJsonConverter : JsonConverter<EditorHos
     public override EditorHostWireValue Read(
         ref Utf8JsonReader reader,
         Type typeToConvert,
-        JsonSerializerOptions options)
+        JsonSerializerOptions options
+    )
     {
         return reader.TokenType switch
         {
@@ -30,10 +22,12 @@ internal sealed class EditorHostWireValueJsonConverter : JsonConverter<EditorHos
             JsonTokenType.String => EditorHostWireValue.String(reader.GetString() ?? string.Empty),
             JsonTokenType.StartArray => EditorHostWireValue.List(
                 JsonSerializer.Deserialize<List<EditorHostWireValue>>(ref reader, options)
-                    ?? throw new JsonException("Expected editor host list value.")),
+                    ?? throw new JsonException("Expected editor host list value.")
+            ),
             JsonTokenType.StartObject => EditorHostWireValue.Object(
                 JsonSerializer.Deserialize<Dictionary<string, EditorHostWireValue>>(ref reader, options)
-                    ?? throw new JsonException("Expected editor host object value.")),
+                    ?? throw new JsonException("Expected editor host object value.")
+            ),
             _ => throw new JsonException($"Unsupported editor host JSON token '{reader.TokenType}'."),
         };
     }
@@ -53,10 +47,7 @@ internal sealed class EditorHostWireValueJsonConverter : JsonConverter<EditorHos
         return EditorHostWireValue.F64(reader.GetDouble());
     }
 
-    public override void Write(
-        Utf8JsonWriter writer,
-        EditorHostWireValue value,
-        JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, EditorHostWireValue value, JsonSerializerOptions options)
     {
         switch (value.Kind)
         {

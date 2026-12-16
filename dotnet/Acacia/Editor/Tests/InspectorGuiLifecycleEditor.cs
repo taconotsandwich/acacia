@@ -1,6 +1,4 @@
 using Acacia.Editor.Inspection;
-using Acacia.Engine;
-using Xunit;
 
 namespace Acacia.Editor.Tests;
 
@@ -28,6 +26,5 @@ public sealed class InspectorGuiLifecycleEditor : ComponentEditor<InspectorGuiLi
 
     protected override void OnDisable() => Record("disable");
 
-    private static void Record(string call) =>
-        (AppDomain.CurrentDomain.GetData(CallsKey) as List<string>)?.Add(call);
+    private static void Record(string call) => (AppDomain.CurrentDomain.GetData(CallsKey) as List<string>)?.Add(call);
 }

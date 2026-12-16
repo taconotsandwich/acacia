@@ -1,7 +1,7 @@
 using System.Text;
 using Acacia.Shared;
-using Mono.Cecil;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
 
@@ -42,20 +42,15 @@ namespace Acacia.Weaver.Passes;
 /// </remarks>
 public sealed partial class ImportFacadePass : IWeaverPass
 {
-    private static readonly ulong FieldlessScriptLayoutId =
-        ShippedMetadataCanonicalizer.FieldlessScriptLayoutId;
-    private static readonly string SystemAssemblyName =
-        typeof(NonSerializedAttribute).Assembly.GetName().Name!;
+    private static readonly ulong FieldlessScriptLayoutId = ShippedMetadataCanonicalizer.FieldlessScriptLayoutId;
+    private static readonly string SystemAssemblyName = typeof(NonSerializedAttribute).Assembly.GetName().Name!;
     private const string EngineAssemblyName = "Acacia.Engine";
     private const string ScriptRuntimeFullName = ManagedTypeNames.ScriptRuntime;
     private const string AcaciaScriptFullName = ManagedTypeNames.AcaciaScript;
     private const string AcaciaDataAssetFullName = ManagedTypeNames.AcaciaDataAsset;
-    private const string SerializeFieldAttributeFullName =
-        ManagedTypeNames.SerializeFieldAttribute;
-    private const string ExecutionOrderAttributeFullName =
-        ManagedTypeNames.ExecutionOrderAttribute;
-    private const string RequireComponentAttributeFullName =
-        ManagedTypeNames.RequireComponentAttribute;
+    private const string SerializeFieldAttributeFullName = ManagedTypeNames.SerializeFieldAttribute;
+    private const string ExecutionOrderAttributeFullName = ManagedTypeNames.ExecutionOrderAttribute;
+    private const string RequireComponentAttributeFullName = ManagedTypeNames.RequireComponentAttribute;
 
     public string Name => "import-facade";
 
@@ -68,11 +63,14 @@ public sealed partial class ImportFacadePass : IWeaverPass
     {
         foreach (TypeDefinition type in EnumerateTypes(module.Types))
         {
-            if (type.Name == GeneratedTypeNaming.ModuleFacadeTypeName &&
-                type.IsPublic &&
-                type.Namespace.StartsWith(
+            if (
+                type.Name == GeneratedTypeNaming.ModuleFacadeTypeName
+                && type.IsPublic
+                && type.Namespace.StartsWith(
                     GeneratedTypeNaming.ModuleFacadeRootNamespace + ".",
-                    System.StringComparison.Ordinal))
+                    System.StringComparison.Ordinal
+                )
+            )
             {
                 return true;
             }
@@ -83,8 +81,8 @@ public sealed partial class ImportFacadePass : IWeaverPass
     public static bool HasGeneratedEcsManifest(ModuleDefinition module)
     {
         TypeDefinition? manifest = module.GetType("Acacia.Generated.EcsFieldManifest");
-        return manifest is not null && manifest.Fields.Any(field =>
-            field.Name == "Json" && field.IsLiteral && field.Constant is string);
+        return manifest is not null
+            && manifest.Fields.Any(field => field.Name == "Json" && field.IsLiteral && field.Constant is string);
     }
 
     /// <summary>
@@ -96,8 +94,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
         module.AssemblyReferences.Any(reference => reference.Name == EngineAssemblyName);
 
     /// <summary>The engine assembly itself, which is woven by a different path.</summary>
-    public static bool IsEngineAssembly(ModuleDefinition module) =>
-        module.Assembly.Name.Name == EngineAssemblyName;
+    public static bool IsEngineAssembly(ModuleDefinition module) => module.Assembly.Name.Name == EngineAssemblyName;
 
     /// <summary>
     /// The concrete, non-generic <c>AcaciaScript</c> subclasses in
@@ -109,16 +106,18 @@ public sealed partial class ImportFacadePass : IWeaverPass
         var scripts = new List<TypeDefinition>();
         foreach (TypeDefinition type in EnumerateTypes(module.Types))
         {
-            if (type.IsClass &&
-                !type.IsAbstract &&
-                !type.IsInterface &&
-                !type.HasGenericParameters &&
-                InheritsAcaciaScript(type))
+            if (
+                type.IsClass
+                && !type.IsAbstract
+                && !type.IsInterface
+                && !type.HasGenericParameters
+                && InheritsAcaciaScript(type)
+            )
             {
                 scripts.Add(type);
             }
         }
-        scripts.Sort((a, b) => System.String.CompareOrdinal(a.FullName, b.FullName));
+        scripts.Sort((a, b) => string.CompareOrdinal(a.FullName, b.FullName));
         return scripts;
     }
 
@@ -160,10 +159,12 @@ public sealed partial class ImportFacadePass : IWeaverPass
                 skippedNoCtor.Add(script.FullName);
                 continue;
             }
-            MethodDefinition? ctor = script.Methods.FirstOrDefault(
-                method => method.IsConstructor && !method.IsStatic &&
-                    method.Parameters.Count == 0 &&
-                    (method.IsPublic || method.IsAssembly || method.IsFamilyOrAssembly));
+            MethodDefinition? ctor = script.Methods.FirstOrDefault(method =>
+                method.IsConstructor
+                && !method.IsStatic
+                && method.Parameters.Count == 0
+                && (method.IsPublic || method.IsAssembly || method.IsFamilyOrAssembly)
+            );
             if (ctor is null)
             {
                 skippedNoCtor.Add(script.FullName);
@@ -177,9 +178,12 @@ public sealed partial class ImportFacadePass : IWeaverPass
         if (skippedNoCtor.Count != 0)
         {
             throw new WeaverException(
-                $"Acacia.Weaver : error ACACIAIMPORT003 : imported assembly " +
-                $"'{module.Assembly.Name.Name}' contains scripts without accessible parameterless " +
-                "constructors: " + string.Join(", ", skippedNoCtor.Order(StringComparer.Ordinal)) + ".");
+                $"Acacia.Weaver : error ACACIAIMPORT003 : imported assembly "
+                    + $"'{module.Assembly.Name.Name}' contains scripts without accessible parameterless "
+                    + "constructors: "
+                    + string.Join(", ", skippedNoCtor.Order(StringComparer.Ordinal))
+                    + "."
+            );
         }
 
         if (!containsFacade)
@@ -194,9 +198,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
         {
             if (!current.IsNested)
                 continue;
-            if (!current.IsNestedPublic &&
-                !current.IsNestedAssembly &&
-                !current.IsNestedFamilyOrAssembly)
+            if (!current.IsNestedPublic && !current.IsNestedAssembly && !current.IsNestedFamilyOrAssembly)
             {
                 return false;
             }
@@ -216,17 +218,26 @@ public sealed partial class ImportFacadePass : IWeaverPass
         int executionOrder = 0;
         foreach (CustomAttribute attr in script.CustomAttributes)
         {
-            if (IsEngineType(attr.AttributeType, ExecutionOrderAttributeFullName) &&
-                attr.ConstructorArguments.Count == 1 &&
-                attr.ConstructorArguments[0].Value is int order)
+            if (
+                IsEngineType(attr.AttributeType, ExecutionOrderAttributeFullName)
+                && attr.ConstructorArguments.Count == 1
+                && attr.ConstructorArguments[0].Value is int order
+            )
             {
                 executionOrder = order;
             }
         }
 
         return new ScriptModel(
-            script, ctor, fullName, typeId, mask, executionOrder,
-            ReadRequiredComponents(script), ScriptDimension(script));
+            script,
+            ctor,
+            fullName,
+            typeId,
+            mask,
+            executionOrder,
+            ReadRequiredComponents(script),
+            ScriptDimension(script)
+        );
     }
 
     // [RequireComponent] on the script and on every base class above it, since
@@ -241,27 +252,28 @@ public sealed partial class ImportFacadePass : IWeaverPass
         {
             foreach (CustomAttribute attr in current.CustomAttributes)
             {
-                if (!IsEngineType(attr.AttributeType, RequireComponentAttributeFullName) ||
-                    attr.ConstructorArguments.Count != 1 ||
-                    attr.ConstructorArguments[0].Value is not TypeReference requiredType)
+                if (
+                    !IsEngineType(attr.AttributeType, RequireComponentAttributeFullName)
+                    || attr.ConstructorArguments.Count != 1
+                    || attr.ConstructorArguments[0].Value is not TypeReference requiredType
+                )
                 {
                     continue;
                 }
                 string requiredName = requiredType.FullName.Replace('/', '.');
                 TypeDefinition? resolved = TryResolve(requiredType);
-                bool isScript = resolved is not null &&
-                    InheritsEngineType(resolved, ManagedTypeNames.AcaciaScript);
+                bool isScript = resolved is not null && InheritsEngineType(resolved, ManagedTypeNames.AcaciaScript);
                 bool isEngineComponent =
-                    resolved?.Module.Assembly.Name.Name == EngineAssemblyName ||
-                    requiredType.Scope.Name == EngineAssemblyName;
+                    resolved?.Module.Assembly.Name.Name == EngineAssemblyName
+                    || requiredType.Scope.Name == EngineAssemblyName;
                 string key = isScript
                     ? "script://GameAssembly/" + requiredName
                     : ComponentDescriptorKeys.DescriptorKeyForComponent(requiredType.Name, isEngineComponent);
                 if (!keys.Add(key))
                     continue;
-                required.Add(new RequiredComponent(
-                    key,
-                    isScript ? XxHash64.Hash(Encoding.UTF8.GetBytes(requiredName)) : null));
+                required.Add(
+                    new RequiredComponent(key, isScript ? XxHash64.Hash(Encoding.UTF8.GetBytes(requiredName)) : null)
+                );
             }
         }
         return required;
@@ -272,9 +284,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
     private static TypeDefinition? ResolveGameBase(TypeDefinition type)
     {
         TypeDefinition? baseType = type.BaseType is null ? null : TryResolve(type.BaseType);
-        return baseType is null || baseType.Module.Assembly.Name.Name == EngineAssemblyName
-            ? null
-            : baseType;
+        return baseType is null || baseType.Module.Assembly.Name.Name == EngineAssemblyName ? null : baseType;
     }
 
     private static TypeDefinition? TryResolve(TypeReference type)
@@ -305,12 +315,16 @@ public sealed partial class ImportFacadePass : IWeaverPass
         {
             if (!ownersById.TryAdd(model.TypeId, model.FullName))
             {
-                throw new WeaverException(string.Format(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    "script type ID 0x{0:X16} is claimed by both {1} and {2}.",
-                    model.TypeId, ownersById[model.TypeId], model.FullName));
+                throw new WeaverException(
+                    string.Format(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        "script type ID 0x{0:X16} is claimed by both {1} and {2}.",
+                        model.TypeId,
+                        ownersById[model.TypeId],
+                        model.FullName
+                    )
+                );
             }
         }
     }
-
 }

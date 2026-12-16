@@ -6,6 +6,7 @@ namespace Acacia.Weaver.TestFixtures;
 public struct AggregateKey
 {
     public int Code;
+
     [SerializeField]
     private float _weight;
 

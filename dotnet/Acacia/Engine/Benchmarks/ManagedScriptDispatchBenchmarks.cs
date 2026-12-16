@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using Acacia.Engine.UI;
-using Acacia.Engine;
 using BenchmarkDotNet.Attributes;
 
 namespace Acacia.Engine.Benchmarks;
@@ -63,9 +62,9 @@ public class ManagedScriptDispatchBenchmarks
         internal static DispatchFixture Create(int scriptCount, ulong sampleSeed)
         {
             int entriesOffset = ScriptPacketWire.Align8(
-                ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
-            int usedBytes = checked(
-                entriesOffset + scriptCount * ScriptPacketWire.DispatchPhaseEntrySize);
+                ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize
+            );
+            int usedBytes = checked(entriesOffset + scriptCount * ScriptPacketWire.DispatchPhaseEntrySize);
             var request = new byte[usedBytes];
             var packet = new byte[usedBytes];
             var handles = new ulong[scriptCount];
@@ -84,7 +83,9 @@ public class ManagedScriptDispatchBenchmarks
                     checked((uint)(scriptCount * ScriptPacketWire.DispatchPhaseEntrySize)),
                     sampleEpoch,
                     0,
-                    1));
+                    1
+                )
+            );
             ScriptPacketWire.WriteDispatchPhase(
                 request.AsSpan(ScriptPacketWire.HeaderSize),
                 new ScriptDispatchPhaseRecord(
@@ -92,7 +93,9 @@ public class ManagedScriptDispatchBenchmarks
                     checked((uint)entriesOffset),
                     checked((uint)scriptCount),
                     sampleEpoch,
-                    1f / 60f));
+                    1f / 60f
+                )
+            );
             ulong entityBase = 0x0000000100000001UL + (sampleSeed & 0x000000000000ffffUL);
             for (int index = 0; index < scriptCount; index++)
             {
@@ -101,12 +104,15 @@ public class ManagedScriptDispatchBenchmarks
                 ScriptPacketWire.WriteDispatchPhaseEntry(
                     request.AsSpan(
                         entriesOffset + index * ScriptPacketWire.DispatchPhaseEntrySize,
-                        ScriptPacketWire.DispatchPhaseEntrySize),
+                        ScriptPacketWire.DispatchPhaseEntrySize
+                    ),
                     new ScriptDispatchPhaseEntry(
                         handle,
                         checked(entityBase + (ulong)index),
                         1,
-                        ScriptDispatchEntryFlags.Invoke));
+                        ScriptDispatchEntryFlags.Invoke
+                    )
+                );
             }
             return new DispatchFixture(request, packet, handles);
         }
@@ -117,11 +123,27 @@ public class ManagedScriptDispatchBenchmarks
             const int length = 24 + UIAbi.UIActionEvent.Size;
             int used = entries + 8 + ScriptPacketWire.Align8(length);
             var request = new byte[used];
-            ScriptPacketWire.WriteHeader(request, new ScriptPacketHeader(
-                ScriptPacketOpcode.DispatchControl, ScriptPacketFlags.None, ScriptPacketStatus.Ok,
-                (uint)used, 0, 1, ScriptPacketWire.HeaderSize, entries, (uint)(used - entries), 1, 0, 1));
-            ScriptPacketWire.WriteDispatchControl(request.AsSpan(ScriptPacketWire.HeaderSize),
-                new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUIEvent, entries, 1, 1, 0));
+            ScriptPacketWire.WriteHeader(
+                request,
+                new ScriptPacketHeader(
+                    ScriptPacketOpcode.DispatchControl,
+                    ScriptPacketFlags.None,
+                    ScriptPacketStatus.Ok,
+                    (uint)used,
+                    0,
+                    1,
+                    ScriptPacketWire.HeaderSize,
+                    entries,
+                    (uint)(used - entries),
+                    1,
+                    0,
+                    1
+                )
+            );
+            ScriptPacketWire.WriteDispatchControl(
+                request.AsSpan(ScriptPacketWire.HeaderSize),
+                new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUIEvent, entries, 1, 1, 0)
+            );
             var body = request.AsSpan(entries);
             BinaryPrimitives.WriteUInt32LittleEndian(body, length);
             BinaryPrimitives.WriteUInt32LittleEndian(body[12..], 1);
@@ -129,10 +151,14 @@ public class ManagedScriptDispatchBenchmarks
             var action = body[32..];
             BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.@event..], (uint)UIEventId.Click);
             BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.phase..], (uint)UIEventPhase.End);
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.dispatch_phase..],
-                (uint)UIDispatchPhase.Target);
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.payload..],
-                (uint)UIActionPayloadKind.Pointer);
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                action[UIAbi.UIActionEvent.dispatch_phase..],
+                (uint)UIDispatchPhase.Target
+            );
+            BinaryPrimitives.WriteUInt32LittleEndian(
+                action[UIAbi.UIActionEvent.payload..],
+                (uint)UIActionPayloadKind.Pointer
+            );
             return new DispatchFixture(request, new byte[used], []);
         }
 
@@ -140,9 +166,7 @@ public class ManagedScriptDispatchBenchmarks
         {
             _request.CopyTo(_packet, 0);
             fixed (byte* packet = _packet)
-                return ScriptBridge.InvokeDispatchPacket(
-                    (nint)packet,
-                    checked((uint)_packet.Length));
+                return ScriptBridge.InvokeDispatchPacket((nint)packet, checked((uint)_packet.Length));
         }
 
         internal uint DispatchUI()

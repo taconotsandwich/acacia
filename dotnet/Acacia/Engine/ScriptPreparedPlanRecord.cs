@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptPreparedPlanRecord(
@@ -7,4 +6,5 @@ internal readonly record struct ScriptPreparedPlanRecord(
     uint AdoptedOffset,
     uint AdoptedCount,
     uint RetiredOffset,
-    uint RetiredCount);
+    uint RetiredCount
+);

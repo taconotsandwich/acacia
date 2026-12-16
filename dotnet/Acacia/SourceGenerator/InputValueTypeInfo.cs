@@ -21,7 +21,7 @@ namespace Acacia.SourceGenerator
         }
 
         public string Name { get; }
-        public IReadOnlyList<InputValueFieldInfo> Fields { get { return _fields; } }
+        public IReadOnlyList<InputValueFieldInfo> Fields => _fields;
 
         public void AddField(InputValueFieldInfo field)
         {

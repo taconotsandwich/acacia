@@ -25,24 +25,26 @@ internal struct FfiHttpStats
     internal ulong PeakPendingRequests;
     internal ulong PeakPendingBytes;
 
-    internal readonly HttpServerStats ToManaged() => new(
-        Generation,
-        AcceptedConnections,
-        ActiveConnections,
-        RejectedConnections,
-        ReceivedRequests,
-        AcceptedRequests,
-        CompletedRequests,
-        RejectedRequests,
-        TimedOutRequests,
-        AbortedRequests,
-        RequestBytes,
-        ResponseBytes,
-        ActiveRequests,
-        PendingRequests,
-        PendingBytes,
-        QueuedRequests,
-        PeakPendingRequests,
-        PeakPendingBytes);
+    internal readonly HttpServerStats ToManaged() =>
+        new(
+            Generation,
+            AcceptedConnections,
+            ActiveConnections,
+            RejectedConnections,
+            ReceivedRequests,
+            AcceptedRequests,
+            CompletedRequests,
+            RejectedRequests,
+            TimedOutRequests,
+            AbortedRequests,
+            RequestBytes,
+            ResponseBytes,
+            ActiveRequests,
+            PendingRequests,
+            PendingBytes,
+            QueuedRequests,
+            PeakPendingRequests,
+            PeakPendingBytes
+        );
 }
 #endif

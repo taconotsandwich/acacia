@@ -2,7 +2,4 @@
 
 namespace Acacia.Engine.Rendering;
 
-public sealed record GraphicsQueueInfo(
-    uint FamilyIndex,
-    uint QueueCount,
-    GraphicsQueueCapabilities Capabilities);
+public sealed record GraphicsQueueInfo(uint FamilyIndex, uint QueueCount, GraphicsQueueCapabilities Capabilities);

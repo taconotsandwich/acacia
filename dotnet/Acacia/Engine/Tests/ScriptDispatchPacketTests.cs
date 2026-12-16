@@ -9,8 +9,7 @@ namespace Acacia.Engine.Tests;
 public sealed partial class ScriptDispatchPacketTests : IDisposable
 {
     private const int Capacity = ScriptPacketWire.HeaderSize + ScriptPacketWire.MaxUtf8Bytes;
-    private const int CanonicalEntryOffset =
-        ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
+    private const int CanonicalEntryOffset = ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
     private const ulong AttachmentEntityBits = 0x0000000100000001;
 
     public ScriptDispatchPacketTests()
@@ -37,8 +36,9 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         int received = 0;
         var faulting = new UI.UIListenerId(1);
         var next = new UI.UIListenerId(2);
-        UI.UIPresentation.RegisterListenerForTests(
-            faulting, _ => throw new InvalidOperationException("listener fixture"));
+        UI.UIPresentation.RegisterListenerForTests(faulting, _ =>
+            throw new InvalidOperationException("listener fixture")
+        );
         UI.UIPresentation.RegisterListenerForTests(next, evt =>
         {
             Assert.True(evt.Cancelable);
@@ -62,15 +62,19 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
     public void AddEventListenerRejectsNullBeforeContactingTheWorld()
     {
         var presentation = new UI.UIPresentation(default);
-        Assert.Throws<ArgumentNullException>(() => presentation.AddEventListener(
-            default, UI.UIEventId.Click, UI.UIEventPhase.End, default, null!));
+        Assert.Throws<ArgumentNullException>(() =>
+            presentation.AddEventListener(default, UI.UIEventId.Click, UI.UIEventPhase.End, default, null!)
+        );
     }
 
     [Fact]
     public void PassiveUIEventCannotCancelButCanStopPropagation()
     {
-        var action = UI.UIWire.ReadEngineUIEvent(UIDispatchRequest().AsSpan(
-            CanonicalEntryOffset + 16, UI.UIAbi.UIActionEvent.Size), 0, 0);
+        var action = UI.UIWire.ReadEngineUIEvent(
+            UIDispatchRequest().AsSpan(CanonicalEntryOffset + 16, UI.UIAbi.UIActionEvent.Size),
+            0,
+            0
+        );
         var evt = new UI.UIEvent(action, passive: true, outcome: 0);
         evt.PreventDefault();
         evt.StopPropagation();
@@ -94,8 +98,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             UI.UIListener callbackB = CompileListenerDelegate(kept, "ListenerB");
             UI.UIPresentation.RegisterListenerForTests(idA, callbackA, elementA);
             UI.UIPresentation.RegisterListenerForTests(idB, callbackB, elementB);
-            UI.UIPresentation.RemoveNativeListenerForTests = (element, listener) =>
-                released.Add((element, listener));
+            UI.UIPresentation.RemoveNativeListenerForTests = (element, listener) => released.Add((element, listener));
 
             UI.UIPresentation.ReleaseGameplayAssembly(unloading);
 
@@ -114,9 +117,12 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
     }
 
     private static UI.UIListener CompileListenerDelegate(
-        System.Runtime.Loader.AssemblyLoadContext context, string typeName)
+        System.Runtime.Loader.AssemblyLoadContext context,
+        string typeName
+    )
     {
-        string source = $"using Acacia.Engine.UI; public static class {typeName} "
+        string source =
+            $"using Acacia.Engine.UI; public static class {typeName} "
             + "{ public static void OnEvent(UIEvent e) { } }";
         var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source);
         var references = new[]
@@ -129,7 +135,9 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             [tree],
             references,
             new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(
-                Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+                Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary
+            )
+        );
         using var stream = new MemoryStream();
         var emit = compilation.Emit(stream);
         Assert.True(emit.Success, string.Join(System.Environment.NewLine, emit.Diagnostics));
@@ -144,12 +152,27 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         int length = 8 + 16 * listeners.Length + UI.UIAbi.UIActionEvent.Size;
         int used = CanonicalEntryOffset + 8 + ScriptPacketWire.Align8(length);
         var packet = new byte[Math.Max(Capacity, used)];
-        ScriptPacketWire.WriteHeader(packet, new ScriptPacketHeader(
-            ScriptPacketOpcode.DispatchControl, ScriptPacketFlags.None, ScriptPacketStatus.Ok,
-            (uint)used, 0, 1, ScriptPacketWire.HeaderSize, CanonicalEntryOffset,
-            (uint)(used - CanonicalEntryOffset), 1, 0, 1));
-        ScriptPacketWire.WriteDispatchControl(packet.AsSpan(ScriptPacketWire.HeaderSize),
-            new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUIEvent, CanonicalEntryOffset, 1, 1, 0));
+        ScriptPacketWire.WriteHeader(
+            packet,
+            new ScriptPacketHeader(
+                ScriptPacketOpcode.DispatchControl,
+                ScriptPacketFlags.None,
+                ScriptPacketStatus.Ok,
+                (uint)used,
+                0,
+                1,
+                ScriptPacketWire.HeaderSize,
+                CanonicalEntryOffset,
+                (uint)(used - CanonicalEntryOffset),
+                1,
+                0,
+                1
+            )
+        );
+        ScriptPacketWire.WriteDispatchControl(
+            packet.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUIEvent, CanonicalEntryOffset, 1, 1, 0)
+        );
         Span<byte> entry = packet.AsSpan(CanonicalEntryOffset);
         BinaryPrimitives.WriteUInt32LittleEndian(entry, (uint)length);
         BinaryPrimitives.WriteUInt32LittleEndian(entry[12..], (uint)listeners.Length);
@@ -162,10 +185,14 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         Span<byte> action = entry[(16 + 16 * listeners.Length)..];
         BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.@event..], (uint)UI.UIEventId.Click);
         BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.phase..], (uint)UI.UIEventPhase.End);
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.dispatch_phase..],
-            (uint)UI.UIDispatchPhase.Target);
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.payload..],
-            (uint)UI.UIActionPayloadKind.Pointer);
+        BinaryPrimitives.WriteUInt32LittleEndian(
+            action[UI.UIAbi.UIActionEvent.dispatch_phase..],
+            (uint)UI.UIDispatchPhase.Target
+        );
+        BinaryPrimitives.WriteUInt32LittleEndian(
+            action[UI.UIAbi.UIActionEvent.payload..],
+            (uint)UI.UIActionPayloadKind.Pointer
+        );
         return packet;
     }
 #endif
@@ -182,12 +209,11 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             byte[] packet = BuildLifecycleControls(
                 (ScriptDispatchControlKind.ApplicationFocusGained, [handle]),
                 (ScriptDispatchControlKind.ApplicationFocusLost, [handle]),
-                (ScriptDispatchControlKind.ApplicationQuit, [handle]));
+                (ScriptDispatchControlKind.ApplicationQuit, [handle])
+            );
 
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
-            Assert.Equal(
-                new[] { "gained", "lost", "quit" },
-                DispatchPacketApplicationSignalScript.Calls);
+            Assert.Equal(new[] { "gained", "lost", "quit" }, DispatchPacketApplicationSignalScript.Calls);
         }
         finally
         {
@@ -207,21 +233,14 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         try
         {
             Assert.Throws<InvalidOperationException>(() => script.PacketOwnerKey);
-            byte[] packet = BuildAttachmentControls(
-                handle,
-                typeId,
-                attachmentIdentity,
-                includeLifecycle: false);
+            byte[] packet = BuildAttachmentControls(handle, typeId, attachmentIdentity, includeLifecycle: false);
 
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
 
             Assert.Equal(
-                ScriptOwnerKey.ForScript(
-                    AttachmentEntityBits,
-                    typeId,
-                    script.ScriptLayoutId,
-                    attachmentIdentity),
-                script.PacketOwnerKey);
+                ScriptOwnerKey.ForScript(AttachmentEntityBits, typeId, script.ScriptLayoutId, attachmentIdentity),
+                script.PacketOwnerKey
+            );
         }
         finally
         {
@@ -240,11 +259,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         ulong handle = MarshalHelper.Alloc(script);
         try
         {
-            byte[] packet = BuildAttachmentControls(
-                handle,
-                typeId,
-                attachmentIdentity,
-                includeLifecycle: true);
+            byte[] packet = BuildAttachmentControls(handle, typeId, attachmentIdentity, includeLifecycle: true);
 
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
 
@@ -252,7 +267,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
                 AttachmentEntityBits,
                 typeId,
                 script.ScriptLayoutId,
-                attachmentIdentity);
+                attachmentIdentity
+            );
             Assert.Equal(expected, DispatchPacketAttachmentLifecycleScript.AwakeOwner);
             Assert.Equal(expected, DispatchPacketAttachmentLifecycleScript.EnableOwner);
         }
@@ -270,16 +286,10 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         ulong handle = MarshalHelper.Alloc(script);
         try
         {
-            byte[] packet = BuildAttachmentControls(
-                handle,
-                checked(typeId + 1),
-                0xa13,
-                includeLifecycle: false);
+            byte[] packet = BuildAttachmentControls(handle, checked(typeId + 1), 0xa13, includeLifecycle: false);
 
             Assert.Equal((uint)ScriptPacketStatus.FatalManaged, Invoke(packet));
-            Assert.Equal(
-                ScriptPacketStatus.FatalManaged,
-                ScriptPacketWire.ReadHeader(packet).Status);
+            Assert.Equal(ScriptPacketStatus.FatalManaged, ScriptPacketWire.ReadHeader(packet).Status);
             Assert.Throws<InvalidOperationException>(() => script.PacketOwnerKey);
         }
         finally
@@ -296,14 +306,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         ulong handle = MarshalHelper.Alloc(script);
         try
         {
-            byte[] packet = BuildAttachmentControls(
-                handle,
-                typeId,
-                0xa14,
-                includeLifecycle: false);
-            BinaryPrimitives.WriteUInt64LittleEndian(
-                packet.AsSpan(CanonicalEntryOffset + 24),
-                0);
+            byte[] packet = BuildAttachmentControls(handle, typeId, 0xa14, includeLifecycle: false);
+            BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(CanonicalEntryOffset + 24), 0);
 
             Assert.Equal((uint)ScriptPacketStatus.InvalidPacket, Invoke(packet));
             Assert.Throws<InvalidOperationException>(() => script.PacketOwnerKey);
@@ -352,7 +356,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
 
             uint returned = Invoke(packet);
             ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
@@ -381,16 +386,15 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
 
             uint returned = Invoke(packet);
             ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
 
             Assert.Equal((uint)ScriptPacketStatus.FatalManaged, returned);
             Assert.Equal(ScriptPacketStatus.FatalManaged, response.Status);
-            Assert.Equal(
-                ScriptPacketFlags.Response | ScriptPacketFlags.Fatal,
-                response.Flags);
+            Assert.Equal(ScriptPacketFlags.Response | ScriptPacketFlags.Fatal, response.Flags);
             Assert.NotEqual(0U, response.PayloadLength);
         }
         finally
@@ -410,20 +414,20 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
 
             uint returned = Invoke(packet);
             ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
             string detail = new UTF8Encoding(false, true).GetString(
                 packet,
                 checked((int)response.PayloadOffset),
-                checked((int)response.PayloadLength));
+                checked((int)response.PayloadLength)
+            );
 
             Assert.Equal((uint)ScriptPacketStatus.FatalManaged, returned);
             Assert.Equal(ScriptPacketStatus.FatalManaged, response.Status);
-            Assert.Equal(
-                ScriptPacketFlags.Response | ScriptPacketFlags.Fatal,
-                response.Flags);
+            Assert.Equal(ScriptPacketFlags.Response | ScriptPacketFlags.Fatal, response.Flags);
             Assert.Contains("script thread", detail);
         }
         finally
@@ -444,7 +448,8 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
 
             uint returned = Invoke(packet);
             ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);

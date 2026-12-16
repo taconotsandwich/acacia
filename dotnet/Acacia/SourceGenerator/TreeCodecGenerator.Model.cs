@@ -53,7 +53,9 @@ namespace Acacia.SourceGenerator
             /// <summary>The field path from the object that has the problem, empty for the object itself.</summary>
             public string Path { get; }
 
-            /// <summary>The first field of <see cref="Path"/>, where a diagnostic points; null for the object itself.</summary>
+            /// <summary>
+            /// The first field of <see cref="Path"/>, where a diagnostic points; null for the object itself.
+            /// </summary>
             public IFieldSymbol? Field { get; }
 
             /// <summary>This problem seen from the field <paramref name="field"/> that leads to it.</summary>
@@ -86,7 +88,9 @@ namespace Acacia.SourceGenerator
 
             public string WriteTemplate { get; private set; } = string.Empty;
 
-            /// <summary>The element of an array, list or set, the value of a dictionary, or the inner type of a nullable.</summary>
+            /// <summary>
+            /// The element of an array, list or set, the value of a dictionary, or the inner type of a nullable.
+            /// </summary>
             public Shape? Element { get; private set; }
 
             public KeyKind Keys { get; private set; }
@@ -121,7 +125,10 @@ namespace Acacia.SourceGenerator
             public static Shape Leaf(string code, string read, string write) =>
                 new Shape(ShapeKind.Leaf, code, code) { ReadTemplate = read, WriteTemplate = write };
 
-            /// <summary>An enum leaf with renamed members: <c>{1}</c> in its read template is the table of <paramref name="formerMembers"/>.</summary>
+            /// <summary>
+            /// An enum leaf with renamed members: <c>{1}</c> in its read template is the table of
+            /// <paramref name="formerMembers"/>.
+            /// </summary>
             public static Shape EnumLeaf(string code, string[] formerMembers) =>
                 new Shape(ShapeKind.Leaf, code, code)
                 {
@@ -134,7 +141,11 @@ namespace Acacia.SourceGenerator
                 new Shape(ShapeKind.Leaf, code, "!" + code) { Problem = problem };
 
             public static Shape ForObject(ObjectModel model) =>
-                new Shape(ShapeKind.Object, model.Code, "o:" + model.Code) { Object = model, IsStruct = !model.IsClass };
+                new Shape(ShapeKind.Object, model.Code, "o:" + model.Code)
+                {
+                    Object = model,
+                    IsStruct = !model.IsClass,
+                };
 
             public static Shape Reference(string code, string contract, IReadOnlyList<ObjectModel> implementers) =>
                 new Shape(ShapeKind.Reference, code, "r:" + code) { Contract = contract, Implementers = implementers };
@@ -142,7 +153,13 @@ namespace Acacia.SourceGenerator
             public static Shape Collection(ShapeKind kind, string code, Shape element) =>
                 new Shape(kind, code, KindPrefix(kind) + code + "|" + element.Key) { Element = element };
 
-            public static Shape Dictionary(string code, KeyKind keys, string keyCode, string[] keyFormerMembers, Shape value) =>
+            public static Shape Dictionary(
+                string code,
+                KeyKind keys,
+                string keyCode,
+                string[] keyFormerMembers,
+                Shape value
+            ) =>
                 new Shape(ShapeKind.Dictionary, code, "d:" + code + "|" + value.Key)
                 {
                     Element = value,
@@ -151,22 +168,27 @@ namespace Acacia.SourceGenerator
                     KeyFormerMembers = keyFormerMembers,
                 };
 
-            private static string KindPrefix(ShapeKind kind)
-            {
-                switch (kind)
+            private static string KindPrefix(ShapeKind kind) =>
+                kind switch
                 {
-                    case ShapeKind.Array: return "a:";
-                    case ShapeKind.List: return "l:";
-                    case ShapeKind.Set: return "s:";
-                    default: return "n:";
-                }
-            }
+                    ShapeKind.Array => "a:",
+                    ShapeKind.List => "l:",
+                    ShapeKind.Set => "s:",
+                    _ => "n:",
+                };
         }
 
         /// <summary>A class or struct with a codec of its own: its fields in key order.</summary>
         internal sealed class ObjectModel
         {
-            public ObjectModel(INamedTypeSymbol symbol, string code, string canonical, bool isClass, bool owned, bool dataAsset)
+            public ObjectModel(
+                INamedTypeSymbol symbol,
+                string code,
+                string canonical,
+                bool isClass,
+                bool owned,
+                bool dataAsset
+            )
             {
                 Symbol = symbol;
                 Code = code;
@@ -198,7 +220,8 @@ namespace Acacia.SourceGenerator
 
             private static bool IsIgnoreUnknownKeys(INamedTypeSymbol type) =>
                 GeneratorTypes.HasAttribute(type, attribute =>
-                    GeneratorTypes.IsEngineType(attribute, "Acacia.Engine.Serialization", "IgnoreUnknownKeysAttribute"));
+                    GeneratorTypes.IsEngineType(attribute, "Acacia.Engine.Serialization", "IgnoreUnknownKeysAttribute")
+                );
 
             /// <summary>Implements <c>ISerializationCallbacks</c>, so its codec calls the hooks.</summary>
             public bool Callbacks =>
@@ -237,7 +260,9 @@ namespace Acacia.SourceGenerator
 
             public string Name => Symbol.Name;
 
-            /// <summary>The old names <c>[FormerlyNamed]</c> lists, whose stored keys fill the field when its own is not stored.</summary>
+            /// <summary>
+            /// The old names <c>[FormerlyNamed]</c> lists, whose stored keys fill the field when its own is not stored.
+            /// </summary>
             public string[] FormerNames => GeneratorTypes.FormerNames(Symbol);
 
             public Shape Shape { get; }

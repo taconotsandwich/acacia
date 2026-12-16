@@ -19,10 +19,12 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     /// <summary>
     /// An empty inverted box suitable as an identity for <see cref="Union"/> and <see cref="MergedWithPoint"/>.
     /// </summary>
-    public static Aabb2D Empty => new(
-        new Vector2(float.PositiveInfinity, float.PositiveInfinity),
-        new Vector2(float.NegativeInfinity, float.NegativeInfinity),
-        validateOrder: false);
+    public static Aabb2D Empty =>
+        new(
+            new Vector2(float.PositiveInfinity, float.PositiveInfinity),
+            new Vector2(float.NegativeInfinity, float.NegativeInfinity),
+            validateOrder: false
+        );
 
     private Aabb2D(Vector2 min, Vector2 max, bool validateOrder)
     {
@@ -34,7 +36,8 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
             {
                 throw new ArgumentException(
                     $"{nameof(min)} must be less than or equal to {nameof(max)} componentwise.",
-                    nameof(min));
+                    nameof(min)
+                );
             }
         }
 
@@ -43,7 +46,8 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     }
 
     /// <summary>Constructs an <see cref="Aabb2D"/> from finite minimum and maximum corners.</summary>
-    public Aabb2D(Vector2 min, Vector2 max) : this(min, max, validateOrder: true) { }
+    public Aabb2D(Vector2 min, Vector2 max)
+        : this(min, max, validateOrder: true) { }
 
     /// <summary>Constructs an <see cref="Aabb2D"/> from finite minimum and maximum corners.</summary>
     public static Aabb2D FromMinMax(Vector2 min, Vector2 max) => new(min, max);
@@ -107,8 +111,10 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     /// </summary>
     public Aabb2D Union(Aabb2D other)
     {
-        if (IsEmpty) return other;
-        if (other.IsEmpty) return this;
+        if (IsEmpty)
+            return other;
+        if (other.IsEmpty)
+            return this;
         RequireFiniteCorners(nameof(Aabb2D));
         other.RequireFiniteCorners(nameof(other));
         return new(Vector2.Min(Min, other.Min), Vector2.Max(Max, other.Max), validateOrder: false);
@@ -138,10 +144,10 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     public bool ContainsPoint(Vector2 point)
     {
         RuntimeReferenceGuards.RequireFinite(point, nameof(point));
-        if (IsEmpty) return false;
+        if (IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb2D));
-        return point.X >= Min.X && point.X <= Max.X
-            && point.Y >= Min.Y && point.Y <= Max.Y;
+        return point.X >= Min.X && point.X <= Max.X && point.Y >= Min.Y && point.Y <= Max.Y;
     }
 
     /// <summary>
@@ -150,10 +156,10 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     public bool ContainsHalfOpen(Vector2 point)
     {
         RuntimeReferenceGuards.RequireFinite(point, nameof(point));
-        if (IsEmpty) return false;
+        if (IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb2D));
-        return point.X >= Min.X && point.X < Max.X
-            && point.Y >= Min.Y && point.Y < Max.Y;
+        return point.X >= Min.X && point.X < Max.X && point.Y >= Min.Y && point.Y < Max.Y;
     }
 
     /// <summary>
@@ -161,11 +167,11 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     /// </summary>
     public bool Intersects(Aabb2D other)
     {
-        if (IsEmpty || other.IsEmpty) return false;
+        if (IsEmpty || other.IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb2D));
         other.RequireFiniteCorners(nameof(other));
-        return Min.X <= other.Max.X && Max.X >= other.Min.X
-            && Min.Y <= other.Max.Y && Max.Y >= other.Min.Y;
+        return Min.X <= other.Max.X && Max.X >= other.Min.X && Min.Y <= other.Max.Y && Max.Y >= other.Min.Y;
     }
 
     /// <summary>
@@ -173,11 +179,11 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     /// </summary>
     public bool IntersectsOpen(Aabb2D other)
     {
-        if (IsEmpty || other.IsEmpty) return false;
+        if (IsEmpty || other.IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb2D));
         other.RequireFiniteCorners(nameof(other));
-        return Min.X < other.Max.X && Max.X > other.Min.X
-            && Min.Y < other.Max.Y && Max.Y > other.Min.Y;
+        return Min.X < other.Max.X && Max.X > other.Min.X && Min.Y < other.Max.Y && Max.Y > other.Min.Y;
     }
 
     /// <summary>
@@ -188,7 +194,8 @@ public readonly struct Aabb2D : IEquatable<Aabb2D>
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
-        if (IsEmpty) return false;
+        if (IsEmpty)
+            return false;
         RequireFiniteCorners(nameof(Aabb2D));
         Vector2 closest = Vector2.Clamp(center, Min, Max);
         return Vector2.DistanceSquared(closest, center) <= radius * radius;

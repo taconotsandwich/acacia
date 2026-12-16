@@ -18,7 +18,8 @@ internal static unsafe class ClockNameCodec
         string name,
         bool allowEmpty,
         Func<IntPtr, int, StatusCode> writer,
-        Action<StatusCode> check)
+        Action<StatusCode> check
+    )
     {
         ArgumentNullException.ThrowIfNull(name);
         if (allowEmpty && name.Length == 0)

@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -19,8 +18,12 @@ public sealed class AudioSpatializerTests
     public void InvalidNamesAreRejectedBeforeNativeCalls()
     {
         foreach (string name in new[] { "", " ", new string('耳', 86) })
-            Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = new AudioSpatializer(name) }));
-        Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = default(AudioSpatializer) }));
+            Assert.Throws<ArgumentException>(() =>
+                FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = new AudioSpatializer(name) })
+            );
+        Assert.Throws<ArgumentException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { Spatializer = default(AudioSpatializer) })
+        );
         foreach (string name in new[] { "", " " })
             Assert.Throws<ArgumentException>(() => Audio.SetDefaultSpatializer(new AudioSpatializer(name)));
         Assert.Throws<ArgumentException>(() => Audio.SetDefaultSpatializer(default(AudioSpatializer)));

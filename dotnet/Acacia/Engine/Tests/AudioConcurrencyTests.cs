@@ -6,7 +6,14 @@ namespace Acacia.Engine.Tests;
 public class AudioConcurrencyTests
 {
     internal static byte[] EncodeConcurrencyPayload(
-        byte kind, byte playbackKind, byte replacementKind, byte scope, byte reason, byte rule, string name)
+        byte kind,
+        byte playbackKind,
+        byte replacementKind,
+        byte scope,
+        byte reason,
+        byte rule,
+        string name
+    )
     {
         byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
         byte[] buf = new byte[6 + 4 + nameBytes.Length];
@@ -24,7 +31,8 @@ public class AudioConcurrencyTests
     [Fact]
     public void DecisionConversionKeepsIdsOwnerAndTimingAndRejectsInvalidNativeFields()
     {
-        var evt = new FfiEngineEvent {
+        var evt = new FfiEngineEvent
+        {
             EventId = EngineEventId.AudioConcurrencyDecision,
             Phase = (byte)EngineEventPhase.End,
             SourceId = ulong.MaxValue,
@@ -35,7 +43,10 @@ public class AudioConcurrencyTests
         };
         var payload = EncodeConcurrencyPayload(1, 1, 0, 0, 0, 1, "對話");
         var decision = AudioConcurrencyDecision.DecodeEngineEvent(in evt, payload);
-        Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Voice, uint.MaxValue), decision.Playback);
+        Assert.Equal(
+            new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Voice, uint.MaxValue),
+            decision.Playback
+        );
         Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Event, 42), decision.Replacement);
         Assert.Equal(ulong.MaxValue, decision.Owner);
         Assert.Equal(ulong.MaxValue - 1, decision.DspSample);
@@ -44,24 +55,45 @@ public class AudioConcurrencyTests
         for (int field = 0; field < 8; field++)
         {
             var badEvt = evt;
-            byte k = 1, pk = 1, rk = 0, sc = 0, rs = 0, rl = 1;
+            byte k = 1,
+                pk = 1,
+                rk = 0,
+                sc = 0,
+                rs = 0,
+                rl = 1;
             switch (field)
             {
-                case 0: k = 2; break;
-                case 1: pk = 2; break;
-                case 2: rk = byte.MaxValue; break;
-                case 3: sc = 3; break;
-                case 4: rs = 9; break;
-                case 5: rl = 7; break;
-                case 6: badEvt.U320 = 0; break;
-                default: k = 0; break;
+                case 0:
+                    k = 2;
+                    break;
+                case 1:
+                    pk = 2;
+                    break;
+                case 2:
+                    rk = byte.MaxValue;
+                    break;
+                case 3:
+                    sc = 3;
+                    break;
+                case 4:
+                    rs = 9;
+                    break;
+                case 5:
+                    rl = 7;
+                    break;
+                case 6:
+                    badEvt.U320 = 0;
+                    break;
+                default:
+                    k = 0;
+                    break;
             }
             byte[] badPayload = EncodeConcurrencyPayload(k, pk, rk, sc, rs, rl, "x");
-            Assert.Throws<InvalidOperationException>(
-                () => AudioConcurrencyDecision.DecodeEngineEvent(in badEvt, badPayload));
+            Assert.Throws<InvalidOperationException>(() =>
+                AudioConcurrencyDecision.DecodeEngineEvent(in badEvt, badPayload)
+            );
         }
-        byte[] unconfiguredPayload = EncodeConcurrencyPayload(
-            0, 1, byte.MaxValue, 0, 0, byte.MaxValue, "unconfigured");
+        byte[] unconfiguredPayload = EncodeConcurrencyPayload(0, 1, byte.MaxValue, 0, 0, byte.MaxValue, "unconfigured");
         decision = AudioConcurrencyDecision.DecodeEngineEvent(in evt, unconfiguredPayload);
         Assert.Null(decision.Replacement);
         Assert.Null(decision.Rule);
@@ -71,9 +103,17 @@ public class AudioConcurrencyTests
     public void PlaybackScopeKeepsCopiedUtf8GroupsOwnerAndProtectionAlive()
     {
         string[] names = ["對話", "music"];
-        using var scope = new AudioPlayScope(new AudioPlayOptions {
-            Concurrency = new AudioConcurrencyOptions { Groups = names, Owner = ulong.MaxValue, Protected = true },
-        });
+        using var scope = new AudioPlayScope(
+            new AudioPlayOptions
+            {
+                Concurrency = new AudioConcurrencyOptions
+                {
+                    Groups = names,
+                    Owner = ulong.MaxValue,
+                    Protected = true,
+                },
+            }
+        );
         names[0] = "changed";
         GC.Collect();
         var options = Marshal.PtrToStructure<FfiAudioConcurrencyOptions>(scope.Concurrency);
@@ -83,7 +123,9 @@ public class AudioConcurrencyTests
         string[] expected = ["對話", "music"];
         for (int i = 0; i < expected.Length; i++)
         {
-            var group = Marshal.PtrToStructure<FfiAudioConcurrencyGroup>(IntPtr.Add(options.Groups, i * Marshal.SizeOf<FfiAudioConcurrencyGroup>()));
+            var group = Marshal.PtrToStructure<FfiAudioConcurrencyGroup>(
+                IntPtr.Add(options.Groups, i * Marshal.SizeOf<FfiAudioConcurrencyGroup>())
+            );
             byte[] bytes = new byte[checked((int)group.Length)];
             Marshal.Copy(group.Name, bytes, 0, bytes.Length);
             Assert.Equal(expected[i], System.Text.Encoding.UTF8.GetString(bytes));
@@ -98,15 +140,24 @@ public class AudioConcurrencyTests
     [Fact]
     public void InvalidPlaybackGroupsAreRejectedBeforeNativeCalls()
     {
-        foreach (IReadOnlyList<string> groups in new IReadOnlyList<string>[] {
-            new[] { "same", "same" }, new[] { " " }, new string[] { null! },
-            Enumerable.Range(0, 9).Select(i => i.ToString()).ToArray(),
-            new[] { new string('界', 86) },
-        })
+        foreach (
+            IReadOnlyList<string> groups in new IReadOnlyList<string>[]
+            {
+                new[] { "same", "same" },
+                new[] { " " },
+                new string[] { null! },
+                Enumerable.Range(0, 9).Select(i => i.ToString()).ToArray(),
+                new[] { new string('界', 86) },
+            }
+        )
         {
             var options = new AudioConcurrencyOptions { Groups = groups };
-            Assert.ThrowsAny<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions { Concurrency = options }));
-            Assert.ThrowsAny<ArgumentException>(() => Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options }));
+            Assert.ThrowsAny<ArgumentException>(() =>
+                new AudioPlayScope(new AudioPlayOptions { Concurrency = options })
+            );
+            Assert.ThrowsAny<ArgumentException>(() =>
+                Audio.PlayPcmStream(new AudioPcmStreamOptions { Concurrency = options })
+            );
         }
     }
 
@@ -120,11 +171,23 @@ public class AudioConcurrencyTests
             LimitToOwner = true,
             RetriggerSeconds = 0.125f,
             StealFade = AudioFade.SCurve(0.000125f),
-            Ducking = new AudioConcurrencyDucking { VolumeScale = 0.5f, Mode = AudioDuckingMode.Priority, AttackSeconds = 0.025f, RecoverySeconds = 0.1f },
+            Ducking = new AudioConcurrencyDucking
+            {
+                VolumeScale = 0.5f,
+                Mode = AudioDuckingMode.Priority,
+                AttackSeconds = 0.025f,
+                RecoverySeconds = 0.1f,
+            },
         };
         Assert.Equal(32, Marshal.SizeOf<FfiAudioConcurrencySettings>());
-        Assert.Equal(16, Marshal.OffsetOf<FfiAudioConcurrencySettings>(nameof(FfiAudioConcurrencySettings.DuckVolumeScale)).ToInt32());
-        Assert.Equal(12, Marshal.OffsetOf<FfiAudioConcurrencySettings>(nameof(FfiAudioConcurrencySettings.Rule)).ToInt32());
+        Assert.Equal(
+            16,
+            Marshal.OffsetOf<FfiAudioConcurrencySettings>(nameof(FfiAudioConcurrencySettings.DuckVolumeScale)).ToInt32()
+        );
+        Assert.Equal(
+            12,
+            Marshal.OffsetOf<FfiAudioConcurrencySettings>(nameof(FfiAudioConcurrencySettings.Rule)).ToInt32()
+        );
         Assert.Equal(value, AudioConcurrencySettings.FromNative(value.ToNative()));
         Assert.Equal(1u, new AudioConcurrencySettings().ToNative().MaxCount);
     }
@@ -132,19 +195,21 @@ public class AudioConcurrencyTests
     [Fact]
     public void InvalidSettingsFailBeforeEnteringTheNativeRuntime()
     {
-        foreach (var value in new[]
-        {
-            default(AudioConcurrencySettings),
-            new AudioConcurrencySettings { MaxCount = 4097 },
-            new AudioConcurrencySettings { Rule = (AudioConcurrencyRule)255 },
-            new AudioConcurrencySettings { RetriggerSeconds = float.NaN },
-            new AudioConcurrencySettings { RetriggerSeconds = -1 },
-            new AudioConcurrencySettings { StealFade = new AudioFade { Seconds = -1 } },
-            new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { VolumeScale = 1.1f } },
-            new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { Mode = (AudioDuckingMode)255 } },
-            new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { AttackSeconds = float.NaN } },
-            new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { RecoverySeconds = -1 } },
-        })
+        foreach (
+            var value in new[]
+            {
+                default(AudioConcurrencySettings),
+                new AudioConcurrencySettings { MaxCount = 4097 },
+                new AudioConcurrencySettings { Rule = (AudioConcurrencyRule)255 },
+                new AudioConcurrencySettings { RetriggerSeconds = float.NaN },
+                new AudioConcurrencySettings { RetriggerSeconds = -1 },
+                new AudioConcurrencySettings { StealFade = new AudioFade { Seconds = -1 } },
+                new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { VolumeScale = 1.1f } },
+                new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { Mode = (AudioDuckingMode)255 } },
+                new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { AttackSeconds = float.NaN } },
+                new AudioConcurrencySettings { Ducking = new AudioConcurrencyDucking { RecoverySeconds = -1 } },
+            }
+        )
             Assert.Throws<ArgumentOutOfRangeException>(() => Audio.ConfigureConcurrency("dialogue", value));
         Assert.Throws<ArgumentException>(() => Audio.ConfigureConcurrency(" ", new()));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.ConfigureConcurrency(new string('界', 86), new()));

@@ -4,19 +4,34 @@ namespace Acacia.Engine;
 
 public sealed partial class Rigidbody3D : Component3D
 {
-    internal Rigidbody3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal Rigidbody3D(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
 
     [Range(0f, 10f)]
     public float GravityScale
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.GravityScale; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.GravityScale;
+            }
         }
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.GravityScale = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                data.GravityScale = value;
+                NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
+            }
         }
     }
 
@@ -25,12 +40,23 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.LinearDamping; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.LinearDamping;
+            }
         }
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.LinearDamping = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                data.LinearDamping = value;
+                NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
+            }
         }
     }
 
@@ -39,12 +65,23 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.AngularDamping; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.AngularDamping;
+            }
         }
         set
         {
             value = PhysicsGuards.RequireNonNegative(value, nameof(value));
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.AngularDamping = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                data.AngularDamping = value;
+                NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
+            }
         }
     }
 
@@ -52,7 +89,12 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.HasMassOverride != 0 ? data.MassOverride : null; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.HasMassOverride != 0 ? data.MassOverride : null;
+            }
         }
         set
         {
@@ -81,11 +123,22 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.FreezeRotation; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.FreezeRotation;
+            }
         }
         set
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.FreezeRotation = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                data.FreezeRotation = value;
+                NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
+            }
         }
     }
 
@@ -93,11 +146,22 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.FreezePosition; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.FreezePosition;
+            }
         }
         set
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.FreezePosition = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                data.FreezePosition = value;
+                NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
+            }
         }
     }
 
@@ -105,12 +169,23 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.BodyType; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.BodyType;
+            }
         }
         set
         {
             value = PhysicsGuards.RequireBodyType(value, nameof(value));
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                data.BodyType = value;
+                NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
+            }
         }
     }
 
@@ -119,11 +194,22 @@ public sealed partial class Rigidbody3D : Component3D
     {
         get
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); return data.CcdEnabled != 0; }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                return data.CcdEnabled != 0;
+            }
         }
         set
         {
-            unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.CcdEnabled = value ? (byte)1 : (byte)0; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
+            unsafe
+            {
+                FfiRigidbody3D data;
+                NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data));
+                data.CcdEnabled = value ? (byte)1 : (byte)0;
+                NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data));
+            }
         }
     }
 
@@ -133,8 +219,13 @@ public sealed partial class Rigidbody3D : Component3D
         force = PhysicsGuards.RequireFinite(force, nameof(force));
         unsafe
         {
-            var _force = new Vec3 { X = force.X, Y = force.Y, Z = force.Z };
-            NativeMethods.acacia_rigidbody3d_add_force(Entity.Inner, (nint)(&_force));
+            var ffiForce = new Vec3
+            {
+                X = force.X,
+                Y = force.Y,
+                Z = force.Z,
+            };
+            NativeMethods.acacia_rigidbody3d_add_force(Entity.Inner, (nint)(&ffiForce));
         }
     }
 
@@ -144,8 +235,13 @@ public sealed partial class Rigidbody3D : Component3D
         impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
         unsafe
         {
-            var _impulse = new Vec3 { X = impulse.X, Y = impulse.Y, Z = impulse.Z };
-            NativeMethods.acacia_rigidbody3d_add_impulse(Entity.Inner, (nint)(&_impulse));
+            var ffiImpulse = new Vec3
+            {
+                X = impulse.X,
+                Y = impulse.Y,
+                Z = impulse.Z,
+            };
+            NativeMethods.acacia_rigidbody3d_add_impulse(Entity.Inner, (nint)(&ffiImpulse));
         }
     }
 
@@ -155,8 +251,13 @@ public sealed partial class Rigidbody3D : Component3D
         torque = PhysicsGuards.RequireFinite(torque, nameof(torque));
         unsafe
         {
-            var _torque = new Vec3 { X = torque.X, Y = torque.Y, Z = torque.Z };
-            NativeMethods.acacia_rigidbody3d_add_torque(Entity.Inner, (nint)(&_torque));
+            var ffiTorque = new Vec3
+            {
+                X = torque.X,
+                Y = torque.Y,
+                Z = torque.Z,
+            };
+            NativeMethods.acacia_rigidbody3d_add_torque(Entity.Inner, (nint)(&ffiTorque));
         }
     }
 
@@ -166,8 +267,13 @@ public sealed partial class Rigidbody3D : Component3D
         impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
         unsafe
         {
-            var _impulse = new Vec3 { X = impulse.X, Y = impulse.Y, Z = impulse.Z };
-            NativeMethods.acacia_rigidbody3d_add_torque_impulse(Entity.Inner, (nint)(&_impulse));
+            var ffiImpulse = new Vec3
+            {
+                X = impulse.X,
+                Y = impulse.Y,
+                Z = impulse.Z,
+            };
+            NativeMethods.acacia_rigidbody3d_add_torque_impulse(Entity.Inner, (nint)(&ffiImpulse));
         }
     }
 
@@ -178,9 +284,19 @@ public sealed partial class Rigidbody3D : Component3D
         position = PhysicsGuards.RequireFinite(position, nameof(position));
         unsafe
         {
-            var _force = new Vec3 { X = force.X, Y = force.Y, Z = force.Z };
-            var _position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
-            NativeMethods.acacia_rigidbody3d_add_force_at_point(Entity.Inner, (nint)(&_force), (nint)(&_position));
+            var ffiForce = new Vec3
+            {
+                X = force.X,
+                Y = force.Y,
+                Z = force.Z,
+            };
+            var ffiPosition = new Vec3
+            {
+                X = position.X,
+                Y = position.Y,
+                Z = position.Z,
+            };
+            NativeMethods.acacia_rigidbody3d_add_force_at_point(Entity.Inner, (nint)(&ffiForce), (nint)(&ffiPosition));
         }
     }
 
@@ -191,9 +307,23 @@ public sealed partial class Rigidbody3D : Component3D
         position = PhysicsGuards.RequireFinite(position, nameof(position));
         unsafe
         {
-            var _impulse = new Vec3 { X = impulse.X, Y = impulse.Y, Z = impulse.Z };
-            var _position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
-            NativeMethods.acacia_rigidbody3d_add_impulse_at_point(Entity.Inner, (nint)(&_impulse), (nint)(&_position));
+            var ffiImpulse = new Vec3
+            {
+                X = impulse.X,
+                Y = impulse.Y,
+                Z = impulse.Z,
+            };
+            var ffiPosition = new Vec3
+            {
+                X = position.X,
+                Y = position.Y,
+                Z = position.Z,
+            };
+            NativeMethods.acacia_rigidbody3d_add_impulse_at_point(
+                Entity.Inner,
+                (nint)(&ffiImpulse),
+                (nint)(&ffiPosition)
+            );
         }
     }
 
@@ -205,9 +335,9 @@ public sealed partial class Rigidbody3D : Component3D
         {
             unsafe
             {
-                Vec3 _v;
-                NativeMethods.acacia_rigidbody3d_get_linear_velocity(Entity.Inner, (nint)(&_v));
-                return new System.Numerics.Vector3(_v.X, _v.Y, _v.Z);
+                Vec3 v;
+                NativeMethods.acacia_rigidbody3d_get_linear_velocity(Entity.Inner, (nint)(&v));
+                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
             }
         }
         set
@@ -215,8 +345,13 @@ public sealed partial class Rigidbody3D : Component3D
             value = PhysicsGuards.RequireFinite(value, nameof(value));
             unsafe
             {
-                var _v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
-                NativeMethods.acacia_rigidbody3d_set_linear_velocity(Entity.Inner, (nint)(&_v));
+                var v = new Vec3
+                {
+                    X = value.X,
+                    Y = value.Y,
+                    Z = value.Z,
+                };
+                NativeMethods.acacia_rigidbody3d_set_linear_velocity(Entity.Inner, (nint)(&v));
             }
         }
     }
@@ -229,9 +364,9 @@ public sealed partial class Rigidbody3D : Component3D
         {
             unsafe
             {
-                Vec3 _v;
-                NativeMethods.acacia_rigidbody3d_get_angular_velocity(Entity.Inner, (nint)(&_v));
-                return new System.Numerics.Vector3(_v.X, _v.Y, _v.Z);
+                Vec3 v;
+                NativeMethods.acacia_rigidbody3d_get_angular_velocity(Entity.Inner, (nint)(&v));
+                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
             }
         }
         set
@@ -239,8 +374,13 @@ public sealed partial class Rigidbody3D : Component3D
             value = PhysicsGuards.RequireFinite(value, nameof(value));
             unsafe
             {
-                var _v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
-                NativeMethods.acacia_rigidbody3d_set_angular_velocity(Entity.Inner, (nint)(&_v));
+                var v = new Vec3
+                {
+                    X = value.X,
+                    Y = value.Y,
+                    Z = value.Z,
+                };
+                NativeMethods.acacia_rigidbody3d_set_angular_velocity(Entity.Inner, (nint)(&v));
             }
         }
     }
@@ -251,8 +391,13 @@ public sealed partial class Rigidbody3D : Component3D
         target = PhysicsGuards.RequireFinite(target, nameof(target));
         unsafe
         {
-            var _target = new Vec3 { X = target.X, Y = target.Y, Z = target.Z };
-            var status = NativeMethods.acacia_rigidbody3d_move_position(Entity.Inner, (nint)(&_target));
+            var ffiTarget = new Vec3
+            {
+                X = target.X,
+                Y = target.Y,
+                Z = target.Z,
+            };
+            var status = NativeMethods.acacia_rigidbody3d_move_position(Entity.Inner, (nint)(&ffiTarget));
             if (status != StatusCode.Ok)
                 throw new System.InvalidOperationException($"Rigidbody3D.MovePosition failed: {status}");
         }
@@ -264,8 +409,14 @@ public sealed partial class Rigidbody3D : Component3D
         target = PhysicsGuards.RequireFinite(target, nameof(target));
         unsafe
         {
-            var _target = new Quat { X = target.X, Y = target.Y, Z = target.Z, W = target.W };
-            var status = NativeMethods.acacia_rigidbody3d_move_rotation(Entity.Inner, (nint)(&_target));
+            var ffiTarget = new Quat
+            {
+                X = target.X,
+                Y = target.Y,
+                Z = target.Z,
+                W = target.W,
+            };
+            var status = NativeMethods.acacia_rigidbody3d_move_rotation(Entity.Inner, (nint)(&ffiTarget));
             if (status != StatusCode.Ok)
                 throw new System.InvalidOperationException($"Rigidbody3D.MoveRotation failed: {status}");
         }

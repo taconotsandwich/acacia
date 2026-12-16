@@ -1,7 +1,5 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using Acacia.Engine.Mathematics;
-
 
 namespace Acacia.Engine.Collections;
 
@@ -14,7 +12,8 @@ namespace Acacia.Engine.Collections;
 /// before crossing the FFI boundary). Common choices: <see cref="long"/>, <see cref="ulong"/>,
 /// <see cref="int"/>, an entity-id wrapper struct.
 /// </typeparam>
-public sealed class SpatialMap<T> : IDisposable where T : unmanaged
+public sealed class SpatialMap<T> : IDisposable
+    where T : unmanaged
 {
     private const float DefaultBoundsHalfExtent = 1024f;
     private const int DefaultMaxLeafElements = 16;
@@ -27,14 +26,16 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
         : this(
             Aabb3D.FromMinMax(
                 new Vector3(-DefaultBoundsHalfExtent, -DefaultBoundsHalfExtent, -DefaultBoundsHalfExtent),
-                new Vector3(DefaultBoundsHalfExtent, DefaultBoundsHalfExtent, DefaultBoundsHalfExtent)),
+                new Vector3(DefaultBoundsHalfExtent, DefaultBoundsHalfExtent, DefaultBoundsHalfExtent)
+            ),
             DefaultMaxLeafElements,
-            DefaultMaxDepth)
-    {
-    }
+            DefaultMaxDepth
+        ) { }
 
     /// <summary>Create a map with explicit bounds and subdivision configuration.</summary>
-    /// <exception cref="InvalidOperationException"><c>sizeof(T) &gt; 8</c>, or the native allocator returned null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
     public SpatialMap(Aabb3D bounds, int maxLeafElements = DefaultMaxLeafElements, int maxDepth = DefaultMaxDepth)
     {
         ValueMarshal.EnsureValueSizeFits<T>();
@@ -46,7 +47,8 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
         ulong raw = NativeMethods.acacia_collections_spatial_map_new(
             bounds.AsFfi(),
             (uint)maxLeafElements,
-            (uint)maxDepth);
+            (uint)maxDepth
+        );
 
         if (raw == 0)
             throw new InvalidOperationException("Failed to allocate native SpatialMap.");
@@ -56,14 +58,14 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     private SpatialMap(ulong handle, bool ownsHandle) =>
         _handle = new NativeCollectionHandle(
             handle,
-            ownsHandle ? static h => NativeMethods.acacia_collections_spatial_map_dispose(h) : null);
+            ownsHandle ? static h => NativeMethods.acacia_collections_spatial_map_dispose(h) : null
+        );
 
     internal static SpatialMap<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
     /// <summary>Insert an element with its bounding box. Returns a stable handle for later mutation.</summary>
     /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
-    public SpatialHandle Insert(Aabb3D aabb, T value) =>
-        _handle.WithHandle(nameof(SpatialMap<T>), raw =>
+    public SpatialHandle Insert(Aabb3D aabb, T value) => _handle.WithHandle(nameof(SpatialMap<T>), raw =>
         {
             unsafe
             {
@@ -72,7 +74,8 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
                     raw,
                     aabb.AsFfi(),
                     ValueMarshal.PackValue(value),
-                    (IntPtr)(&ffi));
+                    (IntPtr)(&ffi)
+                );
                 if (ok == 0)
                     throw new InvalidOperationException("SpatialMap.Insert failed in native code.");
                 return new SpatialHandle(ffi.Index, ffi.Generation);
@@ -80,8 +83,7 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
         });
 
     /// <summary>Remove an element by handle. Returns <c>true</c> if removed; <c>false</c> for stale handles.</summary>
-    public bool Remove(SpatialHandle handle) =>
-        _handle.WithHandle(nameof(SpatialMap<T>), raw =>
+    public bool Remove(SpatialHandle handle) => _handle.WithHandle(nameof(SpatialMap<T>), raw =>
         {
             unsafe
             {
@@ -92,8 +94,7 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
         });
 
     /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
-    public void Update(SpatialHandle handle, Aabb3D newAabb) =>
-        _handle.WithHandle(nameof(SpatialMap<T>), raw =>
+    public void Update(SpatialHandle handle, Aabb3D newAabb) => _handle.WithHandle(nameof(SpatialMap<T>), raw =>
         {
             var ffi = new FfiSpatialHandle { Index = handle.Index, Generation = handle.Generation };
             NativeMethods.acacia_collections_spatial_map_update(raw, ffi, newAabb.AsFfi());
@@ -113,7 +114,8 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
             in ffiQuery,
             results,
             static (ulong raw, in FfiAabb3D box, IntPtr p, int len) =>
-                NativeMethods.acacia_collections_spatial_map_query_aabb(raw, box, p, len));
+                NativeMethods.acacia_collections_spatial_map_query_aabb(raw, box, p, len)
+        );
     }
 
     /// <summary>
@@ -124,27 +126,36 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
-        var state = (Center: new Vec3 { X = center.X, Y = center.Y, Z = center.Z }, Radius: radius);
+        var state = (
+            Center: new Vec3
+            {
+                X = center.X,
+                Y = center.Y,
+                Z = center.Z,
+            },
+            Radius: radius
+        );
         return ValueMarshal.QueryIds(
             _handle,
             nameof(SpatialMap<T>),
             in state,
             results,
             static (ulong raw, in (Vec3 Center, float Radius) q, IntPtr p, int len) =>
-                NativeMethods.acacia_collections_spatial_map_query_sphere(raw, q.Center, q.Radius, p, len));
+                NativeMethods.acacia_collections_spatial_map_query_sphere(raw, q.Center, q.Radius, p, len)
+        );
     }
 
     /// <summary>Rebuild the octree from the current live element set. Invalidates outstanding handles.</summary>
     public void Rebuild() =>
-        _handle.WithHandle(
-            nameof(SpatialMap<T>),
-            static raw => NativeMethods.acacia_collections_spatial_map_rebuild(raw));
+        _handle.WithHandle(nameof(SpatialMap<T>), static raw =>
+            NativeMethods.acacia_collections_spatial_map_rebuild(raw)
+        );
 
     /// <summary>Remove all elements.</summary>
     public void Clear() =>
-        _handle.WithHandle(
-            nameof(SpatialMap<T>),
-            static raw => NativeMethods.acacia_collections_spatial_map_clear(raw));
+        _handle.WithHandle(nameof(SpatialMap<T>), static raw =>
+            NativeMethods.acacia_collections_spatial_map_clear(raw)
+        );
 
     /// <summary>Number of elements currently stored.</summary>
     public int Count =>

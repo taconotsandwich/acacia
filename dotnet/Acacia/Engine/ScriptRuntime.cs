@@ -23,14 +23,14 @@ public static partial class ScriptRuntime
 
     private sealed class EditorPluginContextScope(bool previous) : IDisposable
     {
-        private bool disposed;
+        private bool _disposed;
 
         public void Dispose()
         {
-            if (disposed)
+            if (_disposed)
                 return;
             EditorPluginContext.Value = previous;
-            disposed = true;
+            _disposed = true;
         }
     }
 
@@ -41,13 +41,13 @@ public static partial class ScriptRuntime
 #endif
 
     public static bool HasNativeRegistrationHost =>
-        BrowserRegistrationBuild ||
-        OperatingSystem.IsBrowser() ||
-        NativeLibraryResolver.MainProgramHasNativeRegistrationFfi;
+        BrowserRegistrationBuild
+        || OperatingSystem.IsBrowser()
+        || NativeLibraryResolver.MainProgramHasNativeRegistrationFfi;
 
     internal static bool HasNativeRegistrationHostForPlatform(
         bool browserBuild,
         bool browserRuntime,
-        bool mainProgramHasNativeRegistrationFfi) =>
-        browserBuild || browserRuntime || mainProgramHasNativeRegistrationFfi;
+        bool mainProgramHasNativeRegistrationFfi
+    ) => browserBuild || browserRuntime || mainProgramHasNativeRegistrationFfi;
 }

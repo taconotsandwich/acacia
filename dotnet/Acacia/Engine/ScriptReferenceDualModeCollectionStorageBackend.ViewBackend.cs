@@ -2,13 +2,14 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
-
+internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend
+{
     public void ClearDictionary<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireFieldIdentity(fieldId, fieldName);
@@ -139,7 +140,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
                     _fieldName,
                     value,
                     keyCodec,
-                    (ScriptCollectionCodec<TValue>)_secondaryCodec!);
+                    (ScriptCollectionCodec<TValue>)_secondaryCodec!
+                );
                 return;
             case ReferenceAttachmentState.Collected:
                 throw Collected();
@@ -155,17 +157,11 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         {
             case ReferenceAttachmentState.Detached:
                 RequireScratchAvailable();
-                _scratch = NormalizeHashSet(
-                    value,
-                    (ScriptCollectionCodec<T>)_primaryCodec);
+                _scratch = NormalizeHashSet(value, (ScriptCollectionCodec<T>)_primaryCodec);
                 BumpVersion();
                 return;
             case ReferenceAttachmentState.Attached:
-                _attached.ReplaceWholeSet(
-                    _fieldId,
-                    _fieldName,
-                    value,
-                    (ScriptCollectionCodec<T>)_primaryCodec);
+                _attached.ReplaceWholeSet(_fieldId, _fieldName, value, (ScriptCollectionCodec<T>)_primaryCodec);
                 return;
             case ReferenceAttachmentState.Collected:
                 throw Collected();
@@ -180,13 +176,16 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         if (State() != ReferenceAttachmentState.Detached)
         {
             throw new InvalidOperationException(
-                "Serialized reference collection scratch can only be captured while its owner is detached.");
+                "Serialized reference collection scratch can only be captured while its owner is detached."
+            );
         }
         RequireScratchAvailable();
         if (_scratch is null)
             return null;
-        return _scratch as TCollection ?? throw new InvalidOperationException(
-            "Serialized reference collection scratch has a colliding managed type.");
+        return _scratch as TCollection
+            ?? throw new InvalidOperationException(
+                "Serialized reference collection scratch has a colliding managed type."
+            );
     }
 
     internal void ClearScratchAfterAttachment()
@@ -194,7 +193,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         if (State() != ReferenceAttachmentState.Attached)
         {
             throw new InvalidOperationException(
-                "Serialized reference collection scratch can only be severed after owner attachment.");
+                "Serialized reference collection scratch can only be severed after owner attachment."
+            );
         }
         _scratch = null;
         _scratchCleared = true;
@@ -226,7 +226,9 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
         if (!string.Equals(fieldName, _fieldName, StringComparison.Ordinal))
-            throw new InvalidOperationException("A serialized reference collection view was used with a foreign field name.");
+            throw new InvalidOperationException(
+                "A serialized reference collection view was used with a foreign field name."
+            );
         if (State() == ReferenceAttachmentState.Collected)
             throw Collected();
     }
@@ -234,7 +236,9 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
     private void RequireFieldIdentity(uint fieldId, string fieldName)
     {
         if (fieldId != _fieldId)
-            throw new InvalidOperationException("A serialized reference collection view was used with a foreign field ID.");
+            throw new InvalidOperationException(
+                "A serialized reference collection view was used with a foreign field ID."
+            );
         RequireField(fieldName);
     }
 
@@ -242,7 +246,9 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
     {
         RequireField(fieldName);
         if (_kind != kind)
-            throw new InvalidOperationException("A serialized reference collection view was used with a colliding collection role.");
+            throw new InvalidOperationException(
+                "A serialized reference collection view was used with a colliding collection role."
+            );
     }
 
     private void RequireList<T>(string fieldName)
@@ -257,7 +263,9 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
     {
         RequireRole(fieldName, ScriptReferenceCollectionViewKind.Dictionary);
         if (_primaryType != typeof(TKey) || _secondaryType != typeof(TValue))
-            throw new InvalidOperationException("A serialized reference dictionary was used with colliding key/value types.");
+            throw new InvalidOperationException(
+                "A serialized reference dictionary was used with colliding key/value types."
+            );
     }
 
     private void RequireHashSet<T>(string fieldName)
@@ -278,7 +286,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         RequireScratchAvailable();
         if (_scratch is null)
             throw new NullReferenceException($"List field '{_fieldName}' is null.");
-        return _scratch as List<T> ?? throw new InvalidOperationException("Serialized reference list scratch type changed.");
+        return _scratch as List<T>
+            ?? throw new InvalidOperationException("Serialized reference list scratch type changed.");
     }
 
     private Dictionary<TKey, TValue> RequireDictionaryScratch<TKey, TValue>()
@@ -287,8 +296,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         RequireScratchAvailable();
         if (_scratch is null)
             throw new NullReferenceException($"Dictionary field '{_fieldName}' is null.");
-        return _scratch as Dictionary<TKey, TValue> ?? throw new InvalidOperationException(
-            "Serialized reference dictionary scratch type changed.");
+        return _scratch as Dictionary<TKey, TValue>
+            ?? throw new InvalidOperationException("Serialized reference dictionary scratch type changed.");
     }
 
     private HashSet<T> RequireHashSetScratch<T>()
@@ -296,22 +305,25 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         RequireScratchAvailable();
         if (_scratch is null)
             throw new NullReferenceException($"HashSet field '{_fieldName}' is null.");
-        return _scratch as HashSet<T> ?? throw new InvalidOperationException("Serialized reference set scratch type changed.");
+        return _scratch as HashSet<T>
+            ?? throw new InvalidOperationException("Serialized reference set scratch type changed.");
     }
 
     private InvalidOperationException Collected()
     {
         ReferenceAttachment attachment = _source.AcaciaReferenceAttachment;
         return new InvalidOperationException(
-            $"Collected RID {attachment.ReferenceId} cannot access serialized collection field '{_fieldName}'.");
+            $"Collected RID {attachment.ReferenceId} cannot access serialized collection field '{_fieldName}'."
+        );
     }
 
-    private InvalidOperationException UnknownState()
-        => new($"Serialized collection field '{_fieldName}' has an unknown reference attachment state.");
+    private InvalidOperationException UnknownState() =>
+        new($"Serialized collection field '{_fieldName}' has an unknown reference attachment state.");
 
     private static Dictionary<TKey, TValue>? NormalizeDictionary<TKey, TValue>(
         Dictionary<TKey, TValue>? value,
-        ScriptCollectionCodec<TKey> keyCodec)
+        ScriptCollectionCodec<TKey> keyCodec
+    )
         where TKey : notnull
     {
         if (value is null)
@@ -321,31 +333,34 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend {
         foreach ((TKey key, TValue item) in value)
         {
             if (!normalized.TryAdd(key, item))
-                throw new InvalidOperationException("Detached reference dictionary contains duplicate serialized keys.");
+                throw new InvalidOperationException(
+                    "Detached reference dictionary contains duplicate serialized keys."
+                );
         }
         return normalized;
     }
 
-    private static HashSet<T>? NormalizeHashSet<T>(
-        HashSet<T>? value,
-        ScriptCollectionCodec<T> codec)
+    private static HashSet<T>? NormalizeHashSet<T>(HashSet<T>? value, ScriptCollectionCodec<T> codec)
     {
         if (value is null)
             return null;
-        if (!ReferenceEquals(value.Comparer, EqualityComparer<T>.Default) &&
-            !ReferenceEquals(value.Comparer, ReferenceEqualityComparer.Instance) &&
-            value.Comparer is not IScriptCollectionWireComparer &&
-            !(typeof(T) == typeof(string) && ReferenceEquals(value.Comparer, StringComparer.Ordinal)))
+        if (
+            !ReferenceEquals(value.Comparer, EqualityComparer<T>.Default)
+            && !ReferenceEquals(value.Comparer, ReferenceEqualityComparer.Instance)
+            && value.Comparer is not IScriptCollectionWireComparer
+            && !(typeof(T) == typeof(string) && ReferenceEquals(value.Comparer, StringComparer.Ordinal))
+        )
         {
             throw new NotSupportedException(
-                "Detached serialized sets support only the default, canonical wire, ordinal string, or reference-identity comparer.");
+                "Detached serialized sets support only the default, canonical wire, ordinal string, or reference-"
+                    + "identity comparer."
+            );
         }
         var normalized = new HashSet<T>(codec.Comparer);
         foreach (T item in value)
         {
             if (!normalized.Add(item))
-                throw new InvalidOperationException(
-                    "Detached serialized set contains duplicate canonical values.");
+                throw new InvalidOperationException("Detached serialized set contains duplicate canonical values.");
         }
         return normalized;
     }

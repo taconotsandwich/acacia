@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using System.Numerics;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
@@ -19,21 +18,20 @@ namespace Acacia.Editor.Inspection;
 public sealed class InspectorTarget<T>
     where T : AcaciaScript
 {
-    private readonly JsonObject values;
-    private readonly List<ComponentFieldEdit> edits = new();
+    private readonly JsonObject _values;
+    private readonly List<ComponentFieldEdit> _edits = new();
 
-    internal InspectorTarget(JsonObject values) => this.values = values;
+    internal InspectorTarget(JsonObject values) => _values = values;
 
     internal bool ReadOnly { get; set; }
 
     /// <summary>The path of <paramref name="field"/>, as a hook's <c>changed</c> names it.</summary>
-    public PropertyPath Path<TValue>(Expression<Func<T, TValue>> field) =>
-        new(FieldPath.Of(field).Text);
+    public PropertyPath Path<TValue>(Expression<Func<T, TValue>> field) => new(FieldPath.Of(field).Text);
 
     public TValue Get<TValue>(Expression<Func<T, TValue>> field)
     {
         var path = FieldPath.Of(field);
-        return InspectorValues.Read<TValue>(path.Find(values), path.Text);
+        return InspectorValues.Read<TValue>(path.Find(_values), path.Text);
     }
 
     /// <summary>
@@ -45,17 +43,18 @@ public sealed class InspectorTarget<T>
         if (ReadOnly)
         {
             throw new InvalidOperationException(
-                "Validate and GetFrameBounds may not set fields; Validate may return " +
-                "ValidationResult.Refuse with a fix that sets them.");
+                "Validate and GetFrameBounds may not set fields; Validate may return "
+                    + "ValidationResult.Refuse with a fix that sets them."
+            );
         }
 
         var path = FieldPath.Of(field);
         var (node, text) = InspectorValues.Write(value, path.Text);
-        path.Replace(values, node);
-        edits.RemoveAll(edit => edit.Path == path.Text);
-        edits.Add(new ComponentFieldEdit(path.Text, text));
+        path.Replace(_values, node);
+        _edits.RemoveAll(edit => edit.Path == path.Text);
+        _edits.Add(new ComponentFieldEdit(path.Text, text));
     }
 
     internal ComponentEditorReply Reply(ComponentEditorRefusal? refusal, Aabb3D? frameBounds = null) =>
-        new(edits.ToArray(), refusal, frameBounds);
+        new(_edits.ToArray(), refusal, frameBounds);
 }

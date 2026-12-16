@@ -72,7 +72,8 @@ public sealed class InputActionEventTests
                 "3 Actuated Performed True",
                 "4 Canceled Canceled False",
             },
-            log);
+            log
+        );
     }
 
     [Fact]
@@ -151,7 +152,8 @@ public sealed class InputActionEventTests
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(JumpOnSpace);
         _ = Input.PrimaryUser.PushContext(
-            new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay"));
+            new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay")
+        );
         try
         {
             body(world);

@@ -17,13 +17,14 @@ public sealed class NetworkPlayExitTests
         try
         {
             using NetworkCredentials credentials = NetworkCredentials.JoinTicket(new byte[93]);
-            session.StartClient(new NetworkClientOptions
-            {
-                Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", 7777),
-                Credentials = credentials,
-                CredentialTransportPolicy =
-                    NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
-            });
+            session.StartClient(
+                new NetworkClientOptions
+                {
+                    Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", 7777),
+                    Credentials = credentials,
+                    CredentialTransportPolicy = NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
+                }
+            );
 
             Assert.False(SessionManager.QuiesceManagedBackendsForPlayExit());
             Assert.Equal(1, backend.StopCalls);
@@ -58,14 +59,16 @@ public sealed class NetworkPlayExitTests
         public ulong DroppedEventCount => 0;
 
         public void Tick() { }
+
         public void Listen(NetworkServerOptions options) { }
+
         public ClientId Connect(NetworkClientOptions options) => new(1);
+
         public void Disconnect(ClientId conn) { }
+
         public IReadOnlyCollection<ClientId> ConnectionsSnapshot() => Array.Empty<ClientId>();
 
-        public bool TryGetAuthenticatedIdentity(
-            ClientId client,
-            out JoinTicketIdentity? identity)
+        public bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity)
         {
             identity = null;
             return false;
@@ -79,28 +82,17 @@ public sealed class NetworkPlayExitTests
         }
 
         public void RegisterSend(ulong typeId, ChannelKind channel) { }
+
         public void RegisterRecv(ulong typeId, ChannelKind channel) { }
 
-        public void SendBytes(
-            ClientId target,
-            ulong typeId,
-            ChannelKind channel,
-            ReadOnlySpan<byte> payload)
-        { }
+        public void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
-        public void BroadcastBytes(
-            ulong typeId,
-            ChannelKind channel,
-            ReadOnlySpan<byte> payload)
-        { }
+        public void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) { }
 
-        public uint RpcSend(
-            ulong typeId,
-            byte targetKind,
-            ulong targetConn,
-            ReadOnlySpan<byte> payload) => 0;
+        public uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) => 0;
 
         public int InboxLen(ulong typeId) => 0;
+
         public int InboxNextPayloadLen(ulong typeId) => 0;
 
         public int DrainInbox(
@@ -109,7 +101,8 @@ public sealed class NetworkPlayExitTests
             int recordCapacity,
             byte[] payloadBuffer,
             int payloadCapacity,
-            out int payloadUsed)
+            out int payloadUsed
+        )
         {
             payloadUsed = 0;
             return 0;

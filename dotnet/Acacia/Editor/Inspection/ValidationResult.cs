@@ -1,26 +1,23 @@
-using Acacia.Engine;
-using Acacia.Engine.Mathematics;
-
 namespace Acacia.Editor.Inspection;
 
 /// <summary>What <see cref="ComponentEditor{T}"/>'s <c>Validate</c> makes of a proposed commit.</summary>
 public readonly struct ValidationResult
 {
-    private readonly string? message;
+    private readonly string? _message;
 
     private ValidationResult(string message, Action? fix)
     {
-        this.message = message;
+        _message = message;
         Fix = fix;
     }
 
     /// <summary>The commit goes ahead.</summary>
     public static ValidationResult Ok => default;
 
-    public bool IsOk => message is null;
+    public bool IsOk => _message is null;
 
     /// <summary>Why the commit was refused; empty when it was not.</summary>
-    public string Message => message ?? string.Empty;
+    public string Message => _message ?? string.Empty;
 
     internal Action? Fix { get; }
 

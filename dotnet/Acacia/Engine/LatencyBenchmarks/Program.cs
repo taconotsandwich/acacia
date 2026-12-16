@@ -40,12 +40,17 @@ try
     foreach (var (id, work) in selected)
     {
         long elapsed = await work();
-        File.AppendAllText(output, JsonSerializer.Serialize(new
-        {
-            @case = id,
-            metric = "nanoseconds",
-            value = elapsed,
-        }) + "\n");
+        File.AppendAllText(
+            output,
+            JsonSerializer.Serialize(
+                new
+                {
+                    @case = id,
+                    metric = "nanoseconds",
+                    value = elapsed,
+                }
+            ) + "\n"
+        );
     }
     return 0;
 }

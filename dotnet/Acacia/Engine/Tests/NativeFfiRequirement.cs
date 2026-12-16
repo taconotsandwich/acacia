@@ -5,21 +5,12 @@ internal static class NativeFfiRequirement
     internal const string EnvironmentVariable = "ACACIA_REQUIRE_NATIVE_FFI";
     internal const string InvalidPolicyCode = "ACACIA_NATIVE_FFI_POLICY_INVALID";
     internal const string InvalidProbeCode = "ACACIA_NATIVE_FFI_PROBE_INVALID";
-    internal const string RequiredUnavailableCode =
-        "ACACIA_NATIVE_FFI_REQUIRED_UNAVAILABLE";
+    internal const string RequiredUnavailableCode = "ACACIA_NATIVE_FFI_REQUIRED_UNAVAILABLE";
 
-    internal static bool Check(
-        string capability,
-        Func<NativeFfiProbeResult> probe) =>
-        Evaluate(
-            System.Environment.GetEnvironmentVariable(EnvironmentVariable),
-            capability,
-            probe);
+    internal static bool Check(string capability, Func<NativeFfiProbeResult> probe) =>
+        Evaluate(System.Environment.GetEnvironmentVariable(EnvironmentVariable), capability, probe);
 
-    internal static bool Evaluate(
-        string? setting,
-        string capability,
-        Func<NativeFfiProbeResult> probe)
+    internal static bool Evaluate(string? setting, string capability, Func<NativeFfiProbeResult> probe)
     {
         bool required = setting switch
         {
@@ -28,8 +19,8 @@ internal static class NativeFfiRequirement
             "1" => true,
             _ => throw new NativeFfiRequirementException(
                 InvalidPolicyCode,
-                $"{EnvironmentVariable} must be exactly unset, '0', or '1'; " +
-                $"received {QuoteSetting(setting)}."),
+                $"{EnvironmentVariable} must be exactly unset, '0', or '1'; " + $"received {QuoteSetting(setting)}."
+            ),
         };
 
         NativeFfiProbeResult result = probe();
@@ -40,8 +31,9 @@ internal static class NativeFfiRequirement
 
         throw new NativeFfiRequirementException(
             RequiredUnavailableCode,
-            $"required native FFI capability '{capability}' is unavailable; " +
-            result.ForCapability(capability).Describe());
+            $"required native FFI capability '{capability}' is unavailable; "
+                + result.ForCapability(capability).Describe()
+        );
     }
 
     private static string QuoteSetting(string setting) =>

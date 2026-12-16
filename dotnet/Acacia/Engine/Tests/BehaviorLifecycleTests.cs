@@ -141,14 +141,9 @@ public class BehaviorLifecycleTests
         runner.Stop();
 
         Assert.Equal(
-            new[]
-            {
-                "task:OuterTask:Cancelled",
-                "task:InnerTask:Cancelled",
-                "exit:Inner",
-                "exit:Outer",
-            },
-            order);
+            new[] { "task:OuterTask:Cancelled", "task:InnerTask:Cancelled", "exit:Inner", "exit:Outer" },
+            order
+        );
     }
 
     [Fact]

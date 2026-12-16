@@ -2,4 +2,10 @@
 
 namespace Acacia.Engine.Rendering3D;
 
-public enum CloudQuality { Reference, Low, Medium, High }
+public enum CloudQuality
+{
+    Reference,
+    Low,
+    Medium,
+    High,
+}

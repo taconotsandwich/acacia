@@ -15,4 +15,5 @@ public readonly record struct UIPointerFacts(
     Vector2 Window,
     Vector2 Delta,
     float Pressure,
-    uint ClickCount);
+    uint ClickCount
+);

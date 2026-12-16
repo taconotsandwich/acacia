@@ -4,5 +4,7 @@ namespace Acacia.Engine.Tests.Saves;
 public abstract class QuestState
 {
     public int stage;
-    [Reference] public QuestState? unlocks;
+
+    [Reference]
+    public QuestState? unlocks;
 }

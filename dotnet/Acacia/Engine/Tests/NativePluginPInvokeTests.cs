@@ -31,11 +31,7 @@ public partial class NativePluginPInvokeTests
     [Fact]
     public void LibraryImport_IntoRustPlugin_ReturnsSum()
     {
-        if (!NativePluginFixture.TryPrepare(
-            "native-plugin.add",
-            "test-plugin",
-            PluginName,
-            out string dylibPath))
+        if (!NativePluginFixture.TryPrepare("native-plugin.add", "test-plugin", PluginName, out string dylibPath))
         {
             return;
         }
@@ -73,15 +69,11 @@ public partial class NativePluginPInvokeTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference InstallResolverOnCollectibleAssembly()
     {
-        var context = new AssemblyLoadContext(
-            $"AcaciaResolverCollectibleTest{Guid.NewGuid():N}",
-            isCollectible: true);
-        Assembly assembly = context.LoadFromAssemblyPath(
-            typeof(NativePluginPInvokeTests).Assembly.Location);
+        var context = new AssemblyLoadContext($"AcaciaResolverCollectibleTest{Guid.NewGuid():N}", isCollectible: true);
+        Assembly assembly = context.LoadFromAssemblyPath(typeof(NativePluginPInvokeTests).Assembly.Location);
         NativeLibraryResolver.EnsureInstalledFor(assembly);
         var weakContext = new WeakReference(context);
         context.Unload();
         return weakContext;
     }
-
 }

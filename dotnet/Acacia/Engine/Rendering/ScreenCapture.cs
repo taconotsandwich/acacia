@@ -19,7 +19,9 @@ public static class ScreenCapture
         {
             var status = NativeMethods.acacia_screen_capture_request((nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("failed to request a screen capture", status));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("failed to request a screen capture", status)
+                );
         }
         return new ScreenCaptureRequest(handle, ownsHandle: true);
     }

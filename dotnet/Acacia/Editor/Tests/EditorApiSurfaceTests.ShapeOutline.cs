@@ -10,8 +10,14 @@ public sealed partial class EditorApiSurfaceTests
     public void ShapeOutline_NestedEditorScopesRestoreTheOuterQueryTransport()
     {
         ShapePoint[] points = [new(Vector2.Zero), new(Vector2.One)];
-        var outer = new RecordingTransport { ResponseJson = """{"value":[1,2],"error":null,"message":"","refreshHints":[]}""" };
-        var inner = new RecordingTransport { ResponseJson = """{"value":[3,4],"error":null,"message":"","refreshHints":[]}""" };
+        var outer = new RecordingTransport
+        {
+            ResponseJson = """{"value":[1,2],"error":null,"message":"","refreshHints":[]}""",
+        };
+        var inner = new RecordingTransport
+        {
+            ResponseJson = """{"value":[3,4],"error":null,"message":"","refreshHints":[]}""",
+        };
         using var outerScope = EditorApi.InstallNativeHost(outer);
         Assert.Equal(new Vector2(1, 2), ShapeOutline.Evaluate(points, true, 0, 0.5f));
         using (EditorApi.InstallNativeHost(inner))
@@ -19,11 +25,10 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(new Vector2(1, 2), ShapeOutline.Evaluate(points, true, 0, 0.5f));
         Assert.Equal(2, outer.RequestJsons.Count);
         Assert.Single(inner.RequestJsons);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ShapeOutline.Evaluate(points, true, 0, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ShapeOutline.Evaluate(points, true, 0, float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ShapeOutline.Split(points[0] with { Height = -1 }, points[1], 0.5f,
-                out _, out _, out _));
+            ShapeOutline.Split(points[0] with { Height = -1 }, points[1], 0.5f, out _, out _, out _)
+        );
     }
 
     [Theory]
@@ -51,13 +56,21 @@ public sealed partial class EditorApiSurfaceTests
                 Assert.Throws<ArgumentOutOfRangeException>(() => ShapeOutline.Evaluate(line, true, 1, 0.5f));
                 break;
             case "nearest":
-                Assert.True(ShapeOutline.FindNearest(line, true, 16, new Vector2(0, 0.5f),
-                    out int segment, out float t, out float distance));
+                Assert.True(
+                    ShapeOutline.FindNearest(
+                        line,
+                        true,
+                        16,
+                        new Vector2(0, 0.5f),
+                        out int segment,
+                        out float t,
+                        out float distance
+                    )
+                );
                 Assert.Equal(0, segment);
                 Assert.Equal(0.5f, t, 5);
                 Assert.Equal(0.5f, distance, 5);
-                Assert.False(ShapeOutline.FindNearest([], true, 16, Vector2.Zero,
-                    out segment, out t, out distance));
+                Assert.False(ShapeOutline.FindNearest([], true, 16, Vector2.Zero, out segment, out t, out distance));
                 Assert.Equal(-1, segment);
                 break;
             case "split":
@@ -68,11 +81,7 @@ public sealed partial class EditorApiSurfaceTests
                     Height = 2,
                     SpriteVariant = 3,
                 };
-                var end = line[1] with
-                {
-                    LeftTangent = new Vector2(-1, 2),
-                    Mode = ShapeTangentMode.Broken,
-                };
+                var end = line[1] with { LeftTangent = new Vector2(-1, 2), Mode = ShapeTangentMode.Broken };
                 ShapeOutline.Split(start, end, 0.5f, out var first, out var inserted, out var last);
                 Assert.Equal(1.5f, inserted.Height);
                 Assert.Equal(3, inserted.SpriteVariant);
@@ -81,9 +90,10 @@ public sealed partial class EditorApiSurfaceTests
                 {
                     float parameter = sample / 10f;
                     var expected = ShapeOutline.Evaluate([start, end], true, 0, parameter);
-                    var actual = parameter <= 0.5f
-                        ? ShapeOutline.Evaluate([first, inserted, last], true, 0, parameter * 2)
-                        : ShapeOutline.Evaluate([first, inserted, last], true, 1, (parameter - 0.5f) * 2);
+                    var actual =
+                        parameter <= 0.5f
+                            ? ShapeOutline.Evaluate([first, inserted, last], true, 0, parameter * 2)
+                            : ShapeOutline.Evaluate([first, inserted, last], true, 1, (parameter - 0.5f) * 2);
                     Assert.True(Vector2.Distance(expected, actual) < 0.0001f);
                 }
                 break;

@@ -24,7 +24,8 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
     private readonly Func<EntityRef, string, float> _read;
     private readonly Action<EntityRef, string, float> _write;
 
-    public AnimationOverrideBinder() : this(ReadParameter, WriteParameter) { }
+    public AnimationOverrideBinder()
+        : this(ReadParameter, WriteParameter) { }
 
     // Engine tests have no live world, so they replace the two Animator3D parameter calls.
     internal AnimationOverrideBinder(Func<EntityRef, string, float> read, Action<EntityRef, string, float> write)
@@ -42,9 +43,11 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
         if (clip is not TimelineAnimationOverrideClip overrideClip)
             throw new ArgumentException(
                 "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
-                nameof(clip));
+                nameof(clip)
+            );
         // A curve with no keys has no value to write; sampling it would write 0.
-        if (overrideClip.Curve.Keys.Count == 0) return;
+        if (overrideClip.Curve.Keys.Count == 0)
+            return;
         Apply(entity, overrideClip.Curve.Sample(localTime), overrideClip.ParameterName);
     }
 
@@ -52,7 +55,8 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
     public void Apply(EntityRef entity, float value)
     {
         throw new InvalidOperationException(
-            "Animation override tracks require Evaluate with a TimelineAnimationOverrideClip parameter name.");
+            "Animation override tracks require Evaluate with a TimelineAnimationOverrideClip parameter name."
+        );
     }
 
     private void Apply(EntityRef entity, float value, string parameterName)
@@ -68,7 +72,8 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
         if (clip is not TimelineAnimationOverrideClip overrideClip)
             throw new ArgumentException(
                 "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
-                nameof(clip));
+                nameof(clip)
+            );
 
         // A failed enter must not leave an earlier value behind for a later exit to restore.
         Snapshots.Remove(overrideClip.Id);
@@ -83,10 +88,12 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
         if (clip is not TimelineAnimationOverrideClip overrideClip)
             throw new ArgumentException(
                 "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
-                nameof(clip));
+                nameof(clip)
+            );
 
         // Consume the snapshot before restoring so a failed restore does not leave it behind.
-        if (!Snapshots.Remove(overrideClip.Id, out float snapshotValue)) return;
+        if (!Snapshots.Remove(overrideClip.Id, out float snapshotValue))
+            return;
         Apply(entity, snapshotValue, overrideClip.ParameterName);
     }
 
@@ -99,5 +106,6 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
     private static Animator3D RequireAnimator(EntityRef entity) =>
         new Node(entity.Inner).Get<Animator3D>()
         ?? throw new InvalidOperationException(
-            "Timeline animation override target does not have an Animator3D component.");
+            "Timeline animation override target does not have an Animator3D component."
+        );
 }

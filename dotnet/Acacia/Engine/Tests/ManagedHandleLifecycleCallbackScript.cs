@@ -1,9 +1,6 @@
 namespace Acacia.Engine.Tests;
 
-internal sealed partial class ManagedHandleLifecycleCallbackScript :
-    AcaciaScript,
-    IOnEnable,
-    IOnDisable
+internal sealed partial class ManagedHandleLifecycleCallbackScript : AcaciaScript, IOnEnable, IOnDisable
 {
     internal int EnableCount { get; private set; }
     internal int DisableCount { get; private set; }

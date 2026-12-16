@@ -19,14 +19,14 @@ namespace Acacia.SourceGenerator
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<DataAssetInfo?> dataProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<DataAssetInfo?> dataProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetDataAssetInfo(ctx))
+                    transform: static (ctx, _) => GetDataAssetInfo(ctx)
+                )
                 .Where(static info => info != null);
 
-            IncrementalValueProvider<ImmutableArray<DataAssetInfo?>> collected =
-                dataProvider.Collect();
+            IncrementalValueProvider<ImmutableArray<DataAssetInfo?>> collected = dataProvider.Collect();
 
             context.RegisterSourceOutput(collected, static (spc, items) =>
             {
@@ -71,7 +71,8 @@ namespace Acacia.SourceGenerator
                 typeId,
                 symbol.IsAbstract,
                 fields,
-                GetProjectSettingsName(symbol));
+                GetProjectSettingsName(symbol)
+            );
         }
 
         // The manifest fields of a data class, each with its <c>{"kind":...}</c> type tag: the
@@ -121,15 +122,17 @@ namespace Acacia.SourceGenerator
         // dictionary of references, which the manifest does not describe.
         private static string? ReferenceTypeTagJson(
             IFieldSymbol field,
-            BehaviourRegistrationGenerator.TreeReferenceModel references)
+            BehaviourRegistrationGenerator.TreeReferenceModel references
+        )
         {
             ReferenceContractInfo? contract = references.Contract(field);
             if (contract == null || GeneratorTypes.IsDictionaryType(field.Type, out _, out _))
                 return null;
             string reference = BehaviourRegistrationGenerator.GetDescriptorReferenceTypeJson(contract);
-            bool collection = field.Type is IArrayTypeSymbol ||
-                GeneratorTypes.IsListType(field.Type, out _) ||
-                GeneratorTypes.IsHashSetType(field.Type, out _);
+            bool collection =
+                field.Type is IArrayTypeSymbol
+                || GeneratorTypes.IsListType(field.Type, out _)
+                || GeneratorTypes.IsHashSetType(field.Type, out _);
             return collection ? FieldTypeJson.ForArray(reference) : reference;
         }
 
@@ -208,9 +211,11 @@ namespace Acacia.SourceGenerator
             // acacia_api_desc::FieldType, carrying the target asset's catalog key so
             // the editor's reference picker can kind-filter against T without
             // wrapper-name aliases.
-            if (type is INamedTypeSymbol named &&
-                GeneratorTypes.IsExactEngineType(named.ConstructedFrom, "AssetRef") &&
-                named.TypeArguments.Length == 1)
+            if (
+                type is INamedTypeSymbol named
+                && GeneratorTypes.IsExactEngineType(named.ConstructedFrom, "AssetRef")
+                && named.TypeArguments.Length == 1
+            )
             {
                 if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
                     return FieldTypeJson.StringType;

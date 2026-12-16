@@ -5,9 +5,6 @@
 // cannot see the frames this generator emits, so it asks FrameTypes which
 // frames the project has.
 
-using System.Linq;
-using System.Text;
-
 namespace Acacia.SourceGenerator
 {
     /// <summary>A FixedStep frame the input generator emits, as the networking generator sees it.</summary>
@@ -22,14 +19,17 @@ namespace Acacia.SourceGenerator
         }
 
         public string Namespace { get; }
+
         /// <summary>
         /// The type named after the asset that holds the frame: the controls struct, or a static class
         /// on a server build.
         /// </summary>
         public string Controls { get; }
         public string Frame { get; }
+
         /// <summary>The hash of the frame's wire layout.</summary>
         public ulong LayoutHash { get; }
+
         /// <summary>The frame's <see cref="GeneratorTypes.CanonicalName"/>.</summary>
         public string CanonicalName => Namespace + "." + Controls + "." + Frame;
         public string CodeName => "global::" + CanonicalName;

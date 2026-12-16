@@ -1,6 +1,6 @@
-using Acacia.Engine.Tweening;
 using System.Reflection;
 using System.Reflection.Emit;
+using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -14,20 +14,21 @@ public class EcsPlayExitTests
 
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName($"Acacia.EcsPlayExitTests.{Guid.NewGuid():N}"),
-            AssemblyBuilderAccess.RunAndCollect);
+            AssemblyBuilderAccess.RunAndCollect
+        );
         ModuleBuilder module = assembly.DefineDynamicModule("Main");
         TypeBuilder builder = module.DefineType(
             $"CollectibleData_{Guid.NewGuid():N}",
-            TypeAttributes.Public
-                | TypeAttributes.Sealed
-                | TypeAttributes.SequentialLayout,
-            typeof(ValueType));
+            TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.SequentialLayout,
+            typeof(ValueType)
+        );
         builder.DefineField("Value", typeof(int), FieldAttributes.Public);
         Type collectibleType = builder.CreateTypeInfo()!.AsType();
 
         MethodInfo registration = typeof(Ecs).GetMethod(
             "RegisterComponentTypeId",
-            BindingFlags.Static | BindingFlags.NonPublic)!;
+            BindingFlags.Static | BindingFlags.NonPublic
+        )!;
         registration.MakeGenericMethod(collectibleType).Invoke(null, new object[] { (UIntPtr)7_002 });
         FieldInfo collectibleField = collectibleType.GetField("Value")!;
         TweenBinding cachedBinding = TweenBindingCache.GetOrAdd(collectibleType, collectibleField);
@@ -42,12 +43,11 @@ public class EcsPlayExitTests
 
         Assert.Equal(7_001U, Ecs.GetComponentTypeIdRaw(typeof(NonCollectibleData)));
         Assert.Equal(0U, Ecs.GetComponentTypeIdRaw(collectibleType));
-        TweenException error = Assert.Throws<TweenException>(
-            () => TweenBindingCache.GetOrAdd(collectibleType, collectibleField));
+        TweenException error = Assert.Throws<TweenException>(() =>
+            TweenBindingCache.GetOrAdd(collectibleType, collectibleField)
+        );
         Assert.Equal(TweenError.MissingBinding, error.Error);
     }
 
-    private struct NonCollectibleData
-    {
-    }
+    private struct NonCollectibleData { }
 }

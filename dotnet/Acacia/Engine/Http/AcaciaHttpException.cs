@@ -9,7 +9,8 @@ public sealed class AcaciaHttpException : Exception
         AcaciaHttpError error,
         string message,
         HttpStatusCode? statusCode = null,
-        Exception? innerException = null)
+        Exception? innerException = null
+    )
         : base(message, innerException)
     {
         Error = error;

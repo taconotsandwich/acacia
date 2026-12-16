@@ -1,43 +1,64 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Xunit;
 using Acacia.Weaver.ShippedMetadata;
+using Xunit;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
 {
-    private static JsonObject TaskRow(string id, string fullName) => new()
-    {
-        ["id"] = id,
-        ["fullName"] = fullName,
-        ["name"] = fullName[(fullName.LastIndexOf('.') + 1)..],
-        ["category"] = "Tests",
-        ["tooltip"] = null,
-        ["fields"] = new JsonArray(
-            new JsonObject { ["name"] = "Clip", ["kind"] = "assetRef", ["assetType"] = "Game.Clip", ["required"] = true },
-            new JsonObject { ["name"] = "Speed", ["kind"] = "float", ["required"] = false, ["default"] = 1.5 },
-            new JsonObject
-            {
-                ["name"] = "Mode",
-                ["kind"] = "choice",
-                ["enumType"] = "Game.Mode",
-                ["values"] = new JsonArray("A", "B"),
-                ["required"] = false,
-                ["default"] = "A",
-            },
-            new JsonObject { ["name"] = "Slot", ["kind"] = "identifier", ["identifierType"] = "Game.Slot", ["required"] = true }),
-    };
+    private static JsonObject TaskRow(string id, string fullName) =>
+        new()
+        {
+            ["id"] = id,
+            ["fullName"] = fullName,
+            ["name"] = fullName[(fullName.LastIndexOf('.') + 1)..],
+            ["category"] = "Tests",
+            ["tooltip"] = null,
+            ["fields"] = new JsonArray(
+                new JsonObject
+                {
+                    ["name"] = "Clip",
+                    ["kind"] = "assetRef",
+                    ["assetType"] = "Game.Clip",
+                    ["required"] = true,
+                },
+                new JsonObject
+                {
+                    ["name"] = "Speed",
+                    ["kind"] = "float",
+                    ["required"] = false,
+                    ["default"] = 1.5,
+                },
+                new JsonObject
+                {
+                    ["name"] = "Mode",
+                    ["kind"] = "choice",
+                    ["enumType"] = "Game.Mode",
+                    ["values"] = new JsonArray("A", "B"),
+                    ["required"] = false,
+                    ["default"] = "A",
+                },
+                new JsonObject
+                {
+                    ["name"] = "Slot",
+                    ["kind"] = "identifier",
+                    ["identifierType"] = "Game.Slot",
+                    ["required"] = true,
+                }
+            ),
+        };
 
-    private static JsonObject LeafRow(string owner, string name, string kind = "condition") => new()
-    {
-        ["owner"] = owner,
-        ["name"] = name,
-        ["kind"] = kind,
-        ["signature"] = "bool " + name + "()",
-        ["category"] = null,
-        ["tooltip"] = null,
-    };
+    private static JsonObject LeafRow(string owner, string name, string kind = "condition") =>
+        new()
+        {
+            ["owner"] = owner,
+            ["name"] = name,
+            ["kind"] = kind,
+            ["signature"] = "bool " + name + "()",
+            ["category"] = null,
+            ["tooltip"] = null,
+        };
 
     private static string TaskManifest(JsonObject[]? tasks = null, JsonObject[]? leaves = null) =>
         new JsonObject
@@ -48,15 +69,15 @@ public sealed partial class ShippedMetadataTests
         }.ToJsonString();
 
     private static ShippedAssemblyMetadata TaskAssembly(string name, ulong typeId, string manifest) =>
-        ShippedMetadataCompiler.Extract(CreateAssembly(
-            name,
-            ScriptManifest(name + ".Script", typeId),
-            behaviorTaskManifest: manifest));
+        ShippedMetadataCompiler.Extract(
+            CreateAssembly(name, ScriptManifest(name + ".Script", typeId), behaviorTaskManifest: manifest)
+        );
 
     private static WeaverException AssertTaskManifestRejected(string manifest, string message)
     {
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([TaskAssembly("RejectedTasks", 901, manifest)]));
+            ShippedMetadataCompiler.Merge([TaskAssembly("RejectedTasks", 901, manifest)])
+        );
         Assert.Contains(message, error.Message, StringComparison.Ordinal);
         return error;
     }
@@ -67,26 +88,27 @@ public sealed partial class ShippedMetadataTests
         ShippedAssemblyMetadata first = TaskAssembly(
             "TasksFirst",
             902,
-            TaskManifest(
-                [TaskRow("zeta.task", "First.ZetaTask")],
-                [LeafRow("First.Brain", "Grounded")]));
+            TaskManifest([TaskRow("zeta.task", "First.ZetaTask")], [LeafRow("First.Brain", "Grounded")])
+        );
         ShippedAssemblyMetadata second = TaskAssembly(
             "TasksSecond",
             903,
-            TaskManifest(
-                [TaskRow("alpha.task", "Second.AlphaTask")],
-                [LeafRow("Alpha.Brain", "Grounded", "task")]));
+            TaskManifest([TaskRow("alpha.task", "Second.AlphaTask")], [LeafRow("Alpha.Brain", "Grounded", "task")])
+        );
 
         using JsonDocument merged = JsonDocument.Parse(
-            ShippedMetadataCompiler.Merge([first, second]).BehaviorTaskManifest);
+            ShippedMetadataCompiler.Merge([first, second]).BehaviorTaskManifest
+        );
 
         JsonElement root = merged.RootElement;
         Assert.Equal(
             new[] { "alpha.task", "zeta.task" },
-            root.GetProperty("tasks").EnumerateArray().Select(row => row.GetProperty("id").GetString()));
+            root.GetProperty("tasks").EnumerateArray().Select(row => row.GetProperty("id").GetString())
+        );
         Assert.Equal(
             new[] { "Alpha.Brain", "First.Brain" },
-            root.GetProperty("leaves").EnumerateArray().Select(row => row.GetProperty("owner").GetString()));
+            root.GetProperty("leaves").EnumerateArray().Select(row => row.GetProperty("owner").GetString())
+        );
         JsonElement speed = root.GetProperty("tasks")[0].GetProperty("fields")[1];
         Assert.Equal("float", speed.GetProperty("kind").GetString());
         Assert.Equal(1.5, speed.GetProperty("default").GetDouble());
@@ -96,22 +118,27 @@ public sealed partial class ShippedMetadataTests
     public void Merge_keeps_what_a_field_declares_for_the_editor()
     {
         JsonObject task = TaskRow("bound.task", "Bound.Task");
-        task["fields"]!.AsArray().Add(new JsonObject
-        {
-            ["name"] = "Name",
-            ["kind"] = "string",
-            ["required"] = true,
-            ["choices"] = new JsonObject
-            {
-                ["domain"] = "game.domain",
-                ["source"] = "names",
-                ["from"] = new JsonArray("Clip"),
-            },
-            ["claim"] = new JsonObject { ["group"] = "names" },
-        });
+        task["fields"]!
+            .AsArray()
+            .Add(
+                new JsonObject
+                {
+                    ["name"] = "Name",
+                    ["kind"] = "string",
+                    ["required"] = true,
+                    ["choices"] = new JsonObject
+                    {
+                        ["domain"] = "game.domain",
+                        ["source"] = "names",
+                        ["from"] = new JsonArray("Clip"),
+                    },
+                    ["claim"] = new JsonObject { ["group"] = "names" },
+                }
+            );
 
         using JsonDocument merged = JsonDocument.Parse(
-            ShippedMetadataCompiler.Merge([TaskAssembly("BoundTasks", 913, TaskManifest([task]))]).BehaviorTaskManifest);
+            ShippedMetadataCompiler.Merge([TaskAssembly("BoundTasks", 913, TaskManifest([task]))]).BehaviorTaskManifest
+        );
 
         JsonElement name = merged.RootElement.GetProperty("tasks")[0].GetProperty("fields")[4];
         Assert.Equal("names", name.GetProperty("choices").GetProperty("source").GetString());
@@ -127,17 +154,25 @@ public sealed partial class ShippedMetadataTests
 
         Assert.Equal(
             ShippedMetadataCompiler.Merge([first, second]).BehaviorTaskManifest,
-            ShippedMetadataCompiler.Merge([second, first]).BehaviorTaskManifest);
+            ShippedMetadataCompiler.Merge([second, first]).BehaviorTaskManifest
+        );
     }
 
     [Fact]
     public void Merge_rejects_one_task_identifier_in_two_assemblies_naming_both()
     {
-        ShippedAssemblyMetadata first = TaskAssembly("ClaimFirst", 906, TaskManifest([TaskRow("same.task", "First.Task")]));
-        ShippedAssemblyMetadata second = TaskAssembly("ClaimSecond", 907, TaskManifest([TaskRow("same.task", "Second.Task")]));
+        ShippedAssemblyMetadata first = TaskAssembly(
+            "ClaimFirst",
+            906,
+            TaskManifest([TaskRow("same.task", "First.Task")])
+        );
+        ShippedAssemblyMetadata second = TaskAssembly(
+            "ClaimSecond",
+            907,
+            TaskManifest([TaskRow("same.task", "Second.Task")])
+        );
 
-        WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([first, second]));
+        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([first, second]));
 
         Assert.Contains("same.task", error.Message, StringComparison.Ordinal);
         Assert.Contains("ClaimFirst", error.Message, StringComparison.Ordinal);
@@ -149,7 +184,8 @@ public sealed partial class ShippedMetadataTests
     {
         AssertTaskManifestRejected(
             TaskManifest(leaves: [LeafRow("Game.Brain", "Grounded"), LeafRow("Game.Brain", "Grounded")]),
-            "behavior leaf manifest");
+            "behavior leaf manifest"
+        );
     }
 
     [Fact]
@@ -158,7 +194,8 @@ public sealed partial class ShippedMetadataTests
         ShippedAssemblyMetadata assembly = TaskAssembly(
             "TwoKinds",
             908,
-            TaskManifest(leaves: [LeafRow("Game.Brain", "Grounded"), LeafRow("Game.Brain", "Grounded", "action")]));
+            TaskManifest(leaves: [LeafRow("Game.Brain", "Grounded"), LeafRow("Game.Brain", "Grounded", "action")])
+        );
 
         using JsonDocument merged = JsonDocument.Parse(ShippedMetadataCompiler.Merge([assembly]).BehaviorTaskManifest);
 
@@ -206,7 +243,8 @@ public sealed partial class ShippedMetadataTests
     {
         AssertTaskManifestRejected(
             TaskManifest(leaves: [LeafRow("Game.Brain", "Grounded", "method")]),
-            "unknown kind 'method'");
+            "unknown kind 'method'"
+        );
     }
 
     [Fact]
@@ -225,7 +263,8 @@ public sealed partial class ShippedMetadataTests
             "Acacia.Engine",
             ScriptManifest("Acacia.Engine.Ignored", 909),
             markerVersion: null,
-            behaviorTaskManifest: TaskManifest([TaskRow("engine.task", "Acacia.Engine.EngineTask")]));
+            behaviorTaskManifest: TaskManifest([TaskRow("engine.task", "Acacia.Engine.EngineTask")])
+        );
 
         ShippedAssemblyMetadata engine = ShippedMetadataCompiler.Extract(path);
         ShippedMetadataArtifacts merged = ShippedMetadataCompiler.Merge([
@@ -236,7 +275,8 @@ public sealed partial class ShippedMetadataTests
         using JsonDocument tasks = JsonDocument.Parse(merged.BehaviorTaskManifest);
         Assert.Equal(
             new[] { "engine.task", "game.task" },
-            tasks.RootElement.GetProperty("tasks").EnumerateArray().Select(row => row.GetProperty("id").GetString()));
+            tasks.RootElement.GetProperty("tasks").EnumerateArray().Select(row => row.GetProperty("id").GetString())
+        );
         Assert.DoesNotContain("Acacia.Engine.Ignored", merged.ScriptFields, StringComparison.Ordinal);
         Assert.DoesNotContain("Acacia.Engine.Ignored", merged.BehaviorManifest, StringComparison.Ordinal);
     }
@@ -248,7 +288,8 @@ public sealed partial class ShippedMetadataTests
             "UnwovenTasks",
             ScriptManifest("Game.UnwovenTasksScript", 911),
             markerVersion: null,
-            behaviorTaskManifest: TaskManifest([TaskRow("game.task", "Game.Task")]));
+            behaviorTaskManifest: TaskManifest([TaskRow("game.task", "Game.Task")])
+        );
 
         WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Extract(path));
 
@@ -261,9 +302,9 @@ public sealed partial class ShippedMetadataTests
         string path = CreateAssembly(
             "BrokenTaskManifest",
             ScriptManifest("Game.BrokenTaskManifestScript", 912),
-            behaviorTaskManifest: "not json");
+            behaviorTaskManifest: "not json"
+        );
 
-        Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(path)]));
+        Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([ShippedMetadataCompiler.Extract(path)]));
     }
 }

@@ -1,7 +1,6 @@
-using Mono.Cecil;
-
 using Acacia.Shared;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
 
@@ -13,7 +12,8 @@ public sealed partial class Tier1FieldWeavePass
 
     private static Dictionary<FieldDefinition, WovenField> BuildPlan(
         ModuleDefinition module,
-        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes
+    )
     {
         // In-module type lookup normalizing Cecil's nested-type '/' separator to
         // the '.' the generator's fully-qualified names use.
@@ -29,9 +29,10 @@ public sealed partial class Tier1FieldWeavePass
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
                 throw new WeaverException(
-                    $"ECS field manifest names type '{manifestType.FullName}', but no such type is " +
-                    $"defined in assembly '{module.Assembly.Name.Name}'. The generated manifest and the " +
-                    "compiled assembly are out of step; rebuild.");
+                    $"ECS field manifest names type '{manifestType.FullName}', but no such type is "
+                        + $"defined in assembly '{module.Assembly.Name.Name}'. The generated manifest and the "
+                        + "compiled assembly are out of step; rebuild."
+                );
             }
 
             for (int i = 0; i < manifestType.Layout.Fields.Count; i++)
@@ -43,8 +44,10 @@ public sealed partial class Tier1FieldWeavePass
                     continue;
                 }
 
-                (TypeDefinition declaring, FieldDefinition definition)? located =
-                    LocateField(scriptType, field.MemberPath[0]);
+                (TypeDefinition declaring, FieldDefinition definition)? located = LocateField(
+                    scriptType,
+                    field.MemberPath[0]
+                );
                 if (located is null)
                 {
                     if (IsWovenByBaseInOtherAssembly(module, scriptType, field.MemberPath[0]))
@@ -55,9 +58,10 @@ public sealed partial class Tier1FieldWeavePass
                     }
 
                     throw new WeaverException(
-                        $"ECS field manifest lists field '{field.Name}' on '{manifestType.FullName}', " +
-                        "but no such instance field exists on the type or its base chain. The generated " +
-                        "manifest and the compiled assembly are out of step; rebuild.");
+                        $"ECS field manifest lists field '{field.Name}' on '{manifestType.FullName}', "
+                            + "but no such instance field exists on the type or its base chain. The generated "
+                            + "manifest and the compiled assembly are out of step; rebuild."
+                    );
                 }
 
                 (TypeDefinition declaring, FieldDefinition definition) = located.Value;
@@ -75,21 +79,33 @@ public sealed partial class Tier1FieldWeavePass
                     if (existing.Offset != entry.Offset || existing.FieldId != fieldId)
                     {
                         throw new WeaverException(
-                            $"serialized field '{declaring.FullName}.{field.Name}' resolves to inconsistent " +
-                            $"blob offsets ({existing.Offset} vs {entry.Offset}) across the concrete script types " +
-                            "that inherit it. A single baked property offset cannot satisfy a base field " +
-                            "whose subclasses reorder the blob; this inheritance shape is not supported.");
+                            $"serialized field '{declaring.FullName}.{field.Name}' resolves to inconsistent "
+                                + $"blob offsets ({existing.Offset} vs {entry.Offset}) across the concrete script "
+                                + "types "
+                                + "that inherit it. A single baked property offset cannot satisfy a base field "
+                                + "whose subclasses reorder the blob; this inheritance shape is not supported."
+                        );
                     }
 
                     continue;
                 }
 
-                plan.Add(definition, new WovenField(
-                    declaring, definition, entry.Offset, field.Size, field.TypeTag, kind, refElement,
-                    field.HasInitializer)
-                {
-                    FieldId = fieldId,
-                });
+                plan.Add(
+                    definition,
+                    new WovenField(
+                        declaring,
+                        definition,
+                        entry.Offset,
+                        field.Size,
+                        field.TypeTag,
+                        kind,
+                        refElement,
+                        field.HasInitializer
+                    )
+                    {
+                        FieldId = fieldId,
+                    }
+                );
             }
 
             // Variable-size dynamic fields carry no repr(C) offset; a woven string
@@ -102,20 +118,25 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     continue;
                 }
-                if (dynamicField.Kind != ScriptFieldTagContract.DynamicScalarKind ||
-                    dynamicField.ValueTag != ScriptFieldTagContract.String)
+                if (
+                    dynamicField.Kind != ScriptFieldTagContract.DynamicScalarKind
+                    || dynamicField.ValueTag != ScriptFieldTagContract.String
+                )
                 {
                     continue;
                 }
 
-                (TypeDefinition declaring, FieldDefinition definition)? locatedString =
-                    LocateField(scriptType, dynamicField.MemberPath[0]);
+                (TypeDefinition declaring, FieldDefinition definition)? locatedString = LocateField(
+                    scriptType,
+                    dynamicField.MemberPath[0]
+                );
                 if (locatedString is null)
                 {
                     throw new WeaverException(
-                        $"ECS field manifest lists dynamic string field '{dynamicField.Name}' on " +
-                        $"'{manifestType.FullName}', but no such instance field exists on the type or its " +
-                        "base chain. The generated manifest and the compiled assembly are out of step; rebuild.");
+                        $"ECS field manifest lists dynamic string field '{dynamicField.Name}' on "
+                            + $"'{manifestType.FullName}', but no such instance field exists on the type or its "
+                            + "base chain. The generated manifest and the compiled assembly are out of step; rebuild."
+                    );
                 }
 
                 (TypeDefinition declaring, FieldDefinition definition) = locatedString.Value;
@@ -123,10 +144,11 @@ public sealed partial class Tier1FieldWeavePass
                 if (definition.FieldType.FullName != StringFullName)
                 {
                     throw new WeaverException(
-                        $"field '{definition.FullName}' is tagged as a dynamic string (tag " +
-                        $"{ScriptFieldTagContract.String}) but its type is " +
-                        $"'{definition.FieldType.FullName}', not System.String. The generated manifest " +
-                        "and the compiled assembly are out of step; rebuild.");
+                        $"field '{definition.FullName}' is tagged as a dynamic string (tag "
+                            + $"{ScriptFieldTagContract.String}) but its type is "
+                            + $"'{definition.FieldType.FullName}', not System.String. The generated manifest "
+                            + "and the compiled assembly are out of step; rebuild."
+                    );
                 }
 
                 if (declaring.Module != module)
@@ -139,22 +161,25 @@ public sealed partial class Tier1FieldWeavePass
                     continue;
                 }
 
-                plan.Add(definition, new WovenField(
-                    declaring,
+                plan.Add(
                     definition,
-                    0,
-                    0,
-                    ScriptFieldTagContract.String,
-                    FieldWeaveKind.StringDynamic,
-                    null,
-                    dynamicField.HasInitializer)
-                {
-                    FieldId = manifestType.FieldIds[dynamicField.Name],
-                });
+                    new WovenField(
+                        declaring,
+                        definition,
+                        0,
+                        0,
+                        ScriptFieldTagContract.String,
+                        FieldWeaveKind.StringDynamic,
+                        null,
+                        dynamicField.HasInitializer
+                    )
+                    {
+                        FieldId = manifestType.FieldIds[dynamicField.Name],
+                    }
+                );
             }
         }
 
         return plan;
     }
-
 }

@@ -71,12 +71,9 @@ public partial class SourceGeneratorTests
         JsonElement types = EcsManifest(TypeIdBehaviourSource).GetProperty("types");
 
         Assert.Equal(
-            new[]
-            {
-                ("GlobalScript", 0x695D2C7A969B8124UL),
-                ("TypeIdGame.Owner", 0x39DB3C661087CFBAUL),
-            },
-            NamesAndIds(types));
+            new[] { ("GlobalScript", 0x695D2C7A969B8124UL), ("TypeIdGame.Owner", 0x39DB3C661087CFBAUL) },
+            NamesAndIds(types)
+        );
     }
 
     [Fact]
@@ -95,7 +92,8 @@ public partial class SourceGeneratorTests
                 ("TypeIdGame.Shelf.NestedAbility", 0x111981BFF1D1BCBFUL),
                 ("TypeIdGame.TopAbility", 0x646114B8123AB2D7UL),
             },
-            NamesAndIds(referenceTypes));
+            NamesAndIds(referenceTypes)
+        );
     }
 
     [Fact]
@@ -118,10 +116,13 @@ public partial class SourceGeneratorTests
             }
             """,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
-        string manifest = Assert.Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs").SourceText.ToString();
+        string manifest = Assert
+            .Single(result.GeneratedSources, g => g.HintName == "DataAssetManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
         JsonElement types = document.RootElement.GetProperty("types");
 
@@ -132,10 +133,12 @@ public partial class SourceGeneratorTests
                 ("TypeIdData.Armory.Blade", 0x9FCA83253DB0CB39UL),
                 ("TypeIdData.TopData", 0xCDAE1343D5B7B270UL),
             },
-            NamesAndIds(types));
+            NamesAndIds(types)
+        );
         Assert.Equal(
             new[] { "Blade", "GlobalData", "TopData" },
-            types.EnumerateArray().Select(type => type.GetProperty("name").GetString()!).Order(StringComparer.Ordinal));
+            types.EnumerateArray().Select(type => type.GetProperty("name").GetString()!).Order(StringComparer.Ordinal)
+        );
     }
 
     /// <summary>Nested and generic scripts get no id: the shape is a build error.</summary>
@@ -156,7 +159,8 @@ public partial class SourceGeneratorTests
             public partial class GenericScript<T> : AcaciaScript { public int Value; }
             """,
             out _,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.Equal(
             new[]
@@ -166,21 +170,29 @@ public partial class SourceGeneratorTests
             },
             diagnostics
                 .Select(d => $"{d.Id} {d.Severity}: {d.GetMessage(CultureInfo.InvariantCulture)}")
-                .Order(StringComparer.Ordinal));
+                .Order(StringComparer.Ordinal)
+        );
         Assert.DoesNotContain(result.GeneratedSources, g =>
-            g.SourceText.ToString().Contains("NestedScript", StringComparison.Ordinal) ||
-            g.SourceText.ToString().Contains("GenericScript", StringComparison.Ordinal));
+            g.SourceText.ToString().Contains("NestedScript", StringComparison.Ordinal)
+            || g.SourceText.ToString().Contains("GenericScript", StringComparison.Ordinal)
+        );
     }
 
     private static JsonElement EcsManifest(string source)
     {
         GeneratorRunResult result = RunBehaviourGenerator(
-            source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
 
-        string manifest = Assert.Single(result.GeneratedSources, g => g.HintName == "GeneratedEcsFieldManifest.g.cs").SourceText.ToString();
+        string manifest = Assert
+            .Single(result.GeneratedSources, g => g.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(manifest, "Json"));
         return document.RootElement.Clone();
     }
@@ -188,12 +200,16 @@ public partial class SourceGeneratorTests
     /// <summary>(fullName, typeId) sorted by name; each id is checked against the hash of its name.</summary>
     private static (string Name, ulong Id)[] NamesAndIds(JsonElement types)
     {
-        (string Name, ulong Id)[] entries = types.EnumerateArray()
+        (string Name, ulong Id)[] entries = types
+            .EnumerateArray()
             .Select(type => (type.GetProperty("fullName").GetString()!, type.GetProperty("typeId").GetUInt64()))
             .OrderBy(entry => entry.Item1, StringComparer.Ordinal)
             .ToArray();
         foreach ((string name, ulong id) in entries)
-            Assert.True(XxHash64.Hash(Encoding.UTF8.GetBytes(name)) == id, $"{name}: typeId {id:X16} is not the hash of its name");
+            Assert.True(
+                XxHash64.Hash(Encoding.UTF8.GetBytes(name)) == id,
+                $"{name}: typeId {id:X16} is not the hash of its name"
+            );
         return entries;
     }
 }

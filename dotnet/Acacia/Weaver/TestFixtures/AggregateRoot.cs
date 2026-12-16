@@ -53,13 +53,14 @@ public class AggregateRoot
 
     public AggregateAliasGenericWrapper<List<string>> GetGenericWrapper() => new(Labels!);
 
-    public T GetGenericWrapper<T>() where T : struct =>
-        (T)(object)new AggregateAliasWrapper(Labels!);
+    public T GetGenericWrapper<T>()
+        where T : struct => (T)(object)new AggregateAliasWrapper(Labels!);
 
-    public T? GetNullableGenericWrapper<T>() where T : struct =>
-        (T)(object)new AggregateAliasWrapper(Labels!);
+    public T? GetNullableGenericWrapper<T>()
+        where T : struct => (T)(object)new AggregateAliasWrapper(Labels!);
 
     public T Echo<T>(T value) => value;
 
-    public T? EchoNullable<T>(T value) where T : struct => value;
+    public T? EchoNullable<T>(T value)
+        where T : struct => value;
 }

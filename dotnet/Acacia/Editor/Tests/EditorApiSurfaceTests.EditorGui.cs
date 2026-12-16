@@ -1,5 +1,4 @@
 using Acacia.Editor.Windows;
-using Acacia.Engine;
 using Acacia.Engine.UI;
 using Xunit;
 
@@ -79,7 +78,18 @@ public sealed partial class EditorApiSurfaceTests
     {
         var gui = new EditorGui(() => { });
 
-        foreach (var path in new[] { "", " ", "/Editor/Palette.html", "Editor/../Palette.html", "Editor\\Palette.html", "Editor//Palette.html", "./Editor/Palette.html" })
+        foreach (
+            var path in new[]
+            {
+                "",
+                " ",
+                "/Editor/Palette.html",
+                "Editor/../Palette.html",
+                "Editor\\Palette.html",
+                "Editor//Palette.html",
+                "./Editor/Palette.html",
+            }
+        )
         {
             Assert.ThrowsAny<ArgumentException>(() => gui.Load(path));
         }
@@ -129,7 +139,8 @@ public sealed partial class EditorApiSurfaceTests
     private static void RegisterGuiWindow() =>
         EditorWindowRegistry.Register(
             new EditorWindowDescriptor(GuiWindowId, "Gui Window", "Tests", DockArea.Right),
-            () => new GuiWindow());
+            () => new GuiWindow()
+        );
 
     private static UIActionEvent Click(string authoredId) =>
         new(
@@ -143,13 +154,15 @@ public sealed partial class EditorApiSurfaceTests
             Payload: new UIActionPayload.Mount(1),
             AuthoredId: authoredId,
             CollectionView: null,
-            CollectionKey: null);
+            CollectionKey: null
+        );
 
     private sealed class GuiWindow : EditorWindow
     {
         public GuiWindow() => Last = this;
 
-        [ThreadStatic] public static GuiWindow? Last;
+        [ThreadStatic]
+        public static GuiWindow? Last;
 
         public EditorGui? Gui { get; private set; }
 

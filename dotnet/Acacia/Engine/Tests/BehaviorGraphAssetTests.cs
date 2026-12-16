@@ -35,7 +35,8 @@ public class BehaviorGraphAssetTests
     public void RequiredLeaves_KeepsSameNameWhenKindsDiffer()
     {
         var builder = new GraphBuilder();
-        builder.Fsm("Root", initial: "A", root: true)
+        builder
+            .Fsm("Root", initial: "A", root: true)
             .State("A", onUpdate: new[] { "Shared" })
             .State("B")
             .Transition("A", "B", condition: "Shared");
@@ -90,13 +91,19 @@ public class BehaviorGraphAssetTests
         // A graph exercising every BT node-bearing field: policies, decorators,
         // counts, seconds, abort policy, guard/run references.
         var builder = new GraphBuilder();
-        builder.Bt("Root", root: true).Root(
-            Bt.Selector(
-                Bt.Parallel(ParallelPolicy.RequireAll,
-                    Bt.Repeat(Bt.Task("a"), count: 3),
-                    Bt.Cooldown(2.5f, Bt.Task("b"))),
-                Bt.Guard("guardCond", Bt.Invert(Bt.Timeout(1.25f, Bt.Wait(0.5f))), AbortPolicy.Both),
-                Bt.Run("Sub")));
+        builder
+            .Bt("Root", root: true)
+            .Root(
+                Bt.Selector(
+                    Bt.Parallel(
+                        ParallelPolicy.RequireAll,
+                        Bt.Repeat(Bt.Task("a"), count: 3),
+                        Bt.Cooldown(2.5f, Bt.Task("b"))
+                    ),
+                    Bt.Guard("guardCond", Bt.Invert(Bt.Timeout(1.25f, Bt.Wait(0.5f))), AbortPolicy.Both),
+                    Bt.Run("Sub")
+                )
+            );
         builder.Bt("Sub").Root(Bt.Condition("subCond"));
 
         var original = new BehaviorGraphAsset(builder.Build(), targetBrain: "X");
@@ -109,7 +116,8 @@ public class BehaviorGraphAssetTests
     public void BinaryRoundTrip_PreservesTransitionDetails()
     {
         var builder = new GraphBuilder();
-        builder.Fsm("AI", initial: "A", root: true)
+        builder
+            .Fsm("AI", initial: "A", root: true)
             .State("A", terminal: Failure)
             .State("B", body: "Body")
             .Transition("A", "B", priority: 7, delay: 1.5f, condition: "c", guard: "g")
@@ -129,9 +137,7 @@ public class BehaviorGraphAssetTests
         var id = AssetId.New();
         var original = EnemyBrain.BuildGraph();
 
-        Assert.Equal(
-            0,
-            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(original.ToAcaciaDataToml())));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(original.ToAcaciaDataToml())));
 
         var restored = Assert.IsType<BehaviorGraphAsset>(DataBridge.GetCached(id));
         AssertGraphEqual(original, restored);
@@ -158,16 +164,10 @@ public class BehaviorGraphAssetTests
         var original = EnemyBrain.BuildGraph();
         var replacement = PatrolBrain.BuildGraph();
 
-        Assert.Equal(
-            0,
-            DataBridge.CacheDataAsset(id, TestDataPayload.Encode(original.ToAcaciaDataToml())));
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, TestDataPayload.Encode(original.ToAcaciaDataToml())));
         var cached = Assert.IsType<BehaviorGraphAsset>(DataBridge.GetCached(id));
 
-        Assert.Equal(
-            0,
-            DataBridge.ReloadCachedDataAsset(
-                id,
-                TestDataPayload.Encode(replacement.ToAcaciaDataToml())));
+        Assert.Equal(0, DataBridge.ReloadCachedDataAsset(id, TestDataPayload.Encode(replacement.ToAcaciaDataToml())));
 
         Assert.Same(cached, DataBridge.GetCached(id));
         AssertGraphEqual(replacement, cached);
@@ -226,8 +226,9 @@ public class BehaviorGraphAssetTests
         var bytes = EnemyBrain.BuildGraph().ToRuntimeBytes();
         byte[] section = [4, 0, 0, 0, 7, 8, 9];
 
-        Assert.Throws<System.IO.InvalidDataException>(
-            () => BehaviorGraphAsset.FromRuntimeBytes(bytes.Concat(section).ToArray()));
+        Assert.Throws<System.IO.InvalidDataException>(() =>
+            BehaviorGraphAsset.FromRuntimeBytes(bytes.Concat(section).ToArray())
+        );
     }
 
     [Fact]
@@ -258,9 +259,7 @@ public class BehaviorGraphAssetTests
         for (var i = 0; i < stateCount; i++)
         {
             var body = i % 2 == 0 ? $"Body{i}" : null;
-            var terminal = i == stateCount - 1
-                ? (seed % 2 == 0 ? Success : Failure)
-                : (LayerStatus?)null;
+            var terminal = i == stateCount - 1 ? (seed % 2 == 0 ? Success : Failure) : (LayerStatus?)null;
 
             fsm.State(
                 $"S{i}",
@@ -268,7 +267,8 @@ public class BehaviorGraphAssetTests
                 onUpdate: new[] { $"Update_{seed}_{i}" },
                 onExit: new[] { $"Exit_{seed}_{i}" },
                 body: body,
-                terminal: terminal);
+                terminal: terminal
+            );
 
             if (body is not null)
             {
@@ -284,7 +284,8 @@ public class BehaviorGraphAssetTests
                 priority: (seed + i) % 4,
                 delay: ((seed + i) % 3) * 0.05f,
                 condition: $"CanAdvance_{seed}_{i}",
-                guard: i % 2 == 0 ? $"Guard_{seed}_{i}" : null);
+                guard: i % 2 == 0 ? $"Guard_{seed}_{i}" : null
+            );
         }
 
         fsm.Transition($"S{stateCount - 1}", "S0", on: Success, priority: seed % 3);
@@ -295,22 +296,24 @@ public class BehaviorGraphAssetTests
     {
         return ((seed + stateIndex) % 4) switch
         {
-            0 => Bt.Sequence(
-                Bt.Condition($"BtCondition_{seed}_{stateIndex}"),
-                Bt.Task($"BtTask_{seed}_{stateIndex}")),
+            0 => Bt.Sequence(Bt.Condition($"BtCondition_{seed}_{stateIndex}"), Bt.Task($"BtTask_{seed}_{stateIndex}")),
             1 => Bt.Selector(
                 Bt.Guard(
                     $"BtGuard_{seed}_{stateIndex}",
                     Bt.Timeout(0.1f + stateIndex * 0.01f, Bt.Task($"GuardedTask_{seed}_{stateIndex}")),
-                    AbortPolicy.Self),
-                Bt.Wait(0.05f + seed * 0.001f)),
+                    AbortPolicy.Self
+                ),
+                Bt.Wait(0.05f + seed * 0.001f)
+            ),
             2 => Bt.Parallel(
                 ParallelPolicy.RequireOne,
                 Bt.Task($"ParallelTask_{seed}_{stateIndex}"),
-                Bt.Condition($"ParallelCondition_{seed}_{stateIndex}")),
+                Bt.Condition($"ParallelCondition_{seed}_{stateIndex}")
+            ),
             _ => Bt.Repeat(
                 Bt.Cooldown(0.1f + stateIndex * 0.01f, Bt.Task($"RepeatedTask_{seed}_{stateIndex}")),
-                count: 1 + (seed % 3)),
+                count: 1 + (seed % 3)
+            ),
         };
     }
 

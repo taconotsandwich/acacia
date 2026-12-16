@@ -5,8 +5,13 @@ namespace Acacia.Engine.Terrain2D;
 public static class ShapeOutline
 {
     internal static readonly AsyncLocal<IShapeOutlineQuery?> Query = new();
-    public static unsafe void Compute(ReadOnlySpan<ShapePoint> points, bool openEnded,
-        int detail, List<Vector2> results)
+
+    public static unsafe void Compute(
+        ReadOnlySpan<ShapePoint> points,
+        bool openEnded,
+        int detail,
+        List<Vector2> results
+    )
     {
         ArgumentNullException.ThrowIfNull(results);
         var native = ShapePoint.ToNative(points);
@@ -19,13 +24,22 @@ public static class ShapeOutline
         }
         fixed (FfiShapePoint* pointer = native)
         {
-            int count = RequireCount(NativeMethods.acacia_shape_outline_compute(
-                (nint)pointer, native.Length, Flag(openEnded), detail, 0, 0));
+            int count = RequireCount(
+                NativeMethods.acacia_shape_outline_compute((nint)pointer, native.Length, Flag(openEnded), detail, 0, 0)
+            );
             var outline = new Vector2[count];
             fixed (Vector2* output = outline)
             {
-                int written = RequireCount(NativeMethods.acacia_shape_outline_compute(
-                    (nint)pointer, native.Length, Flag(openEnded), detail, (nint)output, count));
+                int written = RequireCount(
+                    NativeMethods.acacia_shape_outline_compute(
+                        (nint)pointer,
+                        native.Length,
+                        Flag(openEnded),
+                        detail,
+                        (nint)output,
+                        count
+                    )
+                );
                 results.Clear();
                 for (int index = 0; index < written; index++)
                     results.Add(outline[index]);
@@ -33,8 +47,7 @@ public static class ShapeOutline
         }
     }
 
-    public static unsafe Vector2 Evaluate(ReadOnlySpan<ShapePoint> points, bool openEnded,
-        int segment, float t)
+    public static unsafe Vector2 Evaluate(ReadOnlySpan<ShapePoint> points, bool openEnded, int segment, float t)
     {
         int count = points.Length < (openEnded ? 2 : 3) ? 0 : points.Length - (openEnded ? 1 : 0);
         if (segment < 0 || segment >= count)
@@ -46,13 +59,28 @@ public static class ShapeOutline
             return query.Evaluate(points, openEnded, segment, t);
         Vector2 result = default;
         fixed (FfiShapePoint* pointer = native)
-            Check(NativeMethods.acacia_shape_outline_evaluate((nint)pointer, native.Length,
-                Flag(openEnded), segment, t, (nint)(&result)));
+            Check(
+                NativeMethods.acacia_shape_outline_evaluate(
+                    (nint)pointer,
+                    native.Length,
+                    Flag(openEnded),
+                    segment,
+                    t,
+                    (nint)(&result)
+                )
+            );
         return result;
     }
 
-    public static unsafe bool FindNearest(ReadOnlySpan<ShapePoint> points, bool openEnded,
-        int detail, Vector2 position, out int segment, out float t, out float distance)
+    public static unsafe bool FindNearest(
+        ReadOnlySpan<ShapePoint> points,
+        bool openEnded,
+        int detail,
+        Vector2 position,
+        out int segment,
+        out float t,
+        out float distance
+    )
     {
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
         var native = ShapePoint.ToNative(points);
@@ -63,17 +91,34 @@ public static class ShapeOutline
         float nativeT = 0f;
         float nativeDistance = 0f;
         fixed (FfiShapePoint* pointer = native)
-            Check(NativeMethods.acacia_shape_outline_find_nearest(
-                (nint)pointer, native.Length, Flag(openEnded), detail, position.X, position.Y,
-                (nint)(&found), (nint)(&nativeSegment), (nint)(&nativeT), (nint)(&nativeDistance)));
+            Check(
+                NativeMethods.acacia_shape_outline_find_nearest(
+                    (nint)pointer,
+                    native.Length,
+                    Flag(openEnded),
+                    detail,
+                    position.X,
+                    position.Y,
+                    (nint)(&found),
+                    (nint)(&nativeSegment),
+                    (nint)(&nativeT),
+                    (nint)(&nativeDistance)
+                )
+            );
         segment = nativeSegment;
         t = nativeT;
         distance = nativeDistance;
         return found != 0;
     }
 
-    public static unsafe void Split(ShapePoint start, ShapePoint end, float t,
-        out ShapePoint newStart, out ShapePoint inserted, out ShapePoint newEnd)
+    public static unsafe void Split(
+        ShapePoint start,
+        ShapePoint end,
+        float t,
+        out ShapePoint newStart,
+        out ShapePoint inserted,
+        out ShapePoint newEnd
+    )
     {
         if (!float.IsFinite(t))
             throw new ArgumentOutOfRangeException(nameof(t));
@@ -87,8 +132,16 @@ public static class ShapeOutline
         FfiShapePoint outputStart = default;
         FfiShapePoint outputInserted = default;
         FfiShapePoint outputEnd = default;
-        Check(NativeMethods.acacia_shape_outline_split((nint)(&nativeStart), (nint)(&nativeEnd), t,
-            (nint)(&outputStart), (nint)(&outputInserted), (nint)(&outputEnd)));
+        Check(
+            NativeMethods.acacia_shape_outline_split(
+                (nint)(&nativeStart),
+                (nint)(&nativeEnd),
+                t,
+                (nint)(&outputStart),
+                (nint)(&outputInserted),
+                (nint)(&outputEnd)
+            )
+        );
         newStart = ShapePoint.FromNative(outputStart);
         inserted = ShapePoint.FromNative(outputInserted);
         newEnd = ShapePoint.FromNative(outputEnd);
@@ -106,9 +159,8 @@ public static class ShapeOutline
 
     internal static byte Flag(bool value) => value ? (byte)1 : (byte)0;
 
-    internal static int RequireCount(int count) => count >= 0 ? count
-        : throw new InvalidOperationException(NativeErrors.Describe("Native shape query failed"));
+    internal static int RequireCount(int count) =>
+        count >= 0 ? count : throw new InvalidOperationException(NativeErrors.Describe("Native shape query failed"));
 
-    internal static void Check(StatusCode status) =>
-        NativeErrors.ThrowIfFailed(status, "Native Terrain2D call failed");
+    internal static void Check(StatusCode status) => NativeErrors.ThrowIfFailed(status, "Native Terrain2D call failed");
 }

@@ -11,7 +11,8 @@ internal static unsafe class ZoneInterop
         ulong expectedRevision,
         nint outPoints,
         uint capacity,
-        nint outRequired);
+        nint outRequired
+    );
 
     internal static T ReadHeader<T>(Entity entity, ZoneHeaderCall getter, string failureMessage)
         where T : unmanaged
@@ -26,7 +27,8 @@ internal static unsafe class ZoneInterop
         ulong revision,
         uint count,
         ZonePointsCall getter,
-        string failureMessage)
+        string failureMessage
+    )
         where TPoint : unmanaged
     {
         if (count == 0)
@@ -45,7 +47,8 @@ internal static unsafe class ZoneInterop
         TData data,
         ReadOnlySpan<TPoint> points,
         ZoneSetCall setter,
-        string failureMessage)
+        string failureMessage
+    )
         where TData : unmanaged
         where TPoint : unmanaged
     {

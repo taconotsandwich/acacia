@@ -23,7 +23,7 @@ namespace Acacia.Engine.Cameras3D;
 [Icon(EditorIcons.Camera)]
 public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisable, IOnDestroy
 {
-    private static readonly VirtualCameraRegistry<VirtualCamera3D> s_registry = new();
+    private static readonly VirtualCameraRegistry<VirtualCamera3D> Registry = new();
 
     // -- Identity --
 
@@ -52,7 +52,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// this each frame to gather blend candidates. Exposed read-only; membership is
     /// managed by the lifecycle callbacks.
     /// </summary>
-    public static IReadOnlyList<VirtualCamera3D> All => s_registry.All;
+    public static IReadOnlyList<VirtualCamera3D> All => Registry.All;
 
     /// <summary>
     /// A stable per-entity sort key used to break priority ties (lower wins,
@@ -70,15 +70,15 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     }
 
     /// <inheritdoc/>
-    public void OnEnable() => s_registry.Register(this);
+    public void OnEnable() => Registry.Register(this);
 
     /// <inheritdoc/>
-    public void OnDisable() => s_registry.Deregister(this);
+    public void OnDisable() => Registry.Deregister(this);
 
     /// <inheritdoc/>
-    public void OnDestroy() => s_registry.Deregister(this);
+    public void OnDestroy() => Registry.Deregister(this);
 
-    internal static void ResetForPlayExit() => s_registry.Reset();
+    internal static void ResetForPlayExit() => Registry.Reset();
 
     /// <summary>
     /// Compute this VCam's camera state as a passthrough of the entity's world pose
@@ -96,7 +96,9 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         EntityGuards.EnsureAlive(Entity.Inner);
 
         if (Transform3D is null)
-            throw new InvalidOperationException("VirtualCamera3D must be attached to a 3D transform before evaluation.");
+            throw new InvalidOperationException(
+                "VirtualCamera3D must be attached to a 3D transform before evaluation."
+            );
 
         return new CameraState3D
         {

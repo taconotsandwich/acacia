@@ -9,7 +9,11 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed partial class Cloth : Component3D
 {
-    internal Cloth(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal Cloth(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
 
     /// <summary>Stretch constraint stiffness (0..1). Default 1.0.</summary>
     [Range(0f, 1f)]
@@ -60,7 +64,9 @@ public sealed partial class Cloth : Component3D
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_cloth_set_external_acceleration(Entity.Inner, value.X, value.Y, value.Z));
+            ThrowIfFailed(
+                NativeMethods.acacia_cloth_set_external_acceleration(Entity.Inner, value.X, value.Y, value.Z)
+            );
             _externalAcceleration = value;
         }
     }
@@ -125,7 +131,11 @@ public sealed partial class Cloth : Component3D
         set
         {
             if (value == 0)
-                throw new ArgumentOutOfRangeException(nameof(value), value, $"{nameof(value)} must be greater than zero.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    $"{nameof(value)} must be greater than zero."
+                );
             ThrowIfFailed(NativeMethods.acacia_cloth_set_solver_frequency(Entity.Inner, value));
             _solverFrequency = value;
         }
@@ -140,10 +150,12 @@ public sealed partial class Cloth : Component3D
         {
             RuntimeReferenceGuards.RequireNonNegative(
                 coefficients[i].MaxDistance,
-                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.MaxDistance)}");
+                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.MaxDistance)}"
+            );
             RuntimeReferenceGuards.RequireNonNegative(
                 coefficients[i].CollisionSphereDistance,
-                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.CollisionSphereDistance)}");
+                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.CollisionSphereDistance)}"
+            );
         }
 
         if (coefficients.Length == 0)
@@ -156,7 +168,9 @@ public sealed partial class Cloth : Component3D
         {
             fixed (ClothSkinningCoefficient* ptr = coefficients)
             {
-                ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity.Inner, (nint)ptr, coefficients.Length));
+                ThrowIfFailed(
+                    NativeMethods.acacia_cloth_set_coefficients(Entity.Inner, (nint)ptr, coefficients.Length)
+                );
             }
         }
     }
@@ -166,11 +180,7 @@ public sealed partial class Cloth : Component3D
     /// The segment and radius are given in that entity's local space, and the
     /// capsule follows the entity's transform for as long as it lives.
     /// </summary>
-    public void AddCapsuleCollider(
-        EntityRef collider,
-        Vector3 start,
-        Vector3 end,
-        float radius)
+    public void AddCapsuleCollider(EntityRef collider, Vector3 start, Vector3 end, float radius)
     {
         RuntimeReferenceGuards.RequireFinite(start, nameof(start));
         RuntimeReferenceGuards.RequireFinite(end, nameof(end));
@@ -179,9 +189,15 @@ public sealed partial class Cloth : Component3D
             NativeMethods.acacia_cloth_add_capsule_collider(
                 Entity.Inner,
                 collider.Inner,
-                start.X, start.Y, start.Z,
-                end.X, end.Y, end.Z,
-                radius));
+                start.X,
+                start.Y,
+                start.Z,
+                end.X,
+                end.Y,
+                end.Z,
+                radius
+            )
+        );
     }
 
     /// <summary>
@@ -206,8 +222,12 @@ public sealed partial class Cloth : Component3D
             NativeMethods.acacia_cloth_add_sphere_collider(
                 Entity.Inner,
                 collider.Inner,
-                center.X, center.Y, center.Z,
-                radius));
+                center.X,
+                center.Y,
+                center.Z,
+                radius
+            )
+        );
     }
 
     /// <summary>

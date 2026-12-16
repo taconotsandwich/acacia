@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Acacia.Weaver.ShippedMetadata;
 
 public sealed record ShippedMetadataArtifacts(
@@ -10,4 +8,5 @@ public sealed record ShippedMetadataArtifacts(
     string DescriptorManifest,
     string BehaviorTaskManifest,
     string ZoneSchemaManifest,
-    IReadOnlyList<ShippedMetadataTypeFingerprint> TypeFingerprints);
+    IReadOnlyList<ShippedMetadataTypeFingerprint> TypeFingerprints
+);

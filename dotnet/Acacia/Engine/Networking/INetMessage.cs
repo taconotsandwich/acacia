@@ -8,7 +8,6 @@
 // Generic methods like `Send<T>` are allowed because the C# source generator
 // (sibling W4c agent) emits concrete instantiations at user call sites.
 
-
 namespace Acacia.Engine.Networking;
 
 /// <summary>
@@ -17,6 +16,4 @@ namespace Acacia.Engine.Networking;
 /// <c>Encode</c>/<c>Decode</c> calls that <c>Network.Send&lt;T&gt;</c> /
 /// <c>Network.OnMessage&lt;T&gt;</c> route through.
 /// </summary>
-public interface INetMessage
-{
-}
+public interface INetMessage { }

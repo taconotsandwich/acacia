@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -17,8 +16,10 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(UnsupportedScriptShapeViolation? other)
         {
-            if (other is null) return false;
-            if (ReferenceEquals(this, other)) return true;
+            if (other is null)
+                return false;
+            if (ReferenceEquals(this, other))
+                return true;
             return ClassName == other.ClassName;
         }
 

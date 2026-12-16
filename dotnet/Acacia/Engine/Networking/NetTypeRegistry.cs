@@ -16,13 +16,13 @@ public static class NetTypeRegistry
     {
         public ulong TypeId;
         public ChannelKind Channel;
-        public Delegate? EncodeFn;   // EncodeDelegate<T>
-        public Delegate? DecodeFn;   // DecodeDelegate<T>
+        public Delegate? EncodeFn; // EncodeDelegate<T>
+        public Delegate? DecodeFn; // DecodeDelegate<T>
         public int EncodeBufferHint;
     }
 
-    private static readonly ConditionalWeakTable<Type, Entry> _byType = new();
-    private static readonly object _lock = new();
+    private static readonly ConditionalWeakTable<Type, Entry> ByType = new();
+    private static readonly object Lock = new();
 
     /// <summary>
     /// Source-generator entry point. Called from a per-type
@@ -34,7 +34,8 @@ public static class NetTypeRegistry
         ChannelKind channel,
         EncodeDelegate<T> encode,
         DecodeDelegate<T> decode,
-        int encodeBufferHint)
+        int encodeBufferHint
+    )
         where T : struct, INetMessage
     {
         var entry = new Entry
@@ -45,11 +46,11 @@ public static class NetTypeRegistry
             DecodeFn = decode,
             EncodeBufferHint = encodeBufferHint,
         };
-        lock (_lock)
+        lock (Lock)
         {
             Type messageType = typeof(T);
-            _byType.Remove(messageType);
-            _byType.Add(messageType, entry);
+            ByType.Remove(messageType);
+            ByType.Add(messageType, entry);
         }
 
         // Native send registration requires an active runtime/world pointer,
@@ -57,24 +58,29 @@ public static class NetTypeRegistry
         // generator-driven module initializer path.
     }
 
-    public static ulong GetTypeId<T>() where T : struct, INetMessage
+    public static ulong GetTypeId<T>()
+        where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
-                $"{typeof(T).FullName} was not registered with the network type registry. " +
-                "Mark the type [NetMessage] and rebuild so the source generator emits its registration.");
+                $"{typeof(T).FullName} was not registered with the network type registry. "
+                    + "Mark the type [NetMessage] and rebuild so the source generator emits its registration."
+            );
         return entry.TypeId;
     }
 
-    public static ChannelKind GetChannel<T>() where T : struct, INetMessage
+    public static ChannelKind GetChannel<T>()
+        where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
-                $"{typeof(T).FullName} was not registered with the network type registry.");
+                $"{typeof(T).FullName} was not registered with the network type registry."
+            );
         return entry.Channel;
     }
 
-    public static int EncodeBufferHint<T>() where T : struct, INetMessage
+    public static int EncodeBufferHint<T>()
+        where T : struct, INetMessage
     {
         Entry? entry = GetEntry<T>();
         return entry?.EncodeBufferHint ?? 256;
@@ -85,10 +91,10 @@ public static class NetTypeRegistry
     {
         Entry? entry = GetEntry<T>()
             ?? throw new InvalidOperationException(
-                $"{typeof(T).FullName} was not registered with the network type registry.");
+                $"{typeof(T).FullName} was not registered with the network type registry."
+            );
         if (entry.EncodeFn is not EncodeDelegate<T> typed)
-            throw new InvalidOperationException(
-                $"Encode delegate for {typeof(T).FullName} has the wrong shape.");
+            throw new InvalidOperationException($"Encode delegate for {typeof(T).FullName} has the wrong shape.");
         return typed(in value, destination);
     }
 
@@ -112,8 +118,9 @@ public static class NetTypeRegistry
         return false;
     }
 
-    private static Entry? GetEntry<T>() where T : struct, INetMessage
+    private static Entry? GetEntry<T>()
+        where T : struct, INetMessage
     {
-        return _byType.TryGetValue(typeof(T), out Entry? entry) ? entry : null;
+        return ByType.TryGetValue(typeof(T), out Entry? entry) ? entry : null;
     }
 }

@@ -1,4 +1,3 @@
-
 #nullable enable
 
 using System.Collections.ObjectModel;
@@ -41,7 +40,8 @@ internal static class BehaviorGuards
             throw new ArgumentOutOfRangeException(
                 nameof(tickInterval),
                 tickInterval,
-                $"The {clock} clock cannot tick every {tickInterval} steps.");
+                $"The {clock} clock cannot tick every {tickInterval} steps."
+            );
     }
 
     internal static void RequireParallelPolicy(ParallelPolicy value, string name) =>

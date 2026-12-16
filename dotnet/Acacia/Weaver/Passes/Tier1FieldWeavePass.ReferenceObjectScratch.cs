@@ -13,7 +13,8 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference readFixedValue,
         MethodReference writeFixedValue,
         MethodReference readReference,
-        MethodReference writeReference)
+        MethodReference writeReference
+    )
     {
         WovenField woven = fieldPlan.Woven;
         FieldDefinition scratch = woven.Field;
@@ -25,7 +26,8 @@ public sealed partial class Tier1FieldWeavePass
         var getter = new MethodDefinition(
             "get_" + propertyName,
             visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-            scratch.FieldType);
+            scratch.FieldType
+        );
         ILProcessor getterIl = getter.Body.GetILProcessor();
         Instruction attachedRead = getterIl.Create(OpCodes.Nop);
         getterIl.Emit(OpCodes.Ldarg_0);
@@ -61,11 +63,9 @@ public sealed partial class Tier1FieldWeavePass
         var setter = new MethodDefinition(
             "set_" + propertyName,
             visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
-        setter.Parameters.Add(new ParameterDefinition(
-            "value",
-            ParameterAttributes.None,
-            scratch.FieldType));
+            module.TypeSystem.Void
+        );
+        setter.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, scratch.FieldType));
         ILProcessor setterIl = setter.Body.GetILProcessor();
         Instruction attachedWrite = setterIl.Create(OpCodes.Nop);
         setterIl.Emit(OpCodes.Ldarg_0);
@@ -101,10 +101,7 @@ public sealed partial class Tier1FieldWeavePass
         setterIl.Emit(OpCodes.Ret);
         owner.Type.Methods.Add(setter);
 
-        var property = new PropertyDefinition(
-            propertyName,
-            PropertyAttributes.None,
-            scratch.FieldType)
+        var property = new PropertyDefinition(propertyName, PropertyAttributes.None, scratch.FieldType)
         {
             GetMethod = getter,
             SetMethod = setter,
@@ -128,25 +125,25 @@ public sealed partial class Tier1FieldWeavePass
         MethodReference readFixedBoxed,
         MethodReference writeFixedBoxed,
         MethodReference readReference,
-        MethodReference writeReference)
+        MethodReference writeReference
+    )
     {
         (ReferenceObjectWeavePlan Plan, ReferenceScratchFieldPlan Field) first = variants[0];
         FieldDefinition scratch = first.Field.Woven.Field;
         TypeDefinition physicalOwner = scratch.DeclaringType;
         string propertyName = scratch.Name;
-        RenameReferenceScratchField(
-            module,
-            scratch,
-            $"<{propertyName}>k__AcaciaReferenceScratch");
+        RenameReferenceScratchField(module, scratch, $"<{propertyName}>k__AcaciaReferenceScratch");
         scratch.Attributes |= FieldAttributes.NotSerialized;
         MethodAttributes visibility = AccessorVisibility(scratch);
-        bool needsDispatch = variants.Skip(1).Any(variant =>
-            !ReferenceScratchLayoutsEquivalent(first.Field, variant.Field));
+        bool needsDispatch = variants
+            .Skip(1)
+            .Any(variant => !ReferenceScratchLayoutsEquivalent(first.Field, variant.Field));
 
         var getter = new MethodDefinition(
             "get_" + propertyName,
             visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-            scratch.FieldType);
+            scratch.FieldType
+        );
         ILProcessor getterIl = getter.Body.GetILProcessor();
         Instruction attachedRead = getterIl.Create(OpCodes.Nop);
         getterIl.Emit(OpCodes.Ldarg_0);
@@ -163,13 +160,7 @@ public sealed partial class Tier1FieldWeavePass
             {
                 Instruction next = getterIl.Create(OpCodes.Nop);
                 EmitExactRuntimeTypeTest(module, getterIl, plan.ClosedType, next);
-                EmitReferenceScratchRead(
-                    module,
-                    getterIl,
-                    field,
-                    readFixedValue,
-                    readFixedBoxed,
-                    readReference);
+                EmitReferenceScratchRead(module, getterIl, field, readFixedValue, readFixedBoxed, readReference);
                 getterIl.Emit(OpCodes.Ret);
                 getterIl.Append(next);
             }
@@ -177,13 +168,7 @@ public sealed partial class Tier1FieldWeavePass
         }
         else
         {
-            EmitReferenceScratchRead(
-                module,
-                getterIl,
-                first.Field,
-                readFixedValue,
-                readFixedBoxed,
-                readReference);
+            EmitReferenceScratchRead(module, getterIl, first.Field, readFixedValue, readFixedBoxed, readReference);
             getterIl.Emit(OpCodes.Ret);
         }
         physicalOwner.Methods.Add(getter);
@@ -191,11 +176,9 @@ public sealed partial class Tier1FieldWeavePass
         var setter = new MethodDefinition(
             "set_" + propertyName,
             visibility | MethodAttributes.SpecialName | MethodAttributes.HideBySig,
-            module.TypeSystem.Void);
-        setter.Parameters.Add(new ParameterDefinition(
-            "value",
-            ParameterAttributes.None,
-            scratch.FieldType));
+            module.TypeSystem.Void
+        );
+        setter.Parameters.Add(new ParameterDefinition("value", ParameterAttributes.None, scratch.FieldType));
         ILProcessor setterIl = setter.Body.GetILProcessor();
         Instruction attachedWrite = setterIl.Create(OpCodes.Nop);
         setterIl.Emit(OpCodes.Ldarg_0);
@@ -213,13 +196,7 @@ public sealed partial class Tier1FieldWeavePass
             {
                 Instruction next = setterIl.Create(OpCodes.Nop);
                 EmitExactRuntimeTypeTest(module, setterIl, plan.ClosedType, next);
-                EmitReferenceScratchWrite(
-                    module,
-                    setterIl,
-                    field,
-                    writeFixedValue,
-                    writeFixedBoxed,
-                    writeReference);
+                EmitReferenceScratchWrite(module, setterIl, field, writeFixedValue, writeFixedBoxed, writeReference);
                 setterIl.Emit(OpCodes.Ret);
                 setterIl.Append(next);
             }
@@ -227,21 +204,12 @@ public sealed partial class Tier1FieldWeavePass
         }
         else
         {
-            EmitReferenceScratchWrite(
-                module,
-                setterIl,
-                first.Field,
-                writeFixedValue,
-                writeFixedBoxed,
-                writeReference);
+            EmitReferenceScratchWrite(module, setterIl, first.Field, writeFixedValue, writeFixedBoxed, writeReference);
             setterIl.Emit(OpCodes.Ret);
         }
         physicalOwner.Methods.Add(setter);
 
-        var property = new PropertyDefinition(
-            propertyName,
-            PropertyAttributes.None,
-            scratch.FieldType)
+        var property = new PropertyDefinition(propertyName, PropertyAttributes.None, scratch.FieldType)
         {
             GetMethod = getter,
             SetMethod = setter,
@@ -259,23 +227,23 @@ public sealed partial class Tier1FieldWeavePass
 
     private static bool ReferenceScratchLayoutsEquivalent(
         ReferenceScratchFieldPlan left,
-        ReferenceScratchFieldPlan right) =>
-        left.Woven.Offset == right.Woven.Offset &&
-        left.Woven.Size == right.Woven.Size &&
-        left.Woven.Tag == right.Woven.Tag &&
-        left.Woven.Kind == right.Woven.Kind &&
-        string.Equals(left.Woven.StorageName, right.Woven.StorageName, StringComparison.Ordinal) &&
-        string.Equals(
+        ReferenceScratchFieldPlan right
+    ) =>
+        left.Woven.Offset == right.Woven.Offset
+        && left.Woven.Size == right.Woven.Size
+        && left.Woven.Tag == right.Woven.Tag
+        && left.Woven.Kind == right.Woven.Kind
+        && string.Equals(left.Woven.StorageName, right.Woven.StorageName, StringComparison.Ordinal)
+        && string.Equals(
             CanonicalClosedCecilTypeName(left.EffectiveFieldType),
             CanonicalClosedCecilTypeName(right.EffectiveFieldType),
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
 
-    private static void RenameReferenceScratchField(
-        ModuleDefinition module,
-        FieldDefinition field,
-        string name)
+    private static void RenameReferenceScratchField(ModuleDefinition module, FieldDefinition field, string name)
     {
-        List<FieldReference> references = module.GetTypes()
+        List<FieldReference> references = module
+            .GetTypes()
             .SelectMany(type => type.Methods)
             .Where(method => method.HasBody)
             .SelectMany(method => method.Body.Instructions)
@@ -294,7 +262,8 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceScratchFieldPlan field,
         MethodReference readFixedValue,
         MethodReference readFixedBoxed,
-        MethodReference readReference)
+        MethodReference readReference
+    )
     {
         WovenField woven = field.Woven;
         TypeReference physicalType = woven.Field.FieldType;
@@ -306,9 +275,8 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Ldstr, woven.StorageName);
             var genericRead = new GenericInstanceMethod(readReference);
             genericRead.GenericArguments.Add(
-                ContainsOpenCecilType(physicalType)
-                    ? module.TypeSystem.Object
-                    : module.ImportReference(physicalType));
+                ContainsOpenCecilType(physicalType) ? module.TypeSystem.Object : module.ImportReference(physicalType)
+            );
             il.Emit(OpCodes.Call, genericRead);
             if (ContainsOpenCecilType(physicalType))
                 il.Emit(OpCodes.Unbox_Any, physicalType);
@@ -320,10 +288,12 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Ldc_I4, woven.Offset);
             il.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
             il.Emit(OpCodes.Ldtoken, field.EffectiveFieldType);
-            il.Emit(OpCodes.Call, module.ImportReference(
-                typeof(Type).GetMethod(
-                    nameof(Type.GetTypeFromHandle),
-                    new[] { typeof(RuntimeTypeHandle) })!));
+            il.Emit(
+                OpCodes.Call,
+                module.ImportReference(
+                    typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle), new[] { typeof(RuntimeTypeHandle) })!
+                )
+            );
             il.Emit(OpCodes.Call, readFixedBoxed);
             il.Emit(OpCodes.Unbox_Any, physicalType);
             return;
@@ -331,9 +301,7 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ldc_I4, checked((int)woven.FieldId));
         il.Emit(OpCodes.Ldc_I4, woven.Offset);
         il.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
-        il.Emit(
-            OpCodes.Call,
-            GenericMethodOver(readFixedValue, module.ImportReference(physicalType)));
+        il.Emit(OpCodes.Call, GenericMethodOver(readFixedValue, module.ImportReference(physicalType)));
     }
 
     private static void EmitReferenceScratchWrite(
@@ -342,7 +310,8 @@ public sealed partial class Tier1FieldWeavePass
         ReferenceScratchFieldPlan field,
         MethodReference writeFixedValue,
         MethodReference writeFixedBoxed,
-        MethodReference writeReference)
+        MethodReference writeReference
+    )
     {
         WovenField woven = field.Woven;
         TypeReference physicalType = woven.Field.FieldType;
@@ -357,9 +326,8 @@ public sealed partial class Tier1FieldWeavePass
                 il.Emit(OpCodes.Box, physicalType);
             var genericWrite = new GenericInstanceMethod(writeReference);
             genericWrite.GenericArguments.Add(
-                ContainsOpenCecilType(physicalType)
-                    ? module.TypeSystem.Object
-                    : module.ImportReference(physicalType));
+                ContainsOpenCecilType(physicalType) ? module.TypeSystem.Object : module.ImportReference(physicalType)
+            );
             il.Emit(OpCodes.Call, genericWrite);
             return;
         }
@@ -371,17 +339,16 @@ public sealed partial class Tier1FieldWeavePass
             il.Emit(OpCodes.Box, physicalType);
             il.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
             il.Emit(OpCodes.Ldtoken, field.EffectiveFieldType);
-            il.Emit(OpCodes.Call, module.ImportReference(
-                typeof(Type).GetMethod(
-                    nameof(Type.GetTypeFromHandle),
-                    new[] { typeof(RuntimeTypeHandle) })!));
+            il.Emit(
+                OpCodes.Call,
+                module.ImportReference(
+                    typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle), new[] { typeof(RuntimeTypeHandle) })!
+                )
+            );
             il.Emit(OpCodes.Call, writeFixedBoxed);
             return;
         }
         il.Emit(OpCodes.Ldc_I4, (int)woven.Tag);
-        il.Emit(
-            OpCodes.Call,
-            GenericMethodOver(writeFixedValue, module.ImportReference(physicalType)));
+        il.Emit(OpCodes.Call, GenericMethodOver(writeFixedValue, module.ImportReference(physicalType)));
     }
-
 }

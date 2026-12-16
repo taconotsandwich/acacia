@@ -100,7 +100,8 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
     public void NoAssignments_ReportsEveryRequiredSlot()
     {
         TimelinePlayer player = CreateAuthoredPlayer(
-            TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.FullSchema));
+            TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.FullSchema)
+        );
 
         player.StartWithAssignments(null, null, null, null);
 
@@ -108,7 +109,8 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         Assert.All(errors, diagnostic => Assert.Equal("MissingBinding", diagnostic.Code));
         Assert.Equal(
             new[] { "Cube", "Rig", "Director", "Prop", "Intro" },
-            errors.Select(diagnostic => diagnostic.BindingId?.Value));
+            errors.Select(diagnostic => diagnostic.BindingId?.Value)
+        );
         Assert.Equal(errors.Length, _errors.Count);
         Assert.NotNull(player.Timeline);
         Assert.Equal(PlaybackState.Stopped, player.State);
@@ -153,15 +155,13 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         return player;
     }
 
-    private void StartWithSceneAssignments(
-        TimelinePlayer player,
-        Node? cube,
-        AssetRef<TimelineAsset> intro) =>
+    private void StartWithSceneAssignments(TimelinePlayer player, Node? cube, AssetRef<TimelineAsset> intro) =>
         player.StartWithAssignments(
             new Dictionary<string, Node?> { ["Cube"] = cube, ["Rig"] = _rig },
             new Dictionary<string, TimelinePlayer?> { ["Director"] = _director },
             new Dictionary<string, AssetRef<NodeAsset>> { ["Prop"] = _prop },
-            new Dictionary<string, AssetRef<TimelineAsset>> { ["Intro"] = intro });
+            new Dictionary<string, AssetRef<TimelineAsset>> { ["Intro"] = intro }
+        );
 
     private static TimelineDefinition CachedTimeline(AssetId id) =>
         Assert.IsType<TimelineAsset>(DataBridge.GetCached(id)).Timeline!;

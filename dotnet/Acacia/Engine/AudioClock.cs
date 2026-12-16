@@ -7,12 +7,17 @@ public static class AudioClock
     public static unsafe AudioSchedule ScheduleQuantized(Quantization quantization)
     {
         Validate(quantization);
-        if (quantization == Quantization.Immediate) throw new ArgumentOutOfRangeException(nameof(quantization));
+        if (quantization == Quantization.Immediate)
+            throw new ArgumentOutOfRangeException(nameof(quantization));
         ulong handle;
         AudioInterop.Check(
             NativeMethods.acacia_audio_clock_schedule_quantized(
-                quantization.WireKind, quantization.WireMultiple, (IntPtr)(&handle)),
-            "Quantized schedule creation failed");
+                quantization.WireKind,
+                quantization.WireMultiple,
+                (IntPtr)(&handle)
+            ),
+            "Quantized schedule creation failed"
+        );
         return new AudioSchedule(handle);
     }
 
@@ -22,11 +27,17 @@ public static class AudioClock
     {
         AudioGuards.RequireNonNegative(beat, nameof(beat));
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_clock_schedule_beat(beat, (IntPtr)(&handle)), "Musical schedule creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_clock_schedule_beat(beat, (IntPtr)(&handle)),
+            "Musical schedule creation failed"
+        );
         return new AudioSchedule(handle);
     }
 
-    /// <summary>Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization and subscriptions; resolved DSP samples remain fixed. Dense ticks can share a DSP sample.</summary>
+    /// <summary>
+    /// Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization and subscriptions;
+    /// resolved DSP samples remain fixed. Dense ticks can share a DSP sample.
+    /// </summary>
     public static ushort TicksPerQuarterNote
     {
         get
@@ -39,13 +50,19 @@ public static class AudioClock
         set
         {
             ArgumentOutOfRangeException.ThrowIfZero(value);
-            AudioInterop.Check(NativeMethods.acacia_audio_clock_set_ticks_per_quarter_note(value), "Tick resolution change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_clock_set_ticks_per_quarter_note(value),
+                "Tick resolution change failed"
+            );
         }
     }
 
     public static IDisposable OnBeat(Action<AudioBeatEvent> callback) => AudioEventDispatcher.OnBeat(callback);
+
     public static IDisposable OnBar(Action<AudioBarEvent> callback) => AudioEventDispatcher.OnBar(callback);
-    public static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) => AudioEventDispatcher.OnSubdivision(callback);
+
+    public static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) =>
+        AudioEventDispatcher.OnSubdivision(callback);
 
     public static double BPM
     {
@@ -71,11 +88,15 @@ public static class AudioClock
         {
             ArgumentOutOfRangeException.ThrowIfZero(value.BeatsPerBar);
             ArgumentOutOfRangeException.ThrowIfZero(value.BeatUnit);
-            AudioInterop.Check(NativeMethods.acacia_audio_clock_set_signature(value.BeatsPerBar, value.BeatUnit), "Audio time signature change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_clock_set_signature(value.BeatsPerBar, value.BeatUnit),
+                "Audio time signature change failed"
+            );
         }
     }
 
-    public static double CurrentBeat => ReadFinite(NativeMethods.acacia_audio_clock_get_beat(), "Audio beat read failed");
+    public static double CurrentBeat =>
+        ReadFinite(NativeMethods.acacia_audio_clock_get_beat(), "Audio beat read failed");
 
     public static uint CurrentBar
     {
@@ -88,14 +109,19 @@ public static class AudioClock
         }
     }
 
-    /// <summary>Follow the same origin-anchored grid as QuantizeTo. Tempo, meter and tick-resolution changes affect future notices. Immediate is not a grid.</summary>
+    /// <summary>
+    /// Follow the same origin-anchored grid as QuantizeTo. Tempo, meter and tick-resolution changes affect future
+    /// notices. Immediate is not a grid.
+    /// </summary>
     public static void SubscribeSubdivision(Quantization quantization)
     {
         Validate(quantization);
-        if (quantization == Quantization.Immediate) throw new ArgumentOutOfRangeException(nameof(quantization));
+        if (quantization == Quantization.Immediate)
+            throw new ArgumentOutOfRangeException(nameof(quantization));
         AudioInterop.Check(
             NativeMethods.acacia_audio_clock_subscribe_subdivision(quantization.WireKind, quantization.WireMultiple),
-            "Audio subdivision change failed");
+            "Audio subdivision change failed"
+        );
     }
 
     public static void UnsubscribeSubdivision(Quantization quantization)
@@ -103,7 +129,8 @@ public static class AudioClock
         Validate(quantization);
         AudioInterop.Check(
             NativeMethods.acacia_audio_clock_unsubscribe_subdivision(quantization.WireKind, quantization.WireMultiple),
-            "Audio subdivision change failed");
+            "Audio subdivision change failed"
+        );
     }
 
     /// <summary>The subscribed musical grids, ordered by kind and multiple.</summary>
@@ -127,29 +154,43 @@ public static class AudioClock
         }
     }
 
-    /// <summary>Original clock notices omitted when catch-up exceeds 4096 per update; the latest notices are retained. Excludes later Rust/managed queue overflow.</summary>
+    /// <summary>
+    /// Original clock notices omitted when catch-up exceeds 4096 per update; the latest notices are retained. Excludes
+    /// later Rust/managed queue overflow.
+    /// </summary>
     public static unsafe ulong DroppedNotices
     {
         get
         {
             ulong count;
-            AudioInterop.Check(NativeMethods.acacia_audio_clock_get_dropped_notices((IntPtr)(&count)), "Clock notice count read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_clock_get_dropped_notices((IntPtr)(&count)),
+                "Clock notice count read failed"
+            );
             return count;
         }
     }
 
-    /// <summary>Estimated frames between a sample the mixer renders now and the device playing it; zero without an output stream.</summary>
+    /// <summary>
+    /// Estimated frames between a sample the mixer renders now and the device playing it; zero without an output
+    /// stream.
+    /// </summary>
     public static unsafe ulong OutputLatencyFrames
     {
         get
         {
             ulong frames;
-            AudioInterop.Check(NativeMethods.acacia_audio_clock_get_output_latency_frames((IntPtr)(&frames)), "Audio output latency read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_clock_get_output_latency_frames((IntPtr)(&frames)),
+                "Audio output latency read failed"
+            );
             return frames;
         }
     }
 
-    public static double OutputLatencySeconds => ReadFinite(NativeMethods.acacia_audio_clock_get_output_latency_seconds(), "Audio output latency read failed");
+    public static double OutputLatencySeconds =>
+        ReadFinite(NativeMethods.acacia_audio_clock_get_output_latency_seconds(), "Audio output latency read failed");
+
     public static double QuantizeTo(Quantization quantization) => Resolve(quantization).Seconds;
 
     internal static void Validate(Quantization quantization) => quantization.Validate(nameof(quantization));
@@ -161,8 +202,13 @@ public static class AudioClock
         double seconds;
         AudioInterop.Check(
             NativeMethods.acacia_audio_clock_quantize(
-                quantization.WireKind, quantization.WireMultiple, (IntPtr)(&sample), (IntPtr)(&seconds)),
-            "Audio quantization failed");
+                quantization.WireKind,
+                quantization.WireMultiple,
+                (IntPtr)(&sample),
+                (IntPtr)(&seconds)
+            ),
+            "Audio quantization failed"
+        );
         return (sample, seconds);
     }
 

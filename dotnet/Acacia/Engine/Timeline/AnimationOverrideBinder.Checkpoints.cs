@@ -16,19 +16,26 @@ public sealed partial class AnimationOverrideBinder
         return new Checkpoint(this, entity, new(Snapshots), values);
     }
 
-    private sealed class Checkpoint(AnimationOverrideBinder binder, EntityRef entity,
-        Dictionary<TimelineClipId, float> snapshots, Dictionary<string, float> values) : ITimelineTrackCheckpoint
+    private sealed class Checkpoint(
+        AnimationOverrideBinder binder,
+        EntityRef entity,
+        Dictionary<TimelineClipId, float> snapshots,
+        Dictionary<string, float> values
+    ) : ITimelineTrackCheckpoint
     {
         public void Validate(TimelineEvaluationContext context)
         {
-            foreach (var name in values.Keys) _ = binder._read(entity, name);
+            foreach (var name in values.Keys)
+                _ = binder._read(entity, name);
         }
 
         public void Restore(TimelineEvaluationContext context)
         {
             binder.Snapshots.Clear();
-            foreach (var pair in snapshots) binder.Snapshots.Add(pair.Key, pair.Value);
-            foreach (var pair in values) binder._write(entity, pair.Key, pair.Value);
+            foreach (var pair in snapshots)
+                binder.Snapshots.Add(pair.Key, pair.Value);
+            foreach (var pair in values)
+                binder._write(entity, pair.Key, pair.Value);
         }
     }
 }

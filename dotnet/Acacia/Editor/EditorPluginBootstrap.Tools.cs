@@ -12,9 +12,11 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static byte[]? toolDrawing;
+    private static byte[]? _toolDrawing;
 
-    /// <summary>Activate the tool <paramref name="idPtr"/> names, or none for an empty id: 1 when active, 0 when not available.</summary>
+    /// <summary>
+    /// Activate the tool <paramref name="idPtr"/> names, or none for an empty id: 1 when active, 0 when not available.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(ActivateStartupTool))]
     public static unsafe int ActivateStartupTool(byte* idPtr, int idLen) =>
         InvokeStartupTool(idPtr, idLen, (tools, id) => tools.Activate(id) ? 1 : 0);
@@ -32,9 +34,11 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(PointerStartupTool))]
     public static unsafe int PointerStartupTool(int phase, int button, int modifiers, float* values)
     {
-        if (values is null
+        if (
+            values is null
             || !EnumGuards.IsDefined((ToolPointerPhase)phase)
-            || !EnumGuards.IsDefined((ToolPointerButton)button))
+            || !EnumGuards.IsDefined((ToolPointerButton)button)
+        )
         {
             return ToolFailed(new ArgumentException("Managed editor tool pointer received an invalid event."));
         }
@@ -46,15 +50,31 @@ public static partial class EditorPluginBootstrap
             new Vector2(values[0], values[1]),
             new Ray(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7])),
             new Matrix4x4(
-                values[8], values[9], values[10], values[11],
-                values[12], values[13], values[14], values[15],
-                values[16], values[17], values[18], values[19],
-                values[20], values[21], values[22], values[23]),
-            new Vector2(values[24], values[25]));
+                values[8],
+                values[9],
+                values[10],
+                values[11],
+                values[12],
+                values[13],
+                values[14],
+                values[15],
+                values[16],
+                values[17],
+                values[18],
+                values[19],
+                values[20],
+                values[21],
+                values[22],
+                values[23]
+            ),
+            new Vector2(values[24], values[25])
+        );
         return InvokeStartupTool(null, 0, (tools, _) => (int)tools.Pointer(e));
     }
 
-    /// <summary>Offer the key <paramref name="namePtr"/> names to the active tool. Returns the <see cref="ToolResponse"/>.</summary>
+    /// <summary>
+    /// Offer the key <paramref name="namePtr"/> names to the active tool. Returns the <see cref="ToolResponse"/>.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(KeyStartupTool))]
     public static unsafe int KeyStartupTool(byte* namePtr, int nameLen, int pressed, int modifiers) =>
         InvokeStartupTool(namePtr, nameLen, (tools, name) => (int)tools.Key(name, pressed != 0, Modifiers(modifiers)));
@@ -70,7 +90,7 @@ public static partial class EditorPluginBootstrap
     {
         if (request is not null)
         {
-            toolDrawing = null;
+            _toolDrawing = null;
             if (length < 0)
             {
                 return ToolFailed(new ArgumentException("Managed editor tool drawing received an invalid view."));
@@ -80,13 +100,13 @@ public static partial class EditorPluginBootstrap
             return InvokeStartupTool(null, 0, (tools, _) =>
             {
                 var (viewProjection, size) = ToolDrawContext.ReadView(view);
-                toolDrawing = tools.Draw(viewProjection, size);
-                return toolDrawing.Length;
+                _toolDrawing = tools.Draw(viewProjection, size);
+                return _toolDrawing.Length;
             });
         }
 
-        var drawing = toolDrawing;
-        toolDrawing = null;
+        var drawing = _toolDrawing;
+        _toolDrawing = null;
         if (output is null || drawing is null || capacity < drawing.Length)
         {
             return ToolFailed(new ArgumentException("Managed editor tool drawing was read without being drawn."));
@@ -103,11 +123,11 @@ public static partial class EditorPluginBootstrap
     {
         try
         {
-            startupError = null;
+            _startupError = null;
             var text = textPtr is null && textLen == 0 ? string.Empty : DecodeString(textPtr, textLen);
             lock (StartupGate)
             {
-                var session = startupSession
+                var session = _startupSession
                     ?? throw new InvalidOperationException("No managed editor startup session is loaded.");
                 var result = 0;
                 session.Invoke(() => result = callback(session.Tools, text));
@@ -122,7 +142,7 @@ public static partial class EditorPluginBootstrap
 
     private static int ToolFailed(Exception error)
     {
-        startupError = Encoding.UTF8.GetBytes(error.ToString());
+        _startupError = Encoding.UTF8.GetBytes(error.ToString());
         Console.Error.WriteLine("Acacia editor tool callback failed: " + error);
         return -2;
     }

@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-public interface ITreeCharm<T>
-{
-}
+public interface ITreeCharm<T> { }

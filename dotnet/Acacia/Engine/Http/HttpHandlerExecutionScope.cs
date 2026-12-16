@@ -4,7 +4,7 @@ namespace Acacia.Engine.Http;
 
 internal sealed class HttpHandlerExecutionScope : IDisposable
 {
-    private static readonly AsyncLocal<State?> s_current = new();
+    private static readonly AsyncLocal<State?> Current = new();
 
     private readonly State? _parent;
     private State? _state;
@@ -17,19 +17,18 @@ internal sealed class HttpHandlerExecutionScope : IDisposable
 
     internal static HttpHandlerExecutionScope Enter()
     {
-        State? parent = s_current.Value;
+        State? parent = Current.Value;
         var state = new State();
-        s_current.Value = state;
+        Current.Value = state;
         return new HttpHandlerExecutionScope(state, parent);
     }
 
     internal static void ThrowIfActive()
     {
-        State? state = s_current.Value;
+        State? state = Current.Value;
         if (state is not null && Volatile.Read(ref state.Active) != 0)
         {
-            throw new InvalidOperationException(
-                "HTTP server lifecycle cannot be changed from inside an HTTP handler.");
+            throw new InvalidOperationException("HTTP server lifecycle cannot be changed from inside an HTTP handler.");
         }
     }
 
@@ -39,8 +38,8 @@ internal sealed class HttpHandlerExecutionScope : IDisposable
         if (state is null)
             return;
         Volatile.Write(ref state.Active, 0);
-        if (ReferenceEquals(s_current.Value, state))
-            s_current.Value = _parent;
+        if (ReferenceEquals(Current.Value, state))
+            Current.Value = _parent;
     }
 
     private sealed class State

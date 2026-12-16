@@ -66,7 +66,9 @@ public sealed class DiffusionProfileAsset : Asset
         }
     }
 
-    /// <summary>The thinnest and the thickest the material is, in metres, which a thickness map's 0 and 1 stand for.</summary>
+    /// <summary>
+    /// The thinnest and the thickest the material is, in metres, which a thickness map's 0 and 1 stand for.
+    /// </summary>
     public unsafe Vector2 ThicknessRange
     {
         get

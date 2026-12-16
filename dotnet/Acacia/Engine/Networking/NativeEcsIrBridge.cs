@@ -6,16 +6,13 @@
 // world-pointer guard). The per-tick pumps drain raw inboxes and the event
 // stream from the same thread.
 
-
 namespace Acacia.Engine.Networking;
 
 internal sealed class NativeEcsIrBridge : IEcsIrBridge
 {
     internal static readonly NativeEcsIrBridge Instance = new();
 
-    private NativeEcsIrBridge()
-    {
-    }
+    private NativeEcsIrBridge() { }
 
     public unsafe bool IsWorldAvailable
     {
@@ -35,14 +32,12 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
 
     public ulong MessageTypeId => NativeMethods.acacia_net_ecs_ir_message_type_id();
 
-    public uint SetSession(EcsIrBridgeRole role) =>
-        NativeMethods.acacia_net_ecs_ir_set_session((byte)role);
+    public uint SetSession(EcsIrBridgeRole role) => NativeMethods.acacia_net_ecs_ir_set_session((byte)role);
 
     public uint PeerConnected(ulong peer, ulong localClient) =>
         NativeMethods.acacia_net_ecs_ir_peer_connected(peer, localClient);
 
-    public uint PeerDisconnected(ulong peer) =>
-        NativeMethods.acacia_net_ecs_ir_peer_disconnected(peer);
+    public uint PeerDisconnected(ulong peer) => NativeMethods.acacia_net_ecs_ir_peer_disconnected(peer);
 
     public unsafe uint LeaseDisconnect(out FfiReplicationBridgeDisconnectLease lease)
     {
@@ -53,18 +48,13 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
     }
 
     public uint CompleteDisconnect(ulong requestId, bool accepted) =>
-        NativeMethods.acacia_net_ecs_ir_disconnect_complete(
-            requestId,
-            accepted ? (byte)1 : (byte)0);
+        NativeMethods.acacia_net_ecs_ir_disconnect_complete(requestId, accepted ? (byte)1 : (byte)0);
 
     public unsafe uint PushInbound(ulong peer, ReadOnlySpan<byte> payload)
     {
         fixed (byte* ptr = payload)
         {
-            return NativeMethods.acacia_net_ecs_ir_push_inbound(
-                peer,
-                (IntPtr)ptr,
-                payload.Length);
+            return NativeMethods.acacia_net_ecs_ir_push_inbound(peer, (IntPtr)ptr, payload.Length);
         }
     }
 
@@ -76,25 +66,17 @@ internal sealed class NativeEcsIrBridge : IEcsIrBridge
         return status;
     }
 
-    public unsafe uint LeaseOutbound(
-        byte[] payload,
-        int capacity,
-        out FfiReplicationBridgeLease lease)
+    public unsafe uint LeaseOutbound(byte[] payload, int capacity, out FfiReplicationBridgeLease lease)
     {
         FfiReplicationBridgeLease value = default;
         fixed (byte* ptr = payload)
         {
-            uint status = NativeMethods.acacia_net_ecs_ir_outbound_lease(
-                (IntPtr)(&value),
-                (IntPtr)ptr,
-                capacity);
+            uint status = NativeMethods.acacia_net_ecs_ir_outbound_lease((IntPtr)(&value), (IntPtr)ptr, capacity);
             lease = value;
             return status;
         }
     }
 
     public uint CompleteOutbound(ulong leaseId, bool accepted) =>
-        NativeMethods.acacia_net_ecs_ir_outbound_complete(
-            leaseId,
-            accepted ? (byte)1 : (byte)0);
+        NativeMethods.acacia_net_ecs_ir_outbound_complete(leaseId, accepted ? (byte)1 : (byte)0);
 }

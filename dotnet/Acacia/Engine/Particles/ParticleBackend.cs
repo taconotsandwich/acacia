@@ -13,6 +13,7 @@ public enum ParticleBackend : byte
     /// colliders.
     /// </summary>
     Cpu = 0,
+
     /// <summary>
     /// Compute shaders simulate the particles (<c>GpuParticleSystem3D</c>,
     /// <c>GpuParticleSystem2D</c>). Only GPU particles collide with the scene

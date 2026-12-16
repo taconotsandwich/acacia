@@ -19,13 +19,18 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(NativeFieldViolation? other)
         {
-            if (other is null) return false;
-            if (ReferenceEquals(this, other)) return true;
-            if (ClassName != other.ClassName) return false;
-            if (Fields.Count != other.Fields.Count) return false;
+            if (other is null)
+                return false;
+            if (ReferenceEquals(this, other))
+                return true;
+            if (ClassName != other.ClassName)
+                return false;
+            if (Fields.Count != other.Fields.Count)
+                return false;
             for (int i = 0; i < Fields.Count; i++)
             {
-                if (!Fields[i].Equals(other.Fields[i])) return false;
+                if (!Fields[i].Equals(other.Fields[i]))
+                    return false;
             }
             return true;
         }

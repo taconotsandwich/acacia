@@ -14,17 +14,18 @@ public partial class SerializationGoldenTests
     // Header (6), table tag (1), entry count (4), key length (4), key "v" (1).
     private const int TagOffset = 16;
 
-    private static object TagValue(string name) => name switch
-    {
-        "string" => "s",
-        "integer" => 7L,
-        "float" => 0.5,
-        "boolean" => true,
-        "array" => Items(1L),
-        "table" => Table(("k", false)),
-        "datetime" => new AvalDatetime("1979-05-27T07:32:00Z"),
-        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
-    };
+    private static object TagValue(string name) =>
+        name switch
+        {
+            "string" => "s",
+            "integer" => 7L,
+            "float" => 0.5,
+            "boolean" => true,
+            "array" => Items(1L),
+            "table" => Table(("k", false)),
+            "datetime" => new AvalDatetime("1979-05-27T07:32:00Z"),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+        };
 
     private static byte? TagConstant(Type codec, string name)
     {
@@ -45,14 +46,21 @@ public partial class SerializationGoldenTests
     {
         byte[] fixture = SerializationFixtures.Read($"aval/tag_{name}.aval");
 
-        Assert.True(fixture[TagOffset] == rustTag, $"aval/tag_{name}.aval holds tag {fixture[TagOffset]}, pinned {rustTag}");
+        Assert.True(
+            fixture[TagOffset] == rustTag,
+            $"aval/tag_{name}.aval holds tag {fixture[TagOffset]}, pinned {rustTag}"
+        );
         Assert.True(
             TagConstant(typeof(BinaryValueReader), name) == rustTag,
-            $"BinaryValueReader.Tag{name} is {TagConstant(typeof(BinaryValueReader), name)}, Rust TAG_{name.ToUpperInvariant()} is {rustTag}");
+            $"BinaryValueReader.Tag{name} is {TagConstant(typeof(BinaryValueReader), name)}, Rust "
+                + $"TAG_{name.ToUpperInvariant()} is {rustTag}"
+        );
 
         Assert.True(
             TagConstant(typeof(BinaryValueWriter), name) == rustTag,
-            $"BinaryValueWriter.Tag{name} is {TagConstant(typeof(BinaryValueWriter), name)}, Rust TAG_{name.ToUpperInvariant()} is {rustTag}");
+            $"BinaryValueWriter.Tag{name} is {TagConstant(typeof(BinaryValueWriter), name)}, Rust "
+                + $"TAG_{name.ToUpperInvariant()} is {rustTag}"
+        );
         Dictionary<string, object> root = Table(("v", TagValue(name)));
         SerializationFixtures.AssertShared($"aval/tag_{name}.aval", BinaryValueWriter.EncodeTable(root));
         AssertValue(root, BinaryValueReader.DecodeTable(fixture), $"tag_{name}");

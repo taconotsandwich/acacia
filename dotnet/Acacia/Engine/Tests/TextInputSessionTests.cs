@@ -128,7 +128,9 @@ public sealed class TextInputSessionTests
 
         Run(world =>
         {
-            using TextInputSession session = Input.BeginTextInput(new TextInputOptions(default, BlockGameplayKeys: false));
+            using TextInputSession session = Input.BeginTextInput(
+                new TextInputOptions(default, BlockGameplayKeys: false)
+            );
             world.HoldKeys("Space");
             Assert.True(JumpIsPressed());
         });
@@ -142,11 +144,13 @@ public sealed class TextInputSessionTests
 
         Run(_ =>
         {
-            Assert.Throws<InvalidOperationException>(
-                () => Input.BeginTextInput(new TextInputOptions(new Rect(float.NaN, 0f, 1f, 1f))));
+            Assert.Throws<InvalidOperationException>(() =>
+                Input.BeginTextInput(new TextInputOptions(new Rect(float.NaN, 0f, 1f, 1f)))
+            );
             using TextInputSession session = Input.BeginTextInput(new TextInputOptions(default));
-            Assert.Throws<InvalidOperationException>(
-                () => session.SetCandidateArea(new Rect(0f, float.PositiveInfinity, 1f, 1f)));
+            Assert.Throws<InvalidOperationException>(() =>
+                session.SetCandidateArea(new Rect(0f, float.PositiveInfinity, 1f, 1f))
+            );
             Assert.True(session.IsActive);
         });
     }
@@ -162,7 +166,9 @@ public sealed class TextInputSessionTests
     {
         using NativeInputWorld world = NativeInputWorld.Install();
         world.LoadActions(Gameplay);
-        _ = Input.PrimaryUser.PushContext(new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay"));
+        _ = Input.PrimaryUser.PushContext(
+            new InputActionMap(XxHash64.Hash(Encoding.UTF8.GetBytes("Gameplay")), "Gameplay")
+        );
         try
         {
             body(world);

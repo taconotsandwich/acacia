@@ -19,7 +19,7 @@ public class AudioBackendTests
     {
         IReadOnlyList<AudioBackendInfo> entries = AudioBackends.List();
         Assert.Equal(Enum.GetValues<AudioBackend>().Length, entries.Count);
-        Assert.Single(entries.Where(entry => entry.IsDefault));
+        Assert.Single(entries, entry => entry.IsDefault);
         if (System.Environment.GetEnvironmentVariable("ACACIA_REQUIRE_JACK_BACKEND") == "1")
             Assert.True(entries.Single(entry => entry.Backend == AudioBackend.Jack).Compiled);
         foreach (AudioBackendInfo entry in entries)
@@ -30,8 +30,14 @@ public class AudioBackendTests
             Assert.True(!entry.Input || entry.Compiled);
             Assert.True(!entry.Output || entry.Compiled);
             Assert.Equal(entry.Compiled && entry.Backend == AudioBackend.Jack, entry.ServerControlsRateAndBuffer);
-            Assert.Equal(entry.Compiled && entry.Backend is AudioBackend.Asio or AudioBackend.Jack, entry.SharedDuplexRateAndBuffer);
-            Assert.Equal(entry.Compiled && entry.Backend is AudioBackend.Jack or AudioBackend.PipeWire, entry.ExternalPortRouting);
+            Assert.Equal(
+                entry.Compiled && entry.Backend is AudioBackend.Asio or AudioBackend.Jack,
+                entry.SharedDuplexRateAndBuffer
+            );
+            Assert.Equal(
+                entry.Compiled && entry.Backend is AudioBackend.Jack or AudioBackend.PipeWire,
+                entry.ExternalPortRouting
+            );
         }
     }
 

@@ -10,21 +10,23 @@ internal sealed class NativeInputWorld : IDisposable
 
     private NativeInputWorld(ulong handle) => _handle = handle;
 
-    internal static bool IsAvailable => NativeFfiFixture.IsAvailable(
-        "input-test-world",
-        "acacia_input_test_world_install",
-        "acacia_input_test_world_uninstall",
-        "acacia_input_push_context",
-        "acacia_input_pop_context",
-        "acacia_input_test_world_inject_button",
-        "acacia_input_test_world_declare_scheme",
-        "acacia_input_test_world_advance_frame",
-        "acacia_input_test_world_load_actions",
-        "acacia_input_test_world_hold_keys",
-        "acacia_input_test_world_step_fixed",
-        "acacia_input_test_world_text",
-        "acacia_input_fixed_reader_create",
-        "acacia_input_text_session_begin");
+    internal static bool IsAvailable =>
+        NativeFfiFixture.IsAvailable(
+            "input-test-world",
+            "acacia_input_test_world_install",
+            "acacia_input_test_world_uninstall",
+            "acacia_input_push_context",
+            "acacia_input_pop_context",
+            "acacia_input_test_world_inject_button",
+            "acacia_input_test_world_declare_scheme",
+            "acacia_input_test_world_advance_frame",
+            "acacia_input_test_world_load_actions",
+            "acacia_input_test_world_hold_keys",
+            "acacia_input_test_world_step_fixed",
+            "acacia_input_test_world_text",
+            "acacia_input_fixed_reader_create",
+            "acacia_input_text_session_begin"
+        );
 
     internal static NativeInputWorld Install()
     {
@@ -58,7 +60,9 @@ internal sealed class NativeInputWorld : IDisposable
         {
             StatusCode status = NativeMethods.acacia_input_test_world_declare_scheme((IntPtr)ptr, bytes.Length);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Input test scheme declaration failed", status));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Input test scheme declaration failed", status)
+                );
         }
     }
 
@@ -114,7 +118,13 @@ internal sealed class NativeInputWorld : IDisposable
         (int start, int end) = selection ?? (-1, -1);
         fixed (byte* ptr = bytes)
         {
-            StatusCode status = NativeMethods.acacia_input_test_world_text((int)fact, (IntPtr)ptr, bytes.Length, start, end);
+            StatusCode status = NativeMethods.acacia_input_test_world_text(
+                (int)fact,
+                (IntPtr)ptr,
+                bytes.Length,
+                start,
+                end
+            );
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Input test text fact failed", status));
         }
@@ -157,7 +167,8 @@ internal sealed class NativeInputWorld : IDisposable
     internal void PollProviders()
     {
         StatusCode status = NativeMethods.acacia_input_test_world_poll_providers();
-        if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Provider poll failed", status));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Provider poll failed", status));
     }
 
     internal void AdvanceFrame()

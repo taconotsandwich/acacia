@@ -43,11 +43,21 @@ internal static class ManagedNetWire
     public static bool TryDecodeAuthentication(ReadOnlySpan<byte> frame, out byte[] ticket)
     {
         ticket = Array.Empty<byte>();
-        if (!TryDecodeHeader(frame, InternalControlFlag, out ulong typeId, out ReadOnlySpan<byte> payload)
-            || typeId != 0 || payload.Length == 0 || payload[0] != AuthenticateControl)
+        if (
+            !TryDecodeHeader(frame, InternalControlFlag, out ulong typeId, out ReadOnlySpan<byte> payload)
+            || typeId != 0
+            || payload.Length == 0
+            || payload[0] != AuthenticateControl
+        )
             return false;
-        try { JoinTicketWire.ValidateTicketSize(payload.Length - 1, nameof(frame)); }
-        catch (ArgumentException) { return false; }
+        try
+        {
+            JoinTicketWire.ValidateTicketSize(payload.Length - 1, nameof(frame));
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
         ticket = payload[1..].ToArray();
         return true;
     }
@@ -58,14 +68,23 @@ internal static class ManagedNetWire
     public static bool TryDecodeClientIdentityAssignment(ReadOnlySpan<byte> frame, out ulong authoritativeId)
     {
         authoritativeId = 0;
-        if (!TryDecodeHeader(frame, InternalControlFlag, out ulong typeId, out ReadOnlySpan<byte> payload)
-            || typeId != 0 || payload.Length != 1 + sizeof(ulong) || payload[0] != AssignClientIdControl)
+        if (
+            !TryDecodeHeader(frame, InternalControlFlag, out ulong typeId, out ReadOnlySpan<byte> payload)
+            || typeId != 0
+            || payload.Length != 1 + sizeof(ulong)
+            || payload[0] != AssignClientIdControl
+        )
             return false;
         authoritativeId = BinaryPrimitives.ReadUInt64BigEndian(payload[1..]);
         return authoritativeId != 0;
     }
 
-    public static bool TryDecode(ReadOnlySpan<byte> frame, out ulong typeId, out ChannelKind channel, out byte[] payload)
+    public static bool TryDecode(
+        ReadOnlySpan<byte> frame,
+        out ulong typeId,
+        out ChannelKind channel,
+        out byte[] payload
+    )
     {
         channel = ChannelKind.ReliableOrdered;
         payload = Array.Empty<byte>();
@@ -85,13 +104,22 @@ internal static class ManagedNetWire
         return frame;
     }
 
-    private static bool TryDecodeHeader(ReadOnlySpan<byte> frame, byte flags, out ulong typeId, out ReadOnlySpan<byte> payload)
+    private static bool TryDecodeHeader(
+        ReadOnlySpan<byte> frame,
+        byte flags,
+        out ulong typeId,
+        out ReadOnlySpan<byte> payload
+    )
     {
         typeId = 0;
         payload = default;
-        if (frame.Length < HeaderSize || frame.Length > HeaderSize + NetworkPayloadLimits.MaxApplicationPayloadBytes
-            || frame[0] != flags || frame[1] != (byte)ChannelKind.ReliableOrdered
-            || BinaryPrimitives.ReadInt32BigEndian(frame.Slice(10, 4)) != frame.Length - HeaderSize)
+        if (
+            frame.Length < HeaderSize
+            || frame.Length > HeaderSize + NetworkPayloadLimits.MaxApplicationPayloadBytes
+            || frame[0] != flags
+            || frame[1] != (byte)ChannelKind.ReliableOrdered
+            || BinaryPrimitives.ReadInt32BigEndian(frame.Slice(10, 4)) != frame.Length - HeaderSize
+        )
             return false;
         typeId = BinaryPrimitives.ReadUInt64BigEndian(frame.Slice(2, 8));
         payload = frame[HeaderSize..];

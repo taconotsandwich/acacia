@@ -1,8 +1,8 @@
 using System.Numerics;
 using System.Reflection;
 using Acacia.Engine.Mathematics;
-using TilemapComponent = Acacia.Engine.Tilemap2D.Tilemap2D;
 using Xunit;
+using TilemapComponent = Acacia.Engine.Tilemap2D.Tilemap2D;
 
 namespace Acacia.Engine.Tests;
 
@@ -17,7 +17,8 @@ public class Tilemap2DApiTests
     private static TilemapComponent Detached() => new(new EntityRef(new Entity { Bits = 1 }));
 
     private static Type[] ParameterTypes(string name) =>
-        typeof(TilemapComponent).GetMethod(name, BindingFlags.Public | BindingFlags.Instance)!
+        typeof(TilemapComponent)
+            .GetMethod(name, BindingFlags.Public | BindingFlags.Instance)!
             .GetParameters()
             .Select(parameter => parameter.ParameterType)
             .ToArray();
@@ -33,7 +34,8 @@ public class Tilemap2DApiTests
         Assert.Equal(new[] { typeof(Vector2) }, ParameterTypes(nameof(TilemapComponent.WorldToTile)));
         Assert.Equal(
             typeof(Vector2Int),
-            typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.WorldToTile))!.ReturnType);
+            typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.WorldToTile))!.ReturnType
+        );
     }
 
     [Fact]
@@ -61,8 +63,7 @@ public class Tilemap2DApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetTile(new Vector2Int(0, 0), -2));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.TileHasNavigation(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector2(float.NaN, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => tilemap.WorldToTile(new Vector2(0f, float.PositiveInfinity)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector2(0f, float.PositiveInfinity)));
     }
 
     [Fact]

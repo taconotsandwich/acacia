@@ -3,11 +3,12 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering;
 
-public abstract partial class AcaciaRendererAsset {
-
+public abstract partial class AcaciaRendererAsset
+{
     private static int FindFeatureIndex(
         IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
-        AcaciaRenderFeatureId featureId)
+        AcaciaRenderFeatureId featureId
+    )
     {
         for (int i = 0; i < features.Count; i++)
         {
@@ -19,12 +20,10 @@ public abstract partial class AcaciaRendererAsset {
 
     private void ValidateFeatureDependencies(
         IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
-        List<AcaciaRenderPipelineDiagnostic> diagnostics)
+        List<AcaciaRenderPipelineDiagnostic> diagnostics
+    )
     {
-        var availableSlots = new HashSet<PipelineSlot>
-        {
-            new(PipelineSlotKind.Buffer, "light_buffer"),
-        };
+        var availableSlots = new HashSet<PipelineSlot> { new(PipelineSlotKind.Buffer, "light_buffer") };
 
         foreach (var item in features)
         {
@@ -37,10 +36,13 @@ public abstract partial class AcaciaRendererAsset {
                 if (availableSlots.Contains(requiredSlot))
                     continue;
 
-                diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    RenderPipelineDiagnosticSeverity.Error,
-                    "ACRP109",
-                    $"Feature '{feature.FeatureId}' requires missing slot '{FormatSlot(requiredSlot)}'."));
+                diagnostics.Add(
+                    new AcaciaRenderPipelineDiagnostic(
+                        RenderPipelineDiagnosticSeverity.Error,
+                        "ACRP109",
+                        $"Feature '{feature.FeatureId}' requires missing slot '{FormatSlot(requiredSlot)}'."
+                    )
+                );
             }
 
             foreach (var producedSlot in GetProducedSlots(feature.FeatureId))
@@ -124,18 +126,12 @@ public abstract partial class AcaciaRendererAsset {
             return new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") };
         if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UIOverlay)
         {
-            return new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "swapchain"),
-            };
+            return new[] { new PipelineSlot(PipelineSlotKind.Color, "swapchain") };
         }
 
         return featureId.Value switch
         {
-            AcaciaRenderFeatureIdValues.DepthCopy => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "emissive"),
-            },
+            AcaciaRenderFeatureIdValues.DepthCopy => new[] { new PipelineSlot(PipelineSlotKind.Color, "emissive") },
             AcaciaRenderFeatureIdValues.LightClusters => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Buffer, "light_buffer"),
@@ -180,10 +176,7 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
-            AcaciaRenderFeatureIdValues.HizBuild => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "depth_linear"),
-            },
+            AcaciaRenderFeatureIdValues.HizBuild => new[] { new PipelineSlot(PipelineSlotKind.Color, "depth_linear") },
             AcaciaRenderFeatureIdValues.Ssr => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
@@ -191,7 +184,9 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "depth_linear"),
                 new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
             },
-            AcaciaRenderFeatureIdValues.Subsurface or AcaciaRenderFeatureIdValues.DepthOfField or AcaciaRenderFeatureIdValues.MotionBlur => new[]
+            AcaciaRenderFeatureIdValues.Subsurface
+            or AcaciaRenderFeatureIdValues.DepthOfField
+            or AcaciaRenderFeatureIdValues.MotionBlur => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
@@ -201,26 +196,11 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
-            AcaciaRenderFeatureIdValues.Bloom => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
-            AcaciaRenderFeatureIdValues.ColorGrading => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
-            AcaciaRenderFeatureIdValues.Tonemap => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
-            AcaciaRenderFeatureIdValues.AntiAliasing => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
-            },
-            AcaciaRenderFeatureIdValues.UIOverlay => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
-            },
+            AcaciaRenderFeatureIdValues.Bloom => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
+            AcaciaRenderFeatureIdValues.ColorGrading => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
+            AcaciaRenderFeatureIdValues.Tonemap => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
+            AcaciaRenderFeatureIdValues.AntiAliasing => new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") },
+            AcaciaRenderFeatureIdValues.UIOverlay => new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") },
             AcaciaRenderFeatureIdValues.UIScreenCamera => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
@@ -231,10 +211,7 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
-            AcaciaRenderFeatureIdValues.Composite => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
-            },
+            AcaciaRenderFeatureIdValues.Composite => new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") },
             _ => Array.Empty<PipelineSlot>(),
         };
     }
@@ -243,27 +220,18 @@ public abstract partial class AcaciaRendererAsset {
     {
         if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UIOverlay)
         {
-            return new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "swapchain"),
-            };
+            return new[] { new PipelineSlot(PipelineSlotKind.Color, "swapchain") };
         }
 
         return featureId.Value switch
         {
-            AcaciaRenderFeatureIdValues.ShadowCsm => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Depth, "shadow_atlas"),
-            },
+            AcaciaRenderFeatureIdValues.ShadowCsm => new[] { new PipelineSlot(PipelineSlotKind.Depth, "shadow_atlas") },
             AcaciaRenderFeatureIdValues.OpaqueUnlit => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "hdr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
-            AcaciaRenderFeatureIdValues.Transparent => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
+            AcaciaRenderFeatureIdValues.Transparent => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
             AcaciaRenderFeatureIdValues.LightClusters => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Buffer, "light_cluster_params"),
@@ -279,44 +247,23 @@ public abstract partial class AcaciaRendererAsset {
                 new PipelineSlot(PipelineSlotKind.Color, "model"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
-            AcaciaRenderFeatureIdValues.DepthCopy => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "depth_linear"),
-            },
+            AcaciaRenderFeatureIdValues.DepthCopy => new[] { new PipelineSlot(PipelineSlotKind.Color, "depth_linear") },
             AcaciaRenderFeatureIdValues.Decals => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "albedo"),
                 new PipelineSlot(PipelineSlotKind.Color, "normal"),
                 new PipelineSlot(PipelineSlotKind.Color, "metallic_roughness"),
             },
-            AcaciaRenderFeatureIdValues.Ssao => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ao_blurred"),
-            },
+            AcaciaRenderFeatureIdValues.Ssao => new[] { new PipelineSlot(PipelineSlotKind.Color, "ao_blurred") },
             AcaciaRenderFeatureIdValues.ContactShadows => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "contact_shadow_mask"),
             },
-            AcaciaRenderFeatureIdValues.DeferredLighting => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
-            AcaciaRenderFeatureIdValues.Volumetric => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
-            AcaciaRenderFeatureIdValues.Sky => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
-            AcaciaRenderFeatureIdValues.HizBuild => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Buffer, "hiz_pyramid"),
-            },
-            AcaciaRenderFeatureIdValues.Ssr => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ssr_result"),
-            },
+            AcaciaRenderFeatureIdValues.DeferredLighting => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
+            AcaciaRenderFeatureIdValues.Volumetric => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
+            AcaciaRenderFeatureIdValues.Sky => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
+            AcaciaRenderFeatureIdValues.HizBuild => new[] { new PipelineSlot(PipelineSlotKind.Buffer, "hiz_pyramid") },
+            AcaciaRenderFeatureIdValues.Ssr => new[] { new PipelineSlot(PipelineSlotKind.Color, "ssr_result") },
             AcaciaRenderFeatureIdValues.TemporalAntiAliasing => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "temporal_hdr"),
@@ -330,14 +277,8 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "color_graded_hdr"),
             },
-            AcaciaRenderFeatureIdValues.Tonemap => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
-            },
-            AcaciaRenderFeatureIdValues.WorldSprites => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "hdr"),
-            },
+            AcaciaRenderFeatureIdValues.Tonemap => new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") },
+            AcaciaRenderFeatureIdValues.WorldSprites => new[] { new PipelineSlot(PipelineSlotKind.Color, "hdr") },
             AcaciaRenderFeatureIdValues.Sprites => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
@@ -347,22 +288,10 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "anti_aliased_ldr"),
             },
-            AcaciaRenderFeatureIdValues.UIOverlay => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
-            },
-            AcaciaRenderFeatureIdValues.UIScreenCamera => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
-            },
-            AcaciaRenderFeatureIdValues.UIWorldSpace => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "ldr"),
-            },
-            AcaciaRenderFeatureIdValues.Composite => new[]
-            {
-                new PipelineSlot(PipelineSlotKind.Color, "swapchain"),
-            },
+            AcaciaRenderFeatureIdValues.UIOverlay => new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") },
+            AcaciaRenderFeatureIdValues.UIScreenCamera => new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") },
+            AcaciaRenderFeatureIdValues.UIWorldSpace => new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") },
+            AcaciaRenderFeatureIdValues.Composite => new[] { new PipelineSlot(PipelineSlotKind.Color, "swapchain") },
             AcaciaRenderFeatureIdValues.GpuCull => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Buffer, "instance_data"),
@@ -388,10 +317,7 @@ public abstract partial class AcaciaRendererAsset {
 
     internal byte[] ToPipelineConfigPayload()
     {
-        var config = new Dictionary<string, object>(StringComparer.Ordinal)
-        {
-            ["type"] = RendererAssetTypeName,
-        };
+        var config = new Dictionary<string, object>(StringComparer.Ordinal) { ["type"] = RendererAssetTypeName };
         AddRendererSpecificConfig(config);
 
         var features = new List<object>();
@@ -400,8 +326,7 @@ public abstract partial class AcaciaRendererAsset {
             if (!IsNativeBackedFeatureId(feature.Id))
             {
                 if (feature.Enabled)
-                    throw new InvalidOperationException(
-                        $"Renderer feature '{feature.Id}' is unsupported.");
+                    throw new InvalidOperationException($"Renderer feature '{feature.Id}' is unsupported.");
                 continue;
             }
 
@@ -409,36 +334,38 @@ public abstract partial class AcaciaRendererAsset {
             foreach (AcaciaRenderFeatureSetting setting in feature.Settings)
                 settings.Add(setting.Key, setting.Value);
 
-            features.Add(new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                ["id"] = feature.Id.Value,
-                ["enabled"] = feature.Enabled,
-                ["settings"] = settings,
-            });
+            features.Add(
+                new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["id"] = feature.Id.Value,
+                    ["enabled"] = feature.Enabled,
+                    ["settings"] = settings,
+                }
+            );
         }
         config["features"] = features;
         return BinaryValueWriter.EncodeTable(config);
     }
 
-    protected virtual void AddRendererSpecificConfig(Dictionary<string, object> config)
-    {
-    }
+    protected virtual void AddRendererSpecificConfig(Dictionary<string, object> config) { }
 
     protected static void AddDefaultFeature(
         List<object> features,
         string id,
-        IReadOnlyDictionary<string, object>? settings = null)
+        IReadOnlyDictionary<string, object>? settings = null
+    )
     {
-        features.Add(new Dictionary<string, object>(StringComparer.Ordinal)
-        {
-            ["id"] = id,
-            ["enabled"] = true,
-            ["settings"] = settings ?? new Dictionary<string, object>(StringComparer.Ordinal),
-        });
+        features.Add(
+            new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["id"] = id,
+                ["enabled"] = true,
+                ["settings"] = settings ?? new Dictionary<string, object>(StringComparer.Ordinal),
+            }
+        );
     }
 
-    protected static IReadOnlyDictionary<string, object> FeatureSettings(
-        params (string Key, object Value)[] entries)
+    protected static IReadOnlyDictionary<string, object> FeatureSettings(params (string Key, object Value)[] entries)
     {
         var settings = new Dictionary<string, object>(StringComparer.Ordinal);
         foreach ((string key, object value) in entries)
@@ -446,7 +373,5 @@ public abstract partial class AcaciaRendererAsset {
         return settings;
     }
 
-    public void ApplyToNative() =>
-        AcaciaRenderPipeline.ApplyRenderer(this);
-
+    public void ApplyToNative() => AcaciaRenderPipeline.ApplyRenderer(this);
 }

@@ -10,10 +10,8 @@ public sealed partial class Tier1FieldWeavePass
         MethodDefinition method = rewrite.Method;
         ILProcessor il = method.Body.GetILProcessor();
         var fieldReference = (FieldReference)rewrite.Address.Operand;
-        var owner = new VariableDefinition(
-            method.Module.ImportReference(fieldReference.DeclaringType));
-        var scratch = new VariableDefinition(
-            method.Module.ImportReference(rewrite.Woven.Field.FieldType));
+        var owner = new VariableDefinition(method.Module.ImportReference(fieldReference.DeclaringType));
+        var scratch = new VariableDefinition(method.Module.ImportReference(rewrite.Woven.Field.FieldType));
         method.Body.Variables.Add(owner);
         method.Body.Variables.Add(scratch);
         method.Body.InitLocals = true;
@@ -26,7 +24,8 @@ public sealed partial class Tier1FieldWeavePass
             il.Create(OpCodes.Ldloc, owner),
             il.Create(OpCodes.Call, rewrite.Woven.Getter),
             il.Create(OpCodes.Stloc, scratch),
-            il.Create(OpCodes.Ldloca, scratch));
+            il.Create(OpCodes.Ldloca, scratch)
+        );
 
         EmitScalarWriteback(il, rewrite, owner, scratch);
     }
@@ -35,7 +34,8 @@ public sealed partial class Tier1FieldWeavePass
         ILProcessor il,
         ScalarAddressRewrite rewrite,
         VariableDefinition owner,
-        VariableDefinition scratch)
+        VariableDefinition scratch
+    )
     {
         List<FieldReference[]> paths = rewrite.Analysis.WritePaths;
         if (paths.Count == 0)
@@ -52,8 +52,7 @@ public sealed partial class Tier1FieldWeavePass
         }
         else
         {
-            var latest = new VariableDefinition(
-                rewrite.Method.Module.ImportReference(rewrite.Woven.Field.FieldType));
+            var latest = new VariableDefinition(rewrite.Method.Module.ImportReference(rewrite.Woven.Field.FieldType));
             rewrite.Method.Body.Variables.Add(latest);
             instructions.Add(il.Create(OpCodes.Ldloc, owner));
             instructions.Add(il.Create(OpCodes.Call, rewrite.Woven.Getter));
@@ -75,11 +74,9 @@ public sealed partial class Tier1FieldWeavePass
         MethodDefinition method = rewrite.Method;
         ILProcessor il = method.Body.GetILProcessor();
         var fieldReference = (FieldReference)rewrite.FieldLoad.Operand;
-        var owner = new VariableDefinition(
-            method.Module.ImportReference(fieldReference.DeclaringType));
+        var owner = new VariableDefinition(method.Module.ImportReference(fieldReference.DeclaringType));
         var index = new VariableDefinition(method.Module.TypeSystem.Int32);
-        var scratch = new VariableDefinition(
-            method.Module.ImportReference(rewrite.Woven.ElementType));
+        var scratch = new VariableDefinition(method.Module.ImportReference(rewrite.Woven.ElementType));
         method.Body.Variables.Add(owner);
         method.Body.Variables.Add(index);
         method.Body.Variables.Add(scratch);
@@ -105,7 +102,8 @@ public sealed partial class Tier1FieldWeavePass
             il.Create(OpCodes.Ldloc, index),
             il.Create(OpCodes.Call, rewrite.Woven.Getter),
             il.Create(OpCodes.Stloc, scratch),
-            il.Create(OpCodes.Ldloca, scratch));
+            il.Create(OpCodes.Ldloca, scratch)
+        );
 
         EmitArrayWriteback(il, rewrite, owner, index, scratch);
     }
@@ -115,7 +113,8 @@ public sealed partial class Tier1FieldWeavePass
         ArrayAddressRewrite rewrite,
         VariableDefinition owner,
         VariableDefinition index,
-        VariableDefinition scratch)
+        VariableDefinition scratch
+    )
     {
         List<FieldReference[]> paths = rewrite.Analysis.WritePaths;
         if (paths.Count == 0)
@@ -133,8 +132,7 @@ public sealed partial class Tier1FieldWeavePass
         }
         else
         {
-            var latest = new VariableDefinition(
-                rewrite.Method.Module.ImportReference(rewrite.Woven.ElementType));
+            var latest = new VariableDefinition(rewrite.Method.Module.ImportReference(rewrite.Woven.ElementType));
             rewrite.Method.Body.Variables.Add(latest);
             instructions.Add(il.Create(OpCodes.Ldloc, owner));
             instructions.Add(il.Create(OpCodes.Ldloc, index));
@@ -158,7 +156,8 @@ public sealed partial class Tier1FieldWeavePass
         ILProcessor il,
         VariableDefinition latest,
         VariableDefinition scratch,
-        FieldReference[] path)
+        FieldReference[] path
+    )
     {
         if (path.Length == 0)
         {
@@ -180,10 +179,7 @@ public sealed partial class Tier1FieldWeavePass
         instructions.Add(il.Create(OpCodes.Stfld, path[^1]));
     }
 
-    private static Instruction InsertAfterInOrder(
-        ILProcessor il,
-        Instruction anchor,
-        params Instruction[] instructions)
+    private static Instruction InsertAfterInOrder(ILProcessor il, Instruction anchor, params Instruction[] instructions)
     {
         Instruction current = anchor;
         foreach (Instruction instruction in instructions)
@@ -197,7 +193,8 @@ public sealed partial class Tier1FieldWeavePass
     private static void RewriteFieldAccess(
         List<MethodDefinition> methods,
         Dictionary<FieldDefinition, WovenField> plan,
-        List<ScalarAddressRewrite> addressRewrites)
+        List<ScalarAddressRewrite> addressRewrites
+    )
     {
         var rewritesByMethod = addressRewrites
             .GroupBy(rewrite => rewrite.Method)
@@ -238,8 +235,11 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Stfld)
                 {
-                    if (isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
-                        IsThisFieldReceiver(method, instruction))
+                    if (
+                        isConstructor
+                        && method.DeclaringType == woven.Field.DeclaringType
+                        && IsThisFieldReceiver(method, instruction)
+                    )
                     {
                         // A field initializer is a serialized default, not a blob
                         // write: the blob is not attached during construction. Drop
@@ -295,7 +295,8 @@ public sealed partial class Tier1FieldWeavePass
     private static void RewriteArrayFieldAccess(
         List<MethodDefinition> methods,
         Dictionary<FieldDefinition, WovenArrayField> arrayPlan,
-        List<ArrayAddressRewrite> addressRewrites)
+        List<ArrayAddressRewrite> addressRewrites
+    )
     {
         if (arrayPlan.Count == 0)
         {
@@ -341,8 +342,13 @@ public sealed partial class Tier1FieldWeavePass
 
                 if (instruction.OpCode == OpCodes.Ldfld)
                 {
-                    (Instruction? consumer, ArrayAccess access) =
-                        FindArrayConsumer(method, instruction, branchTargets, escapes, woven);
+                    (Instruction? consumer, ArrayAccess access) = FindArrayConsumer(
+                        method,
+                        instruction,
+                        branchTargets,
+                        escapes,
+                        woven
+                    );
                     if (consumer is not null && access == ArrayAccess.Snapshot)
                     {
                         snapshots.Add((instruction, woven.Snapshot!));
@@ -355,15 +361,19 @@ public sealed partial class Tier1FieldWeavePass
                             ArrayAccess.Set => woven.Setter,
                             ArrayAccess.Length => woven.Length,
                             _ => throw new WeaverException(
-                                $"an array address rewrite for '{woven.Field.FullName}' was not reserved"),
+                                $"an array address rewrite for '{woven.Field.FullName}' was not reserved"
+                            ),
                         };
                         fusions.Add((instruction, consumer, target));
                     }
                 }
                 else if (instruction.OpCode == OpCodes.Stfld)
                 {
-                    if (isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
-                        IsThisFieldReceiver(method, instruction))
+                    if (
+                        isConstructor
+                        && method.DeclaringType == woven.Field.DeclaringType
+                        && IsThisFieldReceiver(method, instruction)
+                    )
                     {
                         if (!woven.PreserveConstructorScratch)
                         {
@@ -377,8 +387,14 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Ldflda)
                 {
-                    escapes.Add(EscapeMessage(
-                        woven, method, instruction, "the array field is taken by managed address (ldflda)"));
+                    escapes.Add(
+                        EscapeMessage(
+                            woven,
+                            method,
+                            instruction,
+                            "the array field is taken by managed address (ldflda)"
+                        )
+                    );
                 }
             }
 
@@ -420,13 +436,15 @@ public sealed partial class Tier1FieldWeavePass
         if (escapes.Count > 0)
         {
             throw new WeaverException(
-                "a woven serialized array field is used in a shape the element-level rewrite cannot weave: " +
-                "the whole array reference escapes, an element is taken by address, or the reference lives " +
-                "across control flow. Read or assign individual elements, use a bounded value-element " +
-                "read/modify/write, read the array's Length, replace the whole array (arr = new T[n]), or on a [Reference] " +
-                "implementer pass the whole array as an IReadOnlyList<T> argument. " +
-                "Sites:\n" +
-                string.Join("\n", escapes));
+                "a woven serialized array field is used in a shape the element-level rewrite cannot weave: "
+                    + "the whole array reference escapes, an element is taken by address, or the reference lives "
+                    + "across control flow. Read or assign individual elements, use a bounded value-element "
+                    + "read/modify/write, read the array's Length, replace the whole array (arr = new T[n]), or on a "
+                    + "[Reference] "
+                    + "implementer pass the whole array as an IReadOnlyList<T> argument. "
+                    + "Sites:\n"
+                    + string.Join("\n", escapes)
+            );
         }
     }
 
@@ -437,8 +455,12 @@ public sealed partial class Tier1FieldWeavePass
     /// shape it records a loud escape and returns a null consumer.
     /// </summary>
     private static (Instruction? Consumer, ArrayAccess Access) FindArrayConsumer(
-        MethodDefinition method, Instruction ldfld, HashSet<Instruction> branchTargets,
-        List<string> escapes, WovenArrayField woven)
+        MethodDefinition method,
+        Instruction ldfld,
+        HashSet<Instruction> branchTargets,
+        List<string> escapes,
+        WovenArrayField woven
+    )
     {
         // Depth measured from just after the ldfld, where the array is the sole
         // tracked item at slot 0 (depth 1). It is consumed by the instruction whose
@@ -450,16 +472,18 @@ public sealed partial class Tier1FieldWeavePass
         {
             if (branchTargets.Contains(cur))
             {
-                escapes.Add(EscapeMessage(woven, method, cur,
-                    "the array reference reaches a branch target while live"));
+                escapes.Add(
+                    EscapeMessage(woven, method, cur, "the array reference reaches a branch target while live")
+                );
                 return (null, default);
             }
 
             (int pops, int pushes) = StackDelta(cur);
             if (pops == PopAllSentinel)
             {
-                escapes.Add(EscapeMessage(woven, method, cur,
-                    "the array reference is cleared by a stack-emptying instruction"));
+                escapes.Add(
+                    EscapeMessage(woven, method, cur, "the array reference is cleared by a stack-emptying instruction")
+                );
                 return (null, default);
             }
 
@@ -487,29 +511,29 @@ public sealed partial class Tier1FieldWeavePass
                     return (cur, ArrayAccess.Address);
                 }
 
-                if (woven.Snapshot is not null &&
-                    IsReadOnlyListArgument(cur, pops, depth, woven.ElementType))
+                if (woven.Snapshot is not null && IsReadOnlyListArgument(cur, pops, depth, woven.ElementType))
                 {
                     return (cur, ArrayAccess.Snapshot);
                 }
 
-                escapes.Add(EscapeMessage(woven, method, cur,
-                    "the whole array reference escapes to a non-element operation"));
+                escapes.Add(
+                    EscapeMessage(woven, method, cur, "the whole array reference escapes to a non-element operation")
+                );
                 return (null, default);
             }
 
             if (IsFlowBreak(cur.OpCode))
             {
-                escapes.Add(EscapeMessage(woven, method, cur,
-                    "the array reference is live across control flow"));
+                escapes.Add(EscapeMessage(woven, method, cur, "the array reference is live across control flow"));
                 return (null, default);
             }
 
             depth += pushes - pops;
         }
 
-        escapes.Add(EscapeMessage(woven, method, ldfld,
-            "the array reference is never consumed by an element or length access"));
+        escapes.Add(
+            EscapeMessage(woven, method, ldfld, "the array reference is never consumed by an element or length access")
+        );
         return (null, default);
     }
 
@@ -519,27 +543,32 @@ public sealed partial class Tier1FieldWeavePass
     /// The array sits <paramref name="depth"/> items from the top of the
     /// <paramref name="pops"/> the call takes, after the receiver of an instance call.
     /// </summary>
-    private static bool IsReadOnlyListArgument(
-        Instruction consumer, int pops, int depth, TypeReference elementType)
+    private static bool IsReadOnlyListArgument(Instruction consumer, int pops, int depth, TypeReference elementType)
     {
-        if (consumer.OpCode.Code is not (Code.Call or Code.Callvirt or Code.Newobj) ||
-            consumer.Operand is not MethodReference called)
+        if (
+            consumer.OpCode.Code is not (Code.Call or Code.Callvirt or Code.Newobj)
+            || consumer.Operand is not MethodReference called
+        )
         {
             return false;
         }
 
-        int parameter = pops - depth -
-            (called.HasThis && consumer.OpCode.Code != Code.Newobj ? 1 : 0);
-        return parameter >= 0 && parameter < called.Parameters.Count &&
-               called.Parameters[parameter].ParameterType is GenericInstanceType list &&
-               list.ElementType.FullName == "System.Collections.Generic.IReadOnlyList`1" &&
-               list.GenericArguments[0].FullName == elementType.FullName;
+        int parameter = pops - depth - (called.HasThis && consumer.OpCode.Code != Code.Newobj ? 1 : 0);
+        return parameter >= 0
+            && parameter < called.Parameters.Count
+            && called.Parameters[parameter].ParameterType is GenericInstanceType list
+            && list.ElementType.FullName == "System.Collections.Generic.IReadOnlyList`1"
+            && list.GenericArguments[0].FullName == elementType.FullName;
     }
 
     private static string EscapeMessage(
-        WovenArrayField woven, MethodDefinition method, Instruction at, string reason)
-        => $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (array): {reason} in " +
-           $"{method.FullName} at IL_{at.Offset:x4}";
+        WovenArrayField woven,
+        MethodDefinition method,
+        Instruction at,
+        string reason
+    ) =>
+        $"  {woven.DeclaringType.FullName}.{woven.Field.Name} (array): {reason} in "
+        + $"{method.FullName} at IL_{at.Offset:x4}";
 
     // ------------------------------------------------------------------
     // List call-site rewrite (shim getter + member/foreach redirect)
@@ -554,7 +583,9 @@ public sealed partial class Tier1FieldWeavePass
         /// <summary>A <c>foreach</c>: the struct-enumerator call, local, and members retyped.</summary>
         Foreach,
 
-        /// <summary>Use as an interface the live view implements (LINQ, <c>IList&lt;T&gt;</c>, …): left as-is.</summary>
+        /// <summary>
+        /// Use as an interface the live view implements (LINQ, <c>IList&lt;T&gt;</c>, …): left as-is.
+        /// </summary>
         Escape,
 
         /// <summary>A shape the live view cannot weave: a loud, actionable diagnostic.</summary>
@@ -564,8 +595,12 @@ public sealed partial class Tier1FieldWeavePass
     private readonly struct ListConsumer
     {
         private ListConsumer(
-            ListConsumerKind kind, Instruction? consumer, MethodReference? target,
-            VariableDefinition? enumeratorLocal, string? diagnostic)
+            ListConsumerKind kind,
+            Instruction? consumer,
+            MethodReference? target,
+            VariableDefinition? enumeratorLocal,
+            string? diagnostic
+        )
         {
             Kind = kind;
             Consumer = consumer;
@@ -580,32 +615,28 @@ public sealed partial class Tier1FieldWeavePass
         public VariableDefinition? EnumeratorLocal { get; }
         public string? Diagnostic { get; }
 
-        public static ListConsumer Member(Instruction consumer, MethodReference target)
-            => new(ListConsumerKind.Member, consumer, target, null, null);
+        public static ListConsumer Member(Instruction consumer, MethodReference target) =>
+            new(ListConsumerKind.Member, consumer, target, null, null);
 
-        public static ListConsumer Foreach(Instruction consumer, MethodReference target, VariableDefinition local)
-            => new(ListConsumerKind.Foreach, consumer, target, local, null);
+        public static ListConsumer Foreach(Instruction consumer, MethodReference target, VariableDefinition local) =>
+            new(ListConsumerKind.Foreach, consumer, target, local, null);
 
-        public static ListConsumer Escape()
-            => new(ListConsumerKind.Escape, null, null, null, null);
+        public static ListConsumer Escape() => new(ListConsumerKind.Escape, null, null, null, null);
 
-        public static ListConsumer Diag(string reason)
-            => new(ListConsumerKind.Diagnostic, null, null, null, reason);
+        public static ListConsumer Diag(string reason) => new(ListConsumerKind.Diagnostic, null, null, null, reason);
     }
 
-    /// <summary>
-    /// Rewrite every woven <c>List&lt;T&gt;</c> field's access onto the live
-    /// <c>AcaciaScriptList&lt;T&gt;</c> view. Each <c>ldfld</c> becomes a call to the
-    /// per-field shim getter; the single instruction that consumes the pushed
-    /// reference — found by simulating the stack forward from the load — decides the
-    /// rest: a concrete <c>List&lt;T&gt;</c> member call has its token redirected to
-    /// the identically-signatured view member; a <c>foreach</c> also retypes the
-    /// struct-enumerator local and redirects its members; use as any interface the
-    /// view implements (LINQ over <c>IEnumerable&lt;T&gt;</c>, an <c>IList&lt;T&gt;</c>
-    /// sink) is left untouched because the view <em>is</em> that interface. A
-    /// whole-list <c>stfld</c> becomes the set-all forwarder (or is dropped in a
-    /// constructor, like a field initializer). An unsupported member, a hand-off to a
-    /// concrete <c>List&lt;T&gt;</c> sink, or an <c>ldflda</c> is a loud, actionable
-    /// error naming the type, field, method, and IL offset.
-    /// </summary>
+    // Rewrite every woven List<T> field's access onto the live
+    // AcaciaScriptList<T> view. Each ldfld becomes a call to the
+    // per-field shim getter; the single instruction that consumes the pushed
+    // reference — found by simulating the stack forward from the load — decides the
+    // rest: a concrete List<T> member call has its token redirected to
+    // the identically-signatured view member; a foreach also retypes the
+    // struct-enumerator local and redirects its members; use as any interface the
+    // view implements (LINQ over IEnumerable<T>, an IList<T>
+    // sink) is left untouched because the view is that interface. A
+    // whole-list stfld becomes the set-all forwarder (or is dropped in a
+    // constructor, like a field initializer). An unsupported member, a hand-off to a
+    // concrete List<T> sink, or an ldflda is a loud, actionable
+    // error naming the type, field, method, and IL offset.
 }

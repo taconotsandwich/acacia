@@ -20,19 +20,32 @@ namespace Acacia.SourceGenerator
             {
                 switch (type.SpecialType)
                 {
-                    case SpecialType.System_Boolean: return Reader(code, "ToBoolean", Plain);
-                    case SpecialType.System_SByte: return Reader(code, "ToSByte", Small);
-                    case SpecialType.System_Byte: return Reader(code, "ToByte", Small);
-                    case SpecialType.System_Int16: return Reader(code, "ToInt16", Small);
-                    case SpecialType.System_UInt16: return Reader(code, "ToUInt16", Small);
-                    case SpecialType.System_Int32: return Reader(code, "ToInt32", Small);
-                    case SpecialType.System_UInt32: return Reader(code, "ToUInt32", Small);
-                    case SpecialType.System_Int64: return Reader(code, "ToInt64", Plain);
-                    case SpecialType.System_UInt64: return Reader(code, "ToUInt64", Plain);
-                    case SpecialType.System_Char: return Reader(code, "ToChar", Plain);
-                    case SpecialType.System_Single: return Reader(code, "ToSingle", Plain);
-                    case SpecialType.System_Double: return Reader(code, "ToDouble", Plain);
-                    case SpecialType.System_String: return Shape.Leaf(code, "TreeReader.StringOf({0})", Plain);
+                    case SpecialType.System_Boolean:
+                        return Reader(code, "ToBoolean", Plain);
+                    case SpecialType.System_SByte:
+                        return Reader(code, "ToSByte", Small);
+                    case SpecialType.System_Byte:
+                        return Reader(code, "ToByte", Small);
+                    case SpecialType.System_Int16:
+                        return Reader(code, "ToInt16", Small);
+                    case SpecialType.System_UInt16:
+                        return Reader(code, "ToUInt16", Small);
+                    case SpecialType.System_Int32:
+                        return Reader(code, "ToInt32", Small);
+                    case SpecialType.System_UInt32:
+                        return Reader(code, "ToUInt32", Small);
+                    case SpecialType.System_Int64:
+                        return Reader(code, "ToInt64", Plain);
+                    case SpecialType.System_UInt64:
+                        return Reader(code, "ToUInt64", Plain);
+                    case SpecialType.System_Char:
+                        return Reader(code, "ToChar", Plain);
+                    case SpecialType.System_Single:
+                        return Reader(code, "ToSingle", Plain);
+                    case SpecialType.System_Double:
+                        return Reader(code, "ToDouble", Plain);
+                    case SpecialType.System_String:
+                        return Shape.Leaf(code, "TreeReader.StringOf({0})", Plain);
                 }
                 if (type is INamedTypeSymbol audio && AudioLeaf(audio, code) is { } audioLeaf)
                     return audioLeaf;
@@ -53,7 +66,10 @@ namespace Acacia.SourceGenerator
                     return Reader(code, "To" + named.Name, Plain);
                 if (GeneratorTypes.IsExactEngineType(named, "EntityRef"))
                     return Reader(code, "ToEntityRef", Plain);
-                if (GeneratorTypes.IsExactEngineType(named.OriginalDefinition, "AssetRef") && named.TypeArguments.Length == 1)
+                if (
+                    GeneratorTypes.IsExactEngineType(named.OriginalDefinition, "AssetRef")
+                    && named.TypeArguments.Length == 1
+                )
                 {
                     string asset = named.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                     return Shape.Leaf(code, "DataValueReader.ToAssetRef<" + asset + ">({0})", Plain);
@@ -61,26 +77,24 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            /// <summary>How a dictionary key or a set element of <paramref name="type"/> is spelled, or null when it cannot be one.</summary>
-            public static KeyKind? KeyKindOf(ITypeSymbol type)
-            {
-                switch (type.SpecialType)
+            /// <summary>
+            /// How a dictionary key or a set element of <paramref name="type"/> is spelled, or null when it cannot be
+            /// one.
+            /// </summary>
+            public static KeyKind? KeyKindOf(ITypeSymbol type) =>
+                type.SpecialType switch
                 {
-                    case SpecialType.System_String:
-                        return KeyKind.String;
-                    case SpecialType.System_SByte:
-                    case SpecialType.System_Byte:
-                    case SpecialType.System_Int16:
-                    case SpecialType.System_UInt16:
-                    case SpecialType.System_Int32:
-                    case SpecialType.System_UInt32:
-                    case SpecialType.System_Int64:
-                        return KeyKind.Integer;
-                    case SpecialType.System_UInt64:
-                        return KeyKind.UInt64;
-                }
-                return type.TypeKind == TypeKind.Enum ? KeyKind.Enum : (KeyKind?)null;
-            }
+                    SpecialType.System_String => KeyKind.String,
+                    SpecialType.System_SByte
+                    or SpecialType.System_Byte
+                    or SpecialType.System_Int16
+                    or SpecialType.System_UInt16
+                    or SpecialType.System_Int32
+                    or SpecialType.System_UInt32
+                    or SpecialType.System_Int64 => KeyKind.Integer,
+                    SpecialType.System_UInt64 => KeyKind.UInt64,
+                    _ => type.TypeKind == TypeKind.Enum ? KeyKind.Enum : (KeyKind?)null,
+                };
 
             /// <summary>
             /// The old names <c>[FormerlyNamed]</c> gives the members of the enum
@@ -91,7 +105,10 @@ namespace Acacia.SourceGenerator
             {
                 if (type.TypeKind != TypeKind.Enum)
                     return new string[0];
-                List<IFieldSymbol> members = type.GetMembers().OfType<IFieldSymbol>().Where(member => member.IsConst).ToList();
+                List<IFieldSymbol> members = type.GetMembers()
+                    .OfType<IFieldSymbol>()
+                    .Where(member => member.IsConst)
+                    .ToList();
                 var taken = new HashSet<string>(members.Select(member => member.Name), StringComparer.Ordinal);
                 var pairs = new List<string>();
                 foreach (IFieldSymbol member in members)
@@ -126,27 +143,36 @@ namespace Acacia.SourceGenerator
                 };
                 if (value == null || !GeneratorTypes.IsExactEngineType(type, type.Name))
                     return null;
-                const string Values = "global::Acacia.Engine.AudioSettingsDataValues.";
-                return Shape.Leaf(code, Values + "Read" + value + "({0})", Values + "Write" + value + "({0})");
+                const string values = "global::Acacia.Engine.AudioSettingsDataValues.";
+                return Shape.Leaf(code, values + "Read" + value + "({0})", values + "Write" + value + "({0})");
             }
 
-            /// <summary><c>System.Numerics</c> vectors, quaternion and matrix, from whichever framework assembly declares them.</summary>
+            /// <summary>
+            /// <c>System.Numerics</c> vectors, quaternion and matrix, from whichever framework assembly declares them.
+            /// </summary>
             private static bool IsNumericsType(INamedTypeSymbol type)
             {
-                if (type.Name is not ("Vector2" or "Vector3" or "Vector4" or "Quaternion" or "Matrix4x4") ||
-                    type.ContainingType != null ||
-                    type.ContainingNamespace?.ToDisplayString() != "System.Numerics")
+                if (
+                    type.Name is not ("Vector2" or "Vector3" or "Vector4" or "Quaternion" or "Matrix4x4")
+                    || type.ContainingType != null
+                    || type.ContainingNamespace?.ToDisplayString() != "System.Numerics"
+                )
                 {
                     return false;
                 }
                 string? assembly = type.ContainingAssembly?.Name;
-                return assembly is "System.Private.CoreLib" or "System.Runtime" or "System.Numerics.Vectors" or
-                    "System.Numerics" or "netstandard" or "mscorlib";
+                return assembly
+                    is "System.Private.CoreLib"
+                        or "System.Runtime"
+                        or "System.Numerics.Vectors"
+                        or "System.Numerics"
+                        or "netstandard"
+                        or "mscorlib";
             }
 
             private static bool IsMathematicsType(INamedTypeSymbol type) =>
-                type.Name is "Color" or "Color32" or "Rect" or "RectInt" or "RangeInt" or "Vector2Int" or "Vector3Int" &&
-                GeneratorTypes.IsEngineType(type, "Acacia.Engine.Mathematics", type.Name);
+                type.Name is "Color" or "Color32" or "Rect" or "RectInt" or "RangeInt" or "Vector2Int" or "Vector3Int"
+                && GeneratorTypes.IsEngineType(type, "Acacia.Engine.Mathematics", type.Name);
         }
     }
 }

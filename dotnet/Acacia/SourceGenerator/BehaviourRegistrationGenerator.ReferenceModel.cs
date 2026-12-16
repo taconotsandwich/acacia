@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -12,18 +11,26 @@ namespace Acacia.SourceGenerator
         private sealed partial class ReferenceModelBuilder
         {
             private readonly Compilation _compilation;
-            private readonly Dictionary<IFieldSymbol, ReferenceContractInfo?> _contracts =
-                new Dictionary<IFieldSymbol, ReferenceContractInfo?>(SymbolEqualityComparer.Default);
-            private readonly Dictionary<INamedTypeSymbol, INamedTypeSymbol> _queuedTypes =
-                new Dictionary<INamedTypeSymbol, INamedTypeSymbol>(SymbolEqualityComparer.Default);
-            private readonly Dictionary<string, ReferenceTypeInfo> _builtTypes =
-                new Dictionary<string, ReferenceTypeInfo>(StringComparer.Ordinal);
+            private readonly Dictionary<IFieldSymbol, ReferenceContractInfo?> _contracts = new Dictionary<
+                IFieldSymbol,
+                ReferenceContractInfo?
+            >(SymbolEqualityComparer.Default);
+            private readonly Dictionary<INamedTypeSymbol, INamedTypeSymbol> _queuedTypes = new Dictionary<
+                INamedTypeSymbol,
+                INamedTypeSymbol
+            >(SymbolEqualityComparer.Default);
+            private readonly Dictionary<string, ReferenceTypeInfo> _builtTypes = new Dictionary<
+                string,
+                ReferenceTypeInfo
+            >(StringComparer.Ordinal);
             private readonly HashSet<string> _reported = new HashSet<string>(StringComparer.Ordinal);
-            private readonly Dictionary<IFieldSymbol, string> _unclosed =
-                new Dictionary<IFieldSymbol, string>(SymbolEqualityComparer.Default);
+            private readonly Dictionary<IFieldSymbol, string> _unclosed = new Dictionary<IFieldSymbol, string>(
+                SymbolEqualityComparer.Default
+            );
             private bool _isBuilding;
 
             public List<ReferenceViolation> Violations { get; } = new List<ReferenceViolation>();
+
             public ReferenceModelBuilder(Compilation compilation)
             {
                 _compilation = compilation;
@@ -37,8 +44,8 @@ namespace Acacia.SourceGenerator
                 get
                 {
                     BuildQueuedTypes();
-                    return _builtTypes.Values
-                        .OrderBy(type => type.FullyQualifiedName, StringComparer.Ordinal)
+                    return _builtTypes
+                        .Values.OrderBy(type => type.FullyQualifiedName, StringComparer.Ordinal)
                         .ToArray();
                 }
             }
@@ -66,49 +73,46 @@ namespace Acacia.SourceGenerator
                 }
                 if (!IsDirectReferenceType(roleType))
                 {
-                    ReportUnsupported(
-                        field,
-                        $"declared reference role '{declaredType}' must be a class or interface");
+                    ReportUnsupported(field, $"declared reference role '{declaredType}' must be a class or interface");
                     return null;
                 }
                 if (ContainsOpenType(roleType))
                 {
                     ReportUnsupported(
                         field,
-                        $"declared reference role '{declaredType}' contains open or unbound generic arguments");
+                        $"declared reference role '{declaredType}' contains open or unbound generic arguments"
+                    );
                     return null;
                 }
 
                 var implementers = new List<ReferenceImplementerInfo>();
                 var consideredImplementers = new HashSet<string>(StringComparer.Ordinal);
-                if (roleType is INamedTypeSymbol declaredImplementation &&
-                    declaredImplementation.TypeKind == TypeKind.Class &&
-                    !declaredImplementation.IsAbstract &&
-                    !declaredImplementation.IsStatic)
+                if (
+                    roleType is INamedTypeSymbol declaredImplementation
+                    && declaredImplementation.TypeKind == TypeKind.Class
+                    && !declaredImplementation.IsAbstract
+                    && !declaredImplementation.IsStatic
+                )
                 {
                     TryAddImplementer(
                         field,
                         declaredType,
                         declaredImplementation,
                         implementers,
-                        consideredImplementers);
+                        consideredImplementers
+                    );
                 }
-                foreach (INamedTypeSymbol candidate in EnumerateCompilationTypes(_compilation.Assembly.GlobalNamespace)
-                    .Concat(ForeignImplementationCandidates(roleType))
-                    .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal))
+                foreach (
+                    INamedTypeSymbol candidate in EnumerateCompilationTypes(_compilation.Assembly.GlobalNamespace)
+                        .Concat(ForeignImplementationCandidates(roleType))
+                        .OrderBy(type => type.CanonicalName(), StringComparer.Ordinal)
+                )
                 {
-                    foreach (INamedTypeSymbol constructed in ConstructImplementers(
-                        field,
-                        declaredType,
-                        candidate,
-                        roleType))
+                    foreach (
+                        INamedTypeSymbol constructed in ConstructImplementers(field, declaredType, candidate, roleType)
+                    )
                     {
-                        TryAddImplementer(
-                            field,
-                            declaredType,
-                            constructed,
-                            implementers,
-                            consideredImplementers);
+                        TryAddImplementer(field, declaredType, constructed, implementers, consideredImplementers);
                     }
                 }
 
@@ -116,12 +120,11 @@ namespace Acacia.SourceGenerator
                     declaredType,
                     implementers
                         .OrderBy(implementer => implementer.FullyQualifiedName, StringComparer.Ordinal)
-                        .ToArray());
+                        .ToArray()
+                );
                 if (!IsSupportedReferenceStorage(field, contract, out string? storageError))
                 {
-                    ReportUnsupported(
-                        field,
-                        storageError ?? "the field shape cannot be represented by RID storage");
+                    ReportUnsupported(field, storageError ?? "the field shape cannot be represented by RID storage");
                     return null;
                 }
                 _contracts[field] = contract;
@@ -133,7 +136,8 @@ namespace Acacia.SourceGenerator
                 string declaredType,
                 INamedTypeSymbol candidate,
                 List<ReferenceImplementerInfo> implementers,
-                HashSet<string> consideredImplementers)
+                HashSet<string> consideredImplementers
+            )
             {
                 string candidateName = candidate.CanonicalName();
                 if (HasNameConflict(field, candidate, candidateName, implementers))
@@ -152,7 +156,8 @@ namespace Acacia.SourceGenerator
                     ReportUnsupported(
                         field,
                         $"component implementation '{candidateName}' cannot use [Reference] object identity",
-                        SourceLocation(candidate));
+                        SourceLocation(candidate)
+                    );
                     return;
                 }
                 if (ContainsOpenType(candidate))
@@ -160,7 +165,8 @@ namespace Acacia.SourceGenerator
                     ReportUnsupported(
                         field,
                         $"generic implementation '{candidateName}' contains open or unbound type arguments",
-                        SourceLocation(candidate));
+                        SourceLocation(candidate)
+                    );
                     return;
                 }
                 if (!GeneratorTypes.HasSerializableAttribute(candidate))
@@ -168,7 +174,8 @@ namespace Acacia.SourceGenerator
                     ReportUnsupported(
                         field,
                         $"concrete implementation '{candidateName}' must be [Serializable]",
-                        SourceLocation(candidate));
+                        SourceLocation(candidate)
+                    );
                     return;
                 }
 
@@ -176,8 +183,10 @@ namespace Acacia.SourceGenerator
                 {
                     ReportUnsupported(
                         field,
-                        $"concrete implementation '{candidateName}' needs an accessible parameterless constructor for generated factories",
-                        SourceLocation(candidate));
+                        $"concrete implementation '{candidateName}' needs an accessible parameterless constructor for "
+                            + "generated factories",
+                        SourceLocation(candidate)
+                    );
                     return;
                 }
 
@@ -193,7 +202,8 @@ namespace Acacia.SourceGenerator
                 IFieldSymbol field,
                 string declaredType,
                 INamedTypeSymbol candidate,
-                ITypeSymbol contract)
+                ITypeSymbol contract
+            )
             {
                 if (!ContainsOpenType(candidate))
                 {
@@ -210,7 +220,8 @@ namespace Acacia.SourceGenerator
                 foreach (INamedTypeSymbol pattern in AssignableTypePatterns(definition))
                 {
                     var substitutions = new Dictionary<ITypeParameterSymbol, ITypeSymbol>(
-                        SymbolEqualityComparer.Default);
+                        SymbolEqualityComparer.Default
+                    );
                     if (!TryUnifyConstructedType(pattern, contract, substitutions))
                         continue;
 
@@ -222,10 +233,10 @@ namespace Acacia.SourceGenerator
                     bool complete = true;
                     for (int index = 0; index < arguments.Length; index++)
                     {
-                        if (!substitutions.TryGetValue(
-                            parameters[index],
-                            out ITypeSymbol? argument) ||
-                            ContainsOpenType(argument))
+                        if (
+                            !substitutions.TryGetValue(parameters[index], out ITypeSymbol? argument)
+                            || ContainsOpenType(argument)
+                        )
                         {
                             complete = false;
                             break;
@@ -236,24 +247,24 @@ namespace Acacia.SourceGenerator
                     {
                         ReportUnclosed(
                             field,
-                            $"generic implementation '{definition.ClrName()}' for '{declaredType}' has type parameters that cannot be inferred from the closed contract",
-                            SymbolLocation(definition));
+                            $"generic implementation '{definition.ClrName()}' for '{declaredType}' has type parameters "
+                                + "that cannot be inferred from the closed contract",
+                            SymbolLocation(definition)
+                        );
                         yield break;
                     }
-                    if (!SatisfiesNestedGenericConstraints(
-                        definitionChain,
-                        substitutions))
+                    if (!SatisfiesNestedGenericConstraints(definitionChain, substitutions))
                     {
                         ReportUnclosed(
                             field,
-                            $"generic implementation '{definition.ClrName()}' cannot be constructed for closed contract '{declaredType}' because its generic constraints are not satisfied",
-                            SymbolLocation(definition));
+                            $"generic implementation '{definition.ClrName()}' cannot be constructed for closed "
+                                + $"contract '{declaredType}' because its generic constraints are not satisfied",
+                            SymbolLocation(definition)
+                        );
                         yield break;
                     }
 
-                    INamedTypeSymbol constructed = ConstructNestedGenericType(
-                        definitionChain,
-                        substitutions);
+                    INamedTypeSymbol constructed = ConstructNestedGenericType(definitionChain, substitutions);
                     if (IsAssignableTo(constructed, contract))
                         yield return constructed;
                     yield break;
@@ -271,13 +282,10 @@ namespace Acacia.SourceGenerator
                     _unclosed.Add(field, detail);
             }
 
-            private static INamedTypeSymbol[] GenericDefinitionChain(
-                INamedTypeSymbol definition)
+            private static INamedTypeSymbol[] GenericDefinitionChain(INamedTypeSymbol definition)
             {
                 var chain = new Stack<INamedTypeSymbol>();
-                for (INamedTypeSymbol? current = definition;
-                     current != null;
-                     current = current.ContainingType)
+                for (INamedTypeSymbol? current = definition; current != null; current = current.ContainingType)
                 {
                     chain.Push(current.OriginalDefinition);
                 }
@@ -286,17 +294,15 @@ namespace Acacia.SourceGenerator
 
             private bool SatisfiesNestedGenericConstraints(
                 IReadOnlyList<INamedTypeSymbol> definitionChain,
-                IReadOnlyDictionary<ITypeParameterSymbol, ITypeSymbol> substitutions)
+                IReadOnlyDictionary<ITypeParameterSymbol, ITypeSymbol> substitutions
+            )
             {
                 foreach (INamedTypeSymbol definition in definitionChain)
                 {
-                    ITypeSymbol[] arguments = definition.TypeParameters
-                        .Select(parameter => substitutions[parameter])
+                    ITypeSymbol[] arguments = definition
+                        .TypeParameters.Select(parameter => substitutions[parameter])
                         .ToArray();
-                    if (!SatisfiesGenericConstraints(
-                        definition,
-                        arguments,
-                        substitutions))
+                    if (!SatisfiesGenericConstraints(definition, arguments, substitutions))
                     {
                         return false;
                     }
@@ -306,27 +312,26 @@ namespace Acacia.SourceGenerator
 
             private static INamedTypeSymbol ConstructNestedGenericType(
                 IReadOnlyList<INamedTypeSymbol> definitionChain,
-                IReadOnlyDictionary<ITypeParameterSymbol, ITypeSymbol> substitutions)
+                IReadOnlyDictionary<ITypeParameterSymbol, ITypeSymbol> substitutions
+            )
             {
                 INamedTypeSymbol? constructed = null;
                 foreach (INamedTypeSymbol definition in definitionChain)
                 {
                     INamedTypeSymbol segment = constructed is null
                         ? definition
-                        : constructed.GetTypeMembers(definition.Name)
+                        : constructed
+                            .GetTypeMembers(definition.Name)
                             .Single(candidate => candidate.Arity == definition.Arity);
-                    ITypeSymbol[] arguments = definition.TypeParameters
-                        .Select(parameter => substitutions[parameter])
+                    ITypeSymbol[] arguments = definition
+                        .TypeParameters.Select(parameter => substitutions[parameter])
                         .ToArray();
-                    constructed = arguments.Length == 0
-                        ? segment
-                        : segment.Construct(arguments);
+                    constructed = arguments.Length == 0 ? segment : segment.Construct(arguments);
                 }
                 return constructed!;
             }
 
-            private static IEnumerable<INamedTypeSymbol> AssignableTypePatterns(
-                INamedTypeSymbol candidate)
+            private static IEnumerable<INamedTypeSymbol> AssignableTypePatterns(INamedTypeSymbol candidate)
             {
                 yield return candidate;
                 foreach (INamedTypeSymbol implemented in candidate.AllInterfaces)
@@ -342,7 +347,8 @@ namespace Acacia.SourceGenerator
             private static bool TryUnifyConstructedType(
                 ITypeSymbol pattern,
                 ITypeSymbol target,
-                Dictionary<ITypeParameterSymbol, ITypeSymbol> substitutions)
+                Dictionary<ITypeParameterSymbol, ITypeSymbol> substitutions
+            )
             {
                 if (pattern is ITypeParameterSymbol parameter)
                 {
@@ -351,30 +357,32 @@ namespace Acacia.SourceGenerator
                     substitutions.Add(parameter, target);
                     return true;
                 }
-                if (pattern is IArrayTypeSymbol patternArray &&
-                    target is IArrayTypeSymbol targetArray)
+                if (pattern is IArrayTypeSymbol patternArray && target is IArrayTypeSymbol targetArray)
                 {
-                    return patternArray.Rank == targetArray.Rank &&
-                        TryUnifyConstructedType(
-                            patternArray.ElementType,
-                            targetArray.ElementType,
-                            substitutions);
+                    return patternArray.Rank == targetArray.Rank
+                        && TryUnifyConstructedType(patternArray.ElementType, targetArray.ElementType, substitutions);
                 }
-                if (pattern is not INamedTypeSymbol patternNamed ||
-                    target is not INamedTypeSymbol targetNamed ||
-                    !SymbolEqualityComparer.Default.Equals(
+                if (
+                    pattern is not INamedTypeSymbol patternNamed
+                    || target is not INamedTypeSymbol targetNamed
+                    || !SymbolEqualityComparer.Default.Equals(
                         patternNamed.OriginalDefinition,
-                        targetNamed.OriginalDefinition) ||
-                    patternNamed.TypeArguments.Length != targetNamed.TypeArguments.Length)
+                        targetNamed.OriginalDefinition
+                    )
+                    || patternNamed.TypeArguments.Length != targetNamed.TypeArguments.Length
+                )
                 {
                     return SymbolEqualityComparer.Default.Equals(pattern, target);
                 }
                 for (int index = 0; index < patternNamed.TypeArguments.Length; index++)
                 {
-                    if (!TryUnifyConstructedType(
-                        patternNamed.TypeArguments[index],
-                        targetNamed.TypeArguments[index],
-                        substitutions))
+                    if (
+                        !TryUnifyConstructedType(
+                            patternNamed.TypeArguments[index],
+                            targetNamed.TypeArguments[index],
+                            substitutions
+                        )
+                    )
                     {
                         return false;
                     }
@@ -385,7 +393,8 @@ namespace Acacia.SourceGenerator
             private bool SatisfiesGenericConstraints(
                 INamedTypeSymbol definition,
                 IReadOnlyList<ITypeSymbol> arguments,
-                IReadOnlyDictionary<ITypeParameterSymbol, ITypeSymbol> substitutions)
+                IReadOnlyDictionary<ITypeParameterSymbol, ITypeSymbol> substitutions
+            )
             {
                 for (int index = 0; index < definition.TypeParameters.Length; index++)
                 {
@@ -393,19 +402,26 @@ namespace Acacia.SourceGenerator
                     ITypeSymbol argument = arguments[index];
                     if (parameter.HasReferenceTypeConstraint && !argument.IsReferenceType)
                         return false;
-                    if ((parameter.HasValueTypeConstraint || parameter.HasUnmanagedTypeConstraint) &&
-                        !argument.IsValueType)
+                    if (
+                        (parameter.HasValueTypeConstraint || parameter.HasUnmanagedTypeConstraint)
+                        && !argument.IsValueType
+                    )
                     {
                         return false;
                     }
                     if (parameter.HasUnmanagedTypeConstraint && !argument.IsUnmanagedType)
                         return false;
-                    if (parameter.HasConstructorConstraint &&
-                        !argument.IsValueType &&
-                        (argument is not INamedTypeSymbol named ||
-                         !named.InstanceConstructors.Any(constructor =>
-                             constructor.Parameters.Length == 0 &&
-                             constructor.DeclaredAccessibility == Accessibility.Public)))
+                    if (
+                        parameter.HasConstructorConstraint
+                        && !argument.IsValueType
+                        && (
+                            argument is not INamedTypeSymbol named
+                            || !named.InstanceConstructors.Any(constructor =>
+                                constructor.Parameters.Length == 0
+                                && constructor.DeclaredAccessibility == Accessibility.Public
+                            )
+                        )
+                    )
                     {
                         return false;
                     }
@@ -418,7 +434,6 @@ namespace Acacia.SourceGenerator
                 }
                 return true;
             }
-
         }
     }
 }

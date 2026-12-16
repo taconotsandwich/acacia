@@ -4,5 +4,9 @@ namespace Acacia.Engine;
 public sealed class BitmaskAttribute : Attribute
 {
     public string[] Names { get; }
-    public BitmaskAttribute(params string[] names) { Names = names; }
+
+    public BitmaskAttribute(params string[] names)
+    {
+        Names = names;
+    }
 }

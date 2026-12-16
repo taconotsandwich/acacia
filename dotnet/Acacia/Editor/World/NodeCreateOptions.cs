@@ -16,4 +16,5 @@ public sealed record NodeCreateOptions(
     string Name,
     NodeDimension Dimension,
     NodeRef? Parent = null,
-    NodePose3D? Transform = null);
+    NodePose3D? Transform = null
+);

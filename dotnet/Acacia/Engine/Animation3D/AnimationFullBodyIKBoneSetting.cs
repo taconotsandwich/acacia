@@ -11,4 +11,5 @@ public sealed record AnimationFullBodyIKBoneSetting(
     bool UsePreferredAngles = false,
     AnimationAxisLimit XLimit = default,
     AnimationAxisLimit YLimit = default,
-    AnimationAxisLimit ZLimit = default);
+    AnimationAxisLimit ZLimit = default
+);

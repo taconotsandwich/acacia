@@ -2,8 +2,8 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public abstract partial class AcaciaScript {
-
+public abstract partial class AcaciaScript
+{
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static AggregateFieldWriter BeginAggregateWrite() => new();
 
@@ -11,13 +11,13 @@ public abstract partial class AcaciaScript {
     public static AggregateFieldReader BeginAggregateRead(byte[] payload) => new(payload);
 
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public static AggregateFieldWriter BeginAggregateReferenceWrite(
-        AcaciaReferenceValueWriter writer) => new(writer);
+    public static AggregateFieldWriter BeginAggregateReferenceWrite(AcaciaReferenceValueWriter writer) => new(writer);
 
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static AggregateFieldReader BeginAggregateReferenceRead(
         byte[] payload,
-        AcaciaReferenceValueResolver resolver) => new(payload, resolver);
+        AcaciaReferenceValueResolver resolver
+    ) => new(payload, resolver);
 
     /// <summary>
     /// The script currently executing a lifecycle callback (Awake, Start,
@@ -51,8 +51,7 @@ public abstract partial class AcaciaScript {
     /// Cancelled on <c>OnDisable()</c>, reset on <c>OnEnable()</c>. Use this
     /// for async work that should stop when the behaviour is disabled.
     /// </summary>
-    public CancellationToken Disabled =>
-        _disableCts?.Token ?? CancellationToken.None;
+    public CancellationToken Disabled => _disableCts?.Token ?? CancellationToken.None;
 
     /// <summary>Cancel the destroy token. Called by ScriptBridge before OnDestroy.</summary>
     internal void CancelDestroy()
@@ -127,7 +126,8 @@ public abstract partial class AcaciaScript {
         {
             if (!ComponentRegistry.TryGet<Transform3D>(entity, out var transform3D))
                 throw new InvalidOperationException(
-                    $"Script {GetType().FullName} requires Transform3D, but its node does not have one.");
+                    $"Script {GetType().FullName} requires Transform3D, but its node does not have one."
+                );
             script3D.Transform3D = transform3D!;
         }
 
@@ -135,7 +135,8 @@ public abstract partial class AcaciaScript {
         {
             if (!ComponentRegistry.TryGet<Transform2D>(entity, out var transform2D))
                 throw new InvalidOperationException(
-                    $"Script {GetType().FullName} requires Transform2D, but its node does not have one.");
+                    $"Script {GetType().FullName} requires Transform2D, but its node does not have one."
+                );
             script2D.Transform2D = transform2D!;
         }
     }

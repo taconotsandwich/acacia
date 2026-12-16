@@ -3,6 +3,7 @@ namespace Acacia.Engine;
 public readonly record struct AudioPlugin
 {
     internal AudioPlugin(ulong id) => Id = id;
+
     public ulong Id { get; }
 
     public string Name
@@ -10,7 +11,9 @@ public readonly record struct AudioPlugin
         get
         {
             ulong id = Id;
-            return AudioInterop.ReadText(0, (_, buffer, capacity) => NativeMethods.acacia_audio_plugin_get_name(id, buffer, capacity));
+            return AudioInterop.ReadText(0, (_, buffer, capacity) =>
+                NativeMethods.acacia_audio_plugin_get_name(id, buffer, capacity)
+            );
         }
     }
 
@@ -19,7 +22,9 @@ public readonly record struct AudioPlugin
         get
         {
             ulong id = Id;
-            return AudioInterop.ReadText(0, (_, buffer, capacity) => NativeMethods.acacia_audio_plugin_get_path(id, buffer, capacity));
+            return AudioInterop.ReadText(0, (_, buffer, capacity) =>
+                NativeMethods.acacia_audio_plugin_get_path(id, buffer, capacity)
+            );
         }
     }
 
@@ -30,12 +35,16 @@ public readonly record struct AudioPlugin
         get
         {
             int count = NativeMethods.acacia_audio_plugin_get_processor_count(Id);
-            if (count < 0) throw new InvalidOperationException(NativeErrors.Describe("Audio plugin processor enumeration failed"));
+            if (count < 0)
+                throw new InvalidOperationException(NativeErrors.Describe("Audio plugin processor enumeration failed"));
             var processors = new AudioProcessor[count];
             for (int index = 0; index < count; index++)
             {
                 ulong id;
-                AudioInterop.Check(NativeMethods.acacia_audio_plugin_get_processor_at(Id, (uint)index, (IntPtr)(&id)), "Audio plugin processor enumeration failed");
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_plugin_get_processor_at(Id, (uint)index, (IntPtr)(&id)),
+                    "Audio plugin processor enumeration failed"
+                );
                 processors[index] = new AudioProcessor(id);
             }
             return processors;
@@ -44,5 +53,6 @@ public readonly record struct AudioPlugin
 
     /// <summary>Refuses while an instance, queued processor, or external factory
     /// lease is still alive. Successful unload unregisters remaining factories.</summary>
-    public void Unload() => AudioInterop.Check(NativeMethods.acacia_audio_plugin_unload(Id), "Audio plugin unload failed");
+    public void Unload() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_plugin_unload(Id), "Audio plugin unload failed");
 }

@@ -20,9 +20,9 @@ public sealed record HttpServerStats(
     ulong PendingBytes,
     ulong QueuedRequests,
     ulong PeakPendingRequests,
-    ulong PeakPendingBytes)
+    ulong PeakPendingBytes
+)
 {
-    internal static readonly HttpServerStats Empty = new(
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    internal static readonly HttpServerStats Empty = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 }
 #endif

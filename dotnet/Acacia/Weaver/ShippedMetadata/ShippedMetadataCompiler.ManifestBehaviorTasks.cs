@@ -16,20 +16,27 @@ public static partial class ShippedMetadataCompiler
 
     private static readonly HashSet<string> BehaviorTaskFieldKinds = new(StringComparer.Ordinal)
     {
-        "bool", "int", "float", "string", "choice", "assetRef", "identifier",
+        "bool",
+        "int",
+        "float",
+        "string",
+        "choice",
+        "assetRef",
+        "identifier",
     };
 
     private static readonly HashSet<string> BehaviorLeafKinds = new(StringComparer.Ordinal)
     {
-        "condition", "task", "action",
+        "condition",
+        "task",
+        "action",
     };
 
     /// <summary>
     /// Merges the leaves each assembly declares for graph authoring: task types keyed by
     /// their stable identifiers, and method leaves keyed by owner, name and kind.
     /// </summary>
-    private static string MergeBehaviorTaskManifests(
-        IEnumerable<(string AssemblyIdentity, string Json)> sources)
+    private static string MergeBehaviorTaskManifests(IEnumerable<(string AssemblyIdentity, string Json)> sources)
     {
         var tasks = new List<ManifestRow>();
         var leaves = new List<ManifestRow>();
@@ -42,21 +49,20 @@ public static partial class ShippedMetadataCompiler
             ValidateUniqueProperties(root, assemblyIdentity, BehaviorTaskRowKind, "$root");
             if (root.ValueKind != JsonValueKind.Object)
             {
-                throw new WeaverException(
-                    $"assembly '{assemblyIdentity}' has an invalid behavior task manifest.");
+                throw new WeaverException($"assembly '{assemblyIdentity}' has an invalid behavior task manifest.");
             }
-            RequireExactProperties(
-                root,
-                ["schemaVersion", "tasks", "leaves"],
-                "behavior task manifest root");
-            if (!root.GetProperty("schemaVersion").TryGetInt32(out int schema) ||
-                schema != BehaviorTaskManifestSchemaVersion ||
-                root.GetProperty("tasks").ValueKind != JsonValueKind.Array ||
-                root.GetProperty("leaves").ValueKind != JsonValueKind.Array)
+            RequireExactProperties(root, ["schemaVersion", "tasks", "leaves"], "behavior task manifest root");
+            if (
+                !root.GetProperty("schemaVersion").TryGetInt32(out int schema)
+                || schema != BehaviorTaskManifestSchemaVersion
+                || root.GetProperty("tasks").ValueKind != JsonValueKind.Array
+                || root.GetProperty("leaves").ValueKind != JsonValueKind.Array
+            )
             {
                 throw new WeaverException(
-                    $"assembly '{assemblyIdentity}' has an invalid behavior task manifest; " +
-                    $"expected schema {BehaviorTaskManifestSchemaVersion} with 'tasks' and 'leaves' arrays.");
+                    $"assembly '{assemblyIdentity}' has an invalid behavior task manifest; "
+                        + $"expected schema {BehaviorTaskManifestSchemaVersion} with 'tasks' and 'leaves' arrays."
+                );
             }
 
             foreach (JsonElement task in root.GetProperty("tasks").EnumerateArray())
@@ -73,21 +79,24 @@ public static partial class ShippedMetadataCompiler
                 RequireExactProperties(
                     leaf,
                     ["owner", "name", "kind", "signature", "category", "tooltip"],
-                    "behavior leaf manifest row");
+                    "behavior leaf manifest row"
+                );
                 string owner = RequireManifestKey(leaf, "owner", assemblyIdentity, BehaviorLeafRowKind);
                 string name = RequireManifestKey(leaf, "name", assemblyIdentity, BehaviorLeafRowKind);
                 string kind = RequireManifestKey(leaf, "kind", assemblyIdentity, BehaviorLeafRowKind);
                 if (!BehaviorLeafKinds.Contains(kind))
                 {
                     throw new WeaverException(
-                        $"assembly '{assemblyIdentity}' behavior leaf '{owner}.{name}' has unknown kind '{kind}'.");
+                        $"assembly '{assemblyIdentity}' behavior leaf '{owner}.{name}' has unknown kind '{kind}'."
+                    );
                 }
                 RegisterManifestKey(
                     leafOwners,
                     $"{owner}.{name} ({kind})",
                     assemblyIdentity,
                     BehaviorLeafRowKind,
-                    "leaf");
+                    "leaf"
+                );
                 leaves.Add(new ManifestRow(owner, name + "\n" + kind, leaf.Clone()));
             }
         }
@@ -110,11 +119,11 @@ public static partial class ShippedMetadataCompiler
         RequireExactProperties(
             task,
             ["id", "fullName", "name", "category", "tooltip", "fields"],
-            "behavior task manifest row");
+            "behavior task manifest row"
+        );
         if (task.GetProperty("fields").ValueKind != JsonValueKind.Array)
         {
-            throw new WeaverException(
-                $"assembly '{assemblyIdentity}' behavior task row has invalid 'fields'.");
+            throw new WeaverException($"assembly '{assemblyIdentity}' behavior task row has invalid 'fields'.");
         }
         foreach (JsonElement field in task.GetProperty("fields").EnumerateArray())
         {
@@ -123,48 +132,47 @@ public static partial class ShippedMetadataCompiler
                 field,
                 ["name", "kind", "required"],
                 ["default", "assetType", "enumType", "values", "identifierType", "choices", "claim"],
-                "behavior task field");
+                "behavior task field"
+            );
             string kind = RequireManifestKey(field, "kind", assemblyIdentity, "behavior task field");
             if (!BehaviorTaskFieldKinds.Contains(kind))
             {
                 throw new WeaverException(
-                    $"assembly '{assemblyIdentity}' behavior task field has unknown kind '{kind}'.");
+                    $"assembly '{assemblyIdentity}' behavior task field has unknown kind '{kind}'."
+                );
             }
             // A required field has no default to fall back on; every other field names its own.
             JsonValueKind required = field.GetProperty("required").ValueKind;
             bool hasDefault = field.TryGetProperty("default", out _);
-            if (required is not (JsonValueKind.True or JsonValueKind.False) ||
-                (required == JsonValueKind.True) == hasDefault)
+            if (
+                required is not (JsonValueKind.True or JsonValueKind.False)
+                || (required == JsonValueKind.True) == hasDefault
+            )
             {
                 throw new WeaverException(
-                    $"assembly '{assemblyIdentity}' behavior task field must have a default " +
-                    "exactly when it is not required.");
+                    $"assembly '{assemblyIdentity}' behavior task field must have a default "
+                        + "exactly when it is not required."
+                );
             }
         }
     }
 
-    private static void RequireManifestObject(
-        JsonElement row,
-        string assemblyIdentity,
-        string rowKind)
+    private static void RequireManifestObject(JsonElement row, string assemblyIdentity, string rowKind)
     {
         if (row.ValueKind != JsonValueKind.Object)
         {
-            throw new WeaverException(
-                $"assembly '{assemblyIdentity}' has a non-object {rowKind} manifest row.");
+            throw new WeaverException($"assembly '{assemblyIdentity}' has a non-object {rowKind} manifest row.");
         }
     }
 
-    private static void WriteSortedRows(
-        Utf8JsonWriter writer,
-        string arrayName,
-        List<ManifestRow> rows)
+    private static void WriteSortedRows(Utf8JsonWriter writer, string arrayName, List<ManifestRow> rows)
     {
         writer.WritePropertyName(arrayName);
         writer.WriteStartArray();
-        foreach (ManifestRow row in rows
-                     .OrderBy(row => row.Primary, StringComparer.Ordinal)
-                     .ThenBy(row => row.Secondary, StringComparer.Ordinal))
+        foreach (
+            ManifestRow row in rows.OrderBy(row => row.Primary, StringComparer.Ordinal)
+                .ThenBy(row => row.Secondary, StringComparer.Ordinal)
+        )
         {
             WriteCanonicalJson(writer, row.Value);
         }

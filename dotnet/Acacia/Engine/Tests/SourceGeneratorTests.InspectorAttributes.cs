@@ -49,31 +49,41 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
-        string descriptorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptor = JsonDocument.Parse(
-            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral"));
+            ExtractGeneratedConstString(descriptorSource, "DescriptorManifestJsonLiteral")
+        );
         JsonElement turret = Assert.Single(
             descriptor.RootElement.GetProperty("components").EnumerateArray(),
-            component => component.GetProperty("name").GetString() == "Turret");
-        string Attributes(string field) => JsonSerializer.Serialize(Assert.Single(
-                turret.GetProperty("fields").EnumerateArray(),
-                candidate => candidate.GetProperty("name").GetString() == field)
-            .GetProperty("attributes"));
+            component => component.GetProperty("name").GetString() == "Turret"
+        );
+        string Attributes(string field) =>
+            JsonSerializer.Serialize(
+                Assert
+                    .Single(turret.GetProperty("fields").EnumerateArray(), candidate =>
+                        candidate.GetProperty("name").GetString() == field
+                    )
+                    .GetProperty("attributes")
+            );
 
         Assert.Equal(
-            "[{\"name\":\"Tooltip\",\"arguments\":{\"text\":\"Degrees per second.\"}}," +
-            "{\"name\":\"script://GameAssembly/MyGame.RangeSliderAttribute\"," +
-            "\"arguments\":{\"min\":0.0,\"max\":90.0,\"Step\":0.5}}]",
-            Attributes("turn_rate"));
+            "[{\"name\":\"Tooltip\",\"arguments\":{\"text\":\"Degrees per second.\"}},"
+                + "{\"name\":\"script://GameAssembly/MyGame.RangeSliderAttribute\","
+                + "\"arguments\":{\"min\":0.0,\"max\":90.0,\"Step\":0.5}}]",
+            Attributes("turn_rate")
+        );
         Assert.Equal(
             "[{\"name\":\"script://GameAssembly/MyGame.SecretAttribute\",\"arguments\":null}]",
-            Attributes("code"));
+            Attributes("code")
+        );
     }
 }

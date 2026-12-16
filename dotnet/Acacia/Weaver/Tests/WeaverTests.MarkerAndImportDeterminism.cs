@@ -2,10 +2,10 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Acacia.Shared;
 using Acacia.Weaver.Passes;
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Tests;
 
@@ -25,10 +25,8 @@ public sealed partial class WeaverTests
     /// Reference paths WITHOUT Acacia.Engine: the self-defined weave must resolve
     /// the marker from the module itself, proving no external engine reference is
     /// consulted. Only the framework directory is seeded (for incidental reads).
-    private static IReadOnlyList<string> FrameworkOnlyReferencePaths => new[]
-    {
-        Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll"),
-    };
+    private static IReadOnlyList<string> FrameworkOnlyReferencePaths =>
+        new[] { Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll") };
 
     [Fact]
     public void Weave_self_defined_marker_injects_once_and_is_idempotent()
@@ -53,16 +51,14 @@ public sealed partial class WeaverTests
         // Exactly one marker, and its constructor's declaring type is defined in
         // THIS module (the self-defined path) — never imported from an external
         // Acacia.Engine reference, of which there is none.
-        var markers = assembly.CustomAttributes
-            .Where(a => a.AttributeType.FullName == MarkerPass.MarkerFullName)
+        var markers = assembly
+            .CustomAttributes.Where(a => a.AttributeType.FullName == MarkerPass.MarkerFullName)
             .ToList();
         Assert.Single(markers);
         var declaring = markers[0].Constructor.DeclaringType.Resolve();
         Assert.NotNull(declaring);
         Assert.Same(assembly.MainModule, declaring!.Module);
-        Assert.DoesNotContain(
-            assembly.MainModule.AssemblyReferences,
-            reference => reference.Name == "Acacia.Engine");
+        Assert.DoesNotContain(assembly.MainModule.AssemblyReferences, reference => reference.Name == "Acacia.Engine");
     }
 
     [Fact]
@@ -144,7 +140,8 @@ public sealed partial class WeaverTests
         using var assembly = AssemblyDefinition.CreateAssembly(
             name,
             "Acacia.Engine",
-            new ModuleParameters { Kind = ModuleKind.Dll, Timestamp = SelfDefinedTimestamp });
+            new ModuleParameters { Kind = ModuleKind.Dll, Timestamp = SelfDefinedTimestamp }
+        );
         var module = assembly.MainModule;
         module.Mvid = new Guid("1a2b3c4d-5e6f-7081-92a3-b4c5d6e7f809");
 
@@ -153,7 +150,8 @@ public sealed partial class WeaverTests
             "Acacia.Engine",
             "AcaciaWeavedAttribute",
             TypeAttributes.Public | TypeAttributes.Sealed,
-            attributeBase);
+            attributeBase
+        );
         module.Types.Add(attributeType);
 
         var baseCtor = module.ImportReference(
@@ -161,14 +159,18 @@ public sealed partial class WeaverTests
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
                 binder: null,
                 Type.EmptyTypes,
-                modifiers: null));
+                modifiers: null
+            )
+        );
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
-        ctor.Parameters.Add(new ParameterDefinition(
-            "version", ParameterAttributes.None, module.TypeSystem.Int32));
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
+        ctor.Parameters.Add(new ParameterDefinition("version", ParameterAttributes.None, module.TypeSystem.Int32));
         var ctorIl = ctor.Body.GetILProcessor();
         ctorIl.Emit(OpCodes.Ldarg_0);
         ctorIl.Emit(OpCodes.Call, baseCtor);
@@ -181,7 +183,8 @@ public sealed partial class WeaverTests
             "Acacia.Engine.SelfWeave",
             "Worker",
             TypeAttributes.Public | TypeAttributes.Class,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(workerType);
         var method = new MethodDefinition("Add", MethodAttributes.Public, module.TypeSystem.Int32);
         method.Parameters.Add(new ParameterDefinition("a", ParameterAttributes.None, module.TypeSystem.Int32));
@@ -202,15 +205,28 @@ public sealed partial class WeaverTests
             Type = DocumentType.Text,
         };
         method.DebugInformation.SequencePoints.Add(
-            new SequencePoint(loadA, document) { StartLine = 10, StartColumn = 9, EndLine = 10, EndColumn = 25 });
+            new SequencePoint(loadA, document)
+            {
+                StartLine = 10,
+                StartColumn = 9,
+                EndLine = 10,
+                EndColumn = 25,
+            }
+        );
         method.DebugInformation.SequencePoints.Add(
-            new SequencePoint(ret, document) { StartLine = 11, StartColumn = 9, EndLine = 11, EndColumn = 18 });
+            new SequencePoint(ret, document)
+            {
+                StartLine = 11,
+                StartColumn = 9,
+                EndLine = 11,
+                EndColumn = 18,
+            }
+        );
 
-        assembly.Write(dll, new WriterParameters
-        {
-            WriteSymbols = true,
-            SymbolWriterProvider = new PortablePdbWriterProvider(),
-        });
+        assembly.Write(
+            dll,
+            new WriterParameters { WriteSymbols = true, SymbolWriterProvider = new PortablePdbWriterProvider() }
+        );
     }
 
     // ------------------------------------------------------------------
@@ -227,8 +243,7 @@ public sealed partial class WeaverTests
     private const string SpinnerFqn = "Acacia.Weaver.TestFixtures.ImportedSpinner";
     private const string RequiredComponentFqn = "Acacia.Weaver.TestFixtures.SampleRequiredComponent";
 
-    private static ulong TypeIdOf(string fqn) =>
-        XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(fqn));
+    private static ulong TypeIdOf(string fqn) => XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(fqn));
 
     [Fact]
     public void XxHash64_matches_reference_vectors()
@@ -279,24 +294,28 @@ public sealed partial class WeaverTests
         Assert.Contains("marker", result.AppliedPasses);
         ShippedAssemblyMetadata shipped = ShippedMetadataCompiler.Extract(dll);
         Assert.Equal(2, shipped.TypeFingerprints.Count);
-        Assert.All(shipped.TypeFingerprints, fingerprint =>
-            Assert.NotEqual(0UL, fingerprint.LayoutFingerprint));
+        Assert.All(shipped.TypeFingerprints, fingerprint => Assert.NotEqual(0UL, fingerprint.LayoutFingerprint));
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([shipped]);
         Assert.Equal(2, artifacts.TypeFingerprints.Count);
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
         var expectedNs = GeneratedTypeNaming.ModuleFacadeNamespace("TestFixtures");
-        var facade = assembly.MainModule.Types.SingleOrDefault(
-            t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs);
+        var facade = assembly.MainModule.Types.SingleOrDefault(t =>
+            t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs
+        );
         Assert.NotNull(facade);
         Assert.True(facade!.IsPublic, "facade must be public for the entry generator to see it");
         Assert.True(facade.IsAbstract && facade.IsSealed, "facade must be a static class");
 
-        foreach (var method in new[]
-        {
-            "RegisterScriptsForNativeHost", "RegisterScriptFactoriesManagedOnly",
-            "RegisterData", "RegisterSerializers",
-        })
+        foreach (
+            var method in new[]
+            {
+                "RegisterScriptsForNativeHost",
+                "RegisterScriptFactoriesManagedOnly",
+                "RegisterData",
+                "RegisterSerializers",
+            }
+        )
         {
             var m = facade.Methods.SingleOrDefault(x => x.Name == method);
             Assert.True(m is { IsPublic: true, IsStatic: true }, $"missing public static {method}");
@@ -307,28 +326,27 @@ public sealed partial class WeaverTests
     public void Import_rejects_generatorless_data_assets_before_marking()
     {
         string dll = StageFixture();
-        using (var assembly = AssemblyDefinition.ReadAssembly(
-                   dll,
-                   new ReaderParameters { InMemory = true }))
+        using (var assembly = AssemblyDefinition.ReadAssembly(dll, new ReaderParameters { InMemory = true }))
         {
             AssemblyNameReference engine = assembly.MainModule.AssemblyReferences.Single(reference =>
-                reference.Name == "Acacia.Engine");
-            var dataBase = new TypeReference(
-                "Acacia.Engine",
-                "AcaciaDataAsset",
-                assembly.MainModule,
-                engine);
-            assembly.MainModule.Types.Add(new TypeDefinition(
-                "Imported",
-                "UnsupportedData",
-                TypeAttributes.Class | TypeAttributes.Public,
-                dataBase));
+                reference.Name == "Acacia.Engine"
+            );
+            var dataBase = new TypeReference("Acacia.Engine", "AcaciaDataAsset", assembly.MainModule, engine);
+            assembly.MainModule.Types.Add(
+                new TypeDefinition(
+                    "Imported",
+                    "UnsupportedData",
+                    TypeAttributes.Class | TypeAttributes.Public,
+                    dataBase
+                )
+            );
             assembly.Write(dll);
         }
         File.Delete(Path.ChangeExtension(dll, ".pdb"));
 
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true)));
+            Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true))
+        );
 
         Assert.Contains("ACACIAIMPORT002", error.Message, StringComparison.Ordinal);
         Assert.Null(Weaver.Inspect(dll));
@@ -338,35 +356,35 @@ public sealed partial class WeaverTests
     public void Import_rejects_nested_generatorless_data_assets_before_marking()
     {
         string dll = StageFixture();
-        using (var assembly = AssemblyDefinition.ReadAssembly(
-                   dll,
-                   new ReaderParameters { InMemory = true }))
+        using (var assembly = AssemblyDefinition.ReadAssembly(dll, new ReaderParameters { InMemory = true }))
         {
             ModuleDefinition module = assembly.MainModule;
             AssemblyNameReference engine = module.AssemblyReferences.Single(reference =>
-                reference.Name == "Acacia.Engine");
-            var dataBase = new TypeReference(
-                "Acacia.Engine",
-                "AcaciaDataAsset",
-                module,
-                engine);
+                reference.Name == "Acacia.Engine"
+            );
+            var dataBase = new TypeReference("Acacia.Engine", "AcaciaDataAsset", module, engine);
             var host = new TypeDefinition(
                 "Imported",
                 "NestedDataHost",
                 TypeAttributes.Class | TypeAttributes.Public,
-                module.TypeSystem.Object);
-            host.NestedTypes.Add(new TypeDefinition(
-                string.Empty,
-                "UnsupportedNestedData",
-                TypeAttributes.Class | TypeAttributes.NestedPublic,
-                dataBase));
+                module.TypeSystem.Object
+            );
+            host.NestedTypes.Add(
+                new TypeDefinition(
+                    string.Empty,
+                    "UnsupportedNestedData",
+                    TypeAttributes.Class | TypeAttributes.NestedPublic,
+                    dataBase
+                )
+            );
             module.Types.Add(host);
             assembly.Write(dll);
         }
         File.Delete(Path.ChangeExtension(dll, ".pdb"));
 
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true)));
+            Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true))
+        );
 
         Assert.Contains("ACACIAIMPORT002", error.Message, StringComparison.Ordinal);
         Assert.Contains("AcaciaDataAsset", error.Message, StringComparison.Ordinal);
@@ -377,23 +395,27 @@ public sealed partial class WeaverTests
     public void Import_metadata_preserves_dimensions_and_required_descriptors()
     {
         string dll = StageFixture();
-        using (var assembly = AssemblyDefinition.ReadAssembly(
-                   dll,
-                   new ReaderParameters { InMemory = true }))
+        using (var assembly = AssemblyDefinition.ReadAssembly(dll, new ReaderParameters { InMemory = true }))
         {
             AddDimensionScript(assembly.MainModule, "Imported.Script2D", "AcaciaScript2D");
             AddDimensionScript(assembly.MainModule, "Imported.Script3D", "AcaciaScript3D");
-            foreach ((string name, string icon) in new[] {
-                ("Imported.Script2D", Acacia.Engine.EditorIcons.Camera),
-                ("Imported.Script3D", "assets/icons/imported.png"),
-            })
+            foreach (
+                (string name, string icon) in new[]
+                {
+                    ("Imported.Script2D", Acacia.Engine.EditorIcons.Camera),
+                    ("Imported.Script3D", "assets/icons/imported.png"),
+                }
+            )
             {
-                var attribute = new CustomAttribute(assembly.MainModule.ImportReference(
-                    typeof(Acacia.Engine.IconAttribute).GetConstructor(new[] { typeof(string) })!));
-                attribute.ConstructorArguments.Add(new CustomAttributeArgument(
-                    assembly.MainModule.TypeSystem.String, icon));
-                assembly.MainModule.Types.Single(type => type.FullName == name)
-                    .CustomAttributes.Add(attribute);
+                var attribute = new CustomAttribute(
+                    assembly.MainModule.ImportReference(
+                        typeof(Acacia.Engine.IconAttribute).GetConstructor(new[] { typeof(string) })!
+                    )
+                );
+                attribute.ConstructorArguments.Add(
+                    new CustomAttributeArgument(assembly.MainModule.TypeSystem.String, icon)
+                );
+                assembly.MainModule.Types.Single(type => type.FullName == name).CustomAttributes.Add(attribute);
             }
             assembly.Write(dll);
         }
@@ -403,59 +425,58 @@ public sealed partial class WeaverTests
         ShippedAssemblyMetadata shipped = ShippedMetadataCompiler.Extract(dll);
 
         using JsonDocument behavior = JsonDocument.Parse(shipped.BehaviorManifestJson);
-        Dictionary<string, string> dimensions = behavior.RootElement
-            .GetProperty("behaviors")
+        Dictionary<string, string> dimensions = behavior
+            .RootElement.GetProperty("behaviors")
             .EnumerateArray()
             .ToDictionary(
                 row => row.GetProperty("fullName").GetString()!,
                 row => row.GetProperty("dimension").GetString()!,
-                StringComparer.Ordinal);
+                StringComparer.Ordinal
+            );
         Assert.Equal("2d", dimensions["Imported.Script2D"]);
         Assert.Equal("3d", dimensions["Imported.Script3D"]);
         Assert.Equal("general", dimensions[PlayerFqn]);
         using JsonDocument descriptors = JsonDocument.Parse(shipped.DescriptorManifestJson);
-        Dictionary<string, string> icons = descriptors.RootElement.GetProperty("components")
-            .EnumerateArray().ToDictionary(
+        Dictionary<string, string> icons = descriptors
+            .RootElement.GetProperty("components")
+            .EnumerateArray()
+            .ToDictionary(
                 row => row.GetProperty("key").GetString()!,
-                row => row.GetProperty("icon").GetString()!, StringComparer.Ordinal);
+                row => row.GetProperty("icon").GetString()!,
+                StringComparer.Ordinal
+            );
         Assert.Equal(Acacia.Engine.EditorIcons.Camera, icons["script://GameAssembly/Imported.Script2D"]);
         Assert.Equal("assets/icons/imported.png", icons["script://GameAssembly/Imported.Script3D"]);
         Assert.Equal(Acacia.Engine.EditorIcons.Script, icons["script://GameAssembly/" + PlayerFqn]);
         Assert.Contains(
             "acacia.component.SampleRequiredComponent",
             shipped.DescriptorManifestJson,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             "script://GameAssembly/" + SpinnerFqn,
             shipped.DescriptorManifestJson,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
-    private static void AddDimensionScript(
-        ModuleDefinition module,
-        string fullName,
-        string baseName)
+    private static void AddDimensionScript(ModuleDefinition module, string fullName, string baseName)
     {
         int separator = fullName.LastIndexOf('.');
         string typeNamespace = fullName[..separator];
         string typeName = fullName[(separator + 1)..];
-        AssemblyNameReference engine = module.AssemblyReferences.Single(reference =>
-            reference.Name == "Acacia.Engine");
+        AssemblyNameReference engine = module.AssemblyReferences.Single(reference => reference.Name == "Acacia.Engine");
         var baseType = new TypeReference("Acacia.Engine", baseName, module, engine);
-        var type = new TypeDefinition(
-            typeNamespace,
-            typeName,
-            TypeAttributes.Class | TypeAttributes.Public,
-            baseType);
+        var type = new TypeDefinition(typeNamespace, typeName, TypeAttributes.Class | TypeAttributes.Public, baseType);
         var constructor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-                MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
-        var baseConstructor = new MethodReference(".ctor", module.TypeSystem.Void, baseType)
-        {
-            HasThis = true,
-        };
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
+        var baseConstructor = new MethodReference(".ctor", module.TypeSystem.Void, baseType) { HasThis = true };
         ILProcessor il = constructor.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Call, baseConstructor);
@@ -472,8 +493,9 @@ public sealed partial class WeaverTests
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
         var expectedNs = GeneratedTypeNaming.ModuleFacadeNamespace("TestFixtures");
-        var facade = assembly.MainModule.Types.Single(
-            t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs);
+        var facade = assembly.MainModule.Types.Single(t =>
+            t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs
+        );
 
         var nativeHost = facade.Methods.Single(m => m.Name == "RegisterScriptsForNativeHost").Body.Instructions;
         var managedOnly = facade.Methods.Single(m => m.Name == "RegisterScriptFactoriesManagedOnly").Body.Instructions;
@@ -494,13 +516,19 @@ public sealed partial class WeaverTests
         Assert.Equal(1, CountCalls(nativeHost, "SetScriptExecutionOrder"));
         Assert.Equal(1, CountCalls(nativeHost, "SetScriptRequiredComponents"));
         Assert.Equal(2, CountCalls(nativeHost, "SetScriptRequiredNativeComponents"));
-        Assert.Equal(2, nativeHost.Count(i =>
-            i.OpCode == OpCodes.Ldstr &&
-            (string)i.Operand == "acacia.component.SampleRequiredComponent"));
+        Assert.Equal(
+            2,
+            nativeHost.Count(i =>
+                i.OpCode == OpCodes.Ldstr && (string)i.Operand == "acacia.component.SampleRequiredComponent"
+            )
+        );
 
         Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(PlayerFqn))), "player typeId literal missing");
         Assert.True(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(SpinnerFqn))), "spinner typeId literal missing");
-        Assert.False(HasLdcI8(nativeHost, unchecked((long)TypeIdOf(RequiredComponentFqn))), "a native component must not be hashed as a script");
+        Assert.False(
+            HasLdcI8(nativeHost, unchecked((long)TypeIdOf(RequiredComponentFqn))),
+            "a native component must not be hashed as a script"
+        );
         Assert.True(HasLdcI4(nativeHost, 42), "execution-order literal 42 missing");
 
         // The runtime name argument is the fully-qualified type name.
@@ -515,8 +543,9 @@ public sealed partial class WeaverTests
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
         var expectedNs = GeneratedTypeNaming.ModuleFacadeNamespace("TestFixtures");
-        var facade = assembly.MainModule.Types.Single(
-            t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs);
+        var facade = assembly.MainModule.Types.Single(t =>
+            t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs
+        );
 
         foreach (var name in new[] { "RegisterData", "RegisterSerializers" })
         {
@@ -538,9 +567,7 @@ public sealed partial class WeaverTests
         Assert.Equal(WeaveOutcome.AlreadyWoven, second.Outcome);
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
-        Assert.Equal(
-            1,
-            assembly.MainModule.Types.Count(t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName));
+        Assert.Equal(1, assembly.MainModule.Types.Count(t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName));
     }
 
     [Fact]

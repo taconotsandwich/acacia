@@ -10,5 +10,6 @@ public readonly record struct ComponentTypeRef(string StableId, string DisplayNa
 
     public static ComponentTypeRef Empty => default;
 
-    public override string ToString() => string.IsNullOrWhiteSpace(DisplayName) ? StableId ?? string.Empty : DisplayName;
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(DisplayName) ? StableId ?? string.Empty : DisplayName;
 }

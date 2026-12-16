@@ -7,9 +7,10 @@ namespace Acacia.Engine.Http;
 
 public static class HttpResults
 {
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> s_jsonHeaders = Headers(
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> JsonHeaders = Headers(
         "Content-Type",
-        "application/json; charset=utf-8");
+        "application/json; charset=utf-8"
+    );
 
     public static HttpResult Status(int statusCode) => new(statusCode);
 
@@ -17,10 +18,7 @@ public static class HttpResults
 
     public static HttpResult NoContent() => new(204);
 
-    public static HttpResult Text(
-        string text,
-        int statusCode = 200,
-        string contentType = "text/plain; charset=utf-8")
+    public static HttpResult Text(string text, int statusCode = 200, string contentType = "text/plain; charset=utf-8")
     {
         ArgumentNullException.ThrowIfNull(text);
         if (string.IsNullOrWhiteSpace(contentType))
@@ -31,7 +29,8 @@ public static class HttpResults
     public static HttpResult Bytes(
         ReadOnlyMemory<byte> body,
         string contentType = "application/octet-stream",
-        int statusCode = 200)
+        int statusCode = 200
+    )
     {
         if (string.IsNullOrWhiteSpace(contentType))
             throw new ArgumentException("Content type must not be empty.", nameof(contentType));
@@ -43,13 +42,10 @@ public static class HttpResults
         return Json(value, HttpTypeRegistry.Get<T>(), statusCode);
     }
 
-    public static HttpResult Json<T>(
-        T value,
-        JsonTypeInfo<T> typeInfo,
-        int statusCode = 200)
+    public static HttpResult Json<T>(T value, JsonTypeInfo<T> typeInfo, int statusCode = 200)
     {
         ArgumentNullException.ThrowIfNull(typeInfo);
-        return new HttpResult(statusCode, HttpTypeRegistry.Serialize(value, typeInfo), s_jsonHeaders);
+        return new HttpResult(statusCode, HttpTypeRegistry.Serialize(value, typeInfo), JsonHeaders);
     }
 
     public static HttpResult BadRequest(string? message = null) => Error(400, message);
@@ -86,7 +82,8 @@ public static class HttpResults
             new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
             {
                 [name] = Array.AsReadOnly(new[] { value }),
-            });
+            }
+        );
     }
 }
 #endif

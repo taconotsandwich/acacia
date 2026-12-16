@@ -5,7 +5,8 @@ public static class EditorApplication
 {
     public static EditorSession Session => EditorApi.Invoke<EditorSession>(EditorRoutes.EDITOR_APPLICATION_SESSION);
 
-    public static PlayModeState PlayModeState => EditorApi.Invoke<PlayModeState>(EditorRoutes.EDITOR_APPLICATION_PLAY_MODE_STATE);
+    public static PlayModeState PlayModeState =>
+        EditorApi.Invoke<PlayModeState>(EditorRoutes.EDITOR_APPLICATION_PLAY_MODE_STATE);
 
     public static bool IsPlaying => PlayModeState is PlayModeState.Playing or PlayModeState.Paused;
 

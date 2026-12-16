@@ -46,8 +46,7 @@ internal static class ManagedWebSocketCloseWorkload
 
         async Task Disconnect()
         {
-            await Task.WhenAll(Enumerable.Range(0, 8)
-                .Select(_ => Task.Run(() => backend.Disconnect(peer))));
+            await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => backend.Disconnect(peer))));
             await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2));
             await UntilAsync(() => backend.ConnectionsSnapshot().Count == 0);
         }

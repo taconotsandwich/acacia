@@ -22,8 +22,10 @@ public sealed class ZoneQuery : IDisposable
 
     internal void EnsureLive()
     {
-        if (Query2D is { } q2d) q2d.RequireLive();
-        else Query3D!.RequireLive();
+        if (Query2D is { } q2d)
+            q2d.RequireLive();
+        else
+            Query3D!.RequireLive();
     }
 
     public IReadOnlyList<ZoneContribution<T>> Contributions<T>(ZoneType<T> type, Func<T, bool>? eligibility = null) =>

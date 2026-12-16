@@ -3,7 +3,8 @@ using System.Runtime.InteropServices;
 namespace Acacia.Engine;
 
 [StructLayout(LayoutKind.Sequential)]
-public readonly record struct AssetRef<T>(AssetId Id) : IAssetRef where T : Asset
+public readonly record struct AssetRef<T>(AssetId Id) : IAssetRef
+    where T : Asset
 {
     public bool IsEmpty => Id.IsEmpty;
 

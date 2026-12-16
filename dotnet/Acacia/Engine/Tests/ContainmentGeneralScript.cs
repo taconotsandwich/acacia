@@ -6,6 +6,4 @@ namespace Acacia.Engine.Tests;
 // node and so throws from BindDimensionalTransform when bound to a bare entity
 // that has none -- exactly the dimensional-mismatch case the containment
 // guards against.
-internal sealed partial class ContainmentGeneralScript : AcaciaScript
-{
-}
+internal sealed partial class ContainmentGeneralScript : AcaciaScript { }

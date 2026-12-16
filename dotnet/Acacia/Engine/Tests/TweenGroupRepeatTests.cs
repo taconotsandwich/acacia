@@ -16,13 +16,17 @@ public sealed class TweenGroupRepeatTests
                 var entity = Entity();
                 var position = TweenTargets.LocalPosition3D(entity);
                 int markers = 0;
-                var clip = TweenClip.To(position, Vector3.UnitX * 10, 1)
+                var clip = TweenClip
+                    .To(position, Vector3.UnitX * 10, 1)
                     .Append(TweenClip.To(position, Vector3.UnitX * 20, 1))
                     .Append(TweenClip.Callback(() => markers++))
                     .With(new() { Repeat = TweenRepeat.Incremental(3), Clock = TweenClock.Manual });
                 var handle = clip.Play();
-                if (partition) for (int i = 0; i < 18; i++) TweenPlugin.Advance(0.25);
-                else TweenPlugin.Advance(4.5);
+                if (partition)
+                    for (int i = 0; i < 18; i++)
+                        TweenPlugin.Advance(0.25);
+                else
+                    TweenPlugin.Advance(4.5);
                 var transform = new Transform3D(entity);
                 Assert.Equal(45, transform.LocalPosition.X);
                 Assert.Equal(2, markers);
@@ -45,8 +49,17 @@ public sealed class TweenGroupRepeatTests
         WithWorld(() =>
         {
             var settings = new TweenSettings { Repeat = TweenRepeat.Incremental(2), Clock = TweenClock.Manual };
-            var inner = TweenClip.Sequence().Append(TweenClip.To(TweenTarget<Vector3>.Named("position"), Vector3.UnitX * 10, 1)).With(settings);
-            var clip = TweenClip.Deserialize(TweenClip.Sequence().Append(inner).With(settings with { Repeat = TweenRepeat.Incremental(3) }).Serialize());
+            var inner = TweenClip
+                .Sequence()
+                .Append(TweenClip.To(TweenTarget<Vector3>.Named("position"), Vector3.UnitX * 10, 1))
+                .With(settings);
+            var clip = TweenClip.Deserialize(
+                TweenClip
+                    .Sequence()
+                    .Append(inner)
+                    .With(settings with { Repeat = TweenRepeat.Incremental(3) })
+                    .Serialize()
+            );
             var entity = Entity();
             var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity));
             using (var preview = TweenPreview.Begin(clip, bindings))
@@ -67,13 +80,24 @@ public sealed class TweenGroupRepeatTests
     }
 
     private static EntityRef Entity() => new(NativeMethods.acacia_node_create_with_dimension(2));
+
     private static void WithWorld(Action action)
     {
-        if (!NativeFfiFixture.IsAvailable("group repetition", "acacia_tween_preview_begin", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable("group repetition", "acacia_tween_preview_begin", "acacia_test_world_install")
+        )
+            return;
         TweenCallbackRegistry.Clear();
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { action(); }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

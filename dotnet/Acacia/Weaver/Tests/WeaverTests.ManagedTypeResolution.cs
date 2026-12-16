@@ -9,25 +9,22 @@ public sealed partial class WeaverTests
     [Fact]
     public void Weaver_managed_type_constants_resolve_in_the_engine_module()
     {
-        var pins = typeof(global::Acacia.Weaver.Weaver).Assembly
-            .GetTypes()
+        var pins = typeof(global::Acacia.Weaver.Weaver)
+            .Assembly.GetTypes()
             .Where(type => !IsCoverageTrackerType(type))
-            .SelectMany(type => type.GetFields(
-                BindingFlags.Public |
-                BindingFlags.NonPublic |
-                BindingFlags.Static |
-                BindingFlags.DeclaredOnly))
+            .SelectMany(type =>
+                type.GetFields(
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly
+                )
+            )
             .Where(field =>
-                field.IsLiteral &&
-                !field.IsInitOnly &&
-                field.FieldType == typeof(string) &&
-                field.GetRawConstantValue() is string value &&
-                IsEngineTypeName(value))
-            .Select(field => new
-            {
-                Field = field,
-                Value = (string)field.GetRawConstantValue()!,
-            })
+                field.IsLiteral
+                && !field.IsInitOnly
+                && field.FieldType == typeof(string)
+                && field.GetRawConstantValue() is string value
+                && IsEngineTypeName(value)
+            )
+            .Select(field => new { Field = field, Value = (string)field.GetRawConstantValue()! })
             .GroupBy(pin => pin.Value, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
             .ToArray();
@@ -38,11 +35,12 @@ public sealed partial class WeaverTests
         {
             string fields = string.Join(
                 ", ",
-                pin.Select(candidate =>
-                    $"{candidate.Field.DeclaringType!.FullName}.{candidate.Field.Name}"));
+                pin.Select(candidate => $"{candidate.Field.DeclaringType!.FullName}.{candidate.Field.Name}")
+            );
             Assert.True(
                 engine.MainModule.GetType(pin.Key) is not null,
-                $"managed type pin '{pin.Key}' from {fields} did not resolve in Acacia.Engine");
+                $"managed type pin '{pin.Key}' from {fields} did not resolve in Acacia.Engine"
+            );
         }
     }
 
@@ -59,10 +57,10 @@ public sealed partial class WeaverTests
 
         // Namespace fragments, interface-prefix probes, and assembly filenames are
         // operational string fragments rather than metadata type names.
-        return value.Length > engineNamespacePrefix.Length &&
-            !string.Equals(value, engineInterfacePrefix, StringComparison.Ordinal) &&
-            !value.EndsWith(".", StringComparison.Ordinal) &&
-            !value.EndsWith(".dll", StringComparison.Ordinal) &&
-            value.StartsWith(engineNamespacePrefix, StringComparison.Ordinal);
+        return value.Length > engineNamespacePrefix.Length
+            && !string.Equals(value, engineInterfacePrefix, StringComparison.Ordinal)
+            && !value.EndsWith(".", StringComparison.Ordinal)
+            && !value.EndsWith(".dll", StringComparison.Ordinal)
+            && value.StartsWith(engineNamespacePrefix, StringComparison.Ordinal);
     }
 }

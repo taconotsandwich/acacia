@@ -6,8 +6,11 @@ namespace Acacia.Weaver.Passes;
 public sealed partial class Tier1FieldWeavePass
 {
     private static void RewriteListFieldAccess(
-        ModuleDefinition module, WeaveApi api,
-        List<MethodDefinition> methods, Dictionary<FieldDefinition, WovenListField> listPlan)
+        ModuleDefinition module,
+        WeaveApi api,
+        List<MethodDefinition> methods,
+        Dictionary<FieldDefinition, WovenListField> listPlan
+    )
     {
         if (listPlan.Count == 0)
         {
@@ -17,9 +20,8 @@ public sealed partial class Tier1FieldWeavePass
         var diagnostics = new List<string>();
         var compoundFields = listPlan.ToDictionary(
             pair => pair.Key,
-            pair => new CompoundCollectionField(
-                pair.Value.ShimGetter,
-                new[] { pair.Value.ElementType }));
+            pair => new CompoundCollectionField(pair.Value.ShimGetter, new[] { pair.Value.ElementType })
+        );
 
         foreach (MethodDefinition method in methods)
         {
@@ -31,7 +33,8 @@ public sealed partial class Tier1FieldWeavePass
                 method,
                 compoundFields,
                 ListOpenTypeFullName,
-                api.AcaciaScriptListDef);
+                api.AcaciaScriptListDef
+            );
             ApplyCompoundCollectionRewrite(compound);
 
             var ldfldRewrites = new List<(Instruction Ldfld, MethodReference ShimGetter)>();
@@ -77,8 +80,11 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Stfld)
                 {
-                    if (isConstructor && method.DeclaringType == woven.Field.DeclaringType &&
-                        IsThisFieldReceiver(method, instruction))
+                    if (
+                        isConstructor
+                        && method.DeclaringType == woven.Field.DeclaringType
+                        && IsThisFieldReceiver(method, instruction)
+                    )
                     {
                         if (!woven.PreserveConstructorScratch)
                         {
@@ -92,8 +98,9 @@ public sealed partial class Tier1FieldWeavePass
                 }
                 else if (instruction.OpCode == OpCodes.Ldflda)
                 {
-                    diagnostics.Add(ListDiag(
-                        woven, method, instruction, "the list field is taken by managed address (ldflda)"));
+                    diagnostics.Add(
+                        ListDiag(woven, method, instruction, "the list field is taken by managed address (ldflda)")
+                    );
                 }
             }
 
@@ -133,13 +140,14 @@ public sealed partial class Tier1FieldWeavePass
         if (diagnostics.Count > 0)
         {
             throw new WeaverException(
-                "a woven serialized List<T> field is used in a shape the live-view rewrite cannot weave. The " +
-                "supported surface is the indexer, Count, Add, Insert, Remove, RemoveAt, Clear, Contains, " +
-                "IndexOf, CopyTo, ToArray, AddRange, foreach, whole-list assignment (list = new List<T>{ ... } " +
-                "or list = null), and use as any interface List<T> implements (IEnumerable<T>/IList<T>/… — so " +
-                "LINQ works). To hand the list to code that needs a concrete List<T>, pass list.ToList() for an " +
-                "independent copy. Sites:\n" +
-                string.Join("\n", diagnostics));
+                "a woven serialized List<T> field is used in a shape the live-view rewrite cannot weave. The "
+                    + "supported surface is the indexer, Count, Add, Insert, Remove, RemoveAt, Clear, Contains, "
+                    + "IndexOf, CopyTo, ToArray, AddRange, foreach, whole-list assignment (list = new List<T>{ ... } "
+                    + "or list = null), and use as any interface List<T> implements (IEnumerable<T>/IList<T>/… — so "
+                    + "LINQ works). To hand the list to code that needs a concrete List<T>, pass list.ToList() for an "
+                    + "independent copy. Sites:\n"
+                    + string.Join("\n", diagnostics)
+            );
         }
     }
 
@@ -153,13 +161,18 @@ public sealed partial class Tier1FieldWeavePass
     /// emits — reach its call. Returns how the consumer is handled.
     /// </summary>
     private static ListConsumer FindListConsumer(
-        ModuleDefinition module, WeaveApi api, MethodDefinition method, Instruction ldfld, WovenListField woven)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition method,
+        Instruction ldfld,
+        WovenListField woven
+    )
     {
         const int guardDepth = 1;
         int depth = guardDepth;
         var visited = new HashSet<Instruction>();
 
-        for (Instruction? cur = ldfld.Next; cur is not null;)
+        for (Instruction? cur = ldfld.Next; cur is not null; )
         {
             if (!visited.Add(cur))
             {
@@ -213,8 +226,14 @@ public sealed partial class Tier1FieldWeavePass
     /// escape (a diagnostic).
     /// </summary>
     private static ListConsumer ClassifyListConsumer(
-        ModuleDefinition module, WeaveApi api, MethodDefinition method,
-        Instruction cur, int depth, int pops, WovenListField woven)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition method,
+        Instruction cur,
+        int depth,
+        int pops,
+        WovenListField woven
+    )
     {
         if (cur.OpCode == OpCodes.Call || cur.OpCode == OpCodes.Callvirt || cur.OpCode == OpCodes.Newobj)
         {
@@ -240,8 +259,7 @@ public sealed partial class Tier1FieldWeavePass
                     MethodDefinition? shimMember = FindShimMember(api, called);
                     if (shimMember is null)
                     {
-                        return ListConsumer.Diag(
-                            $"the List<T> member '{called.Name}' has no live-view equivalent");
+                        return ListConsumer.Diag($"the List<T> member '{called.Name}' has no live-view equivalent");
                     }
 
                     return ListConsumer.Member(cur, MakeMemberRef(module, shimMember, woven.ElementType));
@@ -254,8 +272,9 @@ public sealed partial class Tier1FieldWeavePass
                 }
 
                 return ListConsumer.Diag(
-                    $"the list is the receiver of '{called.DeclaringType?.FullName}::{called.Name}', " +
-                    "which the live view does not implement");
+                    $"the list is the receiver of '{called.DeclaringType?.FullName}::{called.Name}', "
+                        + "which the live view does not implement"
+                );
             }
 
             // The list is an argument to the call.
@@ -268,8 +287,9 @@ public sealed partial class Tier1FieldWeavePass
             return IsShimAssignable(api, called.Parameters[parameterIndex].ParameterType)
                 ? ListConsumer.Escape()
                 : ListConsumer.Diag(
-                    $"the list is passed to '{called.DeclaringType?.FullName}::{called.Name}' as a concrete " +
-                    "List<T> parameter");
+                    $"the list is passed to '{called.DeclaringType?.FullName}::{called.Name}' as a concrete "
+                        + "List<T> parameter"
+                );
         }
 
         TypeReference? sink = SinkTargetType(method, cur);
@@ -290,7 +310,12 @@ public sealed partial class Tier1FieldWeavePass
     /// diagnostic: the view cannot retype it in place.
     /// </summary>
     private static ListConsumer TryForeachConsumer(
-        ModuleDefinition module, WeaveApi api, MethodDefinition method, Instruction getEnumerator, WovenListField woven)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition method,
+        Instruction getEnumerator,
+        WovenListField woven
+    )
     {
         Instruction? store = getEnumerator.Next;
         while (store is not null && store.OpCode == OpCodes.Nop)
@@ -309,15 +334,16 @@ public sealed partial class Tier1FieldWeavePass
         {
             return ListConsumer.Diag("a foreach over the list uses a non-struct enumerator the view cannot retype");
         }
-        if (!AllEnumeratorStoresAreCompatible(
-            method, local, getEnumerator, woven.ShimGetter, null))
+        if (!AllEnumeratorStoresAreCompatible(method, local, getEnumerator, woven.ShimGetter, null))
         {
-            return ListConsumer.Diag(
-                "the list enumerator local has mixed or non-woven collection producers");
+            return ListConsumer.Diag("the list enumerator local has mixed or non-woven collection producers");
         }
 
         return ListConsumer.Foreach(
-            getEnumerator, MakeMemberRef(module, api.ListGetEnumerator, woven.ElementType), local);
+            getEnumerator,
+            MakeMemberRef(module, api.ListGetEnumerator, woven.ElementType),
+            local
+        );
     }
 
     /// <summary>
@@ -329,33 +355,50 @@ public sealed partial class Tier1FieldWeavePass
     /// the same method is left alone.
     /// </summary>
     private static void RedirectForeachEnumerator(
-        ModuleDefinition module, WeaveApi api, MethodDefinition method, VariableDefinition local, WovenListField woven)
+        ModuleDefinition module,
+        WeaveApi api,
+        MethodDefinition method,
+        VariableDefinition local,
+        WovenListField woven
+    )
     {
-        GenericInstanceType closedEnumerator = MakeClosedType(module, api.AcaciaScriptListEnumeratorDef, woven.ElementType);
+        GenericInstanceType closedEnumerator = MakeClosedType(
+            module,
+            api.AcaciaScriptListEnumeratorDef,
+            woven.ElementType
+        );
         local.VariableType = closedEnumerator;
 
         foreach (Instruction instruction in method.Body.Instructions)
         {
-            if ((instruction.OpCode == OpCodes.Call || instruction.OpCode == OpCodes.Callvirt) &&
-                instruction.Operand is MethodReference called &&
-                called.DeclaringType?.Resolve()?.FullName == ListEnumeratorFullName &&
-                instruction.Previous is Instruction receiver && LoadsLocalAddress(receiver, local))
+            if (
+                (instruction.OpCode == OpCodes.Call || instruction.OpCode == OpCodes.Callvirt)
+                && instruction.Operand is MethodReference called
+                && called.DeclaringType?.Resolve()?.FullName == ListEnumeratorFullName
+                && instruction.Previous is Instruction receiver
+                && LoadsLocalAddress(receiver, local)
+            )
             {
-                MethodDefinition? shimMember = api.AcaciaScriptListEnumeratorDef.Methods.FirstOrDefault(
-                    m => !m.IsStatic && m.Name == called.Name && m.Parameters.Count == called.Parameters.Count);
+                MethodDefinition? shimMember = api.AcaciaScriptListEnumeratorDef.Methods.FirstOrDefault(m =>
+                    !m.IsStatic && m.Name == called.Name && m.Parameters.Count == called.Parameters.Count
+                );
                 if (shimMember is null)
                 {
                     throw new WeaverException(
-                        $"the foreach enumerator member '{called.Name}' has no live-view equivalent in " +
-                        $"{method.FullName}; the List<T> live view cannot weave this loop.");
+                        $"the foreach enumerator member '{called.Name}' has no live-view equivalent in "
+                            + $"{method.FullName}; the List<T> live view cannot weave this loop."
+                    );
                 }
 
                 instruction.Operand = MakeMemberRef(module, shimMember, woven.ElementType);
             }
-            else if (instruction.OpCode == OpCodes.Constrained &&
-                     instruction.Operand is TypeReference constrained &&
-                     constrained.Resolve()?.FullName == ListEnumeratorFullName &&
-                     instruction.Previous is Instruction address && LoadsLocalAddress(address, local))
+            else if (
+                instruction.OpCode == OpCodes.Constrained
+                && instruction.Operand is TypeReference constrained
+                && constrained.Resolve()?.FullName == ListEnumeratorFullName
+                && instruction.Previous is Instruction address
+                && LoadsLocalAddress(address, local)
+            )
             {
                 instruction.Operand = closedEnumerator;
             }
@@ -367,31 +410,30 @@ public sealed partial class Tier1FieldWeavePass
     /// shape. Name/arity alone is not sufficient for overloads such as
     /// <c>Remove(TKey)</c> and <c>Remove(TKey, out TValue)</c>.
     /// </summary>
-    private static MethodDefinition? FindShimMember(WeaveApi api, MethodReference called)
-        => FindShimMember(api.AcaciaScriptListDef, called);
+    private static MethodDefinition? FindShimMember(WeaveApi api, MethodReference called) =>
+        FindShimMember(api.AcaciaScriptListDef, called);
 
-    private static MethodDefinition? FindShimMember(TypeDefinition shimType, MethodReference called)
-        => shimType.Methods.FirstOrDefault(candidate =>
-            !candidate.IsStatic &&
-            candidate.Name == called.Name &&
-            candidate.GenericParameters.Count == called.GenericParameters.Count &&
-            candidate.Parameters.Count == called.Parameters.Count &&
-            candidate.Parameters.Select(p => SignatureShape(p.ParameterType, candidate.DeclaringType))
+    private static MethodDefinition? FindShimMember(TypeDefinition shimType, MethodReference called) =>
+        shimType.Methods.FirstOrDefault(candidate =>
+            !candidate.IsStatic
+            && candidate.Name == called.Name
+            && candidate.GenericParameters.Count == called.GenericParameters.Count
+            && candidate.Parameters.Count == called.Parameters.Count
+            && candidate
+                .Parameters.Select(p => SignatureShape(p.ParameterType, candidate.DeclaringType))
                 .SequenceEqual(
                     called.Parameters.Select(p => SignatureShape(p.ParameterType, called.DeclaringType)),
-                    System.StringComparer.Ordinal));
+                    System.StringComparer.Ordinal
+                )
+        );
 
     /// <summary>
     /// One concrete collection field whose compiler-generated compound-indexer
     /// temporaries may be retyped to the field's live view.
     /// </summary>
-    private sealed record CompoundCollectionField(
-        MethodDefinition ShimGetter,
-        TypeReference[] TypeArguments);
+    private sealed record CompoundCollectionField(MethodDefinition ShimGetter, TypeReference[] TypeArguments);
 
-    private sealed record CompoundCollectionLocal(
-        VariableDefinition Local,
-        GenericInstanceType TargetType);
+    private sealed record CompoundCollectionLocal(VariableDefinition Local, GenericInstanceType TargetType);
 
     private sealed class CompoundCollectionRewrite
     {
@@ -414,7 +456,8 @@ public sealed partial class Tier1FieldWeavePass
         MethodDefinition method,
         Dictionary<FieldDefinition, CompoundCollectionField> fields,
         string sourceCollectionFullName,
-        TypeDefinition targetCollection)
+        TypeDefinition targetCollection
+    )
     {
         var rewrite = new CompoundCollectionRewrite();
         var plannedLoads = new HashSet<Instruction>();
@@ -423,14 +466,16 @@ public sealed partial class Tier1FieldWeavePass
 
         foreach (VariableDefinition local in method.Body.Variables)
         {
-            if (local.VariableType is not GenericInstanceType localType ||
-                SafeResolve(localType)?.FullName != sourceCollectionFullName)
+            if (
+                local.VariableType is not GenericInstanceType localType
+                || SafeResolve(localType)?.FullName != sourceCollectionFullName
+            )
             {
                 continue;
             }
 
-            var stores = method.Body.Instructions
-                .Where(instruction => ReferenceEquals(StoreLocal(method, instruction), local))
+            var stores = method
+                .Body.Instructions.Where(instruction => ReferenceEquals(StoreLocal(method, instruction), local))
                 .ToList();
             if (stores.Count == 0)
             {
@@ -443,17 +488,19 @@ public sealed partial class Tier1FieldWeavePass
             foreach (Instruction store in stores)
             {
                 Instruction? producer = PreviousNonNop(store);
-                if (producer?.OpCode == OpCodes.Ldfld &&
-                    producer.Operand is FieldReference fieldReference)
+                if (producer?.OpCode == OpCodes.Ldfld && producer.Operand is FieldReference fieldReference)
                 {
                     FieldDefinition? field = fieldReference.Resolve();
                     if (field is not null && fields.TryGetValue(field, out CompoundCollectionField? woven))
                     {
                         hasWovenProducer = true;
-                        if (branchTargets.Contains(store) || branchTargets.Contains(producer) ||
-                            !SameTypeArguments(localType.GenericArguments, woven.TypeArguments) ||
-                            woven.ShimGetter.ReturnType.FullName !=
-                                MakeClosedType(module, targetCollection, woven.TypeArguments).FullName)
+                        if (
+                            branchTargets.Contains(store)
+                            || branchTargets.Contains(producer)
+                            || !SameTypeArguments(localType.GenericArguments, woven.TypeArguments)
+                            || woven.ShimGetter.ReturnType.FullName
+                                != MakeClosedType(module, targetCollection, woven.TypeArguments).FullName
+                        )
                         {
                             compatible = false;
                             break;
@@ -467,8 +514,11 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             }
 
-            if (!hasWovenProducer || !compatible ||
-                method.Body.Instructions.Any(instruction => LoadsLocalAddress(instruction, local)))
+            if (
+                !hasWovenProducer
+                || !compatible
+                || method.Body.Instructions.Any(instruction => LoadsLocalAddress(instruction, local))
+            )
             {
                 continue;
             }
@@ -477,20 +527,26 @@ public sealed partial class Tier1FieldWeavePass
             var redirects = new List<(Instruction Call, MethodReference Target)>();
             bool sawGetter = false;
             bool sawSetter = false;
-            foreach (Instruction load in method.Body.Instructions
-                .Where(instruction => LoadsLocalValue(method, instruction, local)))
+            foreach (
+                Instruction load in method.Body.Instructions.Where(instruction =>
+                    LoadsLocalValue(method, instruction, local)
+                )
+            )
             {
-                if (!TryPlanConcreteIndexerConsumer(
-                    module,
-                    method,
-                    load,
-                    sourceCollectionFullName,
-                    targetCollection,
-                    first.TypeArguments,
-                    branchTargets,
-                    out Instruction? call,
-                    out MethodReference? target,
-                    out bool isGetter))
+                if (
+                    !TryPlanConcreteIndexerConsumer(
+                        module,
+                        method,
+                        load,
+                        sourceCollectionFullName,
+                        targetCollection,
+                        first.TypeArguments,
+                        branchTargets,
+                        out Instruction? call,
+                        out MethodReference? target,
+                        out bool isGetter
+                    )
+                )
                 {
                     compatible = false;
                     break;
@@ -506,9 +562,9 @@ public sealed partial class Tier1FieldWeavePass
                 continue;
             }
 
-            rewrite.Locals.Add(new CompoundCollectionLocal(
-                local,
-                MakeClosedType(module, targetCollection, first.TypeArguments)));
+            rewrite.Locals.Add(
+                new CompoundCollectionLocal(local, MakeClosedType(module, targetCollection, first.TypeArguments))
+            );
             foreach ((Instruction load, CompoundCollectionField field) in producers)
             {
                 if (plannedLoads.Add(load))
@@ -527,15 +583,20 @@ public sealed partial class Tier1FieldWeavePass
 
         foreach (Instruction instruction in method.Body.Instructions.ToArray())
         {
-            if (plannedLoads.Contains(instruction) || instruction.OpCode != OpCodes.Ldfld ||
-                instruction.Operand is not FieldReference fieldReference)
+            if (
+                plannedLoads.Contains(instruction)
+                || instruction.OpCode != OpCodes.Ldfld
+                || instruction.Operand is not FieldReference fieldReference
+            )
             {
                 continue;
             }
 
             FieldDefinition? field = fieldReference.Resolve();
-            if (field is null || !fields.TryGetValue(field, out CompoundCollectionField? woven) ||
-                !TryPlanDuplicatedIndexerPair(
+            if (
+                field is null
+                || !fields.TryGetValue(field, out CompoundCollectionField? woven)
+                || !TryPlanDuplicatedIndexerPair(
                     module,
                     method,
                     instruction,
@@ -546,7 +607,9 @@ public sealed partial class Tier1FieldWeavePass
                     out Instruction? getter,
                     out MethodReference? getterTarget,
                     out Instruction? setter,
-                    out MethodReference? setterTarget))
+                    out MethodReference? setterTarget
+                )
+            )
             {
                 continue;
             }
@@ -565,5 +628,4 @@ public sealed partial class Tier1FieldWeavePass
 
         return rewrite;
     }
-
 }

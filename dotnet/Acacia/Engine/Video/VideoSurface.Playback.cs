@@ -17,8 +17,7 @@ public readonly partial struct VideoSurface
     public VideoSnapshot GetSnapshot()
     {
         if (!TryReadSnapshot(out var snapshot, out var status))
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Video snapshot failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Video snapshot failed", status));
         return snapshot;
     }
 
@@ -26,8 +25,7 @@ public readonly partial struct VideoSurface
     /// Read everything about this surface at one instant, reporting whether the
     /// document still holds it rather than throwing when it does not.
     /// </summary>
-    public bool TryGetSnapshot(out VideoSnapshot snapshot) =>
-        TryReadSnapshot(out snapshot, out _);
+    public bool TryGetSnapshot(out VideoSnapshot snapshot) => TryReadSnapshot(out snapshot, out _);
 
     /// <summary>Play, restarting from zero when the clip had reached its end.</summary>
     public void Play() => Command(NativeMethods.acacia_video_play(Id), "Video play failed");
@@ -42,14 +40,11 @@ public readonly partial struct VideoSurface
     /// Ask to move to <paramref name="seconds"/>. The move lands on the next
     /// update, and successive asks before then collapse to the last one.
     /// </summary>
-    public void Seek(double seconds) =>
-        Command(NativeMethods.acacia_video_seek(Id, seconds), "Video seek failed");
+    public void Seek(double seconds) => Command(NativeMethods.acacia_video_seek(Id, seconds), "Video seek failed");
 
     /// <summary>Set whether the clip restarts when it reaches the end.</summary>
     public void SetLooping(bool looping) =>
-        Command(
-            NativeMethods.acacia_video_set_looping(Id, looping ? (byte)1 : (byte)0),
-            "Video set looping failed");
+        Command(NativeMethods.acacia_video_set_looping(Id, looping ? (byte)1 : (byte)0), "Video set looping failed");
 
     /// <summary>Set the rate the clip plays at.</summary>
     public void SetSpeed(float speed) =>
@@ -73,9 +68,7 @@ public readonly partial struct VideoSurface
     /// again. <see cref="SetAudioEnabled"/> is the one that releases the voice.
     /// </summary>
     public void SetMuted(bool muted) =>
-        Command(
-            NativeMethods.acacia_video_set_muted(Id, muted ? (byte)1 : (byte)0),
-            "Video set muted failed");
+        Command(NativeMethods.acacia_video_set_muted(Id, muted ? (byte)1 : (byte)0), "Video set muted failed");
 
     /// <summary>
     /// Set whether the surface routes audio to the mixer at all. Switching it
@@ -84,7 +77,8 @@ public readonly partial struct VideoSurface
     public void SetAudioEnabled(bool enabled) =>
         Command(
             NativeMethods.acacia_video_set_audio_enabled(Id, enabled ? (byte)1 : (byte)0),
-            "Video set audio enabled failed");
+            "Video set audio enabled failed"
+        );
 
     /// <summary>
     /// Set the mixer bus the voice plays on; zero is the master bus. A bus is
@@ -98,9 +92,7 @@ public readonly partial struct VideoSurface
     /// running voice the way the bus does.
     /// </summary>
     public void SetAudioPriority(byte priority) =>
-        Command(
-            NativeMethods.acacia_video_set_audio_priority(Id, priority),
-            "Video set audio priority failed");
+        Command(NativeMethods.acacia_video_set_audio_priority(Id, priority), "Video set audio priority failed");
 
     /// <summary>
     /// Set how the picture is scaled into the box the layout gave this surface.
@@ -132,10 +124,9 @@ public readonly partial struct VideoSurface
     /// </remarks>
     public void SetPosterWhenStopped(bool posterWhenStopped) =>
         Command(
-            NativeMethods.acacia_video_set_poster_when_stopped(
-                Id,
-                posterWhenStopped ? (byte)1 : (byte)0),
-            "Video set poster when stopped failed");
+            NativeMethods.acacia_video_set_poster_when_stopped(Id, posterWhenStopped ? (byte)1 : (byte)0),
+            "Video set poster when stopped failed"
+        );
 
     /// <summary>
     /// Show <paramref name="path"/> whenever this surface has no picture --
@@ -152,7 +143,8 @@ public readonly partial struct VideoSurface
         SetPoster(
             path,
             static (id, ptr, length) => NativeMethods.acacia_video_set_poster(id, ptr, length),
-            "Video set poster failed");
+            "Video set poster failed"
+        );
 
     /// <summary>
     /// Show <paramref name="path"/> instead when this surface's source failed.
@@ -162,12 +154,10 @@ public readonly partial struct VideoSurface
         SetPoster(
             path,
             static (id, ptr, length) => NativeMethods.acacia_video_set_error_poster(id, ptr, length),
-            "Video set error poster failed");
+            "Video set error poster failed"
+        );
 
-    private unsafe void SetPoster(
-        string? path,
-        Func<ulong, nint, int, StatusCode> native,
-        string message)
+    private unsafe void SetPoster(string? path, Func<ulong, nint, int, StatusCode> native, string message)
     {
         if (string.IsNullOrEmpty(path))
         {
@@ -176,9 +166,7 @@ public readonly partial struct VideoSurface
         }
 
         int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(path);
-        Span<byte> bytes = byteCount <= StackSourceBytes
-            ? stackalloc byte[byteCount]
-            : new byte[byteCount];
+        Span<byte> bytes = byteCount <= StackSourceBytes ? stackalloc byte[byteCount] : new byte[byteCount];
         RuntimeReferenceGuards.StrictUtf8.GetBytes(path, bytes);
 
         fixed (byte* ptr = bytes)
@@ -199,23 +187,18 @@ public readonly partial struct VideoSurface
         ArgumentException.ThrowIfNullOrEmpty(src);
 
         int byteCount = RuntimeReferenceGuards.StrictUtf8.GetByteCount(src);
-        Span<byte> bytes = byteCount <= StackSourceBytes
-            ? stackalloc byte[byteCount]
-            : new byte[byteCount];
+        Span<byte> bytes = byteCount <= StackSourceBytes ? stackalloc byte[byteCount] : new byte[byteCount];
         RuntimeReferenceGuards.StrictUtf8.GetBytes(src, bytes);
 
         fixed (byte* ptr = bytes)
-            Command(
-                NativeMethods.acacia_video_set_source(Id, (nint)ptr, bytes.Length),
-                "Video set source failed");
+            Command(NativeMethods.acacia_video_set_source(Id, (nint)ptr, bytes.Length), "Video set source failed");
     }
 
     /// <summary>
     /// Show nothing here, whatever the markup says. The surface stays
     /// addressable and keeps its history, so it can be given another source.
     /// </summary>
-    public void ClearSource() =>
-        Command(NativeMethods.acacia_video_clear_source(Id), "Video clear source failed");
+    public void ClearSource() => Command(NativeMethods.acacia_video_clear_source(Id), "Video clear source failed");
 
     private unsafe bool TryReadSnapshot(out VideoSnapshot snapshot, out StatusCode status)
     {
@@ -243,7 +226,8 @@ public readonly partial struct VideoSurface
             native.ErrorCategory,
             native.ErrorBackend,
             native.ErrorRetryable != 0,
-            ReadMessage());
+            ReadMessage()
+        );
     }
 
     /// The failure text lives in a native buffer that the next snapshot
@@ -264,9 +248,7 @@ public readonly partial struct VideoSurface
         var heap = new byte[required];
         fixed (byte* ptr = heap)
             required = NativeMethods.acacia_video_snapshot_message((nint)ptr, heap.Length);
-        return required <= 1
-            ? string.Empty
-            : RuntimeReferenceGuards.StrictUtf8.GetString(heap.AsSpan(0, required - 1));
+        return required <= 1 ? string.Empty : RuntimeReferenceGuards.StrictUtf8.GetString(heap.AsSpan(0, required - 1));
     }
 
     /// <summary>

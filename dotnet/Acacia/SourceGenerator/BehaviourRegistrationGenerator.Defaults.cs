@@ -15,10 +15,10 @@ namespace Acacia.SourceGenerator
             foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
             {
                 SyntaxNode syntax = syntaxReference.GetSyntax();
-                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
-                if (declarator == null)
+                if (syntax is not VariableDeclaratorSyntax declarator)
                 {
-                    declarator = syntax.DescendantNodesAndSelf()
+                    declarator = syntax
+                        .DescendantNodesAndSelf()
                         .OfType<VariableDeclaratorSyntax>()
                         .FirstOrDefault(candidate => candidate.Identifier.ValueText == field.Name);
                 }
@@ -28,11 +28,22 @@ namespace Acacia.SourceGenerator
 
                 SemanticModel semanticModel = compilation.GetSemanticModel(declarator.SyntaxTree);
                 IOperation? operation = semanticModel.GetOperation(declarator.Initializer.Value);
-                if (operation != null &&
-                    TrySerializeDefaultOperation(operation, field.Type, descriptorValues: false, out string initializerJson))
+                if (
+                    operation != null
+                    && TrySerializeDefaultOperation(
+                        operation,
+                        field.Type,
+                        descriptorValues: false,
+                        out string initializerJson
+                    )
+                )
                 {
                     string? descriptorDefault = TrySerializeDefaultOperation(
-                        operation, field.Type, descriptorValues: true, out string descriptorJson)
+                        operation,
+                        field.Type,
+                        descriptorValues: true,
+                        out string descriptorJson
+                    )
                         ? descriptorJson
                         : null;
                     return new FieldDefaultInfo(true, initializerJson, descriptorDefault);
@@ -47,7 +58,9 @@ namespace Acacia.SourceGenerator
 
             string? zeroDescriptorDefault = TrySerializeDescriptorZero(
                 compilation.Assembly,
-                field.Type, out string zeroDescriptorJson)
+                field.Type,
+                out string zeroDescriptorJson
+            )
                 ? zeroDescriptorJson
                 : null;
             return new FieldDefaultInfo(false, csharpDefault, zeroDescriptorDefault);
@@ -56,14 +69,18 @@ namespace Acacia.SourceGenerator
         private static IReadOnlyDictionary<string, FieldDefaultInfo> GetAggregateLeafDefaults(
             IFieldSymbol rootField,
             List<AggregateLeafInfo> leaves,
-            Compilation compilation)
+            Compilation compilation
+        )
         {
-            if (TryGetAggregateLeafDefaults(
-                rootField,
-                leaves,
-                compilation,
-                out Dictionary<string, FieldDefaultInfo> defaults,
-                out _))
+            if (
+                TryGetAggregateLeafDefaults(
+                    rootField,
+                    leaves,
+                    compilation,
+                    out Dictionary<string, FieldDefaultInfo> defaults,
+                    out _
+                )
+            )
             {
                 return defaults;
             }
@@ -75,11 +92,15 @@ namespace Acacia.SourceGenerator
                 string? descriptorJson = TrySerializeDescriptorZero(
                     compilation.Assembly,
                     leaf.Field.Type,
-                    out string descriptorZero)
+                    out string descriptorZero
+                )
                     ? descriptorZero
                     : null;
-                fallback[string.Join(".", leaf.RelativePath)] =
-                    new FieldDefaultInfo(false, defaultJson, descriptorJson);
+                fallback[string.Join(".", leaf.RelativePath)] = new FieldDefaultInfo(
+                    false,
+                    defaultJson,
+                    descriptorJson
+                );
             }
             return fallback;
         }
@@ -89,13 +110,15 @@ namespace Acacia.SourceGenerator
             List<AggregateLeafInfo> leaves,
             Compilation compilation,
             out Dictionary<string, FieldDefaultInfo> defaults,
-            out string error)
+            out string error
+        )
         {
             defaults = new Dictionary<string, FieldDefaultInfo>(StringComparer.Ordinal);
             IOperation? rootOperation = TryGetFieldInitializerOperation(
                 rootField,
                 compilation,
-                out IOperation? initializer)
+                out IOperation? initializer
+            )
                 ? initializer
                 : null;
             bool rootHasInitializer = rootOperation != null;
@@ -109,7 +132,8 @@ namespace Acacia.SourceGenerator
             var leafLookup = leaves.ToDictionary(
                 leaf => string.Join(".", leaf.RelativePath),
                 leaf => leaf,
-                StringComparer.Ordinal);
+                StringComparer.Ordinal
+            );
             return TryEvaluateAggregateDefaults(
                 rootType,
                 rootOperation,
@@ -120,7 +144,8 @@ namespace Acacia.SourceGenerator
                 leafLookup,
                 compilation,
                 defaults,
-                out error);
+                out error
+            );
         }
 
         private static bool TryEvaluateAggregateDefaults(
@@ -133,56 +158,54 @@ namespace Acacia.SourceGenerator
             IReadOnlyDictionary<string, AggregateLeafInfo> leaves,
             Compilation compilation,
             Dictionary<string, FieldDefaultInfo> defaults,
-            out string error)
+            out string error
+        )
         {
             valueOperation = valueOperation == null ? null : UnwrapDefaultOperation(valueOperation);
             IObjectCreationOperation? creation = valueOperation as IObjectCreationOperation;
-            bool isNullOrDefault = valueOperation is IDefaultValueOperation ||
-                (valueOperation?.ConstantValue.HasValue == true &&
-                    valueOperation.ConstantValue.Value == null);
-            bool constructed = creation != null ||
-                (valueOperation == null && constructWhenMissing) ||
-                (isNullOrDefault && type.TypeKind == TypeKind.Class);
+            bool isNullOrDefault =
+                valueOperation is IDefaultValueOperation
+                || (valueOperation?.ConstantValue.HasValue == true && valueOperation.ConstantValue.Value == null);
+            bool constructed =
+                creation != null
+                || (valueOperation == null && constructWhenMissing)
+                || (isNullOrDefault && type.TypeKind == TypeKind.Class);
 
-            if (creation != null &&
-                !SymbolEqualityComparer.Default.Equals(creation.Type, type))
+            if (creation != null && !SymbolEqualityComparer.Default.Equals(creation.Type, type))
             {
-                string currentPath = path.Count == 0
-                    ? rootPath
-                    : rootPath + "." + string.Join(".", path);
+                string currentPath = path.Count == 0 ? rootPath : rootPath + "." + string.Join(".", path);
                 string declaredType = type.ClrName();
                 string constructedType = creation.Type?.ClrName() ?? "<unknown>";
-                error = $"aggregate initializer at '{currentPath}' constructs runtime type " +
-                    $"'{constructedType}', but by-value aggregates require the exact declared type " +
-                    $"'{declaredType}'";
+                error =
+                    $"aggregate initializer at '{currentPath}' constructs runtime type "
+                    + $"'{constructedType}', but by-value aggregates require the exact declared type "
+                    + $"'{declaredType}'";
                 return false;
             }
 
             if (creation != null && creation.Arguments.Length != 0)
             {
-                string currentPath = path.Count == 0
-                    ? rootPath
-                    : rootPath + "." + string.Join(".", path);
+                string currentPath = path.Count == 0 ? rootPath : rootPath + "." + string.Join(".", path);
                 error = $"aggregate initializer at '{currentPath}' calls a non-parameterless constructor";
                 return false;
             }
             if (valueOperation != null && creation == null && !isNullOrDefault)
             {
-                string currentPath = path.Count == 0
-                    ? rootPath
-                    : rootPath + "." + string.Join(".", path);
+                string currentPath = path.Count == 0 ? rootPath : rootPath + "." + string.Join(".", path);
                 error = $"aggregate initializer at '{currentPath}' is not a default or object creation expression";
                 return false;
             }
 
-            if (!TryGetAggregateObjectInitializerAssignments(
-                creation,
-                out IReadOnlyDictionary<IFieldSymbol, IOperation> assignments))
+            if (
+                !TryGetAggregateObjectInitializerAssignments(
+                    creation,
+                    out IReadOnlyDictionary<IFieldSymbol, IOperation> assignments
+                )
+            )
             {
-                string currentPath = path.Count == 0
-                    ? rootPath
-                    : rootPath + "." + string.Join(".", path);
-                error = $"aggregate initializer at '{currentPath}' contains a property, member, or collection initializer";
+                string currentPath = path.Count == 0 ? rootPath : rootPath + "." + string.Join(".", path);
+                error =
+                    $"aggregate initializer at '{currentPath}' contains a property, member, or collection initializer";
                 return false;
             }
             foreach (IFieldSymbol field in GetSerializableAggregateFields(compilation.Assembly, type))
@@ -197,8 +220,10 @@ namespace Acacia.SourceGenerator
                     memberOperation = assigned;
                     memberHasInitializer = true;
                 }
-                else if (constructed &&
-                    TryGetFieldInitializerOperation(field, compilation, out IOperation? declaredInitializer))
+                else if (
+                    constructed
+                    && TryGetFieldInitializerOperation(field, compilation, out IOperation? declaredInitializer)
+                )
                 {
                     memberOperation = declaredInitializer;
                     memberHasInitializer = true;
@@ -207,17 +232,20 @@ namespace Acacia.SourceGenerator
                 if (IsSerializableAggregateType(field.Type) && field.Type is INamedTypeSymbol nestedType)
                 {
                     bool nestedConstructWhenMissing = nestedType.TypeKind == TypeKind.Class;
-                    if (!TryEvaluateAggregateDefaults(
-                        nestedType,
-                        memberOperation,
-                        nestedConstructWhenMissing,
-                        memberHasInitializer,
-                        rootPath,
-                        path,
-                        leaves,
-                        compilation,
-                        defaults,
-                        out error))
+                    if (
+                        !TryEvaluateAggregateDefaults(
+                            nestedType,
+                            memberOperation,
+                            nestedConstructWhenMissing,
+                            memberHasInitializer,
+                            rootPath,
+                            path,
+                            leaves,
+                            compilation,
+                            defaults,
+                            out error
+                        )
+                    )
                     {
                         path.RemoveAt(path.Count - 1);
                         return false;
@@ -237,7 +265,14 @@ namespace Acacia.SourceGenerator
                 string? descriptorJson;
                 if (memberOperation != null)
                 {
-                    if (!TrySerializeDefaultOperation(memberOperation, field.Type, descriptorValues: false, out defaultJson))
+                    if (
+                        !TrySerializeDefaultOperation(
+                            memberOperation,
+                            field.Type,
+                            descriptorValues: false,
+                            out defaultJson
+                        )
+                    )
                     {
                         error = $"aggregate initializer at '{fullPath}' cannot be represented in native defaults";
                         path.RemoveAt(path.Count - 1);
@@ -247,7 +282,8 @@ namespace Acacia.SourceGenerator
                         memberOperation,
                         field.Type,
                         descriptorValues: true,
-                        out string serializedDescriptor)
+                        out string serializedDescriptor
+                    )
                         ? serializedDescriptor
                         : null;
                 }
@@ -257,15 +293,13 @@ namespace Acacia.SourceGenerator
                     descriptorJson = TrySerializeDescriptorZero(
                         compilation.Assembly,
                         field.Type,
-                        out string descriptorZero)
+                        out string descriptorZero
+                    )
                         ? descriptorZero
                         : null;
                 }
 
-                defaults[relativePath] = new FieldDefaultInfo(
-                    memberHasInitializer,
-                    defaultJson,
-                    descriptorJson);
+                defaults[relativePath] = new FieldDefaultInfo(memberHasInitializer, defaultJson, descriptorJson);
                 path.RemoveAt(path.Count - 1);
             }
 
@@ -275,7 +309,8 @@ namespace Acacia.SourceGenerator
 
         private static bool TryGetAggregateObjectInitializerAssignments(
             IObjectCreationOperation? creation,
-            out IReadOnlyDictionary<IFieldSymbol, IOperation> assignments)
+            out IReadOnlyDictionary<IFieldSymbol, IOperation> assignments
+        )
         {
             var collected = new Dictionary<IFieldSymbol, IOperation>(SymbolEqualityComparer.Default);
             if (creation?.Initializer == null)
@@ -286,8 +321,10 @@ namespace Acacia.SourceGenerator
 
             foreach (IOperation initializer in creation.Initializer.Initializers)
             {
-                if (initializer is not ISimpleAssignmentOperation assignment ||
-                    UnwrapDefaultOperation(assignment.Target) is not IFieldReferenceOperation fieldReference)
+                if (
+                    initializer is not ISimpleAssignmentOperation assignment
+                    || UnwrapDefaultOperation(assignment.Target) is not IFieldReferenceOperation fieldReference
+                )
                 {
                     assignments = collected;
                     return false;
@@ -301,21 +338,23 @@ namespace Acacia.SourceGenerator
         private static bool TryGetFieldInitializerOperation(
             IFieldSymbol field,
             Compilation compilation,
-            out IOperation? operation)
+            out IOperation? operation
+        )
         {
             foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
             {
                 SyntaxNode syntax = syntaxReference.GetSyntax();
-                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
-                if (declarator == null)
+                if (syntax is not VariableDeclaratorSyntax declarator)
                 {
-                    declarator = syntax.DescendantNodesAndSelf()
+                    declarator = syntax
+                        .DescendantNodesAndSelf()
                         .OfType<VariableDeclaratorSyntax>()
                         .FirstOrDefault(candidate => candidate.Identifier.ValueText == field.Name);
                 }
                 if (declarator?.Initializer == null)
                     continue;
-                operation = compilation.GetSemanticModel(declarator.SyntaxTree)
+                operation = compilation
+                    .GetSemanticModel(declarator.SyntaxTree)
                     .GetOperation(declarator.Initializer.Value);
                 return operation != null;
             }
@@ -328,8 +367,10 @@ namespace Acacia.SourceGenerator
             if (type.IsReferenceType || type is IArrayTypeSymbol)
                 return "null";
 
-            if (type is INamedTypeSymbol nullableType &&
-                nullableType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            if (
+                type is INamedTypeSymbol nullableType
+                && nullableType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T
+            )
             {
                 return "null";
             }
@@ -357,20 +398,16 @@ namespace Acacia.SourceGenerator
             }
 
             string fullTypeName = type.ClrName();
-            switch (fullTypeName)
+            return fullTypeName switch
             {
-                case "System.Numerics.Vector2":
-                    return "[0.0,0.0]";
-                case "System.Numerics.Vector3":
-                    return "[0.0,0.0,0.0]";
-                case "System.Numerics.Vector4":
-                case "System.Numerics.Quaternion":
-                case "Acacia.Engine.Mathematics.Color":
-                case "Acacia.Engine.Mathematics.Color32":
-                    return "[0.0,0.0,0.0,0.0]";
-                default:
-                    return "null";
-            }
+                "System.Numerics.Vector2" => "[0.0,0.0]",
+                "System.Numerics.Vector3" => "[0.0,0.0,0.0]",
+                "System.Numerics.Vector4"
+                or "System.Numerics.Quaternion"
+                or "Acacia.Engine.Mathematics.Color"
+                or "Acacia.Engine.Mathematics.Color32" => "[0.0,0.0,0.0,0.0]",
+                _ => "null",
+            };
         }
 
         /// <summary>
@@ -382,7 +419,8 @@ namespace Acacia.SourceGenerator
             IOperation operation,
             ITypeSymbol targetType,
             bool descriptorValues,
-            out string json)
+            out string json
+        )
         {
             operation = UnwrapDefaultOperation(operation);
 
@@ -411,11 +449,13 @@ namespace Acacia.SourceGenerator
                     return true;
             }
 
-            if (targetType.SpecialType == SpecialType.System_String &&
-                operation is IFieldReferenceOperation stringField &&
-                stringField.Field.IsStatic &&
-                stringField.Field.Name == "Empty" &&
-                stringField.Field.ContainingType.SpecialType == SpecialType.System_String)
+            if (
+                targetType.SpecialType == SpecialType.System_String
+                && operation is IFieldReferenceOperation stringField
+                && stringField.Field.IsStatic
+                && stringField.Field.Name == "Empty"
+                && stringField.Field.ContainingType.SpecialType == SpecialType.System_String
+            )
             {
                 json = "\"\"";
                 return true;
@@ -424,25 +464,25 @@ namespace Acacia.SourceGenerator
             if (TrySerializeKnownNumericsValue(operation, targetType, out json))
                 return true;
 
-            if (IsSerializableStructType(targetType) &&
-                TrySerializeAggregateValue(operation, targetType, descriptorValues, out json))
+            if (
+                IsSerializableStructType(targetType)
+                && TrySerializeAggregateValue(operation, targetType, descriptorValues, out json)
+            )
             {
                 return true;
             }
 
             if (operation is ICollectionExpressionOperation collectionExpression)
             {
-                return TrySerializeCollectionExpression(
-                    collectionExpression,
-                    targetType,
-                    descriptorValues,
-                    out json);
+                return TrySerializeCollectionExpression(collectionExpression, targetType, descriptorValues, out json);
             }
 
-            if (!descriptorValues &&
-                TryGetAssetRefType(targetType, out _, out _) &&
-                operation is IObjectCreationOperation assetRefCreation &&
-                assetRefCreation.Arguments.Length == 0)
+            if (
+                !descriptorValues
+                && TryGetAssetRefType(targetType, out _, out _)
+                && operation is IObjectCreationOperation assetRefCreation
+                && assetRefCreation.Arguments.Length == 0
+            )
             {
                 json = "null";
                 return true;
@@ -455,51 +495,56 @@ namespace Acacia.SourceGenerator
                         arrayInitializer.ElementValues,
                         arrayType.ElementType,
                         descriptorValues,
-                        out json);
+                        out json
+                    );
 
                 if (operation is IArrayCreationOperation arrayCreation)
                     return TrySerializeArrayCreation(arrayCreation, arrayType, descriptorValues, out json);
 
-                if (operation is IInvocationOperation invocation &&
-                    invocation.TargetMethod.Name == "Empty" &&
-                    invocation.TargetMethod.ContainingType.SpecialType == SpecialType.System_Array &&
-                    invocation.Arguments.Length == 0)
+                if (
+                    operation is IInvocationOperation invocation
+                    && invocation.TargetMethod.Name == "Empty"
+                    && invocation.TargetMethod.ContainingType.SpecialType == SpecialType.System_Array
+                    && invocation.Arguments.Length == 0
+                )
                 {
                     json = "[]";
                     return true;
                 }
             }
 
-            if (GeneratorTypes.IsListType(targetType, out ITypeSymbol? elementType) &&
-                operation is IObjectCreationOperation listCreation)
+            if (
+                GeneratorTypes.IsListType(targetType, out ITypeSymbol? elementType)
+                && operation is IObjectCreationOperation listCreation
+            )
             {
                 return TrySerializeListCreation(listCreation, elementType!, descriptorValues, out json);
             }
 
-            if (GeneratorTypes.IsDictionaryType(targetType, out ITypeSymbol? keyType, out ITypeSymbol? valueType) &&
-                operation is IObjectCreationOperation dictionaryCreation)
+            if (
+                GeneratorTypes.IsDictionaryType(targetType, out ITypeSymbol? keyType, out ITypeSymbol? valueType)
+                && operation is IObjectCreationOperation dictionaryCreation
+            )
             {
                 return TrySerializeDictionaryCreation(
                     dictionaryCreation,
                     keyType!,
                     valueType!,
                     descriptorValues,
-                    out json);
+                    out json
+                );
             }
 
-            if (GeneratorTypes.IsHashSetType(targetType, out ITypeSymbol? setElementType) &&
-                operation is IObjectCreationOperation hashSetCreation)
+            if (
+                GeneratorTypes.IsHashSetType(targetType, out ITypeSymbol? setElementType)
+                && operation is IObjectCreationOperation hashSetCreation
+            )
             {
-                return TrySerializeHashSetCreation(
-                    hashSetCreation,
-                    setElementType!,
-                    descriptorValues,
-                    out json);
+                return TrySerializeHashSetCreation(hashSetCreation, setElementType!, descriptorValues, out json);
             }
 
             json = string.Empty;
             return false;
         }
-
     }
 }

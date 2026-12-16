@@ -29,7 +29,14 @@ public readonly record struct AudioCone
     internal FfiAudioCone ToNative()
     {
         Validate();
-        return new FfiAudioCone { InnerAngle = InnerAngle, OuterAngle = OuterAngle, OuterGain = OuterGain,
-            ForwardX = Forward.X, ForwardY = Forward.Y, ForwardZ = Forward.Z };
+        return new FfiAudioCone
+        {
+            InnerAngle = InnerAngle,
+            OuterAngle = OuterAngle,
+            OuterGain = OuterGain,
+            ForwardX = Forward.X,
+            ForwardY = Forward.Y,
+            ForwardZ = Forward.Z,
+        };
     }
 }

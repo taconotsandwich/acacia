@@ -17,8 +17,8 @@ public static class AssetImportWorkerBootstrap
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    private static GCHandle resultHandle;
-    private static byte[]? error;
+    private static GCHandle _resultHandle;
+    private static byte[]? _error;
 
     static AssetImportWorkerBootstrap()
     {
@@ -38,7 +38,8 @@ public static class AssetImportWorkerBootstrap
         byte* imagePtr,
         int imageLen,
         byte** resultPtr,
-        int* resultLen)
+        int* resultLen
+    )
     {
         lock (Gate)
         {
@@ -86,7 +87,8 @@ public static class AssetImportWorkerBootstrap
         byte* sourcePathPtr,
         int sourcePathLen,
         byte** resultPtr,
-        int* resultLen)
+        int* resultLen
+    )
     {
         lock (Gate)
         {
@@ -105,8 +107,10 @@ public static class AssetImportWorkerBootstrap
                 var entry = Importers[handle];
                 var context = new AssetImportContext(DecodeString(sourcePathPtr, sourcePathLen));
                 entry.Create().Import(context);
-                var main = context.Main ?? throw new InvalidOperationException(
-                    $"Asset importer '{entry.Descriptor.Id}' did not set its main asset.");
+                var main = context.Main
+                    ?? throw new InvalidOperationException(
+                        $"Asset importer '{entry.Descriptor.Id}' did not set its main asset."
+                    );
                 return Publish(EncodeOutputs(context.Outputs.Prepend(main).ToArray()), resultPtr, resultLen);
             }
             catch (Exception ex)
@@ -131,12 +135,15 @@ public static class AssetImportWorkerBootstrap
     {
         lock (Gate)
         {
-            var bytes = error;
-            if (bytes is null) return 0;
-            if (output is null && capacity == 0) return bytes.Length;
-            if (output is null || capacity < bytes.Length) return -1;
+            var bytes = _error;
+            if (bytes is null)
+                return 0;
+            if (output is null && capacity == 0)
+                return bytes.Length;
+            if (output is null || capacity < bytes.Length)
+                return -1;
             bytes.CopyTo(new Span<byte>(output, capacity));
-            error = null;
+            _error = null;
             return bytes.Length;
         }
     }
@@ -151,31 +158,38 @@ public static class AssetImportWorkerBootstrap
         *resultPtr = null;
         *resultLen = 0;
         FreeResultHandle();
-        error = null;
+        _error = null;
         return true;
     }
 
     private static unsafe int Publish(byte[] bytes, byte** resultPtr, int* resultLen)
     {
-        resultHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        *resultPtr = (byte*)resultHandle.AddrOfPinnedObject();
+        _resultHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        *resultPtr = (byte*)_resultHandle.AddrOfPinnedObject();
         *resultLen = bytes.Length;
         return 0;
     }
 
     private static int Fail(Exception exception)
     {
-        error = Encoding.UTF8.GetBytes(exception.ToString());
+        _error = Encoding.UTF8.GetBytes(exception.ToString());
         return -2;
     }
 
     private static byte[] EncodeOutputs(IReadOnlyList<AssetImportOutput> outputs)
     {
         var header = JsonSerializer.SerializeToUtf8Bytes(
-            new WorkerImportHeader(outputs
-                .Select(output => new WorkerImportOutput(output.Name, output.IsText ? "text" : "bytes", output.Data.Length))
-                .ToArray()),
-            JsonOptions);
+            new WorkerImportHeader(
+                outputs
+                    .Select(output => new WorkerImportOutput(
+                        output.Name,
+                        output.IsText ? "text" : "bytes",
+                        output.Data.Length
+                    ))
+                    .ToArray()
+            ),
+            JsonOptions
+        );
         var result = new byte[sizeof(uint) + header.Length + outputs.Sum(output => output.Data.Length)];
         BinaryPrimitives.WriteUInt32LittleEndian(result, (uint)header.Length);
         header.CopyTo(result, sizeof(uint));
@@ -206,13 +220,14 @@ public static class AssetImportWorkerBootstrap
             descriptor.AlgorithmVersion,
             descriptor.Package,
             descriptor.Extensions,
-            descriptor.Stage == AssetImportStage.Source ? "source" : "aggregate");
+            descriptor.Stage == AssetImportStage.Source ? "source" : "aggregate"
+        );
 
     private static void FreeResultHandle()
     {
-        if (resultHandle.IsAllocated)
+        if (_resultHandle.IsAllocated)
         {
-            resultHandle.Free();
+            _resultHandle.Free();
         }
     }
 }

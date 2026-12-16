@@ -6,4 +6,5 @@ internal readonly record struct FfiCallMetric(
     string Name,
     ulong Count,
     TimeSpan TotalTime,
-    TimeSpan MaxTime);
+    TimeSpan MaxTime
+);

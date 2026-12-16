@@ -12,7 +12,11 @@ namespace Acacia.Engine.Lighting2D;
 /// </summary>
 public sealed partial class PointLight2D : Component2D
 {
-    internal PointLight2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal PointLight2D(EntityRef entity)
+    {
+        Entity = entity;
+        Transform2D = Transform2D.For(entity.Inner);
+    }
 
     private unsafe FfiLight2D ReadData()
     {
@@ -26,47 +30,136 @@ public sealed partial class PointLight2D : Component2D
         ThrowIfFailed(NativeMethods.acacia_light2d_set(Entity.Inner, (nint)(&data)));
     }
 
-
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
     public float ColorR
     {
-        get { unsafe { return ReadData().ColorR; } }
-        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.ColorR = value; WriteData(data); } }
+        get
+        {
+            unsafe
+            {
+                return ReadData().ColorR;
+            }
+        }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            unsafe
+            {
+                FfiLight2D data = ReadData();
+                data.ColorR = value;
+                WriteData(data);
+            }
+        }
     }
 
     /// <summary>Light color green channel (linear RGB, 0-1).</summary>
     public float ColorG
     {
-        get { unsafe { return ReadData().ColorG; } }
-        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.ColorG = value; WriteData(data); } }
+        get
+        {
+            unsafe
+            {
+                return ReadData().ColorG;
+            }
+        }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            unsafe
+            {
+                FfiLight2D data = ReadData();
+                data.ColorG = value;
+                WriteData(data);
+            }
+        }
     }
 
     /// <summary>Light color blue channel (linear RGB, 0-1).</summary>
     public float ColorB
     {
-        get { unsafe { return ReadData().ColorB; } }
-        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.ColorB = value; WriteData(data); } }
+        get
+        {
+            unsafe
+            {
+                return ReadData().ColorB;
+            }
+        }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            unsafe
+            {
+                FfiLight2D data = ReadData();
+                data.ColorB = value;
+                WriteData(data);
+            }
+        }
     }
 
     /// <summary>Linear intensity multiplier.</summary>
     public float Intensity
     {
-        get { unsafe { return ReadData().Intensity; } }
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.Intensity = value; WriteData(data); } }
+        get
+        {
+            unsafe
+            {
+                return ReadData().Intensity;
+            }
+        }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            unsafe
+            {
+                FfiLight2D data = ReadData();
+                data.Intensity = value;
+                WriteData(data);
+            }
+        }
     }
 
     /// <summary>Attenuation cutoff distance in world units.</summary>
     public float Radius
     {
-        get { unsafe { return ReadData().Radius; } }
-        set { value = RuntimeReferenceGuards.RequirePositive(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.Radius = value; WriteData(data); } }
+        get
+        {
+            unsafe
+            {
+                return ReadData().Radius;
+            }
+        }
+        set
+        {
+            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe
+            {
+                FfiLight2D data = ReadData();
+                data.Radius = value;
+                WriteData(data);
+            }
+        }
     }
 
     /// <summary>Falloff exponent: 1.0 = linear, 2.0 = quadratic.</summary>
     public float Falloff
     {
-        get { unsafe { return ReadData().Falloff; } }
-        set { value = RuntimeReferenceGuards.RequirePositive(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.Falloff = value; WriteData(data); } }
+        get
+        {
+            unsafe
+            {
+                return ReadData().Falloff;
+            }
+        }
+        set
+        {
+            value = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe
+            {
+                FfiLight2D data = ReadData();
+                data.Falloff = value;
+                WriteData(data);
+            }
+        }
     }
 
     private static void ThrowIfFailed(StatusCode status)

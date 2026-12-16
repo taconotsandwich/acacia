@@ -9,8 +9,10 @@ public enum ParticleFinishedAction : byte
 {
     /// <summary>Nothing; the system stays on its node, stopped.</summary>
     None = 0,
+
     /// <summary>Deactivate the system's node and its subtree.</summary>
     Disable = 1,
+
     /// <summary>Destroy the system's node and its subtree.</summary>
     Destroy = 2,
 }

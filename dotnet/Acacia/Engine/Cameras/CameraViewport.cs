@@ -65,13 +65,9 @@ public readonly record struct CameraViewport(float X, float Y, float Width, floa
             throw new ArgumentOutOfRangeException(name, this, $"{name} must fit within the normalized render target.");
     }
 
-    public static implicit operator Vector4(CameraViewport viewport)
-    {
-        return new Vector4(viewport.X, viewport.Y, viewport.Width, viewport.Height);
-    }
+    public static implicit operator Vector4(CameraViewport viewport) =>
+        new Vector4(viewport.X, viewport.Y, viewport.Width, viewport.Height);
 
-    public static explicit operator CameraViewport(Vector4 viewport)
-    {
-        return new CameraViewport(viewport.X, viewport.Y, viewport.Z, viewport.W);
-    }
+    public static explicit operator CameraViewport(Vector4 viewport) =>
+        new CameraViewport(viewport.X, viewport.Y, viewport.Z, viewport.W);
 }

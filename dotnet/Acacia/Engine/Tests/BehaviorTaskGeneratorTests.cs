@@ -18,37 +18,48 @@ public class BehaviorTaskGeneratorTests
 {
     private const string Usings = "using Acacia.Engine;\nusing Acacia.Engine.Behavior;\n";
 
-    private const string Tick = "protected override LayerStatus Tick(BehaviorTaskContext context) => LayerStatus.Running;";
+    private const string Tick =
+        "protected override LayerStatus Tick(BehaviorTaskContext context) => LayerStatus.Running;";
 
     private static readonly MetadataReference[] ReferenceSet =
-        [.. TrustedPlatformReferences.Framework, MetadataReference.CreateFromFile(typeof(BehaviorTask).Assembly.Location)];
+    [
+        .. TrustedPlatformReferences.Framework,
+        MetadataReference.CreateFromFile(typeof(BehaviorTask).Assembly.Location),
+    ];
 
     private static IEnumerable<MetadataReference> References() => ReferenceSet;
 
     private static (GeneratorDriverRunResult Result, Compilation Output) Run(
         string source,
-        string assemblyName = "BehaviorTaskGeneratorTestAssembly")
+        string assemblyName = "BehaviorTaskGeneratorTestAssembly"
+    )
     {
         CSharpCompilation compilation = CSharpCompilation.Create(
             assemblyName,
             new[] { CSharpSyntaxTree.ParseText(Usings + source) },
             References(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable
+            )
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new LeafBindingGenerator().AsSourceGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out _);
         return (driver.GetRunResult(), output);
     }
 
     private static string? Generated(GeneratorDriverRunResult result, string hintName) =>
-        result.Results[0].GeneratedSources
-            .Where(source => source.HintName == hintName)
+        result
+            .Results[0]
+            .GeneratedSources.Where(source => source.HintName == hintName)
             .Select(source => source.SourceText.ToString())
             .SingleOrDefault();
 
     private static string ManifestJson(GeneratorDriverRunResult result)
     {
         string source = Generated(result, "BehaviorTaskManifest.g.cs")!;
-        VariableDeclaratorSyntax field = CSharpSyntaxTree.ParseText(source)
+        VariableDeclaratorSyntax field = CSharpSyntaxTree
+            .ParseText(source)
             .GetRoot()
             .DescendantNodes()
             .OfType<VariableDeclaratorSyntax>()
@@ -77,34 +88,128 @@ public class BehaviorTaskGeneratorTests
         return assembly;
     }
 
-    public static TheoryData<string, string> InvalidDeclarations() => new()
-    {
-        { "ACACIA204", "[BehaviorTaskType(\"a.b\")] public sealed class NotATask { }" },
-        { "ACACIA204", $"[BehaviorTaskType(\"a.b\")] public abstract class AbstractTask : BehaviorTask {{ {Tick} }}" },
-        { "ACACIA204", $"[BehaviorTaskType(\"a.b\")] public sealed class GenericTask<T> : BehaviorTask {{ {Tick} }}" },
-        { "ACACIA204", $"public class Holder {{ [BehaviorTaskType(\"a.b\")] private sealed class HiddenTask : BehaviorTask {{ {Tick} }} }}" },
-        { "ACACIA204", $"[BehaviorTaskType(\"a.b\")] public sealed class NoCtorTask : BehaviorTask {{ public NoCtorTask(int value) {{ }} {Tick} }}" },
-        { "ACACIA205", $"[BehaviorTaskType(\"\")] public sealed class EmptyIdTask : BehaviorTask {{ {Tick} }}" },
-        { "ACACIA205", $"[BehaviorTaskType(\".a\")] public sealed class LeadingDotTask : BehaviorTask {{ {Tick} }}" },
-        { "ACACIA205", $"[BehaviorTaskType(\"a b\")] public sealed class SpacedIdTask : BehaviorTask {{ {Tick} }}" },
-        { "ACACIA205", $"[BehaviorTaskType(\"a.b\")] public sealed class FirstTask : BehaviorTask {{ {Tick} }} [BehaviorTaskType(\"a.b\")] public sealed class SecondTask : BehaviorTask {{ {Tick} }}" },
-        { "ACACIA206", $"public struct Mutable {{ public int X; }} [BehaviorTaskType(\"a.b\")] public sealed class PlainStructTask : BehaviorTask<Mutable> {{ {Tick} }}" },
-        { "ACACIA206", $"public record struct NotReadonly(int X); [BehaviorTaskType(\"a.b\")] public sealed class NotReadonlyTask : BehaviorTask<NotReadonly> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct NoFields(); [BehaviorTaskType(\"a.b\")] public sealed class NoFieldsTask : BehaviorTask<NoFields> {{ {Tick} }}" },
-        { "ACACIA207", $"public readonly record struct Bad(double X); [BehaviorTaskType(\"a.b\")] public sealed class DoubleTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA207", $"public readonly record struct Bad(object X); [BehaviorTaskType(\"a.b\")] public sealed class ObjectTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA207", $"[System.Flags] public enum Mask {{ A = 1 }} public readonly record struct Bad(Mask X); [BehaviorTaskType(\"a.b\")] public sealed class FlagsTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA207", $"public readonly record struct Slot(int Value); public readonly record struct Bad(Slot X); [BehaviorTaskType(\"a.b\")] public sealed class WrongSlotTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA208", $"public readonly record struct Bad(float X = float.NaN); [BehaviorTaskType(\"a.b\")] public sealed class NanTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\")] string X); [BehaviorTaskType(\"a.b\")] public sealed class NoSourceFieldTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y))] string X, string Y = \"\"); [BehaviorTaskType(\"a.b\")] public sealed class SourceNotAnAssetTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), Filter = \"f\", FilterFrom = nameof(Y))] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public sealed class TwoFiltersTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), FilterFrom = \"Nope\")] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public sealed class FilterFromNothingTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", With = new[] {{ \"Nope\" }})] string X); [BehaviorTaskType(\"a.b\")] public sealed class ClaimWithNothingTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(X))] string X); [BehaviorTaskType(\"a.b\")] public sealed class HalfHeldTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public enum Mode {{ A }} public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(M), HeldValue = \"Nope\")] string X, Mode M = Mode.A); [BehaviorTaskType(\"a.b\")] public sealed class HeldByNoMemberTask : BehaviorTask<Bad> {{ {Tick} }}" },
-        { "ACACIA206", $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", ZeroIsFree = true)] string X); [BehaviorTaskType(\"a.b\")] public sealed class ZeroOnTextTask : BehaviorTask<Bad> {{ {Tick} }}" },
-    };
+    public static TheoryData<string, string> InvalidDeclarations() =>
+        new()
+        {
+            { "ACACIA204", "[BehaviorTaskType(\"a.b\")] public sealed class NotATask { }" },
+            {
+                "ACACIA204",
+                $"[BehaviorTaskType(\"a.b\")] public abstract class AbstractTask : BehaviorTask {{ {Tick} }}"
+            },
+            {
+                "ACACIA204",
+                $"[BehaviorTaskType(\"a.b\")] public sealed class GenericTask<T> : BehaviorTask {{ {Tick} }}"
+            },
+            {
+                "ACACIA204",
+                $"public class Holder {{ [BehaviorTaskType(\"a.b\")] private sealed class HiddenTask : BehaviorTask {{ "
+                    + $"{Tick} }} }}"
+            },
+            {
+                "ACACIA204",
+                $"[BehaviorTaskType(\"a.b\")] public sealed class NoCtorTask : BehaviorTask {{ public NoCtorTask(int "
+                    + $"value) {{ }} {Tick} }}"
+            },
+            { "ACACIA205", $"[BehaviorTaskType(\"\")] public sealed class EmptyIdTask : BehaviorTask {{ {Tick} }}" },
+            {
+                "ACACIA205",
+                $"[BehaviorTaskType(\".a\")] public sealed class LeadingDotTask : BehaviorTask {{ {Tick} }}"
+            },
+            {
+                "ACACIA205",
+                $"[BehaviorTaskType(\"a b\")] public sealed class SpacedIdTask : BehaviorTask {{ {Tick} }}"
+            },
+            {
+                "ACACIA205",
+                $"[BehaviorTaskType(\"a.b\")] public sealed class FirstTask : BehaviorTask {{ {Tick} }} "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class SecondTask : BehaviorTask {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                $"public struct Mutable {{ public int X; }} [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"PlainStructTask : BehaviorTask<Mutable> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public record struct NotReadonly(int X); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"NotReadonlyTask : BehaviorTask<NotReadonly> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public readonly record struct NoFields(); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"NoFieldsTask : BehaviorTask<NoFields> {{ {Tick} }}"
+            },
+            {
+                "ACACIA207",
+                "public readonly record struct Bad(double X); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"DoubleTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA207",
+                "public readonly record struct Bad(object X); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"ObjectTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA207",
+                $"[System.Flags] public enum Mask {{ A = 1 }} public readonly record struct Bad(Mask X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class FlagsTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA207",
+                "public readonly record struct Slot(int Value); public readonly record struct Bad(Slot X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class WrongSlotTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA208",
+                "public readonly record struct Bad(float X = float.NaN); [BehaviorTaskType(\"a.b\")] public sealed "
+                    + $"class NanTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\")] string X); [BehaviorTaskType(\""
+                    + $"a.b\")] public sealed class NoSourceFieldTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y))] string X, string Y = "
+                    + "\"\"); [BehaviorTaskType(\"a.b\")] public sealed class SourceNotAnAssetTask : BehaviorTask<Bad> "
+                    + $"{{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), Filter = \"f\", "
+                    + "FilterFrom = nameof(Y))] string X, AssetRef<BehaviorGraphAsset> Y = default); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class TwoFiltersTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), FilterFrom = \"Nope\")"
+                    + "] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public "
+                    + $"sealed class FilterFromNothingTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", With = new[] {{ \"Nope\" }})] string X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class ClaimWithNothingTask : BehaviorTask<Bad> {{ "
+                    + $"{Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(X))] string X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class HalfHeldTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                $"public enum Mode {{ A }} public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = "
+                    + "nameof(M), HeldValue = \"Nope\")] string X, Mode M = Mode.A); [BehaviorTaskType(\"a.b\")] "
+                    + $"public sealed class HeldByNoMemberTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+            {
+                "ACACIA206",
+                "public readonly record struct Bad([BehaviorTaskClaim(\"g\", ZeroIsFree = true)] string X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class ZeroOnTextTask : BehaviorTask<Bad> {{ {Tick} }}"
+            },
+        };
 
     [Theory]
     [MemberData(nameof(InvalidDeclarations))]
@@ -132,7 +237,8 @@ public class BehaviorTaskGeneratorTests
     [Fact]
     public void TheManifest_CarriesWhatAFieldDeclaresForTheEditor()
     {
-        (GeneratorDriverRunResult result, Compilation output) = Run($$"""
+        (GeneratorDriverRunResult result, Compilation output) = Run(
+            $$"""
             namespace Game
             {
                 public enum Completion { Immediately, WhenFinished }
@@ -145,7 +251,8 @@ public class BehaviorTaskGeneratorTests
                 public sealed class BindTask : BehaviorTask<BindTask.Config>
                 {
                     public readonly record struct Config(
-                        [BehaviorTaskChoices("game.domain", "parameters", nameof(Montage), nameof(Fallback), Filter = "float")]
+                        [BehaviorTaskChoices(
+                            "game.domain", "parameters", nameof(Montage), nameof(Fallback), Filter = "float")]
                         string Parameter,
                         [BehaviorTaskChoices("game.domain", "states", nameof(Montage), FilterFrom = nameof(Parameter))]
                         string State,
@@ -153,34 +260,42 @@ public class BehaviorTaskGeneratorTests
                         AssetRef<MontageLike> Montage = default,
                         AssetRef<BehaviorGraphAsset> Fallback = default,
                         Slot Target = default,
-                        [BehaviorTaskClaim("playback-key", ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(Game.Completion.WhenFinished))]
+                        [BehaviorTaskClaim(
+                            "playback-key",
+                            ZeroIsFree = true,
+                            HeldWhile = nameof(Completion),
+                            HeldValue = nameof(Game.Completion.WhenFinished))]
                         Slot Key = default,
                         Completion Completion = Completion.WhenFinished);
                     {{Tick}}
                 }
             }
-            """);
+            """
+        );
 
         Assert.Empty(result.Diagnostics);
         AssertCompiles(output);
         using JsonDocument manifest = JsonDocument.Parse(ManifestJson(result));
-        Dictionary<string, JsonElement> fields = manifest.RootElement.GetProperty("tasks")[0].GetProperty("fields")
+        Dictionary<string, JsonElement> fields = manifest
+            .RootElement.GetProperty("tasks")[0]
+            .GetProperty("fields")
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
 
         Assert.Equal("game.catalog.montage", fields["Montage"].GetProperty("assetType").GetString());
         Assert.Equal(
             """{"domain":"game.domain","source":"parameters","from":["Montage","Fallback"],"filter":"float"}""",
-            fields["Parameter"].GetProperty("choices").GetRawText());
+            fields["Parameter"].GetProperty("choices").GetRawText()
+        );
         Assert.Equal(
             """{"domain":"game.domain","source":"states","from":["Montage"],"filterFrom":"Parameter"}""",
-            fields["State"].GetProperty("choices").GetRawText());
-        Assert.Equal(
-            """{"group":"montage","with":["Target"]}""",
-            fields["Montage"].GetProperty("claim").GetRawText());
+            fields["State"].GetProperty("choices").GetRawText()
+        );
+        Assert.Equal("""{"group":"montage","with":["Target"]}""", fields["Montage"].GetProperty("claim").GetRawText());
         Assert.Equal(
             """{"group":"playback-key","heldWhile":"Completion","heldValue":"WhenFinished","zeroIsFree":true}""",
-            fields["Key"].GetProperty("claim").GetRawText());
+            fields["Key"].GetProperty("claim").GetRawText()
+        );
         Assert.False(fields["Fallback"].TryGetProperty("choices", out _));
         Assert.False(fields["Fallback"].TryGetProperty("claim", out _));
     }
@@ -188,7 +303,8 @@ public class BehaviorTaskGeneratorTests
     [Fact]
     public void TheManifest_DescribesEveryFieldKind()
     {
-        (GeneratorDriverRunResult result, Compilation output) = Run($$"""
+        (GeneratorDriverRunResult result, Compilation output) = Run(
+            $$"""
             namespace Game
             {
                 public enum Mode { A, B }
@@ -217,7 +333,8 @@ public class BehaviorTaskGeneratorTests
                     {{Tick}}
                 }
             }
-            """);
+            """
+        );
 
         Assert.Empty(result.Diagnostics);
         AssertCompiles(output);
@@ -234,7 +351,8 @@ public class BehaviorTaskGeneratorTests
             .ToDictionary(field => field.GetProperty("name").GetString()!);
         Assert.Equal(
             new[] { "Clip", "Target", "Speed", "Mode", "Optional", "Label", "Note", "Loop", "Count", "Fallback" },
-            play.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString()));
+            play.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString())
+        );
 
         Assert.Equal("assetRef", fields["Clip"].GetProperty("kind").GetString());
         Assert.Equal("BehaviorGraphAsset", fields["Clip"].GetProperty("assetType").GetString());
@@ -248,7 +366,10 @@ public class BehaviorTaskGeneratorTests
         Assert.Equal(1.5, fields["Speed"].GetProperty("default").GetDouble());
         Assert.Equal("choice", fields["Mode"].GetProperty("kind").GetString());
         Assert.Equal("Game.Mode", fields["Mode"].GetProperty("enumType").GetString());
-        Assert.Equal(new[] { "A", "B" }, fields["Mode"].GetProperty("values").EnumerateArray().Select(value => value.GetString()));
+        Assert.Equal(
+            new[] { "A", "B" },
+            fields["Mode"].GetProperty("values").EnumerateArray().Select(value => value.GetString())
+        );
         Assert.Equal("B", fields["Mode"].GetProperty("default").GetString());
         Assert.Equal(0u, fields["Optional"].GetProperty("default").GetUInt32());
         Assert.Equal("x", fields["Label"].GetProperty("default").GetString());
@@ -266,7 +387,8 @@ public class BehaviorTaskGeneratorTests
     [Fact]
     public void TheManifest_ListsMethodLeavesFromTheSameDeclarations()
     {
-        (GeneratorDriverRunResult result, Compilation output) = Run("""
+        (GeneratorDriverRunResult result, Compilation output) = Run(
+            """
             namespace Game
             {
                 public partial class BrainLeaves
@@ -276,12 +398,14 @@ public class BehaviorTaskGeneratorTests
                     [Action] public void Fire() { }
                 }
             }
-            """);
+            """
+        );
 
         AssertCompiles(output);
         using JsonDocument manifest = JsonDocument.Parse(ManifestJson(result));
         Assert.Equal(0, manifest.RootElement.GetProperty("tasks").GetArrayLength());
-        Dictionary<string, JsonElement> leaves = manifest.RootElement.GetProperty("leaves")
+        Dictionary<string, JsonElement> leaves = manifest
+            .RootElement.GetProperty("leaves")
             .EnumerateArray()
             .ToDictionary(leaf => leaf.GetProperty("name").GetString()!);
         Assert.Equal(3, leaves.Count);
@@ -289,20 +413,26 @@ public class BehaviorTaskGeneratorTests
         Assert.Equal("condition", leaves["IsGrounded"].GetProperty("kind").GetString());
         Assert.Equal("Sense", leaves["IsGrounded"].GetProperty("category").GetString());
         Assert.Equal("On the floor.", leaves["IsGrounded"].GetProperty("tooltip").GetString());
-        Assert.Contains("IsGrounded", leaves["IsGrounded"].GetProperty("signature").GetString(), StringComparison.Ordinal);
+        Assert.Contains(
+            "IsGrounded",
+            leaves["IsGrounded"].GetProperty("signature").GetString(),
+            StringComparison.Ordinal
+        );
         Assert.Equal("task", leaves["Hold"].GetProperty("kind").GetString());
         Assert.Equal("action", leaves["Fire"].GetProperty("kind").GetString());
     }
 
     private static byte[] CompileRegisteredTask(string id)
     {
-        (GeneratorDriverRunResult result, Compilation output) = Run($$"""
+        (GeneratorDriverRunResult result, Compilation output) = Run(
+            $$"""
             [BehaviorTaskType("{{id}}")]
             public sealed class LoadedTask : BehaviorTask
             {
                 {{Tick}}
             }
-            """);
+            """
+        );
         Assert.Empty(result.Diagnostics);
         return Emit(output);
     }

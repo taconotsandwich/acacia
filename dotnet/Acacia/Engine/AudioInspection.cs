@@ -43,14 +43,22 @@ public sealed class AudioInspection
         Voices = AudioInspectionReader.List(root, "voices", AudioInspectionReader.Voice);
         Buses = AudioInspectionReader.List(root, "buses", AudioInspectionReader.Bus);
         Vcas = AudioInspectionReader.List(root, "vcas", AudioInspectionReader.Read<AudioVcaInspection>);
-        Events = root.GetProperty("events").ValueKind == JsonValueKind.Null ? null
-            : AudioInspectionReader.Events(root.GetProperty("events"));
-        Beat = root.GetProperty("beat").ValueKind == JsonValueKind.Null ? null
-            : AudioInspectionReader.Beat(root.GetProperty("beat"));
-        Input = root.GetProperty("input").ValueKind == JsonValueKind.Null ? null
-            : AudioInspectionReader.Input(root.GetProperty("input"));
-        Processors = root.GetProperty("processors").ValueKind == JsonValueKind.Null ? null
-            : AudioInspectionReader.Processors(root.GetProperty("processors"));
+        Events =
+            root.GetProperty("events").ValueKind == JsonValueKind.Null
+                ? null
+                : AudioInspectionReader.Events(root.GetProperty("events"));
+        Beat =
+            root.GetProperty("beat").ValueKind == JsonValueKind.Null
+                ? null
+                : AudioInspectionReader.Beat(root.GetProperty("beat"));
+        Input =
+            root.GetProperty("input").ValueKind == JsonValueKind.Null
+                ? null
+                : AudioInspectionReader.Input(root.GetProperty("input"));
+        Processors =
+            root.GetProperty("processors").ValueKind == JsonValueKind.Null
+                ? null
+                : AudioInspectionReader.Processors(root.GetProperty("processors"));
     }
 
     public static AudioInspection FromJson(ReadOnlySpan<byte> json)
@@ -66,7 +74,10 @@ public sealed class AudioInspection
     public static unsafe AudioInspection Capture()
     {
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_inspection_capture((IntPtr)(&handle)), "Audio inspection capture failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_inspection_capture((IntPtr)(&handle)),
+            "Audio inspection capture failed"
+        );
         return new(ReadHandleAndRelease(handle));
     }
 
@@ -78,7 +89,8 @@ public sealed class AudioInspection
         fixed (byte* data = request)
             AudioInterop.Check(
                 NativeMethods.acacia_audio_inspection_command((IntPtr)data, (uint)request.Length, (IntPtr)(&handle)),
-                "Audio inspection command failed");
+                "Audio inspection command failed"
+            );
         return AudioLiveCodec.ReadEditResult(ReadHandleAndRelease(handle));
     }
 
@@ -97,7 +109,10 @@ public sealed class AudioInspection
         }
         finally
         {
-            AudioInterop.Check(NativeMethods.acacia_audio_inspection_release(handle), "Audio inspection release failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_inspection_release(handle),
+                "Audio inspection release failed"
+            );
         }
     }
 }

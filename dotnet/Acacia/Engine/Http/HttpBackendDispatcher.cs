@@ -4,5 +4,6 @@ namespace Acacia.Engine.Http;
 
 internal delegate ValueTask<HttpBackendResponse> HttpBackendDispatcher(
     HttpBackendRequest request,
-    CancellationToken cancellationToken);
+    CancellationToken cancellationToken
+);
 #endif

@@ -72,7 +72,8 @@ public sealed class AcaciaSdkTests
             [scripting]
             runtime = "coreclr"
             entry_assembly = "GameAssembly"
-            """);
+            """
+        );
 
         File.WriteAllText(
             Path.Combine(projectDir, "global.json"),
@@ -87,7 +88,8 @@ public sealed class AcaciaSdkTests
                 "Acacia.Sdk": "{{SdkVersion}}"
               }
             }
-            """);
+            """
+        );
 
         string csprojPath = Path.Combine(scriptsDir, "CleanGame.csproj");
         File.WriteAllText(
@@ -103,7 +105,8 @@ public sealed class AcaciaSdkTests
                 <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
               </PropertyGroup>
             </Project>
-            """);
+            """
+        );
 
         File.WriteAllText(
             Path.Combine(inputDir, "Controls.acaciadata"),
@@ -115,7 +118,8 @@ public sealed class AcaciaSdkTests
 
             [[maps.Gameplay.actions.Jump.bindings]]
             path = "Keyboard/Space"
-            """);
+            """
+        );
 
         File.WriteAllText(
             Path.Combine(scriptsDir, "PlayerBehaviour.cs"),
@@ -136,12 +140,14 @@ public sealed class AcaciaSdkTests
                 {
                 }
             }
-            """);
+            """
+        );
 
         // Deliberately invalid C# under Tests/ proves normal builds exclude Tests/**/*.cs.
         File.WriteAllText(
             Path.Combine(testsDir, "ExcludedTest.cs"),
-            "this is not valid C# and must be excluded from normal builds;");
+            "this is not valid C# and must be excluded from normal builds;"
+        );
 
         // Build from a completely clean cache using a stub CLI to verify on-demand prepare-sdk.
         string fakeCli = WriteFakePrepareCli(temp.Path, engineDll, csprojPath);
@@ -157,24 +163,51 @@ public sealed class AcaciaSdkTests
             "--nologo",
             "--disable-build-servers",
             $"-p:AcaciaCliPath={fakeCli}",
-            $"-p:AcaciaMetadataAssemblyList={metadataList}");
+            $"-p:AcaciaMetadataAssemblyList={metadataList}"
+        );
 
         Assert.True(
             buildResult.ExitCode == 0,
-            $"dotnet build failed ({buildResult.ExitCode}):\n" +
-            $"STDOUT:\n{buildResult.Stdout}\nSTDERR:\n{buildResult.Stderr}");
+            $"dotnet build failed ({buildResult.ExitCode}):\n"
+                + $"STDOUT:\n{buildResult.Stdout}\nSTDERR:\n{buildResult.Stderr}"
+        );
 
         Assert.False(File.Exists(Path.Combine(projectDir, "Directory.Build.props")));
         Assert.False(Directory.Exists(Path.Combine(projectDir, "caches", "builds", "input", "layouts")));
 
         string builtDll = Path.Combine(
-            projectDir, "caches", "builds", "scripts", "bin", "CleanGame", "Debug", "net10.0", "GameAssembly.dll");
+            projectDir,
+            "caches",
+            "builds",
+            "scripts",
+            "bin",
+            "CleanGame",
+            "Debug",
+            "net10.0",
+            "GameAssembly.dll"
+        );
         string weavedStamp = Path.Combine(
-            projectDir, "caches", "builds", "scripts", "obj", "CleanGame", "Debug", "net10.0",
-            "GameAssembly.dll.acaciaweaved");
+            projectDir,
+            "caches",
+            "builds",
+            "scripts",
+            "obj",
+            "CleanGame",
+            "Debug",
+            "net10.0",
+            "GameAssembly.dll.acaciaweaved"
+        );
         string runtimeConfig = Path.Combine(
-            projectDir, "caches", "builds", "scripts", "bin", "CleanGame", "Debug", "net10.0",
-            "GameAssembly.runtimeconfig.json");
+            projectDir,
+            "caches",
+            "builds",
+            "scripts",
+            "bin",
+            "CleanGame",
+            "Debug",
+            "net10.0",
+            "GameAssembly.runtimeconfig.json"
+        );
 
         Assert.True(File.Exists(builtDll), $"Expected woven game assembly at {builtDll}");
         Assert.True(File.Exists(weavedStamp), $"Expected weave stamp at {weavedStamp}");
@@ -191,8 +224,10 @@ public sealed class AcaciaSdkTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "Cargo.toml"))
-                && File.Exists(Path.Combine(dir.FullName, "dotnet", "Acacia", "Sdk", "Acacia.Sdk.csproj")))
+            if (
+                File.Exists(Path.Combine(dir.FullName, "Cargo.toml"))
+                && File.Exists(Path.Combine(dir.FullName, "dotnet", "Acacia", "Sdk", "Acacia.Sdk.csproj"))
+            )
             {
                 return dir.FullName;
             }
@@ -223,10 +258,9 @@ public sealed class AcaciaSdkTests
             feedDir,
             $"-p:Version={SdkVersion}",
             "--nologo",
-            "--disable-build-servers");
-        Assert.True(
-            result.ExitCode == 0,
-            $"dotnet pack failed ({result.ExitCode}):\n{result.Stdout}\n{result.Stderr}");
+            "--disable-build-servers"
+        );
+        Assert.True(result.ExitCode == 0, $"dotnet pack failed ({result.ExitCode}):\n{result.Stdout}\n{result.Stderr}");
         string nupkg = Path.Combine(feedDir, $"Acacia.Sdk.{SdkVersion}.nupkg");
         Assert.True(File.Exists(nupkg), $"Expected packed SDK at {nupkg}");
         return nupkg;
@@ -235,7 +269,15 @@ public sealed class AcaciaSdkTests
     private static string EnsureEngineAssembly(string workspace)
     {
         string engineDll = Path.Combine(
-            workspace, "target", "dotnet", "bin", "Acacia.Engine", "Debug", "net10.0", "Acacia.Engine.dll");
+            workspace,
+            "target",
+            "dotnet",
+            "bin",
+            "Acacia.Engine",
+            "Debug",
+            "net10.0",
+            "Acacia.Engine.dll"
+        );
         if (File.Exists(engineDll))
         {
             return engineDll;
@@ -251,10 +293,12 @@ public sealed class AcaciaSdkTests
             "Debug",
             "-p:AcaciaEditor=true",
             "--nologo",
-            "--disable-build-servers");
+            "--disable-build-servers"
+        );
         Assert.True(
             result.ExitCode == 0,
-            $"Acacia.Engine build failed ({result.ExitCode}):\n{result.Stdout}\n{result.Stderr}");
+            $"Acacia.Engine build failed ({result.ExitCode}):\n{result.Stdout}\n{result.Stderr}"
+        );
         Assert.True(File.Exists(engineDll), $"Expected Acacia.Engine.dll at {engineDll}");
         return engineDll;
     }
@@ -267,10 +311,10 @@ public sealed class AcaciaSdkTests
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
         string fallback = Directory.Exists(hostPackages)
             ? $"""
-              <fallbackPackageFolders>
-                <add key="HostNuGetPackages" value="{XmlEscape(hostPackages)}" />
-              </fallbackPackageFolders>
-            """
+                  <fallbackPackageFolders>
+                    <add key="HostNuGetPackages" value="{XmlEscape(hostPackages)}" />
+                  </fallbackPackageFolders>
+                """
             : string.Empty;
         string config = $"""
             <?xml version="1.0" encoding="utf-8"?>
@@ -288,8 +332,8 @@ public sealed class AcaciaSdkTests
     private static string WriteFakePrepareCli(string dir, string engineDll, string entryCsproj)
     {
         const string packageDefines =
-            "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;" +
-            "ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS";
+            "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;"
+            + "ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS";
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
             string bat = Path.Combine(dir, "fake-acacia.cmd");
@@ -312,7 +356,8 @@ public sealed class AcaciaSdkTests
                 echo {engineDll}>"%STATE_DIR%\engine-assembly.txt"
                 echo {packageDefines}>"%STATE_DIR%\package-defines.txt"
                 echo {entryCsproj}>"%STATE_DIR%\entry-project.txt"
-                """);
+                """
+            );
             return bat;
         }
         else
@@ -336,10 +381,9 @@ public sealed class AcaciaSdkTests
                 printf '%s\n' '{engineDll}' > "$STATE_DIR/engine-assembly.txt"
                 printf '%s\n' '{packageDefines}' > "$STATE_DIR/package-defines.txt"
                 printf '%s\n' '{entryCsproj}' > "$STATE_DIR/entry-project.txt"
-                """);
-            File.SetUnixFileMode(
-                script,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                """
+            );
+            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             return script;
         }
     }
@@ -356,7 +400,8 @@ public sealed class AcaciaSdkTests
         string workingDirectory,
         string? isolatedHome,
         string? nugetPackages,
-        params string[] args)
+        params string[] args
+    )
     {
         string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH")
             ?? (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "dotnet.exe" : "dotnet");
@@ -389,8 +434,16 @@ public sealed class AcaciaSdkTests
         using var process = Process.Start(psi)!;
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
-        process.OutputDataReceived += (_, e) => { if (e.Data is not null) stdout.AppendLine(e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) stderr.AppendLine(e.Data); };
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is not null)
+                stdout.AppendLine(e.Data);
+        };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is not null)
+                stderr.AppendLine(e.Data);
+        };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         process.WaitForExit();
@@ -399,9 +452,8 @@ public sealed class AcaciaSdkTests
 
     private sealed class TempDir : IDisposable
     {
-        public string Path { get; } = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(),
-            "acacia-sdk-test-" + Guid.NewGuid().ToString("N"));
+        public string Path { get; } =
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "acacia-sdk-test-" + Guid.NewGuid().ToString("N"));
 
         public TempDir() => Directory.CreateDirectory(Path);
 

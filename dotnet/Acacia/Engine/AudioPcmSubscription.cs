@@ -8,7 +8,8 @@ public sealed unsafe class AudioPcmSubscription : IDisposable
 
     internal AudioPcmSubscription(ulong handle)
     {
-        if (handle == 0) throw new ArgumentException("PCM subscription must not be zero.", nameof(handle));
+        if (handle == 0)
+            throw new ArgumentException("PCM subscription must not be zero.", nameof(handle));
         _handle = handle;
     }
 
@@ -23,7 +24,10 @@ public sealed unsafe class AudioPcmSubscription : IDisposable
         get
         {
             FfiAudioPcmFormat value;
-            AudioInterop.Check(NativeMethods.acacia_audio_pcm_get_format(RequireHandle(), (IntPtr)(&value)), "PCM format read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_pcm_get_format(RequireHandle(), (IntPtr)(&value)),
+                "PCM format read failed"
+            );
             return new(value.SampleRate, value.Channels);
         }
     }
@@ -33,18 +37,26 @@ public sealed unsafe class AudioPcmSubscription : IDisposable
         get
         {
             FfiAudioPcmStatus value;
-            AudioInterop.Check(NativeMethods.acacia_audio_pcm_get_status(RequireHandle(), (IntPtr)(&value)), "PCM status read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_pcm_get_status(RequireHandle(), (IntPtr)(&value)),
+                "PCM status read failed"
+            );
             return new(value.AvailableFrames, value.DroppedFrames, value.Finished != 0);
         }
     }
 
-    /// <summary>Read at most one timestamped block into whole interleaved frames; queued frames remain readable after Stop.</summary>
+    /// <summary>
+    /// Read at most one timestamped block into whole interleaved frames; queued frames remain readable after Stop.
+    /// </summary>
     public AudioPcmRead Read(Span<float> destination)
     {
         fixed (float* data = destination)
         {
             FfiAudioPcmRead read;
-            AudioInterop.Check(NativeMethods.acacia_audio_pcm_read(RequireHandle(), (IntPtr)data, destination.Length, (IntPtr)(&read)), "PCM read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_pcm_read(RequireHandle(), (IntPtr)data, destination.Length, (IntPtr)(&read)),
+                "PCM read failed"
+            );
             return AudioPcmRead.FromNative(read);
         }
     }

@@ -23,8 +23,8 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public sealed partial class NetworkingIntegrationTests {
-
+public sealed partial class NetworkingIntegrationTests
+{
     [Fact]
     public void ManagedHost_LocalDeliveryQueueIsBounded()
     {
@@ -36,7 +36,8 @@ public sealed partial class NetworkingIntegrationTests {
             host.Send(new Ping { Seq = (uint)i }, SendTarget.Server);
 
         NetException error = Assert.Throws<NetException>(() =>
-            host.Send(new Ping { Seq = uint.MaxValue }, SendTarget.Server));
+            host.Send(new Ping { Seq = uint.MaxValue }, SendTarget.Server)
+        );
 
         Assert.Equal(NetError.Backpressure, error.Error);
         Assert.Equal(NetSession.MaxLocalDeliveryCount, host.PendingLocalDeliveryCount);
@@ -51,31 +52,33 @@ public sealed partial class NetworkingIntegrationTests {
 
         for (int i = 0; i < ManagedWebSocketNetBackend.MaxInboxMessageCount; i++)
         {
-            Assert.True(backend.TryEnqueueIncoming(
-                typeId,
-                new ClientId((ulong)(i + 1)),
-                ChannelKind.ReliableOrdered,
-                new byte[] { 1 }));
+            Assert.True(
+                backend.TryEnqueueIncoming(
+                    typeId,
+                    new ClientId((ulong)(i + 1)),
+                    ChannelKind.ReliableOrdered,
+                    new byte[] { 1 }
+                )
+            );
         }
-        Assert.False(backend.TryEnqueueIncoming(
-            typeId,
-            new ClientId(9999),
-            ChannelKind.ReliableOrdered,
-            new byte[] { 2 }));
+        Assert.False(
+            backend.TryEnqueueIncoming(typeId, new ClientId(9999), ChannelKind.ReliableOrdered, new byte[] { 2 })
+        );
 
         for (int i = 0; i < ManagedWebSocketNetBackend.MaxEventCount; i++)
         {
-            Assert.True(backend.TryQueueEvent(
-                kind: 2,
-                conn: new ClientId((ulong)(i + 1)),
-                hasConn: true,
-                reason: DisconnectReason.Error));
+            Assert.True(
+                backend.TryQueueEvent(
+                    kind: 2,
+                    conn: new ClientId((ulong)(i + 1)),
+                    hasConn: true,
+                    reason: DisconnectReason.Error
+                )
+            );
         }
-        Assert.False(backend.TryQueueEvent(
-            kind: 2,
-            conn: new ClientId(9999),
-            hasConn: true,
-            reason: DisconnectReason.Error));
+        Assert.False(
+            backend.TryQueueEvent(kind: 2, conn: new ClientId(9999), hasConn: true, reason: DisconnectReason.Error)
+        );
 
         Assert.Equal(ManagedWebSocketNetBackend.MaxInboxMessageCount, backend.PendingInboxMessageCount);
         Assert.Equal(ManagedWebSocketNetBackend.MaxInboxMessageCount, backend.PendingInboxPayloadBytes);
@@ -101,30 +104,14 @@ public sealed partial class NetworkingIntegrationTests {
         var healthy = new ClientId(8);
         backend.RegisterRecv(typeId, ChannelKind.ReliableOrdered);
 
-        for (int i = 0;
-            i < ManagedWebSocketNetBackend.MaxInboxMessageCountPerPeer;
-            i++)
+        for (int i = 0; i < ManagedWebSocketNetBackend.MaxInboxMessageCountPerPeer; i++)
         {
-            Assert.True(backend.TryEnqueueIncoming(
-                typeId,
-                saturated,
-                ChannelKind.ReliableOrdered,
-                new byte[] { 1 }));
+            Assert.True(backend.TryEnqueueIncoming(typeId, saturated, ChannelKind.ReliableOrdered, new byte[] { 1 }));
         }
 
-        Assert.False(backend.TryEnqueueIncoming(
-            typeId,
-            saturated,
-            ChannelKind.ReliableOrdered,
-            new byte[] { 2 }));
-        Assert.True(backend.TryEnqueueIncoming(
-            typeId,
-            healthy,
-            ChannelKind.ReliableOrdered,
-            new byte[] { 3 }));
-        Assert.Equal(
-            ManagedWebSocketNetBackend.MaxInboxMessageCountPerPeer + 1,
-            backend.PendingInboxMessageCount);
+        Assert.False(backend.TryEnqueueIncoming(typeId, saturated, ChannelKind.ReliableOrdered, new byte[] { 2 }));
+        Assert.True(backend.TryEnqueueIncoming(typeId, healthy, ChannelKind.ReliableOrdered, new byte[] { 3 }));
+        Assert.Equal(ManagedWebSocketNetBackend.MaxInboxMessageCountPerPeer + 1, backend.PendingInboxMessageCount);
     }
 
     [Fact]
@@ -133,12 +120,15 @@ public sealed partial class NetworkingIntegrationTests {
         using var backend = new ManagedWebSocketNetBackend();
         string detail = string.Concat(Enumerable.Repeat("network-failure-測試-", 40));
 
-        Assert.True(backend.TryQueueEvent(
-            kind: 2,
-            conn: new ClientId(7),
-            hasConn: true,
-            reason: DisconnectReason.Error,
-            detail: detail));
+        Assert.True(
+            backend.TryQueueEvent(
+                kind: 2,
+                conn: new ClientId(7),
+                hasConn: true,
+                reason: DisconnectReason.Error,
+                detail: detail
+            )
+        );
 
         var events = new NetLifecycleEvent[1];
         Assert.Equal(1, backend.DrainEvents(events));
@@ -158,7 +148,8 @@ public sealed partial class NetworkingIntegrationTests {
         System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(arguments.AsSpan(8), 1);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(arguments.AsSpan(16), 1);
         Assert.Throws<InvalidOperationException>(() =>
-            ((IGeneratedScriptMethods)script).InvokeScriptMethod(ulong.MaxValue, arguments));
+            ((IGeneratedScriptMethods)script).InvokeScriptMethod(ulong.MaxValue, arguments)
+        );
     }
 
     [Fact]
@@ -166,8 +157,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         using NetSession session = NetSession.CreateStandalone();
 
-        Assert.Throws<ArgumentException>(() => session.StartHost(
-            WebSocketServer(0)));
+        Assert.Throws<ArgumentException>(() => session.StartHost(WebSocketServer(0)));
 
         Assert.False(session.IsServer);
         Assert.False(session.IsClient);
@@ -181,8 +171,7 @@ public sealed partial class NetworkingIntegrationTests {
         var backend = new EcsIrFakeBackend();
         using var session = new NetSession(backend);
 
-        session.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
 
         Assert.Equal(ClientId.None, session.LocalClientId);
         Assert.Empty(session.Connections);
@@ -197,14 +186,10 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public void StateMachine_IdentityLossBeforePumpRecoversTerminally()
     {
-        var backend = new EcsIrFakeBackend
-        {
-            LocalIdentity = ClientId.None,
-        };
+        var backend = new EcsIrFakeBackend { LocalIdentity = ClientId.None };
         using var session = new NetSession(backend);
 
-        session.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
         backend.QueueConnected(1);
         backend.QueueDisconnected(1);
 
@@ -225,8 +210,7 @@ public sealed partial class NetworkingIntegrationTests {
         var backend = new EcsIrFakeBackend();
         using var session = new NetSession(backend);
 
-        session.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
         backend.AddConnectionWithoutEvent(1);
 
         session.Tick();
@@ -243,8 +227,7 @@ public sealed partial class NetworkingIntegrationTests {
         var backend = new EcsIrFakeBackend();
         using var session = new NetSession(backend);
 
-        session.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
+        session.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", 7777)));
         backend.QueueConnected(1);
         session.Tick();
         backend.RemoveConnectionWithoutEvent(1);
@@ -265,22 +248,15 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
 
         session.StartServer(WebSocketServer(7777));
 
         (EcsIrBridgeRole role, ulong firstGeneration) = Assert.Single(bridge.Transitions);
         Assert.Equal(EcsIrBridgeRole.Server, role);
         Assert.NotEqual(0UL, firstGeneration);
-        Assert.Contains(
-            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
-            backend.RegisteredSendTypes);
-        Assert.Contains(
-            (bridge.MessageTypeId, ChannelKind.ReliableOrdered),
-            backend.RegisteredReceiveTypes);
+        Assert.Contains((bridge.MessageTypeId, ChannelKind.ReliableOrdered), backend.RegisteredSendTypes);
+        Assert.Contains((bridge.MessageTypeId, ChannelKind.ReliableOrdered), backend.RegisteredReceiveTypes);
 
         backend.QueueConnected(7);
         backend.QueueInbound(bridge.MessageTypeId, 7, [1, 2, 3]);
@@ -316,8 +292,7 @@ public sealed partial class NetworkingIntegrationTests {
 
         session.StartServer(WebSocketServer(7778));
         Assert.Equal(EcsIrBridgeRole.Server, bridge.Transitions[^1].Role);
-        Assert.True(
-            bridge.Transitions[^1].Generation > bridge.Transitions[^2].Generation);
+        Assert.True(bridge.Transitions[^1].Generation > bridge.Transitions[^2].Generation);
     }
 
     [Fact]
@@ -325,10 +300,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -352,13 +324,7 @@ public sealed partial class NetworkingIntegrationTests {
         Assert.Equal([1], backend.Sent[0].Payload);
         Assert.Equal([1], backend.Sent[1].Payload);
         Assert.Equal([2], backend.Sent[2].Payload);
-        Assert.Equal(
-            [
-                (1UL, false),
-                (2UL, true),
-                (3UL, true),
-            ],
-            bridge.Completions);
+        Assert.Equal([(1UL, false), (2UL, true), (3UL, true)], bridge.Completions);
     }
 
     [Fact]
@@ -366,10 +332,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -392,10 +355,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(9);
         session.Tick();
@@ -421,7 +381,8 @@ public sealed partial class NetworkingIntegrationTests {
             {
                 Assert.Equal(9UL, inbound.Peer);
                 Assert.Equal([2], inbound.Payload);
-            });
+            }
+        );
         Assert.Equal(0, backend.InboxLen(bridge.MessageTypeId));
     }
 
@@ -430,10 +391,7 @@ public sealed partial class NetworkingIntegrationTests {
     {
         var backend = new EcsIrFakeBackend();
         var bridge = new FakeEcsIrBridge();
-        using var session = new NetSession(
-            backend,
-            allowsNativeQuic: true,
-            ecsIrBridge: bridge);
+        using var session = new NetSession(backend, allowsNativeQuic: true, ecsIrBridge: bridge);
         session.StartServer(WebSocketServer(7777));
         backend.QueueConnected(7);
         backend.QueueConnected(8);

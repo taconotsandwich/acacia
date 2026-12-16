@@ -23,34 +23,40 @@ public partial class SourceGeneratorTests
             {
                 CSharpSyntaxTree.ParseText(
                     "namespace MyGame { public class Player : Acacia.Engine.AcaciaScript { } }",
-                    cancellationToken: TestContext.Current.CancellationToken),
+                    cancellationToken: TestContext.Current.CancellationToken
+                ),
             },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         var optionsProvider = new TestAnalyzerConfigOptionsProvider(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
                 ["build_property.AcaciaEntryAssembly"] = "true",
-            });
+            }
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
-            optionsProvider: optionsProvider);
+            optionsProvider: optionsProvider
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation output,
             out _,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         // Only this generator runs, so the data registration another generator writes is
         // missing; the engine entries the bootstrap calls must still resolve.
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error &&
-                diagnostic.GetMessage().Contains("RegisterEngineScript", StringComparison.Ordinal));
-        string source = Assert.Single(
-                Assert.Single(driver.GetRunResult().Results).GeneratedSources,
-                generated => generated.HintName == "GeneratedRuntimeBootstrap.g.cs")
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+            && diagnostic.GetMessage().Contains("RegisterEngineScript", StringComparison.Ordinal)
+        );
+        string source = Assert
+            .Single(Assert.Single(driver.GetRunResult().Results).GeneratedSources, generated =>
+                generated.HintName == "GeneratedRuntimeBootstrap.g.cs"
+            )
             .SourceText.ToString();
 
         string native = Between(source, "internal static int InitializeForAcaciaHostManaged()", "else");
@@ -58,7 +64,8 @@ public partial class SourceGeneratorTests
             native,
             "ScriptRegistration.RegisterAll();",
             "ScriptRuntime.RegisterEngineScripts();",
-            "ScriptRuntime.LoadFieldMapForRegisteredScripts();");
+            "ScriptRuntime.LoadFieldMapForRegisteredScripts();"
+        );
         string hostManaged = Between(source, "internal static int InitializeForAcaciaHostManaged()", "catch");
         AssertInOrder(
             hostManaged,
@@ -66,20 +73,23 @@ public partial class SourceGeneratorTests
             "ScriptRegistration.RegisterManagedFactories();",
             "ScriptRuntime.RegisterEngineScriptFactories();",
             "GeneratedScriptSerializer.Register();",
-            "ScriptRuntime.RegisterEngineScriptSerializers();");
+            "ScriptRuntime.RegisterEngineScriptSerializers();"
+        );
         AssertInOrder(
             Between(source, "internal static int InitializeForAcaciaBrowserHostManaged()", "catch"),
             "ScriptRegistration.RegisterAll();",
             "ScriptRuntime.RegisterEngineScripts();",
             "ScriptRuntime.CommitScriptRegistration();",
             "GeneratedScriptSerializer.Register();",
-            "ScriptRuntime.RegisterEngineScriptSerializers();");
+            "ScriptRuntime.RegisterEngineScriptSerializers();"
+        );
         AssertInOrder(
             source[source.IndexOf("private static void InitializeManagedOnly()", StringComparison.Ordinal)..],
             "ScriptRegistration.RegisterManagedFactories();",
             "ScriptRuntime.RegisterEngineScriptFactories();",
             "GeneratedScriptSerializer.Register();",
-            "ScriptRuntime.RegisterEngineScriptSerializers();");
+            "ScriptRuntime.RegisterEngineScriptSerializers();"
+        );
     }
 
     /// <summary>The entry the bootstrap calls makes an engine script creatable by its name.</summary>
@@ -88,11 +98,14 @@ public partial class SourceGeneratorTests
     {
         ScriptRuntime.RegisterEngineScriptFactories();
 
-        Assert.True(ScriptRuntime.TryCreateScriptByName(
-            typeof(Timeline.TimelinePlayer).FullName!,
-            out ulong typeId,
-            out _,
-            out AcaciaScript? created));
+        Assert.True(
+            ScriptRuntime.TryCreateScriptByName(
+                typeof(Timeline.TimelinePlayer).FullName!,
+                out ulong typeId,
+                out _,
+                out AcaciaScript? created
+            )
+        );
         Assert.NotEqual(0UL, typeId);
         Assert.IsType<Timeline.TimelinePlayer>(created);
     }

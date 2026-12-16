@@ -7,16 +7,18 @@ namespace Acacia.Editor;
 internal static partial class NativeEditorHostWire
 {
     private static EditorHostWireValue ShapePointWireValue(ShapePoint point) =>
-        EditorHostWireValue.Object(new Dictionary<string, EditorHostWireValue>
-        {
-            ["position"] = ToWireVector2(point.Position),
-            ["left_tangent"] = ToWireVector2(point.LeftTangent),
-            ["right_tangent"] = ToWireVector2(point.RightTangent),
-            ["mode"] = EditorHostWireValue.String(point.Mode.ToString()),
-            ["height"] = EditorHostWireValue.F64(point.Height),
-            ["sprite_variant"] = EditorHostWireValue.I64(point.SpriteVariant),
-            ["corner"] = EditorHostWireValue.Bool(point.Corner),
-        });
+        EditorHostWireValue.Object(
+            new Dictionary<string, EditorHostWireValue>
+            {
+                ["position"] = ToWireVector2(point.Position),
+                ["left_tangent"] = ToWireVector2(point.LeftTangent),
+                ["right_tangent"] = ToWireVector2(point.RightTangent),
+                ["mode"] = EditorHostWireValue.String(point.Mode.ToString()),
+                ["height"] = EditorHostWireValue.F64(point.Height),
+                ["sprite_variant"] = EditorHostWireValue.I64(point.SpriteVariant),
+                ["corner"] = EditorHostWireValue.Bool(point.Corner),
+            }
+        );
 
     internal static ShapePoint ShapePointValue(EditorHostWireValue value)
     {
@@ -28,7 +30,8 @@ internal static partial class NativeEditorHostWire
             DataValueReader.ParseEnum<ShapeTangentMode>(fields["mode"].AsString(), "mode"),
             checked((float)fields["height"].AsF64()),
             checked((int)fields["sprite_variant"].AsI64()),
-            fields["corner"].AsBool());
+            fields["corner"].AsBool()
+        );
         _ = point.ToNative();
         return point;
     }
@@ -44,9 +47,12 @@ internal static partial class NativeEditorHostWire
         else if (type == typeof(EditorShapeOutlineNearest))
         {
             var fields = value.AsObject();
-            result = new EditorShapeOutlineNearest(fields["found"].AsBool(),
+            result = new EditorShapeOutlineNearest(
+                fields["found"].AsBool(),
                 checked((int)fields["segment"].AsI64()),
-                checked((float)fields["t"].AsF64()), checked((float)fields["distance"].AsF64()));
+                checked((float)fields["t"].AsF64()),
+                checked((float)fields["distance"].AsF64())
+            );
         }
         else
         {

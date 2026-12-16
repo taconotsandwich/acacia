@@ -1,18 +1,15 @@
 using System.Runtime.InteropServices;
 using Acacia.Shared;
-using Acacia.Weaver.Passes;
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-using Acacia.Weaver.ShippedMetadata;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     [Fact]
     public void Import_woven_assembly_introduces_no_new_ilverify_errors()
     {
@@ -33,7 +30,8 @@ public sealed partial class WeaverTests
         var introduced = wovenErrors.Except(baseline).ToList();
         Assert.True(
             introduced.Count == 0,
-            "import weave introduced new ILVerify error kinds: " + string.Join(", ", introduced));
+            "import weave introduced new ILVerify error kinds: " + string.Join(", ", introduced)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -51,8 +49,9 @@ public sealed partial class WeaverTests
         var wovensOut = Path.Combine(cacheDir, "wovens.txt");
 
         string metadataOut = Path.Combine(cacheDir, "metadata.txt");
-        ImportBatch.Run(new ImportBatchOptions(
-            new[] { staged }, ReferencePaths, cacheDir, originalsOut, wovensOut, metadataOut));
+        ImportBatch.Run(
+            new ImportBatchOptions(new[] { staged }, ReferencePaths, cacheDir, originalsOut, wovensOut, metadataOut)
+        );
 
         var originals = NonEmptyLines(originalsOut);
         var wovens = NonEmptyLines(wovensOut);
@@ -74,20 +73,17 @@ public sealed partial class WeaverTests
         Assert.Null(Weaver.Inspect(staged));
 
         // A second run is a cache hit and writes the identical plan.
-        ImportBatch.Run(new ImportBatchOptions(
-            new[] { staged }, ReferencePaths, cacheDir, originalsOut, wovensOut, metadataOut));
+        ImportBatch.Run(
+            new ImportBatchOptions(new[] { staged }, ReferencePaths, cacheDir, originalsOut, wovensOut, metadataOut)
+        );
         Assert.Equal(wovens, NonEmptyLines(wovensOut));
 
         string currentOriginals = Path.Combine(cacheDir, "current-originals.txt");
         string currentWovens = Path.Combine(cacheDir, "current-wovens.txt");
         string currentMetadata = Path.Combine(cacheDir, "current-metadata.txt");
-        ImportBatch.Run(new ImportBatchOptions(
-            wovens,
-            ReferencePaths,
-            cacheDir,
-            currentOriginals,
-            currentWovens,
-            currentMetadata));
+        ImportBatch.Run(
+            new ImportBatchOptions(wovens, ReferencePaths, cacheDir, currentOriginals, currentWovens, currentMetadata)
+        );
         Assert.Empty(NonEmptyLines(currentOriginals));
         Assert.Empty(NonEmptyLines(currentWovens));
         Assert.Equal(wovens, NonEmptyLines(currentMetadata));
@@ -103,9 +99,16 @@ public sealed partial class WeaverTests
         var originalsOut = Path.Combine(cacheDir, "originals.txt");
         var wovensOut = Path.Combine(cacheDir, "wovens.txt");
 
-        ImportBatch.Run(new ImportBatchOptions(
-            new[] { engineDll, coreLib }, ReferencePaths, cacheDir, originalsOut, wovensOut,
-            Path.Combine(cacheDir, "metadata.txt")));
+        ImportBatch.Run(
+            new ImportBatchOptions(
+                new[] { engineDll, coreLib },
+                ReferencePaths,
+                cacheDir,
+                originalsOut,
+                wovensOut,
+                Path.Combine(cacheDir, "metadata.txt")
+            )
+        );
 
         Assert.Empty(NonEmptyLines(originalsOut));
         Assert.Empty(NonEmptyLines(wovensOut));
@@ -114,28 +117,21 @@ public sealed partial class WeaverTests
     [Fact]
     public void Import_batch_runs_full_tier1_for_source_generated_serialized_assembly()
     {
-        ulong canonicalTypeId = XxHash64.Hash(
-            System.Text.Encoding.UTF8.GetBytes(AggregateRootScriptFqn));
+        ulong canonicalTypeId = XxHash64.Hash(System.Text.Encoding.UTF8.GetBytes(AggregateRootScriptFqn));
         string manifest = AggregateRootManifest()
-            .Replace(
-                "\"typeId\":1",
-                $"\"typeId\":{canonicalTypeId}",
-                StringComparison.Ordinal)
-            .Replace(
-                "\"rustType\":\"test\"",
-                "\"rustType\":\"i32\"",
-                StringComparison.Ordinal);
+            .Replace("\"typeId\":1", $"\"typeId\":{canonicalTypeId}", StringComparison.Ordinal)
+            .Replace("\"rustType\":\"test\"", "\"rustType\":\"i32\"", StringComparison.Ordinal);
         string staged = StageAggregateCompilerFixture(manifest);
-        using (var assembly = AssemblyDefinition.ReadAssembly(
-                   staged,
-                   new ReaderParameters { InMemory = true }))
+        using (var assembly = AssemblyDefinition.ReadAssembly(staged, new ReaderParameters { InMemory = true }))
         {
-            assembly.MainModule.Types.Add(new TypeDefinition(
-                GeneratedTypeNaming.ModuleFacadeNamespace(assembly.Name.Name),
-                GeneratedTypeNaming.ModuleFacadeTypeName,
-                TypeAttributes.Class | TypeAttributes.Public | TypeAttributes.Abstract |
-                    TypeAttributes.Sealed,
-                assembly.MainModule.TypeSystem.Object));
+            assembly.MainModule.Types.Add(
+                new TypeDefinition(
+                    GeneratedTypeNaming.ModuleFacadeNamespace(assembly.Name.Name),
+                    GeneratedTypeNaming.ModuleFacadeTypeName,
+                    TypeAttributes.Class | TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
+                    assembly.MainModule.TypeSystem.Object
+                )
+            );
             assembly.Write(staged);
         }
         string cacheDir = ScratchDirectory.Create("acacia-import-source-generated-");
@@ -143,13 +139,9 @@ public sealed partial class WeaverTests
         string wovensOut = Path.Combine(cacheDir, "wovens.txt");
         string metadataOut = Path.Combine(cacheDir, "metadata.txt");
 
-        ImportBatch.Run(new ImportBatchOptions(
-            [staged],
-            ReferencePaths,
-            cacheDir,
-            originalsOut,
-            wovensOut,
-            metadataOut));
+        ImportBatch.Run(
+            new ImportBatchOptions([staged], ReferencePaths, cacheDir, originalsOut, wovensOut, metadataOut)
+        );
 
         string woven = Assert.Single(NonEmptyLines(wovensOut));
         Assert.Equal(woven, Assert.Single(NonEmptyLines(metadataOut)));
@@ -178,10 +170,12 @@ public sealed partial class WeaverTests
     {
         var dll = BuildTier1FixtureAssembly(withLdflda: false);
         var fieldlessManifest =
-            "{\"schemaVersion\":" + EcsManifestSchema +
-                ",\"referenceTypes\":[],\"types\":[{\"fullName\":\"" + MoverFqn +
-            "\",\"typeId\":1,\"fixedFields\":[]," +
-            "\"dynamicFields\":[],\"aggregateFields\":[]}]}";
+            "{\"schemaVersion\":"
+            + EcsManifestSchema
+            + ",\"referenceTypes\":[],\"types\":[{\"fullName\":\""
+            + MoverFqn
+            + "\",\"typeId\":1,\"fixedFields\":[],"
+            + "\"dynamicFields\":[],\"aggregateFields\":[]}]}";
         ReplaceManifestJsonRaw(dll, fieldlessManifest);
 
         var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -220,16 +214,14 @@ public sealed partial class WeaverTests
 
         // Every remaining field access site was rewritten to the accessors.
         var tick = type.Methods.Single(m => m.Name == "Tick");
-        Assert.DoesNotContain(
-            tick.Body.Instructions,
-            i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
+        Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "get_Speed"));
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "set_Speed"));
 
         // The per-type woven-field table records fieldId:name:offset:size:tag.
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         Assert.Equal("1:Speed:0:4:0", (string)attribute.ConstructorArguments[2].Value);
     }
 
@@ -249,31 +241,23 @@ public sealed partial class WeaverTests
             Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteFixedField"));
         }
 
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            candidate => candidate.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, candidate =>
+            candidate.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         Assert.Equal(
             "1:Speed:0:4:0;2:Bias:4:1:14;3:Capacity:6:2:15;4:Marker:8:2:16",
-            (string)attribute.ConstructorArguments[2].Value);
+            (string)attribute.ConstructorArguments[2].Value
+        );
     }
 
     [Theory]
     [InlineData(1, 4, 4, "compiled type 'System.Single' maps to tag 0")]
     [InlineData(0, 8, 4, "size/align 8/4")]
     [InlineData(0, 4, 8, "size/align 4/8")]
-    public void Tier1_manifest_rejects_fixed_type_and_layout_skew(
-        byte tag,
-        int size,
-        int align,
-        string expected)
+    public void Tier1_manifest_rejects_fixed_type_and_layout_skew(byte tag, int size, int align, string expected)
     {
-        var dll = BuildTier1FixtureAssembly(
-            withLdflda: false,
-            speedTag: tag,
-            speedSize: size,
-            speedAlign: align);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var dll = BuildTier1FixtureAssembly(withLdflda: false, speedTag: tag, speedSize: size, speedAlign: align);
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains(expected, error.Message);
     }
 
@@ -327,8 +311,10 @@ public sealed partial class WeaverTests
         Assert.Equal(2, CountCalls(set.Body.Instructions, "get_Position"));
         Assert.Equal(1, CountCalls(set.Body.Instructions, "set_Position"));
         Assert.DoesNotContain(set.Body.Instructions, instruction =>
-            instruction.OpCode == OpCodes.Ldflda &&
-            instruction.Operand is FieldReference field && field.Name == "Position");
+            instruction.OpCode == OpCodes.Ldflda
+            && instruction.Operand is FieldReference field
+            && field.Name == "Position"
+        );
 
         var compound = type.Methods.Single(method => method.Name == "AddY");
         Assert.Equal(2, CountCalls(compound.Body.Instructions, "get_Position"));
@@ -351,13 +337,11 @@ public sealed partial class WeaverTests
     [InlineData(ScalarAddressFlaw.Branch, "control flow")]
     [InlineData(ScalarAddressFlaw.MultiAliasWrite, "alias remains live")]
     [InlineData(ScalarAddressFlaw.GenericOverload, "mutable instance call")]
-    public void Tier46_rejects_value_field_address_escapes(
-        ScalarAddressFlaw flaw, string expected)
+    public void Tier46_rejects_value_field_address_escapes(ScalarAddressFlaw flaw, string expected)
     {
         var dll = BuildTier46ScalarAddressFixture(flaw);
 
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains(expected, ex.Message);
         Assert.Contains("AddressScript.Position", ex.Message);
         Assert.Null(Weaver.Inspect(dll));
@@ -453,11 +437,13 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier1_weave_rejects_constructor_this_alias_and_static_helper_write()
     {
-        foreach (var dll in new[]
-                 {
-                     BuildTier1FixtureAssembly(withLdflda: false, withSelfAliasWrite: true),
-                     BuildTier1FixtureAssembly(withLdflda: false, withStaticHelperWrite: true),
-                 })
+        foreach (
+            var dll in new[]
+            {
+                BuildTier1FixtureAssembly(withLdflda: false, withSelfAliasWrite: true),
+                BuildTier1FixtureAssembly(withLdflda: false, withStaticHelperWrite: true),
+            }
+        )
         {
             var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
             Assert.Contains(MoverFqn + ".Speed", ex.Message);
@@ -480,21 +466,16 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier1_weave_rejects_constructor_this_flow_through_all_helper_shapes()
     {
-        foreach (var dll in new[]
-                 {
-                     BuildTier1FixtureAssembly(
-                         withLdflda: false,
-                         withOtherThenThisHelperCalls: true),
-                     BuildTier1FixtureAssembly(
-                         withLdflda: false,
-                         withExternalStaticHelperWrite: true),
-                     BuildTier1FixtureAssembly(
-                         withLdflda: false,
-                         withInterfaceDispatch: true),
-                 })
+        foreach (
+            var dll in new[]
+            {
+                BuildTier1FixtureAssembly(withLdflda: false, withOtherThenThisHelperCalls: true),
+                BuildTier1FixtureAssembly(withLdflda: false, withExternalStaticHelperWrite: true),
+                BuildTier1FixtureAssembly(withLdflda: false, withInterfaceDispatch: true),
+            }
+        )
         {
-            var ex = Assert.Throws<WeaverException>(
-                () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+            var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
             Assert.Contains("before native field storage is attached", ex.Message);
             Assert.Null(Weaver.Inspect(dll));
         }
@@ -504,8 +485,7 @@ public sealed partial class WeaverTests
     public void Tier1_weave_rejects_immediate_delegate_but_preserves_deferred_delegate()
     {
         var immediate = BuildTier1FixtureAssembly(withLdflda: false, withImmediateDelegate: true);
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(immediate, ReferencePaths)));
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(immediate, ReferencePaths)));
         Assert.Contains("before native field storage is attached", ex.Message);
 
         var deferred = BuildTier1FixtureAssembly(withLdflda: false, withDeferredDelegate: true);

@@ -1,6 +1,6 @@
 #nullable enable
-using System.Text;
 using System.Numerics;
+using System.Text;
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Animation3D;
@@ -404,7 +404,8 @@ internal static class AnimationGraphBinary
             throw new InvalidOperationException($"{name} slot handle is empty.");
     }
 
-    private static void RequireAsset<T>(AssetRef<T> asset, string name) where T : Asset
+    private static void RequireAsset<T>(AssetRef<T> asset, string name)
+        where T : Asset
     {
         if (asset.IsEmpty)
             throw new InvalidOperationException($"{name} asset reference must not be empty.");

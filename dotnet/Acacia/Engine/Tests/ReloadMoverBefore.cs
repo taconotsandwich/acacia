@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-internal partial class ReloadMoverBefore : AcaciaScript
-{
-}
+internal partial class ReloadMoverBefore : AcaciaScript { }

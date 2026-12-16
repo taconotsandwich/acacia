@@ -6,8 +6,12 @@ namespace Acacia.Engine.Benchmarks;
 internal static class BenchmarkSamples
 {
     private const string EnvironmentName = "ACACIA_BENCH_SAMPLES";
-    private static readonly HashSet<string> KnownIds =
-        new(StringComparer.Ordinal) { "sample-core", "sample-2d-minimal", "sample-3d-minimal" };
+    private static readonly HashSet<string> KnownIds = new(StringComparer.Ordinal)
+    {
+        "sample-core",
+        "sample-2d-minimal",
+        "sample-3d-minimal",
+    };
 
     internal static BenchmarkFixture Require(params string[] ids)
     {
@@ -19,13 +23,11 @@ internal static class BenchmarkSamples
             if (!KnownIds.Contains(id))
                 throw new InvalidOperationException($"Unknown benchmark sample '{id}'.");
             if (!requested.Add(id))
-                throw new InvalidOperationException(
-                    $"Benchmark sample '{id}' was required more than once.");
+                throw new InvalidOperationException($"Benchmark sample '{id}' was required more than once.");
         }
 
         string raw = System.Environment.GetEnvironmentVariable(EnvironmentName)
-            ?? throw new InvalidOperationException(
-                $"{EnvironmentName} is required for every benchmark process.");
+            ?? throw new InvalidOperationException($"{EnvironmentName} is required for every benchmark process.");
         using JsonDocument document = JsonDocument.Parse(raw);
         if (document.RootElement.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException($"{EnvironmentName} must be a JSON object.");
@@ -34,22 +36,21 @@ internal static class BenchmarkSamples
         foreach (JsonProperty property in document.RootElement.EnumerateObject())
         {
             if (!KnownIds.Contains(property.Name))
-                throw new InvalidOperationException(
-                    $"{EnvironmentName} contains unknown sample '{property.Name}'.");
-            if (!values.TryAdd(
+                throw new InvalidOperationException($"{EnvironmentName} contains unknown sample '{property.Name}'.");
+            if (
+                !values.TryAdd(
                     property.Name,
                     property.Value.GetString()
-                        ?? throw new InvalidOperationException(
-                            $"Sample '{property.Name}' path must be a string.")))
+                        ?? throw new InvalidOperationException($"Sample '{property.Name}' path must be a string.")
+                )
+            )
             {
-                throw new InvalidOperationException(
-                    $"{EnvironmentName} contains duplicate sample '{property.Name}'.");
+                throw new InvalidOperationException($"{EnvironmentName} contains duplicate sample '{property.Name}'.");
             }
         }
 
         if (values.Count != requested.Count || !requested.SetEquals(values.Keys))
-            throw new InvalidOperationException(
-                $"{EnvironmentName} samples must exactly match this benchmark target.");
+            throw new InvalidOperationException($"{EnvironmentName} samples must exactly match this benchmark target.");
 
         var seeds = new Dictionary<string, ulong>(StringComparer.Ordinal);
         foreach (string id in ids)
@@ -71,11 +72,9 @@ internal static class BenchmarkSamples
 
         string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(value));
         if (!string.Equals(root, value, StringComparison.Ordinal))
-            throw new InvalidOperationException(
-                $"Benchmark sample '{id}' path must be canonical: {value}");
+            throw new InvalidOperationException($"Benchmark sample '{id}' path must be canonical: {value}");
         if (!string.Equals(Path.GetFileName(root), id, StringComparison.Ordinal))
-            throw new InvalidOperationException(
-                $"Benchmark sample '{id}' does not match directory {root}.");
+            throw new InvalidOperationException($"Benchmark sample '{id}' does not match directory {root}.");
 
         string manifestPath = Path.Combine(root, "acacia.toml");
         string manifest = ReadNonempty(manifestPath, "project manifest");
@@ -97,33 +96,24 @@ internal static class BenchmarkSamples
     {
         string headPath = Path.Combine(root, "imports", "assets.registry");
         string head = ReadNonempty(headPath, "project import HEAD");
-        const string ImportStoreSchema = "0";
-        const string prefix = "schema = " + ImportStoreSchema + "\ngeneration_sha256 = \"";
+        const string importStoreSchema = "0";
+        const string prefix = "schema = " + importStoreSchema + "\ngeneration_sha256 = \"";
         const string suffix = "\"\n";
-        if (!head.StartsWith(prefix, StringComparison.Ordinal)
-            || !head.EndsWith(suffix, StringComparison.Ordinal))
+        if (!head.StartsWith(prefix, StringComparison.Ordinal) || !head.EndsWith(suffix, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException(
-                $"Project import HEAD is not canonical: {headPath}");
+            throw new InvalidOperationException($"Project import HEAD is not canonical: {headPath}");
         }
 
         string generation = head[prefix.Length..^suffix.Length];
-        if (!IsCanonicalSha256(generation)
-            || !string.Equals(
-                head,
-                $"{prefix}{generation}{suffix}",
-                StringComparison.Ordinal))
+        if (
+            !IsCanonicalSha256(generation)
+            || !string.Equals(head, $"{prefix}{generation}{suffix}", StringComparison.Ordinal)
+        )
         {
-            throw new InvalidOperationException(
-                $"Project import HEAD has an invalid generation digest: {headPath}");
+            throw new InvalidOperationException($"Project import HEAD has an invalid generation digest: {headPath}");
         }
 
-        string registryPath = Path.Combine(
-            root,
-            "imports",
-            "generations",
-            generation,
-            "registry.toml");
+        string registryPath = Path.Combine(root, "imports", "generations", generation, "registry.toml");
         return ReadNonempty(registryPath, "asset registry");
     }
 
@@ -177,7 +167,7 @@ internal static class BenchmarkSamples
 
     private static void RequireStartupWorldFormat(string world, string path)
     {
-        const string NodeFileFormat = "0";
+        const string nodeFileFormat = "0";
         bool inNodeFile = false;
         foreach (string rawLine in world.Split('\n'))
         {
@@ -192,10 +182,11 @@ internal static class BenchmarkSamples
 
             int equals = line.IndexOf('=');
             string value = equals >= 0 ? line[(equals + 1)..].Trim() : string.Empty;
-            if (string.Equals(value, NodeFileFormat, StringComparison.Ordinal))
+            if (string.Equals(value, nodeFileFormat, StringComparison.Ordinal))
                 return;
             throw new InvalidOperationException(
-                $"Startup world {path} node file: unsupported version {value}; expected {NodeFileFormat}.");
+                $"Startup world {path} node file: unsupported version {value}; expected {nodeFileFormat}."
+            );
         }
         throw new InvalidOperationException($"Startup world {path} node file: version is missing.");
     }
@@ -208,8 +199,5 @@ internal static class BenchmarkSamples
         return text;
     }
 
-    private readonly record struct SampleText(
-        string Manifest,
-        string Registry,
-        string StartupWorld);
+    private readonly record struct SampleText(string Manifest, string Registry, string StartupWorld);
 }

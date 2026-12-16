@@ -14,9 +14,11 @@ public class PoseParameterTaskTests
 {
     private const string Key = "aim-source";
 
-    private static bool NativeIsAvailable => NativeFfiFixture.IsAvailable(
-        "pose parameter tasks",
-        ["acacia_animator3d_parameter_kind", .. AnimationNativeWorld.Exports]);
+    private static bool NativeIsAvailable =>
+        NativeFfiFixture.IsAvailable(
+            "pose parameter tasks",
+            ["acacia_animator3d_parameter_kind", .. AnimationNativeWorld.Exports]
+        );
 
     private static PoseRig Rig(AnimationNativeWorld world, EntityRef entity)
     {
@@ -28,7 +30,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void ASetWritesItsValueAndSucceeds()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -47,7 +50,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void ATaskArrivingBeforeTheGraphWaitsForIt()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         var rig = new PoseRig(world, entity);
@@ -62,7 +66,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void AGraphThatCannotArriveMakesEveryParameterUnknown()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef nothing = world.Spawn();
         world.AttachPoseAnimator(nothing, AssetRef<AnimationGraphAsset>.From(AssetId.New()));
@@ -80,7 +85,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void AnOverrideLastsAsLongAsItsTask()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -99,7 +105,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void AnEndingOverrideLeavesANewerValueAlone()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -115,7 +122,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void ABindFollowsTheBlackboardUntilItsTaskEnds()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -136,7 +144,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void EveryBindKindReachesTheAnimator()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -159,7 +168,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void ABindWithNothingOnTheBlackboardIsAnExplicitFailure()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         Rig(world, entity);
@@ -177,7 +187,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void AFiredTriggerIsSetForTheNextEvaluationOnly()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -191,25 +202,27 @@ public class PoseParameterTaskTests
         Assert.False(rig.Animator.GetDiagnostics()!.Parameters.Triggers[0]);
     }
 
-    public static TheoryData<BtNodeCase> WrongKinds() => new()
-    {
-        new BtNodeCase(SetFloat("armed", 1f)),
-        new BtNodeCase(SetBool("speed", true)),
-        new BtNodeCase(SetInt("speed", 1)),
-        new BtNodeCase(SetVector3("speed", 1f, 2f, 3f)),
-        new BtNodeCase(FireTrigger("speed")),
-        new BtNodeCase(SetFloat("go", 1f)),
-        new BtNodeCase(BindFloat("armed", Key)),
-        new BtNodeCase(BindBool("speed", Key)),
-        new BtNodeCase(BindInt("aim", Key)),
-        new BtNodeCase(BindVector3("combo", Key)),
-    };
+    public static TheoryData<BtNodeCase> WrongKinds() =>
+        new()
+        {
+            new BtNodeCase(SetFloat("armed", 1f)),
+            new BtNodeCase(SetBool("speed", true)),
+            new BtNodeCase(SetInt("speed", 1)),
+            new BtNodeCase(SetVector3("speed", 1f, 2f, 3f)),
+            new BtNodeCase(FireTrigger("speed")),
+            new BtNodeCase(SetFloat("go", 1f)),
+            new BtNodeCase(BindFloat("armed", Key)),
+            new BtNodeCase(BindBool("speed", Key)),
+            new BtNodeCase(BindInt("aim", Key)),
+            new BtNodeCase(BindVector3("combo", Key)),
+        };
 
     [Theory]
     [MemberData(nameof(WrongKinds))]
     public void AParameterOfAnotherKindIsAnExplicitFailure(BtNodeCase node)
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -221,21 +234,23 @@ public class PoseParameterTaskTests
         Assert.Equal(1f, rig.Animator.Get(rig.Speed));
     }
 
-    public static TheoryData<BtNodeCase> UnknownNames() => new()
-    {
-        new BtNodeCase(SetFloat("nope", 1f)),
-        new BtNodeCase(SetBool("nope", true)),
-        new BtNodeCase(SetInt("nope", 1)),
-        new BtNodeCase(SetVector3("nope", 1f, 2f, 3f)),
-        new BtNodeCase(FireTrigger("nope")),
-        new BtNodeCase(BindFloat("nope", Key)),
-    };
+    public static TheoryData<BtNodeCase> UnknownNames() =>
+        new()
+        {
+            new BtNodeCase(SetFloat("nope", 1f)),
+            new BtNodeCase(SetBool("nope", true)),
+            new BtNodeCase(SetInt("nope", 1)),
+            new BtNodeCase(SetVector3("nope", 1f, 2f, 3f)),
+            new BtNodeCase(FireTrigger("nope")),
+            new BtNodeCase(BindFloat("nope", Key)),
+        };
 
     [Theory]
     [MemberData(nameof(UnknownNames))]
     public void AParameterTheGraphLacksIsAnExplicitFailure(BtNodeCase node)
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         Rig(world, entity);
@@ -249,7 +264,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void ANonFiniteValueIsAnExplicitFailureAndWritesNothing()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
@@ -272,7 +288,8 @@ public class PoseParameterTaskTests
     [Fact]
     public void AMissingAnimatorOrUnboundTargetIsAnExplicitFailure()
     {
-        if (!NativeIsAvailable) return;
+        if (!NativeIsAvailable)
+            return;
         using var world = new AnimationNativeWorld();
         EntityRef plain = world.Spawn();
 

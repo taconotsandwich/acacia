@@ -1,8 +1,3 @@
-using Acacia.Editor.Assets;
-using Acacia.Editor.Viewports;
-using Acacia.Editor.Windows;
-using Acacia.Engine;
-
 namespace Acacia.Editor.Authoring;
 
 /// <param name="Id">Names this provider in every call the editor makes to it.</param>
@@ -18,4 +13,5 @@ public sealed record AssetPreviewProviderDescriptor(
     string DisplayName,
     IReadOnlyList<string> Extensions,
     int Order,
-    IReadOnlyList<string>? DataTypes = null);
+    IReadOnlyList<string>? DataTypes = null
+);

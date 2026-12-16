@@ -20,8 +20,10 @@ namespace Acacia.SourceGenerator
         /// </summary>
         internal static string ProjectNamespace(AnalyzerConfigOptionsProvider options)
         {
-            if (!options.GlobalOptions.TryGetValue("build_property.RootNamespace", out string? rootNamespace)
-                || string.IsNullOrWhiteSpace(rootNamespace))
+            if (
+                !options.GlobalOptions.TryGetValue("build_property.RootNamespace", out string? rootNamespace)
+                || string.IsNullOrWhiteSpace(rootNamespace)
+            )
             {
                 return FallbackNamespace;
             }
@@ -37,14 +39,12 @@ namespace Acacia.SourceGenerator
         {
             string sanitized = string.Join(
                 ".",
-                value.Split('.').Select(SanitizeSegment).Where(segment => segment.Length > 0));
+                value.Split('.').Select(SanitizeSegment).Where(segment => segment.Length > 0)
+            );
             return sanitized.Length == 0 ? null : sanitized;
         }
 
-        internal static bool TrySplitManagedType(
-            string fullName,
-            out string? managedNamespace,
-            out string? className)
+        internal static bool TrySplitManagedType(string fullName, out string? managedNamespace, out string? className)
         {
             int separator = fullName.LastIndexOf('.');
             managedNamespace = separator > 0 ? fullName.Substring(0, separator) : null;
@@ -88,9 +88,12 @@ namespace Acacia.SourceGenerator
             for (int i = fullyQualifiedName.Length - 1; i >= 0; i--)
             {
                 char c = fullyQualifiedName[i];
-                if (c == '>') depth++;
-                else if (c == '<') depth--;
-                else if (c == '.' && depth == 0) return fullyQualifiedName.Substring(i + 1);
+                if (c == '>')
+                    depth++;
+                else if (c == '<')
+                    depth--;
+                else if (c == '.' && depth == 0)
+                    return fullyQualifiedName.Substring(i + 1);
             }
             return fullyQualifiedName;
         }
@@ -116,19 +119,17 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>The C# modifier for <paramref name="accessibility"/> with a trailing space, or empty.</summary>
-        internal static string AccessibilityKeyword(Accessibility accessibility)
-        {
-            switch (accessibility)
+        internal static string AccessibilityKeyword(Accessibility accessibility) =>
+            accessibility switch
             {
-                case Accessibility.Public: return "public ";
-                case Accessibility.Internal: return "internal ";
-                case Accessibility.Private: return "private ";
-                case Accessibility.Protected: return "protected ";
-                case Accessibility.ProtectedOrInternal: return "protected internal ";
-                case Accessibility.ProtectedAndInternal: return "private protected ";
-                default: return string.Empty;
-            }
-        }
+                Accessibility.Public => "public ",
+                Accessibility.Internal => "internal ",
+                Accessibility.Private => "private ",
+                Accessibility.Protected => "protected ",
+                Accessibility.ProtectedOrInternal => "protected internal ",
+                Accessibility.ProtectedAndInternal => "private protected ",
+                _ => string.Empty,
+            };
 
         internal static bool IsIdentifier(string value) =>
             value.Length > 0

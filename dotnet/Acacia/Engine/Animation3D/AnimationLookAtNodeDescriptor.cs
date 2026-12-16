@@ -10,4 +10,5 @@ public sealed record AnimationLookAtNodeDescriptor(
     AnimationParameterId Target,
     float ClampHorizontal,
     float ClampVertical,
-    float Speed) : AnimationNodeDescriptor(Id, AnimationNodeKind.LookAt);
+    float Speed
+) : AnimationNodeDescriptor(Id, AnimationNodeKind.LookAt);

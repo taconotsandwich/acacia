@@ -9,31 +9,26 @@ public sealed partial class WeaverTests
     private const string IlVerifyRequirementVariable = "ACACIA_REQUIRE_ILVERIFY";
     private const string IlVerifyPackageVersion = "10.0.14";
     private const string IlVerifyPolicyInvalid = "ACACIA_ILVERIFY_POLICY_INVALID";
-    private const string IlVerifyRequiredUnavailable =
-        "ACACIA_ILVERIFY_REQUIRED_UNAVAILABLE";
-    private const string IlVerifyExecutionFailed =
-        "ACACIA_ILVERIFY_EXECUTION_FAILED";
+    private const string IlVerifyRequiredUnavailable = "ACACIA_ILVERIFY_REQUIRED_UNAVAILABLE";
+    private const string IlVerifyExecutionFailed = "ACACIA_ILVERIFY_EXECUTION_FAILED";
 
     private sealed record IlVerifyInvocation(string WorkingDirectory);
 
-    private sealed record IlVerifyProcessResult(
-        int ExitCode,
-        string StandardOutput,
-        string StandardError);
+    private sealed record IlVerifyProcessResult(int ExitCode, string StandardOutput, string StandardError);
 
     private static IlVerifyInvocation? FindIlVerify()
     {
         string? workspace = FindIlVerifyWorkspace();
-        return ResolveIlVerify(
-            Environment.GetEnvironmentVariable(IlVerifyRequirementVariable),
-            workspace,
-            invocation => InvokeIlVerify(invocation, ["--version"]));
+        return ResolveIlVerify(Environment.GetEnvironmentVariable(IlVerifyRequirementVariable), workspace, invocation =>
+            InvokeIlVerify(invocation, ["--version"])
+        );
     }
 
     private static IlVerifyInvocation? ResolveIlVerify(
         string? setting,
         string? workspace,
-        Func<IlVerifyInvocation, IlVerifyProcessResult> probe)
+        Func<IlVerifyInvocation, IlVerifyProcessResult> probe
+    )
     {
         bool required = setting switch
         {
@@ -41,8 +36,9 @@ public sealed partial class WeaverTests
             "0" => false,
             "1" => true,
             _ => throw new InvalidOperationException(
-                $"{IlVerifyPolicyInvalid}: {IlVerifyRequirementVariable} must be " +
-                $"exactly unset, '0', or '1'; received {Quote(setting)}."),
+                $"{IlVerifyPolicyInvalid}: {IlVerifyRequirementVariable} must be "
+                    + $"exactly unset, '0', or '1'; received {Quote(setting)}."
+            ),
         };
 
         if (workspace is not null)
@@ -57,9 +53,7 @@ public sealed partial class WeaverTests
             {
                 if (required)
                 {
-                    throw Unavailable(
-                        workspace,
-                        $"version probe threw {error.GetType().FullName}: {error.Message}");
+                    throw Unavailable(workspace, $"version probe threw {error.GetType().FullName}: {error.Message}");
                 }
                 return null;
             }
@@ -72,42 +66,32 @@ public sealed partial class WeaverTests
             {
                 throw Unavailable(
                     workspace,
-                    $"version probe exited {result.ExitCode}; version={Quote(version)}; " +
-                    $"stderr={Quote(result.StandardError.Trim())}");
+                    $"version probe exited {result.ExitCode}; version={Quote(version)}; "
+                        + $"stderr={Quote(result.StandardError.Trim())}"
+                );
             }
             return null;
         }
 
         if (required)
         {
-            throw Unavailable(
-                null,
-                "could not locate the checked-in .config/dotnet-tools.json");
+            throw Unavailable(null, "could not locate the checked-in .config/dotnet-tools.json");
         }
         return null;
     }
 
-    private static ISet<string> RunIlVerify(
-        IlVerifyInvocation invocation,
-        string assembly)
+    private static ISet<string> RunIlVerify(IlVerifyInvocation invocation, string assembly)
     {
         string runtimeDirectory = RuntimeEnvironment.GetRuntimeDirectory();
         string assemblyDirectory = Path.GetDirectoryName(assembly)!;
         IlVerifyProcessResult result = InvokeIlVerify(
             invocation,
-            [
-                assembly,
-                "-r",
-                Path.Combine(runtimeDirectory, "*.dll"),
-                "-r",
-                Path.Combine(assemblyDirectory, "*.dll"),
-            ]);
+            [assembly, "-r", Path.Combine(runtimeDirectory, "*.dll"), "-r", Path.Combine(assemblyDirectory, "*.dll")]
+        );
         return ParseIlVerifyResult(result);
     }
 
-    private static IlVerifyProcessResult InvokeIlVerify(
-        IlVerifyInvocation invocation,
-        IReadOnlyList<string> arguments)
+    private static IlVerifyProcessResult InvokeIlVerify(IlVerifyInvocation invocation, IReadOnlyList<string> arguments)
     {
         var startInfo = new ProcessStartInfo("dotnet")
         {
@@ -124,25 +108,22 @@ public sealed partial class WeaverTests
             startInfo.ArgumentList.Add(argument);
 
         using Process process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException(
-                $"{IlVerifyExecutionFailed}: dotnet tool process did not start");
+            ?? throw new InvalidOperationException($"{IlVerifyExecutionFailed}: dotnet tool process did not start");
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();
         Task<string> stderr = process.StandardError.ReadToEndAsync();
         process.WaitForExit();
         return new IlVerifyProcessResult(
             process.ExitCode,
             stdout.GetAwaiter().GetResult(),
-            stderr.GetAwaiter().GetResult());
+            stderr.GetAwaiter().GetResult()
+        );
     }
 
     private static ISet<string> ParseIlVerifyResult(IlVerifyProcessResult result)
     {
         string combined = result.StandardOutput + "\n" + result.StandardError;
         var kinds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Match match in Regex.Matches(
-            combined,
-            @"Error \[([^\]]+)\]",
-            RegexOptions.CultureInvariant))
+        foreach (Match match in Regex.Matches(combined, @"Error \[([^\]]+)\]", RegexOptions.CultureInvariant))
         {
             kinds.Add(match.Groups[1].Value);
         }
@@ -150,8 +131,9 @@ public sealed partial class WeaverTests
         if (result.ExitCode != 0 && kinds.Count == 0)
         {
             throw new InvalidOperationException(
-                $"{IlVerifyExecutionFailed}: verifier exited {result.ExitCode} without " +
-                $"a parseable error kind; output={Quote(combined.Trim())}");
+                $"{IlVerifyExecutionFailed}: verifier exited {result.ExitCode} without "
+                    + $"a parseable error kind; output={Quote(combined.Trim())}"
+            );
         }
         return kinds;
     }
@@ -161,10 +143,7 @@ public sealed partial class WeaverTests
         DirectoryInfo? cursor = new(AppContext.BaseDirectory);
         while (cursor is not null)
         {
-            if (File.Exists(Path.Combine(
-                cursor.FullName,
-                ".config",
-                "dotnet-tools.json")))
+            if (File.Exists(Path.Combine(cursor.FullName, ".config", "dotnet-tools.json")))
             {
                 return cursor.FullName;
             }
@@ -175,26 +154,22 @@ public sealed partial class WeaverTests
 
     private static bool IsPinnedVersion(string version) =>
         string.Equals(version, IlVerifyPackageVersion, StringComparison.Ordinal)
-        || version.StartsWith(
-            IlVerifyPackageVersion + "-",
-            StringComparison.Ordinal)
-        || version.StartsWith(
-            IlVerifyPackageVersion + "+",
-            StringComparison.Ordinal);
+        || version.StartsWith(IlVerifyPackageVersion + "-", StringComparison.Ordinal)
+        || version.StartsWith(IlVerifyPackageVersion + "+", StringComparison.Ordinal);
 
     private static string FirstNonemptyLine(string value) =>
-        value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+        value
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
             .Select(static line => line.Trim())
             .FirstOrDefault(static line => line.Length > 0)
         ?? string.Empty;
 
-    private static InvalidOperationException Unavailable(
-        string? workspace,
-        string detail) =>
+    private static InvalidOperationException Unavailable(string? workspace, string detail) =>
         new(
-            $"{IlVerifyRequiredUnavailable}: pinned dotnet-ilverify " +
-            $"{IlVerifyPackageVersion} is required; workspace=" +
-            $"{Quote(workspace ?? "<none>")}; {detail}");
+            $"{IlVerifyRequiredUnavailable}: pinned dotnet-ilverify "
+                + $"{IlVerifyPackageVersion} is required; workspace="
+                + $"{Quote(workspace ?? "<none>")}; {detail}"
+        );
 
     private static string Quote(string value) =>
         $"'{value.Replace("\\", "\\\\", StringComparison.Ordinal)

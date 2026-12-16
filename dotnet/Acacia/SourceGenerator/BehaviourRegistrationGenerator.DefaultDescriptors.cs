@@ -34,17 +34,21 @@ namespace Acacia.SourceGenerator
             IOperation operation,
             ITypeSymbol targetType,
             bool descriptorValues,
-            out string json)
+            out string json
+        )
         {
-            if (targetType is not INamedTypeSymbol aggregateType ||
-                operation.SemanticModel?.Compilation is not Compilation compilation ||
-                !TryAnalyzeAggregateType(
+            if (
+                targetType is not INamedTypeSymbol aggregateType
+                || operation.SemanticModel?.Compilation is not Compilation compilation
+                || !TryAnalyzeAggregateType(
                     compilation.Assembly,
                     aggregateType,
                     collectionRole: true,
                     aggregateType.Name,
                     out List<AggregateLeafInfo> leaves,
-                    out _))
+                    out _
+                )
+            )
             {
                 json = string.Empty;
                 return false;
@@ -53,19 +57,23 @@ namespace Acacia.SourceGenerator
             var leafLookup = leaves.ToDictionary(
                 leaf => string.Join(".", leaf.RelativePath),
                 leaf => leaf,
-                StringComparer.Ordinal);
+                StringComparer.Ordinal
+            );
             var defaults = new Dictionary<string, FieldDefaultInfo>(StringComparer.Ordinal);
-            if (!TryEvaluateAggregateDefaults(
-                aggregateType,
-                operation,
-                constructWhenMissing: false,
-                inheritedInitializer: true,
-                aggregateType.Name,
-                new List<string>(),
-                leafLookup,
-                compilation,
-                defaults,
-                out _))
+            if (
+                !TryEvaluateAggregateDefaults(
+                    aggregateType,
+                    operation,
+                    constructWhenMissing: false,
+                    inheritedInitializer: true,
+                    aggregateType.Name,
+                    new List<string>(),
+                    leafLookup,
+                    compilation,
+                    defaults,
+                    out _
+                )
+            )
             {
                 json = string.Empty;
                 return false;
@@ -81,9 +89,7 @@ namespace Acacia.SourceGenerator
                 builder.Append(GeneratorStrings.JsonString(path));
                 builder.Append(':');
                 FieldDefaultInfo value = defaults[path];
-                string? encoded = descriptorValues
-                    ? value.DescriptorDefaultValueJson
-                    : value.DefaultValueJson;
+                string? encoded = descriptorValues ? value.DescriptorDefaultValueJson : value.DefaultValueJson;
                 if (encoded == null)
                 {
                     json = string.Empty;
@@ -100,16 +106,20 @@ namespace Acacia.SourceGenerator
             IAssemblySymbol consumer,
             ITypeSymbol targetType,
             bool descriptorValues,
-            out string json)
+            out string json
+        )
         {
-            if (targetType is not INamedTypeSymbol aggregateType ||
-                !TryAnalyzeAggregateType(
+            if (
+                targetType is not INamedTypeSymbol aggregateType
+                || !TryAnalyzeAggregateType(
                     consumer,
                     aggregateType,
                     collectionRole: true,
                     aggregateType.Name,
                     out List<AggregateLeafInfo> leaves,
-                    out _))
+                    out _
+                )
+            )
             {
                 json = string.Empty;
                 return false;
@@ -124,8 +134,9 @@ namespace Acacia.SourceGenerator
                 AggregateLeafInfo leaf = leaves[i];
                 builder.Append(GeneratorStrings.JsonString(string.Join(".", leaf.RelativePath)));
                 builder.Append(':');
-                if (descriptorValues &&
-                    TrySerializeDescriptorZero(consumer, leaf.Field.Type, out string descriptorZero))
+                if (
+                    descriptorValues && TrySerializeDescriptorZero(consumer, leaf.Field.Type, out string descriptorZero)
+                )
                 {
                     builder.Append(descriptorZero);
                 }
@@ -139,10 +150,7 @@ namespace Acacia.SourceGenerator
             return true;
         }
 
-        private static bool TrySerializeDescriptorConstant(
-            object? value,
-            ITypeSymbol targetType,
-            out string json)
+        private static bool TrySerializeDescriptorConstant(object? value, ITypeSymbol targetType, out string json)
         {
             if (value == null)
             {
@@ -169,9 +177,10 @@ namespace Acacia.SourceGenerator
             if (targetType.SpecialType == SpecialType.System_UInt64)
             {
                 ulong number = Convert.ToUInt64(value, CultureInfo.InvariantCulture);
-                json = number > long.MaxValue
-                    ? GeneratorStrings.JsonString(number.ToString(CultureInfo.InvariantCulture))
-                    : number.ToString(CultureInfo.InvariantCulture);
+                json =
+                    number > long.MaxValue
+                        ? GeneratorStrings.JsonString(number.ToString(CultureInfo.InvariantCulture))
+                        : number.ToString(CultureInfo.InvariantCulture);
                 return true;
             }
 
@@ -203,9 +212,9 @@ namespace Acacia.SourceGenerator
             if (value == null)
             {
                 json = "null";
-                return targetType.IsReferenceType ||
-                    targetType is IArrayTypeSymbol ||
-                    targetType.NullableAnnotation == NullableAnnotation.Annotated;
+                return targetType.IsReferenceType
+                    || targetType is IArrayTypeSymbol
+                    || targetType.NullableAnnotation == NullableAnnotation.Annotated;
             }
 
             if (targetType.TypeKind == TypeKind.Enum && targetType is INamedTypeSymbol enumType)
@@ -233,57 +242,66 @@ namespace Acacia.SourceGenerator
                     case SpecialType.System_Char:
                         if (value is char character && char.IsSurrogate(character))
                             break;
-                        json = Convert.ToUInt16(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToUInt16(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_SByte:
-                        json = Convert.ToSByte(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToSByte(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_Byte:
-                        json = Convert.ToByte(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToByte(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_Int16:
-                        json = Convert.ToInt16(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToInt16(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_UInt16:
-                        json = Convert.ToUInt16(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToUInt16(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_Int32:
-                        json = Convert.ToInt32(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToInt32(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_UInt32:
-                        json = Convert.ToUInt32(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToUInt32(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_Int64:
-                        json = Convert.ToInt64(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToInt64(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_UInt64:
-                        json = Convert.ToUInt64(value, CultureInfo.InvariantCulture)
+                        json = Convert
+                            .ToUInt64(value, CultureInfo.InvariantCulture)
                             .ToString(CultureInfo.InvariantCulture);
                         return true;
                     case SpecialType.System_Single:
-                        {
-                            float number = Convert.ToSingle(value, CultureInfo.InvariantCulture);
-                            if (float.IsNaN(number) || float.IsInfinity(number))
-                                break;
-                            json = EnsureJsonFloatingPoint(number.ToString("R", CultureInfo.InvariantCulture));
-                            return true;
-                        }
+                    {
+                        float number = Convert.ToSingle(value, CultureInfo.InvariantCulture);
+                        if (float.IsNaN(number) || float.IsInfinity(number))
+                            break;
+                        json = EnsureJsonFloatingPoint(number.ToString("R", CultureInfo.InvariantCulture));
+                        return true;
+                    }
                     case SpecialType.System_Double:
-                        {
-                            double number = Convert.ToDouble(value, CultureInfo.InvariantCulture);
-                            if (double.IsNaN(number) || double.IsInfinity(number))
-                                break;
-                            json = EnsureJsonFloatingPoint(number.ToString("R", CultureInfo.InvariantCulture));
-                            return true;
-                        }
+                    {
+                        double number = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                        if (double.IsNaN(number) || double.IsInfinity(number))
+                            break;
+                        json = EnsureJsonFloatingPoint(number.ToString("R", CultureInfo.InvariantCulture));
+                        return true;
+                    }
                 }
             }
             catch (Exception)
@@ -295,6 +313,5 @@ namespace Acacia.SourceGenerator
             json = string.Empty;
             return false;
         }
-
     }
 }

@@ -20,7 +20,8 @@ namespace Acacia.SourceGenerator
             "Morph binding in '{0}' is invalid: {1}",
             "Acacia.Morphs",
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor DuplicateManagedType = new DiagnosticDescriptor(
             "ACACIA402",
@@ -28,30 +29,37 @@ namespace Acacia.SourceGenerator
             "Morph binding managed type '{0}' is declared by both '{1}' and '{2}'",
             "Acacia.Morphs",
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<ParseResult> descriptors = context.AdditionalTextsProvider
-                .Where(static file => file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase))
-                .Select(static (file, cancellationToken) =>
-                    Parse(file.Path, file.GetText(cancellationToken)?.ToString()));
+            IncrementalValuesProvider<ParseResult> descriptors = context
+                .AdditionalTextsProvider.Where(static file =>
+                    file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase)
+                )
+                .Select(
+                    static (file, cancellationToken) => Parse(file.Path, file.GetText(cancellationToken)?.ToString())
+                );
 
-            IncrementalValueProvider<string> projectNamespace = context.AnalyzerConfigOptionsProvider
-                .Select(static (options, _) => GeneratorNaming.ProjectNamespace(options));
+            IncrementalValueProvider<string> projectNamespace = context.AnalyzerConfigOptionsProvider.Select(
+                static (options, _) => GeneratorNaming.ProjectNamespace(options)
+            );
 
-            IncrementalValueProvider<bool> hasMorphApi = context.CompilationProvider.Select(static (compilation, _) =>
-                compilation.GetTypeByMetadataName("Acacia.Engine.Animation3D.ImportedMorphBinding") is not null
-                && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.SkinnedMeshRenderer") is not null);
+            IncrementalValueProvider<bool> hasMorphApi = context.CompilationProvider.Select(
+                static (compilation, _) =>
+                    compilation.GetTypeByMetadataName("Acacia.Engine.Animation3D.ImportedMorphBinding") is not null
+                    && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.SkinnedMeshRenderer") is not null
+            );
             context.RegisterSourceOutput(
-                descriptors.Collect().Combine(projectNamespace).Combine(hasMorphApi)
+                descriptors
+                    .Collect()
+                    .Combine(projectNamespace)
+                    .Combine(hasMorphApi)
                     .Combine(ServerBuild.Provider(context)),
-                static (production, input) => Emit(
-                    production,
-                    input.Left.Left.Left,
-                    input.Left.Left.Right,
-                    input.Left.Right,
-                    input.Right));
+                static (production, input) =>
+                    Emit(production, input.Left.Left.Left, input.Left.Left.Right, input.Left.Right, input.Right)
+            );
         }
 
         private static ParseResult Parse(string path, string? text)
@@ -71,7 +79,7 @@ namespace Acacia.SourceGenerator
             var targets = new List<Target>();
             if (root.TryGetValue("targets", out object? targetsValue))
             {
-                if (!(targetsValue is List<object> targetTables))
+                if (targetsValue is not List<object> targetTables)
                 {
                     return new ParseResult(path, null, "'targets' must be a list of [[targets]] tables");
                 }
@@ -105,18 +113,21 @@ namespace Acacia.SourceGenerator
                 return new ParseResult(
                     path,
                     null,
-                    $"multiple morph targets generate the C# property name '{duplicateTarget}'");
+                    $"multiple morph targets generate the C# property name '{duplicateTarget}'"
+                );
             }
 
-            Target? classNameClash = targets
-                .FirstOrDefault(target => string.Equals(target.ManagedName, className, StringComparison.Ordinal));
+            Target? classNameClash = targets.FirstOrDefault(target =>
+                string.Equals(target.ManagedName, className, StringComparison.Ordinal)
+            );
             if (classNameClash != null)
             {
                 return new ParseResult(
                     path,
                     null,
                     $"morph target '{classNameClash.Name}' generates the C# property name '{className}', "
-                    + "which collides with the generated class name");
+                        + "which collides with the generated class name"
+                );
             }
 
             return new ParseResult(path, new Descriptor(path, className, targets.ToImmutableArray()), null);
@@ -127,7 +138,8 @@ namespace Acacia.SourceGenerator
             ImmutableArray<ParseResult> results,
             string projectNamespace,
             bool hasMorphApi,
-            bool serverBuild)
+            bool serverBuild
+        )
         {
             // A server engine leaves out acacia-rendering3d, so its morph bindings are client content.
             if (serverBuild && !hasMorphApi)
@@ -140,11 +152,9 @@ namespace Acacia.SourceGenerator
             {
                 if (result.Error != null)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        InvalidDescriptor,
-                        Location.None,
-                        result.Path,
-                        result.Error));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(InvalidDescriptor, Location.None, result.Path, result.Error)
+                    );
                     continue;
                 }
                 if (result.Descriptor == null)
@@ -154,31 +164,36 @@ namespace Acacia.SourceGenerator
 
                 if (!hasMorphApi)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        InvalidDescriptor, Location.None, result.Path,
-                        "requires the acacia-animation3d and acacia-rendering3d packages"));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            InvalidDescriptor,
+                            Location.None,
+                            result.Path,
+                            "requires the acacia-animation3d and acacia-rendering3d packages"
+                        )
+                    );
                     continue;
                 }
 
                 string fullName = projectNamespace + "." + result.Descriptor.ClassName;
                 if (descriptors.TryGetValue(fullName, out Descriptor? previous))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DuplicateManagedType,
-                        Location.None,
-                        fullName,
-                        previous.Path,
-                        result.Path));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(DuplicateManagedType, Location.None, fullName, previous.Path, result.Path)
+                    );
                     continue;
                 }
                 descriptors.Add(fullName, result.Descriptor);
             }
 
-            foreach (KeyValuePair<string, Descriptor> item in descriptors.OrderBy(item => item.Key, StringComparer.Ordinal))
+            foreach (
+                KeyValuePair<string, Descriptor> item in descriptors.OrderBy(item => item.Key, StringComparer.Ordinal)
+            )
             {
                 context.AddSource(
                     item.Key.Replace('.', '_') + ".Morphs.g.cs",
-                    SourceText.From(EmitDescriptor(item.Value, projectNamespace), Encoding.UTF8));
+                    SourceText.From(EmitDescriptor(item.Value, projectNamespace), Encoding.UTF8)
+                );
             }
         }
 
@@ -194,15 +209,21 @@ namespace Acacia.SourceGenerator
             source.AppendLine();
             source.Append("public sealed class ").Append(descriptor.ClassName).AppendLine(" : ImportedMorphBinding");
             source.AppendLine("{");
-            source.Append("    private const ulong BindingSignature = ")
-                .Append(BindingSignature(descriptor.Targets)).AppendLine("UL;");
+            source
+                .Append("    private const ulong BindingSignature = ")
+                .Append(BindingSignature(descriptor.Targets))
+                .AppendLine("UL;");
             source.AppendLine();
-            source.Append("    private ").Append(descriptor.ClassName)
+            source
+                .Append("    private ")
+                .Append(descriptor.ClassName)
                 .AppendLine("(SkinnedMeshRenderer renderer) : base(renderer, BindingSignature)");
             source.AppendLine("    {");
             source.AppendLine("    }");
             source.AppendLine();
-            source.Append("    public static ").Append(descriptor.ClassName)
+            source
+                .Append("    public static ")
+                .Append(descriptor.ClassName)
                 .AppendLine(" Bind(SkinnedMeshRenderer renderer) => new(renderer);");
             foreach (Target target in descriptor.Targets)
             {
@@ -227,9 +248,7 @@ namespace Acacia.SourceGenerator
         private static ulong BindingSignature(ImmutableArray<Target> targets)
         {
             var schema = new List<byte>(Encoding.UTF8.GetBytes(BindingDomain));
-            foreach (string name in targets
-                .Select(target => target.Name)
-                .OrderBy(name => name, StringComparer.Ordinal))
+            foreach (string name in targets.Select(target => target.Name).OrderBy(name => name, StringComparer.Ordinal))
             {
                 schema.AddRange(Encoding.UTF8.GetBytes(name));
                 schema.Add(0);

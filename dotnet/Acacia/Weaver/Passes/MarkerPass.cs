@@ -42,8 +42,7 @@ public sealed class MarkerPass : IWeaverPass
                 continue;
             }
 
-            if (attribute.HasConstructorArguments &&
-                attribute.ConstructorArguments[0].Value is int stored)
+            if (attribute.HasConstructorArguments && attribute.ConstructorArguments[0].Value is int stored)
             {
                 version = stored;
             }
@@ -64,8 +63,7 @@ public sealed class MarkerPass : IWeaverPass
         var module = context.Module;
         var constructor = ResolveMarkerConstructor(module);
         var marker = new CustomAttribute(constructor);
-        marker.ConstructorArguments.Add(
-            new CustomAttributeArgument(module.TypeSystem.Int32, context.WeaverVersion));
+        marker.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.Int32, context.WeaverVersion));
         module.Assembly.CustomAttributes.Add(marker);
         return true;
     }
@@ -105,14 +103,16 @@ public sealed class MarkerPass : IWeaverPass
             return SingleArgumentConstructor(localMarker);
         }
 
-        var engineReference = module.AssemblyReferences
-            .FirstOrDefault(reference => reference.Name == EngineAssemblyName);
+        var engineReference = module.AssemblyReferences.FirstOrDefault(reference =>
+            reference.Name == EngineAssemblyName
+        );
         if (engineReference is null)
         {
             throw new WeaverException(
-                $"target assembly '{module.Assembly.Name.Name}' neither defines nor references " +
-                $"'{MarkerFullName}' (no '{EngineAssemblyName}' reference); the weave marker type " +
-                "cannot be located. Every Acacia game assembly must reference the engine.");
+                $"target assembly '{module.Assembly.Name.Name}' neither defines nor references "
+                    + $"'{MarkerFullName}' (no '{EngineAssemblyName}' reference); the weave marker type "
+                    + "cannot be located. Every Acacia game assembly must reference the engine."
+            );
         }
 
         AssemblyDefinition engineAssembly;
@@ -123,22 +123,22 @@ public sealed class MarkerPass : IWeaverPass
         catch (AssemblyResolutionException ex)
         {
             throw new WeaverException(
-                $"could not resolve '{EngineAssemblyName}' from the supplied reference paths; " +
-                "the weaver needs the engine implementation assembly to import the marker type.",
-                ex);
+                $"could not resolve '{EngineAssemblyName}' from the supplied reference paths; "
+                    + "the weaver needs the engine implementation assembly to import the marker type.",
+                ex
+            );
         }
 
         var markerType = engineAssembly.MainModule.GetType(MarkerFullName)
             ?? throw new WeaverException(
-                $"'{EngineAssemblyName}' does not define '{MarkerFullName}'; the referenced " +
-                "engine assembly predates the IL weaver.");
+                $"'{EngineAssemblyName}' does not define '{MarkerFullName}'; the referenced "
+                    + "engine assembly predates the IL weaver."
+            );
 
         return module.ImportReference(SingleArgumentConstructor(markerType));
     }
 
     private static MethodDefinition SingleArgumentConstructor(TypeDefinition markerType) =>
-        markerType.Methods
-            .FirstOrDefault(method => method.IsConstructor && method.Parameters.Count == 1)
-        ?? throw new WeaverException(
-            $"'{MarkerFullName}' has no single-argument constructor to invoke.");
+        markerType.Methods.FirstOrDefault(method => method.IsConstructor && method.Parameters.Count == 1)
+        ?? throw new WeaverException($"'{MarkerFullName}' has no single-argument constructor to invoke.");
 }

@@ -11,21 +11,22 @@ namespace Acacia.Editor.Inspection;
 /// </summary>
 public sealed class FieldHandle
 {
-    private readonly JsonObject? arguments;
+    private readonly JsonObject? _arguments;
 
     internal FieldHandle(
         IReadOnlyList<NodeRef> nodes,
         ComponentTypeRef component,
         PropertyPath path,
         string displayName,
-        JsonObject? arguments)
+        JsonObject? arguments
+    )
     {
         Node = nodes[0];
         Nodes = nodes;
         Component = component;
         Path = path;
         DisplayName = displayName;
-        this.arguments = arguments;
+        _arguments = arguments;
     }
 
     /// <summary>The primary node the Inspector shows, first in <see cref="Nodes"/>.</summary>
@@ -44,7 +45,7 @@ public sealed class FieldHandle
     public string DisplayName { get; }
 
     /// <summary>Whether the drawn attribute set <paramref name="name"/>.</summary>
-    public bool HasArgument(string name) => arguments?.ContainsKey(name) == true;
+    public bool HasArgument(string name) => _arguments?.ContainsKey(name) == true;
 
     /// <summary>
     /// The value the drawn attribute gives <paramref name="name"/>: a
@@ -54,7 +55,7 @@ public sealed class FieldHandle
     /// <exception cref="KeyNotFoundException">The attribute did not set it.</exception>
     public TValue Argument<TValue>(string name)
     {
-        if (arguments is null || !arguments.TryGetPropertyValue(name, out var value))
+        if (_arguments is null || !_arguments.TryGetPropertyValue(name, out var value))
         {
             throw new KeyNotFoundException($"The attribute drawn on '{Path}' sets no '{name}'.");
         }
@@ -84,7 +85,8 @@ public sealed class FieldHandle
             EditorApi.Arg("nodes", Nodes),
             EditorApi.Arg("componentType", Component),
             EditorApi.Arg("path", Path),
-            EditorApi.Arg("value", value));
+            EditorApi.Arg("value", value)
+        );
 
     /// <summary>
     /// Whether two values are equal, comparing the items and fields of

@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 /// <summary>
@@ -30,8 +29,10 @@ internal static class ContinuationScheduler
                 PendingContinuation? continuation = Pending.At(index);
                 if (continuation is null)
                     continue;
-                if (continuation.CancellationToken.IsCancellationRequested ||
-                    continuation.ScopeCancellationToken.IsCancellationRequested)
+                if (
+                    continuation.CancellationToken.IsCancellationRequested
+                    || continuation.ScopeCancellationToken.IsCancellationRequested
+                )
                 {
                     Pending.RemoveAt(index);
                     continue;
@@ -92,8 +93,7 @@ internal static class ContinuationScheduler
             ids.Add(id);
         }
 
-        internal PendingContinuation? At(int index) =>
-            index < _entries.Count ? _entries[index]?.Continuation : null;
+        internal PendingContinuation? At(int index) => index < _entries.Count ? _entries[index]?.Continuation : null;
 
         internal void RemoveAt(int index)
         {

@@ -9,6 +9,9 @@ public static partial class Audio
     {
         byte[] utf8 = AudioBanks.Name(language);
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_delivery_set_language((IntPtr)text, utf8.Length), "Audio language change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_delivery_set_language((IntPtr)text, utf8.Length),
+                "Audio language change failed"
+            );
     }
 }

@@ -1,8 +1,7 @@
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
-using Xunit;
 using Acacia.Shared;
+using Xunit;
 
 namespace Acacia.Engine.Tests;
 
@@ -102,32 +101,32 @@ public partial class NetworkingWireFormTests
                 writer.WriteU16(value.Value);
         }
 
-        private static ushort? ReadOption(ref NetReader reader) =>
-            reader.ReadOptionTag() ? reader.ReadU16() : null;
+        private static ushort? ReadOption(ref NetReader reader) => reader.ReadOptionTag() ? reader.ReadU16() : null;
     }
 
-    private static Packed SamplePacked() => new()
-    {
-        Flag = true,
-        Small = 200,
-        Tiny = -5,
-        Short = 60000,
-        SignedShort = -300,
-        Word = 70000,
-        SignedWord = -123456,
-        Long = ulong.MaxValue,
-        SignedLong = long.MinValue,
-        Single = 1.5f,
-        Double = -0.25,
-        Text = "héllo",
-        Bytes = new byte[] { 1, 2, 3 },
-        Numbers = new[] { -1, 2, 300 },
-        Present = 9,
-        Absent = null,
-        Target = default,
-        Icon = IconId,
-        Tint = new Color(1f, 0.5f, 0.25f, 1f),
-    };
+    private static Packed SamplePacked() =>
+        new()
+        {
+            Flag = true,
+            Small = 200,
+            Tiny = -5,
+            Short = 60000,
+            SignedShort = -300,
+            Word = 70000,
+            SignedWord = -123456,
+            Long = ulong.MaxValue,
+            SignedLong = long.MinValue,
+            Single = 1.5f,
+            Double = -0.25,
+            Text = "héllo",
+            Bytes = new byte[] { 1, 2, 3 },
+            Numbers = new[] { -1, 2, 300 },
+            Present = 9,
+            Absent = null,
+            Target = default,
+            Icon = IconId,
+            Tint = new Color(1f, 0.5f, 0.25f, 1f),
+        };
 
     [Fact]
     public void NetSerializableWritesTheSharedFixture()
@@ -148,16 +147,27 @@ public partial class NetworkingWireFormTests
         Packed expected = SamplePacked();
         Assert.Equal(fixture.Length - 1, read.RemainingAtRead);
         Assert.Equal(
-            (expected.Flag, expected.Small, expected.Tiny, expected.Short, expected.SignedShort, expected.Word, expected.SignedWord),
-            (read.Flag, read.Small, read.Tiny, read.Short, read.SignedShort, read.Word, read.SignedWord));
+            (
+                expected.Flag,
+                expected.Small,
+                expected.Tiny,
+                expected.Short,
+                expected.SignedShort,
+                expected.Word,
+                expected.SignedWord
+            ),
+            (read.Flag, read.Small, read.Tiny, read.Short, read.SignedShort, read.Word, read.SignedWord)
+        );
         Assert.Equal(
             (expected.Long, expected.SignedLong, expected.Single, expected.Double, expected.Text),
-            (read.Long, read.SignedLong, read.Single, read.Double, read.Text));
+            (read.Long, read.SignedLong, read.Single, read.Double, read.Text)
+        );
         Assert.Equal(expected.Bytes, read.Bytes);
         Assert.Equal(expected.Numbers, read.Numbers);
         Assert.Equal(
             (expected.Present, expected.Absent, expected.Target, expected.Icon, expected.Tint),
-            (read.Present, read.Absent, read.Target, read.Icon, read.Tint));
+            (read.Present, read.Absent, read.Target, read.Icon, read.Tint)
+        );
     }
 
     [Fact]
@@ -167,6 +177,7 @@ public partial class NetworkingWireFormTests
         // Rust suite pins the same hash from rpc_signature_id.
         Assert.Equal(
             0x98E3E40880BEF614UL,
-            XxHash3.HashUtf8("acacia.rpc:netserializable<Game.Packed>,seq<netserializable<Game.Versioned>>"));
+            XxHash3.HashUtf8("acacia.rpc:netserializable<Game.Packed>,seq<netserializable<Game.Versioned>>")
+        );
     }
 }

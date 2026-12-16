@@ -1,7 +1,6 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
@@ -47,8 +46,9 @@ public sealed partial class WeaverTests
         Weaver.Run(new WeaveOptions(baseDll, ReferencePaths));
 
         string derivedDll = BuildDerivedScriptAssembly(dir, baseDll, "Own", "Speed", "Range");
-        WeaverException error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(derivedDll, ReferencesWith(baseDll))));
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            Weaver.Run(new WeaveOptions(derivedDll, ReferencesWith(baseDll)))
+        );
 
         Assert.Contains("'Speed'", error.Message);
         Assert.Contains("must start with its base's", error.Message);
@@ -62,8 +62,9 @@ public sealed partial class WeaverTests
         Weaver.Run(new WeaveOptions(baseDll, ReferencePaths));
 
         string derivedDll = BuildDerivedScriptAssembly(dir, baseDll, "Speed", "Range", "Own");
-        WeaverException error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(derivedDll, ReferencesWith(baseDll))));
+        WeaverException error = Assert.Throws<WeaverException>(() =>
+            Weaver.Run(new WeaveOptions(derivedDll, ReferencesWith(baseDll)))
+        );
 
         Assert.Contains("'Speed'", error.Message);
         Assert.Contains("did not weave it", error.Message);
@@ -76,9 +77,9 @@ public sealed partial class WeaverTests
 
     private static string WovenTable(TypeDefinition type)
     {
-        CustomAttribute attribute = Assert.Single(
-            type.CustomAttributes,
-            candidate => candidate.AttributeType.Name == "AcaciaWovenFieldsAttribute");
+        CustomAttribute attribute = Assert.Single(type.CustomAttributes, candidate =>
+            candidate.AttributeType.Name == "AcaciaWovenFieldsAttribute"
+        );
         return (string)attribute.ConstructorArguments[2].Value;
     }
 
@@ -86,9 +87,7 @@ public sealed partial class WeaverTests
     {
         string dir = ScratchDirectory.Create("acacia-weaver-inherited-");
         // The engine sits next to the game assemblies, as in a real game output.
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dir;
     }
 
@@ -98,14 +97,16 @@ public sealed partial class WeaverTests
         using AssemblyDefinition assembly = NewFixtureAssembly("SharedBaseGame", dir);
         ModuleDefinition module = assembly.MainModule;
         using AssemblyDefinition engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll")
+        );
         AddFloatScript(
             module,
             SharedBaseName,
             TypeAttributes.Abstract,
             engine.MainModule.GetType("Acacia.Engine.AcaciaScript"),
             "Speed",
-            "Range");
+            "Range"
+        );
 
         TypeDefinition manifest = AddManifest(module, "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[]}");
         if (describeBase)
@@ -114,7 +115,8 @@ public sealed partial class WeaverTests
                 module,
                 manifest,
                 "InheritableBasesJson",
-                WithStrictSchema(FloatFieldsManifest(SharedBaseName, 2, "Speed", "Range")));
+                WithStrictSchema(FloatFieldsManifest(SharedBaseName, 2, "Speed", "Range"))
+            );
         }
 
         WriteFixtureAssembly(assembly, dll);
@@ -129,14 +131,16 @@ public sealed partial class WeaverTests
         using AssemblyDefinition shared = AssemblyDefinition.ReadAssembly(baseDll);
         // Generated registration makes every real script assembly reference the engine.
         using AssemblyDefinition engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll")
+        );
         module.ImportReference(engine.MainModule.GetType("Acacia.Engine.AcaciaScript"));
         AddFloatScript(
             module,
             DerivedScriptName,
             TypeAttributes.Sealed,
             shared.MainModule.GetType(FixtureNamespace, SharedBaseName),
-            "Own");
+            "Own"
+        );
         AddManifest(module, FloatFieldsManifest(DerivedScriptName, 1, manifestFields));
         WriteFixtureAssembly(assembly, dll);
         return dll;
@@ -150,7 +154,8 @@ public sealed partial class WeaverTests
         return AssemblyDefinition.CreateAssembly(
             new AssemblyNameDefinition(name, new Version(1, 0, 0, 0)),
             name,
-            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
     }
 
     private static void AddFloatScript(
@@ -158,13 +163,15 @@ public sealed partial class WeaverTests
         string name,
         TypeAttributes attributes,
         TypeDefinition baseType,
-        params string[] fields)
+        params string[] fields
+    )
     {
         var script = new TypeDefinition(
             FixtureNamespace,
             name,
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit | attributes,
-            module.ImportReference(baseType));
+            module.ImportReference(baseType)
+        );
         module.Types.Add(script);
         foreach (string field in fields)
         {
@@ -173,13 +180,22 @@ public sealed partial class WeaverTests
 
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         ILProcessor il = ctor.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_0);
-        il.Emit(OpCodes.Call, module.ImportReference(
-            baseType.Methods.Single(method => method.IsConstructor && !method.IsStatic && method.Parameters.Count == 0)));
+        il.Emit(
+            OpCodes.Call,
+            module.ImportReference(
+                baseType.Methods.Single(method =>
+                    method.IsConstructor && !method.IsStatic && method.Parameters.Count == 0
+                )
+            )
+        );
         il.Emit(OpCodes.Ret);
         script.Methods.Add(ctor);
     }
@@ -190,31 +206,35 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
         AddManifestConst(module, manifest, "Json", json);
         return manifest;
     }
 
-    private static void AddManifestConst(
-        ModuleDefinition module, TypeDefinition manifest, string name, string json)
+    private static void AddManifestConst(ModuleDefinition module, TypeDefinition manifest, string name, string json)
     {
-        manifest.Fields.Add(new FieldDefinition(
-            name,
-            FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
-            module.TypeSystem.String)
-        {
-            Constant = json,
-        });
+        manifest.Fields.Add(
+            new FieldDefinition(
+                name,
+                FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
+                module.TypeSystem.String
+            )
+            {
+                Constant = json,
+            }
+        );
     }
 
     private static string FloatFieldsManifest(string script, int typeId, params string[] fields)
     {
         IEnumerable<string> entries = fields.Select(field =>
-            $"{{\"name\":\"{field}\",\"rustType\":\"test\",\"memberPath\":[\"{field}\"],\"size\":4,\"align\":4," +
-            "\"typeTag\":0,\"hasInitializer\":false,\"defaultValue\":0}");
-        return $"{{\"schemaVersion\":{EcsManifestSchema}," +
-            $"\"types\":[{{\"fullName\":\"{FixtureNamespace}.{script}\",\"typeId\":{typeId}," +
-            $"\"fixedFields\":[{string.Join(",", entries)}],\"dynamicFields\":[],\"aggregateFields\":[]}}]}}";
+            $"{{\"name\":\"{field}\",\"rustType\":\"test\",\"memberPath\":[\"{field}\"],\"size\":4,\"align\":4,"
+            + "\"typeTag\":0,\"hasInitializer\":false,\"defaultValue\":0}"
+        );
+        return $"{{\"schemaVersion\":{EcsManifestSchema},"
+            + $"\"types\":[{{\"fullName\":\"{FixtureNamespace}.{script}\",\"typeId\":{typeId},"
+            + $"\"fixedFields\":[{string.Join(",", entries)}],\"dynamicFields\":[],\"aggregateFields\":[]}}]}}";
     }
 }

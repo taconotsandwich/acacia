@@ -57,7 +57,8 @@ public partial class SerializationGoldenTests
         Assert.Equal(Items(0.5, 0.5, 0.5, 0.5), table["rotation"]);
         Assert.Equal(
             Items(2.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 1.0, 2.0, 3.0, 1.0),
-            table["matrix"]);
+            table["matrix"]
+        );
         Assert.Equal(Items(9L, 8L, 7L, 6L), table["color32"]);
         Assert.Equal(Items(-1.0, -2.0, 5.0, 6.0), table["rect"]);
         Assert.Equal(TreeNull(), table["maybe"]);
@@ -76,11 +77,31 @@ public partial class SerializationGoldenTests
             damages = new HashSet<TreeDamage> { TreeDamage.Ice, TreeDamage.Blunt, TreeDamage.Fire },
             costs = new Dictionary<string, int> { ["wood"] = 2, ["$gold"] = 5 },
             resist = new Dictionary<TreeDamage, float> { [TreeDamage.Ice] = 0.25f, [TreeDamage.Fire] = 0.5f },
-            slots = new Dictionary<int, string> { [2] = "main", [10] = "back", [-1] = "off" },
+            slots = new Dictionary<int, string>
+            {
+                [2] = "main",
+                [10] = "back",
+                [-1] = "off",
+            },
             flags = new Dictionary<ulong, bool> { [ulong.MaxValue] = true },
-            actions = new List<TreeAction> { new() { name = "slash", damageType = TreeDamage.Fire, power = 3 } },
-            optional = new TreeAction?[] { null, new() { name = "kick" } },
-            stats = new Dictionary<string, TreeStats> { ["boss"] = new() { health = 900, speed = 0.5f } },
+            actions = new List<TreeAction>
+            {
+                new()
+                {
+                    name = "slash",
+                    damageType = TreeDamage.Fire,
+                    power = 3,
+                },
+            },
+            optional = new TreeAction?[]
+            {
+                null,
+                new() { name = "kick" },
+            },
+            stats = new Dictionary<string, TreeStats>
+            {
+                ["boss"] = new() { health = 900, speed = 0.5f },
+            },
             maybes = new List<int?> { 1, null },
         };
 
@@ -117,13 +138,19 @@ public partial class SerializationGoldenTests
         // Ids follow the write order, fields in key order: all, first, named, second.
         Dictionary<string, object> table = BinaryValueReader.DecodeTable(fixture);
         Dictionary<string, object> headTable = Table(
-            ("$id", 3L), ("$type", "Acacia.Engine.Tests.TreeChain"), ("label", "head"), ("next", TreeRef(2)));
+            ("$id", 3L),
+            ("$type", "Acacia.Engine.Tests.TreeChain"),
+            ("label", "head"),
+            ("next", TreeRef(2))
+        );
         Assert.Equal(
             Items(
                 TreeNull(),
                 Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.TreeDash"), ("distance", 4.0)),
-                Table(("$id", 2L), ("$type", "Acacia.Engine.Tests.TreeChain"), ("label", "tail"), ("next", headTable))),
-            table["all"]);
+                Table(("$id", 2L), ("$type", "Acacia.Engine.Tests.TreeChain"), ("label", "tail"), ("next", headTable))
+            ),
+            table["all"]
+        );
         Assert.Equal(TreeRef(3), table["first"]);
         Assert.Equal(Table(("$$self", TreeRef(3))), table["named"]);
         Assert.Equal(TreeRef(1), table["second"]);
@@ -165,20 +192,28 @@ public partial class SerializationGoldenTests
         }
 
         byte[] fixture = SerializationFixtures.AssertBytes(
-            "aval/tree/reference_set_cycle.aval", TreeSerializer.Write(Linked(reversed: false)));
+            "aval/tree/reference_set_cycle.aval",
+            TreeSerializer.Write(Linked(reversed: false))
+        );
 
         // Each element orders by the bytes it would write next, where an object the write is
         // inside of is a $ref: "left" sorts before "right", and inside "right" the written
         // "left" comes before the unwritten dash.
-        const string LinkType = "Acacia.Engine.Tests.TreeLink";
+        const string linkType = "Acacia.Engine.Tests.TreeLink";
         Dictionary<string, object> table = BinaryValueReader.DecodeTable(fixture);
         Dictionary<string, object> right = Table(
-            ("$id", 2L), ("$type", LinkType), ("label", "right"), ("links", Items(
-                TreeRef(1),
-                Table(("$id", 3L), ("$type", "Acacia.Engine.Tests.TreeDash"), ("distance", 1.0)))));
+            ("$id", 2L),
+            ("$type", linkType),
+            ("label", "right"),
+            (
+                "links",
+                Items(TreeRef(1), Table(("$id", 3L), ("$type", "Acacia.Engine.Tests.TreeDash"), ("distance", 1.0)))
+            )
+        );
         Assert.Equal(
-            Items(Table(("$id", 1L), ("$type", LinkType), ("label", "left"), ("links", Items(right))), TreeRef(2)),
-            table["set"]);
+            Items(Table(("$id", 1L), ("$type", linkType), ("label", "left"), ("links", Items(right))), TreeRef(2)),
+            table["set"]
+        );
         AssertRewritesTo(fixture, Linked(reversed: true));
 
         TreeAbilitySet copy = TreeSerializer.Read<TreeAbilitySet>(fixture, TreeLoadMode.Strict);
@@ -191,41 +226,61 @@ public partial class SerializationGoldenTests
     [Fact]
     public void TreeCallbacks_MatchTheFixture()
     {
-        var inventory = new TreeInventory { items = new List<string> { "sword", "shield" } };
+        var inventory = new TreeInventory
+        {
+            items = new List<string> { "sword", "shield" },
+        };
 
         byte[] fixture = SerializationFixtures.AssertBytes("aval/tree/callbacks.aval", TreeSerializer.Write(inventory));
 
         // OnBeforeSave ran before the fields were written, in the struct field as well.
         Assert.Equal(
             Table(("packed", "sword,shield"), ("tally", Table(("count", 1L)))),
-            BinaryValueReader.DecodeTable(fixture));
+            BinaryValueReader.DecodeTable(fixture)
+        );
         TreeInventory copy = TreeSerializer.Read<TreeInventory>(fixture, TreeLoadMode.Strict);
         Assert.Equal(new[] { "sword", "shield" }, copy.items);
         Assert.True(copy.tally.loaded);
     }
 
-    public static TheoryData<string, string, string> TreeInvalidCases => new()
-    {
-        // Null is the one-key table; with another key it is an object whose `$null` is unknown.
-        { "null_extra_key", "child.$null", "unknown key." },
-        { "ref_unresolved", "first", "'$ref' 9 names no object in the tree." },
-        { "ref_unknown_type", "first", "'Acacia.Engine.Tests.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'." },
-        { "ref_with_fields", "first", "A '$ref' table holds no other keys." },
-        { "id_duplicate", "second", "'$id' 1 appears twice." },
-        { "set_duplicate", "numbers[1]", "the element appears twice." },
-        { "key_lone_dollar", "costs[\"$gold\"]", "Dictionary key '$gold' starts with a single '$', which is reserved." },
-        { "key_not_canonical", "slots[\"+2\"]", "Dictionary key '+2' is not an integer in canonical decimal form." },
-        { "key_duplicate_decoded", "resist[\"fire\"]", "the key appears twice." },
-        { "enum_undeclared", "damageType", "99 is not a declared TreeDamage value." },
-        { "unknown_key", "bogus", "unknown key." },
-    };
+    public static TheoryData<string, string, string> TreeInvalidCases =>
+        new()
+        {
+            // Null is the one-key table; with another key it is an object whose `$null` is unknown.
+            { "null_extra_key", "child.$null", "unknown key." },
+            { "ref_unresolved", "first", "'$ref' 9 names no object in the tree." },
+            {
+                "ref_unknown_type",
+                "first",
+                "'Acacia.Engine.Tests.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests."
+                    + "ITreeAbility'."
+            },
+            { "ref_with_fields", "first", "A '$ref' table holds no other keys." },
+            { "id_duplicate", "second", "'$id' 1 appears twice." },
+            { "set_duplicate", "numbers[1]", "the element appears twice." },
+            {
+                "key_lone_dollar",
+                "costs[\"$gold\"]",
+                "Dictionary key '$gold' starts with a single '$', which is reserved."
+            },
+            {
+                "key_not_canonical",
+                "slots[\"+2\"]",
+                "Dictionary key '+2' is not an integer in canonical decimal form."
+            },
+            { "key_duplicate_decoded", "resist[\"fire\"]", "the key appears twice." },
+            { "enum_undeclared", "damageType", "99 is not a declared TreeDamage value." },
+            { "unknown_key", "bogus", "unknown key." },
+        };
 
     [Theory]
     [MemberData(nameof(TreeInvalidCases))]
     public void TreeInvalid_StrictNamesTheFieldPath(string name, string path, string detail)
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
-            $"aval/tree/{name}.invalid.aval", BinaryValueWriter.EncodeTable(InvalidTree(name)));
+            $"aval/tree/{name}.invalid.aval",
+            BinaryValueWriter.EncodeTable(InvalidTree(name))
+        );
 
         var error = Assert.Throws<TreeValueException>(() => ReadInvalidTree(name, fixture, TreeLoadMode.Strict));
 
@@ -235,10 +290,26 @@ public partial class SerializationGoldenTests
     [Fact]
     public void TreeInvalid_LenientKeepsWhatItCanRead()
     {
-        var unresolved = (TreeAbilityBook)ReadInvalidTree("ref_unresolved", Fixture("ref_unresolved"), TreeLoadMode.Lenient);
-        var unknown = (TreeAbilityBook)ReadInvalidTree("ref_unknown_type", Fixture("ref_unknown_type"), TreeLoadMode.Lenient);
-        var duplicate = (TreeCollections)ReadInvalidTree("set_duplicate", Fixture("set_duplicate"), TreeLoadMode.Lenient);
-        var undeclared = (TreeAction)ReadInvalidTree("enum_undeclared", Fixture("enum_undeclared"), TreeLoadMode.Lenient);
+        var unresolved = (TreeAbilityBook)ReadInvalidTree(
+            "ref_unresolved",
+            Fixture("ref_unresolved"),
+            TreeLoadMode.Lenient
+        );
+        var unknown = (TreeAbilityBook)ReadInvalidTree(
+            "ref_unknown_type",
+            Fixture("ref_unknown_type"),
+            TreeLoadMode.Lenient
+        );
+        var duplicate = (TreeCollections)ReadInvalidTree(
+            "set_duplicate",
+            Fixture("set_duplicate"),
+            TreeLoadMode.Lenient
+        );
+        var undeclared = (TreeAction)ReadInvalidTree(
+            "enum_undeclared",
+            Fixture("enum_undeclared"),
+            TreeLoadMode.Lenient
+        );
         var unknownKey = (TreeAction)ReadInvalidTree("unknown_key", Fixture("unknown_key"), TreeLoadMode.Lenient);
 
         Assert.Null(unresolved.first);
@@ -251,31 +322,35 @@ public partial class SerializationGoldenTests
         static byte[] Fixture(string name) => SerializationFixtures.Read($"aval/tree/{name}.invalid.aval");
     }
 
-    private static Dictionary<string, object> InvalidTree(string name) => name switch
-    {
-        "null_extra_key" => Table(("child", Table(("$null", true), ("x", 1L)))),
-        "ref_unresolved" => Table(("first", TreeRef(9))),
-        "ref_unknown_type" => Table(("first", Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.Missing")))),
-        "ref_with_fields" => Table(("first", Table(("$ref", 1L), ("distance", 1.0)))),
-        "id_duplicate" => Table(
-            ("first", Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.TreeDash"))),
-            ("second", Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.TreeDash")))),
-        "set_duplicate" => Table(("numbers", Items(1L, 1L))),
-        "key_lone_dollar" => Table(("costs", Table(("$gold", 5L)))),
-        "key_not_canonical" => Table(("slots", Table(("+2", "a")))),
-        "key_duplicate_decoded" => Table(("resist", Table(("Fire", 0.5), ("fire", 0.25)))),
-        "enum_undeclared" => Table(("damageType", 99L), ("power", 5L)),
-        "unknown_key" => Table(("bogus", 1L), ("name", "jab"), ("power", 2L)),
-        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
-    };
+    private static Dictionary<string, object> InvalidTree(string name) =>
+        name switch
+        {
+            "null_extra_key" => Table(("child", Table(("$null", true), ("x", 1L)))),
+            "ref_unresolved" => Table(("first", TreeRef(9))),
+            "ref_unknown_type" => Table(("first", Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.Missing")))),
+            "ref_with_fields" => Table(("first", Table(("$ref", 1L), ("distance", 1.0)))),
+            "id_duplicate" => Table(
+                ("first", Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.TreeDash"))),
+                ("second", Table(("$id", 1L), ("$type", "Acacia.Engine.Tests.TreeDash")))
+            ),
+            "set_duplicate" => Table(("numbers", Items(1L, 1L))),
+            "key_lone_dollar" => Table(("costs", Table(("$gold", 5L)))),
+            "key_not_canonical" => Table(("slots", Table(("+2", "a")))),
+            "key_duplicate_decoded" => Table(("resist", Table(("Fire", 0.5), ("fire", 0.25)))),
+            "enum_undeclared" => Table(("damageType", 99L), ("power", 5L)),
+            "unknown_key" => Table(("bogus", 1L), ("name", "jab"), ("power", 2L)),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+        };
 
-    private static object ReadInvalidTree(string name, byte[] bytes, TreeLoadMode mode) => name switch
-    {
-        "null_extra_key" => TreeSerializer.Read<TreeHolder>(bytes, mode),
-        "ref_unresolved" or "ref_unknown_type" or "ref_with_fields" or "id_duplicate" => TreeSerializer.Read<TreeAbilityBook>(bytes, mode),
-        "set_duplicate" or "key_lone_dollar" or "key_not_canonical" or "key_duplicate_decoded" =>
-            TreeSerializer.Read<TreeCollections>(bytes, mode),
-        "enum_undeclared" or "unknown_key" => TreeSerializer.Read<TreeAction>(bytes, mode),
-        _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
-    };
+    private static object ReadInvalidTree(string name, byte[] bytes, TreeLoadMode mode) =>
+        name switch
+        {
+            "null_extra_key" => TreeSerializer.Read<TreeHolder>(bytes, mode),
+            "ref_unresolved" or "ref_unknown_type" or "ref_with_fields" or "id_duplicate" =>
+                TreeSerializer.Read<TreeAbilityBook>(bytes, mode),
+            "set_duplicate" or "key_lone_dollar" or "key_not_canonical" or "key_duplicate_decoded" =>
+                TreeSerializer.Read<TreeCollections>(bytes, mode),
+            "enum_undeclared" or "unknown_key" => TreeSerializer.Read<TreeAction>(bytes, mode),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+        };
 }

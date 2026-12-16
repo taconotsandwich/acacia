@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
@@ -22,14 +21,17 @@ internal sealed partial class NativeNetBackend
                 string address = QuicEndpointResolver.ResolveOne(listener.Host, listener.Port).ToString();
                 NetworkServerIdentity? identity = listener.Identity ?? listener.WebSocketSecurity?.Identity;
                 NetworkServerCredentialSnapshot? snapshot = identity?.CreateCredentialSnapshot();
-                if (snapshot is not null) credentials.Add(snapshot);
+                if (snapshot is not null)
+                    credentials.Add(snapshot);
                 var origins = listener.AllowedOrigins.Select(Encoding.UTF8.GetBytes).ToArray();
                 listeners[index] = new FfiServerListener
                 {
                     Transport = (uint)listener.Transport,
                     Address = pins.Bytes(RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(options))),
-                    Path = listener.Transport == NetworkTransportKind.Quic ? default
-                        : pins.Bytes(RuntimeReferenceGuards.GetUtf8Bytes(listener.Path, nameof(options))),
+                    Path =
+                        listener.Transport == NetworkTransportKind.Quic
+                            ? default
+                            : pins.Bytes(RuntimeReferenceGuards.GetUtf8Bytes(listener.Path, nameof(options))),
                     Origins = pins.Slices(origins),
                     OriginCount = origins.Length,
                     Security = listener.Transport == NetworkTransportKind.Quic ? 1u : listener.WebSocketSecurity!.Mode,
@@ -44,9 +46,14 @@ internal sealed partial class NativeNetBackend
                 delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int, byte> validator = &ValidateJoinTicket;
                 fixed (FfiServerListener* pointer = listeners)
                 {
-                    uint status = NativeMethods.acacia_net_server_start((IntPtr)pointer, listeners.Length,
-                        hostMode ? (byte)1 : (byte)0, (IntPtr)validator,
-                        RuntimeGCHandle.ToIntPtr(handle), (IntPtr)(&validatorLease));
+                    uint status = NativeMethods.acacia_net_server_start(
+                        (IntPtr)pointer,
+                        listeners.Length,
+                        hostMode ? (byte)1 : (byte)0,
+                        (IntPtr)validator,
+                        RuntimeGCHandle.ToIntPtr(handle),
+                        (IntPtr)(&validatorLease)
+                    );
                     NetStatus.ThrowIfError(status, "acacia_net_server_start");
                 }
                 if (validatorLease == 0)
@@ -63,8 +70,10 @@ internal sealed partial class NativeNetBackend
         }
         finally
         {
-            if (handle.IsAllocated) handle.Free();
-            foreach (NetworkServerCredentialSnapshot snapshot in credentials) snapshot.Dispose();
+            if (handle.IsAllocated)
+                handle.Free();
+            foreach (NetworkServerCredentialSnapshot snapshot in credentials)
+                snapshot.Dispose();
         }
     }
 
@@ -76,9 +85,11 @@ internal sealed partial class NativeNetBackend
 
         internal IntPtr Slices(IReadOnlyList<byte[]> values)
         {
-            if (values.Count == 0) return IntPtr.Zero;
+            if (values.Count == 0)
+                return IntPtr.Zero;
             var slices = new FfiByteSlice[values.Count];
-            for (int i = 0; i < values.Count; i++) slices[i] = Bytes(values[i]);
+            for (int i = 0; i < values.Count; i++)
+                slices[i] = Bytes(values[i]);
             return Pin(slices);
         }
 
@@ -91,7 +102,8 @@ internal sealed partial class NativeNetBackend
 
         public void Dispose()
         {
-            foreach (RuntimeGCHandle handle in _handles) handle.Free();
+            foreach (RuntimeGCHandle handle in _handles)
+                handle.Free();
         }
     }
 }

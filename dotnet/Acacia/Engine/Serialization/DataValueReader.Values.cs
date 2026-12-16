@@ -10,17 +10,14 @@ public static partial class DataValueReader
     // numbers, exact array lengths. A value an engine type's constructor rejects (a colour
     // channel outside 0..1, a negative rectangle size) is a format error too.
 
-    public static sbyte ToSByte(object value) =>
-        (sbyte)IntegerInRange(value, sbyte.MinValue, sbyte.MaxValue, "SByte");
+    public static sbyte ToSByte(object value) => (sbyte)IntegerInRange(value, sbyte.MinValue, sbyte.MaxValue, "SByte");
 
-    public static short ToInt16(object value) =>
-        (short)IntegerInRange(value, short.MinValue, short.MaxValue, "Int16");
+    public static short ToInt16(object value) => (short)IntegerInRange(value, short.MinValue, short.MaxValue, "Int16");
 
     public static ushort ToUInt16(object value) =>
         (ushort)IntegerInRange(value, ushort.MinValue, ushort.MaxValue, "UInt16");
 
-    public static uint ToUInt32(object value) =>
-        (uint)IntegerInRange(value, uint.MinValue, uint.MaxValue, "UInt32");
+    public static uint ToUInt32(object value) => (uint)IntegerInRange(value, uint.MinValue, uint.MaxValue, "UInt32");
 
     /// <summary>A ulong is stored as the bit pattern of an i64, so every integer reads.</summary>
     public static ulong ToUInt64(object value) => unchecked((ulong)ToInt64(value));
@@ -37,8 +34,7 @@ public static partial class DataValueReader
             : throw Expected("a GUID in xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx form", value);
 
     /// <summary>An entity handle is its raw 64 bits, meaningful only within the world that wrote it.</summary>
-    public static EntityRef ToEntityRef(object value) =>
-        new(new Entity { Bits = unchecked((ulong)ToInt64(value)) });
+    public static EntityRef ToEntityRef(object value) => new(new Entity { Bits = unchecked((ulong)ToInt64(value)) });
 
     /// <summary>16 numbers, row by row.</summary>
     public static Matrix4x4 ToMatrix4x4(object value)
@@ -48,10 +44,23 @@ public static partial class DataValueReader
         for (int i = 0; i < 16; i++)
             m[i] = ToFiniteSingle(list[i], i.ToString(CultureInfo.InvariantCulture));
         return new Matrix4x4(
-            m[0], m[1], m[2], m[3],
-            m[4], m[5], m[6], m[7],
-            m[8], m[9], m[10], m[11],
-            m[12], m[13], m[14], m[15]);
+            m[0],
+            m[1],
+            m[2],
+            m[3],
+            m[4],
+            m[5],
+            m[6],
+            m[7],
+            m[8],
+            m[9],
+            m[10],
+            m[11],
+            m[12],
+            m[13],
+            m[14],
+            m[15]
+        );
     }
 
     /// <summary><c>[r, g, b]</c> or <c>[r, g, b, a]</c>, each in 0..1; alpha defaults to 1.</summary>
@@ -80,7 +89,8 @@ public static partial class DataValueReader
             ByteItem(list[0], "r"),
             ByteItem(list[1], "g"),
             ByteItem(list[2], "b"),
-            list.Count == 4 ? ByteItem(list[3], "a") : byte.MaxValue);
+            list.Count == 4 ? ByteItem(list[3], "a") : byte.MaxValue
+        );
     }
 
     /// <summary><c>[x, y, width, height]</c>.</summary>
@@ -91,7 +101,8 @@ public static partial class DataValueReader
             ToFiniteSingle(list[0], "x"),
             ToFiniteSingle(list[1], "y"),
             ToFiniteSingle(list[2], "width"),
-            ToFiniteSingle(list[3], "height"));
+            ToFiniteSingle(list[3], "height")
+        );
     }
 
     /// <summary><c>[x, y, width, height]</c>, the size not negative.</summary>
@@ -134,15 +145,20 @@ public static partial class DataValueReader
     /// declares (a cast integer, a <c>[Flags]</c> combination) cannot be read back by
     /// <see cref="ToEnum{TEnum}"/>, so it is an error here.
     /// </summary>
-    public static string EnumName<TEnum>(TEnum value) where TEnum : struct, Enum =>
-        Enum.GetName(value) ?? throw Undeclared(typeof(TEnum), value);
+    public static string EnumName<TEnum>(TEnum value)
+        where TEnum : struct, Enum => Enum.GetName(value) ?? throw Undeclared(typeof(TEnum), value);
 
-    /// <summary>The enum write rule for a type known only at run time; <paramref name="field"/> names the value in errors.</summary>
+    /// <summary>
+    /// The enum write rule for a type known only at run time; <paramref name="field"/> names the value in errors.
+    /// </summary>
     internal static string EnumName(Type enumType, object value, string? field) =>
         Enum.GetName(enumType, value) ?? throw Undeclared(enumType, value, field);
 
     private static FormatException Undeclared(Type enumType, object value, string? field = null) =>
-        new($"{FieldPrefix(field)}{Convert.ToString(value, CultureInfo.InvariantCulture)} is not a declared {enumType.Name} member, so it cannot be stored.");
+        new(
+            $"{FieldPrefix(field)}{Convert.ToString(value, CultureInfo.InvariantCulture)} is not a declared "
+                + $"{enumType.Name} member, so it cannot be stored."
+        );
 
     private static List<object> RequireArray(object value, int least, int most, string name)
     {

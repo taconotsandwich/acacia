@@ -60,9 +60,10 @@ public sealed class TextureAtlasAsset : Asset
                 if (status == StatusCode.ComponentNotFound)
                     return null;
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe("TextureAtlas is not loaded", status));
-                return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+                    throw new InvalidOperationException(NativeErrors.Describe("TextureAtlas is not loaded", status));
+                return AssetRef<TextureAsset>.From(
+                    AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)))
+                );
             }
         }
     }
@@ -77,13 +78,18 @@ public sealed class TextureAtlasAsset : Asset
         fixed (byte* namePtr = nameBytes)
         {
             status = NativeMethods.acacia_texture_atlas_sprite_id_for_name(
-                Handle, (IntPtr)namePtr, nameBytes.Length, (IntPtr)idBytes);
+                Handle,
+                (IntPtr)namePtr,
+                nameBytes.Length,
+                (IntPtr)idBytes
+            );
         }
         if (status == StatusCode.InvalidArgument)
             return null;
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
-                NativeErrors.Describe($"TextureAtlas lookup failed for '{name}'", status));
+                NativeErrors.Describe($"TextureAtlas lookup failed for '{name}'", status)
+            );
         return AssetRef<SpriteAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
     }
 
@@ -92,8 +98,7 @@ public sealed class TextureAtlasAsset : Asset
     public AssetRef<SpriteAsset> GetByName(string name)
     {
         return TryGetByName(name)
-            ?? throw new KeyNotFoundException(
-                $"TextureAtlas '{Id}' has no sprite named '{name}'.");
+            ?? throw new KeyNotFoundException($"TextureAtlas '{Id}' has no sprite named '{name}'.");
     }
 
     /// <summary>Return the sprite reference at the given packed index.</summary>
@@ -102,11 +107,11 @@ public sealed class TextureAtlasAsset : Asset
         if (index < 0)
             throw new ArgumentOutOfRangeException(nameof(index));
         byte* idBytes = stackalloc byte[16];
-        StatusCode status = NativeMethods.acacia_texture_atlas_sprite_id_at(
-            Handle, index, (IntPtr)idBytes);
+        StatusCode status = NativeMethods.acacia_texture_atlas_sprite_id_at(Handle, index, (IntPtr)idBytes);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
-                NativeErrors.Describe($"TextureAtlas index {index} is invalid", status));
+                NativeErrors.Describe($"TextureAtlas index {index} is invalid", status)
+            );
         return AssetRef<SpriteAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
     }
 
@@ -119,23 +124,20 @@ public sealed class TextureAtlasAsset : Asset
         string[] names = new string[count];
         for (int i = 0; i < count; i++)
         {
-            int len = NativeMethods.acacia_texture_atlas_sprite_name_at(
-                Handle, i, IntPtr.Zero, 0);
+            int len = NativeMethods.acacia_texture_atlas_sprite_name_at(Handle, i, IntPtr.Zero, 0);
             if (len < 0)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
+                throw new InvalidOperationException(NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
             if (len == 0)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"TextureAtlas sprite name at {i} must not be empty."));
+                    NativeErrors.Describe($"TextureAtlas sprite name at {i} must not be empty.")
+                );
 
             byte[] buffer = new byte[len];
             fixed (byte* ptr = buffer)
             {
-                int copied = NativeMethods.acacia_texture_atlas_sprite_name_at(
-                    Handle, i, (IntPtr)ptr, buffer.Length);
+                int copied = NativeMethods.acacia_texture_atlas_sprite_name_at(Handle, i, (IntPtr)ptr, buffer.Length);
                 if (copied != buffer.Length)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
+                    throw new InvalidOperationException(NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
             }
             names[i] = RuntimeReferenceGuards.GetUtf8String(buffer);
         }

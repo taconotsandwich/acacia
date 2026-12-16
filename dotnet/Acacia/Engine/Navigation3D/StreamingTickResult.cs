@@ -14,12 +14,7 @@ public readonly struct StreamingTickResult
     public uint Failed { get; }
     public uint ExcessInRange { get; }
 
-    public StreamingTickResult(
-        uint loaded,
-        uint unloaded,
-        uint pending,
-        uint failed,
-        uint excessInRange)
+    public StreamingTickResult(uint loaded, uint unloaded, uint pending, uint failed, uint excessInRange)
     {
         Loaded = loaded;
         Unloaded = unloaded;
@@ -28,6 +23,5 @@ public readonly struct StreamingTickResult
         ExcessInRange = excessInRange;
     }
 
-    public bool IsSteadyState =>
-        Loaded == 0 && Unloaded == 0 && Pending == 0 && Failed == 0 && ExcessInRange == 0;
+    public bool IsSteadyState => Loaded == 0 && Unloaded == 0 && Pending == 0 && Failed == 0 && ExcessInRange == 0;
 }

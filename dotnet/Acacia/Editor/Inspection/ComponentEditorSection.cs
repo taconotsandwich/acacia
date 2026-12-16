@@ -1,6 +1,3 @@
-using Acacia.Editor.World;
-using Acacia.Engine.UI;
-
 namespace Acacia.Editor.Inspection;
 
 /// <summary>
@@ -14,7 +11,8 @@ internal sealed record ComponentEditorSection(
     string Node,
     IReadOnlyList<string> Nodes,
     string ComponentType,
-    DrawnField? Field = null)
+    DrawnField? Field = null
+)
 {
     public bool Equals(ComponentEditorSection? other) =>
         other is not null

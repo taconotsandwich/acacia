@@ -11,7 +11,8 @@ namespace Acacia.Engine.Tests;
 public class BehaviorSwapAndDeterminismTests
 {
     private static (BehaviorGraphDescriptor Descriptor, LeafTable Leaves) BuildTwoStateGraph(
-        out System.Func<bool> trigger)
+        out System.Func<bool> trigger
+    )
     {
         bool go = false;
         trigger = () => go;
@@ -235,10 +236,7 @@ public class BehaviorSwapAndDeterminismTests
             leaves.Condition("True", () => true);
 
             var b = new GraphBuilder();
-            b.Bt("Root", root: true).Root(
-                Repeat(
-                    Sequence(Wait(0.3f), Condition("True")),
-                    count: -1));
+            b.Bt("Root", root: true).Root(Repeat(Sequence(Wait(0.3f), Condition("True")), count: -1));
 
             var runner = new ManagedBehaviorOracle(b.Build(), leaves);
 

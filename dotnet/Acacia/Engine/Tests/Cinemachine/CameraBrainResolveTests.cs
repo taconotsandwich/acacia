@@ -12,15 +12,16 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// </summary>
 public class CameraBrainResolveTests
 {
-    private static CameraState3D StateAt(Vector3 position) => new CameraState3D
-    {
-        Position = position,
-        Rotation = Quaternion.Identity,
-        FieldOfView = 60f,
-        NearClip = 0.1f,
-        FarClip = 1000f,
-        Dutch = 0f,
-    };
+    private static CameraState3D StateAt(Vector3 position) =>
+        new CameraState3D
+        {
+            Position = position,
+            Rotation = Quaternion.Identity,
+            FieldOfView = 60f,
+            NearClip = 0.1f,
+            FarClip = 1000f,
+            Dutch = 0f,
+        };
 
     private static CameraBrain3D.Candidate Candidate(int priority, ulong index, Vector3 position) =>
         new CameraBrain3D.Candidate(priority, index, StateAt(position));
@@ -71,7 +72,7 @@ public class CameraBrainResolveTests
 
         var candidates = new List<CameraBrain3D.Candidate>
         {
-            Candidate(1, 1, new Vector3(1, 0, 0)),   // lowest index, but lower priority
+            Candidate(1, 1, new Vector3(1, 0, 0)), // lowest index, but lower priority
             Candidate(5, 99, new Vector3(99, 0, 0)), // highest priority wins
         };
 
@@ -126,18 +127,9 @@ public class CameraBrainResolveTests
 
         var aOnly = new List<CameraBrain3D.Candidate> { Candidate(10, 1, a) };
         // B wins by priority over A.
-        var withB = new List<CameraBrain3D.Candidate>
-        {
-            Candidate(10, 1, a),
-            Candidate(20, 2, b),
-        };
+        var withB = new List<CameraBrain3D.Candidate> { Candidate(10, 1, a), Candidate(20, 2, b) };
         // C wins by priority over both.
-        var withC = new List<CameraBrain3D.Candidate>
-        {
-            Candidate(10, 1, a),
-            Candidate(20, 2, b),
-            Candidate(30, 3, c),
-        };
+        var withC = new List<CameraBrain3D.Candidate> { Candidate(10, 1, a), Candidate(20, 2, b), Candidate(30, 3, c) };
 
         // Frame 0: settle on A (first activation snaps, no blend).
         CameraState3D s0 = brain.Resolve(aOnly, dt);
@@ -193,9 +185,7 @@ public class CameraBrainResolveTests
         float popBound = 2f * vAvg + 1e-3f;
 
         float interruptStep = (afterInterrupt.Position - stateAtInterrupt).Length();
-        Assert.True(
-            interruptStep <= popBound,
-            $"interrupt step {interruptStep} exceeded pop bound {popBound}");
+        Assert.True(interruptStep <= popBound, $"interrupt step {interruptStep} exceeded pop bound {popBound}");
 
         lastPos = afterInterrupt.Position;
         float elapsed = dt;
@@ -212,9 +202,7 @@ public class CameraBrainResolveTests
             Assert.Equal(analytic.Z, s.Position.Z, 4);
 
             float delta = (s.Position - lastPos).Length();
-            Assert.True(
-                delta <= popBound,
-                $"frame {i}: delta {delta} exceeded pop bound {popBound}");
+            Assert.True(delta <= popBound, $"frame {i}: delta {delta} exceeded pop bound {popBound}");
             lastPos = s.Position;
         }
 
@@ -236,7 +224,9 @@ public class CameraBrainResolveTests
 
         // Frame 0: first activation snaps to the VCam (no blend from a stale default).
         CameraState3D s0 = brain.Resolve(
-            new List<CameraBrain3D.Candidate> { Candidate(10, 1, new Vector3(0, 0, 0)) }, dt);
+            new List<CameraBrain3D.Candidate> { Candidate(10, 1, new Vector3(0, 0, 0)) },
+            dt
+        );
         Assert.Equal(0f, s0.Position.X);
         Assert.False(brain.IsBlending);
 
@@ -245,7 +235,9 @@ public class CameraBrainResolveTests
         for (int i = 1; i <= 30; i++)
         {
             CameraState3D s = brain.Resolve(
-                new List<CameraBrain3D.Candidate> { Candidate(10, 1, new Vector3(i, 0, 0)) }, dt);
+                new List<CameraBrain3D.Candidate> { Candidate(10, 1, new Vector3(i, 0, 0)) },
+                dt
+            );
             Assert.Equal(1UL, brain.ActiveVCam);
             Assert.False(brain.IsBlending);
             Assert.Equal((float)i, s.Position.X, 4);
@@ -270,7 +262,8 @@ public class CameraBrainResolveTests
                 Candidate(10, 1, new Vector3(0, 0, 0)),
                 Candidate(20, 2, new Vector3(100, 0, 0)),
             },
-            dt);
+            dt
+        );
         Assert.Equal(2UL, brain.ActiveVCam);
         Assert.True(brain.IsBlending);
         Assert.True(s.Position.X < 100f); // mid-blend, not snapped

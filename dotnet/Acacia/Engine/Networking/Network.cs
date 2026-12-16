@@ -38,32 +38,26 @@ public static partial class Network
     }
 
     /// <summary>True while a listening server is active in the default session.</summary>
-    public static bool IsServer =>
-        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsServer;
+    public static bool IsServer => SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsServer;
 
     /// <summary>True while a client is active in the default session.</summary>
-    public static bool IsClient =>
-        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsClient;
+    public static bool IsClient => SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsClient;
 
     /// <summary>True while both server and client roles are active (host mode).</summary>
-    public static bool IsHost =>
-        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsHost;
+    public static bool IsHost => SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsHost;
 
     /// <summary>Snapshot of currently-known connection ids in the default session.</summary>
     public static IReadOnlyCollection<ClientId> Connections =>
-        SessionManager.TryGetExistingDefault(out NetSession? session)
-            ? session.Connections
-            : Array.Empty<ClientId>();
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.Connections : Array.Empty<ClientId>();
 
     /// <summary>Retrieves the validated join-ticket principal for an accepted client.</summary>
-    public static bool TryGetAuthenticatedIdentity(
-        ClientId client,
-        out JoinTicketIdentity? identity) =>
+    public static bool TryGetAuthenticatedIdentity(ClientId client, out JoinTicketIdentity? identity) =>
         TryGetAuthenticatedIdentityFromExistingSession(client, out identity);
 
     private static bool TryGetAuthenticatedIdentityFromExistingSession(
         ClientId client,
-        out JoinTicketIdentity? identity)
+        out JoinTicketIdentity? identity
+    )
     {
         if (SessionManager.TryGetExistingDefault(out NetSession? session))
             return session.TryGetAuthenticatedIdentity(client, out identity);
@@ -73,32 +67,23 @@ public static partial class Network
 
     /// <summary>Detail carried by the most recently observed transport error.</summary>
     public static string LastErrorDetail =>
-        SessionManager.TryGetExistingDefault(out NetSession? session)
-            ? session.LastErrorDetail
-            : string.Empty;
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.LastErrorDetail : string.Empty;
 
     /// <summary>Whether <see cref="LastErrorDetail"/> was truncated by the native ABI.</summary>
     public static bool LastErrorDetailTruncated =>
-        SessionManager.TryGetExistingDefault(out NetSession? session)
-        && session.LastErrorDetailTruncated;
+        SessionManager.TryGetExistingDefault(out NetSession? session) && session.LastErrorDetailTruncated;
 
     /// <summary>Lifecycle events dropped from the engine-facing bounded queue.</summary>
     public static ulong EngineEventsDropped =>
-        SessionManager.TryGetExistingDefault(out NetSession? session)
-            ? session.EngineEventsDropped
-            : 0;
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.EngineEventsDropped : 0;
 
     /// <summary>Lifecycle events dropped from the managed-facing bounded queue.</summary>
     public static ulong ManagedEventsDropped =>
-        SessionManager.TryGetExistingDefault(out NetSession? session)
-            ? session.ManagedEventsDropped
-            : 0;
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.ManagedEventsDropped : 0;
 
     /// <summary>Latest engine-pump snapshot of the native runtime counters.</summary>
     public static NetStats Stats =>
-        SessionManager.TryGetExistingDefault(out NetSession? session)
-            ? session.Stats
-            : default;
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.Stats : default;
 
     /// <summary>Raised once per accepted remote peer.</summary>
     public static event Action<ClientId> ClientConnected
@@ -147,41 +132,34 @@ public static partial class Network
 
     /// <summary>Send a typed message to a target group.</summary>
     public static void Send<T>(in T message, SendTarget target, ChannelKind channel)
-        where T : struct, INetMessage
-        => SessionManager.Default.Send(in message, target, channel);
+        where T : struct, INetMessage => SessionManager.Default.Send(in message, target, channel);
 
     /// <summary>Send a typed message to a target group using the message type's default channel.</summary>
     public static void Send<T>(in T message, SendTarget target)
-        where T : struct, INetMessage
-        => SessionManager.Default.Send(in message, target);
+        where T : struct, INetMessage => SessionManager.Default.Send(in message, target);
 
     /// <summary>Send a typed message to a single connection.</summary>
     public static void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
-        where T : struct, INetMessage
-        => SessionManager.Default.Send(in message, targetClient, channel);
+        where T : struct, INetMessage => SessionManager.Default.Send(in message, targetClient, channel);
 
     /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
     public static void Send<T>(in T message, ClientId targetClient)
-        where T : struct, INetMessage
-        => SessionManager.Default.Send(in message, targetClient);
+        where T : struct, INetMessage => SessionManager.Default.Send(in message, targetClient);
 
     /// <summary>Broadcast a typed message to every connected peer.</summary>
     public static void Broadcast<T>(in T message, ChannelKind channel)
-        where T : struct, INetMessage
-        => SessionManager.Default.Broadcast(in message, channel);
+        where T : struct, INetMessage => SessionManager.Default.Broadcast(in message, channel);
 
     /// <summary>Broadcast a typed message using the message type's default channel.</summary>
     public static void Broadcast<T>(in T message)
-        where T : struct, INetMessage
-        => SessionManager.Default.Broadcast(in message);
+        where T : struct, INetMessage => SessionManager.Default.Broadcast(in message);
 
     /// <summary>
     /// Subscribe a handler for messages of type <typeparamref name="T"/>.
     /// Returns an <see cref="IDisposable"/> that unregisters the handler.
     /// </summary>
     public static IDisposable OnMessage<T>(Action<ClientId, T> handler)
-        where T : struct, INetMessage
-        => SessionManager.Default.OnMessage(handler);
+        where T : struct, INetMessage => SessionManager.Default.OnMessage(handler);
 
     /// <summary>
     /// W8.5 fix A8: the connection id the local app's "own client" appears
@@ -201,9 +179,7 @@ public static partial class Network
     /// FFI on every replicated entity per tick.</para>
     /// </remarks>
     public static ClientId LocalClientId =>
-        SessionManager.TryGetExistingDefault(out NetSession? session)
-            ? session.LocalClientId
-            : ClientId.None;
+        SessionManager.TryGetExistingDefault(out NetSession? session) ? session.LocalClientId : ClientId.None;
 
     /// <summary>Send generated raw payload bytes to a single connection.</summary>
     public static uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>

@@ -7,13 +7,14 @@ public sealed partial class Tier1FieldWeavePass
 {
     private static bool CanCarryAggregateMutation(TypeReference type)
     {
-        if (ScalarTagForType(type) is not null || type.FullName == StringFullName ||
-            type is GenericInstanceType asset &&
-            IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
-            type is GenericInstanceType nullable &&
-            nullable.ElementType.FullName == "System.Nullable`1" ||
-            InheritsFrom(type, NodeFullName) ||
-            InheritsFrom(type, ComponentFullName))
+        if (
+            ScalarTagForType(type) is not null
+            || type.FullName == StringFullName
+            || type is GenericInstanceType asset && IsExactEngineType(asset.ElementType, AssetRefOpenTypeName)
+            || type is GenericInstanceType nullable && nullable.ElementType.FullName == "System.Nullable`1"
+            || InheritsFrom(type, NodeFullName)
+            || InheritsFrom(type, ComponentFullName)
+        )
         {
             return false;
         }
@@ -26,9 +27,12 @@ public sealed partial class Tier1FieldWeavePass
         {
             return false;
         }
-        return definition.IsSerializable || type is GenericInstanceType generic &&
-            generic.ElementType.FullName is ListOpenTypeFullName or DictionaryOpenTypeFullName or
-                HashSetOpenTypeFullName;
+        return definition.IsSerializable
+            || type is GenericInstanceType generic
+                && generic.ElementType.FullName
+                    is ListOpenTypeFullName
+                        or DictionaryOpenTypeFullName
+                        or HashSetOpenTypeFullName;
     }
 
     // A direct [Reference] slot holds the identity of a separately stored reference
@@ -38,10 +42,14 @@ public sealed partial class Tier1FieldWeavePass
     // by the aggregate and keeps carrying mutations.
     private static bool IsReferenceIdentitySlot(FieldReference field)
     {
-        if (field.FieldType is ArrayType ||
-            field.FieldType is GenericInstanceType collection &&
-            collection.ElementType.FullName is ListOpenTypeFullName or
-                DictionaryOpenTypeFullName or HashSetOpenTypeFullName)
+        if (
+            field.FieldType is ArrayType
+            || field.FieldType is GenericInstanceType collection
+                && collection.ElementType.FullName
+                    is ListOpenTypeFullName
+                        or DictionaryOpenTypeFullName
+                        or HashSetOpenTypeFullName
+        )
         {
             return false;
         }
@@ -54,9 +62,9 @@ public sealed partial class Tier1FieldWeavePass
         {
             return false;
         }
-        return definition?.CustomAttributes.Any(attribute => IsExactEngineType(
-            attribute.AttributeType,
-            ManagedTypeNames.ReferenceAttribute)) == true;
+        return definition?.CustomAttributes.Any(attribute =>
+                IsExactEngineType(attribute.AttributeType, ManagedTypeNames.ReferenceAttribute)
+            ) == true;
     }
 
     private static bool IsKnownNonMutatingAggregateCall(MethodReference method)
@@ -68,14 +76,19 @@ public sealed partial class Tier1FieldWeavePass
         string declaringType = method.DeclaringType is GenericInstanceType generic
             ? generic.ElementType.FullName
             : method.DeclaringType.FullName;
-        if (declaringType is not (ListOpenTypeFullName or DictionaryOpenTypeFullName or
-            HashSetOpenTypeFullName))
+        if (declaringType is not (ListOpenTypeFullName or DictionaryOpenTypeFullName or HashSetOpenTypeFullName))
         {
             return false;
         }
-        return method.Name.StartsWith("get_", System.StringComparison.Ordinal) ||
-               method.Name is "Contains" or "ContainsKey" or "TryGetValue" or
-                   "GetValueOrDefault" or "GetEnumerator" or "CopyTo" or "IndexOf";
+        return method.Name.StartsWith("get_", System.StringComparison.Ordinal)
+            || method.Name
+                is "Contains"
+                    or "ContainsKey"
+                    or "TryGetValue"
+                    or "GetValueOrDefault"
+                    or "GetEnumerator"
+                    or "CopyTo"
+                    or "IndexOf";
     }
 
     private static bool IsProvablyReadOnlyAggregateGetter(MethodReference method)
@@ -103,11 +116,30 @@ public sealed partial class Tier1FieldWeavePass
         }
         foreach (Instruction instruction in target.Body.Instructions)
         {
-            if (instruction.OpCode.Code is Code.Stfld or Code.Stsfld or Code.Stobj or
-                Code.Initobj or Code.Cpobj or Code.Cpblk or Code.Initblk or Code.Stind_I or
-                Code.Stind_I1 or Code.Stind_I2 or Code.Stind_I4 or Code.Stind_I8 or Code.Stind_R4 or
-                Code.Stind_R8 or Code.Stind_Ref or Code.Call or Code.Callvirt or Code.Calli or
-                Code.Newobj or Code.Throw or Code.Rethrow)
+            if (
+                instruction.OpCode.Code
+                is Code.Stfld
+                    or Code.Stsfld
+                    or Code.Stobj
+                    or Code.Initobj
+                    or Code.Cpobj
+                    or Code.Cpblk
+                    or Code.Initblk
+                    or Code.Stind_I
+                    or Code.Stind_I1
+                    or Code.Stind_I2
+                    or Code.Stind_I4
+                    or Code.Stind_I8
+                    or Code.Stind_R4
+                    or Code.Stind_R8
+                    or Code.Stind_Ref
+                    or Code.Call
+                    or Code.Callvirt
+                    or Code.Calli
+                    or Code.Newobj
+                    or Code.Throw
+                    or Code.Rethrow
+            )
             {
                 return false;
             }
@@ -115,8 +147,8 @@ public sealed partial class Tier1FieldWeavePass
         return true;
     }
 
-    private static bool AggregateCallReturnsMutationCarrier(MethodReference method)
-        => AggregateReturnTypeIsMutationCarrier(CloseAggregateCallReturnType(method));
+    private static bool AggregateCallReturnsMutationCarrier(MethodReference method) =>
+        AggregateReturnTypeIsMutationCarrier(CloseAggregateCallReturnType(method));
 
     private static bool AggregateReturnTypeIsMutationCarrier(TypeReference type)
     {
@@ -124,17 +156,21 @@ public sealed partial class Tier1FieldWeavePass
         {
             return true;
         }
-        if (type.FullName == "System.Void" || ScalarTagForType(type) is not null ||
-            type is GenericInstanceType asset &&
-            IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
-            InheritsFrom(type, NodeFullName) ||
-            InheritsFrom(type, ComponentFullName))
+        if (
+            type.FullName == "System.Void"
+            || ScalarTagForType(type) is not null
+            || type is GenericInstanceType asset && IsExactEngineType(asset.ElementType, AssetRefOpenTypeName)
+            || InheritsFrom(type, NodeFullName)
+            || InheritsFrom(type, ComponentFullName)
+        )
         {
             return false;
         }
-        if (type is GenericInstanceType nullable &&
-            nullable.ElementType.FullName == "System.Nullable`1" &&
-            nullable.GenericArguments.Count == 1)
+        if (
+            type is GenericInstanceType nullable
+            && nullable.ElementType.FullName == "System.Nullable`1"
+            && nullable.GenericArguments.Count == 1
+        )
         {
             return AggregateReturnTypeIsMutationCarrier(nullable.GenericArguments[0]);
         }
@@ -146,75 +182,61 @@ public sealed partial class Tier1FieldWeavePass
         TypeReference returnType = method.ReturnType;
         if (method is GenericInstanceMethod genericMethod)
         {
-            returnType = CloseAggregateMethodGenericType(
-                returnType,
-                genericMethod.GenericArguments,
-                returnType.Module);
+            returnType = CloseAggregateMethodGenericType(returnType, genericMethod.GenericArguments, returnType.Module);
         }
         TypeDefinition? owner = SafeResolve(method.DeclaringType);
         if (owner is null || method.DeclaringType is not GenericInstanceType)
         {
             return returnType;
         }
-        return CloseAggregateFieldType(
-            returnType.Module,
-            returnType,
-            owner,
-            method.DeclaringType);
+        return CloseAggregateFieldType(returnType.Module, returnType, owner, method.DeclaringType);
     }
 
     private static TypeReference CloseAggregateMethodGenericType(
         TypeReference type,
         IList<TypeReference> arguments,
-        ModuleDefinition module)
+        ModuleDefinition module
+    )
     {
-        if (type is GenericParameter parameter &&
-            parameter.Type == GenericParameterType.Method &&
-            parameter.Position < arguments.Count)
+        if (
+            type is GenericParameter parameter
+            && parameter.Type == GenericParameterType.Method
+            && parameter.Position < arguments.Count
+        )
         {
             return module.ImportReference(arguments[parameter.Position]);
         }
         if (type is ArrayType array)
         {
-            return new ArrayType(
-                CloseAggregateMethodGenericType(array.ElementType, arguments, module),
-                array.Rank);
+            return new ArrayType(CloseAggregateMethodGenericType(array.ElementType, arguments, module), array.Rank);
         }
         if (type is ByReferenceType byReference)
         {
-            return new ByReferenceType(
-                CloseAggregateMethodGenericType(byReference.ElementType, arguments, module));
+            return new ByReferenceType(CloseAggregateMethodGenericType(byReference.ElementType, arguments, module));
         }
         if (type is PointerType pointer)
         {
-            return new PointerType(
-                CloseAggregateMethodGenericType(pointer.ElementType, arguments, module));
+            return new PointerType(CloseAggregateMethodGenericType(pointer.ElementType, arguments, module));
         }
         if (type is GenericInstanceType generic)
         {
             var result = new GenericInstanceType(module.ImportReference(generic.ElementType));
             foreach (TypeReference argument in generic.GenericArguments)
             {
-                result.GenericArguments.Add(
-                    CloseAggregateMethodGenericType(argument, arguments, module));
+                result.GenericArguments.Add(CloseAggregateMethodGenericType(argument, arguments, module));
             }
             return result;
         }
         return module.ImportReference(type);
     }
 
-    private static bool AggregateCallConsumesTokenReceiver(
-        MethodReference method,
-        IReadOnlyList<AddressToken?> popped)
+    private static bool AggregateCallConsumesTokenReceiver(MethodReference method, IReadOnlyList<AddressToken?> popped)
     {
         int receiverIndex = method.Parameters.Count;
-        return method.HasThis && receiverIndex < popped.Count &&
-               popped[receiverIndex] is not null;
+        return method.HasThis && receiverIndex < popped.Count && popped[receiverIndex] is not null;
     }
 
-    private static bool AggregateTokensAreValueArguments(
-        MethodReference method,
-        IReadOnlyList<AddressToken?> popped)
+    private static bool AggregateTokensAreValueArguments(MethodReference method, IReadOnlyList<AddressToken?> popped)
     {
         bool found = false;
         for (int parameterIndex = 0; parameterIndex < method.Parameters.Count; parameterIndex++)
@@ -224,8 +246,7 @@ public sealed partial class Tier1FieldWeavePass
             {
                 continue;
             }
-            if (popped[poppedIndex] is AddressToken argument &&
-                !IsValueType(argument.ValueType))
+            if (popped[poppedIndex] is AddressToken argument && !IsValueType(argument.ValueType))
             {
                 return false;
             }
@@ -243,9 +264,7 @@ public sealed partial class Tier1FieldWeavePass
         return found;
     }
 
-    private static string? AnalyzeReadonlyAddressCall(
-        Instruction call,
-        List<AddressToken?> popped)
+    private static string? AnalyzeReadonlyAddressCall(Instruction call, List<AddressToken?> popped)
     {
         if (call.Operand is not MethodReference called)
         {
@@ -261,9 +280,12 @@ public sealed partial class Tier1FieldWeavePass
         {
             return $"volatile operation '{called.FullName}' cannot be preserved across native ECS storage";
         }
-        if (declaringName is "System.Runtime.CompilerServices.Unsafe" or
-            "System.Runtime.InteropServices.MemoryMarshal" or
-            CollectionsMarshalFullName)
+        if (
+            declaringName
+            is "System.Runtime.CompilerServices.Unsafe"
+                or "System.Runtime.InteropServices.MemoryMarshal"
+                or CollectionsMarshalFullName
+        )
         {
             return $"unsafe ref operation '{called.FullName}' would expose native ECS storage";
         }
@@ -278,15 +300,13 @@ public sealed partial class Tier1FieldWeavePass
             int poppedIndex = parameterCount - 1 - parameterIndex;
             if (poppedIndex < popped.Count && popped[poppedIndex] is not null)
             {
-                return $"managed address is passed as ref/out/in parameter {parameterIndex + 1} " +
-                    $"to '{called.FullName}'";
+                return $"managed address is passed as ref/out/in parameter {parameterIndex + 1} "
+                    + $"to '{called.FullName}'";
             }
         }
 
         int receiverIndex = parameterCount;
-        AddressToken? receiver = called.HasThis && receiverIndex < popped.Count
-            ? popped[receiverIndex]
-            : null;
+        AddressToken? receiver = called.HasThis && receiverIndex < popped.Count ? popped[receiverIndex] : null;
         for (int i = 0; i < popped.Count; i++)
         {
             if (popped[i] is not null && i != receiverIndex)
@@ -300,23 +320,18 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         MethodDefinition? target = ResolveReadonlyCallTarget(called, receiver.ValueType);
-        if (target is null || !HasIsReadOnlyAttribute(target) &&
-            !HasIsReadOnlyAttribute(target.DeclaringType))
+        if (target is null || !HasIsReadOnlyAttribute(target) && !HasIsReadOnlyAttribute(target.DeclaringType))
         {
-            return $"mutable instance call '{called.FullName}' has no provable leaf write set; " +
-                "copy the whole value to a local, mutate it, then assign it back";
+            return $"mutable instance call '{called.FullName}' has no provable leaf write set; "
+                + "copy the whole value to a local, mutate it, then assign it back";
         }
 
         return null;
     }
 
-    private static MethodDefinition? ResolveReadonlyCallTarget(
-        MethodReference called,
-        TypeReference receiverType)
+    private static MethodDefinition? ResolveReadonlyCallTarget(MethodReference called, TypeReference receiverType)
     {
-        MethodReference signature = called is GenericInstanceMethod generic
-            ? generic.ElementMethod
-            : called;
+        MethodReference signature = called is GenericInstanceMethod generic ? generic.ElementMethod : called;
 
         try
         {
@@ -326,15 +341,14 @@ public sealed partial class Tier1FieldWeavePass
                 return resolved;
             }
         }
-        catch (AssemblyResolutionException)
-        {
-        }
+        catch (AssemblyResolutionException) { }
 
         TypeDefinition? receiver = SafeResolve(receiverType);
         if (receiver is not null)
         {
             MethodDefinition? concrete = receiver.Methods.FirstOrDefault(candidate =>
-                MethodSignatureMatches(candidate, signature));
+                MethodSignatureMatches(candidate, signature)
+            );
             if (concrete is not null)
             {
                 return concrete;
@@ -344,49 +358,54 @@ public sealed partial class Tier1FieldWeavePass
         return null;
     }
 
-    private static bool MethodSignatureMatches(
-        MethodDefinition candidate,
-        MethodReference signature)
+    private static bool MethodSignatureMatches(MethodDefinition candidate, MethodReference signature)
     {
-        return candidate.Name == signature.Name &&
-            candidate.HasThis == signature.HasThis &&
-            candidate.GenericParameters.Count == signature.GenericParameters.Count &&
-            candidate.Parameters.Count == signature.Parameters.Count &&
-            SignatureShape(candidate.ReturnType, candidate.DeclaringType) ==
-                SignatureShape(signature.ReturnType, signature.DeclaringType) &&
-            candidate.Parameters.Select(parameter => SignatureShape(
-                    parameter.ParameterType, candidate.DeclaringType))
+        return candidate.Name == signature.Name
+            && candidate.HasThis == signature.HasThis
+            && candidate.GenericParameters.Count == signature.GenericParameters.Count
+            && candidate.Parameters.Count == signature.Parameters.Count
+            && SignatureShape(candidate.ReturnType, candidate.DeclaringType)
+                == SignatureShape(signature.ReturnType, signature.DeclaringType)
+            && candidate
+                .Parameters.Select(parameter => SignatureShape(parameter.ParameterType, candidate.DeclaringType))
                 .SequenceEqual(
-                    signature.Parameters.Select(parameter => SignatureShape(
-                        parameter.ParameterType, signature.DeclaringType)),
-                    System.StringComparer.Ordinal);
+                    signature.Parameters.Select(parameter =>
+                        SignatureShape(parameter.ParameterType, signature.DeclaringType)
+                    ),
+                    System.StringComparer.Ordinal
+                );
     }
 
-    private static bool HasIsReadOnlyAttribute(ICustomAttributeProvider provider)
-        => provider.HasCustomAttributes && provider.CustomAttributes.Any(attribute =>
-            attribute.AttributeType.FullName ==
-                "System.Runtime.CompilerServices.IsReadOnlyAttribute");
+    private static bool HasIsReadOnlyAttribute(ICustomAttributeProvider provider) =>
+        provider.HasCustomAttributes
+        && provider.CustomAttributes.Any(attribute =>
+            attribute.AttributeType.FullName == "System.Runtime.CompilerServices.IsReadOnlyAttribute"
+        );
 
     private static bool IsByRefLike(TypeReference type)
     {
         TypeDefinition? definition = SafeResolve(type);
-        return definition is not null && definition.HasCustomAttributes &&
-            definition.CustomAttributes.Any(attribute =>
-                attribute.AttributeType.FullName ==
-                    "System.Runtime.CompilerServices.IsByRefLikeAttribute");
+        return definition is not null
+            && definition.HasCustomAttributes
+            && definition.CustomAttributes.Any(attribute =>
+                attribute.AttributeType.FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute"
+            );
     }
 
-    private static bool IsValueType(TypeReference type)
-        => type.IsValueType || SafeResolve(type)?.IsValueType == true;
+    private static bool IsValueType(TypeReference type) => type.IsValueType || SafeResolve(type)?.IsValueType == true;
 
     private static bool HasVolatileModifier(TypeReference type)
     {
-        for (TypeReference? current = type; current is TypeSpecification specification;
-             current = specification.ElementType)
+        for (
+            TypeReference? current = type;
+            current is TypeSpecification specification;
+            current = specification.ElementType
+        )
         {
-            if (current is RequiredModifierType required &&
-                required.ModifierType.FullName ==
-                    "System.Runtime.CompilerServices.IsVolatile")
+            if (
+                current is RequiredModifierType required
+                && required.ModifierType.FullName == "System.Runtime.CompilerServices.IsVolatile"
+            )
             {
                 return true;
             }
@@ -401,7 +420,8 @@ public sealed partial class Tier1FieldWeavePass
             string? error = prefix.OpCode.Code switch
             {
                 Code.Volatile => "volatile prefix cannot be preserved by ECS read/modify/write lowering",
-                Code.Unaligned => "unaligned managed-address access cannot be preserved by ECS read/modify/write lowering",
+                Code.Unaligned =>
+                    "unaligned managed-address access cannot be preserved by ECS read/modify/write lowering",
                 Code.Tail => "tail call cannot carry an ECS-backed managed address",
                 Code.Readonly => "readonly managed-address prefix is not valid for a writable ECS scratch value",
                 Code.No => "no-check prefix cannot be preserved by ECS read/modify/write lowering",
@@ -439,9 +459,11 @@ public sealed partial class Tier1FieldWeavePass
     private static List<Instruction> PrefixChain(Instruction instruction)
     {
         var prefixes = new List<Instruction>();
-        for (Instruction? current = instruction.Previous;
-             current is not null && current.OpCode.OpCodeType == OpCodeType.Prefix;
-             current = current.Previous)
+        for (
+            Instruction? current = instruction.Previous;
+            current is not null && current.OpCode.OpCodeType == OpCodeType.Prefix;
+            current = current.Previous
+        )
         {
             prefixes.Add(current);
         }
@@ -453,15 +475,16 @@ public sealed partial class Tier1FieldWeavePass
         MethodDefinition method,
         Instruction root,
         Instruction sink,
-        FieldDefinition arrayField)
+        FieldDefinition arrayField
+    )
     {
         var visited = new HashSet<MethodDefinition>();
         for (Instruction? current = root.Next; current is not null; current = current.Next)
         {
             if (IsStoreToField(current, arrayField))
             {
-                return $"the address region replaces array field '{arrayField.FullName}' after " +
-                    "capturing it; native ECS storage cannot represent the old array identity";
+                return $"the address region replaces array field '{arrayField.FullName}' after "
+                    + "capturing it; native ECS storage cannot represent the old array identity";
             }
 
             if (current.OpCode.Code == Code.Calli)
@@ -469,31 +492,30 @@ public sealed partial class Tier1FieldWeavePass
                 return "an indirect call may replace the captured array before address writeback";
             }
 
-            if (current.OpCode.Code is Code.Call or Code.Callvirt &&
-                current.Operand is MethodReference called)
+            if (current.OpCode.Code is Code.Call or Code.Callvirt && current.Operand is MethodReference called)
             {
                 MethodDefinition? target = TryResolveMethod(called);
                 if (target is null)
                 {
-                    return $"unresolved call '{called.FullName}' may replace the captured array " +
-                        "before address writeback";
+                    return $"unresolved call '{called.FullName}' may replace the captured array "
+                        + "before address writeback";
                 }
                 if (target.IsVirtual && !target.IsFinal && !target.DeclaringType.IsSealed)
                 {
-                    return $"virtual call '{called.FullName}' may replace the captured array " +
-                        "before address writeback";
+                    return $"virtual call '{called.FullName}' may replace the captured array "
+                        + "before address writeback";
                 }
 
                 if (target.Module != method.Module)
                 {
-                    return $"unproven external call '{called.FullName}' may replace array field " +
-                        $"'{arrayField.FullName}' after it was captured";
+                    return $"unproven external call '{called.FullName}' may replace array field "
+                        + $"'{arrayField.FullName}' after it was captured";
                 }
 
                 if (MethodCanReplaceArrayField(target, arrayField, visited))
                 {
-                    return $"call '{called.FullName}' may replace array field " +
-                        $"'{arrayField.FullName}' after it was captured";
+                    return $"call '{called.FullName}' may replace array field "
+                        + $"'{arrayField.FullName}' after it was captured";
                 }
             }
 
@@ -508,7 +530,8 @@ public sealed partial class Tier1FieldWeavePass
     private static bool MethodCanReplaceArrayField(
         MethodDefinition method,
         FieldDefinition arrayField,
-        HashSet<MethodDefinition> visited)
+        HashSet<MethodDefinition> visited
+    )
     {
         if (!method.HasBody)
         {
@@ -531,8 +554,10 @@ public sealed partial class Tier1FieldWeavePass
                 return true;
             }
 
-            if (instruction.OpCode.Code is not (Code.Call or Code.Callvirt) ||
-                instruction.Operand is not MethodReference called)
+            if (
+                instruction.OpCode.Code is not (Code.Call or Code.Callvirt)
+                || instruction.Operand is not MethodReference called
+            )
             {
                 continue;
             }
@@ -558,12 +583,9 @@ public sealed partial class Tier1FieldWeavePass
         return false;
     }
 
-    private static bool IsStoreToField(
-        Instruction instruction,
-        FieldDefinition expected)
+    private static bool IsStoreToField(Instruction instruction, FieldDefinition expected)
     {
-        if (instruction.OpCode != OpCodes.Stfld ||
-            instruction.Operand is not FieldReference field)
+        if (instruction.OpCode != OpCodes.Stfld || instruction.Operand is not FieldReference field)
         {
             return false;
         }
@@ -603,10 +625,11 @@ public sealed partial class Tier1FieldWeavePass
         FieldDefinition field,
         MethodDefinition method,
         Instruction at,
-        string reason)
-        => $"  cannot weave managed-address use rooted at ldflda/ldelema for " +
-           $"'{declaringType.FullName}.{field.Name}' in '{method.FullName}' at IL_{at.Offset:x4}: " +
-           $"{reason}";
+        string reason
+    ) =>
+        $"  cannot weave managed-address use rooted at ldflda/ldelema for "
+        + $"'{declaringType.FullName}.{field.Name}' in '{method.FullName}' at IL_{at.Offset:x4}: "
+        + $"{reason}";
 
     private static void ThrowManagedAddressDiagnostics(List<string> diagnostics)
     {
@@ -616,10 +639,10 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         throw new WeaverException(
-            "a managed address into an ECS-backed serialized field cannot be woven safely. Acacia " +
-            "supports only a non-escaping leaf read/modify/write within one basic block. Copy the value " +
-            "to a local, mutate it, then assign it back. Sites:\n" +
-            string.Join("\n", diagnostics));
+            "a managed address into an ECS-backed serialized field cannot be woven safely. Acacia "
+                + "supports only a non-escaping leaf read/modify/write within one basic block. Copy the value "
+                + "to a local, mutate it, then assign it back. Sites:\n"
+                + string.Join("\n", diagnostics)
+        );
     }
-
 }

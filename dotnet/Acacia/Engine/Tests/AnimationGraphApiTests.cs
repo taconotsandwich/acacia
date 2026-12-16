@@ -26,13 +26,11 @@ public class AnimationGraphApiTests
         var upperBody = graph.Slot("UpperBody");
 
         var idle = graph.Clip(idleClip);
-        var locomotion = graph.BlendSpace1D(speed)
-            .Entry(0f, walkClip)
-            .Entry(1f, runClip)
-            .Build();
+        var locomotion = graph.BlendSpace1D(speed).Entry(0f, walkClip).Entry(1f, runClip).Build();
         var groundedPose = graph.Blend(idle, locomotion, speed);
         var airPose = graph.Clip(jumpClip);
-        var channel = graph.PlaybackChannel()
+        var channel = graph
+            .PlaybackChannel()
             .State("Grounded", groundedPose, "Locomotion")
             .State("Air", airPose)
             .Build();
@@ -43,18 +41,26 @@ public class AnimationGraphApiTests
         Assert.Equal("HeroLocomotion", descriptor.Name);
         Assert.Equal(skeleton, descriptor.Skeleton);
         Assert.Equal(3, descriptor.Parameters.Count);
-        Assert.Contains(descriptor.Parameters, parameter => parameter.Id == speed.Id && parameter.Kind == AnimationParameterKind.Float);
-        Assert.Contains(descriptor.Parameters, parameter => parameter.Id == grounded.Id && parameter.Kind == AnimationParameterKind.Bool);
-        Assert.Contains(descriptor.Parameters, parameter => parameter.Id == jump.Id && parameter.Kind == AnimationParameterKind.Trigger);
+        Assert.Contains(descriptor.Parameters, parameter =>
+            parameter.Id == speed.Id && parameter.Kind == AnimationParameterKind.Float
+        );
+        Assert.Contains(descriptor.Parameters, parameter =>
+            parameter.Id == grounded.Id && parameter.Kind == AnimationParameterKind.Bool
+        );
+        Assert.Contains(descriptor.Parameters, parameter =>
+            parameter.Id == jump.Id && parameter.Kind == AnimationParameterKind.Trigger
+        );
         Assert.Single(descriptor.Slots);
         Assert.Equal(upperBody, descriptor.Slots[0]);
 
         var stateNode = Assert.IsType<AnimationPlaybackChannelNodeDescriptor>(
-            descriptor.Nodes.Single(node => node.Kind == AnimationNodeKind.PlaybackChannel));
+            descriptor.Nodes.Single(node => node.Kind == AnimationNodeKind.PlaybackChannel)
+        );
         Assert.Equal(new[] { "Grounded", "Air" }, stateNode.States.Select(state => state.Name));
 
         var montageNode = Assert.IsType<AnimationMontageSlotNodeDescriptor>(
-            descriptor.Nodes.Single(node => node.Kind == AnimationNodeKind.MontageSlot));
+            descriptor.Nodes.Single(node => node.Kind == AnimationNodeKind.MontageSlot)
+        );
         Assert.Equal(upperBody, montageNode.Slot);
         Assert.Equal(upperBodyMask, montageNode.Mask);
         Assert.Equal(montageNode.Id, descriptor.Output);
@@ -92,10 +98,9 @@ public class AnimationGraphApiTests
             rightFoot: 20,
             leftIkChain: new[] { new BoneIndex(8), new BoneIndex(9), new BoneIndex(10) },
             rightIkChain: new[] { new BoneIndex(18), new BoneIndex(19), new BoneIndex(20) },
-            hip: 0);
-        var fullBodyIk = graph.FullBodyIK(
-            footPlacement,
-            new[] { graph.FullBodyIKEffector(0, hipTarget, hipRotation) });
+            hip: 0
+        );
+        var fullBodyIk = graph.FullBodyIK(footPlacement, new[] { graph.FullBodyIKEffector(0, hipTarget, hipRotation) });
         var motionMatch = graph.MotionMatch(database);
         var output = graph.AdditiveBlend(motionMatch, fullBodyIk, weight);
 
@@ -108,7 +113,9 @@ public class AnimationGraphApiTests
         Assert.Contains(descriptor.Nodes, node => node.Kind == AnimationNodeKind.FootPlacement);
         Assert.Contains(descriptor.Nodes, node => node.Kind == AnimationNodeKind.FullBodyIK);
         Assert.Contains(descriptor.Nodes, node => node.Kind == AnimationNodeKind.MotionMatch);
-        Assert.Contains(descriptor.Parameters, parameter => parameter.Id == aimTarget.Id && parameter.Kind == AnimationParameterKind.Vector3);
+        Assert.Contains(descriptor.Parameters, parameter =>
+            parameter.Id == aimTarget.Id && parameter.Kind == AnimationParameterKind.Vector3
+        );
         Assert.Equal(output.Id, descriptor.Output);
     }
 
@@ -184,17 +191,35 @@ public class AnimationGraphApiTests
         var weight = graph.Float("weight", 1f);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraph.Create("BadFloat").Float("bad", float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraph.Create("BadVector").Vector3("bad", new Vector3(0f, float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AnimationGraph.Create("BadVector").Vector3("bad", new Vector3(0f, float.PositiveInfinity, 0f))
+        );
         Assert.Throws<ArgumentNullException>(() => AnimationBoneMask.From(null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(1.1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.Inertialize(pose, -0.01f));
         Assert.Throws<ArgumentNullException>(() => graph.IKChain(pose, null!, target, weight));
-        Assert.Throws<ArgumentOutOfRangeException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, (ChainIKSolver)255));
-        Assert.Throws<ArgumentOutOfRangeException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, maxIterations: 0));
-        Assert.Throws<ArgumentException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, pole: default(AnimationVector3)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => graph.LookAt(pose, new[] { new BoneIndex(0) }, target, chainWeights: new[] { float.NaN }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => graph.FullBodyIKEffector(0, target, pole, positionAlpha: 1.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, (ChainIKSolver)255)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, maxIterations: 0)
+        );
+        Assert.Throws<ArgumentException>(() =>
+            graph.IKChain(
+                pose,
+                new[] { new BoneIndex(0), new BoneIndex(1) },
+                target,
+                weight,
+                pole: default(AnimationVector3)
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            graph.LookAt(pose, new[] { new BoneIndex(0) }, target, chainWeights: new[] { float.NaN })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            graph.FullBodyIKEffector(0, target, pole, positionAlpha: 1.1f)
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => graph.MotionMatch(database, queryRate: 0));
         Assert.Throws<ArgumentException>(() => graph.MotionMatch(database, desiredVelocity: default(AnimationVector3)));
         Assert.Throws<ArgumentException>(() => graph.MotionMatch(database, desiredFacing: default(AnimationVector3)));
@@ -212,9 +237,7 @@ public class AnimationGraphApiTests
         blendSpace.Build();
         Assert.Throws<InvalidOperationException>(() => blendSpace.Entry(1f, clip));
 
-        var channel = graph.PlaybackChannel()
-            .State("Idle", pose)
-            .State("Run", pose);
+        var channel = graph.PlaybackChannel().State("Idle", pose).State("Run", pose);
         channel.Build();
         Assert.Throws<InvalidOperationException>(() => channel.State("Jump", pose));
 
@@ -237,29 +260,37 @@ public class AnimationGraphApiTests
             pose.Id,
             pose.Id,
             speed.Id,
-            new AnimationBoneMask(new[] { float.NaN }));
+            new AnimationBoneMask(new[] { float.NaN })
+        );
         var malformedGraph = new AnimationGraphDescriptor(
             "Malformed",
             default,
             descriptor.Parameters,
             descriptor.Slots,
             new AnimationNodeDescriptor[] { malformedMaskNode },
-            malformedMaskNode.Id);
+            malformedMaskNode.Id
+        );
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationGraphAsset { Descriptor = malformedGraph }.ToRuntimeBytes());
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AnimationGraphAsset { Descriptor = malformedGraph }.ToRuntimeBytes()
+        );
 
         var emptyChannel = new AnimationPlaybackChannelNodeDescriptor(
             new AnimationNodeId(101),
-            Array.Empty<AnimationStateDescriptor>());
+            Array.Empty<AnimationStateDescriptor>()
+        );
         var emptyChannelGraph = new AnimationGraphDescriptor(
             "EmptyChannel",
             default,
             descriptor.Parameters,
             descriptor.Slots,
             new AnimationNodeDescriptor[] { emptyChannel },
-            emptyChannel.Id);
+            emptyChannel.Id
+        );
 
-        Assert.Throws<InvalidOperationException>(() => new AnimationGraphAsset { Descriptor = emptyChannelGraph }.ToRuntimeBytes());
+        Assert.Throws<InvalidOperationException>(() =>
+            new AnimationGraphAsset { Descriptor = emptyChannelGraph }.ToRuntimeBytes()
+        );
     }
 
     [Fact]
@@ -270,17 +301,20 @@ public class AnimationGraphApiTests
         var graph = AnimationGraph.Create("Steering", skeleton);
         var desiredVelocity = graph.Vector3("desiredVelocity", new Vector3(0f, 0f, 1.5f));
         var desiredFacing = graph.Vector3("desiredFacing", Vector3.UnitX);
-        graph.Output(graph.MotionMatch(
-            database,
-            poseWeight: 0.8f,
-            trajectoryWeight: 1.3f,
-            queryRate: 4,
-            inertializeDuration: 0.18f,
-            changeThreshold: 0.27f,
-            asyncQueries: true,
-            desiredVelocity: desiredVelocity,
-            desiredFacing: desiredFacing,
-            steeringHalfLife: 0.4f));
+        graph.Output(
+            graph.MotionMatch(
+                database,
+                poseWeight: 0.8f,
+                trajectoryWeight: 1.3f,
+                queryRate: 4,
+                inertializeDuration: 0.18f,
+                changeThreshold: 0.27f,
+                asyncQueries: true,
+                desiredVelocity: desiredVelocity,
+                desiredFacing: desiredFacing,
+                steeringHalfLife: 0.4f
+            )
+        );
 
         // The Rust decoder test reads the same file: both writers must agree byte for byte.
         CheckSharedFixture("animation-graph-motion-match.bin", AnimationGraphBinary.Write(graph.Build()));
@@ -320,7 +354,8 @@ public class AnimationGraphApiTests
             descriptor.Parameters,
             descriptor.Slots,
             new AnimationNodeDescriptor[] { node with { SteeringHalfLife = halfLife } },
-            node.Id);
+            node.Id
+        );
 
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(malformed));
     }
@@ -344,7 +379,8 @@ public class AnimationGraphApiTests
             maxIterations: 12,
             convergenceThreshold: 0.002f,
             pole: pole,
-            softReach: 0.25f);
+            softReach: 0.25f
+        );
         var boneSetting = new AnimationFullBodyIKBoneSetting(
             2,
             RotationStiffness: 0.25f,
@@ -353,12 +389,16 @@ public class AnimationGraphApiTests
             UsePreferredAngles: true,
             XLimit: AnimationAxisLimit.Free,
             YLimit: AnimationAxisLimit.Locked,
-            ZLimit: AnimationAxisLimit.Limited(-30f, 45f));
-        graph.Output(graph.FullBodyIK(
-            chain,
-            new[] { graph.FullBodyIKEffector(4, target, targetRotation, 0.9f, 0.5f, 0.75f, 3) },
-            new[] { boneSetting },
-            new AnimationFullBodyIKSolverSettings(10, 1.2f, false, 60f, 1.1f, FullBodyIKRootBehavior.Pinned)));
+            ZLimit: AnimationAxisLimit.Limited(-30f, 45f)
+        );
+        graph.Output(
+            graph.FullBodyIK(
+                chain,
+                new[] { graph.FullBodyIKEffector(4, target, targetRotation, 0.9f, 0.5f, 0.75f, 3) },
+                new[] { boneSetting },
+                new AnimationFullBodyIKSolverSettings(10, 1.2f, false, 60f, 1.1f, FullBodyIKRootBehavior.Pinned)
+            )
+        );
 
         // The Rust decoder test reads the same file: both writers must agree byte for byte.
         CheckSharedFixture("animation-graph-ik.bin", AnimationGraphBinary.Write(graph.Build()));
@@ -378,7 +418,11 @@ public class AnimationGraphApiTests
     [InlineData(AnimationAxisLimitKind.Limited, float.NaN, 5f)]
     [InlineData(AnimationAxisLimitKind.Limited, 0f, float.PositiveInfinity)]
     [InlineData((AnimationAxisLimitKind)3, 0f, 0f)]
-    public void AnimationGraph_FullBodyIKRejectsInvalidAxisLimits(AnimationAxisLimitKind kind, float minDegrees, float maxDegrees)
+    public void AnimationGraph_FullBodyIKRejectsInvalidAxisLimits(
+        AnimationAxisLimitKind kind,
+        float minDegrees,
+        float maxDegrees
+    )
     {
         var limit = new AnimationAxisLimit(kind, minDegrees, maxDegrees);
         var graph = AnimationGraph.Create("BadAxisLimit");
@@ -386,7 +430,9 @@ public class AnimationGraphApiTests
         var rotation = graph.Vector3("rotation");
         var pose = graph.Clip(AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:ik")));
         var effectors = new[] { graph.FullBodyIKEffector(2, target, rotation) };
-        Assert.Throws<ArgumentOutOfRangeException>(() => graph.FullBodyIK(pose, effectors, new[] { new AnimationFullBodyIKBoneSetting(0, YLimit: limit) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            graph.FullBodyIK(pose, effectors, new[] { new AnimationFullBodyIKBoneSetting(0, YLimit: limit) })
+        );
 
         graph.Output(graph.FullBodyIK(pose, effectors, new[] { new AnimationFullBodyIKBoneSetting(0) }));
         var descriptor = graph.Build();
@@ -398,7 +444,8 @@ public class AnimationGraphApiTests
             descriptor.Parameters,
             descriptor.Slots,
             new AnimationNodeDescriptor[] { descriptor.Nodes[0], malformedNode },
-            malformedNode.Id);
+            malformedNode.Id
+        );
 
         Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraphBinary.Write(malformed));
     }

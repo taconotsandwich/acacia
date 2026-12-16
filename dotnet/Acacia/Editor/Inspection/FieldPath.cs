@@ -2,25 +2,28 @@ using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json.Nodes;
-using Acacia.Engine.Mathematics;
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor.Inspection;
 
 /// <summary>A field path read off a selector: member names and constant indices.</summary>
 internal sealed class FieldPath
 {
-    private readonly IReadOnlyList<(string? Name, int Index)> segments;
+    private readonly IReadOnlyList<(string? Name, int Index)> _segments;
 
     private FieldPath(IReadOnlyList<(string? Name, int Index)> segments)
     {
-        this.segments = segments;
-        Text = string.Concat(segments.Select((segment, position) => segment.Name switch
-        {
-            null => $"[{segment.Index.ToString(CultureInfo.InvariantCulture)}]",
-            var name when position == 0 => name,
-            var name => "." + name,
-        }));
+        _segments = segments;
+        Text = string.Concat(
+            segments.Select(
+                (segment, position) =>
+                    segment.Name switch
+                    {
+                        null => $"[{segment.Index.ToString(CultureInfo.InvariantCulture)}]",
+                        var name when position == 0 => name,
+                        var name => "." + name,
+                    }
+            )
+        );
     }
 
     public string Text { get; }
@@ -63,7 +66,7 @@ internal sealed class FieldPath
     public JsonNode? Find(JsonObject values)
     {
         JsonNode? current = values;
-        foreach (var segment in segments)
+        foreach (var segment in _segments)
         {
             current = Child(current, segment);
         }
@@ -74,12 +77,12 @@ internal sealed class FieldPath
     public void Replace(JsonObject values, JsonNode? node)
     {
         JsonNode? parent = values;
-        foreach (var segment in segments.Take(segments.Count - 1))
+        foreach (var segment in _segments.Take(_segments.Count - 1))
         {
             parent = Child(parent, segment);
         }
 
-        var (name, index) = segments[^1];
+        var (name, index) = _segments[^1];
         switch (parent)
         {
             case JsonObject container when name is not null && container.ContainsKey(name):
@@ -93,15 +96,15 @@ internal sealed class FieldPath
         }
     }
 
-    private JsonNode? Child(JsonNode? parent, (string? Name, int Index) segment) => (parent, segment.Name) switch
-    {
-        (JsonObject container, string name) when container.TryGetPropertyValue(name, out var child) => child,
-        (JsonArray items, null) when segment.Index < items.Count => items[segment.Index],
-        _ => throw Missing(),
-    };
+    private JsonNode? Child(JsonNode? parent, (string? Name, int Index) segment) =>
+        (parent, segment.Name) switch
+        {
+            (JsonObject container, string name) when container.TryGetPropertyValue(name, out var child) => child,
+            (JsonArray items, null) when segment.Index < items.Count => items[segment.Index],
+            _ => throw Missing(),
+        };
 
-    private ArgumentException Missing() =>
-        new($"The component has no serialized field '{Text}'.");
+    private ArgumentException Missing() => new($"The component has no serialized field '{Text}'.");
 
     private static int Index(Expression index, LambdaExpression field)
     {
@@ -123,6 +126,8 @@ internal sealed class FieldPath
     }
 
     private static ArgumentException Unsupported(LambdaExpression field) =>
-        new($"'{field}' must name a field of the script: s => s.Range, s => s.Settings.Range or s => s.Points[0].",
-            nameof(field));
+        new(
+            $"'{field}' must name a field of the script: s => s.Range, s => s.Settings.Range or s => s.Points[0].",
+            nameof(field)
+        );
 }

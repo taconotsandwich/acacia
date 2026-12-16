@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptRetirementIdentityRecord(
@@ -7,4 +6,5 @@ internal readonly record struct ScriptRetirementIdentityRecord(
     ulong TypeId,
     ulong LayoutId,
     ulong GcHandle,
-    ScriptRetirementReason Reason);
+    ScriptRetirementReason Reason
+);

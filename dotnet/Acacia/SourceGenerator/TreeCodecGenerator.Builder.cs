@@ -17,8 +17,10 @@ namespace Acacia.SourceGenerator
         {
             private readonly Compilation _compilation;
             private readonly BehaviourRegistrationGenerator.TreeReferenceModel _references;
-            private readonly Dictionary<INamedTypeSymbol, ObjectModel> _objects =
-                new Dictionary<INamedTypeSymbol, ObjectModel>(SymbolEqualityComparer.Default);
+            private readonly Dictionary<INamedTypeSymbol, ObjectModel> _objects = new Dictionary<
+                INamedTypeSymbol,
+                ObjectModel
+            >(SymbolEqualityComparer.Default);
             private readonly Dictionary<string, Shape> _shapes = new Dictionary<string, Shape>(StringComparer.Ordinal);
             private readonly Queue<ObjectModel> _pending = new Queue<ObjectModel>();
 
@@ -31,20 +33,31 @@ namespace Acacia.SourceGenerator
             /// <summary>Every object found, with a codec or not.</summary>
             public IEnumerable<ObjectModel> Objects => _objects.Values;
 
-            /// <summary>The roots of the compilation: its data assets and its <c>[Serializable]</c> classes and structs.</summary>
+            /// <summary>
+            /// The roots of the compilation: its data assets and its <c>[Serializable]</c> classes and structs.
+            /// </summary>
             public List<ObjectModel> AddRoots()
             {
                 var roots = new List<ObjectModel>();
-                foreach (INamedTypeSymbol type in BehaviourRegistrationGenerator.TreeReferenceModel.CompilationTypes(_compilation))
+                foreach (
+                    INamedTypeSymbol type in BehaviourRegistrationGenerator.TreeReferenceModel.CompilationTypes(
+                        _compilation
+                    )
+                )
                 {
                     if (!IsRootCandidate(type))
                         continue;
                     if (AddWindowRoot(type, roots))
                         continue;
-                    bool dataAsset = type.TypeKind == TypeKind.Class
-                        && GeneratorTypes.InheritsFrom(type, "AcaciaDataAsset");
-                    if (!dataAsset &&
-                        (!GeneratorTypes.HasSerializableAttribute(type) || GeneratorTypes.InheritsFrom(type, "Component")))
+                    bool dataAsset =
+                        type.TypeKind == TypeKind.Class && GeneratorTypes.InheritsFrom(type, "AcaciaDataAsset");
+                    if (
+                        !dataAsset
+                        && (
+                            !GeneratorTypes.HasSerializableAttribute(type)
+                            || GeneratorTypes.InheritsFrom(type, "Component")
+                        )
+                    )
                     {
                         continue;
                     }
@@ -89,8 +102,8 @@ namespace Acacia.SourceGenerator
                         }
                     }
                 }
-                List<ObjectModel> supported = _objects.Values
-                    .Where(model => model.Problem == null)
+                List<ObjectModel> supported = _objects
+                    .Values.Where(model => model.Problem == null)
                     .OrderBy(model => model.Canonical, StringComparer.Ordinal)
                     .ToList();
                 for (int index = 0; index < supported.Count; index++)
@@ -121,8 +134,12 @@ namespace Acacia.SourceGenerator
                     type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                     type.CanonicalName(),
                     type.TypeKind == TypeKind.Class,
-                    SymbolEqualityComparer.Default.Equals(type.OriginalDefinition.ContainingAssembly, _compilation.Assembly),
-                    dataAsset);
+                    SymbolEqualityComparer.Default.Equals(
+                        type.OriginalDefinition.ContainingAssembly,
+                        _compilation.Assembly
+                    ),
+                    dataAsset
+                );
                 model.Problem = ObjectProblem(type, dataAsset);
                 _objects.Add(type, model);
                 _pending.Enqueue(model);
@@ -149,8 +166,11 @@ namespace Acacia.SourceGenerator
                     return GeneratorTypes.HasCallableParameterlessConstructor(type, _compilation);
                 foreach (IMethodSymbol constructor in type.InstanceConstructors)
                 {
-                    if (constructor.Parameters.Length == 0 && !constructor.IsImplicitlyDeclared &&
-                        !_compilation.IsSymbolAccessibleWithin(constructor, _compilation.Assembly))
+                    if (
+                        constructor.Parameters.Length == 0
+                        && !constructor.IsImplicitlyDeclared
+                        && !_compilation.IsSymbolAccessibleWithin(constructor, _compilation.Assembly)
+                    )
                     {
                         return false;
                     }
@@ -174,12 +194,14 @@ namespace Acacia.SourceGenerator
                         model.Problem = new Problem(
                             field.Type.ToDisplayString(),
                             "a non-public field of a type nested in a generic type cannot be reached",
-                            field);
+                            field
+                        );
                         return;
                     }
-                    string? ownerCast = !needsAccessor && GeneratorFields.FindHidingField(type, field) != null
-                        ? field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                        : null;
+                    string? ownerCast =
+                        !needsAccessor && GeneratorFields.FindHidingField(type, field) != null
+                            ? field.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                            : null;
                     Shape shape = BehaviourRegistrationGenerator.TreeReferenceModel.IsReference(field)
                         ? ReferenceFieldShape(field)
                         : ValueShape(field.Type);
@@ -229,8 +251,10 @@ namespace Acacia.SourceGenerator
                     return Unsupported(type, "the type has no tree encoding");
                 if (named.SpecialType == SpecialType.System_Object || named.TypeKind == TypeKind.Delegate)
                     return Unsupported(type, "the type has no tree encoding");
-                if (GeneratorTypes.InheritsFrom(named, "AcaciaDataAsset")
-                    || GeneratorTypes.InheritsFrom(named, "Component"))
+                if (
+                    GeneratorTypes.InheritsFrom(named, "AcaciaDataAsset")
+                    || GeneratorTypes.InheritsFrom(named, "Component")
+                )
                     return Unsupported(type, "an asset or component is stored by reference, not by value");
                 if (IsWindow(named))
                     return WindowValue(type);
@@ -250,12 +274,15 @@ namespace Acacia.SourceGenerator
                 KeyKind? keys = TreeLeaves.KeyKindOf(keyType);
                 if (keys == null)
                     return Unsupported(type, "a dictionary key is a string, an enum or an integer");
-                return Cached(Shape.Dictionary(
-                    type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                    keys.Value,
-                    keyType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                    TreeLeaves.FormerMembers(keyType),
-                    value));
+                return Cached(
+                    Shape.Dictionary(
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        keys.Value,
+                        keyType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        TreeLeaves.FormerMembers(keyType),
+                        value
+                    )
+                );
             }
 
             /// <summary>
@@ -273,10 +300,13 @@ namespace Acacia.SourceGenerator
                     return Unsupported(type, unclosed);
                 ITypeSymbol role = RoleOf(type);
                 var models = implementers.Select(implementer => Object(implementer, dataAsset: false)).ToList();
-                Shape reference = Cached(Shape.Reference(
-                    role.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                    role.CanonicalName(),
-                    models));
+                Shape reference = Cached(
+                    Shape.Reference(
+                        role.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        role.CanonicalName(),
+                        models
+                    )
+                );
                 string code = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
                 if (type is IArrayTypeSymbol)
                     return Cached(Shape.Collection(ShapeKind.Array, code, reference));
@@ -293,7 +323,10 @@ namespace Acacia.SourceGenerator
             {
                 if (type is IArrayTypeSymbol array)
                     return array.ElementType;
-                if (GeneratorTypes.IsListType(type, out ITypeSymbol? element) || GeneratorTypes.IsHashSetType(type, out element))
+                if (
+                    GeneratorTypes.IsListType(type, out ITypeSymbol? element)
+                    || GeneratorTypes.IsHashSetType(type, out element)
+                )
                     return element!;
                 if (GeneratorTypes.IsDictionaryType(type, out _, out ITypeSymbol? value))
                     return value!;
@@ -311,7 +344,8 @@ namespace Acacia.SourceGenerator
             private static Shape Unsupported(ITypeSymbol type, string detail) =>
                 Shape.Unsupported(
                     type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                    new Problem(type.ToDisplayString(), detail));
+                    new Problem(type.ToDisplayString(), detail)
+                );
 
             private static Problem? ProblemOf(Shape shape)
             {
@@ -327,7 +361,9 @@ namespace Acacia.SourceGenerator
                 return shape.Element == null ? null : ProblemOf(shape.Element);
             }
 
-            /// <summary>True when generated code at the top level of the compilation can name <paramref name="type"/>.</summary>
+            /// <summary>
+            /// True when generated code at the top level of the compilation can name <paramref name="type"/>.
+            /// </summary>
             private bool IsAccessible(ITypeSymbol type)
             {
                 switch (type)
@@ -335,7 +371,10 @@ namespace Acacia.SourceGenerator
                     case IArrayTypeSymbol array:
                         return IsAccessible(array.ElementType);
                     case INamedTypeSymbol named:
-                        if (named.IsFileLocal || !_compilation.IsSymbolAccessibleWithin(named.OriginalDefinition, _compilation.Assembly))
+                        if (
+                            named.IsFileLocal
+                            || !_compilation.IsSymbolAccessibleWithin(named.OriginalDefinition, _compilation.Assembly)
+                        )
                             return false;
                         for (INamedTypeSymbol? current = named; current != null; current = current.ContainingType)
                         {

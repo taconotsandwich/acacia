@@ -49,7 +49,12 @@ public static class Water
         try
         {
             for (int i = 0; i < count; i++)
-                nativePositions[i] = new Vec3 { X = positions[i].X, Y = positions[i].Y, Z = positions[i].Z };
+                nativePositions[i] = new Vec3
+                {
+                    X = positions[i].X,
+                    Y = positions[i].Y,
+                    Z = positions[i].Z,
+                };
 
             unsafe
             {
@@ -61,7 +66,8 @@ public static class Water
                         (IntPtr)positionPtr,
                         (IntPtr)samplePtr,
                         (IntPtr)foundPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     if (status != StatusCode.Ok)
                         throw new InvalidOperationException(NativeErrors.Describe("Water sample batch failed", status));
                 }
@@ -80,7 +86,8 @@ public static class Water
                 samples[i] = new WaterSample(
                     native.Height,
                     new Vector3(native.Normal.X, native.Normal.Y, native.Normal.Z),
-                    native.ErrorBound);
+                    native.ErrorBound
+                );
                 hits++;
             }
             return hits;

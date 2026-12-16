@@ -9,7 +9,8 @@ internal interface IHttpServerBackend : IAsyncDisposable
         IReadOnlyList<HttpBackendRoute> routes,
         HttpBackendDispatcher dispatcher,
         HttpWorldPump worldPump,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     ValueTask StopAsync(CancellationToken cancellationToken);
 

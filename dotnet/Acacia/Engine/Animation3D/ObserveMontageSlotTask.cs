@@ -22,11 +22,12 @@ public sealed class ObserveMontageSlotTask : BehaviorTask<ObserveMontageSlotTask
     /// <param name="Montage">A montage whose slot the editor also offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Slots, nameof(Graph), nameof(Montage))]
-        string Slot,
+            string Slot,
         AnimatorTarget Target = default,
         AnimationObservation Mode = AnimationObservation.Check,
         AssetRef<AnimationGraphAsset> Graph = default,
-        AssetRef<MontageAsset> Montage = default);
+        AssetRef<MontageAsset> Montage = default
+    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context)
     {

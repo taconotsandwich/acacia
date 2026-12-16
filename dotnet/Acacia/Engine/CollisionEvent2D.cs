@@ -32,7 +32,8 @@ public readonly struct CollisionEvent2D
         ReadOnlyMemory<ContactPoint2D> contacts,
         float totalNormalImpulse,
         float totalTangentImpulse,
-        PhysicsEventPhase phase)
+        PhysicsEventPhase phase
+    )
     {
         Receiver = receiver;
         Other = other;

@@ -1,7 +1,5 @@
 using System.Numerics;
-using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation3D;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -27,17 +25,17 @@ public class TiledStreamingScenarioTests
     private const int GridMinZ = 2;
     private const int GridMaxX = 4;
     private const int GridMaxZ = 4;
+
     // Tile size baked into the test grid helper.
     private const float TileSize = 10f;
 
     [Fact]
     public void Agent_Traverses_3x3_Tile_Grid_With_Streaming()
     {
-        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable)
+            return;
 
-        string tempDir = Path.Combine(
-            Path.GetTempPath(),
-            "acacia_tiled_scenario_" + Guid.NewGuid().ToString("N"));
+        string tempDir = Path.Combine(Path.GetTempPath(), "acacia_tiled_scenario_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         try
         {
@@ -48,9 +46,7 @@ public class TiledStreamingScenarioTests
                 for (int z = GridMinZ; z <= GridMaxZ; z++)
                 {
                     byte[] bytes = TiledNavMeshFfiAvailability.BakeGridTile(x, z);
-                    File.WriteAllBytes(
-                        Path.Combine(tempDir, $"tile_{x}_{z}.atil"),
-                        bytes);
+                    File.WriteAllBytes(Path.Combine(tempDir, $"tile_{x}_{z}.atil"), bytes);
                 }
             }
 
@@ -64,10 +60,9 @@ public class TiledStreamingScenarioTests
             //    its 4 cardinal neighbours but does not cover the corners.
             //    Max-loaded-tiles is set to 5 (centre + 4 cardinals) so any
             //    extra tile that drifts in is evicted by LRU.
-            Vector3 CenterOfTile(int tx, int tz) =>
-                new((tx + 0.5f) * TileSize, 0f, (tz + 0.5f) * TileSize);
-            const int MaxLoaded = 5;
-            mesh.SetStreamingPolicy(CenterOfTile(3, 3), TileSize * 0.6f, MaxLoaded);
+            Vector3 CenterOfTile(int tx, int tz) => new((tx + 0.5f) * TileSize, 0f, (tz + 0.5f) * TileSize);
+            const int maxLoaded = 5;
+            mesh.SetStreamingPolicy(CenterOfTile(3, 3), TileSize * 0.6f, maxLoaded);
 
             // 4. Pump the streaming subsystem until steady state. Bounded
             //    by a generous iteration cap so the test never spins forever.
@@ -87,10 +82,7 @@ public class TiledStreamingScenarioTests
             //    Path from inside the centre tile to inside the cardinal
             //    neighbour to the east. Both endpoints are guaranteed to sit
             //    inside loaded tiles after the steady-state pump above.
-            bool ok = query.TryFindPath(
-                CenterOfTile(3, 3),
-                CenterOfTile(4, 3),
-                out NavPath3D path);
+            bool ok = query.TryFindPath(CenterOfTile(3, 3), CenterOfTile(4, 3), out NavPath3D path);
             Assert.True(ok, "path inside loaded centre+cardinals must succeed");
             Assert.True(path.IsComplete);
             Assert.True(path.TotalLength > 0f);
@@ -99,7 +91,7 @@ public class TiledStreamingScenarioTests
             //    was not in the previous prefetch sphere, so the streaming
             //    pass should now load it (and may evict a tile that has
             //    drifted out of range to stay under MaxLoaded).
-            mesh.SetStreamingPolicy(CenterOfTile(4, 4), TileSize * 0.6f, MaxLoaded);
+            mesh.SetStreamingPolicy(CenterOfTile(4, 4), TileSize * 0.6f, maxLoaded);
             uint loadedAfterMove = 0;
             uint unloadedAfterMove = 0;
             for (int j = 0; j < 30; j++)
@@ -113,36 +105,37 @@ public class TiledStreamingScenarioTests
             }
             Assert.True(
                 loadedAfterMove > 0u || unloadedAfterMove > 0u,
-                "moving the anchor must trigger at least one streaming event");
+                "moving the anchor must trigger at least one streaming event"
+            );
 
             // 7. The corner tile (4,4) is now centre; pathing through it
             //    confirms the new set is consistent.
-            ok = query.TryFindPath(
-                CenterOfTile(4, 4),
-                CenterOfTile(4, 3),
-                out path);
+            ok = query.TryFindPath(CenterOfTile(4, 4), CenterOfTile(4, 3), out path);
             Assert.True(ok, "path inside new centre+cardinals must succeed");
             Assert.True(path.IsComplete);
         }
         finally
         {
-            try { Directory.Delete(tempDir, recursive: true); } catch { }
+            try
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+            catch { }
         }
     }
 
     [Fact]
     public void Streaming_Unloads_Tile_Out_Of_Range()
     {
-        if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
+        if (!TiledNavMeshFfiAvailability.TiledIsAvailable)
+            return;
 
         // This scenario verifies the unload side of the streaming policy:
         // once the anchor moves and a previously-loaded tile drops out of
         // the prefetch sphere, the next streaming tick must drop it. The
         // test uses a small budget (3) so the policy is forced to choose.
 
-        string tempDir = Path.Combine(
-            Path.GetTempPath(),
-            "acacia_tiled_unload_" + Guid.NewGuid().ToString("N"));
+        string tempDir = Path.Combine(Path.GetTempPath(), "acacia_tiled_unload_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         try
         {
@@ -151,9 +144,7 @@ public class TiledStreamingScenarioTests
                 for (int z = GridMinZ; z <= GridMaxZ; z++)
                 {
                     byte[] bytes = TiledNavMeshFfiAvailability.BakeGridTile(x, z);
-                    File.WriteAllBytes(
-                        Path.Combine(tempDir, $"tile_{x}_{z}.atil"),
-                        bytes);
+                    File.WriteAllBytes(Path.Combine(tempDir, $"tile_{x}_{z}.atil"), bytes);
                 }
             }
 
@@ -161,8 +152,7 @@ public class TiledStreamingScenarioTests
             mesh.SetStreamingSource(new FilesystemTileSource(tempDir));
             var query = new TiledNavMeshQuery(mesh);
 
-            Vector3 CenterOfTile(int tx, int tz) =>
-                new((tx + 0.5f) * TileSize, 0f, (tz + 0.5f) * TileSize);
+            Vector3 CenterOfTile(int tx, int tz) => new((tx + 0.5f) * TileSize, 0f, (tz + 0.5f) * TileSize);
 
             // Anchor at tile (2,2) with a budget of 3. Radius covers tile
             // (2,2) and its right/down neighbours.
@@ -170,16 +160,14 @@ public class TiledStreamingScenarioTests
             for (int i = 0; i < 30; i++)
             {
                 StreamingTickResult r = mesh.TickStreaming();
-                if (r.Pending == 0 && r.IsSteadyState) break;
+                if (r.Pending == 0 && r.IsSteadyState)
+                    break;
                 System.Threading.Thread.Sleep(10);
             }
 
             // Pathing must succeed inside the loaded set (here tile (2,2)
             // and its cardinals).
-            bool ok = query.TryFindPath(
-                CenterOfTile(2, 2),
-                CenterOfTile(3, 2),
-                out _);
+            bool ok = query.TryFindPath(CenterOfTile(2, 2), CenterOfTile(3, 2), out _);
             Assert.True(ok, "path inside the initial loaded set must succeed");
 
             // Move the anchor to tile (4,4): tile (2,2) and its neighbours
@@ -191,30 +179,29 @@ public class TiledStreamingScenarioTests
             {
                 StreamingTickResult r = mesh.TickStreaming();
                 totalUnloaded += r.Unloaded;
-                if (r.Pending == 0 && r.IsSteadyState) break;
+                if (r.Pending == 0 && r.IsSteadyState)
+                    break;
                 System.Threading.Thread.Sleep(10);
             }
             Assert.True(totalUnloaded > 0u, "out-of-range tiles must be unloaded");
 
             // Pathing in the new region must succeed and crucially the old
             // start (in the unloaded region) must NOT path-find any more.
-            ok = query.TryFindPath(
-                CenterOfTile(4, 4),
-                CenterOfTile(4, 3),
-                out _);
+            ok = query.TryFindPath(CenterOfTile(4, 4), CenterOfTile(4, 3), out _);
             Assert.True(ok, "path inside the new loaded set must succeed");
 
             // The original start (2,2) is in an unloaded tile; pathing
             // there must fail.
-            ok = query.TryFindPath(
-                CenterOfTile(2, 2),
-                CenterOfTile(2, 3),
-                out _);
+            ok = query.TryFindPath(CenterOfTile(2, 2), CenterOfTile(2, 3), out _);
             Assert.False(ok, "path inside an unloaded region must fail");
         }
         finally
         {
-            try { Directory.Delete(tempDir, recursive: true); } catch { }
+            try
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+            catch { }
         }
     }
 }

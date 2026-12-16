@@ -28,9 +28,9 @@ public sealed partial class UICanvas
         ulong handle = texture.Handle;
         EnsureImageElement(element);
         ThrowIfRefused(
-            NativeMethods.acacia_ui_element_render_texture_set(
-                Entity.Inner, element.Slot, element.Generation, handle),
-            nameof(texture));
+            NativeMethods.acacia_ui_element_render_texture_set(Entity.Inner, element.Slot, element.Generation, handle),
+            nameof(texture)
+        );
     }
 
     /// <summary>
@@ -59,9 +59,9 @@ public sealed partial class UICanvas
         ulong handle = texture.Handle;
         EnsureImageElement(element);
         ThrowIfRefused(
-            NativeMethods.acacia_ui_element_texture_set(
-                Entity.Inner, element.Slot, element.Generation, handle),
-            nameof(texture));
+            NativeMethods.acacia_ui_element_texture_set(Entity.Inner, element.Slot, element.Generation, handle),
+            nameof(texture)
+        );
     }
 
     /// <summary>
@@ -76,9 +76,9 @@ public sealed partial class UICanvas
     {
         EnsureImageElement(element);
         ThrowIfRefused(
-            NativeMethods.acacia_ui_element_render_texture_set(
-                Entity.Inner, element.Slot, element.Generation, 0),
-            nameof(element));
+            NativeMethods.acacia_ui_element_render_texture_set(Entity.Inner, element.Slot, element.Generation, 0),
+            nameof(element)
+        );
     }
 
     private void EnsureImageElement(UIElementId element)
@@ -91,8 +91,7 @@ public sealed partial class UICanvas
     private static void ThrowIfRefused(StatusCode status, string parameter)
     {
         if (status == StatusCode.InvalidArgument)
-            throw new ArgumentException(
-                NativeErrors.Describe("The element cannot show this image", status), parameter);
+            throw new ArgumentException(NativeErrors.Describe("The element cannot show this image", status), parameter);
         ThrowIfFailed(status, "Failed to set a UICanvas element image");
     }
 }

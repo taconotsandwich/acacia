@@ -8,7 +8,9 @@ namespace Acacia.Editor.Tests;
 public sealed class EditorWindowStateProvidersTests : IDisposable
 {
     private readonly string _directory = Path.Combine(
-        Path.GetTempPath(), "acacia-window-provider-tests-" + Guid.NewGuid().ToString("N"));
+        Path.GetTempPath(),
+        "acacia-window-provider-tests-" + Guid.NewGuid().ToString("N")
+    );
 
     public void Dispose()
     {

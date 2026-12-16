@@ -9,9 +9,7 @@ namespace Acacia.Engine.Particles3D;
 internal sealed class ParticleSystemNative3D : ParticleSystemNative
 {
     internal ParticleSystemNative3D(Entity entity, byte backend, string typeName)
-        : base(entity, backend, typeName)
-    {
-    }
+        : base(entity, backend, typeName) { }
 
     internal override StatusCode NativeGet(nint data) =>
         NativeMethods.acacia_particle_system3d_get(Entity, Backend, data);
@@ -22,11 +20,9 @@ internal sealed class ParticleSystemNative3D : ParticleSystemNative
     internal override StatusCode NativeGetStatus(nint status) =>
         NativeMethods.acacia_particle_system3d_get_status(Entity, Backend, status);
 
-    internal override StatusCode NativePlay() =>
-        NativeMethods.acacia_particle_system3d_play(Entity, Backend);
+    internal override StatusCode NativePlay() => NativeMethods.acacia_particle_system3d_play(Entity, Backend);
 
-    internal override StatusCode NativePause() =>
-        NativeMethods.acacia_particle_system3d_pause(Entity, Backend);
+    internal override StatusCode NativePause() => NativeMethods.acacia_particle_system3d_pause(Entity, Backend);
 
     internal override StatusCode NativeStop(byte behavior) =>
         NativeMethods.acacia_particle_system3d_stop(Entity, Backend, behavior);
@@ -34,8 +30,7 @@ internal sealed class ParticleSystemNative3D : ParticleSystemNative
     internal override StatusCode NativeRestart(byte keepSeed) =>
         NativeMethods.acacia_particle_system3d_restart(Entity, Backend, keepSeed);
 
-    internal override StatusCode NativeClear() =>
-        NativeMethods.acacia_particle_system3d_clear(Entity, Backend);
+    internal override StatusCode NativeClear() => NativeMethods.acacia_particle_system3d_clear(Entity, Backend);
 
     internal override StatusCode NativeSimulate(float seconds, byte restart) =>
         NativeMethods.acacia_particle_system3d_simulate(Entity, Backend, seconds, restart);

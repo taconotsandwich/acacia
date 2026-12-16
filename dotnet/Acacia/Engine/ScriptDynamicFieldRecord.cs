@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptDynamicFieldRecord(
@@ -7,4 +6,5 @@ internal readonly record struct ScriptDynamicFieldRecord(
     ScriptDynamicFieldFlags Flags,
     ulong FieldRevision,
     uint DataOffset,
-    uint DataLength);
+    uint DataLength
+);

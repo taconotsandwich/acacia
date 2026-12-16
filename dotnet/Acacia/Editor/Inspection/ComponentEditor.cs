@@ -10,9 +10,7 @@ namespace Acacia.Editor.Inspection;
 /// </summary>
 public abstract partial class ComponentEditor
 {
-    private protected ComponentEditor()
-    {
-    }
+    private protected ComponentEditor() { }
 
     internal abstract ComponentEditorReply Run(ComponentEditorRequest request);
 }
@@ -26,22 +24,17 @@ public abstract partial class ComponentEditor<T> : ComponentEditor
     where T : AcaciaScript
 {
     /// <summary>Runs when the component is attached, inside the attach's undo step.</summary>
-    protected virtual void OnAdded(InspectorTarget<T> target)
-    {
-    }
+    protected virtual void OnAdded(InspectorTarget<T> target) { }
 
     /// <summary>
     /// Runs before a commit of <paramref name="changed"/>, with the target
     /// holding the proposed values, which it may not set. A refusal drops the
     /// commit unless it carries a fix; the fix's edits then go ahead with it.
     /// </summary>
-    protected virtual ValidationResult Validate(InspectorTarget<T> target, PropertyPath changed) =>
-        ValidationResult.Ok;
+    protected virtual ValidationResult Validate(InspectorTarget<T> target, PropertyPath changed) => ValidationResult.Ok;
 
     /// <summary>Runs after an accepted commit of <paramref name="changed"/>.</summary>
-    protected virtual void OnChanged(InspectorTarget<T> target, PropertyPath changed)
-    {
-    }
+    protected virtual void OnChanged(InspectorTarget<T> target, PropertyPath changed) { }
 
     /// <summary>
     /// The box Frame Selected frames the component's node by, in the node's

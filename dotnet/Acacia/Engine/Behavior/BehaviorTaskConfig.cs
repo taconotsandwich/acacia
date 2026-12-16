@@ -24,8 +24,7 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
     }
 
     /// <summary>Gets the configuration with no values.</summary>
-    public static BehaviorTaskConfig Empty { get; } =
-        new(Array.Empty<KeyValuePair<string, BehaviorTaskValue>>());
+    public static BehaviorTaskConfig Empty { get; } = new(Array.Empty<KeyValuePair<string, BehaviorTaskValue>>());
 
     /// <summary>Gets the values, in encoded order.</summary>
     public IReadOnlyList<KeyValuePair<string, BehaviorTaskValue>> Values => Array.AsReadOnly(_values);
@@ -70,8 +69,7 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
     }
 
     /// <inheritdoc/>
-    public bool Equals(BehaviorTaskConfig? other) =>
-        other is not null && _bytes.AsSpan().SequenceEqual(other._bytes);
+    public bool Equals(BehaviorTaskConfig? other) => other is not null && _bytes.AsSpan().SequenceEqual(other._bytes);
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => Equals(obj as BehaviorTaskConfig);
@@ -110,7 +108,8 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
                 if (index > 0 && CompareNames(values[index - 1].Key, name) >= 0)
                 {
                     throw new InvalidDataException(
-                        $"Behavior task configuration field '{name}' is duplicated or out of order.");
+                        $"Behavior task configuration field '{name}' is duplicated or out of order."
+                    );
                 }
 
                 values[index] = new KeyValuePair<string, BehaviorTaskValue>(name, ReadValue(reader));
@@ -145,7 +144,8 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
                     0 => BehaviorTaskValue.Bool(false),
                     1 => BehaviorTaskValue.Bool(true),
                     var other => throw new InvalidDataException(
-                        $"Behavior task configuration contains invalid bool byte {other}."),
+                        $"Behavior task configuration contains invalid bool byte {other}."
+                    ),
                 };
             case BehaviorTaskFieldKind.Int:
                 return BehaviorTaskValue.Int(reader.ReadInt32());
@@ -166,8 +166,7 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
             case BehaviorTaskFieldKind.Identifier:
                 return BehaviorTaskValue.Identifier(reader.ReadUInt32());
             default:
-                throw new InvalidDataException(
-                    $"Behavior task configuration contains unknown value kind {kind}.");
+                throw new InvalidDataException($"Behavior task configuration contains unknown value kind {kind}.");
         }
     }
 
@@ -234,5 +233,8 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
     }
 
     private static int CompareNames(string left, string right) =>
-        RuntimeReferenceGuards.StrictUtf8.GetBytes(left).AsSpan().SequenceCompareTo(RuntimeReferenceGuards.StrictUtf8.GetBytes(right));
+        RuntimeReferenceGuards
+            .StrictUtf8.GetBytes(left)
+            .AsSpan()
+            .SequenceCompareTo(RuntimeReferenceGuards.StrictUtf8.GetBytes(right));
 }

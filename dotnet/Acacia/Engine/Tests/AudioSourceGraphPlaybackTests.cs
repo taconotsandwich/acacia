@@ -8,7 +8,9 @@ public class AudioSourceGraphPlaybackTests
     public async Task PreparationUsesOwnedBudgetOnWorkerAndSurvivesHandleDisposal()
     {
         using var memory = AudioMemory.Create();
-        var definition = new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Oscillator()).Output("audio", new(1, "audio"));
+        var definition = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Oscillator())
+            .Output("audio", new(1, "audio"));
         memory.SetLimit(0, AudioMemoryCategory.Dsp);
         Assert.Throws<InvalidOperationException>(() => definition.Prepare(memory, 48000));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
@@ -26,14 +28,15 @@ public class AudioSourceGraphPlaybackTests
         retained.Dispose();
     }
 
-    private static AudioSourceGraphDefinition Definition() => new AudioSourceGraphDefinition()
-        .Node(1, AudioSourceGraphNode.Clip("tone", 1))
-        .Node(2, AudioSourceGraphNode.Input("gain", AudioGraphSignal.Float, new AudioGraphValue(0.5f)))
-        .Node(3, AudioSourceGraphNode.Gain(1))
-        .Connect(new(1, "audio"), new(3, "audio"))
-        .Connect(new(2, "out"), new(3, "gain"))
-        .Output("audio", new(3, "audio"))
-        .Output("finished", new(1, "finished"));
+    private static AudioSourceGraphDefinition Definition() =>
+        new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Clip("tone", 1))
+            .Node(2, AudioSourceGraphNode.Input("gain", AudioGraphSignal.Float, new AudioGraphValue(0.5f)))
+            .Node(3, AudioSourceGraphNode.Gain(1))
+            .Connect(new(1, "audio"), new(3, "audio"))
+            .Connect(new(2, "out"), new(3, "gain"))
+            .Output("audio", new(3, "audio"))
+            .Output("finished", new(1, "finished"));
 
     [Fact]
     public void PreparationRetainsClipsAndExposesTheCompiledInterface()
@@ -61,9 +64,15 @@ public class AudioSourceGraphPlaybackTests
         using var memory = AudioMemory.Create();
         Assert.Throws<InvalidOperationException>(() => Definition().Prepare(memory, 48000));
         Assert.Throws<ArgumentOutOfRangeException>(() => Definition().Prepare(memory, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Definition().Prepare(memory, 48000, new() { ControlCapacity = 0 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Definition().Prepare(memory, 48000, new() { TailSeconds = float.NaN }));
-        var scalar = new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue(1f))).Output("audio", new(1, "out"));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Definition().Prepare(memory, 48000, new() { ControlCapacity = 0 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Definition().Prepare(memory, 48000, new() { TailSeconds = float.NaN })
+        );
+        var scalar = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Constant(new AudioGraphValue(1f)))
+            .Output("audio", new(1, "out"));
         Assert.Throws<InvalidOperationException>(() => scalar.Prepare(memory, 48000));
         var voice = new AudioVoice(999);
         Assert.Throws<InvalidOperationException>(() => voice.TriggerGraph("play", 123));
@@ -76,10 +85,15 @@ public class AudioSourceGraphPlaybackTests
     public void ReplacementValidatesArgumentsAndPreparedProgramLifetime()
     {
         using var memory = AudioMemory.Create();
-        using var graph = new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Oscillator()).Output("audio", new(1, "audio")).Prepare(memory, 48000);
+        using var graph = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Oscillator())
+            .Output("audio", new(1, "audio"))
+            .Prepare(memory, 48000);
         var voice = new AudioVoice(999);
         Assert.Throws<ArgumentNullException>(() => voice.ReplaceGraph(null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.ReplaceGraph(graph, 0, new AudioFade { Seconds = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            voice.ReplaceGraph(graph, 0, new AudioFade { Seconds = float.NaN })
+        );
         Assert.Throws<InvalidOperationException>(() => voice.ReplaceGraph(graph));
         Assert.Throws<InvalidOperationException>(() => voice.GraphReplacementState);
         graph.Dispose();

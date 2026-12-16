@@ -1,6 +1,6 @@
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Passes;
 
@@ -24,26 +24,20 @@ public sealed partial class Tier1FieldWeavePass
         CanonicalAssemblyMetadata manifest = ShippedMetadataCanonicalizer.Parse(
             manifestJson,
             module.Assembly.Name.FullName,
-            enforceShippedContracts: false);
+            enforceShippedContracts: false
+        );
         ValidateManifestTypesAgainstModule(module, manifest, inheritableBases);
         IReadOnlyList<CanonicalTypeMetadata> manifestTypes = manifest.ScriptTypes;
-        ValidateResolvedLayoutOwners(
-            module,
-            manifest.ScriptTypes,
-            manifest.ReferenceTypes);
-        EmbedOwnerLayoutMetadata(
-            module,
-            manifest.ScriptTypes,
-            manifest.ReferenceTypes);
-        PatchGeneratedLayoutPlaceholders(
-            module,
-            manifest.ScriptTypes,
-            manifest.ReferenceTypes);
+        ValidateResolvedLayoutOwners(module, manifest.ScriptTypes, manifest.ReferenceTypes);
+        EmbedOwnerLayoutMetadata(module, manifest.ScriptTypes, manifest.ReferenceTypes);
+        PatchGeneratedLayoutPlaceholders(module, manifest.ScriptTypes, manifest.ReferenceTypes);
 
         List<CanonicalTypeMetadata> scriptsAndBases = manifestTypes.Concat(inheritableBases).ToList();
         ValidateInheritedLayouts(module, scriptsAndBases);
-        List<ReferenceObjectWeavePlan> referenceObjectPlans =
-            BuildReferenceObjectPlans(module, manifest.ReferenceTypes);
+        List<ReferenceObjectWeavePlan> referenceObjectPlans = BuildReferenceObjectPlans(
+            module,
+            manifest.ReferenceTypes
+        );
         if (scriptsAndBases.Count == 0 && referenceObjectPlans.Count == 0)
         {
             return false;
@@ -62,14 +56,10 @@ public sealed partial class Tier1FieldWeavePass
         // Capture the set of method bodies to rewrite up front so the freshly added
         // accessor/forwarder bodies (which contain no woven field access) are never
         // themselves scanned.
-        var methodsToRewrite = module.GetTypes()
-            .SelectMany(t => t.Methods)
-            .Where(m => m.HasBody)
-            .ToList();
+        var methodsToRewrite = module.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody).ToList();
 
         var allArrayPlans = new Dictionary<FieldDefinition, WovenArrayField>(arrayPlan);
-        var allAggregatePlans = new Dictionary<FieldDefinition, WovenAggregateField>(
-            aggregatePlan);
+        var allAggregatePlans = new Dictionary<FieldDefinition, WovenAggregateField>(aggregatePlan);
         foreach (ReferenceObjectWeavePlan referencePlan in referenceObjectPlans)
         {
             foreach (ReferenceArrayFieldPlan field in referencePlan.Arrays)
@@ -89,31 +79,36 @@ public sealed partial class Tier1FieldWeavePass
             listPlan.Values,
             dictionaryPlan.Values,
             setPlan.Values,
-            aggregatePlan.Values);
+            aggregatePlan.Values
+        );
 
-        List<AggregateMutationRewrite> aggregateMutationRewrites =
-            PlanAggregateMutations(methodsToRewrite, allAggregatePlans);
+        List<AggregateMutationRewrite> aggregateMutationRewrites = PlanAggregateMutations(
+            methodsToRewrite,
+            allAggregatePlans
+        );
 
         // Managed-address lowering must be proven against the pristine compiler
         // IL. The ordinary field/collection rewrites below preserve aggregate
         // stack effects, but they erase the ldflda/ldelema roots and therefore
         // cannot serve as an escape proof after the fact.
-        List<ScalarAddressRewrite> scalarAddressRewrites =
-            PlanScalarAddressRewrites(methodsToRewrite, plan);
-        List<ArrayAddressRewrite> arrayAddressRewrites =
-            PlanArrayAddressRewrites(methodsToRewrite, allArrayPlans);
+        List<ScalarAddressRewrite> scalarAddressRewrites = PlanScalarAddressRewrites(methodsToRewrite, plan);
+        List<ArrayAddressRewrite> arrayAddressRewrites = PlanArrayAddressRewrites(methodsToRewrite, allArrayPlans);
         var referenceScratchPlan = new Dictionary<FieldDefinition, WovenField>();
-        foreach (WovenField field in referenceObjectPlans
-                     .SelectMany(owner => owner.Fields.Select(item => item.Woven)
-                         .Concat(owner.DynamicStrings.Select(item => item.Woven))))
+        foreach (
+            WovenField field in referenceObjectPlans.SelectMany(owner =>
+                owner.Fields.Select(item => item.Woven).Concat(owner.DynamicStrings.Select(item => item.Woven))
+            )
+        )
         {
             referenceScratchPlan.TryAdd(field.Field, field);
         }
         List<MethodDefinition> nonConstructorMethods = methodsToRewrite
             .Where(method => !method.IsConstructor || method.IsStatic)
             .ToList();
-        List<ScalarAddressRewrite> referenceScratchAddressRewrites =
-            PlanScalarAddressRewrites(nonConstructorMethods, referenceScratchPlan);
+        List<ScalarAddressRewrite> referenceScratchAddressRewrites = PlanScalarAddressRewrites(
+            nonConstructorMethods,
+            referenceScratchPlan
+        );
 
         foreach (WovenField woven in plan.Values)
         {
@@ -148,8 +143,7 @@ public sealed partial class Tier1FieldWeavePass
         ApplyReferenceAttachmentPlans(module, api, referenceObjectPlans);
 
         var allListPlans = new Dictionary<FieldDefinition, WovenListField>(listPlan);
-        var allDictionaryPlans =
-            new Dictionary<FieldDefinition, WovenDictionaryField>(dictionaryPlan);
+        var allDictionaryPlans = new Dictionary<FieldDefinition, WovenDictionaryField>(dictionaryPlan);
         var allSetPlans = new Dictionary<FieldDefinition, WovenSetField>(setPlan);
         foreach (ReferenceObjectWeavePlan referencePlan in referenceObjectPlans)
         {
@@ -178,12 +172,8 @@ public sealed partial class Tier1FieldWeavePass
         RewriteDictionaryFieldAccess(module, api, methodsToRewrite, allDictionaryPlans);
         RewriteSetFieldAccess(module, api, methodsToRewrite, allSetPlans);
         RewriteFieldAccess(methodsToRewrite, plan, scalarAddressRewrites);
-        RewriteReferenceScratchFieldAccess(
-            methodsToRewrite,
-            referenceScratchPlan,
-            referenceScratchAddressRewrites);
-        RewriteAggregateFieldAccess(
-            module, api, methodsToRewrite, allAggregatePlans, aggregateMutationRewrites);
+        RewriteReferenceScratchFieldAccess(methodsToRewrite, referenceScratchPlan, referenceScratchAddressRewrites);
+        RewriteAggregateFieldAccess(module, api, methodsToRewrite, allAggregatePlans, aggregateMutationRewrites);
         var fieldTokenGetters = new Dictionary<FieldDefinition, MethodDefinition?>();
         foreach (WovenField woven in plan.Values)
         {
@@ -193,15 +183,18 @@ public sealed partial class Tier1FieldWeavePass
         {
             fieldTokenGetters[woven.Field] = woven.Getter;
         }
-        foreach (FieldDefinition field in arrayPlan.Keys
-            .Concat(listPlan.Keys)
-            .Concat(dictionaryPlan.Keys)
-            .Concat(setPlan.Keys))
+        foreach (
+            FieldDefinition field in arrayPlan
+                .Keys.Concat(listPlan.Keys)
+                .Concat(dictionaryPlan.Keys)
+                .Concat(setPlan.Keys)
+        )
         {
             fieldTokenGetters[field] = null;
         }
         RewriteFieldTokens(methodsToRewrite, fieldTokenGetters);
-        List<MethodDefinition> rewrittenAndGeneratedMethods = module.GetTypes()
+        List<MethodDefinition> rewrittenAndGeneratedMethods = module
+            .GetTypes()
             .SelectMany(type => type.Methods)
             .Where(method => method.HasBody)
             .ToList();
@@ -239,18 +232,14 @@ public sealed partial class Tier1FieldWeavePass
             woven.DeclaringType.Fields.Remove(woven.Field);
         }
 
-        StampWovenFieldAttributes(
-            module,
-            api,
-            scriptsAndBases.Concat(manifest.ReferenceTypes).ToArray());
+        StampWovenFieldAttributes(module, api, scriptsAndBases.Concat(manifest.ReferenceTypes).ToArray());
         return true;
     }
 
     private static string? ReadManifestJson(ModuleDefinition module, string constName = ManifestConstName)
     {
         TypeDefinition? manifestType = module.GetType(ManifestTypeFullName);
-        FieldDefinition? jsonField = manifestType?.Fields
-            .FirstOrDefault(f => f.Name == constName && f.IsLiteral);
+        FieldDefinition? jsonField = manifestType?.Fields.FirstOrDefault(f => f.Name == constName && f.IsLiteral);
         return jsonField?.Constant as string;
     }
 
@@ -263,10 +252,9 @@ public sealed partial class Tier1FieldWeavePass
         string? json = ReadManifestJson(module, InheritableBasesConstName);
         return json is null
             ? Array.Empty<CanonicalTypeMetadata>()
-            : ShippedMetadataCanonicalizer.Parse(
-                json,
-                module.Assembly.Name.FullName + " (inheritable bases)",
-                enforceShippedContracts: false).ScriptTypes;
+            : ShippedMetadataCanonicalizer
+                .Parse(json, module.Assembly.Name.FullName + " (inheritable bases)", enforceShippedContracts: false)
+                .ScriptTypes;
     }
 
     private static void ExpandShortBranches(IEnumerable<MethodDefinition> methods)
@@ -307,9 +295,10 @@ public sealed partial class Tier1FieldWeavePass
                 if (instruction.Operand is Instruction target && !instructions.Contains(target))
                 {
                     throw new WeaverException(
-                        $"rewrite produced orphan control-flow target in '{method.FullName}': " +
-                        $"IL_{instruction.Offset:x4} {instruction.OpCode.Name} targets removed " +
-                        $"IL_{target.Offset:x4} {target.OpCode.Name}.");
+                        $"rewrite produced orphan control-flow target in '{method.FullName}': "
+                            + $"IL_{instruction.Offset:x4} {instruction.OpCode.Name} targets removed "
+                            + $"IL_{target.Offset:x4} {target.OpCode.Name}."
+                    );
                 }
                 if (instruction.Operand is Instruction[] targets)
                 {
@@ -317,27 +306,31 @@ public sealed partial class Tier1FieldWeavePass
                     if (orphan is not null)
                     {
                         throw new WeaverException(
-                            $"rewrite produced orphan switch target in '{method.FullName}': " +
-                            $"IL_{instruction.Offset:x4} targets removed IL_{orphan.Offset:x4}.");
+                            $"rewrite produced orphan switch target in '{method.FullName}': "
+                                + $"IL_{instruction.Offset:x4} targets removed IL_{orphan.Offset:x4}."
+                        );
                     }
                 }
             }
             foreach (ExceptionHandler handler in method.Body.ExceptionHandlers)
             {
-                foreach (Instruction? boundary in new[]
-                         {
-                             handler.TryStart,
-                             handler.TryEnd,
-                             handler.HandlerStart,
-                             handler.HandlerEnd,
-                             handler.FilterStart,
-                         })
+                foreach (
+                    Instruction? boundary in new[]
+                    {
+                        handler.TryStart,
+                        handler.TryEnd,
+                        handler.HandlerStart,
+                        handler.HandlerEnd,
+                        handler.FilterStart,
+                    }
+                )
                 {
                     if (boundary is not null && !instructions.Contains(boundary))
                     {
                         throw new WeaverException(
-                            $"rewrite produced orphan exception-region boundary in '{method.FullName}' " +
-                            $"at removed IL_{boundary.Offset:x4} {boundary.OpCode.Name}.");
+                            $"rewrite produced orphan exception-region boundary in '{method.FullName}' "
+                                + $"at removed IL_{boundary.Offset:x4} {boundary.OpCode.Name}."
+                        );
                     }
                 }
             }
@@ -347,5 +340,4 @@ public sealed partial class Tier1FieldWeavePass
     // ------------------------------------------------------------------
     // Manifest
     // ------------------------------------------------------------------
-
 }

@@ -14,22 +14,35 @@ public sealed partial class EditorApiSurfaceTests
         try
         {
             using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-                new[] { typeof(MultiEditTestEditor).Assembly.Location });
+                new[] { typeof(MultiEditTestEditor).Assembly.Location }
+            );
             session.Invoke(() =>
             {
-                var declaration = Assert.Single(
-                    session.Declarations.ComponentEditors,
-                    editor => editor.EditorType == typeof(MultiEditTestEditor).FullName);
+                var declaration = Assert.Single(session.Declarations.ComponentEditors, editor =>
+                    editor.EditorType == typeof(MultiEditTestEditor).FullName
+                );
                 Assert.True(declaration.SupportsMultiEdit);
-                Assert.False(Assert.Single(
-                    session.Declarations.ComponentEditors,
-                    other => other.EditorType == typeof(InspectorGuiLifecycleEditor).FullName).SupportsMultiEdit);
-                Assert.True(Assert.Single(
-                    session.Declarations.FieldDrawers,
-                    drawer => drawer.DrawerType == typeof(MultiEditTestDrawer).FullName).SupportsMultiEdit);
-                Assert.False(Assert.Single(
-                    session.Declarations.FieldDrawers,
-                    drawer => drawer.DrawerType == typeof(SliderTestDrawer).FullName).SupportsMultiEdit);
+                Assert.False(
+                    Assert
+                        .Single(session.Declarations.ComponentEditors, other =>
+                            other.EditorType == typeof(InspectorGuiLifecycleEditor).FullName
+                        )
+                        .SupportsMultiEdit
+                );
+                Assert.True(
+                    Assert
+                        .Single(session.Declarations.FieldDrawers, drawer =>
+                            drawer.DrawerType == typeof(MultiEditTestDrawer).FullName
+                        )
+                        .SupportsMultiEdit
+                );
+                Assert.False(
+                    Assert
+                        .Single(session.Declarations.FieldDrawers, drawer =>
+                            drawer.DrawerType == typeof(SliderTestDrawer).FullName
+                        )
+                        .SupportsMultiEdit
+                );
 
                 ComponentEditorSection Section(params string[] nodes) =>
                     new("multi", nodes[0], nodes, declaration.ComponentType);
@@ -56,8 +69,9 @@ public sealed partial class EditorApiSurfaceTests
         var registry = ComponentEditorRegistry.Create([], []);
         foreach (var nodes in new[] { new[] { "b", "a" }, Array.Empty<string>() })
         {
-            var error = Assert.Throws<ArgumentException>(() => registry.Show(
-                new[] { new ComponentEditorSection("section", "a", nodes, "component") }));
+            var error = Assert.Throws<ArgumentException>(() =>
+                registry.Show(new[] { new ComponentEditorSection("section", "a", nodes, "component") })
+            );
             Assert.Equal("Inspector section 'section' must list its node first.", error.Message);
         }
     }
@@ -68,7 +82,8 @@ public sealed partial class EditorApiSurfaceTests
         var component = new ComponentTypeRef("script://GameAssembly/Game.Turret", "script://GameAssembly/Game.Turret");
         (bool Mixed, IReadOnlyList<string> Read, EditorHostRequest Write) Drawn(
             IReadOnlyDictionary<string, PropertyValue> values,
-            params string[] nodes)
+            params string[] nodes
+        )
         {
             var host = new NodeValueHost(values);
             var field = new FieldHandle(
@@ -76,7 +91,8 @@ public sealed partial class EditorApiSurfaceTests
                 component,
                 new PropertyPath("Range"),
                 "Range",
-                null);
+                null
+            );
             Assert.Equal(new NodeRef(nodes[0]), field.Node);
             Assert.Equal(nodes.Select(node => new NodeRef(node)), field.Nodes);
             bool mixed;
@@ -86,8 +102,8 @@ public sealed partial class EditorApiSurfaceTests
                 field.SetValue(PropertyValue.Float(45));
             }
 
-            var read = host.Calls
-                .Where(call => call.Api == "Acacia.Editor.Inspection.Inspector.GetValue")
+            var read = host
+                .Calls.Where(call => call.Api == "Acacia.Editor.Inspection.Inspector.GetValue")
                 .Select(call => ((NodeRef)call.Arguments["node"]!).Value)
                 .ToArray();
             var write = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Inspection.Inspector.SetValue");
@@ -97,42 +113,59 @@ public sealed partial class EditorApiSurfaceTests
         var differing = Drawn(
             new Dictionary<string, PropertyValue> { ["a"] = PropertyValue.Float(1), ["b"] = PropertyValue.Float(2) },
             "a",
-            "b");
+            "b"
+        );
         Assert.True(differing.Mixed);
         Assert.Equal(new[] { "a", "b" }, differing.Read);
         Assert.Equal(
             new[] { new NodeRef("a"), new NodeRef("b") },
-            Assert.IsAssignableFrom<IEnumerable<NodeRef>>(differing.Write.Arguments["nodes"]));
+            Assert.IsAssignableFrom<IEnumerable<NodeRef>>(differing.Write.Arguments["nodes"])
+        );
         Assert.False(differing.Write.Arguments.ContainsKey("node"));
         Assert.Equal(component, differing.Write.Arguments["componentType"]);
         Assert.Equal(new PropertyPath("Range"), differing.Write.Arguments["path"]);
         Assert.Equal(PropertyValue.Float(45), differing.Write.Arguments["value"]);
 
         // Arrays and tables are compared by their items and fields.
-        static PropertyValue Waypoints(float last) => PropertyValue.Array(
-        [
-            PropertyValue.Table(new Dictionary<string, PropertyValue> { ["speed"] = PropertyValue.Float(1) }),
-            PropertyValue.Float(last),
-        ]);
+        static PropertyValue Waypoints(float last) =>
+            PropertyValue.Array([
+                PropertyValue.Table(new Dictionary<string, PropertyValue> { ["speed"] = PropertyValue.Float(1) }),
+                PropertyValue.Float(last),
+            ]);
         var same = Drawn(
-            new Dictionary<string, PropertyValue> { ["a"] = Waypoints(3), ["b"] = Waypoints(3), ["c"] = Waypoints(3) },
+            new Dictionary<string, PropertyValue>
+            {
+                ["a"] = Waypoints(3),
+                ["b"] = Waypoints(3),
+                ["c"] = Waypoints(3),
+            },
             "a",
             "b",
-            "c");
+            "c"
+        );
         Assert.False(same.Mixed);
         Assert.Equal(new[] { "a", "b", "c" }, same.Read);
-        Assert.True(Drawn(
-            new Dictionary<string, PropertyValue> { ["a"] = Waypoints(3), ["b"] = Waypoints(3), ["c"] = Waypoints(4) },
-            "a",
-            "b",
-            "c").Mixed);
+        Assert.True(
+            Drawn(
+                new Dictionary<string, PropertyValue>
+                {
+                    ["a"] = Waypoints(3),
+                    ["b"] = Waypoints(3),
+                    ["c"] = Waypoints(4),
+                },
+                "a",
+                "b",
+                "c"
+            ).Mixed
+        );
 
         var one = Drawn(new Dictionary<string, PropertyValue> { ["a"] = PropertyValue.Float(1) }, "a");
         Assert.False(one.Mixed);
         Assert.Empty(one.Read);
         Assert.Equal(
             new[] { new NodeRef("a") },
-            Assert.IsAssignableFrom<IEnumerable<NodeRef>>(one.Write.Arguments["nodes"]));
+            Assert.IsAssignableFrom<IEnumerable<NodeRef>>(one.Write.Arguments["nodes"])
+        );
     }
 
     /// <summary>A host that answers GetValue with the value of the node it names.</summary>

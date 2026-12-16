@@ -7,7 +7,9 @@ namespace Acacia.Engine;
 public static partial class PlayModeRuntime
 {
     private const int InputSnapshotLimit = 16 * 1024 * 1024;
-    [ThreadStatic] private static byte[]? s_inputSnapshot;
+
+    [ThreadStatic]
+    private static byte[]? _inputSnapshot;
 
     /// <summary>Copies one bounded diagnostic snapshot; no script callback runs.</summary>
     [UnmanagedCallersOnly]
@@ -24,7 +26,7 @@ public static partial class PlayModeRuntime
             {
                 if (capacity != 0)
                     throw new ArgumentException("A null destination requires zero capacity.");
-                s_inputSnapshot = null;
+                _inputSnapshot = null;
                 var buffer = new ArrayBufferWriter<byte>();
                 using (var writer = new Utf8JsonWriter(buffer))
                 {
@@ -47,19 +49,19 @@ public static partial class PlayModeRuntime
                 }
                 if (buffer.WrittenCount > InputSnapshotLimit)
                     throw new InvalidOperationException("Input handler snapshot is too large.");
-                s_inputSnapshot = buffer.WrittenSpan.ToArray();
-                return s_inputSnapshot.Length;
+                _inputSnapshot = buffer.WrittenSpan.ToArray();
+                return _inputSnapshot.Length;
             }
-            byte[] snapshot = s_inputSnapshot ?? throw new InvalidOperationException("No input snapshot was requested.");
+            byte[] snapshot = _inputSnapshot ?? throw new InvalidOperationException("No input snapshot was requested.");
             if (capacity < snapshot.Length)
                 return snapshot.Length;
             snapshot.AsSpan().CopyTo(new Span<byte>((void*)destination, snapshot.Length));
-            s_inputSnapshot = null;
+            _inputSnapshot = null;
             return snapshot.Length;
         }
         catch
         {
-            s_inputSnapshot = null;
+            _inputSnapshot = null;
             return -1;
         }
     }

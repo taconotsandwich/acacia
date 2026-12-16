@@ -9,8 +9,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     internal const int MaxInboxMessageCount = 1024;
     internal const int MaxInboxPayloadBytes = NetworkPayloadLimits.MaxApplicationPayloadBytes;
     internal const int MaxInboxMessageCountPerPeer = 64;
-    internal const int MaxInboxPayloadBytesPerPeer =
-        NetworkPayloadLimits.MaxApplicationPayloadBytes;
+    internal const int MaxInboxPayloadBytesPerPeer = NetworkPayloadLimits.MaxApplicationPayloadBytes;
     internal const int MaxInboxQueuedPayloadBytes = 32 * 1024 * 1024;
     internal const int MaxPeerCount = 1024;
     internal const int MaxPendingSendCount = 256;
@@ -32,7 +31,8 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     private readonly ManagedWebSocketBudget _budget = new(
         MaxGlobalPendingSendCount,
         MaxGlobalPendingSendBytes,
-        MaxFragmentedReceiveBytes);
+        MaxFragmentedReceiveBytes
+    );
     private CancellationTokenSource? _cts;
     private ClientWebSocket? _clientSocket;
     private Task? _clientTask;
@@ -43,7 +43,6 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     private ulong _droppedEventCount;
     private bool _acceptQueuedWork = true;
     private long _generation;
-
 
     public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
 
@@ -65,9 +64,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         }
     }
 
-    public void Tick()
-    {
-    }
+    public void Tick() { }
 
     public void Listen(NetworkServerOptions options) =>
         throw new PlatformNotSupportedException("WebSocket servers use the native world-owned network session.");
@@ -84,7 +81,8 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
             options.Endpoint.Secure,
             options.Endpoint.Host,
             options.CredentialTransportPolicy,
-            nameof(options));
+            nameof(options)
+        );
 
         (long generation, CancellationToken token) = BeginRun();
         lock (_lock)
@@ -97,14 +95,9 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         var conn = new ClientId(ServerConnectionId);
         byte[] credentialSnapshot = options.Credentials.CreateSnapshot();
         _clientTask = TrackTask(
-            ConnectClientAsync(
-                socket,
-                options.Endpoint.ToUri(),
-                credentialSnapshot,
-                conn,
-                generation,
-                token),
-            generation);
+            ConnectClientAsync(socket, options.Endpoint.ToUri(), credentialSnapshot, conn, generation, token),
+            generation
+        );
         return conn;
     }
 
@@ -113,9 +106,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         Peer? peer;
         lock (_lock)
         {
-            if (!_peers.TryGetValue(conn, out peer)
-                || peer is null
-                || !peer.TryBeginLocalDisconnect())
+            if (!_peers.TryGetValue(conn, out peer) || peer is null || !peer.TryBeginLocalDisconnect())
             {
                 return;
             }
@@ -123,9 +114,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
 
         peer.CancelSends();
         ReleaseDiscardedSends(peer.StopSendPumpAndDrain(), _budget);
-        _ = TrackTask(
-            DisconnectPeerAsync(peer),
-            peer.Generation);
+        _ = TrackTask(DisconnectPeerAsync(peer), peer.Generation);
     }
 
     public IReadOnlyCollection<ClientId> ConnectionsSnapshot()
@@ -152,7 +141,8 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
                 source.Subject,
                 source.IssuedAt,
                 source.ExpiresAt,
-                source.Claims.ToArray());
+                source.Claims.ToArray()
+            );
             return true;
         }
     }
@@ -219,7 +209,8 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         {
             closeTasks[i] = TrackTask(
                 ClosePeerAsync(peers[i], WebSocketCloseStatus.NormalClosure, "stop"),
-                stoppedGeneration);
+                stoppedGeneration
+            );
         }
         WaitForTasks(closeTasks.Concat(background), StopTaskWaitMilliseconds);
         foreach (Peer peer in peers)
@@ -247,8 +238,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
                 return _backgroundTasks.Count == 0
                     && _peers.Count == 0
                     && _cts is null
-                    && (_clientTask is null || _clientTask.IsCompleted)
-                    ;
+                    && (_clientTask is null || _clientTask.IsCompleted);
             }
         }
     }
@@ -285,7 +275,10 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         lock (_lock)
         {
             if (_sendTypes.TryGetValue(typeId, out ChannelKind existing) && existing != channel)
-                throw new NetException("Network message type is already registered with a different channel.", NetError.Conflict);
+                throw new NetException(
+                    "Network message type is already registered with a different channel.",
+                    NetError.Conflict
+                );
             _sendTypes[typeId] = channel;
         }
     }
@@ -308,8 +301,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         Peer peer;
         lock (_lock)
         {
-            if (!_peers.TryGetValue(target, out Peer? found)
-                || found.IsLocalDisconnectStarted)
+            if (!_peers.TryGetValue(target, out Peer? found) || found.IsLocalDisconnectStarted)
                 throw new NetException("Target connection is not active.", NetError.NotConnected);
             peer = found;
         }
@@ -317,9 +309,11 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         bool startPump;
         lock (_lock)
         {
-            if (!_peers.TryGetValue(target, out Peer? current)
+            if (
+                !_peers.TryGetValue(target, out Peer? current)
                 || !ReferenceEquals(current, peer)
-                || peer.IsLocalDisconnectStarted)
+                || peer.IsLocalDisconnectStarted
+            )
             {
                 throw new NetException("Target connection is not active.", NetError.NotConnected);
             }
@@ -343,9 +337,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         List<Peer> pumps = new();
         lock (_lock)
         {
-            Peer[] recipients = _peers.Values
-                .Where(peer => !peer.IsLocalDisconnectStarted)
-                .ToArray();
+            Peer[] recipients = _peers.Values.Where(peer => !peer.IsLocalDisconnectStarted).ToArray();
             if (recipients.Length == 0)
                 return;
             foreach (Peer peer in recipients)
@@ -402,10 +394,9 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     {
         lock (_lock)
         {
-            return _inboxes.TryGetValue(typeId, out Queue<ManagedIncoming>? queue)
-                && queue.Count > 0
-                    ? queue.Peek().Payload.Length
-                    : 0;
+            return _inboxes.TryGetValue(typeId, out Queue<ManagedIncoming>? queue) && queue.Count > 0
+                ? queue.Peek().Payload.Length
+                : 0;
         }
     }
 
@@ -415,7 +406,8 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
         int recordCapacity,
         byte[] payloadBuffer,
         int payloadCapacity,
-        out int payloadUsed)
+        out int payloadUsed
+    )
     {
         payloadUsed = 0;
         lock (_lock)
@@ -453,5 +445,4 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManaged
     {
         Stop();
     }
-
 }

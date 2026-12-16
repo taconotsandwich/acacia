@@ -97,8 +97,9 @@ public class ReloadTests
         RegisterManualSerializer();
         var script = Bind(new ManualScript { Speed = 99f }, FirstEntityBits);
 
-        InvalidDataException error = Assert.Throws<InvalidDataException>(
-            () => ScriptSerializer.DeserializeAll(MalformedSnapshot(problem)));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+            ScriptSerializer.DeserializeAll(MalformedSnapshot(problem))
+        );
 
         Assert.Contains(problem, error.Message, StringComparison.Ordinal);
         Assert.Equal(99f, script.Speed);
@@ -148,7 +149,8 @@ public class ReloadTests
                 Assert.Equal(TreeLoadMode.Lenient, mode);
                 entryDeserializeCount++;
             },
-            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
+            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null
+        );
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Package",
             new[] { PackageScriptName },
@@ -164,7 +166,8 @@ public class ReloadTests
                 Assert.Empty(table);
                 packageDeserializeCount++;
             },
-            script => script.GetType() == typeof(PackageManualScript) ? PackageScriptName : null);
+            script => script.GetType() == typeof(PackageManualScript) ? PackageScriptName : null
+        );
 
         var entry = Bind(new ManualScript(), FirstEntityBits);
         var package = Bind(new PackageManualScript(), SecondEntityBits);
@@ -196,13 +199,15 @@ public class ReloadTests
             new[] { ManualScriptName },
             write,
             read,
-            typeName);
+            typeName
+        );
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Entry",
             new[] { ManualScriptName },
             write,
             read,
-            typeName);
+            typeName
+        );
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
             ScriptSerializer.RegisterGeneratedModule(
@@ -210,7 +215,9 @@ public class ReloadTests
                 new[] { ManualScriptName },
                 _ => new Dictionary<string, object>(),
                 read,
-                typeName));
+                typeName
+            )
+        );
         Assert.Contains("different binding contract", error.Message, StringComparison.Ordinal);
         ScriptSerializer.ClearGeneratedBindings();
     }
@@ -224,7 +231,8 @@ public class ReloadTests
             new[] { ManualScriptName },
             _ => new Dictionary<string, object>(),
             (_, _, _) => { },
-            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
+            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null
+        );
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
             ScriptSerializer.RegisterGeneratedModule(
@@ -232,11 +240,14 @@ public class ReloadTests
                 new[] { ManualScriptName },
                 _ => new Dictionary<string, object>(),
                 (_, _, _) => { },
-                script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null));
+                script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null
+            )
+        );
         Assert.Equal(
-            $"Generated script name '{ManualScriptName}' is already accepted by serializer module " +
-            "'ReloadTests.Entry' and cannot also be accepted by 'ReloadTests.Package'.",
-            error.Message);
+            $"Generated script name '{ManualScriptName}' is already accepted by serializer module "
+                + "'ReloadTests.Entry' and cannot also be accepted by 'ReloadTests.Package'.",
+            error.Message
+        );
 
         ScriptSerializer.ClearGeneratedBindings();
     }
@@ -247,12 +258,8 @@ public class ReloadTests
         ScriptSerializer.ClearGeneratedBindings();
         RegisterManualSerializer();
 
-        var originalFirst = Bind(
-            new ManualScript { Speed = 12.5f },
-            FirstEntityBits);
-        var originalSecond = Bind(
-            new ManualScript { Speed = 87.25f },
-            SecondEntityBits);
+        var originalFirst = Bind(new ManualScript { Speed = 12.5f }, FirstEntityBits);
+        var originalSecond = Bind(new ManualScript { Speed = 87.25f }, SecondEntityBits);
         byte[] snapshot = ScriptSerializer.SerializeAll();
 
         ScriptSerializer.CompleteReload();
@@ -273,20 +280,23 @@ public class ReloadTests
     {
         ScriptSerializer.ClearGeneratedBindings();
         RegisterManualSerializer();
-        var target = Bind(
-            new ManualScript { Speed = 99f },
-            FirstEntityBits);
+        var target = Bind(new ManualScript { Speed = 99f }, FirstEntityBits);
 
         // The value tree keeps one value per key, so the duplicate is patched into the bytes.
         byte[] snapshot = Snapshot((FirstEntityBits, 1f), (SecondEntityBits, 2f));
-        byte[] second = Encoding.UTF8.GetBytes(SecondEntityBits.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        byte[] first = Encoding.UTF8.GetBytes(FirstEntityBits.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        byte[] second = Encoding.UTF8.GetBytes(
+            SecondEntityBits.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        );
+        byte[] first = Encoding.UTF8.GetBytes(
+            FirstEntityBits.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        );
         int at = snapshot.AsSpan().IndexOf(second);
         Assert.True(at >= 0);
         first.CopyTo(snapshot, at);
 
-        InvalidDataException error = Assert.Throws<InvalidDataException>(
-            () => ScriptSerializer.DeserializeAll(snapshot));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+            ScriptSerializer.DeserializeAll(snapshot)
+        );
 
         Assert.Contains("duplicate", error.Message, StringComparison.Ordinal);
         Assert.Equal(99f, target.Speed);
@@ -298,15 +308,12 @@ public class ReloadTests
     {
         ScriptSerializer.ClearGeneratedBindings();
         RegisterManualSerializer();
-        var first = Bind(
-            new ManualScript { Speed = 99f },
-            FirstEntityBits);
-        var second = Bind(
-            new ManualScript { Speed = 88f },
-            SecondEntityBits);
+        var first = Bind(new ManualScript { Speed = 99f }, FirstEntityBits);
+        var second = Bind(new ManualScript { Speed = 88f }, SecondEntityBits);
 
-        InvalidDataException error = Assert.Throws<InvalidDataException>(
-            () => ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f))));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+            ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f)))
+        );
 
         Assert.Contains("missing from", error.Message, StringComparison.Ordinal);
         Assert.Equal(99f, first.Speed);
@@ -322,8 +329,9 @@ public class ReloadTests
         var first = Bind(new ManualScript(), FirstEntityBits);
         var second = Bind(new ManualScript(), FirstEntityBits);
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-            () => ScriptSerializer.SerializeAll());
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            ScriptSerializer.SerializeAll()
+        );
 
         Assert.Contains("ambiguous reload key", error.Message, StringComparison.Ordinal);
         GC.KeepAlive(first);
@@ -336,15 +344,12 @@ public class ReloadTests
     {
         ScriptSerializer.ClearGeneratedBindings();
         RegisterManualSerializer();
-        var first = Bind(
-            new ManualScript { Speed = 99f },
-            FirstEntityBits);
-        var second = Bind(
-            new ManualScript { Speed = 88f },
-            FirstEntityBits);
+        var first = Bind(new ManualScript { Speed = 99f }, FirstEntityBits);
+        var second = Bind(new ManualScript { Speed = 88f }, FirstEntityBits);
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-            () => ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f))));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f)))
+        );
 
         Assert.Contains("ambiguous reload key", error.Message, StringComparison.Ordinal);
         Assert.Equal(99f, first.Speed);
@@ -367,12 +372,14 @@ public class ReloadTests
                 if (manual.Speed == 2f)
                     throw new InvalidOperationException("second payload failed");
             },
-            script => script is ManualScript ? ManualScriptName : null);
+            script => script is ManualScript ? ManualScriptName : null
+        );
         var first = Bind(new ManualScript { Speed = 10f }, FirstEntityBits);
         var second = Bind(new ManualScript { Speed = 20f }, SecondEntityBits);
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-            () => ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f), (SecondEntityBits, 2f))));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() =>
+            ScriptSerializer.DeserializeAll(Snapshot((FirstEntityBits, 1f), (SecondEntityBits, 2f)))
+        );
 
         Assert.Equal("second payload failed", error.Message);
         Assert.Equal(10f, first.Speed);
@@ -389,10 +396,12 @@ public class ReloadTests
             new[] { ManualScriptName },
             _ => new Dictionary<string, object>(),
             (_, _, _) => { },
-            _ => PackageScriptName);
+            _ => PackageScriptName
+        );
         var unowned = new ManualScript();
-        InvalidOperationException unownedError = Assert.Throws<InvalidOperationException>(
-            () => ScriptSerializer.SerializeAll());
+        InvalidOperationException unownedError = Assert.Throws<InvalidOperationException>(() =>
+            ScriptSerializer.SerializeAll()
+        );
         Assert.Contains("reported unowned script type", unownedError.Message, StringComparison.Ordinal);
         GC.KeepAlive(unowned);
 
@@ -402,16 +411,19 @@ public class ReloadTests
             new[] { ManualScriptName },
             _ => new Dictionary<string, object>(),
             (_, _, _) => { },
-            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null);
+            script => script.GetType() == typeof(ManualScript) ? ManualScriptName : null
+        );
         ScriptSerializer.RegisterGeneratedModule(
             "ReloadTests.Package",
             new[] { PackageScriptName },
             _ => new Dictionary<string, object>(),
             (_, _, _) => { },
-            script => script.GetType() == typeof(ManualScript) ? PackageScriptName : null);
+            script => script.GetType() == typeof(ManualScript) ? PackageScriptName : null
+        );
         var multiplyClaimed = new ManualScript();
-        InvalidOperationException claimError = Assert.Throws<InvalidOperationException>(
-            () => ScriptSerializer.SerializeAll());
+        InvalidOperationException claimError = Assert.Throws<InvalidOperationException>(() =>
+            ScriptSerializer.SerializeAll()
+        );
         Assert.Contains("claimed by serializer modules", claimError.Message, StringComparison.Ordinal);
         GC.KeepAlive(multiplyClaimed);
         ScriptSerializer.ClearGeneratedBindings();
@@ -429,7 +441,8 @@ public class ReloadTests
         {
             entities.Add(
                 entity.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                new Dictionary<string, object> { ["Speed"] = (double)speed });
+                new Dictionary<string, object> { ["Speed"] = (double)speed }
+            );
         }
         return BinaryValueWriter.EncodeTable(new Dictionary<string, object> { [ManualScriptName] = entities });
     }
@@ -447,7 +460,8 @@ public class ReloadTests
         };
         if (problem == "not a value tree")
             return new byte[] { 0, 0, 0, 0 };
-        string typeName = problem == "is not owned by a generated serializer module" ? "Missing.Script" : ManualScriptName;
+        string typeName =
+            problem == "is not owned by a generated serializer module" ? "Missing.Script" : ManualScriptName;
         return BinaryValueWriter.EncodeTable(new Dictionary<string, object> { [typeName] = record });
     }
 
@@ -467,7 +481,8 @@ public class ReloadTests
             manual.Speed = (float)(double)speed;
     }
 
-    private static T Bind<T>(T script, ulong entityBits) where T : AcaciaScript
+    private static T Bind<T>(T script, ulong entityBits)
+        where T : AcaciaScript
     {
         script.Entity = new EntityRef(new Entity { Bits = entityBits });
         return script;
@@ -484,6 +499,7 @@ public class ReloadTests
                 if (script is ManualScript manual)
                     ReadManual(manual, table);
             },
-            script => script is ManualScript ? ManualScriptName : null);
+            script => script is ManualScript ? ManualScriptName : null
+        );
     }
 }

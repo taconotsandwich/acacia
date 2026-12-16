@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
@@ -16,14 +14,20 @@ public partial class SourceGeneratorTests
     /// an action whose binding has an `id` of its own.
     [Theory]
     [InlineData("Gameplay", "", "Jump", "")]
-    [InlineData("Gameplay", "", "Jump", "[[maps.Gameplay.actions.Jump.bindings]]\nid = \"primary\"\npath = \"Keyboard/Space\"")]
+    [InlineData(
+        "Gameplay",
+        "",
+        "Jump",
+        "[[maps.Gameplay.actions.Jump.bindings]]\nid = \"primary\"\npath = \"Keyboard/Space\""
+    )]
     [InlineData("Gameplay", "", "Leap", "id = \"Gameplay/Jump\"")]
     [InlineData("Movement", "id = \"Gameplay\"", "Jump", "")]
     public void InputActionsGenerator_HandlesCarryTheUserAndAConstantActionId(
         string map,
         string mapId,
         string action,
-        string actionId)
+        string actionId
+    )
     {
         string asset = $"""
             type = "InputActionMapAsset"
@@ -36,7 +40,8 @@ public partial class SourceGeneratorTests
         Compilation output = RunInputActionsGenerator(
             "Demo",
             "namespace InputHandleFixture { }",
-            new InMemoryAdditionalText("/project/Assets/Input/HandleControls.acaciadata", asset));
+            new InMemoryAdditionalText("/project/Assets/Input/HandleControls.acaciadata", asset)
+        );
 
         var context = new AssemblyLoadContext("InputHandles_" + map + action + actionId.Length, isCollectible: true);
         try
@@ -83,7 +88,8 @@ public partial class SourceGeneratorTests
         Compilation output = RunInputActionsGenerator(
             "Demo",
             "namespace SchemeIdFixture { }",
-            new InMemoryAdditionalText("/project/settings/project/input.acaciadata", SchemeSettings));
+            new InMemoryAdditionalText("/project/settings/project/input.acaciadata", SchemeSettings)
+        );
 
         var context = new AssemblyLoadContext("SchemeIds_" + property, isCollectible: true);
         try

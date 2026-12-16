@@ -21,10 +21,7 @@ public partial class ProjectSettingsTests
     [Fact]
     public void AcaciaRenderer2DAsset_PipelineConfigPayloadEmitsSortSettings()
     {
-        var renderer = new AcaciaRenderer2DAsset
-        {
-            IsometricAngle = 30.0f,
-        };
+        var renderer = new AcaciaRenderer2DAsset { IsometricAngle = 30.0f };
 
         var config = TestDataPayload.DecodeTable(renderer.ToPipelineConfigPayload());
 
@@ -40,9 +37,7 @@ public partial class ProjectSettingsTests
     {
         var renderer = new AcaciaRenderer2DAsset { IsometricAngle = value };
 
-        var diagnostic = Assert.Single(
-            renderer.ValidateForAdditiveMerge(),
-            candidate => candidate.Code == "ACRP110");
+        var diagnostic = Assert.Single(renderer.ValidateForAdditiveMerge(), candidate => candidate.Code == "ACRP110");
 
         Assert.Contains("isometric_angle", diagnostic.Message, StringComparison.Ordinal);
     }
@@ -67,8 +62,6 @@ public partial class ProjectSettingsTests
         var renderer = new AcaciaRenderer2DAsset { feature_assets = featureIds };
 
         Assert.Empty(renderer.Validate());
-        Assert.Equal(
-            AcaciaRenderer2DAsset.CreateDefaultConfigPayload(),
-            renderer.ToPipelineConfigPayload());
+        Assert.Equal(AcaciaRenderer2DAsset.CreateDefaultConfigPayload(), renderer.ToPipelineConfigPayload());
     }
 }

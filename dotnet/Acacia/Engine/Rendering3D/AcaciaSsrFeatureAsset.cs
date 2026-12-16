@@ -10,19 +10,33 @@ internal sealed class AcaciaSsrFeatureAsset : AcaciaRendererFeature3DAsset
     [InspectorName("Max Steps")]
     [InspectorOrder(10)]
     internal int max_steps = 64;
+
     [SerializeField]
     [InspectorName("Thickness")]
     [InspectorOrder(11)]
     internal float thickness = 0.1f;
+
     [SerializeField]
     [InspectorName("Max Distance")]
     [InspectorOrder(12)]
     [EndGroup]
     internal float max_distance = 100.0f;
 
-    public int MaxSteps { get => max_steps; set => max_steps = value; }
-    public float Thickness { get => thickness; set => thickness = value; }
-    public float MaxDistance { get => max_distance; set => max_distance = value; }
+    public int MaxSteps
+    {
+        get => max_steps;
+        set => max_steps = value;
+    }
+    public float Thickness
+    {
+        get => thickness;
+        set => thickness = value;
+    }
+    public float MaxDistance
+    {
+        get => max_distance;
+        set => max_distance = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Ssr;
     public override string DisplayName => "Screen-Space Reflections";
@@ -35,9 +49,7 @@ internal sealed class AcaciaSsrFeatureAsset : AcaciaRendererFeature3DAsset
             Setting(nameof(max_distance), MaxDistance),
         };
 
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (MaxSteps < 0)
             AddInvalidSetting(assetId, diagnostics, nameof(max_steps), "must be non-negative.");

@@ -17,7 +17,9 @@ internal abstract class InputStepHandler : InputHandler
 
     internal ulong Map { get; }
 
-    /// <summary>Samples the step and runs the handler with it; a reader whose user or map is gone runs nothing.</summary>
+    /// <summary>
+    /// Samples the step and runs the handler with it; a reader whose user or map is gone runs nothing.
+    /// </summary>
     internal void Step()
     {
         if (_cursor.TrySample(out InputStepSamples samples))
@@ -38,7 +40,13 @@ internal sealed class InputStepHandler<THandler> : InputStepHandler
     private readonly THandler _handler;
     private readonly InputStepInvoker<THandler> _invoker;
 
-    internal InputStepHandler(THandler handler, InputStepInvoker<THandler> invoker, int user, ulong map, InputCursor cursor)
+    internal InputStepHandler(
+        THandler handler,
+        InputStepInvoker<THandler> invoker,
+        int user,
+        ulong map,
+        InputCursor cursor
+    )
         : base(handler, user, map, cursor)
     {
         _handler = handler;

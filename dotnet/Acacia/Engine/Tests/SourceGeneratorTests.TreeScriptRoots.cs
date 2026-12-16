@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -38,7 +37,11 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        GeneratorRunResult result = RunTreeCodecGenerator(source, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunTreeCodecGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, output);
         string codec = Assert.Single(result.GeneratedSources).SourceText.ToString();
@@ -46,6 +49,10 @@ public partial class SourceGeneratorTests
         Assert.Contains("TreeSerializer.Register<global::Game.Sidekick>(", codec, StringComparison.Ordinal);
         Assert.Matches(@"K_\d+ = \{ ""Icon"", ""_spare"" \};", codec);
         Assert.Matches(@"K_\d+ = Array\.Empty<string>\(\);", codec);
-        Assert.Contains("ScriptSerializer.LoadedAsset<global::Acacia.Engine.TextureAsset>(v)", codec, StringComparison.Ordinal);
+        Assert.Contains(
+            "ScriptSerializer.LoadedAsset<global::Acacia.Engine.TextureAsset>(v)",
+            codec,
+            StringComparison.Ordinal
+        );
     }
 }

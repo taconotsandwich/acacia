@@ -10,7 +10,9 @@ internal partial class TreeScriptRoot : AcaciaScript
     public string Title = "";
 #pragma warning restore CS0649
     public TreeScriptAsset? Icon;
-    [SerializeField] private TreeScriptAsset? _backup;
+
+    [SerializeField]
+    private TreeScriptAsset? _backup;
 
     internal TreeScriptAsset? Backup
     {

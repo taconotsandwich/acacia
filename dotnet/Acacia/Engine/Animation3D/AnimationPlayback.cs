@@ -44,8 +44,8 @@ public readonly struct AnimationPlayback
         AnimationState state,
         AnimationFade fade = default,
         float earlyFade = 0f,
-        AnimationSync sync = AnimationSync.None) =>
-        _animator?.Then(Handle, state, fade, earlyFade, sync) ?? default;
+        AnimationSync sync = AnimationSync.None
+    ) => _animator?.Then(Handle, state, fade, earlyFade, sync) ?? default;
 
     public static implicit operator PlaybackHandle(AnimationPlayback playback) => playback.Handle;
 }

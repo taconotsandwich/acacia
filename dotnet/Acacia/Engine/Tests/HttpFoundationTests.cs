@@ -169,8 +169,7 @@ public sealed partial class HttpFoundationTests
         }
         """;
 
-    private static readonly Lazy<byte[]> s_collectibleFixtureAssembly = new(
-        CompileCollectibleFixture);
+    private static readonly Lazy<byte[]> CollectibleFixtureAssembly = new(CompileCollectibleFixture);
 
     [Fact]
     public void GeneratedJsonContext_IsRegisteredWithoutReflectionFallback()
@@ -188,8 +187,7 @@ public sealed partial class HttpFoundationTests
     {
         Assert.False(HttpTypeRegistry.TryGet<HttpGameplayScopedDto>(out _));
 
-        (WeakReference context, WeakReference resolver) =
-            CreateAndReleaseGameplayJsonScope();
+        (WeakReference context, WeakReference resolver) = CreateAndReleaseGameplayJsonScope();
         Collect(context, resolver);
 
         Assert.False(context.IsAlive);
@@ -239,18 +237,10 @@ public sealed partial class HttpFoundationTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new HttpResult(199));
         Assert.Throws<ArgumentException>(() => new HttpResult(204, "body"u8.ToArray()));
-        Assert.Throws<ArgumentException>(() => new HttpResult(
-            200,
-            headers: Headers("Content-Length", "7")));
-        Assert.Throws<ArgumentException>(() => new HttpResult(
-            200,
-            headers: Headers("Connection", "close")));
-        Assert.Throws<ArgumentException>(() => new HttpResult(
-            200,
-            headers: Headers("bad header", "value")));
-        Assert.Throws<ArgumentException>(() => new HttpResult(
-            200,
-            headers: Headers("x-test", "bad\u0001value")));
+        Assert.Throws<ArgumentException>(() => new HttpResult(200, headers: Headers("Content-Length", "7")));
+        Assert.Throws<ArgumentException>(() => new HttpResult(200, headers: Headers("Connection", "close")));
+        Assert.Throws<ArgumentException>(() => new HttpResult(200, headers: Headers("bad header", "value")));
+        Assert.Throws<ArgumentException>(() => new HttpResult(200, headers: Headers("x-test", "bad\u0001value")));
         Assert.Equal(204, HttpResults.NoContent().StatusCode);
     }
 
@@ -261,7 +251,8 @@ public sealed partial class HttpFoundationTests
             new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("{\"message\":\"accepted\"}", Encoding.UTF8, "application/json"),
-            });
+            }
+        );
         using var client = new HttpClient(handler);
         HttpClient previous = AcaciaHttp.SwapClient(client);
 
@@ -270,7 +261,8 @@ public sealed partial class HttpFoundationTests
             HttpClientResponseDto? response = await AcaciaHttp.PostAsync<HttpClientRequestDto, HttpClientResponseDto>(
                 new Uri("https://service.example/v1/sessions"),
                 new HttpClientRequestDto("player-7"),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
 
             Assert.NotNull(response);
             Assert.Equal("accepted", response.Message);
@@ -295,7 +287,8 @@ public sealed partial class HttpFoundationTests
         {
             using HttpResponseMessage response = await AcaciaHttp.GetAsync(
                 "https://service.example/v1/status",
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
 
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
             Assert.Equal(HttpMethod.Get, handler.Method);
@@ -325,16 +318,14 @@ public sealed partial class HttpFoundationTests
         await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
         var completed = new TaskCompletionSource<(int DispatchThreadId, HttpBackendResponse Response)>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         var dispatchThread = new Thread(() =>
         {
             try
             {
                 int dispatchThreadId = System.Environment.CurrentManagedThreadId;
-                HttpBackendResponse response = backend.SendAsync("GET", "/work")
-                    .AsTask()
-                    .GetAwaiter()
-                    .GetResult();
+                HttpBackendResponse response = backend.SendAsync("GET", "/work").AsTask().GetAwaiter().GetResult();
                 completed.TrySetResult((dispatchThreadId, response));
             }
             catch (Exception exception)
@@ -344,7 +335,10 @@ public sealed partial class HttpFoundationTests
         });
 
         dispatchThread.Start();
-        (int callerThreadId, HttpBackendResponse result) = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        (int callerThreadId, HttpBackendResponse result) = await completed.Task.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
         dispatchThread.Join();
 
         Assert.Equal(200, result.StatusCode);
@@ -358,34 +352,33 @@ public sealed partial class HttpFoundationTests
     {
         var backends = new List<FakeHttpServerBackend>();
         await using var server = CreateServer(backends);
-        server.MapPost<HttpClientRequestDto, HttpClientResponseDto>(
-            "/sessions",
-            (request, context) => new HttpClientResponseDto(
-                context.GetRequiredService<HttpTestService>().Prefix + request.PlayerId));
+        server.MapPost<HttpClientRequestDto, HttpClientResponseDto>("/sessions", (request, context) =>
+            new HttpClientResponseDto(context.GetRequiredService<HttpTestService>().Prefix + request.PlayerId)
+        );
 
-        await server.StartAsync(new HttpServerOptions
-        {
-            Services = new SingleServiceProvider(new HttpTestService("accepted:")),
-        }, TestContext.Current.CancellationToken);
+        await server.StartAsync(
+            new HttpServerOptions { Services = new SingleServiceProvider(new HttpTestService("accepted:")) },
+            TestContext.Current.CancellationToken
+        );
         FakeHttpServerBackend backend = Assert.Single(backends);
         IReadOnlyDictionary<string, IReadOnlyList<string>> jsonHeaders = Headers(
             "Content-Type",
-            "application/json; charset=utf-8");
+            "application/json; charset=utf-8"
+        );
 
         HttpBackendResponse valid = await backend.SendAsync(
             "POST",
             "/sessions",
             "{\"playerId\":\"player-7\"}"u8.ToArray(),
-            headers: jsonHeaders);
-        HttpBackendResponse unsupported = await backend.SendAsync(
-            "POST",
-            "/sessions",
-            "{}"u8.ToArray());
+            headers: jsonHeaders
+        );
+        HttpBackendResponse unsupported = await backend.SendAsync("POST", "/sessions", "{}"u8.ToArray());
         HttpBackendResponse invalid = await backend.SendAsync(
             "POST",
             "/sessions",
             "{"u8.ToArray(),
-            headers: jsonHeaders);
+            headers: jsonHeaders
+        );
 
         Assert.Equal(200, valid.StatusCode);
         Assert.Equal("{\"message\":\"accepted:player-7\"}", Encoding.UTF8.GetString(valid.Body.Span));
@@ -408,7 +401,8 @@ public sealed partial class HttpFoundationTests
         HttpBackendResponse malformedQuery = await backend.SendAsync(
             "GET",
             "/caf%C3%A9/Jos%C3%A9",
-            queryString: "?name=%ZZ");
+            queryString: "?name=%ZZ"
+        );
         HttpBackendResponse repeatedSlash = await backend.SendAsync("GET", "//caf%C3%A9/Jos%C3%A9");
         HttpBackendResponse trailingSlash = await backend.SendAsync("GET", "/caf%C3%A9/Jos%C3%A9/");
 
@@ -425,11 +419,13 @@ public sealed partial class HttpFoundationTests
     public async Task AcaciaHttp_EnforcesRequestResponseAndTimeoutBounds()
     {
         AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
-        HttpClient previousClient = AcaciaHttp.SwapClient(new HttpClient(new RecordingHttpHandler(
-            new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new ByteArrayContent(new byte[5]),
-            })));
+        HttpClient previousClient = AcaciaHttp.SwapClient(
+            new HttpClient(
+                new RecordingHttpHandler(
+                    new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[5]) }
+                )
+            )
+        );
         try
         {
             AcaciaHttp.DefaultOptions = new AcaciaHttpOptions
@@ -443,24 +439,34 @@ public sealed partial class HttpFoundationTests
                 await AcaciaHttp.PostAsync<HttpClientRequestDto, HttpClientResponseDto>(
                     new Uri("https://service.example/request"),
                     new HttpClientRequestDto("player-7"),
-                    TestContext.Current.CancellationToken));
+                    TestContext.Current.CancellationToken
+                )
+            );
             Assert.Equal(AcaciaHttpError.RequestTooLarge, requestError.Error);
 
             AcaciaHttp.DefaultOptions = AcaciaHttp.DefaultOptions with { MaxRequestBodyBytes = 1024 };
             AcaciaHttpException responseError = await Assert.ThrowsAsync<AcaciaHttpException>(async () =>
                 await AcaciaHttp.GetAsync<HttpClientResponseDto>(
                     new Uri("https://service.example/response"),
-                    TestContext.Current.CancellationToken));
+                    TestContext.Current.CancellationToken
+                )
+            );
             Assert.Equal(AcaciaHttpError.ResponseTooLarge, responseError.Error);
 
             using var timeoutClient = new HttpClient(new WaitingHttpHandler());
             AcaciaHttp.Configure(
                 timeoutClient,
-                AcaciaHttp.DefaultOptions with { RequestTimeout = TimeSpan.FromMilliseconds(20) });
+                AcaciaHttp.DefaultOptions with
+                {
+                    RequestTimeout = TimeSpan.FromMilliseconds(20),
+                }
+            );
             AcaciaHttpException timeoutError = await Assert.ThrowsAsync<AcaciaHttpException>(async () =>
                 await AcaciaHttp.GetAsync<HttpClientResponseDto>(
                     new Uri("https://service.example/timeout"),
-                    TestContext.Current.CancellationToken));
+                    TestContext.Current.CancellationToken
+                )
+            );
             Assert.Equal(AcaciaHttpError.Timeout, timeoutError.Error);
         }
         finally
@@ -484,40 +490,40 @@ public sealed partial class HttpFoundationTests
                 MaxResponseBodyBytes = 4,
                 RequestTimeout = TimeSpan.FromSeconds(1),
             };
-            using var oversizedRequest = new HttpRequestMessage(
-                HttpMethod.Post,
-                "https://service.example/request")
+            using var oversizedRequest = new HttpRequestMessage(HttpMethod.Post, "https://service.example/request")
             {
                 Content = new UnknownLengthHttpContent(new byte[5]),
             };
 
-            AcaciaHttpException requestError = await Assert.ThrowsAsync<AcaciaHttpException>(
-                () => AcaciaHttp.SendAsync(oversizedRequest, TestContext.Current.CancellationToken));
+            AcaciaHttpException requestError = await Assert.ThrowsAsync<AcaciaHttpException>(() =>
+                AcaciaHttp.SendAsync(oversizedRequest, TestContext.Current.CancellationToken)
+            );
             Assert.Equal(AcaciaHttpError.RequestTooLarge, requestError.Error);
             Assert.Equal(0, recordingHandler.SendCalls);
 
-            var responseHandler = new RecordingHttpHandler(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new ByteArrayContent(new byte[5]),
-            });
+            var responseHandler = new RecordingHttpHandler(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[5]) }
+            );
             using var responseClient = new HttpClient(responseHandler);
             AcaciaHttp.Configure(responseClient, AcaciaHttp.DefaultOptions);
-            using var responseRequest = new HttpRequestMessage(
-                HttpMethod.Get,
-                "https://service.example/response");
-            AcaciaHttpException responseError = await Assert.ThrowsAsync<AcaciaHttpException>(
-                () => AcaciaHttp.SendAsync(responseRequest, TestContext.Current.CancellationToken));
+            using var responseRequest = new HttpRequestMessage(HttpMethod.Get, "https://service.example/response");
+            AcaciaHttpException responseError = await Assert.ThrowsAsync<AcaciaHttpException>(() =>
+                AcaciaHttp.SendAsync(responseRequest, TestContext.Current.CancellationToken)
+            );
             Assert.Equal(AcaciaHttpError.ResponseTooLarge, responseError.Error);
 
             using var timeoutClient = new HttpClient(new WaitingHttpHandler());
             AcaciaHttp.Configure(
                 timeoutClient,
-                AcaciaHttp.DefaultOptions with { RequestTimeout = TimeSpan.FromMilliseconds(20) });
-            using var timeoutRequest = new HttpRequestMessage(
-                HttpMethod.Get,
-                "https://service.example/timeout");
-            AcaciaHttpException timeoutError = await Assert.ThrowsAsync<AcaciaHttpException>(
-                () => AcaciaHttp.SendAsync(timeoutRequest, TestContext.Current.CancellationToken));
+                AcaciaHttp.DefaultOptions with
+                {
+                    RequestTimeout = TimeSpan.FromMilliseconds(20),
+                }
+            );
+            using var timeoutRequest = new HttpRequestMessage(HttpMethod.Get, "https://service.example/timeout");
+            AcaciaHttpException timeoutError = await Assert.ThrowsAsync<AcaciaHttpException>(() =>
+                AcaciaHttp.SendAsync(timeoutRequest, TestContext.Current.CancellationToken)
+            );
             Assert.Equal(AcaciaHttpError.Timeout, timeoutError.Error);
         }
         finally
@@ -530,10 +536,9 @@ public sealed partial class HttpFoundationTests
     public async Task AcaciaHttp_SendUsesOneAtomicClientAndOptionsSnapshot()
     {
         AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
-        var gatedHandler = new GatedHttpHandler(new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent(new byte[4]),
-        });
+        var gatedHandler = new GatedHttpHandler(
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[4]) }
+        );
         using var originalClient = new HttpClient(gatedHandler);
         HttpClient previousClient = AcaciaHttp.SwapClient(originalClient);
         using var replacementClient = new HttpClient(new WaitingHttpHandler());
@@ -545,22 +550,29 @@ public sealed partial class HttpFoundationTests
                 MaxResponseBodyBytes = 4,
                 RequestTimeout = TimeSpan.FromSeconds(2),
             };
-            using var request = new HttpRequestMessage(
-                HttpMethod.Get,
-                "https://service.example/snapshot");
+            using var request = new HttpRequestMessage(HttpMethod.Get, "https://service.example/snapshot");
             Task<HttpResponseMessage> pending = AcaciaHttp.SendAsync(request, TestContext.Current.CancellationToken);
             await gatedHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-            AcaciaHttp.Configure(replacementClient, new AcaciaHttpOptions
-            {
-                MaxRequestBodyBytes = 1,
-                MaxResponseBodyBytes = 1,
-                RequestTimeout = TimeSpan.FromMilliseconds(20),
-            });
+            AcaciaHttp.Configure(
+                replacementClient,
+                new AcaciaHttpOptions
+                {
+                    MaxRequestBodyBytes = 1,
+                    MaxResponseBodyBytes = 1,
+                    RequestTimeout = TimeSpan.FromMilliseconds(20),
+                }
+            );
             gatedHandler.AllowSend();
 
-            using HttpResponseMessage response = await pending.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-            Assert.Equal(4, (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).Length);
+            using HttpResponseMessage response = await pending.WaitAsync(
+                TimeSpan.FromSeconds(2),
+                TestContext.Current.CancellationToken
+            );
+            Assert.Equal(
+                4,
+                (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).Length
+            );
         }
         finally
         {

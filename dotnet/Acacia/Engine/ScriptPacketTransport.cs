@@ -9,22 +9,21 @@ internal sealed class ScriptPacketTransport
     private readonly IScriptPacketExchange _exchange;
     private long _crossingCount;
 
-    internal ScriptPacketTransport(
-        IScriptPacketExchange exchange,
-        IScriptFixedBlobHost? fixedBlobs = null)
+    internal ScriptPacketTransport(IScriptPacketExchange exchange, IScriptFixedBlobHost? fixedBlobs = null)
     {
         ArgumentNullException.ThrowIfNull(exchange);
         _exchange = exchange;
         FixedBlobs = fixedBlobs;
     }
 
-    private static readonly ScriptPacketTransport NativeShared =
-        new(
-            NativeScriptPacketExchange.Instance,
+    private static readonly ScriptPacketTransport NativeShared = new(
+        NativeScriptPacketExchange.Instance,
 #if ACACIA_BROWSER
-            BrowserScriptFixedBlobHost.Instance);
+        BrowserScriptFixedBlobHost.Instance
+    );
 #else
-            NativeScriptFixedBlobHost.Instance);
+        NativeScriptFixedBlobHost.Instance
+    );
 #endif
 
     internal static ScriptPacketTransport Shared => TestOverride.Value ?? NativeShared;
@@ -37,16 +36,15 @@ internal sealed class ScriptPacketTransport
     /// </summary>
     internal IScriptFixedBlobHost? FixedBlobs { get; }
 
-    internal ScriptPacketResponse Send(ScriptPacketRequest request)
-        => Send(request, InitialResponseCapacity);
+    internal ScriptPacketResponse Send(ScriptPacketRequest request) => Send(request, InitialResponseCapacity);
 
-    internal ScriptPacketResponse Send(
-        ScriptPacketRequest request,
-        int initialResponseCapacity)
+    internal ScriptPacketResponse Send(ScriptPacketRequest request, int initialResponseCapacity)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (initialResponseCapacity < ScriptPacketWire.HeaderSize ||
-            initialResponseCapacity > ScriptPacketWire.MaxPacketBytes)
+        if (
+            initialResponseCapacity < ScriptPacketWire.HeaderSize
+            || initialResponseCapacity > ScriptPacketWire.MaxPacketBytes
+        )
         {
             throw new ArgumentOutOfRangeException(nameof(initialResponseCapacity));
         }
@@ -73,7 +71,8 @@ internal sealed class ScriptPacketTransport
                 throw new ScriptPacketException(
                     ScriptPacketStatus.Internal,
                     fatal: true,
-                    $"Script packet transport trapped: {error.Message}");
+                    $"Script packet transport trapped: {error.Message}"
+                );
             }
 
             ScriptPacketHeader header;
@@ -87,7 +86,8 @@ internal sealed class ScriptPacketTransport
                 throw new ScriptPacketException(
                     ScriptPacketStatus.Internal,
                     fatal: true,
-                    $"Script packet transport returned a malformed response: {error.Message}");
+                    $"Script packet transport returned a malformed response: {error.Message}"
+                );
             }
             if (returnedStatus != (uint)header.Status)
             {
@@ -95,7 +95,9 @@ internal sealed class ScriptPacketTransport
                 throw new ScriptPacketException(
                     ScriptPacketStatus.Internal,
                     fatal: true,
-                    $"Script packet transport return {returnedStatus} disagrees with header status {(uint)header.Status}.");
+                    $"Script packet transport return {returnedStatus} disagrees with header status "
+                        + $"{(uint)header.Status}."
+                );
             }
             try
             {
@@ -108,14 +110,15 @@ internal sealed class ScriptPacketTransport
             }
             if (header.Status == ScriptPacketStatus.BufferTooSmall)
             {
-                if (header.RequiredBytes <= (uint)capacity ||
-                    header.RequiredBytes > ScriptPacketWire.MaxPacketBytes)
+                if (header.RequiredBytes <= (uint)capacity || header.RequiredBytes > ScriptPacketWire.MaxPacketBytes)
                 {
                     ArrayPool<byte>.Shared.Return(exchangeBuffer, clearArray: true);
                     throw new ScriptPacketException(
                         ScriptPacketStatus.Internal,
                         fatal: true,
-                        $"BUFFER_TOO_SMALL required size {header.RequiredBytes} is not greater than sent capacity {capacity} or exceeds the ABI limit.");
+                        $"BUFFER_TOO_SMALL required size {header.RequiredBytes} is not greater than sent capacity "
+                            + $"{capacity} or exceeds the ABI limit."
+                    );
                 }
                 capacity = checked((int)header.RequiredBytes);
                 ArrayPool<byte>.Shared.Return(exchangeBuffer, clearArray: true);
@@ -133,28 +136,27 @@ internal sealed class ScriptPacketTransport
         return new TestTransportScope(previous);
     }
 
-    private static void ValidateResponseIdentity(
-        ScriptPacketHeader request,
-        ScriptPacketHeader response)
+    private static void ValidateResponseIdentity(ScriptPacketHeader request, ScriptPacketHeader response)
     {
         if ((response.Flags & ScriptPacketFlags.Response) == 0)
             throw new ScriptPacketException(
                 ScriptPacketStatus.Internal,
                 fatal: true,
-                "Script packet response flag is missing.");
-        bool transactionMatches = request.Opcode == ScriptPacketOpcode.Prepare
-            ? response.Status == ScriptPacketStatus.Ok
-                ? request.TransactionId == 0 && response.TransactionId != 0
-                : response.TransactionId == 0
-            : response.TransactionId == request.TransactionId;
-        if (response.Opcode != request.Opcode ||
-            response.RequestId != request.RequestId ||
-            !transactionMatches)
+                "Script packet response flag is missing."
+            );
+        bool transactionMatches =
+            request.Opcode == ScriptPacketOpcode.Prepare
+                ? response.Status == ScriptPacketStatus.Ok
+                    ? request.TransactionId == 0 && response.TransactionId != 0
+                    : response.TransactionId == 0
+                : response.TransactionId == request.TransactionId;
+        if (response.Opcode != request.Opcode || response.RequestId != request.RequestId || !transactionMatches)
         {
             throw new ScriptPacketException(
                 ScriptPacketStatus.Internal,
                 fatal: true,
-                "Script packet response identity does not match its request.");
+                "Script packet response identity does not match its request."
+            );
         }
     }
 

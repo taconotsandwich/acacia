@@ -13,14 +13,10 @@ public abstract class SettingsPage
     /// Builds the page's GUI each time the page is shown. <paramref name="gui"/>
     /// is new for every showing.
     /// </summary>
-    protected virtual void CreateGUI(EditorGui gui)
-    {
-    }
+    protected virtual void CreateGUI(EditorGui gui) { }
 
     /// <summary>Runs when the shown page is left, before its GUI is dropped.</summary>
-    protected virtual void OnDeactivate()
-    {
-    }
+    protected virtual void OnDeactivate() { }
 
     /// <summary>
     /// The value of a project-settings field, <c>&lt;category&gt;/&lt;field&gt;</c>,
@@ -44,7 +40,8 @@ public abstract class SettingsPage
         EditorApi.Invoke<string>(
             EditorRoutes.SETTINGS_SETTINGS_PAGE_VALUE,
             EditorApi.Arg("field", field),
-            EditorApi.Arg("value", value));
+            EditorApi.Arg("value", value)
+        );
     }
 
     internal void BuildGUI(EditorGui gui) => CreateGUI(gui);

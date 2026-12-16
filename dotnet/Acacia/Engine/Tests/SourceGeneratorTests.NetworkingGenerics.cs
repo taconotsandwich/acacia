@@ -2,10 +2,9 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -77,7 +76,11 @@ namespace Game
         public static string Describe(byte[] bytes)
         {
             Window window = Acacia.Engine.Generated.Window_Net.Decode(bytes);
-            return window.HpWindow + "|" + window.Speed + "|" + string.Join(",", window.Bands) + "|" + window.Labelled.Tag + "=" + window.Labelled.Value;
+            return window.HpWindow
+                + "|" + window.Speed
+                + "|" + string.Join(",", window.Bands)
+                + "|" + window.Labelled.Tag
+                + "=" + window.Labelled.Value;
         }
     }
 }
@@ -86,16 +89,22 @@ namespace Game
     [Fact]
     public void ClosedGenericStructsGetOneCodecPerClosedType()
     {
-        GeneratorRunResult result = RunNetworkingGenerator(GenericStructNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunNetworkingGenerator(
+            GenericStructNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         string registration = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        foreach (string codec in new[]
-        {
-            "Game_002ERange_003CSystem_002EInt16_003E",
-            "Game_002ERange_003CSystem_002ESingle_003E",
-            "Game_002ETagged_003CGame_002ERange_003CSystem_002EInt16_003E_003E",
-            "Game_002ETagged_003CSystem_002EInt32_003E",
-        })
+        foreach (
+            string codec in new[]
+            {
+                "Game_002ERange_003CSystem_002EInt16_003E",
+                "Game_002ERange_003CSystem_002ESingle_003E",
+                "Game_002ETagged_003CGame_002ERange_003CSystem_002EInt16_003E_003E",
+                "Game_002ETagged_003CSystem_002EInt32_003E",
+            }
+        )
         {
             Assert.Contains($"internal static void Write_{codec}(", registration, StringComparison.Ordinal);
         }
@@ -125,18 +134,27 @@ namespace Game
         rpc.WriteI32(300);
         byte[] rpcPayload = rpc.ToArray();
 
-        var context = new AssemblyLoadContext(nameof(ClosedGenericStructsGetOneCodecPerClosedType), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(ClosedGenericStructsGetOneCodecPerClosedType),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
             Type codec = assembly.GetType("Game.WindowCodec", throwOnError: true)!;
             byte[] encoded = Assert.IsType<byte[]>(codec.GetMethod("EncodeSample")!.Invoke(null, null));
             Assert.Equal(Convert.ToHexString(expected), Convert.ToHexString(encoded));
-            Assert.Equal("-3..7|0.5..2|1..2|a=4..5", codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded }));
+            Assert.Equal(
+                "-3..7|0.5..2|1..2|a=4..5",
+                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded })
+            );
 
             Type gateType = assembly.GetType("Game.Gate", throwOnError: true)!;
             var gate = (IGeneratedScriptMethods)Activator.CreateInstance(gateType)!;
-            gate.InvokeScriptMethod(XxHash3.HashUtf8("Game::Gate::Open"), NetworkingIntegrationTests.RpcArguments(rpcPayload));
+            gate.InvokeScriptMethod(
+                XxHash3.HashUtf8("Game::Gate::Open"),
+                NetworkingIntegrationTests.RpcArguments(rpcPayload)
+            );
             Assert.Equal("10..20|x=-1,y=300", gateType.GetField("Received")!.GetValue(gate));
         }
         finally

@@ -1,5 +1,3 @@
-using System.Numerics;
-
 namespace Acacia.Engine;
 
 /// <summary>Lightweight handle to one runtime audio voice.</summary>
@@ -10,15 +8,25 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
-    /// <summary>Install or clear one of eight modulators, restarting its phase. Schedule playback in the future to configure slots before the first sample.</summary>
+    /// <summary>
+    /// Install or clear one of eight modulators, restarting its phase. Schedule playback in the future to configure
+    /// slots before the first sample.
+    /// </summary>
     public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
     {
         AudioModulator.ValidateSlot(slot);
         FfiAudioModulator value = modulator?.ToNative() ?? default;
         ThrowIfInvalid();
         FfiAudioModulatorHandle handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value), (IntPtr)(&handle)),
-            "Modulator change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_set_modulator(
+                Id.NativeValue,
+                (uint)slot,
+                (IntPtr)(&value),
+                (IntPtr)(&handle)
+            ),
+            "Modulator change failed"
+        );
         return AudioModulation.FromNative(handle);
     }
 
@@ -28,34 +36,50 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioModulator.ValidateSlot(slot);
         ThrowIfInvalid();
         FfiAudioModulatorHandle value;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_get_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
-            "Modulator read failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_get_modulator(Id.NativeValue, (uint)slot, (IntPtr)(&value)),
+            "Modulator read failed"
+        );
         return AudioModulation.FromNative(value);
     }
 
-    /// <summary>Read or retune a live oscillator, preserving its phase. Other voice sources reject this operation.</summary>
+    /// <summary>
+    /// Read or retune a live oscillator, preserving its phase. Other voice sources reject this operation.
+    /// </summary>
     public unsafe AudioOscillatorOptions Oscillator
     {
         get
         {
             FfiAudioOscillatorOptions value;
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_oscillator(Id.NativeValue, (IntPtr)(&value)), "Oscillator read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_oscillator(Id.NativeValue, (IntPtr)(&value)),
+                "Oscillator read failed"
+            );
             return AudioOscillatorOptions.From(value);
         }
         set
         {
             FfiAudioOscillatorOptions native = value.ToNative();
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_oscillator(Id.NativeValue, (IntPtr)(&native)), "Oscillator change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_set_oscillator(Id.NativeValue, (IntPtr)(&native)),
+                "Oscillator change failed"
+            );
         }
     }
 
-    /// <summary>Set oscillator phase in [0, 1) cycles at the next command boundary. Scheduled and paused voices keep it until rendering resumes. Playback position and noise sequence are unchanged.</summary>
+    /// <summary>
+    /// Set oscillator phase in [0, 1) cycles at the next command boundary. Scheduled and paused voices keep it until
+    /// rendering resumes. Playback position and noise sequence are unchanged.
+    /// </summary>
     public void ResetOscillatorPhase(double phase = 0)
     {
         if (!double.IsFinite(phase) || phase < 0 || phase >= 1)
             throw new ArgumentOutOfRangeException(nameof(phase));
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_reset_oscillator_phase(Id.NativeValue, phase), "Oscillator phase reset failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_reset_oscillator_phase(Id.NativeValue, phase),
+            "Oscillator phase reset failed"
+        );
     }
 
     /// <summary>Record after voice effects, gain and spatialization, before bus routing.</summary>
@@ -65,18 +89,27 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         resolved.Validate();
         ThrowIfInvalid();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_start_recording(Id.NativeValue, resolved.MaxFrames, (IntPtr)(&handle)), "Voice recording failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_start_recording(Id.NativeValue, resolved.MaxFrames, (IntPtr)(&handle)),
+            "Voice recording failed"
+        );
         return new AudioRecording(handle);
     }
 
-    /// <summary>Subscribe after voice effects, gain and spatialization, before bus routing and latency compensation. Paused voices produce no frames.</summary>
+    /// <summary>
+    /// Subscribe after voice effects, gain and spatialization, before bus routing and latency compensation. Paused
+    /// voices produce no frames.
+    /// </summary>
     public unsafe AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
     {
         AudioPcmOptions resolved = options ?? new AudioPcmOptions();
         resolved.Validate();
         ThrowIfInvalid();
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_subscribe_pcm(Id.NativeValue, resolved.CapacityFrames, (IntPtr)(&handle)), "Voice PCM subscription failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_subscribe_pcm(Id.NativeValue, resolved.CapacityFrames, (IntPtr)(&handle)),
+            "Voice PCM subscription failed"
+        );
         return new AudioPcmSubscription(handle);
     }
 
@@ -86,8 +119,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         {
             ThrowIfInvalid();
             ulong frames;
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_effect_latency_frames(Id.NativeValue, (IntPtr)(&frames)),
-                "Audio effect latency read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_effect_latency_frames(Id.NativeValue, (IntPtr)(&frames)),
+                "Audio effect latency read failed"
+            );
             return frames;
         }
     }
@@ -177,8 +212,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             throw new ArgumentOutOfRangeException(nameof(type));
         ThrowIfInvalid();
         FfiAudioEffectHandle handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_add_effect(Id.NativeValue, (byte)type, (IntPtr)(&handle)),
-            "Audio voice effect creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_add_effect(Id.NativeValue, (byte)type, (IntPtr)(&handle)),
+            "Audio voice effect creation failed"
+        );
         return new AudioEffect(handle);
     }
 
@@ -186,7 +223,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     {
         ThrowIfInvalid();
         FfiAudioEffectHandle handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_add_processor(Id.NativeValue, processor.Id, (IntPtr)(&handle)), "Audio voice processor creation failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_add_processor(Id.NativeValue, processor.Id, (IntPtr)(&handle)),
+            "Audio voice processor creation failed"
+        );
         return new AudioEffect(handle);
     }
 
@@ -195,8 +235,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ArgumentOutOfRangeException.ThrowIfNegative(slot);
         ThrowIfInvalid();
         FfiAudioEffectHandle handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_get_effect(Id.NativeValue, (uint)slot, (IntPtr)(&handle)),
-            "Audio voice effect lookup failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_get_effect(Id.NativeValue, (uint)slot, (IntPtr)(&handle)),
+            "Audio voice effect lookup failed"
+        );
         return new AudioEffect(handle);
     }
 
@@ -205,8 +247,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ArgumentNullException.ThrowIfNull(preset);
         ThrowIfInvalid();
         using var scope = new AudioPresetScope(preset);
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_apply_preset(Id.NativeValue, scope.Pointer),
-            "Audio voice preset application failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_apply_preset(Id.NativeValue, scope.Pointer),
+            "Audio voice preset application failed"
+        );
     }
 
     public AudioEffectLoadState PresetLoadState
@@ -227,7 +271,8 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         {
             ThrowIfInvalid();
             return AudioInterop.ReadText(Id.NativeValue, (voice, buffer, capacity) =>
-                NativeMethods.acacia_audio_voice_get_preset_error(voice, buffer, capacity));
+                NativeMethods.acacia_audio_voice_get_preset_error(voice, buffer, capacity)
+            );
         }
     }
 
@@ -242,15 +287,26 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         ArgumentNullException.ThrowIfNull(target);
         AudioGuards.RequireNonNegative(level, nameof(level));
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_send(Id.NativeValue, target.Id.Value, level,
-            preFader ? (byte)1 : (byte)0), "Audio voice send change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_set_send(
+                Id.NativeValue,
+                target.Id.Value,
+                level,
+                preFader ? (byte)1 : (byte)0
+            ),
+            "Audio voice send change failed"
+        );
     }
 
     public float GetSend(AudioBus target, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         ThrowIfInvalid();
-        float level = NativeMethods.acacia_audio_voice_get_send(Id.NativeValue, target.Id.Value, preFader ? (byte)1 : (byte)0);
+        float level = NativeMethods.acacia_audio_voice_get_send(
+            Id.NativeValue,
+            target.Id.Value,
+            preFader ? (byte)1 : (byte)0
+        );
         if (!float.IsFinite(level))
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice send read failed"));
         return level;
@@ -260,8 +316,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     {
         ArgumentNullException.ThrowIfNull(target);
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_remove_send(Id.NativeValue, target.Id.Value,
-            preFader ? (byte)1 : (byte)0), "Audio voice send removal failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_remove_send(Id.NativeValue, target.Id.Value, preFader ? (byte)1 : (byte)0),
+            "Audio voice send removal failed"
+        );
     }
 
     public unsafe AudioVoiceMonitor GetMonitor()
@@ -269,8 +327,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         if (Id.IsEmpty)
             throw new InvalidOperationException("Audio voice handle is empty.");
         ulong handle;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_monitor_acquire(Id.NativeValue, (IntPtr)(&handle)),
-            "Audio voice monitor acquisition failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_monitor_acquire(Id.NativeValue, (IntPtr)(&handle)),
+            "Audio voice monitor acquisition failed"
+        );
         return new AudioVoiceMonitor(handle);
     }
 
@@ -279,8 +339,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioGuards.RequirePlacement(placement, nameof(placement));
         ThrowIfInvalid();
         FfiAudioPlacement ffi = placement.ToFfi();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_placement(Id.NativeValue, (IntPtr)(&ffi)),
-            "Audio voice placement change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_set_placement(Id.NativeValue, (IntPtr)(&ffi)),
+            "Audio voice placement change failed"
+        );
     }
 
     /// <summary>Per-voice linear volume override.</summary>
@@ -301,12 +363,20 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioGuards.RequireNonNegative(volume, nameof(volume));
         AudioGuards.RequireFade(fade, nameof(fade));
         ThrowIfInvalid();
-        StatusCode status = NativeMethods.acacia_audio_voice_set_volume(Id.NativeValue, volume, SecondsToMilliseconds(fade.Seconds), (byte)fade.Shape);
+        StatusCode status = NativeMethods.acacia_audio_voice_set_volume(
+            Id.NativeValue,
+            volume,
+            SecondsToMilliseconds(fade.Seconds),
+            (byte)fade.Shape
+        );
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice volume change failed", status));
     }
 
-    /// <summary>Coupled source speed and pitch multiplier, clamped to 1/16..4. Use Tempo and TransposeSemitones for independent control.</summary>
+    /// <summary>
+    /// Coupled source speed and pitch multiplier, clamped to 1/16..4. Use Tempo and TransposeSemitones for independent
+    /// control.
+    /// </summary>
     public float PlaybackRate
     {
         get
@@ -322,7 +392,9 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             ThrowIfInvalid();
             StatusCode status = NativeMethods.acacia_audio_voice_set_playback_rate(Id.NativeValue, value);
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("Audio voice playback rate change failed", status));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Audio voice playback rate change failed", status)
+                );
         }
     }
 
@@ -354,14 +426,21 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_seek(Id.NativeValue, seconds), "Audio voice seek failed");
     }
 
-    /// <summary>The source frames this voice loops, or null for none. A region turns looping on; null turns it off.</summary>
+    /// <summary>
+    /// The source frames this voice loops, or null for none. A region turns looping on; null turns it off.
+    /// </summary>
     public unsafe AudioLoopRegion? LoopRegion
     {
         get
         {
             ThrowIfInvalid();
-            ulong start, end;
-            return NativeMethods.acacia_audio_voice_get_loop_region(Id.NativeValue, (IntPtr)(&start), (IntPtr)(&end)) switch
+            ulong start,
+                end;
+            return NativeMethods.acacia_audio_voice_get_loop_region(
+                Id.NativeValue,
+                (IntPtr)(&start),
+                (IntPtr)(&end)
+            ) switch
             {
                 1 => new AudioLoopRegion(start, end),
                 0 => null,
@@ -371,10 +450,22 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         set
         {
             if (value is { } region && region.Start >= region.End)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Audio loop region must be a non-empty frame range.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "Audio loop region must be a non-empty frame range."
+                );
             ThrowIfInvalid();
             byte hasRegion = value.HasValue ? (byte)1 : (byte)0;
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_loop_region(Id.NativeValue, hasRegion, value?.Start ?? 0, value?.End ?? 0), "Audio voice loop region change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_set_loop_region(
+                    Id.NativeValue,
+                    hasRegion,
+                    value?.Start ?? 0,
+                    value?.End ?? 0
+                ),
+                "Audio voice loop region change failed"
+            );
         }
     }
 
@@ -384,12 +475,18 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         get
         {
             ThrowIfInvalid();
-            return AudioInterop.ReadBool(NativeMethods.acacia_audio_voice_get_looping(Id.NativeValue), "Audio voice looping read failed");
+            return AudioInterop.ReadBool(
+                NativeMethods.acacia_audio_voice_get_looping(Id.NativeValue),
+                "Audio voice looping read failed"
+            );
         }
         set
         {
             ThrowIfInvalid();
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_looping(Id.NativeValue, value ? (byte)1 : (byte)0), "Audio voice looping change failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_set_looping(Id.NativeValue, value ? (byte)1 : (byte)0),
+                "Audio voice looping change failed"
+            );
         }
     }
 
@@ -400,18 +497,28 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         uint fadeMs = SecondsToMilliseconds(fade.Seconds);
         ThrowIfInvalid();
         var (kind, value) = time.Native;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_stop_at(Id.NativeValue, kind, value, fadeMs, (byte)fade.Shape), "Audio voice scheduled stop failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_stop_at(Id.NativeValue, kind, value, fadeMs, (byte)fade.Shape),
+            "Audio voice scheduled stop failed"
+        );
     }
+
     public unsafe void SetCone(AudioCone? cone)
     {
         FfiAudioCone value = cone?.ToNative() ?? default;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_cone(Id.NativeValue, cone.HasValue ? (IntPtr)(&value) : IntPtr.Zero), "Audio voice cone change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_set_cone(Id.NativeValue, cone.HasValue ? (IntPtr)(&value) : IntPtr.Zero),
+            "Audio voice cone change failed"
+        );
     }
 
     public void SetOcclusion(AudioOcclusion occlusion)
     {
         occlusion.Validate();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_occlusion(Id.NativeValue, occlusion.Occlusion, occlusion.Obstruction), "Audio voice occlusion change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_set_occlusion(Id.NativeValue, occlusion.Occlusion, occlusion.Obstruction),
+            "Audio voice occlusion change failed"
+        );
     }
 
     /// <summary>Add a listener path filter to the voice's manual occlusion; null clears it.</summary>
@@ -422,9 +529,16 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         occlusion?.Validate();
         ThrowIfInvalid();
         AudioOcclusion value = occlusion.GetValueOrDefault();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_listener_occlusion(
-            Id.NativeValue, (uint)listener, occlusion.HasValue ? (byte)1 : (byte)0,
-            value.Occlusion, value.Obstruction), "Audio listener occlusion change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_set_listener_occlusion(
+                Id.NativeValue,
+                (uint)listener,
+                occlusion.HasValue ? (byte)1 : (byte)0,
+                value.Occlusion,
+                value.Obstruction
+            ),
+            "Audio listener occlusion change failed"
+        );
     }
 
     public unsafe AudioOcclusion? GetListenerOcclusion(int listener)
@@ -432,11 +546,19 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         if ((uint)listener >= 8)
             throw new ArgumentOutOfRangeException(nameof(listener));
         ThrowIfInvalid();
-        float occlusion = 0, obstruction = 0;
+        float occlusion = 0,
+            obstruction = 0;
         byte present = 0;
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_get_listener_occlusion(
-            Id.NativeValue, (uint)listener, (IntPtr)(&occlusion), (IntPtr)(&obstruction),
-            (IntPtr)(&present)), "Audio listener occlusion read failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_get_listener_occlusion(
+                Id.NativeValue,
+                (uint)listener,
+                (IntPtr)(&occlusion),
+                (IntPtr)(&obstruction),
+                (IntPtr)(&present)
+            ),
+            "Audio listener occlusion read failed"
+        );
         return present == 0 ? null : new AudioOcclusion { Occlusion = occlusion, Obstruction = obstruction };
     }
 
@@ -445,8 +567,13 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     {
         FfiAudioGeometryOcclusionOptions value = options?.ToNative() ?? default;
         ThrowIfInvalid();
-        AudioInterop.Check(NativeMethods.acacia_audio_voice_set_geometry_occlusion(
-            Id.NativeValue, options.HasValue ? (IntPtr)(&value) : IntPtr.Zero), "Audio geometry occlusion change failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_voice_set_geometry_occlusion(
+                Id.NativeValue,
+                options.HasValue ? (IntPtr)(&value) : IntPtr.Zero
+            ),
+            "Audio geometry occlusion change failed"
+        );
     }
 
     public unsafe AudioGeometryOcclusionState? GeometryOcclusion
@@ -455,13 +582,29 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         {
             ThrowIfInvalid();
             FfiAudioGeometryOcclusionOptions options = default;
-            byte status = 0, checkedListeners = 0, blockedListeners = 0, present = 0;
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_geometry_occlusion(
-                Id.NativeValue, (IntPtr)(&options), (IntPtr)(&status), (IntPtr)(&checkedListeners),
-                (IntPtr)(&blockedListeners), (IntPtr)(&present)), "Audio geometry occlusion read failed");
-            return present == 0 ? null : new AudioGeometryOcclusionState(
-                AudioGeometryOcclusion.FromNative(options), (AudioGeometryOcclusionStatus)status,
-                checkedListeners, blockedListeners);
+            byte status = 0,
+                checkedListeners = 0,
+                blockedListeners = 0,
+                present = 0;
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_geometry_occlusion(
+                    Id.NativeValue,
+                    (IntPtr)(&options),
+                    (IntPtr)(&status),
+                    (IntPtr)(&checkedListeners),
+                    (IntPtr)(&blockedListeners),
+                    (IntPtr)(&present)
+                ),
+                "Audio geometry occlusion read failed"
+            );
+            return present == 0
+                ? null
+                : new AudioGeometryOcclusionState(
+                    AudioGeometryOcclusion.FromNative(options),
+                    (AudioGeometryOcclusionStatus)status,
+                    checkedListeners,
+                    blockedListeners
+                );
         }
     }
 

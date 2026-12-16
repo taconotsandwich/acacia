@@ -43,19 +43,28 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             ClosedGenericAggregateSource,
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         IEnumerable<Diagnostic> compileErrors = output
             .GetDiagnostics(TestContext.Current.CancellationToken)
             .Where(d => d.Severity == DiagnosticSeverity.Error);
-        AssertRunSnapshot("ClosedGenericAggregate", result.GeneratedSources.Select(g => g.HintName), diagnostics.Concat(compileErrors));
+        AssertRunSnapshot(
+            "ClosedGenericAggregate",
+            result.GeneratedSources.Select(g => g.HintName),
+            diagnostics.Concat(compileErrors)
+        );
 
-        foreach (GeneratedSourceResult generated in result.GeneratedSources
-                     .Where(g => ClosedGenericAggregateHints.Contains(g.HintName)))
+        foreach (
+            GeneratedSourceResult generated in result.GeneratedSources.Where(g =>
+                ClosedGenericAggregateHints.Contains(g.HintName)
+            )
+        )
         {
             SerializationFixtures.AssertSnapshot(
                 Path.Combine("ClosedGenericAggregate", generated.HintName + ".txt"),
-                generated.SourceText.ToString());
+                generated.SourceText.ToString()
+            );
         }
     }
 
@@ -69,15 +78,20 @@ public partial class SourceGeneratorTests
     public void ClosedGenericAggregate_ReloadTreeRoundTripsAsEmpty()
     {
         RunBehaviourGenerator(ClosedGenericAggregateSource, out Compilation output, out _);
-        CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() })
+        CSharpGeneratorDriver
+            .Create(new[] { new TreeCodecGenerator().AsSourceGenerator() })
             .RunGeneratorsAndUpdateCompilation(
                 output,
                 out Compilation withCodecs,
                 out ImmutableArray<Diagnostic> codecDiagnostics,
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
         Assert.DoesNotContain(codecDiagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
-        var context = new AssemblyLoadContext(nameof(ClosedGenericAggregate_ReloadTreeRoundTripsAsEmpty), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(ClosedGenericAggregate_ReloadTreeRoundTripsAsEmpty),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(withCodecs)));
@@ -92,7 +106,9 @@ public partial class SourceGeneratorTests
             var source = (AcaciaScript)Activator.CreateInstance(holderType)!;
             valueField.SetValue(source, pair);
 
-            var table = (Dictionary<string, object>)serializer.GetMethod("Write", flags)!.Invoke(null, new object[] { source })!;
+            var table =
+                (Dictionary<string, object>)
+                    serializer.GetMethod("Write", flags)!.Invoke(null, new object[] { source })!;
             Assert.Empty(table);
 
             var target = (AcaciaScript)Activator.CreateInstance(holderType)!;

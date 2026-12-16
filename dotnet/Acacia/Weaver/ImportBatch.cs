@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using Mono.Cecil;
 using Acacia.Weaver.Passes;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver;
 
@@ -52,8 +52,7 @@ public static class ImportBatch
                 continue;
             }
 
-            string cacheIdentity =
-                $"v{Weaver.Version}-{ContentHash(candidate)}-{referenceInputsHash}";
+            string cacheIdentity = $"v{Weaver.Version}-{ContentHash(candidate)}-{referenceInputsHash}";
             string wovenDir = Path.Combine(options.CacheDir, cacheIdentity);
             string wovenPath = Path.Combine(wovenDir, Path.GetFileName(candidate));
 
@@ -67,13 +66,14 @@ public static class ImportBatch
                 WeaveResult result = Weaver.Run(new WeaveOptions(wovenPath, options.ReferencePaths, Import: true));
                 diagnostics.AddRange(result.Diagnostics);
                 Console.WriteLine(
-                    $"acacia-weaver: import-weaved '{Path.GetFileName(candidate)}' " +
-                    $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)}) -> {wovenPath}");
+                    $"acacia-weaver: import-weaved '{Path.GetFileName(candidate)}' "
+                        + $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)}) -> "
+                        + $"{wovenPath}"
+                );
             }
             else
             {
-                Console.WriteLine(
-                    $"acacia-weaver: import cache hit '{Path.GetFileName(candidate)}' -> {wovenPath}");
+                Console.WriteLine($"acacia-weaver: import cache hit '{Path.GetFileName(candidate)}' -> {wovenPath}");
             }
 
             originals.Add(Path.GetFullPath(candidate));
@@ -85,7 +85,8 @@ public static class ImportBatch
         File.WriteAllLines(options.WovensOut, wovens);
         File.WriteAllLines(
             options.MetadataOut,
-            metadata.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+            metadata.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+        );
 
         // Canonical MSBuild warnings on stdout: the Exec task parses these and
         // raises them as real build warnings so the gaps are never silent.
@@ -99,9 +100,7 @@ public static class ImportBatch
     /// The authoritative import-qualification test for generatorless imports,
     /// source-built references, and current woven metadata inputs.
     /// </summary>
-    private static ImportCandidateKind Classify(
-        string path,
-        IReadOnlyList<string> references)
+    private static ImportCandidateKind Classify(string path, IReadOnlyList<string> references)
     {
         string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
         using var resolver = new WeaverAssemblyResolver(directory, references);
@@ -142,10 +141,11 @@ public static class ImportBatch
             }
 
             throw new WeaverException(
-                $"import candidate '{assembly.Name.Name}' carries " +
-                $"{MarkerPass.MarkerFullName}: unsupported version {markerVersion}; expected {Weaver.Version}. " +
-                "Supply the original unweaved DLL so it can be fully " +
-                "qualified and validated.");
+                $"import candidate '{assembly.Name.Name}' carries "
+                    + $"{MarkerPass.MarkerFullName}: unsupported version {markerVersion}; expected {Weaver.Version}. "
+                    + "Supply the original unweaved DLL so it can be fully "
+                    + "qualified and validated."
+            );
         }
         return ImportCandidateKind.NeedsWeave;
     }
@@ -213,11 +213,10 @@ public static class ImportBatch
                 return false;
             using AssemblyDefinition original = AssemblyDefinition.ReadAssembly(originalPath);
             using AssemblyDefinition woven = AssemblyDefinition.ReadAssembly(wovenPath);
-            if (!string.Equals(
-                    original.Name.FullName,
-                    woven.Name.FullName,
-                    StringComparison.Ordinal) ||
-                original.MainModule.Mvid != woven.MainModule.Mvid)
+            if (
+                !string.Equals(original.Name.FullName, woven.Name.FullName, StringComparison.Ordinal)
+                || original.MainModule.Mvid != woven.MainModule.Mvid
+            )
             {
                 return false;
             }

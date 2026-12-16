@@ -22,8 +22,7 @@ internal static class AudioGuards
             throw new ArgumentOutOfRangeException(name, value, $"{name} must be between 0.0 and 1.0.");
     }
 
-    internal static void RequireMasterVolume(float value, string name) =>
-        RequireUnitRange(value, name);
+    internal static void RequireMasterVolume(float value, string name) => RequireUnitRange(value, name);
 
     internal static void RequirePan(float value, string name)
     {
@@ -58,14 +57,18 @@ internal static class AudioGuards
             throw new ArgumentOutOfRangeException(
                 $"{name}.{nameof(AudioAttenuation.MaxDistance)}",
                 attenuation.MaxDistance,
-                "Audio attenuation max distance must be greater than min distance.");
+                "Audio attenuation max distance must be greater than min distance."
+            );
         }
 
         EnumGuards.ThrowIfUndefined(attenuation.Mode, $"{name}.{nameof(AudioAttenuation.Mode)}");
         if (attenuation.Curve is { Count: > 0 } curve)
         {
             if (attenuation.Mode != AudioAttenuationMode.Custom || curve.Count > 4096)
-                throw new ArgumentException("Custom attenuation accepts at most 4096 points; built-in models accept none.", name);
+                throw new ArgumentException(
+                    "Custom attenuation accepts at most 4096 points; built-in models accept none.",
+                    name
+                );
             float previous = -1f;
             foreach (AudioAttenuationPoint point in curve)
             {
@@ -85,13 +88,15 @@ internal static class AudioGuards
         {
             throw new ArgumentException(
                 "Audio placement must be created via At2D, At3D, Attached2D, or Attached3D.",
-                name);
+                name
+            );
         }
         if (placement.Kind == AudioPlacement.KindAt2D)
         {
             RuntimeReferenceGuards.RequireFiniteComponents(
                 new Vector2(placement.Position.X, placement.Position.Y),
-                name);
+                name
+            );
         }
         else if (placement.Kind == AudioPlacement.KindAt3D)
         {
@@ -106,9 +111,17 @@ internal static class AudioGuards
         options.Listeners?.Validate();
         options.Concurrency?.CopyNames();
         options.TimeStretch?.Validate();
-        if (options.Spatializer is { } spatializer &&
-            (string.IsNullOrWhiteSpace(spatializer.Name) || System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) > 256))
-            throw new ArgumentException("Spatializer must name a registered renderer using at most 256 UTF-8 bytes.", name);
+        if (
+            options.Spatializer is { } spatializer
+            && (
+                string.IsNullOrWhiteSpace(spatializer.Name)
+                || System.Text.Encoding.UTF8.GetByteCount(spatializer.Name) > 256
+            )
+        )
+            throw new ArgumentException(
+                "Spatializer must name a registered renderer using at most 256 UTF-8 bytes.",
+                name
+            );
         if (options.StartAt.HasValue && options.Quantize.HasValue)
             throw new ArgumentException("Choose either a start time or quantization.", name);
         if (options.Quantize is { } quantization)
@@ -142,7 +155,11 @@ internal static class AudioGuards
     {
         RequireNonNegative(data.Volume, $"{name}.{nameof(FfiAudioSource.Volume)}");
         RequirePositive(data.PlaybackRate, $"{name}.{nameof(FfiAudioSource.PlaybackRate)}");
-        new AudioTimeStretchOptions(data.Tempo, data.TransposeSemitones, (AudioTimeStretchQuality)data.TimeStretchQuality).Validate();
+        new AudioTimeStretchOptions(
+            data.Tempo,
+            data.TransposeSemitones,
+            (AudioTimeStretchQuality)data.TimeStretchQuality
+        ).Validate();
         RequirePan(data.Pan, $"{name}.{nameof(FfiAudioSource.Pan)}");
         RequireAttenuation(
             new AudioAttenuation
@@ -151,10 +168,16 @@ internal static class AudioGuards
                 MaxDistance = data.MaxDistance,
                 Mode = (AudioAttenuationMode)data.FalloffModel,
             },
-            $"{name}.Attenuation");
+            $"{name}.Attenuation"
+        );
         RequireBoolByte(data.ConeEnabled, $"{name}.ConeEnabled");
         if (data.ConeEnabled != 0)
-            new AudioCone { InnerAngle = data.ConeInnerAngle, OuterAngle = data.ConeOuterAngle, OuterGain = data.ConeOuterGain }.Validate();
+            new AudioCone
+            {
+                InnerAngle = data.ConeInnerAngle,
+                OuterAngle = data.ConeOuterAngle,
+                OuterGain = data.ConeOuterGain,
+            }.Validate();
         new AudioOcclusion { Occlusion = data.Occlusion, Obstruction = data.Obstruction }.Validate();
         RequireBoolByte(data.Looping, $"{name}.{nameof(FfiAudioSource.Looping)}");
         RequireBoolByte(data.IsPlaying, $"{name}.{nameof(FfiAudioSource.IsPlaying)}");

@@ -25,8 +25,7 @@ internal sealed partial class ManagedBehaviorOracle
 
         private readonly Dictionary<string, StateDescriptor> _states = new(StringComparer.Ordinal);
         private readonly List<TransitionState> _allTransitions = new();
-        private readonly Dictionary<string, List<TransitionState>> _transitionsByState =
-            new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<TransitionState>> _transitionsByState = new(StringComparer.Ordinal);
         private readonly List<TransitionState> _anyStateTransitions = new();
 
         private string? _currentState;
@@ -78,8 +77,7 @@ internal sealed partial class ManagedBehaviorOracle
 
         public string? PreviousState => _previousState;
 
-        public override IReadOnlyList<RegionRuntime> ActiveChildren() =>
-            _bodyRuntime is null ? [] : [_bodyRuntime];
+        public override IReadOnlyList<RegionRuntime> ActiveChildren() => _bodyRuntime is null ? [] : [_bodyRuntime];
 
         public bool HasState(string state) => _states.ContainsKey(state);
 
@@ -116,9 +114,11 @@ internal sealed partial class ManagedBehaviorOracle
 
         private LayerStatus CurrentReportedStatus()
         {
-            if (_currentState is not null
+            if (
+                _currentState is not null
                 && _states.TryGetValue(_currentState, out var def)
-                && def.Terminal is { } terminal)
+                && def.Terminal is { } terminal
+            )
             {
                 return terminal;
             }
@@ -128,9 +128,7 @@ internal sealed partial class ManagedBehaviorOracle
 
         private bool TryTransition()
         {
-            var stateBucket = _transitionsByState.TryGetValue(_currentState!, out var list)
-                ? list
-                : null;
+            var stateBucket = _transitionsByState.TryGetValue(_currentState!, out var list) ? list : null;
 
             if (stateBucket is not null)
             {
@@ -159,10 +157,7 @@ internal sealed partial class ManagedBehaviorOracle
                 var entry = bucket[i];
                 var transition = entry.Descriptor;
 
-                if (skipSelfTarget && string.Equals(
-                        transition.To,
-                        _currentState,
-                        StringComparison.Ordinal))
+                if (skipSelfTarget && string.Equals(transition.To, _currentState, StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -190,8 +185,7 @@ internal sealed partial class ManagedBehaviorOracle
         {
             var transition = entry.Descriptor;
 
-            if (transition.Condition is not null
-                && !EvaluateCondition(transition.Condition))
+            if (transition.Condition is not null && !EvaluateCondition(transition.Condition))
             {
                 entry.Timer = 0f;
                 return false;
@@ -207,8 +201,7 @@ internal sealed partial class ManagedBehaviorOracle
                 return false;
             }
 
-            if (transition.Guard is not null
-                && !EvaluateCondition(transition.Guard))
+            if (transition.Guard is not null && !EvaluateCondition(transition.Guard))
             {
                 entry.Timer = 0f;
                 return false;
@@ -224,7 +217,8 @@ internal sealed partial class ManagedBehaviorOracle
             {
                 throw new ArgumentException(
                     $"State '{state}' is not registered in region '{RegionName}'.",
-                    nameof(state));
+                    nameof(state)
+                );
             }
 
             ChangeState(state, 0, forced: true);
@@ -298,9 +292,7 @@ internal sealed partial class ManagedBehaviorOracle
         private void ExitCurrentState()
         {
             TearDownBody();
-            if (_exited
-                || _currentState is null
-                || !_states.TryGetValue(_currentState, out var definition))
+            if (_exited || _currentState is null || !_states.TryGetValue(_currentState, out var definition))
             {
                 return;
             }
@@ -361,10 +353,7 @@ internal sealed partial class ManagedBehaviorOracle
             _execution = 0;
         }
 
-        public override void Capture(
-            List<string> path,
-            List<BtNodeStatus> nodeStatuses,
-            List<ActiveDelayTimer> delays)
+        public override void Capture(List<string> path, List<BtNodeStatus> nodeStatuses, List<ActiveDelayTimer> delays)
         {
             if (_currentState is not null)
             {
@@ -375,12 +364,15 @@ internal sealed partial class ManagedBehaviorOracle
                     var entry = _allTransitions[i];
                     if (entry.Descriptor.Delay > 0f && entry.Timer > 0f)
                     {
-                        delays.Add(new ActiveDelayTimer(
-                            RegionName,
-                            entry.Descriptor.From,
-                            entry.Descriptor.To,
-                            entry.Timer,
-                            entry.Descriptor.Delay));
+                        delays.Add(
+                            new ActiveDelayTimer(
+                                RegionName,
+                                entry.Descriptor.From,
+                                entry.Descriptor.To,
+                                entry.Timer,
+                                entry.Descriptor.Delay
+                            )
+                        );
                     }
                 }
             }
@@ -390,13 +382,13 @@ internal sealed partial class ManagedBehaviorOracle
 
         private static void SortStable(List<TransitionState> list)
         {
-            list.Sort(static (a, b) =>
-            {
-                var byPriority = a.Descriptor.Priority.CompareTo(b.Descriptor.Priority);
-                return byPriority != 0
-                    ? byPriority
-                    : a.DeclarationIndex.CompareTo(b.DeclarationIndex);
-            });
+            list.Sort(
+                static (a, b) =>
+                {
+                    var byPriority = a.Descriptor.Priority.CompareTo(b.Descriptor.Priority);
+                    return byPriority != 0 ? byPriority : a.DeclarationIndex.CompareTo(b.DeclarationIndex);
+                }
+            );
         }
     }
 }

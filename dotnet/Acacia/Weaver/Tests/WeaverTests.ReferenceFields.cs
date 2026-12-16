@@ -1,7 +1,6 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
-
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
@@ -58,18 +57,17 @@ public sealed partial class WeaverTests
 
         // Every remaining field access site was rewritten to the accessors.
         var tick = type.Methods.Single(m => m.Name == "Tick");
-        Assert.DoesNotContain(
-            tick.Body.Instructions,
-            i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
+        Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
 
         // The per-type woven table records name:offset:size:tag for all three, in
         // offset order, with the 16-byte GUID-slot size and the ref tags (17/18).
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         Assert.Equal(
             "1:AssetField:0:16:17;2:NodeField:16:16:18;3:CameraField:32:16:18",
-            (string)attribute.ConstructorArguments[2].Value);
+            (string)attribute.ConstructorArguments[2].Value
+        );
     }
 
     [Fact]
@@ -99,14 +97,12 @@ public sealed partial class WeaverTests
     public void Tier2_manifest_rejects_foreign_same_name_engine_reference_types(
         Tier2ForeignIdentity foreignIdentity,
         string fieldName,
-        string expected)
+        string expected
+    )
     {
-        string dll = BuildTier2FixtureAssembly(
-            withLdflda: false,
-            foreignIdentity: foreignIdentity);
+        string dll = BuildTier2FixtureAssembly(withLdflda: false, foreignIdentity: foreignIdentity);
 
-        WeaverException error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        WeaverException error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains(RefMoverFqn, error.Message);
         Assert.Contains(fieldName, error.Message);
         Assert.Contains(expected, error.Message);
@@ -132,7 +128,8 @@ public sealed partial class WeaverTests
     /// them. With <paramref name="withLdflda"/> a method takes the node ref by address.
     private static string BuildTier2FixtureAssembly(
         bool withLdflda,
-        Tier2ForeignIdentity foreignIdentity = Tier2ForeignIdentity.None)
+        Tier2ForeignIdentity foreignIdentity = Tier2ForeignIdentity.None
+    )
     {
         var dir = ScratchDirectory.Create("acacia-weaver-tier2-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
@@ -142,38 +139,43 @@ public sealed partial class WeaverTests
 
         var name = new AssemblyNameDefinition("WeaveGame", new Version(1, 0, 0, 0));
         using var assembly = AssemblyDefinition.CreateAssembly(
-            name, "WeaveGame", new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver });
+            name,
+            "WeaveGame",
+            new ModuleParameters { Kind = ModuleKind.Dll, AssemblyResolver = resolver }
+        );
         var module = assembly.MainModule;
 
-        using var engine = AssemblyDefinition.ReadAssembly(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
+        using var engine = AssemblyDefinition.ReadAssembly(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"));
         var engineModule = engine.MainModule;
 
         var scriptBaseDefinition = engineModule.GetType("Acacia.Engine.AcaciaScript");
         var scriptBase = module.ImportReference(scriptBaseDefinition);
         var scriptBaseCtor = module.ImportReference(
-            scriptBaseDefinition.Methods.Single(
-                m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0));
+            scriptBaseDefinition.Methods.Single(m => m.IsConstructor && !m.IsStatic && m.Parameters.Count == 0)
+        );
 
         var mover = new TypeDefinition(
             "Acacia.Weaver.TestFixtures",
             "SynthesizedRefMover",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
-            scriptBase);
+            scriptBase
+        );
         module.Types.Add(mover);
 
         TypeReference nodeType = module.ImportReference(engineModule.GetType("Acacia.Engine.Node"));
         TypeReference cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Cameras3D.Camera3D"));
-        TypeReference assetRefOpen = module.ImportReference(
-            engineModule.GetType("Acacia.Engine.AssetRef`1"));
+        TypeReference assetRefOpen = module.ImportReference(engineModule.GetType("Acacia.Engine.AssetRef`1"));
         if (foreignIdentity == Tier2ForeignIdentity.AssetRef)
         {
             var foreignAssetRef = new TypeDefinition(
                 "Acacia.Engine",
                 "AssetRef`1",
-                TypeAttributes.Public | TypeAttributes.Sealed |
-                TypeAttributes.SequentialLayout | TypeAttributes.BeforeFieldInit,
-                module.ImportReference(typeof(ValueType)));
+                TypeAttributes.Public
+                    | TypeAttributes.Sealed
+                    | TypeAttributes.SequentialLayout
+                    | TypeAttributes.BeforeFieldInit,
+                module.ImportReference(typeof(ValueType))
+            );
             foreignAssetRef.GenericParameters.Add(new GenericParameter("T", foreignAssetRef));
             module.Types.Add(foreignAssetRef);
             assetRefOpen = foreignAssetRef;
@@ -184,7 +186,8 @@ public sealed partial class WeaverTests
                 "Acacia.Engine",
                 "Node",
                 TypeAttributes.Public | TypeAttributes.Class,
-                module.TypeSystem.Object);
+                module.TypeSystem.Object
+            );
             module.Types.Add(foreignNode);
             nodeType = foreignNode;
         }
@@ -194,19 +197,20 @@ public sealed partial class WeaverTests
                 "Acacia.Engine",
                 "Component",
                 TypeAttributes.Public | TypeAttributes.Class,
-                module.TypeSystem.Object);
+                module.TypeSystem.Object
+            );
             var foreignCamera = new TypeDefinition(
                 "Acacia.Engine.Cameras3D",
                 "Camera3D",
                 TypeAttributes.Public | TypeAttributes.Class,
-                foreignComponent);
+                foreignComponent
+            );
             module.Types.Add(foreignComponent);
             module.Types.Add(foreignCamera);
             cameraType = foreignCamera;
         }
         var assetRefInstance = new GenericInstanceType(assetRefOpen);
-        assetRefInstance.GenericArguments.Add(
-            module.ImportReference(engineModule.GetType("Acacia.Engine.NodeAsset")));
+        assetRefInstance.GenericArguments.Add(module.ImportReference(engineModule.GetType("Acacia.Engine.NodeAsset")));
 
         var assetField = new FieldDefinition("AssetField", FieldAttributes.Public, assetRefInstance);
         var nodeField = new FieldDefinition("NodeField", FieldAttributes.Public, nodeType);
@@ -219,9 +223,12 @@ public sealed partial class WeaverTests
         // store-before-base-call order the C# compiler emits.
         var ctor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-            MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         var ctorIl = ctor.Body.GetILProcessor();
         ctorIl.Emit(OpCodes.Ldarg_0);
         ctorIl.Emit(OpCodes.Ldnull);
@@ -267,31 +274,34 @@ public sealed partial class WeaverTests
             "Acacia.Generated",
             "EcsFieldManifest",
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
+            module.TypeSystem.Object
+        );
         module.Types.Add(manifest);
         var json = new FieldDefinition(
             "Json",
             FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
-            module.TypeSystem.String)
+            module.TypeSystem.String
+        )
         {
             Constant =
-                "{\"schemaVersion\":" + EcsManifestSchema +
-                    ",\"types\":[{\"fullName\":\"" + RefMoverFqn + "\",\"typeId\":1,\"fixedFields\":[" +
-                "{\"name\":\"AssetField\",\"rustType\":\"test\",\"memberPath\":[\"AssetField\"]," +
-                "\"size\":16,\"align\":1,\"typeTag\":17,\"hasInitializer\":true,\"defaultValue\":null}," +
-                "{\"name\":\"NodeField\",\"rustType\":\"test\",\"memberPath\":[\"NodeField\"]," +
-                "\"size\":16,\"align\":1,\"typeTag\":18,\"hasInitializer\":true,\"defaultValue\":null}," +
-                "{\"name\":\"CameraField\",\"rustType\":\"test\",\"memberPath\":[\"CameraField\"]," +
-                "\"size\":16,\"align\":1,\"typeTag\":18,\"hasInitializer\":true,\"defaultValue\":null}]," +
-                "\"dynamicFields\":[],\"aggregateFields\":[]}]}\n",
+                "{\"schemaVersion\":"
+                + EcsManifestSchema
+                + ",\"types\":[{\"fullName\":\""
+                + RefMoverFqn
+                + "\",\"typeId\":1,\"fixedFields\":["
+                + "{\"name\":\"AssetField\",\"rustType\":\"test\",\"memberPath\":[\"AssetField\"],"
+                + "\"size\":16,\"align\":1,\"typeTag\":17,\"hasInitializer\":true,\"defaultValue\":null},"
+                + "{\"name\":\"NodeField\",\"rustType\":\"test\",\"memberPath\":[\"NodeField\"],"
+                + "\"size\":16,\"align\":1,\"typeTag\":18,\"hasInitializer\":true,\"defaultValue\":null},"
+                + "{\"name\":\"CameraField\",\"rustType\":\"test\",\"memberPath\":[\"CameraField\"],"
+                + "\"size\":16,\"align\":1,\"typeTag\":18,\"hasInitializer\":true,\"defaultValue\":null}],"
+                + "\"dynamicFields\":[],\"aggregateFields\":[]}]}\n",
         };
         manifest.Fields.Add(json);
 
         WriteFixtureAssembly(assembly, dll);
 
-        File.Copy(
-            Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
-            Path.Combine(dir, "Acacia.Engine.dll"));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"), Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
     }
 }

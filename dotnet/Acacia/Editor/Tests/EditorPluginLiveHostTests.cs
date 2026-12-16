@@ -4,15 +4,17 @@ using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Windows;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
 
 public sealed class EditorPluginLiveHostTests
 {
-    [ThreadStatic] private static byte[]? response;
-    [ThreadStatic] private static List<string>? requests;
+    [ThreadStatic]
+    private static byte[]? _response;
+
+    [ThreadStatic]
+    private static List<string>? _requests;
 
     [Fact]
     public unsafe void A_registered_command_uses_the_live_transport_once_and_unbinds_cleanly()
@@ -20,32 +22,37 @@ public sealed class EditorPluginLiveHostTests
         delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
             &EditorPluginBootstrap.BindStartupHost;
         delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &Dispatch;
-        requests = new List<string>();
+        _requests = new List<string>();
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
         bind(dispatch);
         try
         {
             session.Invoke(() =>
             {
-                EditorCommands.Register(new CommandDescriptor("test.live", "Live", "Tests", ""),
-                    _ => EditorConsole.Clear());
+                EditorCommands.Register(new CommandDescriptor("test.live", "Live", "Tests", ""), _ =>
+                    EditorConsole.Clear()
+                );
                 EditorCommands.Execute("test.live");
             });
-            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, requests);
+            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, _requests);
             bind(null);
             session.Invoke(() => Assert.Throws<EditorBridgeUnavailableException>(EditorConsole.Clear));
-            Assert.Single(requests);
+            Assert.Single(_requests);
         }
         finally
         {
             bind(null);
-            requests = null;
-            response = null;
+            _requests = null;
+            _response = null;
         }
     }
 
     [Acacia.Editor.Agentic.AgenticTool("tests.live.clear")]
-    internal static async Task ClearFromTool() { await Task.Yield(); EditorConsole.Clear(); }
+    internal static async Task ClearFromTool()
+    {
+        await Task.Yield();
+        EditorConsole.Clear();
+    }
 
     [Fact]
     public unsafe void Agentic_tool_calls_the_current_live_host_and_reports_unbinding()
@@ -53,21 +60,33 @@ public sealed class EditorPluginLiveHostTests
         delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
             &EditorPluginBootstrap.BindStartupHost;
         delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &Dispatch;
-        requests = new List<string>();
-        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([typeof(EditorPluginLiveHostTests).Assembly.Location]);
+        _requests = new List<string>();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
+            typeof(EditorPluginLiveHostTests).Assembly.Location,
+        ]);
         bind(dispatch);
         try
         {
-            JsonElement Run() => AgenticToolTests.Wait(session, "live", AgenticToolTests.Call(session, "agenticStart", "live", "tests.live.clear"));
+            JsonElement Run() =>
+                AgenticToolTests.Wait(
+                    session,
+                    "live",
+                    AgenticToolTests.Call(session, "agenticStart", "live", "tests.live.clear")
+                );
             var result = Run();
             Assert.True(result.TryGetProperty("value", out _));
-            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, requests);
+            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, _requests);
             bind(null);
             result = Run();
             Assert.Equal("tool_failed", result.GetProperty("error").GetProperty("code").GetString());
-            Assert.Single(requests);
+            Assert.Single(_requests);
         }
-        finally { bind(null); requests = null; response = null; }
+        finally
+        {
+            bind(null);
+            _requests = null;
+            _response = null;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
@@ -77,14 +96,18 @@ public sealed class EditorPluginLiveHostTests
         {
             byte[] bytes = new ReadOnlySpan<byte>(input, length).ToArray();
             using var request = JsonDocument.Parse(bytes);
-            requests!.Add(request.RootElement.GetProperty("api").GetString()!);
-            response = Encoding.UTF8.GetBytes("""
+            _requests!.Add(request.RootElement.GetProperty("api").GetString()!);
+            _response = Encoding.UTF8.GetBytes(
+                """
                 {"value":null,"error":null,"message":"","refreshHints":[]}
-                """);
+                """
+            );
         }
-        if (response is null) return -1;
-        if (capacity >= response.Length) response.CopyTo(new Span<byte>(output, capacity));
-        return response.Length;
+        if (_response is null)
+            return -1;
+        if (capacity >= _response.Length)
+            _response.CopyTo(new Span<byte>(output, capacity));
+        return _response.Length;
     }
 
     [Fact]
@@ -105,9 +128,7 @@ public sealed class EditorPluginLiveHostTests
 
             var after = next.Windows.OpenWindow(RestoredWindow.Id)!;
             Assert.NotSame(before.GetType(), after.GetType());
-            Assert.Equal(
-                "7|kept|0",
-                after.GetType().GetField(nameof(RestoredWindow.SeenOnEnable))!.GetValue(after));
+            Assert.Equal("7|kept|0", after.GetType().GetField(nameof(RestoredWindow.SeenOnEnable))!.GetValue(after));
         }
         finally
         {
@@ -117,7 +138,8 @@ public sealed class EditorPluginLiveHostTests
     }
 
     private static void SetField(object target, string name, object value) =>
-        target.GetType()
+        target
+            .GetType()
             .GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
             .SetValue(target, value);
 }

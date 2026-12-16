@@ -42,16 +42,16 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string manifestSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string manifestSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(manifestSource, "Json"));
         JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
@@ -61,20 +61,22 @@ public partial class SourceGeneratorTests
         Assert.Equal(new[] { "Lvl", "Rank" }, JsonStrings(fixedFields["Level"], "formerNames"));
         Assert.Equal(
             new[] { "Vitals.hp", "Stats.Health", "Stats.hp" },
-            JsonStrings(fixedFields["Vitals.Health"], "formerNames"));
+            JsonStrings(fixedFields["Vitals.Health"], "formerNames")
+        );
         Assert.Equal(new[] { "Stats.Armor" }, JsonStrings(fixedFields["Vitals.Armor"], "formerNames"));
         Assert.False(fixedFields["Clash"].TryGetProperty("formerNames", out _));
         Assert.Equal(new[] { "Energy" }, JsonStrings(fixedFields["Mana"], "formerNames"));
         Assert.Equal(new[] { "Name" }, JsonStrings(dynamicFields["Title"], "formerNames"));
 
-        string descriptorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptors = JsonDocument.Parse(
-            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson")
+        );
         Dictionary<string, JsonElement> descriptorFields = FieldsByName(
-            descriptors.RootElement.GetProperty("components")[0].GetProperty("fields"));
+            descriptors.RootElement.GetProperty("components")[0].GetProperty("fields")
+        );
 
         Assert.Equal(new[] { "Lvl", "Rank" }, JsonStrings(descriptorFields["Level"], "formerNames"));
         Assert.Equal(new[] { "Name" }, JsonStrings(descriptorFields["Title"], "formerNames"));
@@ -82,7 +84,8 @@ public partial class SourceGeneratorTests
         Assert.False(descriptorFields["Clash"].TryGetProperty("formerNames", out _));
         Assert.Equal(new[] { "Energy" }, JsonStrings(descriptorFields["Mana"], "formerNames"));
         Dictionary<string, JsonElement> vitals = FieldsByName(
-            descriptorFields["Vitals"].GetProperty("ty").GetProperty("fields"));
+            descriptorFields["Vitals"].GetProperty("ty").GetProperty("fields")
+        );
         Assert.Equal(new[] { "hp" }, JsonStrings(vitals["Health"], "formerNames"));
         Assert.False(vitals["Armor"].TryGetProperty("formerNames", out _));
     }
@@ -133,20 +136,21 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string manifestSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string manifestSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(manifestSource, "Json"));
         JsonElement script = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
-        Dictionary<string, JsonElement> leaves = script.GetProperty("dynamicFields")
+        Dictionary<string, JsonElement> leaves = script
+            .GetProperty("dynamicFields")
             .EnumerateArray()
             .Single(field => field.GetProperty("name").GetString() == "Entries")
             .GetProperty("elementLayout")
@@ -155,17 +159,20 @@ public partial class SourceGeneratorTests
 
         Assert.Equal(
             new[] { "Nested.Amount", "Old.Value", "Old.Amount" },
-            JsonStrings(leaves["Nested.Value"], "formerNames"));
+            JsonStrings(leaves["Nested.Value"], "formerNames")
+        );
         Assert.False(leaves["Count"].TryGetProperty("formerNames", out _));
         Assert.False(leaves["Total"].TryGetProperty("formerNames", out _));
 
         JsonElement ability = Assert.Single(manifest.RootElement.GetProperty("referenceTypes").EnumerateArray());
         Assert.Equal(
             new[] { "Strength" },
-            JsonStrings(FieldsByName(ability.GetProperty("fixedFields"))["Power"], "formerNames"));
+            JsonStrings(FieldsByName(ability.GetProperty("fixedFields"))["Power"], "formerNames")
+        );
         Assert.Equal(
             new[] { "Charges" },
-            JsonStrings(FieldsByName(ability.GetProperty("dynamicFields"))["Levels"], "formerNames"));
+            JsonStrings(FieldsByName(ability.GetProperty("dynamicFields"))["Levels"], "formerNames")
+        );
     }
 
     private static Dictionary<string, JsonElement> FieldsByName(JsonElement fields) =>

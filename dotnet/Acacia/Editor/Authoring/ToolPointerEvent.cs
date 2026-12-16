@@ -10,4 +10,5 @@ public readonly record struct ToolPointerEvent(
     Vector2 Position,
     Ray Ray,
     Matrix4x4 ViewProjection,
-    Vector2 ViewSize);
+    Vector2 ViewSize
+);

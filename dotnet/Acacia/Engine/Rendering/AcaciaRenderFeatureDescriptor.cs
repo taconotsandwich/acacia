@@ -6,4 +6,5 @@ namespace Acacia.Engine.Rendering;
 internal sealed record AcaciaRenderFeatureDescriptor(
     AcaciaRenderFeatureId Id,
     bool Enabled,
-    IReadOnlyList<AcaciaRenderFeatureSetting> Settings);
+    IReadOnlyList<AcaciaRenderFeatureSetting> Settings
+);

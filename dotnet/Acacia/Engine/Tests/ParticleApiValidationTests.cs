@@ -1,9 +1,7 @@
 using System.Numerics;
-
 using Acacia.Engine.Particles;
 using Acacia.Engine.Particles2D;
 using Acacia.Engine.Particles3D;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -19,34 +17,24 @@ public class ParticleApiValidationTests
     {
         var particles = new CpuParticleSystem3D(TestEntity(60));
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SeedMode = (ParticleSeedMode)9);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.FinishedAction = (ParticleFinishedAction)9);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.MaxParticles = -1);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SimulationSpeed = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SimulationSpeed = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Stop((ParticleStopBehavior)9));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Simulate(-1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Simulate(float.PositiveInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(0, new ParticleEmitParams3D { Lifetime = 0f }));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(0, new ParticleEmitParams3D { Position = new Vector3(float.NaN, 0f, 0f) }));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SetParticles(new[] { new Particle3D { Lifetime = -1f } }));
-        Assert.Throws<ArgumentException>(
-            () => particles.Parameters.SetFloat("", 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Parameters.SetFloat("rate", float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SeedMode = (ParticleSeedMode)9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.FinishedAction = (ParticleFinishedAction)9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.MaxParticles = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Stop((ParticleStopBehavior)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(-1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Emit(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Emit(0, new ParticleEmitParams3D { Lifetime = 0f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.Emit(0, new ParticleEmitParams3D { Position = new Vector3(float.NaN, 0f, 0f) })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle3D { Lifetime = -1f } })
+        );
+        Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Parameters.SetFloat("rate", float.NaN));
         particles.Emit(0);
         particles.Emit(0, new ParticleEmitParams3D { Lifetime = 1f });
     }
@@ -56,34 +44,24 @@ public class ParticleApiValidationTests
     {
         var particles = new CpuParticleSystem2D(TestEntity(61));
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SeedMode = (ParticleSeedMode)9);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.FinishedAction = (ParticleFinishedAction)9);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.MaxParticles = -1);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SimulationSpeed = -1f);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SimulationSpeed = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Stop((ParticleStopBehavior)9));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Simulate(-1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Simulate(float.PositiveInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(0, new ParticleEmitParams2D { Lifetime = 0f }));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Emit(0, new ParticleEmitParams2D { Position = new Vector2(float.NaN, 0f) }));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.SetParticles(new[] { new Particle2D { Lifetime = -1f } }));
-        Assert.Throws<ArgumentException>(
-            () => particles.Parameters.SetFloat("", 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => particles.Parameters.SetFloat("rate", float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SeedMode = (ParticleSeedMode)9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.FinishedAction = (ParticleFinishedAction)9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.MaxParticles = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.SimulationSpeed = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Stop((ParticleStopBehavior)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(-1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Simulate(float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Emit(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Emit(0, new ParticleEmitParams2D { Lifetime = 0f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.Emit(0, new ParticleEmitParams2D { Position = new Vector2(float.NaN, 0f) })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            particles.SetParticles(new[] { new Particle2D { Lifetime = -1f } })
+        );
+        Assert.Throws<ArgumentException>(() => particles.Parameters.SetFloat("", 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => particles.Parameters.SetFloat("rate", float.NaN));
         particles.Emit(0);
         particles.Emit(0, new ParticleEmitParams2D { Lifetime = 1f });
     }
@@ -98,8 +76,9 @@ public class ParticleApiValidationTests
         Assert.Equal(new ParticleParameter("rate"), rate);
         Assert.Throws<InvalidOperationException>(() => default(ParticleParameters).Has("rate"));
         Assert.Throws<InvalidOperationException>(() => default(ParticleParameters).Clear());
-        Assert.Throws<InvalidOperationException>(
-            () => new CpuParticleSystem3D(TestEntity(62)).Parameters.Has(default(ParticleParameter)));
+        Assert.Throws<InvalidOperationException>(() =>
+            new CpuParticleSystem3D(TestEntity(62)).Parameters.Has(default(ParticleParameter))
+        );
     }
 
     [Fact]
@@ -114,6 +93,5 @@ public class ParticleApiValidationTests
         Assert.Null(typeof(GpuParticleSystem2D).GetMethod(nameof(CpuParticleSystem2D.SetParticles)));
     }
 
-    private static EntityRef TestEntity(ulong bits) =>
-        new(new Entity { Bits = bits });
+    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
 }

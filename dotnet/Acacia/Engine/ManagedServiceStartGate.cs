@@ -11,22 +11,23 @@ internal static class ManagedServiceStartGate
     }
 
     private static readonly object Gate = new();
-    private static GateState s_state;
-    private static int s_activeAdmissions;
-    private static ulong s_transitionEpoch;
+    private static GateState _state;
+    private static int _activeAdmissions;
+    private static ulong _transitionEpoch;
 
     internal static IDisposable Enter()
     {
         lock (Gate)
         {
-            if (s_state is GateState.Opening or GateState.Closing)
+            if (_state is GateState.Opening or GateState.Closing)
             {
                 throw new InvalidOperationException(
-                    "Managed service registration is blocked during play administration.");
+                    "Managed service registration is blocked during play administration."
+                );
             }
             checked
             {
-                s_activeAdmissions++;
+                _activeAdmissions++;
             }
         }
         return new Admission();
@@ -38,17 +39,18 @@ internal static class ManagedServiceStartGate
         {
             checked
             {
-                s_transitionEpoch++;
+                _transitionEpoch++;
             }
-            s_state = GateState.Closing;
+            _state = GateState.Closing;
 #if ACACIA_BROWSER
-            if (s_activeAdmissions != 0)
+            if (_activeAdmissions != 0)
             {
                 throw new InvalidOperationException(
-                    "Managed service admission remained active during browser play shutdown.");
+                    "Managed service admission remained active during browser play shutdown."
+                );
             }
 #else
-            while (s_activeAdmissions != 0)
+            while (_activeAdmissions != 0)
                 Monitor.Wait(Gate);
 #endif
         }
@@ -61,25 +63,25 @@ internal static class ManagedServiceStartGate
         ulong transition;
         lock (Gate)
         {
-            if (s_state == GateState.Opening)
+            if (_state == GateState.Opening)
             {
-                throw new InvalidOperationException(
-                    "A managed play generation transition is already in progress.");
+                throw new InvalidOperationException("A managed play generation transition is already in progress.");
             }
             checked
             {
-                transition = ++s_transitionEpoch;
+                transition = ++_transitionEpoch;
             }
-            s_state = GateState.Opening;
+            _state = GateState.Opening;
 #if ACACIA_BROWSER
-            if (s_activeAdmissions != 0)
+            if (_activeAdmissions != 0)
             {
-                s_state = GateState.Closing;
+                _state = GateState.Closing;
                 throw new InvalidOperationException(
-                    "Managed service admission remained active during browser play startup.");
+                    "Managed service admission remained active during browser play startup."
+                );
             }
 #else
-            while (s_activeAdmissions != 0)
+            while (_activeAdmissions != 0)
                 Monitor.Wait(Gate);
 #endif
         }
@@ -93,8 +95,8 @@ internal static class ManagedServiceStartGate
         {
             lock (Gate)
             {
-                if (s_transitionEpoch == transition && s_state == GateState.Opening)
-                    s_state = GateState.Closing;
+                if (_transitionEpoch == transition && _state == GateState.Opening)
+                    _state = GateState.Closing;
                 Monitor.PulseAll(Gate);
             }
             throw;
@@ -102,26 +104,26 @@ internal static class ManagedServiceStartGate
 
         lock (Gate)
         {
-            if (s_transitionEpoch != transition || s_state != GateState.Opening)
+            if (_transitionEpoch != transition || _state != GateState.Opening)
             {
-                throw new InvalidOperationException(
-                    "Managed play generation activation was superseded by shutdown.");
+                throw new InvalidOperationException("Managed play generation activation was superseded by shutdown.");
             }
             if (!accepted)
             {
-                s_state = GateState.Closing;
+                _state = GateState.Closing;
                 Monitor.PulseAll(Gate);
                 throw new InvalidOperationException(
-                    "A managed play generation cannot adopt pre-existing service ownership.");
+                    "A managed play generation cannot adopt pre-existing service ownership."
+                );
             }
             try
             {
                 beginSubsystems();
-                s_state = GateState.Active;
+                _state = GateState.Active;
             }
             catch
             {
-                s_state = GateState.Closing;
+                _state = GateState.Closing;
                 Monitor.PulseAll(Gate);
                 throw;
             }
@@ -131,7 +133,11 @@ internal static class ManagedServiceStartGate
 
     internal static bool IsActive
     {
-        get { lock (Gate) return s_state == GateState.Active; }
+        get
+        {
+            lock (Gate)
+                return _state == GateState.Active;
+        }
     }
 
     internal static bool IsBlockedForTests
@@ -139,7 +145,7 @@ internal static class ManagedServiceStartGate
         get
         {
             lock (Gate)
-                return s_state is GateState.Opening or GateState.Closing;
+                return _state is GateState.Opening or GateState.Closing;
         }
     }
 
@@ -147,16 +153,17 @@ internal static class ManagedServiceStartGate
     {
         lock (Gate)
         {
-            if (s_activeAdmissions != 0)
+            if (_activeAdmissions != 0)
             {
                 throw new InvalidOperationException(
-                    "Managed service admission cannot reset while operations are active.");
+                    "Managed service admission cannot reset while operations are active."
+                );
             }
             checked
             {
-                s_transitionEpoch++;
+                _transitionEpoch++;
             }
-            s_state = GateState.Inactive;
+            _state = GateState.Inactive;
             Monitor.PulseAll(Gate);
         }
     }
@@ -171,8 +178,8 @@ internal static class ManagedServiceStartGate
                 return;
             lock (Gate)
             {
-                s_activeAdmissions--;
-                if (s_activeAdmissions == 0)
+                _activeAdmissions--;
+                if (_activeAdmissions == 0)
                     Monitor.PulseAll(Gate);
             }
         }

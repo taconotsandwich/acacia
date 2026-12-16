@@ -2,6 +2,4 @@
 
 namespace Acacia.Engine.Rendering;
 
-public abstract class AcaciaRendererFeature2DAsset : AcaciaRendererFeatureAsset
-{
-}
+public abstract class AcaciaRendererFeature2DAsset : AcaciaRendererFeatureAsset { }

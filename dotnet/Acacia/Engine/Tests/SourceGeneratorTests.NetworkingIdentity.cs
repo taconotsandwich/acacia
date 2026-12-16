@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
 
@@ -31,9 +30,9 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            result.GeneratedSources,
-            generated => generated.SourceText.ToString().Contains("Spoof.EnemyAI", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.GeneratedSources, generated =>
+            generated.SourceText.ToString().Contains("Spoof.EnemyAI", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -87,6 +86,10 @@ public partial class SourceGeneratorTests
         RunNetworkingGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
 
         Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
-        Assert.StartsWith("Parameter 'context' on 'Spoof.Pilot.Fire' uses '", unsupported.GetMessage(), StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Parameter 'context' on 'Spoof.Pilot.Fire' uses '",
+            unsupported.GetMessage(),
+            StringComparison.Ordinal
+        );
     }
 }

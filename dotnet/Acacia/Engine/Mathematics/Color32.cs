@@ -5,10 +5,13 @@ public readonly struct Color32 : IEquatable<Color32>
 {
     /// <summary>Red component.</summary>
     public byte R { get; }
+
     /// <summary>Green component.</summary>
     public byte G { get; }
+
     /// <summary>Blue component.</summary>
     public byte B { get; }
+
     /// <summary>Alpha (opacity) component.</summary>
     public byte A { get; }
 
@@ -22,9 +25,14 @@ public readonly struct Color32 : IEquatable<Color32>
     }
 
     public bool Equals(Color32 other) => R == other.R && G == other.G && B == other.B && A == other.A;
+
     public override bool Equals(object? obj) => obj is Color32 c && Equals(c);
+
     public override int GetHashCode() => HashCode.Combine(R, G, B, A);
+
     public static bool operator ==(Color32 a, Color32 b) => a.Equals(b);
+
     public static bool operator !=(Color32 a, Color32 b) => !a.Equals(b);
+
     public override string ToString() => $"Color32({R}, {G}, {B}, {A})";
 }

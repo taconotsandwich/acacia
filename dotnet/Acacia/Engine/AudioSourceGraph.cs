@@ -1,6 +1,9 @@
 namespace Acacia.Engine;
 
-/// <summary>Immutable prepared program. Every play owns independent mutable DSP. Disposing the program does not stop existing voices.</summary>
+/// <summary>
+/// Immutable prepared program. Every play owns independent mutable DSP. Disposing the program does not stop existing
+/// voices.
+/// </summary>
 public sealed class AudioSourceGraph : IDisposable
 {
     private readonly ulong _handle;
@@ -8,9 +11,24 @@ public sealed class AudioSourceGraph : IDisposable
     public uint SampleRate { get; }
     public AudioSourceGraphOptions Options { get; }
     public AudioGraphLayout Layout { get; }
+
     internal AudioSourceGraph(ulong handle, uint rate, AudioSourceGraphOptions options, AudioGraphLayout layout)
-    { _handle = handle; SampleRate = rate; Options = options; Layout = layout; }
-    internal ulong Handle { get { ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this); return _handle; } }
+    {
+        _handle = handle;
+        SampleRate = rate;
+        Options = options;
+        Layout = layout;
+    }
+
+    internal ulong Handle
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            return _handle;
+        }
+    }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)

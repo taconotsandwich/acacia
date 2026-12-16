@@ -5,9 +5,9 @@ using Microsoft.CodeAnalysis;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
+
 public sealed partial class HttpFoundationTests
 {
-
     [Fact]
     public async Task AcaciaHttp_PlayExitTimeoutRetainsRootUntilDelayedHandlerDrainsAndRetry()
     {
@@ -22,36 +22,45 @@ public sealed partial class HttpFoundationTests
         {
             AcaciaHttp.PlayExitDrainTimeoutForTests = TimeSpan.FromMilliseconds(50);
             Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
-            pending = AcaciaHttp.GetAsync(new Uri("https://service.example/delayed-exit"), TestContext.Current.CancellationToken);
+            pending = AcaciaHttp.GetAsync(
+                new Uri("https://service.example/delayed-exit"),
+                TestContext.Current.CancellationToken
+            );
             await handler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
 
             Assert.Equal(
                 -1,
                 await Task.Run(PlayModeRuntime.InvokeBeginExit)
-                    .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+                    .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+            );
             Assert.True(ManagedServiceStartGate.IsBlockedForTests);
             Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
             Assert.False(pending.IsCompleted);
             Assert.Throws<InvalidOperationException>(() =>
             {
-                _ = AcaciaHttp.GetAsync(new Uri("https://service.example/rejected"), TestContext.Current.CancellationToken);
+                _ = AcaciaHttp.GetAsync(
+                    new Uri("https://service.example/rejected"),
+                    TestContext.Current.CancellationToken
+                );
             });
 
             handler.AllowSend();
-            OperationCanceledException cancellation =
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+            OperationCanceledException cancellation = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                pending
+            );
             Assert.True(cancellation.CancellationToken.CanBeCanceled);
-            Assert.True(SpinWait.SpinUntil(
-                () => AcaciaHttp.ActiveOperationCountForTests == 0,
-                TimeSpan.FromSeconds(5)));
+            Assert.True(
+                SpinWait.SpinUntil(() => AcaciaHttp.ActiveOperationCountForTests == 0, TimeSpan.FromSeconds(5))
+            );
 
             Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
             Assert.Equal(0, PlayModeRuntime.InvokeExit());
             Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
             using HttpResponseMessage fresh = await AcaciaHttp.GetAsync(
                 new Uri("https://service.example/fresh-generation"),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(HttpStatusCode.NoContent, fresh.StatusCode);
         }
         finally
@@ -63,9 +72,7 @@ public sealed partial class HttpFoundationTests
                 {
                     using HttpResponseMessage response = await pending;
                 }
-                catch
-                {
-                }
+                catch { }
             }
             AcaciaHttp.PlayExitDrainTimeoutForTests = previousDrainTimeout;
             PlayModeRuntime.ResetManagedPlayForTests();
@@ -81,10 +88,8 @@ public sealed partial class HttpFoundationTests
         TimeSpan previousDrainTimeout = AcaciaHttp.PlayExitDrainTimeoutForTests;
         using var client = new HttpClient(new TextHttpHandler("complete"));
         HttpClient previousClient = AcaciaHttp.SwapClient(client);
-        var publicationEntered = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePublication = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var publicationEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePublication = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<HttpResponseMessage>? pending = null;
         try
         {
@@ -95,8 +100,7 @@ public sealed partial class HttpFoundationTests
                 publicationEntered.TrySetResult(true);
                 releasePublication.Task.GetAwaiter().GetResult();
             };
-            pending = Task.Run(() => AcaciaHttp.GetAsync(
-                new Uri("https://service.example/publication")));
+            pending = Task.Run(() => AcaciaHttp.GetAsync(new Uri("https://service.example/publication")));
             await publicationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
             Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
@@ -104,15 +108,19 @@ public sealed partial class HttpFoundationTests
             Assert.Equal(
                 -1,
                 await Task.Run(PlayModeRuntime.InvokeBeginExit)
-                    .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+                    .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+            );
             Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
 
             releasePublication.TrySetResult(true);
-            using HttpResponseMessage response = await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            using HttpResponseMessage response = await pending.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal("complete", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-            Assert.True(SpinWait.SpinUntil(
-                () => AcaciaHttp.ActiveOperationCountForTests == 0,
-                TimeSpan.FromSeconds(5)));
+            Assert.True(
+                SpinWait.SpinUntil(() => AcaciaHttp.ActiveOperationCountForTests == 0, TimeSpan.FromSeconds(5))
+            );
             Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
             Assert.Equal(0, PlayModeRuntime.InvokeExit());
         }
@@ -126,9 +134,7 @@ public sealed partial class HttpFoundationTests
                 {
                     using HttpResponseMessage response = await pending;
                 }
-                catch
-                {
-                }
+                catch { }
             }
             AcaciaHttp.PlayExitDrainTimeoutForTests = previousDrainTimeout;
             PlayModeRuntime.ResetManagedPlayForTests();
@@ -144,10 +150,8 @@ public sealed partial class HttpFoundationTests
         AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
         using var client = new HttpClient(new TextHttpHandler("stale"));
         HttpClient previousClient = AcaciaHttp.SwapClient(client);
-        var publicationEntered = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var releasePublication = new TaskCompletionSource<bool>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var publicationEntered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePublication = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Task<HttpResponseMessage>? abandoned = null;
         try
         {
@@ -157,11 +161,13 @@ public sealed partial class HttpFoundationTests
                 publicationEntered.TrySetResult(true);
                 releasePublication.Task.GetAwaiter().GetResult();
             };
-            Task creation = Task.Run(() =>
-            {
-                abandoned = AcaciaHttp.GetAsync(
-                    new Uri("https://service.example/browser-publication"));
-            }, TestContext.Current.CancellationToken);
+            Task creation = Task.Run(
+                () =>
+                {
+                    abandoned = AcaciaHttp.GetAsync(new Uri("https://service.example/browser-publication"));
+                },
+                TestContext.Current.CancellationToken
+            );
             await publicationEntered.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
             Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
@@ -195,12 +201,16 @@ public sealed partial class HttpFoundationTests
             Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
             Task<HttpResponseMessage> pending = AcaciaHttp.GetAsync(
                 new Uri("https://service.example/browser-cancel"),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             await handler.SendEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
             Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
             Assert.Equal(0, PlayModeRuntime.InvokeExit());
-            await handler.CancellationObserved.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            await handler.CancellationObserved.WaitAsync(
+                TimeSpan.FromSeconds(2),
+                TestContext.Current.CancellationToken
+            );
             await Task.Delay(50, TestContext.Current.CancellationToken);
 
             Assert.False(pending.IsCompleted);
@@ -229,7 +239,8 @@ public sealed partial class HttpFoundationTests
         {
             Task<HttpResponseMessage> abandoned = AcaciaHttp.GetAsync(
                 new Uri("https://service.example/browser-late"),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             await lateHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
             Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
@@ -238,7 +249,8 @@ public sealed partial class HttpFoundationTests
             AcaciaHttp.Configure(freshClient, previousOptions);
             Task<HttpResponseMessage> fresh = AcaciaHttp.GetAsync(
                 new Uri("https://service.example/browser-fresh"),
-                TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
             await freshHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
             lateHandler.AllowSend();
@@ -249,11 +261,14 @@ public sealed partial class HttpFoundationTests
             Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
 
             freshHandler.AllowSend();
-            using HttpResponseMessage completedFresh = await fresh.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            using HttpResponseMessage completedFresh = await fresh.WaitAsync(
+                TimeSpan.FromSeconds(2),
+                TestContext.Current.CancellationToken
+            );
             Assert.Same(freshResponse, completedFresh);
-            Assert.True(SpinWait.SpinUntil(
-                () => AcaciaHttp.ActiveOperationCountForTests == 0,
-                TimeSpan.FromSeconds(2)));
+            Assert.True(
+                SpinWait.SpinUntil(() => AcaciaHttp.ActiveOperationCountForTests == 0, TimeSpan.FromSeconds(2))
+            );
             Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
             Assert.Equal(0, PlayModeRuntime.InvokeExit());
         }
@@ -279,11 +294,12 @@ public sealed partial class HttpFoundationTests
         try
         {
             Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
-            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => AcaciaHttp.GetAsync(new Uri("https://service.example/unrelated"), TestContext.Current.CancellationToken));
-            Assert.True(SpinWait.SpinUntil(
-                () => AcaciaHttp.ActiveOperationCountForTests == 0,
-                TimeSpan.FromSeconds(5)));
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                AcaciaHttp.GetAsync(new Uri("https://service.example/unrelated"), TestContext.Current.CancellationToken)
+            );
+            Assert.True(
+                SpinWait.SpinUntil(() => AcaciaHttp.ActiveOperationCountForTests == 0, TimeSpan.FromSeconds(5))
+            );
         }
         finally
         {
@@ -297,12 +313,10 @@ public sealed partial class HttpFoundationTests
     {
         PlayModeRuntime.ResetManagedPlayForTests();
         AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
-        var generationHandler = new GatedHttpHandler(
-            new HttpResponseMessage(HttpStatusCode.NoContent));
+        var generationHandler = new GatedHttpHandler(new HttpResponseMessage(HttpStatusCode.NoContent));
         using var generationClient = new HttpClient(generationHandler);
         HttpClient previousClient = AcaciaHttp.SwapClient(generationClient);
-        var callerHandler = new GatedHttpHandler(
-            new HttpResponseMessage(HttpStatusCode.NoContent));
+        var callerHandler = new GatedHttpHandler(new HttpResponseMessage(HttpStatusCode.NoContent));
         using var callerClient = new HttpClient(callerHandler);
         using var callerCancellation = new CancellationTokenSource();
         try
@@ -310,11 +324,16 @@ public sealed partial class HttpFoundationTests
             Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
             Task<HttpResponseMessage> generationRequest = AcaciaHttp.GetAsync(
                 new Uri("https://service.example/generation-cancel"),
-                TestContext.Current.CancellationToken);
-            await generationHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+                TestContext.Current.CancellationToken
+            );
+            await generationHandler.SendEntered.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken
+            );
             Assert.Equal(0, await Task.Run(PlayModeRuntime.InvokeBeginExit));
-            OperationCanceledException generationFailure =
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => generationRequest);
+            OperationCanceledException generationFailure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                generationRequest
+            );
             Assert.True(generationFailure.CancellationToken.CanBeCanceled);
             Assert.Equal(0, PlayModeRuntime.InvokeExit());
 
@@ -322,15 +341,17 @@ public sealed partial class HttpFoundationTests
             AcaciaHttp.Configure(callerClient, previousOptions);
             Task<HttpResponseMessage> callerRequest = AcaciaHttp.GetAsync(
                 new Uri("https://service.example/caller-cancel"),
-                callerCancellation.Token);
+                callerCancellation.Token
+            );
             await callerHandler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             callerCancellation.Cancel();
-            OperationCanceledException callerFailure =
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => callerRequest);
+            OperationCanceledException callerFailure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                callerRequest
+            );
             Assert.Equal(callerCancellation.Token, callerFailure.CancellationToken);
-            Assert.True(SpinWait.SpinUntil(
-                () => AcaciaHttp.ActiveOperationCountForTests == 0,
-                TimeSpan.FromSeconds(5)));
+            Assert.True(
+                SpinWait.SpinUntil(() => AcaciaHttp.ActiveOperationCountForTests == 0, TimeSpan.FromSeconds(5))
+            );
         }
         finally
         {
@@ -354,20 +375,15 @@ public sealed partial class HttpFoundationTests
             return HttpResults.Ok();
         });
 
-        await server.StartAsync(new HttpServerOptions
-        {
-            RequestTimeout = TimeSpan.FromSeconds(10),
-        }, TestContext.Current.CancellationToken);
+        await server.StartAsync(
+            new HttpServerOptions { RequestTimeout = TimeSpan.FromSeconds(10) },
+            TestContext.Current.CancellationToken
+        );
         FakeHttpServerBackend backend = Assert.Single(backends);
 
-        HttpBackendResponse expired = await backend.SendAsync(
-            "GET",
-            "/slow",
-            remainingTimeoutMilliseconds: 0);
-        HttpBackendResponse capped = await backend.SendAsync(
-                "GET",
-                "/slow",
-                remainingTimeoutMilliseconds: 25)
+        HttpBackendResponse expired = await backend.SendAsync("GET", "/slow", remainingTimeoutMilliseconds: 0);
+        HttpBackendResponse capped = await backend
+            .SendAsync("GET", "/slow", remainingTimeoutMilliseconds: 25)
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
@@ -386,22 +402,26 @@ public sealed partial class HttpFoundationTests
         var queued = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         int worldThreadId = 0;
 
-        server.UseMiddleware(async (context, next) =>
-        {
-            _ = context;
-            order.Add("server-before");
-            HttpResult result = await next(context);
-            order.Add("server-after");
-            return result;
-        });
+        server.UseMiddleware(
+            async (context, next) =>
+            {
+                _ = context;
+                order.Add("server-before");
+                HttpResult result = await next(context);
+                order.Add("server-after");
+                return result;
+            }
+        );
         HttpRouteGroup api = server.Group("/api");
-        api.UseMiddleware(async (context, next) =>
-        {
-            order.Add("group-before");
-            HttpResult result = await next(context);
-            order.Add("group-after");
-            return result;
-        });
+        api.UseMiddleware(
+            async (context, next) =>
+            {
+                order.Add("group-before");
+                HttpResult result = await next(context);
+                order.Add("group-after");
+                return result;
+            }
+        );
         HttpRoute route = api.MapWorldPost("/players/{playerId}", context =>
         {
             order.Add("handler");
@@ -410,15 +430,17 @@ public sealed partial class HttpFoundationTests
             Assert.Equal(new[] { "one", "two" }, tags);
             return HttpResults.Text(context.RouteValue("playerId"));
         });
-        route.UseMiddleware(async (context, next) =>
-        {
-            order.Add("route-before");
-            ValueTask<HttpResult> pending = next(context);
-            queued.TrySetResult(true);
-            HttpResult result = await pending;
-            order.Add("route-after");
-            return result;
-        });
+        route.UseMiddleware(
+            async (context, next) =>
+            {
+                order.Add("route-before");
+                ValueTask<HttpResult> pending = next(context);
+                queued.TrySetResult(true);
+                HttpResult result = await pending;
+                order.Add("route-after");
+                return result;
+            }
+        );
 
         await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
         FakeHttpServerBackend backend = Assert.Single(backends);
@@ -426,7 +448,8 @@ public sealed partial class HttpFoundationTests
             "POST",
             "/api/players/player-9",
             queryString: "?tag=one&tag=two",
-            execution: HttpBackendExecution.World);
+            execution: HttpBackendExecution.World
+        );
 
         await queued.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         int pumpThreadId = System.Environment.CurrentManagedThreadId;
@@ -447,7 +470,8 @@ public sealed partial class HttpFoundationTests
                 "group-after",
                 "server-after",
             },
-            order);
+            order
+        );
         await server.StopAsync(TestContext.Current.CancellationToken);
     }
 
@@ -465,39 +489,45 @@ public sealed partial class HttpFoundationTests
             _ = context;
             return HttpResults.Ok();
         });
-        route.UseMiddleware(async (context, next) =>
-        {
-            ValueTask<HttpResult> result = next(context);
-            int attempt = Interlocked.Increment(ref enqueued);
-            if (attempt == 2)
-                bothAttempted.TrySetResult(true);
-            else if (attempt == 3)
-                thirdAttempted.TrySetResult(true);
-            return await result;
-        });
+        route.UseMiddleware(
+            async (context, next) =>
+            {
+                ValueTask<HttpResult> result = next(context);
+                int attempt = Interlocked.Increment(ref enqueued);
+                if (attempt == 2)
+                    bothAttempted.TrySetResult(true);
+                else if (attempt == 3)
+                    thirdAttempted.TrySetResult(true);
+                return await result;
+            }
+        );
 
-        await server.StartAsync(new HttpServerOptions
-        {
-            MaxPendingWorldRequests = 1,
-            MaxConcurrentRequests = 2,
-        }, TestContext.Current.CancellationToken);
+        await server.StartAsync(
+            new HttpServerOptions { MaxPendingWorldRequests = 1, MaxConcurrentRequests = 2 },
+            TestContext.Current.CancellationToken
+        );
         FakeHttpServerBackend backend = Assert.Single(backends);
         ValueTask<HttpBackendResponse> first = backend.SendAsync(
-            "POST", "/mutate", execution: HttpBackendExecution.World);
+            "POST",
+            "/mutate",
+            execution: HttpBackendExecution.World
+        );
         ValueTask<HttpBackendResponse> second = backend.SendAsync(
-            "POST", "/mutate", execution: HttpBackendExecution.World);
+            "POST",
+            "/mutate",
+            execution: HttpBackendExecution.World
+        );
 
         await bothAttempted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(1, server.PumpWorldRequests());
-        HttpBackendResponse[] results =
-        [
-            await first,
-            await second,
-        ];
+        HttpBackendResponse[] results = [await first, await second];
         Assert.Equal(new[] { 200, 429 }, results.Select(result => result.StatusCode).Order().ToArray());
 
         ValueTask<HttpBackendResponse> pending = backend.SendAsync(
-            "POST", "/mutate", execution: HttpBackendExecution.World);
+            "POST",
+            "/mutate",
+            execution: HttpBackendExecution.World
+        );
         await thirdAttempted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await server.StopAsync(TestContext.Current.CancellationToken);
         Assert.Equal(503, (await pending).StatusCode);
@@ -515,17 +545,17 @@ public sealed partial class HttpFoundationTests
             return HttpResults.Ok();
         });
 
-        await server.StartAsync(new HttpServerOptions
-        {
-            MaxWorldRequestsPerPump = 8,
-            MaxWorldWorkBytesPerPump = 3,
-        }, TestContext.Current.CancellationToken);
+        await server.StartAsync(
+            new HttpServerOptions { MaxWorldRequestsPerPump = 8, MaxWorldWorkBytesPerPump = 3 },
+            TestContext.Current.CancellationToken
+        );
         FakeHttpServerBackend backend = Assert.Single(backends);
         HttpBackendResponse oversized = await backend.SendAsync(
             "POST",
             "/ordered",
             new byte[] { 9, 0, 0, 0 },
-            execution: HttpBackendExecution.World);
+            execution: HttpBackendExecution.World
+        );
 
         Assert.Equal(413, oversized.StatusCode);
         Assert.Empty(order);
@@ -534,12 +564,14 @@ public sealed partial class HttpFoundationTests
             "POST",
             "/ordered",
             new byte[] { 1, 0 },
-            execution: HttpBackendExecution.World);
+            execution: HttpBackendExecution.World
+        );
         ValueTask<HttpBackendResponse> second = backend.SendAsync(
             "POST",
             "/ordered",
             new byte[] { 2, 0, 0 },
-            execution: HttpBackendExecution.World);
+            execution: HttpBackendExecution.World
+        );
 
         Assert.Equal(1, server.PumpWorldRequests());
         Assert.Equal(new byte[] { 1 }, order);

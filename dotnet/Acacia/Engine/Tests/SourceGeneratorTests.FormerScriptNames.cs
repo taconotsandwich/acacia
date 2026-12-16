@@ -29,21 +29,22 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         AssertNoErrors(diagnostics, outputCompilation);
-        string behaviorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedBehaviorManifest.g.cs")
+        string behaviorSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedBehaviorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument document = JsonDocument.Parse(ExtractGeneratedConstString(behaviorSource, "Json"));
-        Dictionary<string, JsonElement> behaviors = document.RootElement
-            .GetProperty("behaviors")
+        Dictionary<string, JsonElement> behaviors = document
+            .RootElement.GetProperty("behaviors")
             .EnumerateArray()
             .ToDictionary(item => item.GetProperty("fullName").GetString()!);
         Assert.Equal(
             ["Game.Mover", "Old.Mover"],
-            behaviors["Game.Walker"].GetProperty("formerNames").EnumerateArray().Select(name => name.GetString()));
+            behaviors["Game.Walker"].GetProperty("formerNames").EnumerateArray().Select(name => name.GetString())
+        );
         Assert.False(behaviors["Game.Runner"].TryGetProperty("formerNames", out _));
     }
 }

@@ -17,7 +17,8 @@ public sealed partial class EditorApiSurfaceTests
     public void StartupSession_DeclaresGizmoDrawersAndRunsOneBatchInItsOrder()
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
-            new[] { typeof(GizmoDrawerFixture).Assembly.Location });
+            new[] { typeof(GizmoDrawerFixture).Assembly.Location }
+        );
         var component = typeof(GizmoTurret).FullName!;
         var type = typeof(GizmoDrawerFixture).FullName!;
         Assert.Equal(
@@ -27,7 +28,8 @@ public sealed partial class EditorApiSurfaceTests
                 new GizmoDrawerDeclaration(component, type, "DrawBroken", false, true),
                 new GizmoDrawerDeclaration(component, type, nameof(GizmoDrawerFixture.DrawRange), true, false),
             },
-            session.Declarations.Gizmos);
+            session.Declarations.Gizmos
+        );
 
         var request = new
         {
@@ -39,10 +41,30 @@ public sealed partial class EditorApiSurfaceTests
             },
             runs = new object[]
             {
-                new { typeName = type, method = "DrawAim", targets = new[] { 0, 1 } },
-                new { typeName = type, method = "DrawBroken", targets = new[] { 1 } },
-                new { typeName = type, method = "DrawRange", targets = new[] { 0 } },
-                new { typeName = type, method = "DrawMissing", targets = new[] { 0 } },
+                new
+                {
+                    typeName = type,
+                    method = "DrawAim",
+                    targets = new[] { 0, 1 },
+                },
+                new
+                {
+                    typeName = type,
+                    method = "DrawBroken",
+                    targets = new[] { 1 },
+                },
+                new
+                {
+                    typeName = type,
+                    method = "DrawRange",
+                    targets = new[] { 0 },
+                },
+                new
+                {
+                    typeName = type,
+                    method = "DrawMissing",
+                    targets = new[] { 0 },
+                },
             },
         };
         using var result = JsonDocument.Parse(session.DrawGizmos(JsonSerializer.SerializeToUtf8Bytes(request)));
@@ -50,20 +72,22 @@ public sealed partial class EditorApiSurfaceTests
         // The drawers run in the batch's order; the call that throws draws
         // nothing, and the drawers around it still draw.
         Assert.Equal(
-            "[" +
-            """{"kind":"line","color":[0,1,0,1],"from":[1,2,3],"to":[1,3,3]},""" +
-            """{"kind":"line","color":[0,1,0,1],"from":[5,0,0],"to":[6,0,0]},""" +
-            $$"""{"kind":"wireSphere","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":4.5}""" +
-            "]",
-            result.RootElement.GetProperty("shapes").GetRawText());
+            "["
+                + """{"kind":"line","color":[0,1,0,1],"from":[1,2,3],"to":[1,3,3]},"""
+                + """{"kind":"line","color":[0,1,0,1],"from":[5,0,0],"to":[6,0,0]},"""
+                + $$"""{"kind":"wireSphere","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":4.5}"""
+                + "]",
+            result.RootElement.GetProperty("shapes").GetRawText()
+        );
         Assert.Equal(
             new[]
             {
-                $"Gizmo drawer '{type}.DrawBroken' failed on node 'turret-b': KeyNotFoundException: " +
-                    $"Node 'turret-b' has no authored value for field 'missing' of {component}.",
+                $"Gizmo drawer '{type}.DrawBroken' failed on node 'turret-b': KeyNotFoundException: "
+                    + $"Node 'turret-b' has no authored value for field 'missing' of {component}.",
                 $"Gizmo drawer '{type}.DrawMissing' is not loaded.",
             },
-            result.RootElement.GetProperty("errors").EnumerateArray().Select(error => error.GetString()));
+            result.RootElement.GetProperty("errors").EnumerateArray().Select(error => error.GetString())
+        );
     }
 
     [Fact]
@@ -88,21 +112,42 @@ public sealed partial class EditorApiSurfaceTests
         {
             component = "game.Lamp",
             targets = new[] { Target("lamp", selected: true, new[] { 1f, 2f, 3f }, new { }) },
-            runs = new[] { new { typeName = "Fixture", method = "Draw", targets = new[] { 0 } } },
+            runs = new[]
+            {
+                new
+                {
+                    typeName = "Fixture",
+                    method = "Draw",
+                    targets = new[] { 0 },
+                },
+            },
         };
-        using var result = JsonDocument.Parse(GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request)));
+        using var result = JsonDocument.Parse(
+            GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request))
+        );
 
         Assert.Equal(
-            "[" +
-            $$"""{"kind":"wireBox","color":{{ThemeTextRgba}},"center":[1,2,3],"size":[1,2,3],"rotation":[0,0,0,1]},""" +
-            $$"""{"kind":"wireDisc","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":0.5,"normal":[0,0,1]},""" +
-            $$"""{"kind":"wireRect","color":{{ThemeTextRgba}},"center":[1,2,3],"size":[2,1],"rotation":[0,0,0,1]},""" +
-            """{"kind":"point","color":[0,0,1,1],"position":[1,2,3]}""" +
-            "]",
-            result.RootElement.GetProperty("shapes").GetRawText());
+            "["
+                + $$"""{"kind":"wireBox","color":{{ThemeTextRgba}},"center":[1,2,3]"""
+                + ""","size":[1,2,3],"rotation":[0,0,0,1]},"""
+                + $$"""{"kind":"wireDisc","color":{{ThemeTextRgba}},"center":[1,2,3],"radius":0.5,"normal":[0,0,1]},"""
+                + $$"""{"kind":"wireRect","color":{{ThemeTextRgba}},"center":[1,2,3]"""
+                + ""","size":[2,1],"rotation":[0,0,0,1]},"""
+                + """{"kind":"point","color":[0,0,1,1],"position":[1,2,3]}"""
+                + "]",
+            result.RootElement.GetProperty("shapes").GetRawText()
+        );
         Assert.Empty(result.RootElement.GetProperty("errors").EnumerateArray());
-        Assert.Equal("normal", Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireDisc(Vector3.Zero, Vector3.Zero, 1)).ParamName);
-        Assert.Equal("rotation", Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireRect(Vector3.Zero, default, Vector2.One)).ParamName);
+        Assert.Equal(
+            "normal",
+            Assert.Throws<ArgumentException>(() => EditorGizmos.DrawWireDisc(Vector3.Zero, Vector3.Zero, 1)).ParamName
+        );
+        Assert.Equal(
+            "rotation",
+            Assert
+                .Throws<ArgumentException>(() => EditorGizmos.DrawWireRect(Vector3.Zero, default, Vector2.One))
+                .ParamName
+        );
     }
 
     [Fact]
@@ -133,21 +178,41 @@ public sealed partial class EditorApiSurfaceTests
         {
             component = "game.Rich",
             targets = new[] { Target("node", selected: true, new[] { 1f, 2f, 3f }, new { }) },
-            runs = new[] { new { typeName = "Fixture", method = "Draw", targets = new[] { 0 } } },
+            runs = new[]
+            {
+                new
+                {
+                    typeName = "Fixture",
+                    method = "Draw",
+                    targets = new[] { 0 },
+                },
+            },
         };
         var json = GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request));
         using var result = JsonDocument.Parse(json);
-        var kinds = result.RootElement.GetProperty("shapes")
+        var kinds = result
+            .RootElement.GetProperty("shapes")
             .EnumerateArray()
             .Select(e => e.GetProperty("kind").GetString())
             .ToArray();
         Assert.Equal(
             new[]
             {
-                "box", "sphere", "arrow", "arc", "capsule", "cylinder",
-                "cone", "polyline", "cross", "axes", "marker", "label",
+                "box",
+                "sphere",
+                "arrow",
+                "arc",
+                "capsule",
+                "cylinder",
+                "cone",
+                "polyline",
+                "cross",
+                "axes",
+                "marker",
+                "label",
             },
-            kinds);
+            kinds
+        );
         Assert.Empty(result.RootElement.GetProperty("errors").EnumerateArray());
     }
 
@@ -170,8 +235,7 @@ public sealed partial class EditorApiSurfaceTests
             var near = new Vector3(near4.X, near4.Y, near4.Z) / near4.W;
             var far = new Vector3(far4.X, far4.Y, far4.Z) / far4.W;
             var ray = new Ray(near, Vector3.Normalize(far - near));
-            return new ToolPointerEvent(
-                phase, ToolPointerButton.Primary, ToolModifiers.None, px, ray, vp, vs);
+            return new ToolPointerEvent(phase, ToolPointerButton.Primary, ToolModifiers.None, px, ray, vp, vs);
         }
 
         var handles = new EditorHandles();
@@ -192,13 +256,14 @@ public sealed partial class EditorApiSurfaceTests
         Assert.True(handles.Button(2, Vector3.Zero, 14f, EventAt(ToolPointerPhase.Down, Vector3.Zero)));
     }
 
-    private static object Target(string node, bool selected, float[] position, object fields) => new
-    {
-        node,
-        selected,
-        position,
-        rotation = new[] { 0f, 0f, 0f, 1f },
-        scale = new[] { 1f, 1f, 1f },
-        fields,
-    };
+    private static object Target(string node, bool selected, float[] position, object fields) =>
+        new
+        {
+            node,
+            selected,
+            position,
+            rotation = new[] { 0f, 0f, 0f, 1f },
+            scale = new[] { 1f, 1f, 1f },
+            fields,
+        };
 }

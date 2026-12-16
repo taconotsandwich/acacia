@@ -17,7 +17,8 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private const string FieldDrawerBase = EditorNamespace + ".Inspection.FieldDrawer";
-        private const string CustomFieldDrawerAttributeName = EditorNamespace + ".Inspection.CustomFieldDrawerAttribute";
+        private const string CustomFieldDrawerAttributeName =
+            EditorNamespace + ".Inspection.CustomFieldDrawerAttribute";
 
         private sealed class EditorFieldDrawerModel : EditorDeclarationModel
         {
@@ -27,7 +28,8 @@ namespace Acacia.SourceGenerator
                 string typeName,
                 string codeName,
                 string displayName,
-                Location location)
+                Location location
+            )
             {
                 Attribute = attribute;
                 AttributeName = attributeName;
@@ -56,12 +58,15 @@ namespace Acacia.SourceGenerator
             EditorDeclarationScan scan,
             INamedTypeSymbol type,
             INamedTypeSymbol drawerBase,
-            INamedTypeSymbol? drawerAttribute)
+            INamedTypeSymbol? drawerAttribute
+        )
         {
             AttributeData? declared = drawerAttribute is null
                 ? null
-                : type.GetAttributes().FirstOrDefault(attribute =>
-                    SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, drawerAttribute));
+                : type.GetAttributes()
+                    .FirstOrDefault(attribute =>
+                        SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, drawerAttribute)
+                    );
             string name = type.ToDisplayString();
             if (!InheritsFrom(type, drawerBase))
             {
@@ -78,15 +83,19 @@ namespace Acacia.SourceGenerator
                 : null;
             string? error = null;
             if (drawn is null || drawn.TypeKind == TypeKind.Error)
-                error = $"Field drawer '{name}' must name the attribute it draws with [CustomFieldDrawer(typeof(...))].";
+                error =
+                    $"Field drawer '{name}' must name the attribute it draws with [CustomFieldDrawer(typeof(...))].";
             else if (!GeneratorTypes.InheritsFrom(drawn, "InspectorAttribute"))
                 error = $"Field drawer '{name}' draws '{drawn.ToDisplayString()}', which is not an InspectorAttribute.";
             else if (drawn.IsAbstract)
-                error = $"Field drawer '{name}' draws '{drawn.ToDisplayString()}', which is abstract and so on no field.";
+                error =
+                    $"Field drawer '{name}' draws '{drawn.ToDisplayString()}', which is abstract and so on no field.";
             else if (IsInGenericType(type))
                 error = $"Field drawer '{name}' must not be generic.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
-                error = $"Field drawer '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+                error =
+                    $"Field drawer '{name}' must be visible to its assembly; it cannot be a private or protected "
+                    + "nested type.";
             else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Field drawer '{name}' must have a public or internal parameterless constructor.";
 
@@ -96,13 +105,19 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.FieldDrawers.Add(scan.Owned(new EditorFieldDrawerModel(
-                InspectorAttributeKey(drawn!),
-                drawn!.ToDisplayString(),
-                MetadataFullName(type),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-                name,
-                type.Locations.FirstOrDefault() ?? Location.None), type));
+            scan.FieldDrawers.Add(
+                scan.Owned(
+                    new EditorFieldDrawerModel(
+                        InspectorAttributeKey(drawn!),
+                        drawn!.ToDisplayString(),
+                        MetadataFullName(type),
+                        type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                        name,
+                        type.Locations.FirstOrDefault() ?? Location.None
+                    ),
+                    type
+                )
+            );
         }
 
         // Reports every attribute type with more than one drawer and drops
@@ -110,21 +125,28 @@ namespace Acacia.SourceGenerator
         private static void SortFieldDrawers(EditorDeclarationScan scan)
         {
             var duplicated = new HashSet<string>(StringComparer.Ordinal);
-            foreach (IGrouping<string, EditorFieldDrawerModel> group in scan.FieldDrawers
-                         .GroupBy(drawer => drawer.Attribute, StringComparer.Ordinal)
-                         .Where(group => group.Count() > 1))
+            foreach (
+                IGrouping<string, EditorFieldDrawerModel> group in scan
+                    .FieldDrawers.GroupBy(drawer => drawer.Attribute, StringComparer.Ordinal)
+                    .Where(group => group.Count() > 1)
+            )
             {
                 List<EditorFieldDrawerModel> drawers = group
                     .OrderBy(drawer => drawer.DisplayName, StringComparer.Ordinal)
                     .ToList();
                 EditorFieldDrawerModel last = drawers[drawers.Count - 1];
-                string names = string.Join(", ", drawers.Take(drawers.Count - 1).Select(drawer => $"'{drawer.DisplayName}'")) +
-                    $" and '{last.DisplayName}'";
+                string names =
+                    string.Join(", ", drawers.Take(drawers.Count - 1).Select(drawer => $"'{drawer.DisplayName}'"))
+                    + $" and '{last.DisplayName}'";
                 string verb = drawers.Count == 2 ? "both draw" : "all draw";
-                scan.Diagnostics.Add(Diagnostic.Create(
-                    InvalidEditorDeclarationRule,
-                    last.Location,
-                    $"{names} {verb} '{last.AttributeName}'; an assembly may declare one FieldDrawer per attribute type."));
+                scan.Diagnostics.Add(
+                    Diagnostic.Create(
+                        InvalidEditorDeclarationRule,
+                        last.Location,
+                        $"{names} {verb} '{last.AttributeName}'; an assembly may declare one FieldDrawer per attribute "
+                            + "type."
+                    )
+                );
                 duplicated.Add(group.Key);
             }
 
@@ -136,10 +158,14 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorFieldDrawerModel drawer in scan.FieldDrawers)
             {
-                sb.Append(TableCall(drawer)).Append("FieldDrawer(")
-                    .Append(SymbolDisplay.FormatLiteral(drawer.Attribute, true)).Append(", ")
-                    .Append(SymbolDisplay.FormatLiteral(drawer.TypeName, true)).Append(", static () => new ")
-                    .Append(drawer.CodeName).AppendLine("());");
+                sb.Append(TableCall(drawer))
+                    .Append("FieldDrawer(")
+                    .Append(SymbolDisplay.FormatLiteral(drawer.Attribute, true))
+                    .Append(", ")
+                    .Append(SymbolDisplay.FormatLiteral(drawer.TypeName, true))
+                    .Append(", static () => new ")
+                    .Append(drawer.CodeName)
+                    .AppendLine("());");
             }
         }
     }

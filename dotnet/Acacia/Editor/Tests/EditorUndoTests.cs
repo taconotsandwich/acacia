@@ -12,7 +12,9 @@ public sealed class EditorUndoTests
         var transport = new OperationTransport();
         using (EditorApi.InstallNativeHost(transport))
         {
-            EditorUndo.Execute(new CreateNodeOperation("Add logic", new("Logic", Dimension: Acacia.Engine.NodeDimension.General)));
+            EditorUndo.Execute(
+                new CreateNodeOperation("Add logic", new("Logic", Dimension: Acacia.Engine.NodeDimension.General))
+            );
         }
 
         using var request = JsonDocument.Parse(transport.Request!);
@@ -43,15 +45,11 @@ public sealed class EditorUndoTests
         {
             using (EditorUndo.BeginOperationScope("Add tile map"))
             {
-                using (EditorUndo.BeginOperationScope("Paint tiles"))
-                {
-                }
+                using (EditorUndo.BeginOperationScope("Paint tiles")) { }
             }
         }
 
-        Assert.Equal(
-            ["begin 'Add tile map' as 1", "begin 'Paint tiles' as 2", "end 2", "end 1"],
-            transport.Calls);
+        Assert.Equal(["begin 'Add tile map' as 1", "begin 'Paint tiles' as 2", "end 2", "end 1"], transport.Calls);
     }
 
     [Fact]
@@ -71,8 +69,8 @@ public sealed class EditorUndoTests
     /// <summary>A host that hands out scope ids and ends only the innermost.</summary>
     private sealed class OperationScopeTransport : IEditorHostTransport
     {
-        private readonly Stack<ulong> open = new();
-        private ulong lastId;
+        private readonly Stack<ulong> _open = new();
+        private ulong _lastId;
 
         public List<string> Calls { get; } = [];
 
@@ -84,18 +82,18 @@ public sealed class EditorUndoTests
             switch (api)
             {
                 case "Acacia.Editor.Undo.EditorUndo.BeginOperationScope":
-                    lastId++;
-                    open.Push(lastId);
-                    Calls.Add($"begin '{arguments.GetProperty("label").GetString()}' as {lastId}");
-                    return Response(lastId.ToString(), error: null);
+                    _lastId++;
+                    _open.Push(_lastId);
+                    Calls.Add($"begin '{arguments.GetProperty("label").GetString()}' as {_lastId}");
+                    return Response(_lastId.ToString(), error: null);
                 case "Acacia.Editor.Undo.EditorUndo.EndOperationScope":
                     var id = arguments.GetProperty("id").GetUInt64();
-                    if (!open.TryPeek(out var innermost) || innermost != id)
+                    if (!_open.TryPeek(out var innermost) || innermost != id)
                     {
                         return Response("null", $"Undo operation scope {id} is not open.");
                     }
 
-                    open.Pop();
+                    _open.Pop();
                     Calls.Add($"end {id}");
                     return Response("null", error: null);
                 default:
@@ -105,9 +103,7 @@ public sealed class EditorUndoTests
 
         private static string Response(string valueJson, string? error)
         {
-            var errorJson = error is null
-                ? "null"
-                : JsonSerializer.Serialize(new { kind = "State", message = error });
+            var errorJson = error is null ? "null" : JsonSerializer.Serialize(new { kind = "State", message = error });
             return $$"""
                 {
                   "value": {{valueJson}},

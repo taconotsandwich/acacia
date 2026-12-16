@@ -8,6 +8,4 @@ namespace Acacia.Engine.Tests;
 /// <see cref="Component"/>; the accessors route through the node component
 /// registry, whose first step probes the native entity layer.
 /// </summary>
-public sealed class BrainMarker : Component
-{
-}
+public sealed class BrainMarker : Component { }

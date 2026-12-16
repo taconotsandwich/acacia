@@ -15,4 +15,5 @@ internal sealed record CanonicalFixedField(
     bool HasInitializer,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract,
-    IReadOnlyList<string> FormerNames);
+    IReadOnlyList<string> FormerNames
+);

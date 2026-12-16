@@ -114,7 +114,8 @@ public sealed class ScreenCaptureRequest : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_screen_capture_get_data(_handle, (nint)ptr, byteLength),
-                    "failed to read screen capture pixels");
+                    "failed to read screen capture pixels"
+                );
             }
         }
         return pixels;
@@ -123,10 +124,12 @@ public sealed class ScreenCaptureRequest : IDisposable
     private unsafe (uint Width, uint Height) Size()
     {
         ThrowIfReleased();
-        uint width, height;
+        uint width,
+            height;
         ThrowIfFailed(
             NativeMethods.acacia_screen_capture_size(_handle, (nint)(&width), (nint)(&height)),
-            "failed to read screen capture size");
+            "failed to read screen capture size"
+        );
         return (width, height);
     }
 
@@ -135,7 +138,8 @@ public sealed class ScreenCaptureRequest : IDisposable
         byte status;
         ThrowIfFailed(
             NativeMethods.acacia_screen_capture_poll(_handle, (nint)(&status)),
-            "failed to poll screen capture");
+            "failed to poll screen capture"
+        );
         return status;
     }
 

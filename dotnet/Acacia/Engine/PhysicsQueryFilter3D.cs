@@ -9,7 +9,8 @@ public readonly record struct PhysicsQueryFilter3D(
     PhysicsLayerMask? Layers = null,
     QueryTriggerMode3D TriggerMode = QueryTriggerMode3D.UseGlobal,
     bool HitBackfaces = false,
-    Node? Ignore = null)
+    Node? Ignore = null
+)
 {
     internal uint LayerMaskValue => Layers?.Value ?? uint.MaxValue;
 }

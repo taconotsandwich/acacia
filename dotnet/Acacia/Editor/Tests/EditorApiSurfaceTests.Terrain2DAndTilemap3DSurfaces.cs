@@ -9,7 +9,8 @@ public sealed partial class EditorApiSurfaceTests
     {
         var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(
             Array.Empty<string>(),
-            enginePackages: ["acacia-terrain2d", "acacia-tilemap3d"]);
+            enginePackages: ["acacia-terrain2d", "acacia-tilemap3d"]
+        );
 
         Assert.Contains(declarations.Overlays, overlay => overlay.Id == TerrainOverlay);
         Assert.Contains(declarations.Overlays, overlay => overlay.Id == TilemapOverlay);

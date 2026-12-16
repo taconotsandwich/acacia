@@ -1,5 +1,4 @@
 using Acacia.Engine.UI;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -26,10 +25,8 @@ public class UICanvasMountTests
         var canvas = new UICanvas(default);
         var host = new EntityRef(new Entity { Bits = 0x0000000100000002UL });
 
-        Assert.Throws<ArgumentException>(
-            () => canvas.Mount = new UICanvasMount(host, UIElementId.None));
-        Assert.Throws<InvalidEntityException>(
-            () => canvas.Mount = new UICanvasMount(default, new UIElementId(1, 1)));
+        Assert.Throws<ArgumentException>(() => canvas.Mount = new UICanvasMount(host, UIElementId.None));
+        Assert.Throws<InvalidEntityException>(() => canvas.Mount = new UICanvasMount(default, new UIElementId(1, 1)));
         Assert.Throws<InvalidEntityException>(() => canvas.Mount = null);
         Assert.Throws<InvalidEntityException>(() => canvas.Mount);
     }

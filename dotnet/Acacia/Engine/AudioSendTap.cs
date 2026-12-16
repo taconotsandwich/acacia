@@ -1,3 +1,7 @@
 namespace Acacia.Engine;
 
-public enum AudioSendTap { PreFader, PostFader }
+public enum AudioSendTap
+{
+    PreFader,
+    PostFader,
+}

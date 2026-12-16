@@ -1,5 +1,7 @@
+#if !NET6_0_OR_GREATER
 using System;
 using System.Linq;
+#endif
 
 namespace Acacia.Shared
 {
@@ -11,8 +13,7 @@ namespace Acacia.Shared
     {
         internal static readonly string[] BuiltinToolIds = { "select", "move", "rotate", "scale" };
 
-        internal static bool IsBuiltinToolId(string? id) =>
-            id != null && Array.IndexOf(BuiltinToolIds, id) >= 0;
+        internal static bool IsBuiltinToolId(string? id) => id != null && Array.IndexOf(BuiltinToolIds, id) >= 0;
 
         /// <summary>
         /// Why <paramref name="path"/> is not a project asset path (<c>assets/</c> then one or
@@ -22,8 +23,7 @@ namespace Acacia.Shared
         {
             if (path == null)
                 return "it must be a string";
-            if (path.Any(c => (char.IsWhiteSpace(c) && c != ' ') || char.IsControl(c)) ||
-                path.Trim() != path)
+            if (path.Any(c => (char.IsWhiteSpace(c) && c != ' ') || char.IsControl(c)) || path.Trim() != path)
             {
                 return "it has padding or control characters";
             }
@@ -31,8 +31,11 @@ namespace Acacia.Shared
                 return "it must use forward slashes";
             if (!path.StartsWith("assets/", StringComparison.Ordinal))
                 return "it must start with assets/";
-            if (path.Substring("assets/".Length).Split('/')
-                .Any(segment => segment.Length == 0 || segment == "." || segment == ".."))
+            if (
+                path.Substring("assets/".Length)
+                    .Split('/')
+                    .Any(segment => segment.Length == 0 || segment == "." || segment == "..")
+            )
             {
                 return "it must name a file without empty, . or .. segments";
             }
@@ -63,29 +66,30 @@ namespace Acacia.Shared
         {
             if (url == null)
                 return false;
-            string? rest = url.StartsWith("https://", StringComparison.Ordinal)
-                ? url.Substring("https://".Length)
-                : url.StartsWith("http://", StringComparison.Ordinal)
-                    ? url.Substring("http://".Length)
-                    : null;
+            string? rest =
+                url.StartsWith("https://", StringComparison.Ordinal) ? url.Substring("https://".Length)
+                : url.StartsWith("http://", StringComparison.Ordinal) ? url.Substring("http://".Length)
+                : null;
             if (rest == null)
                 return false;
             int hostEnd = rest.IndexOfAny(new[] { '/', '?', '#' });
-            return (hostEnd < 0 ? rest.Length : hostEnd) > 0 &&
-                !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
+            return (hostEnd < 0 ? rest.Length : hostEnd) > 0
+                && !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
         }
 
         internal static bool IsValidAgenticToolName(string? name) =>
-            !string.IsNullOrEmpty(name) &&
-            name!.Length <= 160 &&
-            name.All(c =>
-                (c >= 'a' && c <= 'z') ||
-                (c >= 'A' && c <= 'Z') ||
-                (c >= '0' && c <= '9') ||
-                c == '.' || c == '_' || c == '-');
+            !string.IsNullOrEmpty(name)
+            && name!.Length <= 160
+            && name.All(c =>
+                (c >= 'a' && c <= 'z')
+                || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9')
+                || c == '.'
+                || c == '_'
+                || c == '-'
+            );
 
-        internal static bool HasEmptyPathSegment(string path) =>
-            path.Split('/').Any(string.IsNullOrWhiteSpace);
+        internal static bool HasEmptyPathSegment(string path) => path.Split('/').Any(string.IsNullOrWhiteSpace);
 
         internal static string? EditorMenuPathError(string? path)
         {

@@ -29,7 +29,8 @@ public readonly struct InputValue
         ulong typeId,
         ulong schemaHash,
         byte[]? customData,
-        bool customActuated = false)
+        bool customActuated = false
+    )
     {
         Kind = kind;
         _f0 = f0;
@@ -50,20 +51,15 @@ public readonly struct InputValue
     public static InputValue FromButton(bool value) =>
         new(InputValueKind.Button, value ? 1f : 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0UL, 0UL, null);
 
-    public static InputValue FromAxis(float value) =>
-        CreateAxis(value);
+    public static InputValue FromAxis(float value) => CreateAxis(value);
 
-    public static InputValue FromVector2(Vector2 value) =>
-        CreateVector2(value);
+    public static InputValue FromVector2(Vector2 value) => CreateVector2(value);
 
-    public static InputValue FromVector3(Vector3 value) =>
-        CreateVector3(value);
+    public static InputValue FromVector3(Vector3 value) => CreateVector3(value);
 
-    public static InputValue FromQuaternion(Quaternion value) =>
-        CreateQuaternion(value);
+    public static InputValue FromQuaternion(Quaternion value) => CreateQuaternion(value);
 
-    public static InputValue FromPose(InputPose value) =>
-        CreatePose(value);
+    public static InputValue FromPose(InputPose value) => CreatePose(value);
 
     public static InputValue FromCustom(ulong typeId, ulong schemaHash, ReadOnlySpan<byte> data) =>
         FromCustom(typeId, schemaHash, data.Length > 0, data);
@@ -84,7 +80,8 @@ public readonly struct InputValue
         float f3,
         float f4,
         float f5,
-        float f6)
+        float f6
+    )
     {
         return valueType switch
         {
@@ -112,7 +109,8 @@ public readonly struct InputValue
         ulong customTypeId,
         ulong customSchemaHash,
         ReadOnlySpan<byte> payload,
-        bool customActuated = false)
+        bool customActuated = false
+    )
     {
         if (valueType == 255)
         {
@@ -126,74 +124,81 @@ public readonly struct InputValue
     /// <summary>The stored value shape.</summary>
     public InputValueKind Kind { get; }
 
-    /// <summary>The editor-declared stable type id when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.</summary>
+    /// <summary>
+    /// The editor-declared stable type id when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.
+    /// </summary>
     public ulong CustomTypeId => Kind == InputValueKind.Custom ? _typeId : 0UL;
 
-    /// <summary>The editor-declared schema hash when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.</summary>
+    /// <summary>
+    /// The editor-declared schema hash when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.
+    /// </summary>
     public ulong CustomSchemaHash => Kind == InputValueKind.Custom ? _schemaHash : 0UL;
 
     /// <summary>Whether this value is non-zero or otherwise active.</summary>
-    public bool IsActuated => Kind switch
-    {
-        InputValueKind.Button => _f0 != 0f,
-        InputValueKind.Axis => _f0 != 0f,
-        InputValueKind.Vector2 => _f0 != 0f || _f1 != 0f,
-        InputValueKind.Vector3 => _f0 != 0f || _f1 != 0f || _f2 != 0f,
-        InputValueKind.Quaternion => _f0 != 0f || _f1 != 0f || _f2 != 0f || _f3 != 1f,
-        InputValueKind.Pose =>
-            _f0 != 0f ||
-            _f1 != 0f ||
-            _f2 != 0f ||
-            _f3 != 0f ||
-            _f4 != 0f ||
-            _f5 != 0f ||
-            _f6 != 1f,
-        InputValueKind.Custom => _customActuated,
-        _ => false,
-    };
+    public bool IsActuated =>
+        Kind switch
+        {
+            InputValueKind.Button => _f0 != 0f,
+            InputValueKind.Axis => _f0 != 0f,
+            InputValueKind.Vector2 => _f0 != 0f || _f1 != 0f,
+            InputValueKind.Vector3 => _f0 != 0f || _f1 != 0f || _f2 != 0f,
+            InputValueKind.Quaternion => _f0 != 0f || _f1 != 0f || _f2 != 0f || _f3 != 1f,
+            InputValueKind.Pose => _f0 != 0f
+                || _f1 != 0f
+                || _f2 != 0f
+                || _f3 != 0f
+                || _f4 != 0f
+                || _f5 != 0f
+                || _f6 != 1f,
+            InputValueKind.Custom => _customActuated,
+            _ => false,
+        };
 
     /// <summary>Returns this value interpreted as a button actuation.</summary>
     public bool Button => IsActuated;
 
     /// <summary>Returns this value interpreted as a scalar axis.</summary>
-    public float Axis => Kind switch
-    {
-        InputValueKind.Button => _f0 != 0f ? 1f : 0f,
-        InputValueKind.Axis => _f0,
-        InputValueKind.Vector2 => MathF.Sqrt(_f0 * _f0 + _f1 * _f1),
-        InputValueKind.Vector3 => MathF.Sqrt(_f0 * _f0 + _f1 * _f1 + _f2 * _f2),
-        _ => 0f,
-    };
+    public float Axis =>
+        Kind switch
+        {
+            InputValueKind.Button => _f0 != 0f ? 1f : 0f,
+            InputValueKind.Axis => _f0,
+            InputValueKind.Vector2 => MathF.Sqrt(_f0 * _f0 + _f1 * _f1),
+            InputValueKind.Vector3 => MathF.Sqrt(_f0 * _f0 + _f1 * _f1 + _f2 * _f2),
+            _ => 0f,
+        };
 
     /// <summary>Returns this value interpreted as a two-dimensional vector.</summary>
-    public Vector2 Vector2 => Kind switch
-    {
-        InputValueKind.Button => new Vector2(_f0 != 0f ? 1f : 0f, 0f),
-        InputValueKind.Axis => new Vector2(_f0, 0f),
-        InputValueKind.Vector2 => new Vector2(_f0, _f1),
-        InputValueKind.Vector3 => new Vector2(_f0, _f1),
-        _ => System.Numerics.Vector2.Zero,
-    };
+    public Vector2 Vector2 =>
+        Kind switch
+        {
+            InputValueKind.Button => new Vector2(_f0 != 0f ? 1f : 0f, 0f),
+            InputValueKind.Axis => new Vector2(_f0, 0f),
+            InputValueKind.Vector2 => new Vector2(_f0, _f1),
+            InputValueKind.Vector3 => new Vector2(_f0, _f1),
+            _ => System.Numerics.Vector2.Zero,
+        };
 
     /// <summary>Returns this value interpreted as a three-dimensional vector.</summary>
-    public Vector3 Vector3 => Kind switch
-    {
-        InputValueKind.Vector3 => new Vector3(_f0, _f1, _f2),
-        InputValueKind.Vector2 => new Vector3(_f0, _f1, 0f),
-        InputValueKind.Axis => new Vector3(_f0, 0f, 0f),
-        InputValueKind.Button => new Vector3(_f0 != 0f ? 1f : 0f, 0f, 0f),
-        _ => System.Numerics.Vector3.Zero,
-    };
+    public Vector3 Vector3 =>
+        Kind switch
+        {
+            InputValueKind.Vector3 => new Vector3(_f0, _f1, _f2),
+            InputValueKind.Vector2 => new Vector3(_f0, _f1, 0f),
+            InputValueKind.Axis => new Vector3(_f0, 0f, 0f),
+            InputValueKind.Button => new Vector3(_f0 != 0f ? 1f : 0f, 0f, 0f),
+            _ => System.Numerics.Vector3.Zero,
+        };
 
     /// <summary>Returns this value interpreted as a quaternion.</summary>
-    public Quaternion Quaternion => Kind == InputValueKind.Quaternion
-        ? new Quaternion(_f0, _f1, _f2, _f3)
-        : System.Numerics.Quaternion.Identity;
+    public Quaternion Quaternion =>
+        Kind == InputValueKind.Quaternion ? new Quaternion(_f0, _f1, _f2, _f3) : System.Numerics.Quaternion.Identity;
 
     /// <summary>Returns this value interpreted as a spatial pose.</summary>
-    public InputPose Pose => Kind == InputValueKind.Pose
-        ? new InputPose(new Vector3(_f0, _f1, _f2), new Quaternion(_f3, _f4, _f5, _f6))
-        : new InputPose(System.Numerics.Vector3.Zero, System.Numerics.Quaternion.Identity);
+    public InputPose Pose =>
+        Kind == InputValueKind.Pose
+            ? new InputPose(new Vector3(_f0, _f1, _f2), new Quaternion(_f3, _f4, _f5, _f6))
+            : new InputPose(System.Numerics.Vector3.Zero, System.Numerics.Quaternion.Identity);
 
     /// <summary>Attempts to read this value as an exact button value.</summary>
     public bool TryGetButton(out bool value)
@@ -240,10 +245,7 @@ public readonly struct InputValue
     /// <summary>Attempts to read this value as editor-defined custom bytes.</summary>
     public bool TryGetCustom(ulong typeId, ulong schemaHash, out ReadOnlyMemory<byte> data)
     {
-        if (Kind == InputValueKind.Custom &&
-            _typeId == typeId &&
-            _schemaHash == schemaHash &&
-            _customData != null)
+        if (Kind == InputValueKind.Custom && _typeId == typeId && _schemaHash == schemaHash && _customData != null)
         {
             data = _customData;
             return true;
@@ -291,7 +293,8 @@ public readonly struct InputValue
             value.Rotation.W,
             0UL,
             0UL,
-            null);
+            null
+        );
     }
 
     private static InputValue CreateCustom(ulong typeId, ulong schemaHash, bool isActuated, ReadOnlySpan<byte> data)

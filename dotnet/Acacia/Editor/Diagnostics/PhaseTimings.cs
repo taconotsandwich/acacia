@@ -8,4 +8,5 @@ public sealed record PhaseTimings(
     double PreRenderUs,
     double RenderUs,
     double PostRenderUs,
-    ulong FixedUpdateIterations);
+    ulong FixedUpdateIterations
+);

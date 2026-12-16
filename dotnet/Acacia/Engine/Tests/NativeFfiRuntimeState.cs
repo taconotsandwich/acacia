@@ -2,10 +2,7 @@ namespace Acacia.Engine.Tests;
 
 internal sealed class NativeFfiRuntimeState
 {
-    internal NativeFfiRuntimeState(
-        IntPtr handle,
-        string? selectedPath,
-        NativeFfiProbeResult bootstrap)
+    internal NativeFfiRuntimeState(IntPtr handle, string? selectedPath, NativeFfiProbeResult bootstrap)
     {
         Handle = handle;
         SelectedPath = selectedPath;
@@ -21,7 +18,8 @@ internal sealed class NativeFfiRuntimeState
     internal NativeFfiProbeResult ProbeExports(
         string capability,
         IReadOnlyList<string> exportNames,
-        INativeLibraryProbe nativeLibrary)
+        INativeLibraryProbe nativeLibrary
+    )
     {
         ValidateExportContract(capability, exportNames);
         if (!Bootstrap.IsAvailable)
@@ -43,7 +41,8 @@ internal sealed class NativeFfiRuntimeState
                     SelectedPath,
                     Bootstrap.AttemptedPaths,
                     exportName,
-                    FormatException("export probe threw", error));
+                    FormatException("export probe threw", error)
+                );
             }
         }
 
@@ -55,32 +54,31 @@ internal sealed class NativeFfiRuntimeState
                 SelectedPath,
                 Bootstrap.AttemptedPaths,
                 missingExports[0],
-                $"loaded runtime is missing exports " +
-                $"[{string.Join(", ", missingExports.Select(Quote))}]");
+                $"loaded runtime is missing exports " + $"[{string.Join(", ", missingExports.Select(Quote))}]"
+            );
         }
 
         return NativeFfiProbeResult.Available(
             capability,
             SelectedPath,
             Bootstrap.AttemptedPaths,
-            exportNames.Count == 1 ? exportNames[0] : null);
+            exportNames.Count == 1 ? exportNames[0] : null
+        );
     }
 
     private static string FormatException(string prefix, Exception error) =>
         $"{prefix}: {error.GetType().FullName}: {error.Message}";
 
-    private static string Quote(string value) =>
-        $"'{value.Replace("'", "\\'", StringComparison.Ordinal)}'";
+    private static string Quote(string value) => $"'{value.Replace("'", "\\'", StringComparison.Ordinal)}'";
 
-    private static void ValidateExportContract(
-        string capability,
-        IReadOnlyList<string> exportNames)
+    private static void ValidateExportContract(string capability, IReadOnlyList<string> exportNames)
     {
         if (exportNames.Count == 0)
         {
             throw new NativeFfiRequirementException(
                 NativeFfiRequirement.InvalidProbeCode,
-                $"native FFI capability '{capability}' declares no required exports");
+                $"native FFI capability '{capability}' declares no required exports"
+            );
         }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -90,14 +88,15 @@ internal sealed class NativeFfiRuntimeState
             {
                 throw new NativeFfiRequirementException(
                     NativeFfiRequirement.InvalidProbeCode,
-                    $"native FFI capability '{capability}' declares a blank export");
+                    $"native FFI capability '{capability}' declares a blank export"
+                );
             }
             if (!seen.Add(exportName))
             {
                 throw new NativeFfiRequirementException(
                     NativeFfiRequirement.InvalidProbeCode,
-                    $"native FFI capability '{capability}' declares duplicate export " +
-                    $"'{exportName}'");
+                    $"native FFI capability '{capability}' declares duplicate export " + $"'{exportName}'"
+                );
             }
         }
     }

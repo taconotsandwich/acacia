@@ -27,10 +27,7 @@ internal sealed partial class ManagedBehaviorOracle
             return runs;
         }
 
-        public override void Capture(
-            List<string> path,
-            List<BtNodeStatus> nodeStatuses,
-            List<ActiveDelayTimer> delays)
+        public override void Capture(List<string> path, List<BtNodeStatus> nodeStatuses, List<ActiveDelayTimer> delays)
         {
             path.Add($"{RegionName}:bt");
             _root.Capture(nodeStatuses);
@@ -71,14 +68,9 @@ internal sealed partial class ManagedBehaviorOracle
             nodeStatuses.Add(new BtNodeStatus(Path, Node.Kind, LastStatus));
         }
 
-        public virtual void CollectRuns(List<RegionRuntime> runs)
-        {
-        }
+        public virtual void CollectRuns(List<RegionRuntime> runs) { }
 
-        public static BtNodeRuntime Create(
-            ManagedBehaviorOracle runner,
-            BtNode node,
-            string path)
+        public static BtNodeRuntime Create(ManagedBehaviorOracle runner, BtNode node, string path)
         {
             return node.Kind switch
             {
@@ -94,17 +86,11 @@ internal sealed partial class ManagedBehaviorOracle
                 BtNodeKind.Task => new TaskRuntime(runner, node, path),
                 BtNodeKind.Condition => new ConditionRuntime(runner, node, path),
                 BtNodeKind.Run => new RunRuntime(runner, node, path),
-                _ => throw new ArgumentOutOfRangeException(
-                    nameof(node),
-                    node.Kind,
-                    "Unknown BT node kind."),
+                _ => throw new ArgumentOutOfRangeException(nameof(node), node.Kind, "Unknown BT node kind."),
             };
         }
 
-        protected static BtNodeRuntime[] CreateChildren(
-            ManagedBehaviorOracle runner,
-            BtNode node,
-            string path)
+        protected static BtNodeRuntime[] CreateChildren(ManagedBehaviorOracle runner, BtNode node, string path)
         {
             var children = new BtNodeRuntime[node.Children.Count];
             for (var i = 0; i < node.Children.Count; i++)
@@ -172,9 +158,7 @@ internal sealed partial class ManagedBehaviorOracle
         private int _current;
 
         public SequenceRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -211,9 +195,7 @@ internal sealed partial class ManagedBehaviorOracle
         private int _current;
 
         public SelectorRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {
@@ -363,9 +345,7 @@ internal sealed partial class ManagedBehaviorOracle
     private sealed class InvertRuntime : DecoratorRuntime
     {
         public InvertRuntime(ManagedBehaviorOracle runner, BtNode node, string path)
-            : base(runner, node, path)
-        {
-        }
+            : base(runner, node, path) { }
 
         public override LayerStatus Tick(float dt)
         {

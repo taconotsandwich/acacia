@@ -6,10 +6,9 @@ public static partial class TimelineBlendCoordinator
     private static readonly HashSet<BlendKey> ReportedMismatches = new();
 
     // Unit tests capture value type mismatches here instead of calling the native log.
-    private static Action<string> s_errorSink = LogError;
+    private static Action<string> _errorSink = LogError;
 
-    internal static void SetErrorSinkForTests(Action<string>? errorSink) =>
-        s_errorSink = errorSink ?? LogError;
+    internal static void SetErrorSinkForTests(Action<string>? errorSink) => _errorSink = errorSink ?? LogError;
 
     private static void LogError(string message) => Debug.LogError(message, "Timeline");
 
@@ -60,12 +59,14 @@ public static partial class TimelineBlendCoordinator
             // A target destroyed or stripped of the component since is left alone.
             restore = () =>
             {
-                if (binder.TryRead(entity, out _)) binder.Apply(entity, original);
+                if (binder.TryRead(entity, out _))
+                    binder.Apply(entity, original);
             };
         }
         record = new Ownership(typeof(T), restore, () =>
         {
-            if (!binder.TryRead(entity, out var value)) return null;
+            if (!binder.TryRead(entity, out var value))
+                return null;
             return () => binder.Apply(entity, value);
         });
         record.Owners.Add(owner);
@@ -96,16 +97,20 @@ public static partial class TimelineBlendCoordinator
 
     private static bool OwnerAccepts(BlendKey key, Type valueType)
     {
-        if (!Owned.TryGetValue(key, out var record) || record.ValueType == valueType) return true;
+        if (!Owned.TryGetValue(key, out var record) || record.ValueType == valueType)
+            return true;
         ReportMismatch(key, record.ValueType, valueType);
         return false;
     }
 
     private static void ReportMismatch(BlendKey key, Type held, Type posted)
     {
-        if (!ReportedMismatches.Add(key)) return;
+        if (!ReportedMismatches.Add(key))
+            return;
         var entity = new EntityRef(new Entity { Bits = key.EntityBits });
-        s_errorSink($"timeline property '{key.PropertyPath}' on {entity} holds {held} values; " +
-            $"a {posted} post to it was dropped");
+        _errorSink(
+            $"timeline property '{key.PropertyPath}' on {entity} holds {held} values; "
+                + $"a {posted} post to it was dropped"
+        );
     }
 }

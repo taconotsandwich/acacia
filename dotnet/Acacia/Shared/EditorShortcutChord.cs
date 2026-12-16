@@ -17,12 +17,20 @@ namespace Acacia.Shared
                     case "ctrl":
                     case "control":
                     case "cmd":
-                    case "command": flag = 1; break;
-                    case "shift": flag = 2; break;
+                    case "command":
+                        flag = 1;
+                        break;
+                    case "shift":
+                        flag = 2;
+                        break;
                     case "alt":
-                    case "option": flag = 4; break;
-                    case "": return "it has an empty part";
-                    default: return $"'{modifier}' is not Ctrl, Shift or Alt";
+                    case "option":
+                        flag = 4;
+                        break;
+                    case "":
+                        return "it has an empty part";
+                    default:
+                        return $"'{modifier}' is not Ctrl, Shift or Alt";
                 }
 
                 if ((modifiers & flag) != 0)
@@ -67,22 +75,54 @@ namespace Acacia.Shared
                 }
                 return number >= 1;
             }
-            switch (key)
+            return key switch
             {
-                case "space": case "enter": case "return": case "escape": case "esc":
-                case "tab": case "backspace": case "delete": case "del": case "insert":
-                case "home": case "end": case "pageup": case "pagedown":
-                case "up": case "arrowup": case "down": case "arrowdown":
-                case "left": case "arrowleft": case "right": case "arrowright":
-                case "comma": case ",": case "period": case ".": case "slash": case "/":
-                case "semicolon": case ";": case "quote": case "'":
-                case "bracketleft": case "[": case "bracketright": case "]":
-                case "backslash": case "\\": case "minus": case "-":
-                case "equal": case "=": case "backquote": case "`":
-                    return true;
-                default:
-                    return false;
-            }
+                "space"
+                or "enter"
+                or "return"
+                or "escape"
+                or "esc"
+                or "tab"
+                or "backspace"
+                or "delete"
+                or "del"
+                or "insert"
+                or "home"
+                or "end"
+                or "pageup"
+                or "pagedown"
+                or "up"
+                or "arrowup"
+                or "down"
+                or "arrowdown"
+                or "left"
+                or "arrowleft"
+                or "right"
+                or "arrowright"
+                or "comma"
+                or ","
+                or "period"
+                or "."
+                or "slash"
+                or "/"
+                or "semicolon"
+                or ";"
+                or "quote"
+                or "'"
+                or "bracketleft"
+                or "["
+                or "bracketright"
+                or "]"
+                or "backslash"
+                or "\\"
+                or "minus"
+                or "-"
+                or "equal"
+                or "="
+                or "backquote"
+                or "`" => true,
+                _ => false,
+            };
         }
     }
 }

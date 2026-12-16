@@ -4,5 +4,7 @@ public enum EquipmentSlotType
 {
     Head,
     Body,
-    [FormerlyNamed("Hand")] Weapon,
+
+    [FormerlyNamed("Hand")]
+    Weapon,
 }

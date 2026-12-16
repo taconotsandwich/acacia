@@ -2,7 +2,8 @@ namespace Acacia.Engine.Tweening;
 
 public readonly partial struct TweenHandle
 {
-    private TweenId Valid => _id.IsValid ? _id : throw TweenErrors.Create(TweenError.InvalidHandle, "This handle does not name a playback.");
+    private TweenId Valid =>
+        _id.IsValid ? _id : throw TweenErrors.Create(TweenError.InvalidHandle, "This handle does not name a playback.");
 
     /// <summary>The live playback's state, or null once it has retired.</summary>
     public TweenSnapshot? GetSnapshot() =>
@@ -21,8 +22,10 @@ public readonly partial struct TweenHandle
         if (!double.IsFinite(progress) || progress < 0 || progress > 1)
             throw TweenErrors.Create(TweenError.InvalidTime, nameof(progress));
         _ = Valid;
-        if (GetSnapshot() is not { } snapshot) return;
-        if (!double.IsFinite(snapshot.Duration)) throw TweenErrors.Create(TweenError.InvalidTime, "Infinite playback has no normalized progress.");
+        if (GetSnapshot() is not { } snapshot)
+            return;
+        if (!double.IsFinite(snapshot.Duration))
+            throw TweenErrors.Create(TweenError.InvalidTime, "Infinite playback has no normalized progress.");
         Seek(snapshot.Duration * progress);
     }
 

@@ -8,7 +8,6 @@
 // Generic methods like `Send<T>` are allowed because the C# source generator
 // (sibling W4c agent) emits concrete instantiations at user call sites.
 
-
 namespace Acacia.Engine.Networking;
 
 /// <summary>Explicit client startup options.</summary>
@@ -23,7 +22,8 @@ public sealed class NetworkClientOptions
     public static NetworkClientOptions Quic(
         NetworkEndpoint endpoint,
         QuicClientTrust trust,
-        NetworkCredentials credentials)
+        NetworkCredentials credentials
+    )
     {
         ArgumentNullException.ThrowIfNull(trust);
         ArgumentNullException.ThrowIfNull(credentials);
@@ -40,7 +40,8 @@ public sealed class NetworkClientOptions
     public static NetworkClientOptions WebSocket(
         NetworkEndpoint endpoint,
         NetworkCredentials credentials,
-        NetworkCredentialTransportPolicy? credentialTransportPolicy = null)
+        NetworkCredentialTransportPolicy? credentialTransportPolicy = null
+    )
     {
         ArgumentNullException.ThrowIfNull(credentials);
         if (endpoint.Transport != NetworkTransportKind.WebSocket)
@@ -52,7 +53,8 @@ public sealed class NetworkClientOptions
             CredentialTransportPolicy = NetworkCredentialPolicyDefaults.ForWebSocket(
                 endpoint.Secure,
                 endpoint.Host,
-                credentialTransportPolicy),
+                credentialTransportPolicy
+            ),
         };
     }
 }

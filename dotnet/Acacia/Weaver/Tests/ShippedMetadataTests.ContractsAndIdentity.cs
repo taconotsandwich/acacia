@@ -1,16 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Xunit;
 using Acacia.Weaver.ShippedMetadata;
-
-using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
+using Xunit;
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
 {
-
     [Fact]
     public void Network_schema_matches_rust_for_dynamic_aggregate_reference_contract()
     {
@@ -56,16 +54,13 @@ public sealed partial class ShippedMetadataTests
         string manifest = new JsonObject
         {
             ["schemaVersion"] = EcsManifestSchema,
-            ["referenceTypes"] = new JsonArray
-            {
-                TypeJson(referenceName, referenceTypeId, true, new JsonArray()),
-            },
+            ["referenceTypes"] = new JsonArray { TypeJson(referenceName, referenceTypeId, true, new JsonArray()) },
             ["types"] = new JsonArray { script },
         }.ToJsonString();
 
-        CanonicalTypeMetadata type = Assert.Single(ShippedMetadataCanonicalizer.Parse(
-            manifest,
-            "Metadata.NetworkContract").ScriptTypes);
+        CanonicalTypeMetadata type = Assert.Single(
+            ShippedMetadataCanonicalizer.Parse(manifest, "Metadata.NetworkContract").ScriptTypes
+        );
         Assert.Equal(0x2691ABE5695189BEUL, type.NetworkSchemaId);
     }
 
@@ -76,7 +71,8 @@ public sealed partial class ShippedMetadataTests
         manifest["types"]![0]!["fixedFields"]![0]!.AsObject().Remove("replicated");
 
         WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCanonicalizer.Parse(manifest.ToJsonString(), "Metadata.Policy"));
+            ShippedMetadataCanonicalizer.Parse(manifest.ToJsonString(), "Metadata.Policy")
+        );
         Assert.Contains("replicated", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -88,24 +84,18 @@ public sealed partial class ShippedMetadataTests
         AssertRejected(13, "string", 8, 8, "unsupported type tag 13");
         AssertRejected(20, "u32", 4, 4, "requires rustType 'u64'");
 
-        static void AssertRejected(
-            int tag,
-            string rustType,
-            int size,
-            int align,
-            string expected)
+        static void AssertRejected(int tag, string rustType, int size, int align, string expected)
         {
-            JsonObject manifest = JsonNode.Parse(
-                ScriptManifest($"FixedShape.Tag{tag}_{size}_{align}", 1))!.AsObject();
+            JsonObject manifest = JsonNode.Parse(ScriptManifest($"FixedShape.Tag{tag}_{size}_{align}", 1))!.AsObject();
             JsonObject field = manifest["types"]![0]!["fixedFields"]![0]!.AsObject();
             field["typeTag"] = tag;
             field["rustType"] = rustType;
             field["size"] = size;
             field["align"] = align;
 
-            WeaverException error = Assert.Throws<WeaverException>(() => CreateAssembly(
-                $"FixedShape_{tag}_{size}_{align}",
-                manifest.ToJsonString()));
+            WeaverException error = Assert.Throws<WeaverException>(() =>
+                CreateAssembly($"FixedShape_{tag}_{size}_{align}", manifest.ToJsonString())
+            );
             Assert.Contains(expected, error.Message, StringComparison.Ordinal);
         }
     }
@@ -113,10 +103,7 @@ public sealed partial class ShippedMetadataTests
     [Fact]
     public void Metadata_rejects_malformed_dynamic_role_shapes()
     {
-        AssertRejected(
-            "UnusedKey",
-            field => field["keyTag"] = 1,
-            "unused key tag");
+        AssertRejected("UnusedKey", field => field["keyTag"] = 1, "unused key tag");
         AssertRejected(
             "UnsupportedTag",
             field =>
@@ -124,15 +111,14 @@ public sealed partial class ShippedMetadataTests
                 field["elementTag"] = 21;
                 field["elementLayout"] = new JsonArray();
             },
-            "unsupported tag 21");
+            "unsupported tag 21"
+        );
         AssertRejected(
             "EmptyAggregate",
             field => field["elementLayout"] = new JsonArray(),
-            "requires a nonempty layout");
-        AssertRejected(
-            "NonAggregateLayout",
-            field => field["elementTag"] = 1,
-            "requires an empty layout");
+            "requires a nonempty layout"
+        );
+        AssertRejected("NonAggregateLayout", field => field["elementTag"] = 1, "requires an empty layout");
         AssertRejected(
             "DictionaryKey",
             field =>
@@ -145,7 +131,8 @@ public sealed partial class ShippedMetadataTests
                 field["valueTag"] = 1;
                 field["valueLayout"] = new JsonArray();
             },
-            "unsupported dictionary key tag 17");
+            "unsupported dictionary key tag 17"
+        );
         AssertRejected(
             "ScalarRid",
             field =>
@@ -158,21 +145,18 @@ public sealed partial class ShippedMetadataTests
                 field["valueTag"] = 20;
                 field["valueLayout"] = new JsonArray();
             },
-            "cannot use a direct reference RID scalar");
+            "cannot use a direct reference RID scalar"
+        );
 
-        static void AssertRejected(
-            string suffix,
-            Action<JsonObject> mutate,
-            string expected)
+        static void AssertRejected(string suffix, Action<JsonObject> mutate, string expected)
         {
-            JsonObject manifest = JsonNode.Parse(
-                AggregateManifest("DynamicShape." + suffix, 1))!.AsObject();
+            JsonObject manifest = JsonNode.Parse(AggregateManifest("DynamicShape." + suffix, 1))!.AsObject();
             JsonObject field = manifest["types"]![0]!["dynamicFields"]![0]!.AsObject();
             mutate(field);
 
-            WeaverException error = Assert.Throws<WeaverException>(() => CreateAssembly(
-                "DynamicShape_" + suffix,
-                manifest.ToJsonString()));
+            WeaverException error = Assert.Throws<WeaverException>(() =>
+                CreateAssembly("DynamicShape_" + suffix, manifest.ToJsonString())
+            );
             Assert.Contains(expected, error.Message, StringComparison.Ordinal);
         }
     }
@@ -192,19 +176,15 @@ public sealed partial class ShippedMetadataTests
         Assert.Contains(
             $"pub struct FooU002DBar_{CanonicalTypeId(encodedName):x16}Fields",
             artifacts.ScriptFields,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             $"pub struct FooU002DBar_{CanonicalTypeId(punctuationName):x16}Fields",
             artifacts.ScriptFields,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "pub struct FooU002DBarFields",
-            artifacts.ScriptFields,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "pub struct Type_typeFields",
-            artifacts.ScriptFields,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("pub struct FooU002DBarFields", artifacts.ScriptFields, StringComparison.Ordinal);
+        Assert.Contains("pub struct Type_typeFields", artifacts.ScriptFields, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -220,15 +200,18 @@ public sealed partial class ShippedMetadataTests
             new CanonicalStructLayout(
                 ushort.MaxValue + 5,
                 1,
-                [new CanonicalFieldLayout(ushort.MaxValue + 1, offsetField)]),
+                [new CanonicalFieldLayout(ushort.MaxValue + 1, offsetField)]
+            ),
             202,
             0,
             [2],
             "1:Value:65536:4:1",
             new Dictionary<string, uint>(StringComparer.Ordinal) { ["Value"] = 1 },
-            false);
+            false
+        );
         WeaverException offsetError = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([SyntheticAssembly("Limits.Offset", offsetOverflow)]));
+            ShippedMetadataCompiler.Merge([SyntheticAssembly("Limits.Offset", offsetOverflow)])
+        );
         Assert.Contains("offset", offsetError.Message, StringComparison.Ordinal);
 
         CanonicalFixedField stringField = SyntheticFixedField(new string('x', ushort.MaxValue + 1));
@@ -244,9 +227,11 @@ public sealed partial class ShippedMetadataTests
             [3],
             string.Empty,
             new Dictionary<string, uint>(StringComparer.Ordinal) { [stringField.Name] = 1 },
-            false);
+            false
+        );
         WeaverException stringError = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([SyntheticAssembly("Limits.String", stringOverflow)]));
+            ShippedMetadataCompiler.Merge([SyntheticAssembly("Limits.String", stringOverflow)])
+        );
         Assert.Contains("string limit", stringError.Message, StringComparison.Ordinal);
     }
 
@@ -256,10 +241,10 @@ public sealed partial class ShippedMetadataTests
         string path = CreateAssembly(
             "WrongTypeIdentity",
             ScriptManifest("Game.WrongTypeIdentityScript", 62),
-            typeIdDelta: 1);
+            typeIdDelta: 1
+        );
 
-        WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Extract(path));
+        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Extract(path));
 
         Assert.Contains("type-specific", error.Message, StringComparison.Ordinal);
     }
@@ -270,45 +255,51 @@ public sealed partial class ShippedMetadataTests
         string path = CreateAssembly(
             "PoisonedInitializers",
             ScriptManifest("Game.PoisonedInitializerScript", 63),
-            poisonManifestInitializers: true);
+            poisonManifestInitializers: true
+        );
 
         ShippedAssemblyMetadata metadata = ShippedMetadataCompiler.Extract(path);
 
         Assert.Single(metadata.TypeFingerprints);
-        Assert.Equal(
-            System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)),
-            metadata.ContentHash);
+        Assert.Equal(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)), metadata.ContentHash);
     }
 
     [Fact]
     public void Merge_rejects_cross_assembly_behavior_identity_conflicts()
     {
-        string behavior = JsonSerializer.Serialize(new
-        {
-            schemaVersion = ManifestSchema,
-            behaviors = new[]
+        string behavior = JsonSerializer.Serialize(
+            new
             {
-                new
+                schemaVersion = ManifestSchema,
+                behaviors = new[]
                 {
-                    fullName = "Shared.Script",
-                    name = "Script",
-                    typeId = CanonicalTypeId("Shared.Script"),
-                    callbackMask = 0,
-                    dimension = "general",
+                    new
+                    {
+                        fullName = "Shared.Script",
+                        name = "Script",
+                        typeId = CanonicalTypeId("Shared.Script"),
+                        callbackMask = 0,
+                        dimension = "general",
+                    },
                 },
-            },
-        });
-        ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "BehaviorConflict.First",
-            ScriptManifest("BehaviorConflict.FirstScript", 64),
-            behaviorManifest: behavior));
-        ShippedAssemblyMetadata second = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "BehaviorConflict.Second",
-            ScriptManifest("BehaviorConflict.SecondScript", 65),
-            behaviorManifest: behavior));
+            }
+        );
+        ShippedAssemblyMetadata first = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "BehaviorConflict.First",
+                ScriptManifest("BehaviorConflict.FirstScript", 64),
+                behaviorManifest: behavior
+            )
+        );
+        ShippedAssemblyMetadata second = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "BehaviorConflict.Second",
+                ScriptManifest("BehaviorConflict.SecondScript", 65),
+                behaviorManifest: behavior
+            )
+        );
 
-        WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([first, second]));
+        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([first, second]));
 
         Assert.Contains("behavior rows do not exactly match", error.Message, StringComparison.Ordinal);
     }
@@ -320,25 +311,26 @@ public sealed partial class ShippedMetadataTests
         // the manifest validator has to read it as a ushort. A byte-typed read
         // would reject any row using bits 8..16 as a malformed manifest.
         const string fullName = "WideMask.Script";
-        string behavior = JsonSerializer.Serialize(new
-        {
-            schemaVersion = ManifestSchema,
-            behaviors = new[]
+        string behavior = JsonSerializer.Serialize(
+            new
             {
-                new
+                schemaVersion = ManifestSchema,
+                behaviors = new[]
                 {
-                    fullName,
-                    name = "Script",
-                    typeId = CanonicalTypeId(fullName),
-                    callbackMask = 0x0104,
-                    dimension = "general",
+                    new
+                    {
+                        fullName,
+                        name = "Script",
+                        typeId = CanonicalTypeId(fullName),
+                        callbackMask = 0x0104,
+                        dimension = "general",
+                    },
                 },
-            },
-        });
-        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "WideMask",
-            ScriptManifest(fullName, 1),
-            behaviorManifest: behavior));
+            }
+        );
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+            CreateAssembly("WideMask", ScriptManifest(fullName, 1), behaviorManifest: behavior)
+        );
 
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly]);
 
@@ -349,28 +341,28 @@ public sealed partial class ShippedMetadataTests
     public void Merge_rejects_missing_or_unknown_behavior_properties()
     {
         const string fullName = "BehaviorShape.Script";
-        string behavior = JsonSerializer.Serialize(new
-        {
-            schemaVersion = ManifestSchema,
-            behaviors = new[]
+        string behavior = JsonSerializer.Serialize(
+            new
             {
-                new
+                schemaVersion = ManifestSchema,
+                behaviors = new[]
                 {
-                    fullName,
-                    name = "Script",
-                    typeId = CanonicalTypeId(fullName),
-                    callbackMask = 0,
-                    unexpected = true,
+                    new
+                    {
+                        fullName,
+                        name = "Script",
+                        typeId = CanonicalTypeId(fullName),
+                        callbackMask = 0,
+                        unexpected = true,
+                    },
                 },
-            },
-        });
-        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "BehaviorShape",
-            ScriptManifest(fullName, 1),
-            behaviorManifest: behavior));
+            }
+        );
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+            CreateAssembly("BehaviorShape", ScriptManifest(fullName, 1), behaviorManifest: behavior)
+        );
 
-        WeaverException error = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([assembly]));
+        WeaverException error = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([assembly]));
 
         Assert.Contains("missing or unknown properties", error.Message, StringComparison.Ordinal);
     }
@@ -397,68 +389,73 @@ public sealed partial class ShippedMetadataTests
             ["schemaVersion"] = ManifestSchema,
             ["behaviors"] = new JsonArray { row },
         }.ToJsonString();
-        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "RenamedBehavior",
-            ScriptManifest(fullName, 1),
-            behaviorManifest: behavior));
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+            CreateAssembly("RenamedBehavior", ScriptManifest(fullName, 1), behaviorManifest: behavior)
+        );
 
         if (error is not null)
         {
-            WeaverException rejected = Assert.Throws<WeaverException>(() =>
-                ShippedMetadataCompiler.Merge([assembly]));
+            WeaverException rejected = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([assembly]));
             Assert.Contains(error, rejected.Message, StringComparison.Ordinal);
             return;
         }
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Merge([assembly]);
         JsonElement merged = Assert.Single(
-            JsonDocument.Parse(artifacts.BehaviorManifest).RootElement.GetProperty("behaviors").EnumerateArray());
+            JsonDocument.Parse(artifacts.BehaviorManifest).RootElement.GetProperty("behaviors").EnumerateArray()
+        );
         Assert.Equal(
             ["Old.Script", "Older.Script"],
-            merged.GetProperty("formerNames").EnumerateArray().Select(name => name.GetString()));
+            merged.GetProperty("formerNames").EnumerateArray().Select(name => name.GetString())
+        );
     }
 
     [Fact]
     public void Merge_rejects_noncanonical_data_identity_and_field_keys()
     {
-        ShippedAssemblyMetadata wrongIdentity = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "DataIdentity",
-            ScriptManifest("DataIdentity.Script", 1),
-            dataManifest:
-                "{\"schemaVersion\":" + ManifestSchema +
-                    ",\"types\":[{\"fullName\":\"DataIdentity.Asset\",\"name\":\"Asset\",\"typeId\":1,\"fields\":[]}]}"));
+        ShippedAssemblyMetadata wrongIdentity = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "DataIdentity",
+                ScriptManifest("DataIdentity.Script", 1),
+                dataManifest: "{\"schemaVersion\":"
+                    + ManifestSchema
+                    + ",\"types\":[{\"fullName\":\"DataIdentity.Asset\",\"name\":\"Asset\",\"typeId\":1,\"fields\":"
+                    + "[]}]}"
+            )
+        );
         WeaverException identityError = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([wrongIdentity]));
+            ShippedMetadataCompiler.Merge([wrongIdentity])
+        );
         Assert.Contains("noncanonical", identityError.Message, StringComparison.Ordinal);
 
         const string assetName = "DataField.Asset";
-        string wrongFieldKey = JsonSerializer.Serialize(new
-        {
-            schemaVersion = ManifestSchema,
-            types = new[]
+        string wrongFieldKey = JsonSerializer.Serialize(
+            new
             {
-                new
+                schemaVersion = ManifestSchema,
+                types = new[]
                 {
-                    fullName = assetName,
-                    name = "Asset",
-                    typeId = CanonicalTypeId(assetName),
-                    fields = new[]
+                    new
                     {
-                        new
+                        fullName = assetName,
+                        name = "Asset",
+                        typeId = CanonicalTypeId(assetName),
+                        fields = new[]
                         {
-                            name = "Count",
-                            tomlKey = "count",
-                            type = new { kind = "i32" },
+                            new
+                            {
+                                name = "Count",
+                                tomlKey = "count",
+                                type = new { kind = "i32" },
+                            },
                         },
                     },
                 },
-            },
-        });
-        ShippedAssemblyMetadata wrongField = ShippedMetadataCompiler.Extract(CreateAssembly(
-            "DataField",
-            ScriptManifest("DataField.Script", 1),
-            dataManifest: wrongFieldKey));
-        WeaverException fieldError = Assert.Throws<WeaverException>(() =>
-            ShippedMetadataCompiler.Merge([wrongField]));
+            }
+        );
+        ShippedAssemblyMetadata wrongField = ShippedMetadataCompiler.Extract(
+            CreateAssembly("DataField", ScriptManifest("DataField.Script", 1), dataManifest: wrongFieldKey)
+        );
+        WeaverException fieldError = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([wrongField]));
         Assert.Contains("invalid field", fieldError.Message, StringComparison.Ordinal);
     }
 }

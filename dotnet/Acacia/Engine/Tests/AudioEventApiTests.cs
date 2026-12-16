@@ -25,8 +25,12 @@ public class AudioEventApiTests
         var instance = new AudioEventInstance(1);
         foreach (var intensity in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, -0.1f, 1.1f })
             Assert.Throws<ArgumentOutOfRangeException>(() => instance.SnapshotIntensity = intensity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetSnapshotIntensity(0.5f, new AudioFade { Seconds = -1 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetSnapshotIntensity(0.5f, new AudioFade { Shape = (FadeShape)255 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            instance.SetSnapshotIntensity(0.5f, new AudioFade { Seconds = -1 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            instance.SetSnapshotIntensity(0.5f, new AudioFade { Shape = (FadeShape)255 })
+        );
         Assert.Throws<InvalidOperationException>(() => instance.SnapshotIntensity);
         Assert.Throws<InvalidOperationException>(() => instance.SetSnapshotIntensity(0.5f, AudioFade.SCurve(0.1f)));
         instance.Invalidate();
@@ -67,10 +71,18 @@ public class AudioEventApiTests
     public void EventPlayValidationRunsBeforeAllocatingANativeInstance()
     {
         var asset = new AudioEventAsset(AssetId.New(), 1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple(0) }));
-        Assert.Throws<ArgumentException>(() => Audio.PlayEvent(asset, new AudioEventPlayOptions { Placement = default(AudioPlacement) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.PlayEvent(asset, new AudioEventPlayOptions { Volume = float.NaN })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.PlayEvent(asset, new AudioEventPlayOptions { PlaybackRate = 0 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.PlayEvent(asset, new AudioEventPlayOptions { Quantize = Quantization.NextBeatMultiple(0) })
+        );
+        Assert.Throws<ArgumentException>(() =>
+            Audio.PlayEvent(asset, new AudioEventPlayOptions { Placement = default(AudioPlacement) })
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At3D(new Vector3(float.NaN, 0, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioPlacement.At2D(new Vector2(0, float.PositiveInfinity)));
         Assert.Throws<ArgumentNullException>(() => Audio.CreateEvent(null!));
@@ -84,10 +96,16 @@ public class AudioEventApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetParameter("mood", float.NaN));
         Assert.Throws<ArgumentException>(() => instance.GetParameter(" "));
         Assert.Throws<ArgumentException>(() => instance.TriggerTransition(" "));
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.TriggerTransition("chorus", (AudioTransitionLatePolicy)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            instance.TriggerTransition("chorus", (AudioTransitionLatePolicy)255)
+        );
         Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus"));
-        Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus", AudioTransitionLatePolicy.WaitForReady));
-        Assert.Throws<InvalidOperationException>(() => instance.TriggerTransition("chorus", AudioTransitionLatePolicy.KeepDeadline));
+        Assert.Throws<InvalidOperationException>(() =>
+            instance.TriggerTransition("chorus", AudioTransitionLatePolicy.WaitForReady)
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            instance.TriggerTransition("chorus", AudioTransitionLatePolicy.KeepDeadline)
+        );
         Assert.Throws<ArgumentException>(() => instance.SetParameterLabel("mood", ""));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Start(Quantization.NextBeatMultiple(0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => instance.Stop(-1));

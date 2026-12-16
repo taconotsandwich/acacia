@@ -1,7 +1,6 @@
-using Mono.Cecil;
-
 using Acacia.Shared;
 using Acacia.Weaver.ShippedMetadata;
+using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
 
@@ -10,20 +9,28 @@ public sealed partial class Tier1FieldWeavePass
     private static void StampWovenFieldAttributes(
         ModuleDefinition module,
         WeaveApi api,
-        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes
+    )
     {
-        foreach (CanonicalTypeMetadata manifestType in manifestTypes
-                     .OrderBy(item => item.FullName, System.StringComparer.Ordinal))
+        foreach (
+            CanonicalTypeMetadata manifestType in manifestTypes.OrderBy(
+                item => item.FullName,
+                System.StringComparer.Ordinal
+            )
+        )
         {
             TypeDefinition type = ResolveLocalManifestTypeDefinition(module, manifestType);
 
             var attribute = new CustomAttribute(api.WovenFieldsAttributeCtor);
             attribute.ConstructorArguments.Add(
-                new CustomAttributeArgument(module.TypeSystem.UInt64, manifestType.TypeId));
+                new CustomAttributeArgument(module.TypeSystem.UInt64, manifestType.TypeId)
+            );
             attribute.ConstructorArguments.Add(
-                new CustomAttributeArgument(module.TypeSystem.UInt64, manifestType.LayoutFingerprint));
+                new CustomAttributeArgument(module.TypeSystem.UInt64, manifestType.LayoutFingerprint)
+            );
             attribute.ConstructorArguments.Add(
-                new CustomAttributeArgument(module.TypeSystem.String, manifestType.WovenFieldTable));
+                new CustomAttributeArgument(module.TypeSystem.String, manifestType.WovenFieldTable)
+            );
             type.CustomAttributes.Add(attribute);
         }
     }
@@ -39,9 +46,14 @@ public sealed partial class Tier1FieldWeavePass
     private sealed class WovenArrayField
     {
         public WovenArrayField(
-            TypeDefinition declaringType, FieldDefinition field, byte elementTag,
-            TypeReference elementType, ElementMarshalKind elementKind, TypeReference refTypeArg,
-            bool hasInitializer)
+            TypeDefinition declaringType,
+            FieldDefinition field,
+            byte elementTag,
+            TypeReference elementType,
+            ElementMarshalKind elementKind,
+            TypeReference refTypeArg,
+            bool hasInitializer
+        )
         {
             DeclaringType = declaringType;
             Field = field;
@@ -99,8 +111,13 @@ public sealed partial class Tier1FieldWeavePass
     private sealed class WovenListField
     {
         public WovenListField(
-            TypeDefinition declaringType, FieldDefinition field, byte elementTag,
-            TypeReference elementType, ElementMarshalKind elementKind, bool hasInitializer)
+            TypeDefinition declaringType,
+            FieldDefinition field,
+            byte elementTag,
+            TypeReference elementType,
+            ElementMarshalKind elementKind,
+            bool hasInitializer
+        )
         {
             DeclaringType = declaringType;
             Field = field;
@@ -146,7 +163,8 @@ public sealed partial class Tier1FieldWeavePass
             TypeReference valueType,
             ElementMarshalKind keyKind,
             ElementMarshalKind valueKind,
-            bool hasInitializer)
+            bool hasInitializer
+        )
         {
             DeclaringType = declaringType;
             Field = field;
@@ -185,7 +203,8 @@ public sealed partial class Tier1FieldWeavePass
             byte elementTag,
             TypeReference elementType,
             ElementMarshalKind elementKind,
-            bool hasInitializer)
+            bool hasInitializer
+        )
         {
             DeclaringType = declaringType;
             Field = field;
@@ -214,7 +233,8 @@ public sealed partial class Tier1FieldWeavePass
         public AggregateRoleCodec(
             string roleName,
             TypeReference valueType,
-            IReadOnlyList<CanonicalAggregateLeaf> layout)
+            IReadOnlyList<CanonicalAggregateLeaf> layout
+        )
         {
             RoleName = roleName;
             ValueType = valueType;
@@ -224,8 +244,7 @@ public sealed partial class Tier1FieldWeavePass
         public string RoleName { get; }
         public TypeReference ValueType { get; }
         public IReadOnlyList<CanonicalAggregateLeaf> Layout { get; }
-        public bool ContainsSerializedReferences =>
-            Layout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid);
+        public bool ContainsSerializedReferences => Layout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid);
         public MethodDefinition Encode { get; set; } = null!;
         public MethodDefinition Decode { get; set; } = null!;
     }
@@ -233,8 +252,15 @@ public sealed partial class Tier1FieldWeavePass
     private sealed class WovenField
     {
         public WovenField(
-            TypeDefinition declaringType, FieldDefinition field, int offset, int size, byte tag,
-            FieldWeaveKind kind, TypeReference? referenceElement, bool hasInitializer)
+            TypeDefinition declaringType,
+            FieldDefinition field,
+            int offset,
+            int size,
+            byte tag,
+            FieldWeaveKind kind,
+            TypeReference? referenceElement,
+            bool hasInitializer
+        )
         {
             DeclaringType = declaringType;
             Field = field;
@@ -277,5 +303,4 @@ public sealed partial class Tier1FieldWeavePass
     // ------------------------------------------------------------------
     // Resolved engine / framework API, imported once per weave.
     // ------------------------------------------------------------------
-
 }

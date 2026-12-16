@@ -13,7 +13,8 @@ public sealed class RequiredValuesTask : BehaviorTask<RequiredValuesTask.Config>
         TaskFixtureMode Mode,
         string Label,
         bool Flag,
-        float Rate);
+        float Rate
+    );
 
     protected override LayerStatus Tick(BehaviorTaskContext context) => LayerStatus.Running;
 }

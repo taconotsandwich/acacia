@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-
 using Acacia.Engine.Collections;
 using Acacia.Engine.Mathematics;
 using Xunit;
@@ -44,8 +43,9 @@ public class CollectionsBvhTreeTests
     [Fact]
     public void Build_OversizedValueType_Throws()
     {
-        Assert.Throws<InvalidOperationException>(
-            () => BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty));
+        Assert.Throws<InvalidOperationException>(() =>
+            BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty)
+        );
     }
 
     [Fact]
@@ -54,19 +54,21 @@ public class CollectionsBvhTreeTests
         var tree = BvhTree<int>.WrapBorrowed(123UL);
         var results = new RayHit<int>[1];
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => tree.Raycast(new Vector3(float.NaN, 0f, 0f), Vector3.UnitX, 1f, results));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => tree.Raycast(Vector3.Zero, Vector3.Zero, 1f, results));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => tree.Raycast(Vector3.Zero, Vector3.UnitX, 0f, Array.Empty<RayHit<int>>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tree.Raycast(new Vector3(float.NaN, 0f, 0f), Vector3.UnitX, 1f, results)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Raycast(Vector3.Zero, Vector3.Zero, 1f, results));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tree.Raycast(Vector3.Zero, Vector3.UnitX, 0f, Array.Empty<RayHit<int>>())
+        );
     }
 
     /// <summary>End-to-end FFI round trip. Skipped when native symbols aren't hosted.</summary>
     [Fact]
     public void RoundTrip_BuildRaycastDispose()
     {
-        if (!CollectionsFfiAvailability.BvhTreeIsAvailable) return;
+        if (!CollectionsFfiAvailability.BvhTreeIsAvailable)
+            return;
 
         var elements = new (Aabb3D Bounds, long Value)[]
         {
@@ -81,9 +83,7 @@ public class CollectionsBvhTreeTests
             Assert.Equal(3, tree.Count);
 
             Span<long> overlaps = stackalloc long[4];
-            int n = tree.QueryAabb(
-                Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(1f)),
-                overlaps);
+            int n = tree.QueryAabb(Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(1f)), overlaps);
             Assert.Equal(1, n);
             Assert.Equal(2L, overlaps[0]);
 
@@ -92,7 +92,8 @@ public class CollectionsBvhTreeTests
                 origin: new Vector3(-2f, 0f, 0f),
                 direction: new Vector3(1f, 0f, 0f),
                 maxDistance: 100f,
-                results: hits);
+                results: hits
+            );
             Assert.Equal(3, hitCount);
             // Ordered by ascending entry distance.
             Assert.Equal(1L, hits[0].Value);
@@ -102,9 +103,7 @@ public class CollectionsBvhTreeTests
             Assert.True(hits[1].Distance <= hits[2].Distance);
 
             // Insert grows the tree and triggers a native rebuild.
-            BvhHandle h = tree.Insert(
-                Aabb3D.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)),
-                4L);
+            BvhHandle h = tree.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)), 4L);
             Assert.Equal(4, tree.Count);
             Assert.True(tree.Remove(h));
             Assert.Equal(3, tree.Count);

@@ -1,8 +1,4 @@
-using Acacia.Engine.Serialization;
-
 namespace Acacia.Weaver.TestFixtures;
 
 [Serializable]
-public sealed class UnrelatedReferencePayload
-{
-}
+public sealed class UnrelatedReferencePayload { }

@@ -1,10 +1,5 @@
 using System.Numerics;
-using System.Text.Json.Nodes;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.Windows;
 using Acacia.Engine;
-using Acacia.Engine.Mathematics;
-using Xunit;
 
 namespace Acacia.Editor.Tests;
 

@@ -16,7 +16,9 @@ public static class AnimationRuntime
         {
             if (!float.IsFinite(value.LookaheadSeconds) || value.LookaheadSeconds < 0)
                 throw new ArgumentOutOfRangeException(nameof(value));
-            Check(NativeMethods.acacia_animation_set_streaming_budget(value.LookaheadSeconds, value.MaxPrefetchSegments));
+            Check(
+                NativeMethods.acacia_animation_set_streaming_budget(value.LookaheadSeconds, value.MaxPrefetchSegments)
+            );
         }
     }
 
@@ -24,8 +26,14 @@ public static class AnimationRuntime
     {
         FfiClipStreamingStats value;
         Check(NativeMethods.acacia_animation_streaming_stats((nint)(&value)));
-        return new(value.ReferencedSegments, value.ReferencedBytes, value.PrefetchSegments,
-            value.RefusedPrefetches, value.LoadingSegments, value.EvictedSegments);
+        return new(
+            value.ReferencedSegments,
+            value.ReferencedBytes,
+            value.PrefetchSegments,
+            value.RefusedPrefetches,
+            value.LoadingSegments,
+            value.EvictedSegments
+        );
     }
 
     /// <summary>Intervals in update frames by bone LOD; the last covers higher LOD levels.</summary>
@@ -35,11 +43,14 @@ public static class AnimationRuntime
         int count;
         fixed (byte* pointer = values)
             Check(NativeMethods.acacia_animation_get_cadence((nint)pointer, values.Length, (nint)(&count)));
-        if ((uint)count > 256) throw new InvalidDataException("Invalid animation cadence length.");
+        if ((uint)count > 256)
+            throw new InvalidDataException("Invalid animation cadence length.");
         return values[..count].ToArray();
     }
 
-    /// <summary>Only frame-clock visual-only animators are cadenced; simulation-critical ones always evaluate.</summary>
+    /// <summary>
+    /// Only frame-clock visual-only animators are cadenced; simulation-critical ones always evaluate.
+    /// </summary>
     public static unsafe void SetEvaluationCadence(ReadOnlySpan<byte> frameIntervals)
     {
         if (frameIntervals.Length > 256 || frameIntervals.Contains((byte)0))
@@ -51,6 +62,8 @@ public static class AnimationRuntime
     internal static void Check(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe($"Animation runtime operation failed ({status})"));
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Animation runtime operation failed ({status})")
+            );
     }
 }

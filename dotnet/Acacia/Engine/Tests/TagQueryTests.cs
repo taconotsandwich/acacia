@@ -1,4 +1,5 @@
 using Xunit;
+
 namespace Acacia.Engine.Tests;
 
 public class TagQueryTests

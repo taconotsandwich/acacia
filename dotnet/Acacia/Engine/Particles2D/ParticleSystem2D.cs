@@ -44,7 +44,8 @@ public abstract partial class ParticleSystem2D : Component2D
         ComponentRegistry.TryGet<ParticleSystem2D>(entity.Inner, out var system)
             ? system!
             : throw new InvalidOperationException(
-                "Entity has neither a CpuParticleSystem2D nor a GpuParticleSystem2D component.");
+                "Entity has neither a CpuParticleSystem2D nor a GpuParticleSystem2D component."
+            );
 
     // -- Authored settings -------------------------------------------------
 
@@ -187,8 +188,7 @@ public abstract partial class ParticleSystem2D : Component2D
     /// Whether the live particles finish their lifetimes (the default) or are
     /// removed at once.
     /// </param>
-    public void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting) =>
-        Native.Stop(behavior);
+    public void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting) => Native.Stop(behavior);
 
     /// <summary>Remove every particle and play again from the beginning.</summary>
     /// <param name="keepSeed">

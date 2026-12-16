@@ -29,7 +29,9 @@ public sealed partial class TweenNativeTimelineTests
             uniform.Complete();
             Assert.Equal(new Vector3(4), new Transform3D(entity).LocalScale);
             var named = TweenTargets.Axis(TweenTarget<Vector3>.Named("position"), TweenAxis.Z);
-            TweenClip.To(named, 8f, 1, Manual).Play(new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)));
+            TweenClip
+                .To(named, 8f, 1, Manual)
+                .Play(new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)));
             TweenPlugin.Advance(0.5);
             Assert.Equal(new Vector3(0, 0, 4), new Transform3D(entity).LocalPosition);
             Assert.Throws<TweenException>(() => TweenTargets.Axis(TweenTarget<Vector2>.Named("two"), TweenAxis.Z));
@@ -41,7 +43,8 @@ public sealed partial class TweenNativeTimelineTests
     {
         WithWorld(() =>
         {
-            var parent = Entity(); var child = Entity();
+            var parent = Entity();
+            var child = Entity();
             new Transform3D(parent).LocalRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2);
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
             var source = TweenTargets.WorldPosition3D(child);

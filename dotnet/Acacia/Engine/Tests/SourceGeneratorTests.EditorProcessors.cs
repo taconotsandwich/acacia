@@ -49,7 +49,8 @@ public partial class SourceGeneratorTests
                     "buildProcessor Studio.Stamp 0",
                     "buildProcessor Studio.Outer+Upload 5",
                 },
-                declared.Entries);
+                declared.Entries
+            );
 
             // Each factory makes a new processor of its own type.
             foreach (Action create in declared.Runs)
@@ -98,7 +99,8 @@ public partial class SourceGeneratorTests
                     "assetPostprocessor Studio.Atlas -1",
                     "assetPostprocessor Studio.Thumbnails 0",
                 },
-                declared.Entries);
+                declared.Entries
+            );
 
             foreach (Action create in declared.Runs)
                 create();
@@ -126,10 +128,13 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             new[]
             {
-                "AssetPostprocessor 'Studio.NeedsName' must be a non-generic type its assembly can reach, " +
-                "with a parameterless constructor it can call, so the editor can create it.",
+                "AssetPostprocessor 'Studio.NeedsName' must be a non-generic type its assembly can reach, "
+                    + "with a parameterless constructor it can call, so the editor can create it.",
             },
-            fixture.Errors.Where(diagnostic => diagnostic.Id == "ACACIA701").Select(diagnostic => diagnostic.GetMessage()));
+            fixture
+                .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
+                .Select(diagnostic => diagnostic.GetMessage())
+        );
         Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
     }
 
@@ -162,18 +167,20 @@ public partial class SourceGeneratorTests
 
         EditorFixture fixture = RunEditorGenerator(source);
 
-        string[] messages = fixture.Errors
-            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
         string[] expected = new[] { "Studio.NeedsName", "Studio.Hidden", "Studio.Generic<T>", "Studio.Outer.Private" }
             .Select(type =>
-                $"BuildProcessor '{type}' must be a non-generic type its assembly can reach, " +
-                "with a parameterless constructor it can call, so the editor can create it.")
+                $"BuildProcessor '{type}' must be a non-generic type its assembly can reach, "
+                + "with a parameterless constructor it can call, so the editor can create it."
+            )
             .ToArray();
         Assert.Equal(
             expected.OrderBy(message => message, StringComparer.Ordinal),
-            messages.OrderBy(message => message, StringComparer.Ordinal));
+            messages.OrderBy(message => message, StringComparer.Ordinal)
+        );
         Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
     }
 }

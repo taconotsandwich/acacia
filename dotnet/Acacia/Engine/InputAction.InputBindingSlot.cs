@@ -8,12 +8,14 @@ public readonly partial struct InputAction<T>
         fixed (byte* ptr = name)
         {
             int count = NativeMethods.acacia_input_binding_count(_user.Index, RequireId(), (IntPtr)ptr, name.Length);
-            if (count < 0) throw new InvalidOperationException("Input action or user is no longer valid.");
+            if (count < 0)
+                throw new InvalidOperationException("Input action or user is no longer valid.");
             return count;
         }
     }
 
-    public InputBindingSlot Binding(ControlScheme scheme, int index = 0) => Binding(scheme, InputCompositePart.None, index);
+    public InputBindingSlot Binding(ControlScheme scheme, int index = 0) =>
+        Binding(scheme, InputCompositePart.None, index);
 
     public unsafe InputBindingSlot Binding(ControlScheme scheme, InputCompositePart part, int index = 0)
     {
@@ -23,8 +25,17 @@ public readonly partial struct InputAction<T>
         InputBindingKey key = default;
         fixed (byte* ptr = name)
         {
-            InputBindingNative.Require(NativeMethods.acacia_input_binding_resolve(_user.Index, RequireId(),
-                (IntPtr)ptr, name.Length, (uint)index, (byte)part, (IntPtr)(&key)));
+            InputBindingNative.Require(
+                NativeMethods.acacia_input_binding_resolve(
+                    _user.Index,
+                    RequireId(),
+                    (IntPtr)ptr,
+                    name.Length,
+                    (uint)index,
+                    (byte)part,
+                    (IntPtr)(&key)
+                )
+            );
         }
         return new(key);
     }

@@ -8,7 +8,6 @@
 // Generic methods like `Send<T>` are allowed because the C# source generator
 // (sibling W4c agent) emits concrete instantiations at user call sites.
 
-
 namespace Acacia.Engine.Networking;
 
 /// <summary>
@@ -30,10 +29,14 @@ public readonly struct ClientId : IEquatable<ClientId>
     public bool IsValid => Raw != 0;
 
     public bool Equals(ClientId other) => Raw == other.Raw;
+
     public override bool Equals(object? obj) => obj is ClientId other && Equals(other);
+
     public override int GetHashCode() => Raw.GetHashCode();
+
     public override string ToString() => $"ClientId({Raw})";
 
     public static bool operator ==(ClientId left, ClientId right) => left.Equals(right);
+
     public static bool operator !=(ClientId left, ClientId right) => !left.Equals(right);
 }

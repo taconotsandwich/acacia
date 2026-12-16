@@ -7,7 +7,9 @@ public sealed class AudioSchedule : IDisposable
 {
     private readonly ulong _handle;
     private int _disposed;
+
     internal AudioSchedule(ulong handle) => _handle = handle;
+
     internal ulong Handle
     {
         get
@@ -26,7 +28,10 @@ public sealed class AudioSchedule : IDisposable
         get
         {
             ulong sample;
-            AudioInterop.Check(NativeMethods.acacia_audio_schedule_read(Handle, (IntPtr)(&sample)), "Audio schedule read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_schedule_read(Handle, (IntPtr)(&sample)),
+                "Audio schedule read failed"
+            );
             return sample;
         }
     }

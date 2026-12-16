@@ -55,22 +55,19 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, ISc
     /// generated per-field getters, which bake the field name, element tag, and
     /// string-vs-value discriminant as constants.
     /// </summary>
-    internal AcaciaScriptList(
-        AcaciaScript owner,
-        uint fieldId,
-        string name,
-        byte elementTag,
-        bool isStringElement)
+    internal AcaciaScriptList(AcaciaScript owner, uint fieldId, string name, byte elementTag, bool isStringElement)
         : this(
             AcaciaScriptCollectionStorageBackend.For(owner),
             fieldId,
             name,
-            ScriptCollectionCodec<T>.CreateValue(elementTag))
+            ScriptCollectionCodec<T>.CreateValue(elementTag)
+        )
     {
         if (isStringElement != _codec.IsString)
         {
             throw new InvalidOperationException(
-                $"List field '{name}' string discriminant does not match element tag {elementTag}.");
+                $"List field '{name}' string discriminant does not match element tag {elementTag}."
+            );
         }
     }
 
@@ -87,29 +84,24 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, ISc
         string name,
         byte elementTag,
         Func<Guid, T> refResolve,
-        Func<T, Guid> refExtract)
+        Func<T, Guid> refExtract
+    )
         : this(
             AcaciaScriptCollectionStorageBackend.For(owner),
             fieldId,
             name,
-            ScriptCollectionCodec<T>.CreateReference(elementTag, refResolve, refExtract))
-    {
-    }
+            ScriptCollectionCodec<T>.CreateReference(elementTag, refResolve, refExtract)
+        ) { }
 
-    internal AcaciaScriptList(
-        AcaciaScript owner,
-        uint fieldId,
-        string name,
-        ScriptCollectionCodec<T> aggregateCodec)
-        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, aggregateCodec)
-    {
-    }
+    internal AcaciaScriptList(AcaciaScript owner, uint fieldId, string name, ScriptCollectionCodec<T> aggregateCodec)
+        : this(AcaciaScriptCollectionStorageBackend.For(owner), fieldId, name, aggregateCodec) { }
 
     internal AcaciaScriptList(
         IScriptCollectionStorageBackend storage,
         uint fieldId,
         string name,
-        ScriptCollectionCodec<T> codec)
+        ScriptCollectionCodec<T> codec
+    )
     {
         ArgumentNullException.ThrowIfNull(storage);
         if (fieldId == 0)
@@ -255,14 +247,11 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, ISc
 
     private T GetAt(int index) => _storage.GetListElement(_fieldId, _name, index, _codec);
 
-    private void SetAt(int index, T value)
-        => _storage.SetListElement(_fieldId, _name, index, value, _codec);
+    private void SetAt(int index, T value) => _storage.SetListElement(_fieldId, _name, index, value, _codec);
 
-    private void InsertNative(int index, T item)
-        => _storage.InsertListElement(_fieldId, _name, index, item, _codec);
+    private void InsertNative(int index, T item) => _storage.InsertListElement(_fieldId, _name, index, item, _codec);
 
-    private void ReplaceAll(T[] values)
-        => _storage.ReplaceList(_fieldId, _name, values, _codec);
+    private void ReplaceAll(T[] values) => _storage.ReplaceList(_fieldId, _name, values, _codec);
 
     internal ulong FieldVersion => _storage.GetListVersion(_fieldId, _name);
 
@@ -345,8 +334,7 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, ISc
         {
             AcaciaScriptList<T> list = _list;
             if (_version != list.FieldVersion)
-                throw new InvalidOperationException(
-                    "Collection was modified; enumeration operation may not execute.");
+                throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
 
             if ((uint)_index < (uint)list.Count)
             {
@@ -362,14 +350,11 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, ISc
         public void Reset()
         {
             if (_version != _list.FieldVersion)
-                throw new InvalidOperationException(
-                    "Collection was modified; enumeration operation may not execute.");
+                throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
             _index = 0;
             _current = default!;
         }
 
-        public readonly void Dispose()
-        {
-        }
+        public readonly void Dispose() { }
     }
 }

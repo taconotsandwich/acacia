@@ -3,7 +3,8 @@ namespace Acacia.Editor.World;
 /// <summary>Global world-node selection facade.</summary>
 public static class Selection
 {
-    public static IReadOnlyList<NodeRef> Nodes => EditorApi.Invoke<IReadOnlyList<NodeRef>>(EditorRoutes.WORLD_SELECTION_NODES);
+    public static IReadOnlyList<NodeRef> Nodes =>
+        EditorApi.Invoke<IReadOnlyList<NodeRef>>(EditorRoutes.WORLD_SELECTION_NODES);
 
     public static NodeRef? Active => EditorApi.Invoke<NodeRef?>(EditorRoutes.WORLD_SELECTION_ACTIVE);
 

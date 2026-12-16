@@ -44,11 +44,7 @@ internal static partial class UIWire
         ReadOnlySpan<byte> record = payload[..EventBytes];
         ReadOnlySpan<byte> localArena = payload[EventBytes..];
         var envelope = new Envelope(0, 0, (uint)localArena.Length);
-        return ReadEvent(localArena, envelope, record) with
-        {
-            Frame = frame,
-            Sequence = sequence,
-        };
+        return ReadEvent(localArena, envelope, record) with { Frame = frame, Sequence = sequence };
     }
 
     internal static UIActionBatch DecodeActions(ReadOnlySpan<byte> message)
@@ -63,7 +59,8 @@ internal static partial class UIWire
             new UIActionCursor(ReadU64(root, 0)),
             new UIActionCursor(ReadU64(root, 8)),
             error,
-            events);
+            events
+        );
     }
 
     internal readonly record struct Envelope(uint RootOffset, uint ArenaOffset, uint ArenaLength)
@@ -77,7 +74,8 @@ internal static partial class UIWire
             uint schema = ReadU32(message, 0);
             if (schema != SchemaVersion)
                 throw new InvalidDataException(
-                    $"UI message header: unsupported version {schema}; expected {SchemaVersion}.");
+                    $"UI message header: unsupported version {schema}; expected {SchemaVersion}."
+                );
             uint rootKind = ReadU32(message, 4);
             if (rootKind != expectedKind)
                 throw Malformed($"message root kind {rootKind} is not an action batch");
@@ -123,7 +121,8 @@ internal static partial class UIWire
         string what,
         uint offset,
         uint length,
-        int align)
+        int align
+    )
     {
         if (length == 0)
         {
@@ -142,7 +141,8 @@ internal static partial class UIWire
     private static ImmutableArray<UIActionEvent> ReadEvents(
         ReadOnlySpan<byte> message,
         Envelope envelope,
-        ReadOnlySpan<byte> reference)
+        ReadOnlySpan<byte> reference
+    )
     {
         uint offset = ReadU32(reference, 0);
         uint count = ReadU32(reference, 4);
@@ -154,40 +154,62 @@ internal static partial class UIWire
             "action list",
             offset,
             count * (uint)EventBytes,
-            MessageAlign);
+            MessageAlign
+        );
         ImmutableArray<UIActionEvent>.Builder events = ImmutableArray.CreateBuilder<UIActionEvent>((int)count);
         for (int index = 0; index < count; index++)
             events.Add(ReadEvent(message, envelope, bytes.Slice(index * EventBytes, EventBytes)));
         return events.MoveToImmutable();
     }
 
-    private static UIActionEvent ReadEvent(
-        ReadOnlySpan<byte> message,
-        Envelope envelope,
-        ReadOnlySpan<byte> record)
+    private static UIActionEvent ReadEvent(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> record)
     {
         UIEventId @event = (UIEventId)ReadEnum(
-            record, UIAbi.UIActionEvent.@event, (uint)UIEventId.Reset, "action event");
+            record,
+            UIAbi.UIActionEvent.@event,
+            (uint)UIEventId.Reset,
+            "action event"
+        );
         UIEventPhase phase = (UIEventPhase)ReadEnum(
-            record, UIAbi.UIActionEvent.phase, (uint)UIEventPhase.Cancel, "action phase");
+            record,
+            UIAbi.UIActionEvent.phase,
+            (uint)UIEventPhase.Cancel,
+            "action phase"
+        );
         var dispatchPhase = (UIDispatchPhase)ReadEnum(
-            record, UIAbi.UIActionEvent.dispatch_phase, (uint)UIDispatchPhase.Bubble, "dispatch phase");
+            record,
+            UIAbi.UIActionEvent.dispatch_phase,
+            (uint)UIDispatchPhase.Bubble,
+            "dispatch phase"
+        );
         RequireZero(record.Slice(UIAbi.UIActionEvent.reserved, 4), "action record");
         UIActionModifiers modifiers = (UIActionModifiers)ReadMask(
-            record, UIAbi.UIActionEvent.modifiers, 0b1111u, "action modifiers");
+            record,
+            UIAbi.UIActionEvent.modifiers,
+            0b1111u,
+            "action modifiers"
+        );
         UIActionPayload payload = ReadPayload(
             message,
             envelope,
             record.Slice(UIAbi.UIActionEvent.payload, UIAbi.UIActionPayload.Size),
             @event,
-            phase);
-        if (@event == UIEventId.Pan
+            phase
+        );
+        if (
+            @event == UIEventId.Pan
             && phase != UIEventPhase.Update
             && payload is UIActionPayload.Pointer pan
-            && pan.Facts.Delta != Vector2.Zero)
+            && pan.Facts.Delta != Vector2.Zero
+        )
             throw Malformed($"a pan {phase} action reports movement of its own");
-        UIElementId? view = ReadOptionalElementId(record.Slice(UIAbi.UIActionEvent.collection_view, UIAbi.UIOptionElementId.Size));
-        ReadOnlySpan<byte> keyOption = record.Slice(UIAbi.UIActionEvent.collection_key, UIAbi.UIOptionCollectionKey.Size);
+        UIElementId? view = ReadOptionalElementId(
+            record.Slice(UIAbi.UIActionEvent.collection_view, UIAbi.UIOptionElementId.Size)
+        );
+        ReadOnlySpan<byte> keyOption = record.Slice(
+            UIAbi.UIActionEvent.collection_key,
+            UIAbi.UIOptionCollectionKey.Size
+        );
         UICollectionKey? key = null;
         if (ReadPresence(keyOption, "collection key"))
             key = ReadCollectionKey(message, envelope, keyOption.Slice(8, CollectionKeyBytes));
@@ -206,7 +228,8 @@ internal static partial class UIWire
             payload,
             ReadText(message, envelope, record.Slice(UIAbi.UIActionEvent.authored_id, UIAbi.UIStringRef.Size)),
             view,
-            key)
+            key
+        )
         {
             Origin = ReadElementId(record.Slice(UIAbi.UIActionEvent.origin, ElementIdBytes)),
             Subject = ReadU32(record, UIAbi.UIActionEvent.subject),
@@ -215,34 +238,37 @@ internal static partial class UIWire
     }
 
     /// <summary>How many payload bytes one variant occupies; the rest is zero.</summary>
-    private static int PayloadBytesOf(UIActionPayloadKind kind) => kind switch
-    {
-        UIActionPayloadKind.None => 0,
-        UIActionPayloadKind.Mount => UIAbi.UIActionMount.Size,
-        UIActionPayloadKind.Pointer => PointerFactsBytes,
-        UIActionPayloadKind.Scroll => UIAbi.UIActionScroll.Size,
-        UIActionPayloadKind.Pinch => UIAbi.UIActionPinch.Size,
-        UIActionPayloadKind.Focus => UIAbi.UIOptionElementId.Size,
-        UIActionPayloadKind.Value => ValueBytes,
-        UIActionPayloadKind.Command => UIAbi.UIActionCommand.Size,
-        UIActionPayloadKind.Drag => UIAbi.UIActionDrag.Size,
-        UIActionPayloadKind.Popup => UIAbi.UIActionPopup.Size,
-        UIActionPayloadKind.Wheel => UIAbi.UIActionWheel.Size,
-        _ => throw Malformed($"unknown action payload kind {(uint)kind}"),
-    };
+    private static int PayloadBytesOf(UIActionPayloadKind kind) =>
+        kind switch
+        {
+            UIActionPayloadKind.None => 0,
+            UIActionPayloadKind.Mount => UIAbi.UIActionMount.Size,
+            UIActionPayloadKind.Pointer => PointerFactsBytes,
+            UIActionPayloadKind.Scroll => UIAbi.UIActionScroll.Size,
+            UIActionPayloadKind.Pinch => UIAbi.UIActionPinch.Size,
+            UIActionPayloadKind.Focus => UIAbi.UIOptionElementId.Size,
+            UIActionPayloadKind.Value => ValueBytes,
+            UIActionPayloadKind.Command => UIAbi.UIActionCommand.Size,
+            UIActionPayloadKind.Drag => UIAbi.UIActionDrag.Size,
+            UIActionPayloadKind.Popup => UIAbi.UIActionPopup.Size,
+            UIActionPayloadKind.Wheel => UIAbi.UIActionWheel.Size,
+            _ => throw Malformed($"unknown action payload kind {(uint)kind}"),
+        };
 
     private static UIActionPayload ReadPayload(
         ReadOnlySpan<byte> message,
         Envelope envelope,
         ReadOnlySpan<byte> union,
         UIEventId @event,
-        UIEventPhase phase)
+        UIEventPhase phase
+    )
     {
         var payloadKind = (UIActionPayloadKind)ReadEnum(
             union,
             0,
             (uint)UIActionPayloadKind.Wheel,
-            "action payload kind");
+            "action payload kind"
+        );
         if (!UIAbi.TryEventPayload((uint)@event, (uint)phase, out uint expected))
             throw Malformed($"no {@event} {phase} action is published");
         if ((uint)payloadKind != expected)
@@ -255,21 +281,20 @@ internal static partial class UIWire
             UIActionPayloadKind.Mount => new UIActionPayload.Mount(ReadU32(data, 0)),
             UIActionPayloadKind.Pointer => new UIActionPayload.Pointer(ReadPointerFacts(data)),
             UIActionPayloadKind.Scroll => new UIActionPayload.Scroll(
-                new Vector2(ReadF32(data, 0, "scroll delta"), ReadF32(data, 4, "scroll delta"))),
+                new Vector2(ReadF32(data, 0, "scroll delta"), ReadF32(data, 4, "scroll delta"))
+            ),
             UIActionPayloadKind.Pinch => ReadPinch(data),
-            UIActionPayloadKind.Focus => new UIActionPayload.Focus(
-                ReadOptionalElementId(data.Slice(0, 24))),
+            UIActionPayloadKind.Focus => new UIActionPayload.Focus(ReadOptionalElementId(data.Slice(0, 24))),
             UIActionPayloadKind.Value => new UIActionPayload.Value(
-                ReadValue(message, envelope, data.Slice(0, ValueBytes))),
-            UIActionPayloadKind.Command => ReadCommand(
-                message, envelope, data.Slice(0, UIAbi.UIActionCommand.Size)),
-            UIActionPayloadKind.Drag => ReadDrag(
-                message, envelope, data.Slice(0, UIAbi.UIActionDrag.Size)),
+                ReadValue(message, envelope, data.Slice(0, ValueBytes))
+            ),
+            UIActionPayloadKind.Command => ReadCommand(message, envelope, data.Slice(0, UIAbi.UIActionCommand.Size)),
+            UIActionPayloadKind.Drag => ReadDrag(message, envelope, data.Slice(0, UIAbi.UIActionDrag.Size)),
             UIActionPayloadKind.Wheel => ReadWheel(data),
             UIActionPayloadKind.Popup => new UIActionPayload.Popup(
                 ReadElementId(data.Slice(UIAbi.UIActionPopup.popup, ElementIdBytes)),
-                (UIPopupReason)ReadEnum(
-                    data, UIAbi.UIActionPopup.reason, (uint)UIPopupReason.Replaced, "popup reason")),
+                (UIPopupReason)ReadEnum(data, UIAbi.UIActionPopup.reason, (uint)UIPopupReason.Replaced, "popup reason")
+            ),
             _ => throw Malformed($"unknown action payload kind {(uint)payloadKind}"),
         };
     }
@@ -281,9 +306,15 @@ internal static partial class UIWire
             ReadPointerFacts(data.Slice(UIAbi.UIActionWheel.facts, PointerFactsBytes)),
             new Vector2(
                 ReadF32(data, UIAbi.UIActionWheel.delta_x, "wheel delta"),
-                ReadF32(data, UIAbi.UIActionWheel.delta_y, "wheel delta")),
+                ReadF32(data, UIAbi.UIActionWheel.delta_y, "wheel delta")
+            ),
             (UIWheelDeltaMode)ReadEnum(
-                data, UIAbi.UIActionWheel.delta_mode, (uint)UIWheelDeltaMode.Page, "wheel delta mode"));
+                data,
+                UIAbi.UIActionWheel.delta_mode,
+                (uint)UIWheelDeltaMode.Page,
+                "wheel delta mode"
+            )
+        );
     }
 
     private static UIActionPayload ReadPinch(ReadOnlySpan<byte> data)
@@ -294,13 +325,11 @@ internal static partial class UIWire
         return new UIActionPayload.Pinch(
             new Vector2(ReadF32(data, 0, "pinch center"), ReadF32(data, 4, "pinch center")),
             scale,
-            ReadF32(data, 12, "pinch rotation"));
+            ReadF32(data, 12, "pinch rotation")
+        );
     }
 
-    private static UIActionPayload ReadCommand(
-        ReadOnlySpan<byte> message,
-        Envelope envelope,
-        ReadOnlySpan<byte> record)
+    private static UIActionPayload ReadCommand(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> record)
     {
         UIValue? argument = null;
         ReadOnlySpan<byte> option = record.Slice(8, 40);
@@ -311,17 +340,14 @@ internal static partial class UIWire
         return new UIActionPayload.Command(new UIActionId(ReadU32(record, 0)), argument);
     }
 
-    private static UIActionPayload ReadDrag(
-        ReadOnlySpan<byte> message,
-        Envelope envelope,
-        ReadOnlySpan<byte> record)
+    private static UIActionPayload ReadDrag(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> record)
     {
         return new UIActionPayload.Drag(
             ReadElementId(record.Slice(UIAbi.UIActionDrag.source, ElementIdBytes)),
-            ReadOptionalElementId(
-                record.Slice(UIAbi.UIActionDrag.target, UIAbi.UIOptionElementId.Size)),
+            ReadOptionalElementId(record.Slice(UIAbi.UIActionDrag.target, UIAbi.UIOptionElementId.Size)),
             ReadPointerFacts(record.Slice(UIAbi.UIActionDrag.facts, PointerFactsBytes)),
-            ReadValue(message, envelope, record.Slice(UIAbi.UIActionDrag.value, ValueBytes)));
+            ReadValue(message, envelope, record.Slice(UIAbi.UIActionDrag.value, ValueBytes))
+        );
     }
 
     private static UIPointerFacts ReadPointerFacts(ReadOnlySpan<byte> record)
@@ -337,13 +363,11 @@ internal static partial class UIWire
             new Vector2(ReadF32(record, 20, "pointer position"), ReadF32(record, 24, "pointer position")),
             new Vector2(ReadF32(record, 28, "pointer delta"), ReadF32(record, 32, "pointer delta")),
             pressure,
-            ReadU32(record, UIAbi.UIPointerFacts.click_count));
+            ReadU32(record, UIAbi.UIPointerFacts.click_count)
+        );
     }
 
-    private static UIValue ReadValue(
-        ReadOnlySpan<byte> message,
-        Envelope envelope,
-        ReadOnlySpan<byte> union)
+    private static UIValue ReadValue(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> union)
     {
         var kind = (UIValueKind)ReadEnum(union, 0, (uint)UIValueKind.Vec4, "value kind");
         ReadOnlySpan<byte> data = union.Slice(ValueDataOffset, ValueDataBytes);
@@ -360,40 +384,47 @@ internal static partial class UIWire
             // the same convention UICanvas uses for a document id.
             UIValueKind.AssetId => new UIValue.AssetId(UuidConvert.FromBigEndian(data.Slice(0, 16))),
             UIValueKind.CollectionKey => new UIValue.CollectionKey(
-                ReadCollectionKey(message, envelope, data.Slice(0, CollectionKeyBytes))),
+                ReadCollectionKey(message, envelope, data.Slice(0, CollectionKeyBytes))
+            ),
             UIValueKind.CollectionKeys => new UIValue.CollectionKeys(
-                ReadCollectionKeys(message, envelope, data.Slice(0, 8))),
-            UIValueKind.Vec2 => new UIValue.Vec2(new Vector2(
-                ReadF32(data, 0, "vec2"),
-                ReadF32(data, 4, "vec2"))),
-            UIValueKind.Vec3 => new UIValue.Vec3(new Vector3(
-                ReadF32(data, 0, "vec3"),
-                ReadF32(data, 4, "vec3"),
-                ReadF32(data, 8, "vec3"))),
-            _ => new UIValue.Vec4(new Vector4(
-                ReadF32(data, 0, "vec4"),
-                ReadF32(data, 4, "vec4"),
-                ReadF32(data, 8, "vec4"),
-                ReadF32(data, 12, "vec4"))),
+                ReadCollectionKeys(message, envelope, data.Slice(0, 8))
+            ),
+            UIValueKind.Vec2 => new UIValue.Vec2(new Vector2(ReadF32(data, 0, "vec2"), ReadF32(data, 4, "vec2"))),
+            UIValueKind.Vec3 => new UIValue.Vec3(
+                new Vector3(ReadF32(data, 0, "vec3"), ReadF32(data, 4, "vec3"), ReadF32(data, 8, "vec3"))
+            ),
+            _ => new UIValue.Vec4(
+                new Vector4(
+                    ReadF32(data, 0, "vec4"),
+                    ReadF32(data, 4, "vec4"),
+                    ReadF32(data, 8, "vec4"),
+                    ReadF32(data, 12, "vec4")
+                )
+            ),
         };
     }
 
-    private static int ValueBytesOf(UIValueKind kind) => kind switch
-    {
-        UIValueKind.None => 0,
-        UIValueKind.Boolean => 1,
-        UIValueKind.Integer or UIValueKind.Number or UIValueKind.Text
-            or UIValueKind.CollectionKeys or UIValueKind.Vec2 => 8,
-        UIValueKind.Vec3 => 12,
-        UIValueKind.Color or UIValueKind.AssetId or UIValueKind.Vec4 => 16,
-        UIValueKind.CollectionKey => CollectionKeyBytes,
-        _ => throw Malformed($"unknown value kind {(uint)kind}"),
-    };
+    private static int ValueBytesOf(UIValueKind kind) =>
+        kind switch
+        {
+            UIValueKind.None => 0,
+            UIValueKind.Boolean => 1,
+            UIValueKind.Integer
+            or UIValueKind.Number
+            or UIValueKind.Text
+            or UIValueKind.CollectionKeys
+            or UIValueKind.Vec2 => 8,
+            UIValueKind.Vec3 => 12,
+            UIValueKind.Color or UIValueKind.AssetId or UIValueKind.Vec4 => 16,
+            UIValueKind.CollectionKey => CollectionKeyBytes,
+            _ => throw Malformed($"unknown value kind {(uint)kind}"),
+        };
 
     private static ImmutableArray<UICollectionKey> ReadCollectionKeys(
         ReadOnlySpan<byte> message,
         Envelope envelope,
-        ReadOnlySpan<byte> reference)
+        ReadOnlySpan<byte> reference
+    )
     {
         uint offset = ReadU32(reference, 0);
         uint count = ReadU32(reference, 4);
@@ -405,15 +436,12 @@ internal static partial class UIWire
             "collection-key list",
             offset,
             count * (uint)CollectionKeyBytes,
-            MessageAlign);
-        ImmutableArray<UICollectionKey>.Builder keys =
-            ImmutableArray.CreateBuilder<UICollectionKey>((int)count);
+            MessageAlign
+        );
+        ImmutableArray<UICollectionKey>.Builder keys = ImmutableArray.CreateBuilder<UICollectionKey>((int)count);
         for (int index = 0; index < count; index++)
         {
-            keys.Add(ReadCollectionKey(
-                message,
-                envelope,
-                bytes.Slice(index * CollectionKeyBytes, CollectionKeyBytes)));
+            keys.Add(ReadCollectionKey(message, envelope, bytes.Slice(index * CollectionKeyBytes, CollectionKeyBytes)));
         }
         return keys.MoveToImmutable();
     }
@@ -421,13 +449,10 @@ internal static partial class UIWire
     private static UICollectionKey ReadCollectionKey(
         ReadOnlySpan<byte> message,
         Envelope envelope,
-        ReadOnlySpan<byte> record)
+        ReadOnlySpan<byte> record
+    )
     {
-        var kind = (UICollectionKeyKind)ReadEnum(
-            record,
-            0,
-            (uint)UICollectionKeyKind.Text,
-            "collection key kind");
+        var kind = (UICollectionKeyKind)ReadEnum(record, 0, (uint)UICollectionKeyKind.Text, "collection key kind");
         long integer = (long)ReadU64(record, 8);
         string text = ReadText(message, envelope, record.Slice(16, 8));
         if (kind == UICollectionKeyKind.Integer && text.Length != 0)
@@ -449,16 +474,15 @@ internal static partial class UIWire
             union,
             0,
             (uint)UIActionReadErrorKind.CursorOverrun,
-            "read error kind");
+            "read error kind"
+        );
         ReadOnlySpan<byte> data = union.Slice(8, 16);
         if (kind == UIActionReadErrorKind.InvalidCursor)
         {
             RequireZero(data, "invalid-cursor payload");
             return UIActionReadError.InvalidCursor.Instance;
         }
-        return new UIActionReadError.CursorOverrun(
-            new UIActionCursor(ReadU64(data, 0)),
-            ReadU64(data, 8));
+        return new UIActionReadError.CursorOverrun(new UIActionCursor(ReadU64(data, 0)), ReadU64(data, 8));
     }
 
     private static UIElementId ReadElementId(ReadOnlySpan<byte> record)
@@ -476,10 +500,7 @@ internal static partial class UIWire
         return null;
     }
 
-    private static string ReadText(
-        ReadOnlySpan<byte> message,
-        Envelope envelope,
-        ReadOnlySpan<byte> reference)
+    private static string ReadText(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> reference)
     {
         ReadOnlySpan<byte> bytes = ArenaSlice(
             message,
@@ -487,7 +508,8 @@ internal static partial class UIWire
             "text",
             ReadU32(reference, 0),
             ReadU32(reference, 4),
-            1);
+            1
+        );
         try
         {
             return RuntimeReferenceGuards.StrictUtf8.GetString(bytes);
@@ -577,6 +599,5 @@ internal static partial class UIWire
             throw Malformed($"{what} has a non-zero inactive field");
     }
 
-    private static InvalidDataException Malformed(string reason) =>
-        new($"Malformed UI message: {reason}.");
+    private static InvalidDataException Malformed(string reason) => new($"Malformed UI message: {reason}.");
 }

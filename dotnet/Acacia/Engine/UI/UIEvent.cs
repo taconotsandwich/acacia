@@ -32,5 +32,6 @@ public sealed class UIEvent
     }
 
     public void StopPropagation() => Outcome |= Stopped;
+
     public void StopImmediatePropagation() => Outcome |= Stopped | Immediate;
 }

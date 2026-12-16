@@ -11,4 +11,5 @@ internal readonly record struct TaskFixtureEvent(
     int Ticks,
     float DeltaTime,
     ExitCause? Cause = null,
-    ulong Value = 0);
+    ulong Value = 0
+);

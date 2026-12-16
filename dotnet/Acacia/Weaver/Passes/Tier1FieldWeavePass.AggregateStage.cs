@@ -9,15 +9,16 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         WeaveApi api,
         MethodDefinition setter,
-        WovenAggregateField woven)
-        => EmitAggregateRootWriteBody(module, api, setter, woven, woven.Leaves);
+        WovenAggregateField woven
+    ) => EmitAggregateRootWriteBody(module, api, setter, woven, woven.Leaves);
 
     private static void EmitAggregateRootWriteBody(
         ModuleDefinition module,
         WeaveApi api,
         MethodDefinition target,
         WovenAggregateField woven,
-        IReadOnlyList<AggregateRootLeaf> leavesToStage)
+        IReadOnlyList<AggregateRootLeaf> leavesToStage
+    )
     {
         target.Body.InitLocals = true;
         var root = new VariableDefinition(module.ImportReference(woven.Field.FieldType));
@@ -30,15 +31,12 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Stloc, root);
         if (!IsValueType(woven.Field.FieldType))
         {
-            EmitNormalizeAndRejectAggregateClass(
-                module, il, root, woven.Field.FieldType, woven.Field.FullName);
+            EmitNormalizeAndRejectAggregateClass(module, il, root, woven.Field.FieldType, woven.Field.FullName);
         }
 
         foreach (AggregateNode node in woven.Nodes)
         {
-            VariableDefinition parent = node.ParentKey.Length == 0
-                ? root
-                : nodeLocals[node.ParentKey];
+            VariableDefinition parent = node.ParentKey.Length == 0 ? root : nodeLocals[node.ParentKey];
             EmitLoadAggregateField(module, il, parent, node.Segment);
             il.Emit(OpCodes.Stloc, nodeLocals[node.Key]);
             if (!IsValueType(node.ValueType))
@@ -48,7 +46,8 @@ public sealed partial class Tier1FieldWeavePass
                     il,
                     nodeLocals[node.Key],
                     node.ValueType,
-                    woven.Field.FullName + "." + node.Key.Replace('\u001f', '.'));
+                    woven.Field.FullName + "." + node.Key.Replace('\u001f', '.')
+                );
             }
         }
 
@@ -72,7 +71,8 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition batch,
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
-        AggregateRootLeaf leaf)
+        AggregateRootLeaf leaf
+    )
     {
         il.Emit(OpCodes.Ldloc, batch);
         il.Emit(OpCodes.Ldc_I4, checked((int)leaf.FieldId));
@@ -95,8 +95,7 @@ public sealed partial class Tier1FieldWeavePass
         }
         if (leaf.Dictionary is WovenDictionaryField dictionary)
         {
-            EmitStageAggregateDictionaryLeaf(
-                module, api, il, root, nodeLocals, leaf, dictionary);
+            EmitStageAggregateDictionaryLeaf(module, api, il, root, nodeLocals, leaf, dictionary);
             return;
         }
         if (leaf.Set is WovenSetField set)
@@ -104,8 +103,7 @@ public sealed partial class Tier1FieldWeavePass
             EmitStageAggregateSetLeaf(module, api, il, root, nodeLocals, leaf, set);
             return;
         }
-        throw new WeaverException(
-            $"aggregate root leaf '{leaf.StorageName}' has no staging classification.");
+        throw new WeaverException($"aggregate root leaf '{leaf.StorageName}' has no staging classification.");
     }
 
     private static void EmitStageAggregateScalarLeaf(
@@ -115,7 +113,8 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
         AggregateRootLeaf leaf,
-        WovenField scalar)
+        WovenField scalar
+    )
     {
         MethodReference method;
         switch (scalar.Kind)
@@ -129,9 +128,7 @@ public sealed partial class Tier1FieldWeavePass
             case FieldWeaveKind.AssetRef:
                 il.Emit(OpCodes.Ldc_I4, scalar.Offset);
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageAssetRef,
-                    scalar.ReferenceElement!);
+                method = GenericMethodOver(api.AggregateRootStageAssetRef, scalar.ReferenceElement!);
                 break;
             case FieldWeaveKind.NodeRef:
                 il.Emit(OpCodes.Ldc_I4, scalar.Offset);
@@ -146,9 +143,7 @@ public sealed partial class Tier1FieldWeavePass
             case FieldWeaveKind.SerializedReference:
                 il.Emit(OpCodes.Ldc_I4, scalar.Offset);
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageSerializedReference,
-                    leaf.ValueType);
+                method = GenericMethodOver(api.AggregateRootStageSerializedReference, leaf.ValueType);
                 break;
             case FieldWeaveKind.StringDynamic:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
@@ -156,8 +151,8 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             default:
                 throw new WeaverException(
-                    $"aggregate root leaf '{leaf.StorageName}' has unsupported scalar staging kind " +
-                    $"{scalar.Kind}.");
+                    $"aggregate root leaf '{leaf.StorageName}' has unsupported scalar staging kind " + $"{scalar.Kind}."
+                );
         }
         il.Emit(OpCodes.Callvirt, method);
     }
@@ -169,7 +164,8 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
         AggregateRootLeaf leaf,
-        WovenArrayField array)
+        WovenArrayField array
+    )
     {
         MethodReference method;
         switch (array.ElementKind)
@@ -185,9 +181,7 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.AssetRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageArrayAssetRefs,
-                    array.RefTypeArg);
+                method = GenericMethodOver(api.AggregateRootStageArrayAssetRefs, array.RefTypeArg);
                 break;
             case ElementMarshalKind.NodeRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
@@ -195,45 +189,29 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.ComponentRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageArrayComponentRefs,
-                    array.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageArrayComponentRefs, array.ElementType);
                 break;
             case ElementMarshalKind.Aggregate:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 if (array.AggregateCodec!.ContainsSerializedReferences)
                 {
-                    EmitReferenceAggregateCodecDelegates(
-                        module,
-                        il,
-                        array.AggregateCodec,
-                        array.ElementType);
-                    method = GenericMethodOver(
-                        api.AggregateRootStageArrayReferenceAggregate,
-                        array.ElementType);
+                    EmitReferenceAggregateCodecDelegates(module, il, array.AggregateCodec, array.ElementType);
+                    method = GenericMethodOver(api.AggregateRootStageArrayReferenceAggregate, array.ElementType);
                 }
                 else
                 {
-                    EmitRequiredAggregateEncodeDelegate(
-                        module,
-                        il,
-                        array.AggregateCodec,
-                        array.ElementType);
-                    method = GenericMethodOver(
-                        api.AggregateRootStageArrayAggregate,
-                        array.ElementType);
+                    EmitRequiredAggregateEncodeDelegate(module, il, array.AggregateCodec, array.ElementType);
+                    method = GenericMethodOver(api.AggregateRootStageArrayAggregate, array.ElementType);
                 }
                 break;
             case ElementMarshalKind.SerializedReference:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageArraySerializedReferences,
-                    array.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageArraySerializedReferences, array.ElementType);
                 break;
             default:
                 throw new WeaverException(
-                    $"aggregate array leaf '{leaf.StorageName}' has unsupported staging kind " +
-                    $"{array.ElementKind}.");
+                    $"aggregate array leaf '{leaf.StorageName}' has unsupported staging kind " + $"{array.ElementKind}."
+                );
         }
         il.Emit(OpCodes.Callvirt, method);
     }
@@ -245,7 +223,8 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
         AggregateRootLeaf leaf,
-        WovenListField list)
+        WovenListField list
+    )
     {
         MethodReference method;
         switch (list.ElementKind)
@@ -261,9 +240,7 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.AssetRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageListAssetRefs,
-                    list.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageListAssetRefs, list.ElementType);
                 break;
             case ElementMarshalKind.NodeRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
@@ -271,45 +248,29 @@ public sealed partial class Tier1FieldWeavePass
                 break;
             case ElementMarshalKind.ComponentRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageListComponentRefs,
-                    list.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageListComponentRefs, list.ElementType);
                 break;
             case ElementMarshalKind.Aggregate:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 if (list.AggregateCodec!.ContainsSerializedReferences)
                 {
-                    EmitReferenceAggregateCodecDelegates(
-                        module,
-                        il,
-                        list.AggregateCodec,
-                        list.ElementType);
-                    method = GenericMethodOver(
-                        api.AggregateRootStageListReferenceAggregate,
-                        list.ElementType);
+                    EmitReferenceAggregateCodecDelegates(module, il, list.AggregateCodec, list.ElementType);
+                    method = GenericMethodOver(api.AggregateRootStageListReferenceAggregate, list.ElementType);
                 }
                 else
                 {
-                    EmitRequiredAggregateEncodeDelegate(
-                        module,
-                        il,
-                        list.AggregateCodec,
-                        list.ElementType);
-                    method = GenericMethodOver(
-                        api.AggregateRootStageListAggregate,
-                        list.ElementType);
+                    EmitRequiredAggregateEncodeDelegate(module, il, list.AggregateCodec, list.ElementType);
+                    method = GenericMethodOver(api.AggregateRootStageListAggregate, list.ElementType);
                 }
                 break;
             case ElementMarshalKind.SerializedReference:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageListSerializedReferences,
-                    list.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageListSerializedReferences, list.ElementType);
                 break;
             default:
                 throw new WeaverException(
-                    $"aggregate list leaf '{leaf.StorageName}' has unsupported staging kind " +
-                    $"{list.ElementKind}.");
+                    $"aggregate list leaf '{leaf.StorageName}' has unsupported staging kind " + $"{list.ElementKind}."
+                );
         }
         il.Emit(OpCodes.Callvirt, method);
     }
@@ -321,41 +282,33 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
         AggregateRootLeaf leaf,
-        WovenDictionaryField dictionary)
+        WovenDictionaryField dictionary
+    )
     {
-        bool aggregate = dictionary.KeyKind == ElementMarshalKind.Aggregate ||
-                         dictionary.ValueKind == ElementMarshalKind.Aggregate;
-        bool referenceAggregate =
-            dictionary.ValueAggregateCodec?.ContainsSerializedReferences == true;
+        bool aggregate =
+            dictionary.KeyKind == ElementMarshalKind.Aggregate || dictionary.ValueKind == ElementMarshalKind.Aggregate;
+        bool referenceAggregate = dictionary.ValueAggregateCodec?.ContainsSerializedReferences == true;
         MethodReference open;
         il.Emit(OpCodes.Ldc_I4, (int)dictionary.KeyTag);
         if (dictionary.ValueKind == ElementMarshalKind.SerializedReference)
         {
             EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-            EmitOptionalAggregateCodecDelegates(
-                module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
             open = api.AggregateRootStageDictionarySerializedReferences;
         }
         else if (referenceAggregate)
         {
             EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-            EmitOptionalAggregateCodecDelegates(
-                module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
-            EmitReferenceAggregateCodecDelegates(
-                module,
-                il,
-                dictionary.ValueAggregateCodec!,
-                dictionary.ValueType);
+            EmitOptionalAggregateCodecDelegates(module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
+            EmitReferenceAggregateCodecDelegates(module, il, dictionary.ValueAggregateCodec!, dictionary.ValueType);
             open = api.AggregateRootStageDictionaryReferenceAggregate;
         }
         else if (aggregate)
         {
             il.Emit(OpCodes.Ldc_I4, (int)dictionary.ValueTag);
             EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-            EmitOptionalAggregateCodecDelegates(
-                module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
-            EmitOptionalAggregateCodecDelegates(
-                module, il, dictionary.ValueAggregateCodec, dictionary.ValueType);
+            EmitOptionalAggregateCodecDelegates(module, il, dictionary.KeyAggregateCodec, dictionary.KeyType);
+            EmitOptionalAggregateCodecDelegates(module, il, dictionary.ValueAggregateCodec, dictionary.ValueType);
             open = api.AggregateRootStageDictionaryAggregate;
         }
         else
@@ -381,10 +334,7 @@ public sealed partial class Tier1FieldWeavePass
                     break;
             }
         }
-        il.Emit(OpCodes.Callvirt, GenericMethodOver(
-            open,
-            dictionary.KeyType,
-            dictionary.ValueType));
+        il.Emit(OpCodes.Callvirt, GenericMethodOver(open, dictionary.KeyType, dictionary.ValueType));
     }
 
     private static void EmitStageAggregateSetLeaf(
@@ -394,7 +344,8 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition root,
         IReadOnlyDictionary<string, VariableDefinition> nodeLocals,
         AggregateRootLeaf leaf,
-        WovenSetField set)
+        WovenSetField set
+    )
     {
         MethodReference method;
         switch (set.ElementKind)
@@ -403,60 +354,37 @@ public sealed partial class Tier1FieldWeavePass
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
                 if (set.AggregateCodec!.ContainsSerializedReferences)
                 {
-                    EmitReferenceAggregateCodecDelegates(
-                        module,
-                        il,
-                        set.AggregateCodec,
-                        set.ElementType);
-                    method = GenericMethodOver(
-                        api.AggregateRootStageHashSetReferenceAggregate,
-                        set.ElementType);
+                    EmitReferenceAggregateCodecDelegates(module, il, set.AggregateCodec, set.ElementType);
+                    method = GenericMethodOver(api.AggregateRootStageHashSetReferenceAggregate, set.ElementType);
                 }
                 else
                 {
-                    EmitRequiredAggregateEncodeDelegate(
-                        module,
-                        il,
-                        set.AggregateCodec,
-                        set.ElementType);
-                    method = GenericMethodOver(
-                        api.AggregateRootStageHashSetAggregate,
-                        set.ElementType);
+                    EmitRequiredAggregateEncodeDelegate(module, il, set.AggregateCodec, set.ElementType);
+                    method = GenericMethodOver(api.AggregateRootStageHashSetAggregate, set.ElementType);
                 }
                 break;
             case ElementMarshalKind.AssetRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageHashSetAssetRefs,
-                    set.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageHashSetAssetRefs, set.ElementType);
                 break;
             case ElementMarshalKind.NodeRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageHashSetNodeRefs,
-                    set.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageHashSetNodeRefs, set.ElementType);
                 break;
             case ElementMarshalKind.ComponentRef:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageHashSetComponentRefs,
-                    set.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageHashSetComponentRefs, set.ElementType);
                 break;
             case ElementMarshalKind.SerializedReference:
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageHashSetSerializedReferences,
-                    set.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageHashSetSerializedReferences, set.ElementType);
                 break;
             default:
                 il.Emit(OpCodes.Ldc_I4, (int)set.ElementTag);
                 EmitLoadAggregateRootLeafValue(module, il, root, nodeLocals, leaf);
-                method = GenericMethodOver(
-                    api.AggregateRootStageHashSetValue,
-                    set.ElementType);
+                method = GenericMethodOver(api.AggregateRootStageHashSetValue, set.ElementType);
                 break;
         }
         il.Emit(OpCodes.Callvirt, method);
     }
-
 }

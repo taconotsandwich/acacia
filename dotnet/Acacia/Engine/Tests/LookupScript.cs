@@ -7,6 +7,4 @@ namespace Acacia.Engine.Tests;
 // `AcaciaScript` query observe more than one assignable candidate without
 // tripping the generator's type-pattern switch, which does not support a
 // concrete script deriving from another concrete script.
-internal sealed partial class LookupScript : AcaciaScript
-{
-}
+internal sealed partial class LookupScript : AcaciaScript { }

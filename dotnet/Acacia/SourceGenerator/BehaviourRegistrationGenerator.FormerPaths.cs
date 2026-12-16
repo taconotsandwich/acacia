@@ -15,8 +15,7 @@ namespace Acacia.SourceGenerator
         /// would read as a deeper path.
         /// </summary>
         private static IReadOnlyList<string> FormerPaths(IReadOnlyList<IFieldSymbol> segments) =>
-            FormerPaths(segments.Select(segment =>
-                new PathSegment(segment.Name, GeneratorTypes.FormerNames(segment))));
+            FormerPaths(segments.Select(segment => new PathSegment(segment.Name, GeneratorTypes.FormerNames(segment))));
 
         private static IReadOnlyList<string> FormerPaths(IEnumerable<PathSegment> segments)
         {
@@ -60,11 +59,11 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private sealed class FormerPathClaims
         {
-            private readonly List<string> claimed;
+            private readonly List<string> _claimed;
 
             public FormerPathClaims(IEnumerable<string> currentPaths)
             {
-                claimed = currentPaths.ToList();
+                _claimed = currentPaths.ToList();
             }
 
             public IReadOnlyList<string> Claim(IReadOnlyList<string> formerPaths)
@@ -72,18 +71,18 @@ namespace Acacia.SourceGenerator
                 List<string> kept = new List<string>();
                 foreach (string path in formerPaths)
                 {
-                    if (claimed.Any(other => PathsCollide(path, other)))
+                    if (_claimed.Any(other => PathsCollide(path, other)))
                         continue;
-                    claimed.Add(path);
+                    _claimed.Add(path);
                     kept.Add(path);
                 }
                 return kept;
             }
 
             private static bool PathsCollide(string left, string right) =>
-                string.Equals(left, right, StringComparison.Ordinal) ||
-                left.StartsWith(right + ".", StringComparison.Ordinal) ||
-                right.StartsWith(left + ".", StringComparison.Ordinal);
+                string.Equals(left, right, StringComparison.Ordinal)
+                || left.StartsWith(right + ".", StringComparison.Ordinal)
+                || right.StartsWith(left + ".", StringComparison.Ordinal);
         }
     }
 }

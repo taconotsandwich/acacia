@@ -7,7 +7,12 @@ public sealed unsafe class MidiInput : IDisposable
 {
     private readonly MidiDeviceHandle _handle;
     public MidiPortInfo Port { get; }
-    private MidiInput(MidiDeviceHandle handle, MidiPortInfo port) { _handle = handle; Port = port; }
+
+    private MidiInput(MidiDeviceHandle handle, MidiPortInfo port)
+    {
+        _handle = handle;
+        Port = port;
+    }
 
     public static MidiInput Open(string portId, MidiInputOptions? options = null)
     {
@@ -16,11 +21,26 @@ public sealed unsafe class MidiInput : IDisposable
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(portId, nameof(portId));
         ulong id;
         fixed (byte* data = bytes)
-            AudioInterop.Check(NativeMethods.acacia_audio_midi_input_open((IntPtr)data, bytes.Length,
-                resolved.Capacity, resolved.MaxMessageBytes, (IntPtr)(&id)), "MIDI input open failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_midi_input_open(
+                    (IntPtr)data,
+                    bytes.Length,
+                    resolved.Capacity,
+                    resolved.MaxMessageBytes,
+                    (IntPtr)(&id)
+                ),
+                "MIDI input open failed"
+            );
         var handle = new MidiDeviceHandle(id);
-        try { return new(handle, handle.Port(MidiDirection.Input)); }
-        catch { handle.Dispose(); throw; }
+        try
+        {
+            return new(handle, handle.Port(MidiDirection.Input));
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
     }
 
     public MidiInputStatus Status
@@ -30,9 +50,20 @@ public sealed unsafe class MidiInput : IDisposable
             lock (_handle.Gate)
             {
                 FfiMidiInputStatus value;
-                AudioInterop.Check(NativeMethods.acacia_audio_midi_input_status(_handle.Id, (IntPtr)(&value)), "MIDI input status failed");
-                return new(MidiDecoderStatus.FromNative(value.Decoder), value.Dropped, value.Buffered, value.BufferedBytes,
-                    (value.Flags & 1) != 0, (value.Flags & 2) != 0, (value.Flags & 4) != 0, _handle.LastError());
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_midi_input_status(_handle.Id, (IntPtr)(&value)),
+                    "MIDI input status failed"
+                );
+                return new(
+                    MidiDecoderStatus.FromNative(value.Decoder),
+                    value.Dropped,
+                    value.Buffered,
+                    value.BufferedBytes,
+                    (value.Flags & 1) != 0,
+                    (value.Flags & 2) != 0,
+                    (value.Flags & 4) != 0,
+                    _handle.LastError()
+                );
             }
         }
     }
@@ -42,7 +73,10 @@ public sealed unsafe class MidiInput : IDisposable
         get
         {
             lock (_handle.Gate)
-                return MidiNative.Count(NativeMethods.acacia_audio_midi_input_next_bytes(_handle.Id), "MIDI input query failed");
+                return MidiNative.Count(
+                    NativeMethods.acacia_audio_midi_input_next_bytes(_handle.Id),
+                    "MIDI input query failed"
+                );
         }
     }
 
@@ -51,8 +85,15 @@ public sealed unsafe class MidiInput : IDisposable
         FfiMidiInputInfo value = default;
         int count;
         fixed (byte* data = destination)
-            count = MidiNative.Count(NativeMethods.acacia_audio_midi_input_read(_handle.Id, (IntPtr)data, destination.Length,
-                (IntPtr)(&value)), "MIDI input read failed");
+            count = MidiNative.Count(
+                NativeMethods.acacia_audio_midi_input_read(
+                    _handle.Id,
+                    (IntPtr)data,
+                    destination.Length,
+                    (IntPtr)(&value)
+                ),
+                "MIDI input read failed"
+            );
         info = value;
         return count;
     }
@@ -64,7 +105,8 @@ public sealed unsafe class MidiInput : IDisposable
         lock (_handle.Gate)
         {
             int count = Read(destination, out var info);
-            if (count > destination.Length) throw new ArgumentException("MIDI destination is too short.", nameof(destination));
+            if (count > destination.Length)
+                throw new ArgumentException("MIDI destination is too short.", nameof(destination));
             return count == 0 ? null : MidiInputEventInfo.FromNative(info);
         }
     }
@@ -74,14 +116,21 @@ public sealed unsafe class MidiInput : IDisposable
         lock (_handle.Gate)
         {
             int count = NextMessageBytes;
-            if (count == 0) return null;
+            if (count == 0)
+                return null;
             byte[] bytes = new byte[count];
             while (true)
             {
                 count = Read(bytes, out var info);
-                if (count == 0) return null;
-                if (count > bytes.Length) { bytes = new byte[count]; continue; }
-                if (count != bytes.Length) Array.Resize(ref bytes, count);
+                if (count == 0)
+                    return null;
+                if (count > bytes.Length)
+                {
+                    bytes = new byte[count];
+                    continue;
+                }
+                if (count != bytes.Length)
+                    Array.Resize(ref bytes, count);
                 return new(MidiInputEventInfo.FromNative(info), MidiMessage.FromNative(bytes));
             }
         }
@@ -89,5 +138,6 @@ public sealed unsafe class MidiInput : IDisposable
 
     /// <summary>Stop callbacks; already buffered messages remain readable.</summary>
     public void Close() => _handle.Close();
+
     public void Dispose() => _handle.Dispose();
 }

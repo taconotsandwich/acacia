@@ -2,8 +2,8 @@ using System.Numerics;
 using System.Reflection;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Tilemap3D;
-using TilemapComponent = Acacia.Engine.Tilemap3D.Tilemap3D;
 using Xunit;
+using TilemapComponent = Acacia.Engine.Tilemap3D.Tilemap3D;
 
 namespace Acacia.Engine.Tests;
 
@@ -19,7 +19,8 @@ public class Tilemap3DApiTests
     private static TilemapComponent Detached() => new(new EntityRef(new Entity { Bits = 1 }));
 
     private static Type[] ParameterTypes(string name) =>
-        typeof(TilemapComponent).GetMethod(name, BindingFlags.Public | BindingFlags.Instance)!
+        typeof(TilemapComponent)
+            .GetMethod(name, BindingFlags.Public | BindingFlags.Instance)!
             .GetParameters()
             .Select(parameter => parameter.ParameterType)
             .ToArray();
@@ -28,13 +29,18 @@ public class Tilemap3DApiTests
     public void CellsAreAddressedByVector3IntAndReadAsTileCell3D()
     {
         Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.GetTile)));
-        Assert.Equal(typeof(TileCell3D), typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.GetTile))!.ReturnType);
+        Assert.Equal(
+            typeof(TileCell3D),
+            typeof(TilemapComponent).GetMethod(nameof(TilemapComponent.GetTile))!.ReturnType
+        );
         Assert.Equal(
             new[] { typeof(Vector3Int), typeof(int), typeof(CellOrientation) },
-            ParameterTypes(nameof(TilemapComponent.SetTile)));
+            ParameterTypes(nameof(TilemapComponent.SetTile))
+        );
         Assert.Equal(
             new[] { typeof(BoundsInt), typeof(int), typeof(CellOrientation) },
-            ParameterTypes(nameof(TilemapComponent.BoxFill)));
+            ParameterTypes(nameof(TilemapComponent.BoxFill))
+        );
         Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.CellHasCollision)));
         Assert.Equal(new[] { typeof(Vector3Int) }, ParameterTypes(nameof(TilemapComponent.TileToWorld)));
         Assert.Equal(new[] { typeof(Vector3) }, ParameterTypes(nameof(TilemapComponent.WorldToTile)));
@@ -56,12 +62,14 @@ public class Tilemap3DApiTests
     [Fact]
     public void SettingsAreReadWriteProperties()
     {
-        foreach (var (name, type) in new[]
-        {
-            (nameof(TilemapComponent.CellSize), typeof(Vector3)),
-            (nameof(TilemapComponent.TileAnchor), typeof(Vector3)),
-            (nameof(TilemapComponent.CastsShadows), typeof(bool)),
-        })
+        foreach (
+            var (name, type) in new[]
+            {
+                (nameof(TilemapComponent.CellSize), typeof(Vector3)),
+                (nameof(TilemapComponent.TileAnchor), typeof(Vector3)),
+                (nameof(TilemapComponent.CastsShadows), typeof(bool)),
+            }
+        )
         {
             PropertyInfo property = typeof(TilemapComponent).GetProperty(name)!;
             Assert.Equal(type, property.PropertyType);
@@ -82,13 +90,15 @@ public class Tilemap3DApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.GetUsedCellsByTile(-1, new List<Vector3Int>()));
         Assert.Throws<ArgumentNullException>(() => tilemap.GetUsedCells(null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.WorldToTile(new Vector3(float.NaN, 0f, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.LocalToTile(new Vector3(0f, 0f, float.PositiveInfinity)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.LocalToTile(new Vector3(0f, 0f, float.PositiveInfinity))
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.CellSize = new Vector3(1f, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.CellSize = new Vector3(1f, float.NaN, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.TileAnchor = new Vector3(float.NegativeInfinity));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => tilemap.Raycast(Vector3.Zero, new Vector3(float.NaN), 1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => tilemap.Raycast(Vector3.Zero, Vector3.UnitX, -1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            tilemap.Raycast(Vector3.Zero, new Vector3(float.NaN), 1f, out _)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.Raycast(Vector3.Zero, Vector3.UnitX, -1f, out _));
     }
 }

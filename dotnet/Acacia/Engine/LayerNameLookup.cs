@@ -11,7 +11,9 @@ internal static class LayerNameLookup
         {
             int layer = NativeMethods.acacia_layer_get_by_name(domain, (IntPtr)ptr, bytes.Length);
             if (layer < -1 || layer > 31)
-                throw new InvalidOperationException(NativeErrors.Describe("Failed to resolve layer name", StatusCode.InternalError));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Failed to resolve layer name", StatusCode.InternalError)
+                );
             return layer;
         }
     }
@@ -22,7 +24,9 @@ internal static class LayerNameLookup
         RequireLayerIndex(layer, nameof(layer));
         int required = NativeMethods.acacia_layer_get_name(domain, layer, IntPtr.Zero, 0);
         if (required == int.MinValue)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read layer name", StatusCode.InternalError));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to read layer name", StatusCode.InternalError)
+            );
         if (required == 0)
         {
             return null;
@@ -34,7 +38,9 @@ internal static class LayerNameLookup
         {
             int written = NativeMethods.acacia_layer_get_name(domain, layer, (IntPtr)ptr, bytes.Length);
             if (written == int.MinValue)
-                throw new InvalidOperationException(NativeErrors.Describe("Failed to read layer name", StatusCode.InternalError));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Failed to read layer name", StatusCode.InternalError)
+                );
             if (written < 0 || written > bytes.Length)
                 throw new InvalidOperationException("Native layer-name buffer contract was violated.");
             return written > 0 ? RuntimeReferenceGuards.StrictUtf8.GetString(bytes, 0, written) : null;
@@ -58,7 +64,8 @@ internal static class LayerNameLookup
             string name = layerNames[i];
             RuntimeReferenceGuards.RequireName(name, $"{nameof(layerNames)}[{i}]");
             int layer = NameToLayer(domain, name);
-            if (layer < 0) throw new ArgumentException($"Unknown layer: {name}", nameof(layerNames));
+            if (layer < 0)
+                throw new ArgumentException($"Unknown layer: {name}", nameof(layerNames));
             mask |= 1u << layer;
         }
         return mask;
@@ -69,5 +76,4 @@ internal static class LayerNameLookup
         if (layer is < 0 or > 31)
             throw new ArgumentOutOfRangeException(name, layer, $"{name} must be in [0, 31].");
     }
-
 }

@@ -43,8 +43,7 @@ internal static class EngineAccessFatal
             // The fatal is already being surfaced natively on the next dispatch
             // step in the common case; if the report call itself failed, log it
             // rather than let anything unwind into native code.
-            Console.Error.WriteLine(
-                $"[Acacia] Failed to report engine-access fatal to the native channel: {reportEx}");
+            Console.Error.WriteLine($"[Acacia] Failed to report engine-access fatal to the native channel: {reportEx}");
         }
     }
 
@@ -58,7 +57,8 @@ internal static class EngineAccessFatal
                 ex.ScriptTypeId,
                 (uint)ex.Violation,
                 (IntPtr)messagePtr,
-                messageBytes.Length);
+                messageBytes.Length
+            );
         }
     }
 }

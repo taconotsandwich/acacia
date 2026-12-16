@@ -9,4 +9,5 @@ internal sealed record ComponentEditorDeclaration(
     string ComponentType,
     string EditorType,
     string Level,
-    bool SupportsMultiEdit);
+    bool SupportsMultiEdit
+);

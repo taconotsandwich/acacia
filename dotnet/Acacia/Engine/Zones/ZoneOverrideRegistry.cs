@@ -4,7 +4,9 @@ namespace Acacia.Engine.Zones;
 
 public static class ZoneOverrideRegistry
 {
-    [ThreadStatic] private static ZoneRegistration? _active;
+    [ThreadStatic]
+    private static ZoneRegistration? _active;
+
     public static ZoneRegistration BeginRegistration(string owner)
     {
         Zones.Install();
@@ -16,27 +18,39 @@ public static class ZoneOverrideRegistry
             ulong handle;
             fixed (byte* ptr = bytes)
             {
-                ZoneNative.Check(NativeMethods.acacia_zone_registry_begin_registration(
-                    (IntPtr)ptr, checked((uint)bytes.Length), (IntPtr)(&handle)));
+                ZoneNative.Check(
+                    NativeMethods.acacia_zone_registry_begin_registration(
+                        (IntPtr)ptr,
+                        checked((uint)bytes.Length),
+                        (IntPtr)(&handle)
+                    )
+                );
             }
             _active = new ZoneRegistration(handle);
             return _active;
         }
     }
-    public static ZoneType<T> Register<T>() where T : struct, ZoneOverride
+
+    public static ZoneType<T> Register<T>()
+        where T : struct, ZoneOverride
     {
-        if (_active != null) return _active.Register<T>();
+        if (_active != null)
+            return _active.Register<T>();
         var binding = BindTyped<T>();
         _ = binding.Schema;
         return binding;
     }
-    internal static ZoneType<T> BindTyped<T>() where T : struct, ZoneOverride
+
+    internal static ZoneType<T> BindTyped<T>()
+        where T : struct, ZoneOverride
     {
         ulong handle = BindHandle(T.Schema.TypeName);
         return new ZoneType<T>(handle, value => value.EncodeFields(), block => (T)T.DecodeFields(block), T.Schema);
     }
+
     public static ZoneType<ZoneFieldBlock> Bind(string typeName) =>
         new(BindHandle(typeName), block => block.Clone(), block => block.Clone());
+
     private static unsafe ulong BindHandle(string name)
     {
         Zones.Install();
@@ -44,11 +58,13 @@ public static class ZoneOverrideRegistry
         ulong handle;
         fixed (byte* ptr = bytes)
         {
-            ZoneNative.Check(NativeMethods.acacia_zone_registry_bind(
-                (IntPtr)ptr, checked((uint)bytes.Length), (IntPtr)(&handle)));
+            ZoneNative.Check(
+                NativeMethods.acacia_zone_registry_bind((IntPtr)ptr, checked((uint)bytes.Length), (IntPtr)(&handle))
+            );
         }
         return handle;
     }
+
     public static IReadOnlyList<ZoneSchema> Schemas
     {
         get
@@ -60,6 +76,7 @@ public static class ZoneOverrideRegistry
             return Array.AsReadOnly(decoded.ToArray());
         }
     }
+
     public static unsafe void Unregister(string owner)
     {
         Zones.Install();
@@ -67,8 +84,10 @@ public static class ZoneOverrideRegistry
         fixed (byte* ptr = bytes)
             ZoneNative.Check(NativeMethods.acacia_zone_registry_unregister((IntPtr)ptr, checked((uint)bytes.Length)));
     }
+
     internal static void End(ZoneRegistration registration)
     {
-        if (ReferenceEquals(_active, registration)) _active = null;
+        if (ReferenceEquals(_active, registration))
+            _active = null;
     }
 }

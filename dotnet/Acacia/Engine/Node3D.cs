@@ -4,9 +4,7 @@ namespace Acacia.Engine;
 public sealed class Node3D : Node
 {
     internal Node3D(Entity entity)
-        : base(entity)
-    {
-    }
+        : base(entity) { }
 
     /// <summary>The 3D transform attached to this node.</summary>
     public Transform3D Transform3D => Require<Transform3D>();

@@ -17,7 +17,8 @@ internal sealed class NodeAssetLoader : IAssetLoader<NodeAsset>
                 ownsHandle: false,
                 state: () => AssetState.Failed,
                 progress: () => 0f,
-                error: () => ex.Message);
+                error: () => ex.Message
+            );
         }
 
         return new AssetHandle<NodeAsset>(
@@ -27,6 +28,7 @@ internal sealed class NodeAssetLoader : IAssetLoader<NodeAsset>
             ownsHandle: true,
             release: NativeMethods.acacia_node_asset_unload,
             state: () => nodeAsset.State,
-            progress: () => nodeAsset.Progress);
+            progress: () => nodeAsset.Progress
+        );
     }
 }

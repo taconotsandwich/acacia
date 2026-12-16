@@ -1,12 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Acacia.Editor.Authoring;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.Settings;
-using Acacia.Editor.Viewports;
-using Acacia.Editor.Windows;
-using Acacia.Engine;
-
 namespace Acacia.Editor;
 
 /// <summary>
@@ -18,7 +9,8 @@ internal sealed record EditorPluginPaths(
     IReadOnlyList<string> Packages,
     string? Project,
     IReadOnlyList<string> EnginePackages,
-    EditorWindowStateLocation? State = null)
+    EditorWindowStateLocation? State = null
+)
 {
     public static EditorPluginPaths None { get; } = new(Array.Empty<string>(), null, Array.Empty<string>());
 

@@ -2,18 +2,16 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Acacia.Shared;
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Acacia.Weaver.ShippedMetadata;
-
-using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
 {
-
     private static void AddManifestLiterals(
         ModuleDefinition module,
         string assemblyName,
@@ -22,102 +20,113 @@ public sealed partial class ShippedMetadataTests
         string? dataManifest,
         string? descriptorManifest,
         string? behaviorTaskManifest,
-        bool poisonInitializers)
+        bool poisonInitializers
+    )
     {
         string dataFullName = assemblyName + ".Data";
         ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(dataFullName));
-        string defaultBehavior = JsonSerializer.Serialize(new
-        {
-            schemaVersion = ManifestSchema,
-            behaviors = canonical.ScriptTypes.Select(script => new
+        string defaultBehavior = JsonSerializer.Serialize(
+            new
             {
-                fullName = script.FullName,
-                name = script.FullName[(script.FullName.LastIndexOf('.') + 1)..],
-                typeId = script.TypeId,
-                callbackMask = 0,
-                dimension = "general",
-            }),
-        });
-        string defaultDescriptor = JsonSerializer.Serialize(new
-        {
-            schemaVersion = ManifestSchema,
-            components = canonical.ScriptTypes.Select(script =>
-            {
-                string key = "script://GameAssembly/" + script.FullName;
-                string name = script.FullName[(script.FullName.LastIndexOf('.') + 1)..];
-                return new
+                schemaVersion = ManifestSchema,
+                behaviors = canonical.ScriptTypes.Select(script => new
                 {
-                    id = DescriptorIdContract.DescriptorId(key),
-                    key,
-                    name,
-                    displayName = name,
-                    category = "scripting",
-                    dimension = "any",
-                    classification = new
+                    fullName = script.FullName,
+                    name = script.FullName[(script.FullName.LastIndexOf('.') + 1)..],
+                    typeId = script.TypeId,
+                    callbackMask = 0,
+                    dimension = "general",
+                }),
+            }
+        );
+        string defaultDescriptor = JsonSerializer.Serialize(
+            new
+            {
+                schemaVersion = ManifestSchema,
+                components = canonical.ScriptTypes.Select(script =>
+                {
+                    string key = "script://GameAssembly/" + script.FullName;
+                    string name = script.FullName[(script.FullName.LastIndexOf('.') + 1)..];
+                    return new
                     {
-                        authoring = true,
-                        runtimeOnly = false,
-                        hidden = false,
-                        serializable = true,
-                        scriptVisible = true,
-                    },
-                    required = Array.Empty<object>(),
-                    fields = script.FixedFields
-                    .Select(field => FieldRoot(field.Name))
-                    .Concat(script.DynamicFields.Select(field => FieldRoot(field.Name)))
-                    .Distinct(StringComparer.Ordinal)
-                    .Select(fieldName => new
-                    {
-                        name = fieldName,
-                        displayName = fieldName,
-                        ty = new { kind = "string" },
-                        attributes = Array.Empty<object>(),
-                        visibility = new
+                        id = DescriptorIdContract.DescriptorId(key),
+                        key,
+                        name,
+                        displayName = name,
+                        category = "scripting",
+                        dimension = "any",
+                        classification = new
                         {
+                            authoring = true,
+                            runtimeOnly = false,
+                            hidden = false,
                             serializable = true,
-                            editorVisible = true,
                             scriptVisible = true,
                         },
-                    }),
-                };
-            }),
-        });
+                        required = Array.Empty<object>(),
+                        fields = script
+                            .FixedFields.Select(field => FieldRoot(field.Name))
+                            .Concat(script.DynamicFields.Select(field => FieldRoot(field.Name)))
+                            .Distinct(StringComparer.Ordinal)
+                            .Select(fieldName => new
+                            {
+                                name = fieldName,
+                                displayName = fieldName,
+                                ty = new { kind = "string" },
+                                attributes = Array.Empty<object>(),
+                                visibility = new
+                                {
+                                    serializable = true,
+                                    editorVisible = true,
+                                    scriptVisible = true,
+                                },
+                            }),
+                    };
+                }),
+            }
+        );
         AddLiteralType(
             module,
             "Acacia.Generated",
             "BehaviorManifest",
             "Json",
             behaviorManifest ?? defaultBehavior,
-            poisonInitializers);
+            poisonInitializers
+        );
         AddLiteralType(
             module,
             "Acacia.Generated",
             "DataAssetManifest",
             "Json",
-            dataManifest ??
-                $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\"Data\",\"typeId\":{typeId},\"fields\":[]}}]}}",
-            poisonInitializers);
+            dataManifest
+                ?? $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\""
+                    + $"Data\",\"typeId\":{typeId},\"fields\":[]}}]}}",
+            poisonInitializers
+        );
         AddLiteralType(
             module,
             "Acacia.Engine",
             "GeneratedDescriptorManifest",
             "DescriptorManifestJsonLiteral",
             descriptorManifest ?? defaultDescriptor,
-            poisonInitializers);
+            poisonInitializers
+        );
         AddLiteralType(
             module,
             "Acacia.Generated",
             "BehaviorTaskManifest",
             "Json",
             behaviorTaskManifest ?? EmptyBehaviorTaskManifest,
-            poisonInitializers);
+            poisonInitializers
+        );
         AddLiteralType(
             module,
             "Acacia.Generated",
             "ZoneSchemaManifest",
             "Json",
             EmptyZoneSchemaManifest,
-            poisonInitializers);
+            poisonInitializers
+        );
 
         static string FieldRoot(string name)
         {
@@ -132,28 +141,38 @@ public sealed partial class ShippedMetadataTests
         string typeName,
         string fieldName,
         string value,
-        bool poisonInitializer)
+        bool poisonInitializer
+    )
     {
         var type = new TypeDefinition(
             typeNamespace,
             typeName,
             TypeAttributes.Class | TypeAttributes.Abstract | TypeAttributes.Sealed,
-            module.TypeSystem.Object);
-        type.Fields.Add(new FieldDefinition(
-            fieldName,
-            FieldAttributes.Assembly | FieldAttributes.Static | FieldAttributes.Literal |
-                FieldAttributes.HasDefault,
-            module.TypeSystem.String)
-        {
-            Constant = value,
-        });
+            module.TypeSystem.Object
+        );
+        type.Fields.Add(
+            new FieldDefinition(
+                fieldName,
+                FieldAttributes.Assembly
+                    | FieldAttributes.Static
+                    | FieldAttributes.Literal
+                    | FieldAttributes.HasDefault,
+                module.TypeSystem.String
+            )
+            {
+                Constant = value,
+            }
+        );
         if (poisonInitializer)
         {
             var initializer = new MethodDefinition(
                 ".cctor",
-                MethodAttributes.Private | MethodAttributes.Static |
-                    MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-                module.TypeSystem.Void);
+                MethodAttributes.Private
+                    | MethodAttributes.Static
+                    | MethodAttributes.SpecialName
+                    | MethodAttributes.RTSpecialName,
+                module.TypeSystem.Void
+            );
             ILProcessor il = initializer.Body.GetILProcessor();
             il.Emit(OpCodes.Ldnull);
             il.Emit(OpCodes.Throw);
@@ -165,20 +184,27 @@ public sealed partial class ShippedMetadataTests
     private static MethodDefinition AddAttributeType(
         ModuleDefinition module,
         string name,
-        IReadOnlyList<TypeReference> parameterTypes)
+        IReadOnlyList<TypeReference> parameterTypes
+    )
     {
         var attribute = new TypeDefinition(
             "Acacia.Engine",
             name,
             TypeAttributes.Class | TypeAttributes.Sealed,
-            module.ImportReference(typeof(Attribute)));
+            module.ImportReference(typeof(Attribute))
+        );
         var constructor = new MethodDefinition(
             ".ctor",
-            MethodAttributes.Public | MethodAttributes.HideBySig |
-                MethodAttributes.SpecialName | MethodAttributes.RTSpecialName,
-            module.TypeSystem.Void);
+            MethodAttributes.Public
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName
+                | MethodAttributes.RTSpecialName,
+            module.TypeSystem.Void
+        );
         for (int index = 0; index < parameterTypes.Count; index++)
-            constructor.Parameters.Add(new ParameterDefinition($"value{index}", ParameterAttributes.None, parameterTypes[index]));
+            constructor.Parameters.Add(
+                new ParameterDefinition($"value{index}", ParameterAttributes.None, parameterTypes[index])
+            );
         constructor.Body.GetILProcessor().Emit(OpCodes.Ret);
         attribute.Methods.Add(constructor);
         module.Types.Add(attribute);
@@ -193,34 +219,27 @@ public sealed partial class ShippedMetadataTests
             ["referenceTypes"] = new JsonArray(),
             ["types"] = new JsonArray
             {
-                TypeJson(fullName, typeId, false, new JsonArray
-                {
-                    FixedFieldJson("Count", 1, "i32", 4, 4, null),
-                }),
+                TypeJson(fullName, typeId, false, new JsonArray { FixedFieldJson("Count", 1, "i32", 4, 4, null) }),
             },
         }.ToJsonString();
     }
 
-    private static string ReferenceManifest(
-        string scriptFullName,
-        ulong scriptTypeId,
-        string referenceFullName)
+    private static string ReferenceManifest(string scriptFullName, ulong scriptTypeId, string referenceFullName)
     {
         ulong referenceTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes(referenceFullName));
         JsonObject contract = ContractJson(referenceFullName, referenceTypeId);
         return new JsonObject
         {
             ["schemaVersion"] = EcsManifestSchema,
-            ["referenceTypes"] = new JsonArray
-            {
-                TypeJson(referenceFullName, referenceTypeId, true, new JsonArray()),
-            },
+            ["referenceTypes"] = new JsonArray { TypeJson(referenceFullName, referenceTypeId, true, new JsonArray()) },
             ["types"] = new JsonArray
             {
-                TypeJson(scriptFullName, scriptTypeId, false, new JsonArray
-                {
-                    FixedFieldJson("Payload", 20, "u64", 8, 8, contract),
-                }),
+                TypeJson(
+                    scriptFullName,
+                    scriptTypeId,
+                    false,
+                    new JsonArray { FixedFieldJson("Payload", 20, "u64", 8, 8, contract) }
+                ),
             },
         }.ToJsonString();
     }
@@ -228,12 +247,12 @@ public sealed partial class ShippedMetadataTests
     private static string ReplicatedReferenceManifest(
         string scriptFullName,
         ulong scriptTypeId,
-        string referenceFullName)
+        string referenceFullName
+    )
     {
-        JsonObject manifest = JsonNode.Parse(ReferenceManifest(
-            scriptFullName,
-            scriptTypeId,
-            referenceFullName))!.AsObject();
+        JsonObject manifest = JsonNode
+            .Parse(ReferenceManifest(scriptFullName, scriptTypeId, referenceFullName))!
+            .AsObject();
         manifest["types"]![0]!["fixedFields"]![0]!["replicated"] = true;
         return manifest.ToJsonString();
     }
@@ -278,11 +297,7 @@ public sealed partial class ShippedMetadataTests
         }.ToJsonString();
     }
 
-    private static JsonObject TypeJson(
-        string fullName,
-        ulong typeId,
-        bool isReference,
-        JsonArray fixedFields)
+    private static JsonObject TypeJson(string fullName, ulong typeId, bool isReference, JsonArray fixedFields)
     {
         var type = new JsonObject
         {
@@ -303,7 +318,8 @@ public sealed partial class ShippedMetadataTests
         string rustType,
         int size,
         int align,
-        JsonObject? contract)
+        JsonObject? contract
+    )
     {
         return new JsonObject
         {
@@ -329,11 +345,7 @@ public sealed partial class ShippedMetadataTests
             ["declaredType"] = "Contracts.IPayload",
             ["implementers"] = new JsonArray
             {
-                new JsonObject
-                {
-                    ["fullName"] = fullName,
-                    ["typeId"] = typeId,
-                },
+                new JsonObject { ["fullName"] = fullName, ["typeId"] = typeId },
             },
         };
     }
@@ -344,8 +356,7 @@ public sealed partial class ShippedMetadataTests
         return Encoding.UTF8.GetString(reader.ReadBytes(length));
     }
 
-    private static ulong CanonicalTypeId(string fullName) =>
-        XxHash64.Hash(Encoding.UTF8.GetBytes(fullName));
+    private static ulong CanonicalTypeId(string fullName) => XxHash64.Hash(Encoding.UTF8.GetBytes(fullName));
 
     private static JsonObject ValidDescriptorManifest(string fullName)
     {

@@ -39,11 +39,21 @@ public abstract class PoseParameterTask<TConfig> : BehaviorTask<TConfig>
             case PoseParameterLookup.GraphPending:
                 return LayerStatus.Running;
             case PoseParameterLookup.Unknown:
-                return AnimationTasks.Fail(context, TaskId, AnimationTaskFailureKind.UnknownParameter, $"The graph declares no parameter '{config.Parameter}'.");
+                return AnimationTasks.Fail(
+                    context,
+                    TaskId,
+                    AnimationTaskFailureKind.UnknownParameter,
+                    $"The graph declares no parameter '{config.Parameter}'."
+                );
         }
 
         if (kind != Kind)
-            return AnimationTasks.Fail(context, TaskId, AnimationTaskFailureKind.IncompatibleParameter, $"Parameter '{config.Parameter}' is a {kind}, not a {Kind}.");
+            return AnimationTasks.Fail(
+                context,
+                TaskId,
+                AnimationTaskFailureKind.IncompatibleParameter,
+                $"Parameter '{config.Parameter}' is a {kind}, not a {Kind}."
+            );
 
         _checked = true;
         return null;

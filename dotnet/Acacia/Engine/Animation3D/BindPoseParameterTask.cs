@@ -18,7 +18,12 @@ public abstract class BindPoseParameterTask<TConfig, TValue> : PoseParameterTask
         if (Prepare(context, out Animator3D animator) is { } status)
             return status;
         if (!context.Blackboard.TryGet(BlackboardKey, out TValue value))
-            return AnimationTasks.Fail(context, TaskId, AnimationTaskFailureKind.MissingBlackboardValue, $"The blackboard has no {typeof(TValue).Name} under '{BlackboardKey}'.");
+            return AnimationTasks.Fail(
+                context,
+                TaskId,
+                AnimationTaskFailureKind.MissingBlackboardValue,
+                $"The blackboard has no {typeof(TValue).Name} under '{BlackboardKey}'."
+            );
         try
         {
             Write(animator, OverrideOwner(), value);

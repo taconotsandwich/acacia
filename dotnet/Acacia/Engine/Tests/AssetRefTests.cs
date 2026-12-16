@@ -5,9 +5,7 @@ namespace Acacia.Engine.Tests;
 
 public class AssetRefTests
 {
-    private sealed class TestAsset : Asset
-    {
-    }
+    private sealed class TestAsset : Asset { }
 
     [Fact]
     public void AssetId_Parse_RoundTripsGuid()
@@ -105,11 +103,14 @@ public class AssetRefTests
         // an error which surfaces as InvalidOperationException -- the realistic
         // boundary other engine APIs hit in unit tests. Either way the call is
         // wired, never a silent success on bad state.
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "assets.resident-count",
                 "acacia_asset_resident_count",
                 "acacia_error_get_last",
-                "acacia_error_clear"))
+                "acacia_error_clear"
+            )
+        )
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         Assert.Throws<InvalidOperationException>(() => Assets.ResidentCount<MeshAsset>());
@@ -139,7 +140,8 @@ public class AssetRefTests
             asset,
             ownsHandle: false,
             state: () => AssetState.Loaded,
-            progress: () => 1f);
+            progress: () => 1f
+        );
         var awaiter = handle.Ready.GetAwaiter();
 
         Assert.True(awaiter.IsCompleted);
@@ -149,10 +151,9 @@ public class AssetRefTests
     [Fact]
     public async Task AssetHandle_Ready_FailedHandle_CompletesAndThrows()
     {
-        using var handle = new AssetHandle<TestAsset>(
-            AssetRef<TestAsset>.From(Guid.NewGuid()),
-            handle: 0,
-            state: () => AssetState.Failed);
+        using var handle = new AssetHandle<TestAsset>(AssetRef<TestAsset>.From(Guid.NewGuid()), handle: 0, state: () =>
+            AssetState.Failed
+        );
         var awaiter = handle.Ready.GetAwaiter();
 
         Assert.True(handle.IsDone);
@@ -164,9 +165,7 @@ public class AssetRefTests
     [Fact]
     public async Task AssetHandle_Ready_MissingHandle_CompletesAndThrows()
     {
-        using var handle = new AssetHandle<TestAsset>(
-            AssetRef<TestAsset>.From(Guid.NewGuid()),
-            handle: 0);
+        using var handle = new AssetHandle<TestAsset>(AssetRef<TestAsset>.From(Guid.NewGuid()), handle: 0);
         var awaiter = handle.Ready.GetAwaiter();
 
         Assert.Equal(AssetState.Missing, handle.State);
@@ -182,13 +181,15 @@ public class AssetRefTests
         using var badState = new AssetHandle<TestAsset>(
             AssetRef<TestAsset>.From(Guid.NewGuid()),
             handle: 0,
-            state: () => (AssetState)255);
+            state: () => (AssetState)255
+        );
         Assert.Throws<InvalidOperationException>(() => badState.State);
 
         using var badProgress = new AssetHandle<TestAsset>(
             AssetRef<TestAsset>.From(Guid.NewGuid()),
             handle: 0,
-            progress: () => float.NaN);
+            progress: () => float.NaN
+        );
         Assert.Throws<InvalidOperationException>(() => badProgress.Progress);
     }
 
@@ -199,7 +200,8 @@ public class AssetRefTests
             AssetRef<TestAsset>.From(Guid.NewGuid()),
             handle: 0,
             state: () => AssetState.Loaded,
-            bytes: () => [1, 2, 3]);
+            bytes: () => [1, 2, 3]
+        );
         Assert.Equal(new byte[] { 1, 2, 3 }, bytesHandle.Bytes);
         Assert.Throws<InvalidOperationException>(() => bytesHandle.Text);
         bytesHandle.Dispose();
@@ -209,7 +211,8 @@ public class AssetRefTests
             AssetRef<TestAsset>.From(Guid.NewGuid()),
             handle: 0,
             state: () => AssetState.Loaded,
-            text: () => "hello");
+            text: () => "hello"
+        );
         Assert.Equal("hello", textHandle.Text);
         Assert.Throws<InvalidOperationException>(() => textHandle.Bytes);
         textHandle.Dispose();

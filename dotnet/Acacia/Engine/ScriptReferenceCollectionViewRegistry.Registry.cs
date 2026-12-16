@@ -4,59 +4,38 @@ namespace Acacia.Engine;
 
 internal static partial class ScriptReferenceCollectionViewRegistry
 {
-
     internal static void WriteHashSet<T>(
         IAcaciaReferenceObject source,
         string fieldName,
         AcaciaScriptHashSet<T> view,
-        HashSet<T>? value)
-        => RequireView(
-                source,
-                fieldName,
-                ScriptReferenceCollectionViewKind.HashSet,
-                typeof(T),
-                secondaryType: null,
-                view)
+        HashSet<T>? value
+    ) =>
+        RequireView(source, fieldName, ScriptReferenceCollectionViewKind.HashSet, typeof(T), secondaryType: null, view)
             .Backend.ReplaceWholeHashSet(value);
 
     internal static List<T>? GetDetachedList<T>(
         IAcaciaReferenceObject source,
         string fieldName,
-        AcaciaScriptList<T> view)
-        => RequireView(
-                source,
-                fieldName,
-                ScriptReferenceCollectionViewKind.List,
-                typeof(T),
-                secondaryType: null,
-                view)
+        AcaciaScriptList<T> view
+    ) =>
+        RequireView(source, fieldName, ScriptReferenceCollectionViewKind.List, typeof(T), secondaryType: null, view)
             .Backend.GetDetachedScratch<List<T>>();
 
     internal static Dictionary<TKey, TValue>? GetDetachedDictionary<TKey, TValue>(
         IAcaciaReferenceObject source,
         string fieldName,
-        AcaciaScriptDictionary<TKey, TValue> view)
-        where TKey : notnull
-        => RequireView(
-                source,
-                fieldName,
-                ScriptReferenceCollectionViewKind.Dictionary,
-                typeof(TKey),
-                typeof(TValue),
-                view)
+        AcaciaScriptDictionary<TKey, TValue> view
+    )
+        where TKey : notnull =>
+        RequireView(source, fieldName, ScriptReferenceCollectionViewKind.Dictionary, typeof(TKey), typeof(TValue), view)
             .Backend.GetDetachedScratch<Dictionary<TKey, TValue>>();
 
     internal static HashSet<T>? GetDetachedHashSet<T>(
         IAcaciaReferenceObject source,
         string fieldName,
-        AcaciaScriptHashSet<T> view)
-        => RequireView(
-                source,
-                fieldName,
-                ScriptReferenceCollectionViewKind.HashSet,
-                typeof(T),
-                secondaryType: null,
-                view)
+        AcaciaScriptHashSet<T> view
+    ) =>
+        RequireView(source, fieldName, ScriptReferenceCollectionViewKind.HashSet, typeof(T), secondaryType: null, view)
             .Backend.GetDetachedScratch<HashSet<T>>();
 
     internal static void ClearScratch(IAcaciaReferenceObject source)
@@ -81,13 +60,16 @@ internal static partial class ScriptReferenceCollectionViewRegistry
         ScriptReferenceCollectionViewKind kind,
         Type primaryType,
         Type? secondaryType,
-        object view)
+        object view
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
         ArgumentNullException.ThrowIfNull(view);
         if (!Sources.TryGetValue(source, out SourceViews? views))
-            throw new InvalidOperationException("The serialized reference collection view is not registered for its source object.");
+            throw new InvalidOperationException(
+                "The serialized reference collection view is not registered for its source object."
+            );
         return views.Require(fieldName, kind, primaryType, secondaryType, view);
     }
 
@@ -95,16 +77,18 @@ internal static partial class ScriptReferenceCollectionViewRegistry
         byte tag,
         Func<T, byte[]>? encode,
         Func<byte[], T>? decode,
-        bool isHashRole)
-        => tag == ScriptReferenceWireEncoding.FixedTagReferenceRid
+        bool isHashRole
+    ) =>
+        tag == ScriptReferenceWireEncoding.FixedTagReferenceRid
             ? encode is null && decode is null
                 ? ScriptCollectionCodec<T>.CreateReferenceRid()
                 : throw new InvalidOperationException(
-                    "A direct RID collection role cannot carry aggregate codec delegates.")
+                    "A direct RID collection role cannot carry aggregate codec delegates."
+                )
             : AcaciaScript.CreateCollectionRoleCodec(tag, encode, decode, isHashRole);
 
-    private static InvalidOperationException Collected(ReferenceAttachment attachment)
-        => new($"Collected RID {attachment.ReferenceId} cannot expose serialized collection views.");
+    private static InvalidOperationException Collected(ReferenceAttachment attachment) =>
+        new($"Collected RID {attachment.ReferenceId} cannot expose serialized collection views.");
 
     private sealed class SourceViews
     {
@@ -125,7 +109,8 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             Delegate? primaryDecode,
             Delegate? secondaryEncode,
             Delegate? secondaryDecode,
-            Func<RegisteredView> create)
+            Func<RegisteredView> create
+        )
             where TView : class
         {
             if (fieldId == 0)
@@ -146,17 +131,21 @@ internal static partial class ScriptReferenceCollectionViewRegistry
                         primaryEncode,
                         primaryDecode,
                         secondaryEncode,
-                        secondaryDecode);
+                        secondaryDecode
+                    );
                     return existing.View.View as TView ?? throw Collision(fieldName);
                 }
                 ReferenceAttachment attachment = _source.AcaciaReferenceAttachment;
                 if (attachment.IsCollected)
-                    throw new InvalidOperationException($"Collected RID {attachment.ReferenceId} cannot create serialized collection views.");
+                    throw new InvalidOperationException(
+                        $"Collected RID {attachment.ReferenceId} cannot create serialized collection views."
+                    );
                 RegisteredView view = create();
                 if (_source.AcaciaReferenceAttachment != attachment)
                 {
                     throw new InvalidOperationException(
-                        "Reference attachment changed while creating a serialized collection view.");
+                        "Reference attachment changed while creating a serialized collection view."
+                    );
                 }
                 _fields.Add(
                     fieldName,
@@ -172,7 +161,9 @@ internal static partial class ScriptReferenceCollectionViewRegistry
                         primaryDecode,
                         secondaryEncode,
                         secondaryDecode,
-                        view));
+                        view
+                    )
+                );
                 return (TView)view.View;
             }
         }
@@ -182,15 +173,20 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             ScriptReferenceCollectionViewKind kind,
             Type primaryType,
             Type? secondaryType,
-            object view)
+            object view
+        )
         {
             lock (_fields)
             {
                 if (!_fields.TryGetValue(fieldName, out RegisteredField? field))
-                    throw new InvalidOperationException($"Serialized collection field '{fieldName}' has no cached view.");
+                    throw new InvalidOperationException(
+                        $"Serialized collection field '{fieldName}' has no cached view."
+                    );
                 field.ValidateRole(kind, primaryType, secondaryType);
                 if (!ReferenceEquals(field.View.View, view))
-                    throw new InvalidOperationException($"Serialized collection field '{fieldName}' was supplied a foreign cached view.");
+                    throw new InvalidOperationException(
+                        $"Serialized collection field '{fieldName}' was supplied a foreign cached view."
+                    );
                 return field.View;
             }
         }
@@ -201,7 +197,9 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             if (!attachment.IsAttached)
             {
                 throw new InvalidOperationException(
-                    $"Serialized collection scratch can only be cleared after attachment; source state is {attachment.State}.");
+                    "Serialized collection scratch can only be cleared after attachment; source state is "
+                        + $"{attachment.State}."
+                );
             }
             lock (_fields)
             {
@@ -210,8 +208,8 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             }
         }
 
-        private static InvalidOperationException Collision(string fieldName)
-            => new($"Serialized collection field '{fieldName}' was registered with a colliding managed view type.");
+        private static InvalidOperationException Collision(string fieldName) =>
+            new($"Serialized collection field '{fieldName}' was registered with a colliding managed view type.");
     }
 
     private sealed class RegisteredField
@@ -241,7 +239,8 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             Delegate? primaryDecode,
             Delegate? secondaryEncode,
             Delegate? secondaryDecode,
-            RegisteredView view)
+            RegisteredView view
+        )
         {
             FieldId = fieldId;
             FieldName = fieldName;
@@ -268,39 +267,40 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             Delegate? primaryEncode,
             Delegate? primaryDecode,
             Delegate? secondaryEncode,
-            Delegate? secondaryDecode)
+            Delegate? secondaryDecode
+        )
         {
-            if (FieldId != fieldId ||
-                !string.Equals(FieldName, fieldName, StringComparison.Ordinal) ||
-                Kind != kind ||
-                PrimaryType != primaryType ||
-                SecondaryType != secondaryType ||
-                PrimaryTag != primaryTag ||
-                SecondaryTag != secondaryTag ||
-                !Equals(PrimaryEncode, primaryEncode) ||
-                !Equals(PrimaryDecode, primaryDecode) ||
-                !Equals(SecondaryEncode, secondaryEncode) ||
-                !Equals(SecondaryDecode, secondaryDecode))
+            if (
+                FieldId != fieldId
+                || !string.Equals(FieldName, fieldName, StringComparison.Ordinal)
+                || Kind != kind
+                || PrimaryType != primaryType
+                || SecondaryType != secondaryType
+                || PrimaryTag != primaryTag
+                || SecondaryTag != secondaryTag
+                || !Equals(PrimaryEncode, primaryEncode)
+                || !Equals(PrimaryDecode, primaryDecode)
+                || !Equals(SecondaryEncode, secondaryEncode)
+                || !Equals(SecondaryDecode, secondaryDecode)
+            )
             {
                 throw new InvalidOperationException(
-                    "A serialized reference collection field was registered with colliding role, type, tag, or codec metadata.");
+                    "A serialized reference collection field was registered with colliding role, type, tag, or codec "
+                        + "metadata."
+                );
             }
         }
 
-        internal void ValidateRole(
-            ScriptReferenceCollectionViewKind kind,
-            Type primaryType,
-            Type? secondaryType)
+        internal void ValidateRole(ScriptReferenceCollectionViewKind kind, Type primaryType, Type? secondaryType)
         {
             if (Kind != kind || PrimaryType != primaryType || SecondaryType != secondaryType)
             {
                 throw new InvalidOperationException(
-                    "A serialized reference collection field was used with a colliding role or managed type.");
+                    "A serialized reference collection field was used with a colliding role or managed type."
+                );
             }
         }
     }
 
-    private sealed record RegisteredView(
-        object View,
-        ScriptReferenceDualModeCollectionStorageBackend Backend);
+    private sealed record RegisteredView(object View, ScriptReferenceDualModeCollectionStorageBackend Backend);
 }

@@ -6,7 +6,6 @@ namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     // ------------------------------------------------------------------
     // Tier-3 dynamic string weave: variable-size, native-storage-backed
     // properties driven by a version-stamped read cache
@@ -32,8 +31,9 @@ public sealed partial class WeaverTests
 
         // The weaver added exactly one private read-cache field, of the engine's
         // ScriptStringFieldCache type, to back the property.
-        var cacheField = Assert.Single(
-            type.Fields, f => f.FieldType.FullName == "Acacia.Engine.ScriptStringFieldCache");
+        var cacheField = Assert.Single(type.Fields, f =>
+            f.FieldType.FullName == "Acacia.Engine.ScriptStringFieldCache"
+        );
         Assert.False(cacheField.IsPublic, "the read cache is a private implementation field");
 
         // The accessors route through the string helpers (not the blob span or the
@@ -42,12 +42,12 @@ public sealed partial class WeaverTests
         Assert.Equal(1, CountCalls(property.SetMethod.Body.Instructions, "WriteStringField"));
         Assert.Equal(0, CountCalls(property.GetMethod.Body.Instructions, "GetScriptFieldBlobSpan"));
         Assert.Equal(0, CountCalls(property.GetMethod.Body.Instructions, "ReadUnaligned"));
-        Assert.Contains(
-            property.GetMethod.Body.Instructions,
-            i => i.OpCode == OpCodes.Ldflda && i.Operand == cacheField);
-        Assert.Contains(
-            property.SetMethod.Body.Instructions,
-            i => i.OpCode == OpCodes.Ldflda && i.Operand == cacheField);
+        Assert.Contains(property.GetMethod.Body.Instructions, i =>
+            i.OpCode == OpCodes.Ldflda && i.Operand == cacheField
+        );
+        Assert.Contains(property.SetMethod.Body.Instructions, i =>
+            i.OpCode == OpCodes.Ldflda && i.Operand == cacheField
+        );
 
         // The constructor's string initializer store was discarded like any woven
         // field: native DynamicScriptFields is authoritative and is not attached
@@ -58,17 +58,15 @@ public sealed partial class WeaverTests
 
         // Every remaining field access site was rewritten to the accessors.
         var tick = type.Methods.Single(m => m.Name == "Tick");
-        Assert.DoesNotContain(
-            tick.Body.Instructions,
-            i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
+        Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld || i.OpCode == OpCodes.Stfld);
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "get_Message"));
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "set_Message"));
 
         // A dynamic string has no fixed blob width, so its woven-table record is
         // name:0:0:13 (offset 0, size 0, dynamic-string tag 13).
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         Assert.Equal("1:Message:0:0:13", (string)attribute.ConstructorArguments[2].Value);
     }
 
@@ -146,7 +144,8 @@ public sealed partial class WeaverTests
         var tick = type.Methods.Single(m => m.Name == "Tick");
         Assert.DoesNotContain(tick.Body.Instructions, i => i.OpCode == OpCodes.Ldfld);
         Assert.DoesNotContain(tick.Body.Instructions, i =>
-            i.OpCode == OpCodes.Ldelem_I4 || i.OpCode == OpCodes.Stelem_I4 || i.OpCode == OpCodes.Ldlen);
+            i.OpCode == OpCodes.Ldelem_I4 || i.OpCode == OpCodes.Stelem_I4 || i.OpCode == OpCodes.Ldlen
+        );
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "<Numbers>k__ArrayGet"));
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "<Numbers>k__ArraySet"));
         Assert.Equal(1, CountCalls(tick.Body.Instructions, "<Numbers>k__ArrayLen"));
@@ -165,9 +164,9 @@ public sealed partial class WeaverTests
 
         // A dynamic array has no fixed blob slot, so its woven-table record is
         // name:0:0:19 (offset 0, size 0, dynamic-array tag 19).
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         Assert.Equal("1:Numbers:0:0:240", (string)attribute.ConstructorArguments[2].Value);
     }
 
@@ -195,9 +194,9 @@ public sealed partial class WeaverTests
         Assert.Equal(1, CountCalls(setAll.Body.Instructions, "WriteArrayStringValue"));
         Assert.Equal(0, CountCalls(getter.Body.Instructions, "ReadArrayElementValue"));
 
-        var attribute = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var attribute = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         Assert.Equal("1:Names:0:0:240", (string)attribute.ConstructorArguments[2].Value);
     }
 
@@ -241,10 +240,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void Tier46_weaves_array_element_compound_rmw_through_get_and_set()
     {
-        var dll = BuildTier4ArrayFixtureAssembly(
-            withLdelema: false,
-            stringElement: false,
-            withElementRmw: true);
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, withElementRmw: true);
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
 
         using var woven = AssemblyDefinition.ReadAssembly(dll);
@@ -252,8 +248,7 @@ public sealed partial class WeaverTests
         var increment = type.Methods.Single(method => method.Name == "IncrementElement");
         Assert.Equal(1, CountCalls(increment.Body.Instructions, "<Numbers>k__ArrayGet"));
         Assert.Equal(1, CountCalls(increment.Body.Instructions, "<Numbers>k__ArraySet"));
-        Assert.DoesNotContain(increment.Body.Instructions, instruction =>
-            instruction.OpCode == OpCodes.Ldelema);
+        Assert.DoesNotContain(increment.Body.Instructions, instruction => instruction.OpCode == OpCodes.Ldelema);
     }
 
     [Fact]
@@ -262,7 +257,8 @@ public sealed partial class WeaverTests
         var dll = BuildTier4ArrayFixtureAssembly(
             withLdelema: false,
             stringElement: false,
-            withReadonlyElementRead: true);
+            withReadonlyElementRead: true
+        );
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
 
         using var woven = AssemblyDefinition.ReadAssembly(dll);
@@ -271,19 +267,16 @@ public sealed partial class WeaverTests
         Assert.Equal(1, CountCalls(read.Body.Instructions, "<Numbers>k__ArrayGet"));
         Assert.Equal(0, CountCalls(read.Body.Instructions, "<Numbers>k__ArraySet"));
         Assert.DoesNotContain(read.Body.Instructions, instruction =>
-            instruction.OpCode is { Code: Code.Readonly or Code.Ldelema });
+            instruction.OpCode is { Code: Code.Readonly or Code.Ldelema }
+        );
     }
 
     [Fact]
     public void Tier46_rejects_no_check_prefix_on_array_address()
     {
-        var dll = BuildTier4ArrayFixtureAssembly(
-            withLdelema: false,
-            stringElement: false,
-            withNoCheckAddress: true);
+        var dll = BuildTier4ArrayFixtureAssembly(withLdelema: false, stringElement: false, withNoCheckAddress: true);
 
-        var ex = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var ex = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("no-check prefix", ex.Message);
         Assert.Null(Weaver.Inspect(dll));
     }

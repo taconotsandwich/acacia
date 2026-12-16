@@ -9,17 +9,22 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-    private static (GeneratorRunResult Result, Compilation Output, ImmutableArray<Diagnostic> Diagnostics)
-        RunZoneOverrideGenerator(string source)
+    private static (
+        GeneratorRunResult Result,
+        Compilation Output,
+        ImmutableArray<Diagnostic> Diagnostics
+    ) RunZoneOverrideGenerator(string source)
     {
         SyntaxTree tree = CSharpSyntaxTree.ParseText(source);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "ZoneOverrideGeneratorTestsAsm",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new ZoneOverrideGenerator().AsSourceGenerator() });
+            new[] { new ZoneOverrideGenerator().AsSourceGenerator() }
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out var diagnostics);
         return (driver.GetRunResult().Results.Single(), output, diagnostics);
     }
@@ -110,11 +115,11 @@ public partial class SourceGeneratorTests
             }
             """;
         var (_, badSelectorOutput, _) = RunZoneOverrideGenerator(valueKindAttempt);
-        Assert.Contains(
-            badSelectorOutput.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error
-                && (d.Id == "CS0246" || d.Id == "CS0117")
-                && d.GetMessage().Contains("ValueKind", StringComparison.Ordinal));
+        Assert.Contains(badSelectorOutput.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+            && (d.Id == "CS0246" || d.Id == "CS0117")
+            && d.GetMessage().Contains("ValueKind", StringComparison.Ordinal)
+        );
 
         const string invalidDecls = """
             using Acacia.Engine.Zones;
@@ -139,12 +144,11 @@ public partial class SourceGeneratorTests
             }
             """;
         var (_, _, diagnostics) = RunZoneOverrideGenerator(invalidDecls);
-        Assert.Contains(
-            diagnostics,
-            d => d.Id == "ACACIA_ZONE001" && d.GetMessage().Contains("Lerp", StringComparison.Ordinal));
-        Assert.Contains(
-            diagnostics,
-            d => d.Id == "ACACIA_ZONE001"
-                && d.GetMessage().Contains("Unsupported zone field kind", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d =>
+            d.Id == "ACACIA_ZONE001" && d.GetMessage().Contains("Lerp", StringComparison.Ordinal)
+        );
+        Assert.Contains(diagnostics, d =>
+            d.Id == "ACACIA_ZONE001" && d.GetMessage().Contains("Unsupported zone field kind", StringComparison.Ordinal)
+        );
     }
 }

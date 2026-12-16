@@ -8,9 +8,9 @@ internal sealed unsafe class CallbackEditorHostTransport(EditorHostDispatchSourc
     {
         var dispatch = callback();
         if (dispatch == null)
-            return """
-                {"value":null,"error":{"kind":"MissingRoute","message":"The editor host is not available on this thread."},"message":"","refreshHints":[]}
-                """;
+            return """{"value":null,"error":{"kind":"Missing"""
+                + """Route","message":"The editor host is not available on this """
+                + """thread."},"message":"","refreshHints":[]}""";
         byte[] request = Encoding.UTF8.GetBytes(requestJson);
         int required;
         fixed (byte* input = request)

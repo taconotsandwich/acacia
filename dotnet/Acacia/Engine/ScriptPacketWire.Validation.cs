@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal static partial class ScriptPacketWire
@@ -8,7 +7,8 @@ internal static partial class ScriptPacketWire
         uint offset,
         uint length,
         int alignment,
-        string label)
+        string label
+    )
     {
         if (length == 0)
         {
@@ -29,7 +29,8 @@ internal static partial class ScriptPacketWire
         uint offset,
         uint count,
         int recordSize,
-        string label)
+        string label
+    )
     {
         if (count == 0)
         {
@@ -43,11 +44,7 @@ internal static partial class ScriptPacketWire
         return Slice(packet, offset, checked((uint)length), 8, label);
     }
 
-    internal static void RequireZeroPadding(
-        ReadOnlySpan<byte> packet,
-        int start,
-        int end,
-        string label)
+    internal static void RequireZeroPadding(ReadOnlySpan<byte> packet, int start, int end, string label)
     {
         if (start < 0 || end < start || end > packet.Length)
             throw new InvalidDataException($"{label} padding range is invalid.");
@@ -59,8 +56,7 @@ internal static partial class ScriptPacketWire
     {
         if (capacity > MaxPacketBytes)
             throw new InvalidDataException("Script packet capacity exceeds the ABI limit.");
-        if (header.UsedBytes < HeaderSize || header.UsedBytes > capacity ||
-            header.UsedBytes > MaxPacketBytes)
+        if (header.UsedBytes < HeaderSize || header.UsedBytes > capacity || header.UsedBytes > MaxPacketBytes)
         {
             throw new InvalidDataException("Script packet used-byte count is outside the supplied buffer.");
         }
@@ -68,22 +64,28 @@ internal static partial class ScriptPacketWire
             throw new InvalidDataException("Script packet required-byte count exceeds the ABI limit.");
         if (header.Status == ScriptPacketStatus.BufferTooSmall)
         {
-            if (header.UsedBytes != HeaderSize || header.RequiredBytes <= capacity ||
-                header.RecordCount != 0 || header.RecordsOffset != 0 ||
-                header.PayloadOffset != 0 || header.PayloadLength != 0)
+            if (
+                header.UsedBytes != HeaderSize
+                || header.RequiredBytes <= capacity
+                || header.RecordCount != 0
+                || header.RecordsOffset != 0
+                || header.PayloadOffset != 0
+                || header.PayloadLength != 0
+            )
             {
                 throw new InvalidDataException("BUFFER_TOO_SMALL response is not canonical.");
             }
             return;
         }
         bool response = (header.Flags & ScriptPacketFlags.Response) != 0;
-        if (response && header.RequiredBytes != header.UsedBytes ||
-            !response && header.RequiredBytes != 0)
+        if (response && header.RequiredBytes != header.UsedBytes || !response && header.RequiredBytes != 0)
             throw new InvalidDataException("Script packet required-byte count is not canonical.");
         ValidateOffsetCountPair(header.RecordCount, header.RecordsOffset, "top-level records");
         ValidateOffsetCountPair(header.PayloadLength, header.PayloadOffset, "payload");
-        if (header.RecordsOffset != 0 && header.RecordsOffset % 8 != 0 ||
-            header.PayloadOffset != 0 && header.PayloadOffset % 8 != 0)
+        if (
+            header.RecordsOffset != 0 && header.RecordsOffset % 8 != 0
+            || header.PayloadOffset != 0 && header.PayloadOffset % 8 != 0
+        )
         {
             throw new InvalidDataException("Script packet top-level ranges are not 8-byte aligned.");
         }
@@ -98,9 +100,11 @@ internal static partial class ScriptPacketWire
                 throw new InvalidDataException("Failed script packet response contains records.");
             if (header.PayloadLength == 0)
                 throw new InvalidDataException("Failed script packet response is missing error detail.");
-            if (header.PayloadLength > MaxUtf8Bytes ||
-                header.PayloadOffset != HeaderSize ||
-                header.UsedBytes != HeaderSize + header.PayloadLength)
+            if (
+                header.PayloadLength > MaxUtf8Bytes
+                || header.PayloadOffset != HeaderSize
+                || header.UsedBytes != HeaderSize + header.PayloadLength
+            )
             {
                 throw new InvalidDataException("Error response detail does not canonically follow the header.");
             }
@@ -113,13 +117,11 @@ internal static partial class ScriptPacketWire
         ScriptPacketFlags stateFlags = header.Flags & ~ScriptPacketFlags.Response;
         if (!response)
         {
-            bool dispatch = header.Opcode is ScriptPacketOpcode.DispatchPhase or
-                ScriptPacketOpcode.DispatchControl;
+            bool dispatch = header.Opcode is ScriptPacketOpcode.DispatchPhase or ScriptPacketOpcode.DispatchControl;
             bool storageEpochValid = dispatch
                 ? header.StorageEpoch != 0 && header.TransactionId == 0
                 : header.StorageEpoch == 0;
-            if (stateFlags != ScriptPacketFlags.None || header.Status != ScriptPacketStatus.Ok ||
-                !storageEpochValid)
+            if (stateFlags != ScriptPacketFlags.None || header.Status != ScriptPacketStatus.Ok || !storageEpochValid)
             {
                 throw new InvalidDataException("Script packet request carries response-only state.");
             }
@@ -131,25 +133,40 @@ internal static partial class ScriptPacketWire
         bool fatal = (header.Flags & ScriptPacketFlags.Fatal) != 0;
         if (unchanged)
         {
-            if (header.Opcode != ScriptPacketOpcode.Fetch ||
-                header.Status != ScriptPacketStatus.Ok || reset || fatal ||
-                header.RecordCount != 0 || header.RecordsOffset != 0 ||
-                header.PayloadOffset != 0 || header.PayloadLength != 0 ||
-                header.UsedBytes != HeaderSize)
+            if (
+                header.Opcode != ScriptPacketOpcode.Fetch
+                || header.Status != ScriptPacketStatus.Ok
+                || reset
+                || fatal
+                || header.RecordCount != 0
+                || header.RecordsOffset != 0
+                || header.PayloadOffset != 0
+                || header.PayloadLength != 0
+                || header.UsedBytes != HeaderSize
+            )
             {
                 throw new InvalidDataException("Script packet UNCHANGED response is not canonical.");
             }
         }
         if (reset && (header.Status != ScriptPacketStatus.Ok || unchanged || fatal))
             throw new InvalidDataException("Script packet RESET_CACHES response is not canonical.");
-        bool fatalStatus = header.Status is ScriptPacketStatus.RevisionConflict or
-            ScriptPacketStatus.FatalManaged or ScriptPacketStatus.AccessViolation or
-            ScriptPacketStatus.Internal;
+        bool fatalStatus =
+            header.Status
+            is ScriptPacketStatus.RevisionConflict
+                or ScriptPacketStatus.FatalManaged
+                or ScriptPacketStatus.AccessViolation
+                or ScriptPacketStatus.Internal;
         if (fatal)
         {
-            if (!fatalStatus || unchanged || reset || header.RecordCount != 0 ||
-                header.RecordsOffset != 0 || header.PayloadLength == 0 ||
-                header.PayloadLength > MaxUtf8Bytes)
+            if (
+                !fatalStatus
+                || unchanged
+                || reset
+                || header.RecordCount != 0
+                || header.RecordsOffset != 0
+                || header.PayloadLength == 0
+                || header.PayloadLength > MaxUtf8Bytes
+            )
             {
                 throw new InvalidDataException("Script packet FATAL response is not canonical.");
             }
@@ -158,8 +175,7 @@ internal static partial class ScriptPacketWire
         {
             throw new InvalidDataException("Fatal script packet response is missing the FATAL flag.");
         }
-        if (header.Status != ScriptPacketStatus.Ok &&
-            (header.RecordCount != 0 || header.RecordsOffset != 0))
+        if (header.Status != ScriptPacketStatus.Ok && (header.RecordCount != 0 || header.RecordsOffset != 0))
         {
             throw new InvalidDataException("Failed script packet response contains records.");
         }
@@ -174,14 +190,20 @@ internal static partial class ScriptPacketWire
     private static void ValidateDispatchEntry(
         ScriptDispatchPhaseEntry entry,
         ScriptDispatchPhase phase,
-        bool validatePhase)
+        bool validatePhase
+    )
     {
-        const ScriptDispatchEntryFlags known =
-            ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke;
-        if (entry.GcHandle == 0 || entry.EntityBits == 0 || entry.TypeId == 0 ||
-            entry.Flags == ScriptDispatchEntryFlags.None || (entry.Flags & ~known) != 0 ||
-            validatePhase && phase != ScriptDispatchPhase.Update &&
-            (entry.Flags & ScriptDispatchEntryFlags.Start) != 0)
+        const ScriptDispatchEntryFlags known = ScriptDispatchEntryFlags.Start | ScriptDispatchEntryFlags.Invoke;
+        if (
+            entry.GcHandle == 0
+            || entry.EntityBits == 0
+            || entry.TypeId == 0
+            || entry.Flags == ScriptDispatchEntryFlags.None
+            || (entry.Flags & ~known) != 0
+            || validatePhase
+                && phase != ScriptDispatchPhase.Update
+                && (entry.Flags & ScriptDispatchEntryFlags.Start) != 0
+        )
         {
             throw new InvalidDataException("Dispatch phase entry is not canonical.");
         }
@@ -198,10 +220,7 @@ internal static partial class ScriptPacketWire
         }
         if (blob.Page >= FixedArenaMaxPages || blob.Length > MaxFixedBlobBytes)
             throw new InvalidDataException($"{ownerLabel} fixed blob exceeds arena limits.");
-        int endOffset = checked(
-            blob.WordOffset * FixedArenaWordBytes +
-            FixedArenaSlotHeaderBytes +
-            (int)blob.Length);
+        int endOffset = checked(blob.WordOffset * FixedArenaWordBytes + FixedArenaSlotHeaderBytes + (int)blob.Length);
         if (endOffset > FixedArenaPageBytes)
             throw new InvalidDataException($"{ownerLabel} fixed blob overflows its arena page.");
     }
@@ -212,29 +231,34 @@ internal static partial class ScriptPacketWire
             throw new InvalidDataException("Dispatch control uses reserved serial zero.");
         if (record.EntryCount > MaxPhaseEntries)
             throw new InvalidDataException("Dispatch control entry count exceeds the ABI limit.");
-        bool emptyKind = record.Kind is ScriptDispatchControlKind.BeginFrame or
-            ScriptDispatchControlKind.EndFrame or ScriptDispatchControlKind.PumpEvents or
-            ScriptDispatchControlKind.InputFixedStep or ScriptDispatchControlKind.InputProviders;
+        bool emptyKind =
+            record.Kind
+            is ScriptDispatchControlKind.BeginFrame
+                or ScriptDispatchControlKind.EndFrame
+                or ScriptDispatchControlKind.PumpEvents
+                or ScriptDispatchControlKind.InputFixedStep
+                or ScriptDispatchControlKind.InputProviders;
         bool entityDestroyedKind = record.Kind == ScriptDispatchControlKind.EntityDestroyed;
-        bool lifecycleKind = record.Kind is ScriptDispatchControlKind.InvokeMethod or
-            ScriptDispatchControlKind.BindAttachment or
-            ScriptDispatchControlKind.Awake or
-            ScriptDispatchControlKind.Enable or ScriptDispatchControlKind.Disable or
-            ScriptDispatchControlKind.Destroy or
-            ScriptDispatchControlKind.ApplicationQuit or
-            ScriptDispatchControlKind.ApplicationFocusGained or
-            ScriptDispatchControlKind.ApplicationFocusLost;
+        bool lifecycleKind =
+            record.Kind
+            is ScriptDispatchControlKind.InvokeMethod
+                or ScriptDispatchControlKind.BindAttachment
+                or ScriptDispatchControlKind.Awake
+                or ScriptDispatchControlKind.Enable
+                or ScriptDispatchControlKind.Disable
+                or ScriptDispatchControlKind.Destroy
+                or ScriptDispatchControlKind.ApplicationQuit
+                or ScriptDispatchControlKind.ApplicationFocusGained
+                or ScriptDispatchControlKind.ApplicationFocusLost;
         if (emptyKind)
         {
-            if (record.EntriesOffset != 0 || record.EntryCount != 0 ||
-                record.ContextEntityBits != 0)
+            if (record.EntriesOffset != 0 || record.EntryCount != 0 || record.ContextEntityBits != 0)
                 throw new InvalidDataException("Empty dispatch control carries entries or context.");
             return;
         }
         if (entityDestroyedKind)
         {
-            if (record.EntriesOffset != 0 || record.EntryCount != 0 ||
-                record.ContextEntityBits == 0)
+            if (record.EntriesOffset != 0 || record.EntryCount != 0 || record.ContextEntityBits == 0)
                 throw new InvalidDataException("Entity-destroyed dispatch control is not canonical.");
             return;
         }
@@ -246,15 +270,13 @@ internal static partial class ScriptPacketWire
         }
         if (lifecycleKind)
         {
-            if (record.EntriesOffset == 0 || record.EntryCount == 0 ||
-                record.ContextEntityBits != 0)
+            if (record.EntriesOffset == 0 || record.EntryCount == 0 || record.ContextEntityBits != 0)
                 throw new InvalidDataException("Lifecycle dispatch control is not canonical.");
             return;
         }
         if (record.Kind == ScriptDispatchControlKind.RetireReferences)
         {
-            if (record.EntriesOffset == 0 || record.EntryCount == 0 ||
-                record.ContextEntityBits == 0)
+            if (record.EntriesOffset == 0 || record.EntryCount == 0 || record.ContextEntityBits == 0)
                 throw new InvalidDataException("Retirement dispatch control is not canonical.");
             return;
         }
@@ -269,8 +291,13 @@ internal static partial class ScriptPacketWire
 
     private static void ValidateAttachmentEntry(ScriptDispatchAttachmentEntry entry)
     {
-        if (entry.GcHandle == 0 || entry.EntityBits == 0 || entry.TypeId == 0 ||
-            entry.AttachmentIdentity == 0 || entry.Enabled > 1)
+        if (
+            entry.GcHandle == 0
+            || entry.EntityBits == 0
+            || entry.TypeId == 0
+            || entry.AttachmentIdentity == 0
+            || entry.Enabled > 1
+        )
         {
             throw new InvalidDataException("Dispatch attachment entry contains a reserved zero identity.");
         }

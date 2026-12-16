@@ -117,10 +117,7 @@ internal sealed partial class ManagedBehaviorOracle
 
         Operate(() =>
         {
-            _activations.ExitAll(
-                ExitCause.OwnerLost,
-                execution => TaskContext(execution, 0f),
-                HoldExitFailure);
+            _activations.ExitAll(ExitCause.OwnerLost, execution => TaskContext(execution, 0f), HoldExitFailure);
             Phase = ExecutionPhase.Stopped;
         });
     }
@@ -154,14 +151,15 @@ internal sealed partial class ManagedBehaviorOracle
     }
 
     /// <summary>Resets the test parity oracle to its uninitialized state.</summary>
-    public void Reset() => Operate(() =>
-    {
-        TearDown(ExitCause.Reset);
-        _pendingDelta = 0f;
-        _rootRuntime = BuildRegionRuntime(_descriptor.RootRegion);
-        Status = LayerStatus.Running;
-        Phase = ExecutionPhase.Active;
-    });
+    public void Reset() =>
+        Operate(() =>
+        {
+            TearDown(ExitCause.Reset);
+            _pendingDelta = 0f;
+            _rootRuntime = BuildRegionRuntime(_descriptor.RootRegion);
+            Status = LayerStatus.Running;
+            Phase = ExecutionPhase.Active;
+        });
 
     /// <summary>Replaces the graph while preserving the former managed swap semantics.</summary>
     public bool SwapGraph(BehaviorGraphDescriptor descriptor, bool preserveState = false)
@@ -183,10 +181,12 @@ internal sealed partial class ManagedBehaviorOracle
             Status = LayerStatus.Running;
             Phase = ExecutionPhase.Active;
 
-            if (preserveState
+            if (
+                preserveState
                 && previousRootState is not null
                 && _rootRuntime is FsmRegionRuntime fsm
-                && fsm.HasState(previousRootState))
+                && fsm.HasState(previousRootState)
+            )
             {
                 fsm.ForceState(previousRootState);
             }
@@ -204,13 +204,7 @@ internal sealed partial class ManagedBehaviorOracle
         _rootRuntime.Capture(path, nodeStatuses, delays);
 
         var fsm = _rootRuntime as FsmRegionRuntime;
-        return new BehaviorSnapshot(
-            fsm?.CurrentState,
-            fsm?.PreviousState,
-            Status,
-            path,
-            nodeStatuses,
-            delays);
+        return new BehaviorSnapshot(fsm?.CurrentState, fsm?.PreviousState, Status, path, nodeStatuses, delays);
     }
 
     private void RaiseStateChanged(
@@ -219,10 +213,8 @@ internal sealed partial class ManagedBehaviorOracle
         string to,
         int priority,
         bool forced,
-        ulong execution) =>
-        OnStateChanged?.Invoke(
-            this,
-            new StateChangedEventArgs(region, from, to, priority, forced, execution));
+        ulong execution
+    ) => OnStateChanged?.Invoke(this, new StateChangedEventArgs(region, from, to, priority, forced, execution));
 
     private void RaiseTaskExit(string task, ulong execution, LayerStatus status, ExitCause cause)
     {
@@ -237,9 +229,7 @@ internal sealed partial class ManagedBehaviorOracle
 
         try
         {
-            OnTaskExit?.Invoke(
-                this,
-                new TaskExitEventArgs(task, execution, status, cause, _graphRevision));
+            OnTaskExit?.Invoke(this, new TaskExitEventArgs(task, execution, status, cause, _graphRevision));
         }
         catch (Exception failure)
         {
@@ -252,13 +242,17 @@ internal sealed partial class ManagedBehaviorOracle
 
     private Dictionary<LeafRequirement, Func<BehaviorTask>> BindTaskTypes(
         BehaviorGraphDescriptor descriptor,
-        LeafTable leaves)
+        LeafTable leaves
+    )
     {
         var factories = new Dictionary<LeafRequirement, Func<BehaviorTask>>();
-        foreach (BehaviorLeafBinding binding in BehaviorGraphBinding.BindLeaves(
-                     new BehaviorGraphAsset(descriptor),
-                     leaves,
-                     GetType()))
+        foreach (
+            BehaviorLeafBinding binding in BehaviorGraphBinding.BindLeaves(
+                new BehaviorGraphAsset(descriptor),
+                leaves,
+                GetType()
+            )
+        )
         {
             if (binding.TaskFactory is { } factory)
             {
@@ -269,8 +263,7 @@ internal sealed partial class ManagedBehaviorOracle
         return factories;
     }
 
-    private void HoldExitFailure(Exception failure) =>
-        (_exitFailures ??= new List<Exception>()).Add(failure);
+    private void HoldExitFailure(Exception failure) => (_exitFailures ??= new List<Exception>()).Add(failure);
 
     private ulong NextExecution()
     {
@@ -355,10 +348,7 @@ internal sealed partial class ManagedBehaviorOracle
         }
     }
 
-    private static void ValidateFsmRegion(
-        BehaviorGraphDescriptor descriptor,
-        LeafTable leaves,
-        RegionDescriptor region)
+    private static void ValidateFsmRegion(BehaviorGraphDescriptor descriptor, LeafTable leaves, RegionDescriptor region)
     {
         var stateNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var state in region.States)
@@ -366,14 +356,16 @@ internal sealed partial class ManagedBehaviorOracle
             if (!stateNames.Add(state.Name))
             {
                 throw new ArgumentException(
-                    $"State '{state.Name}' is declared more than once in region '{region.Name}'.");
+                    $"State '{state.Name}' is declared more than once in region '{region.Name}'."
+                );
             }
         }
 
         if (region.InitialState is null || !stateNames.Contains(region.InitialState))
         {
             throw new ArgumentException(
-                $"FSM region '{region.Name}' has missing or unknown initial state '{region.InitialState}'.");
+                $"FSM region '{region.Name}' has missing or unknown initial state '{region.InitialState}'."
+            );
         }
 
         foreach (var state in region.States)
@@ -385,7 +377,8 @@ internal sealed partial class ManagedBehaviorOracle
             if (state.Body is not null && !descriptor.TryGetRegion(state.Body, out _))
             {
                 throw new ArgumentException(
-                    $"State '{state.Name}' in region '{region.Name}' references unknown body region '{state.Body}'.");
+                    $"State '{state.Name}' in region '{region.Name}' references unknown body region '{state.Body}'."
+                );
             }
         }
 
@@ -394,40 +387,40 @@ internal sealed partial class ManagedBehaviorOracle
             if (!transition.IsAnyState && !stateNames.Contains(transition.From))
             {
                 throw new ArgumentException(
-                    $"Transition in region '{region.Name}' has unknown source state '{transition.From}'.");
+                    $"Transition in region '{region.Name}' has unknown source state '{transition.From}'."
+                );
             }
 
             if (!stateNames.Contains(transition.To))
             {
                 throw new ArgumentException(
-                    $"Transition in region '{region.Name}' has unknown destination state '{transition.To}'.");
+                    $"Transition in region '{region.Name}' has unknown destination state '{transition.To}'."
+                );
             }
 
             if (transition.Condition is not null && !leaves.HasCondition(transition.Condition))
             {
                 throw new ArgumentException(
-                    $"Transition in region '{region.Name}' references unknown condition '{transition.Condition}'.");
+                    $"Transition in region '{region.Name}' references unknown condition '{transition.Condition}'."
+                );
             }
 
             if (transition.Guard is not null && !leaves.HasCondition(transition.Guard))
             {
                 throw new ArgumentException(
-                    $"Transition in region '{region.Name}' references unknown guard condition '{transition.Guard}'.");
+                    $"Transition in region '{region.Name}' references unknown guard condition '{transition.Guard}'."
+                );
             }
         }
     }
 
-    private static void ValidateActions(
-        LeafTable leaves,
-        RegionDescriptor region,
-        IReadOnlyList<string> actions)
+    private static void ValidateActions(LeafTable leaves, RegionDescriptor region, IReadOnlyList<string> actions)
     {
         foreach (var action in actions)
         {
             if (!leaves.HasAction(action))
             {
-                throw new ArgumentException(
-                    $"Region '{region.Name}' references unknown action '{action}'.");
+                throw new ArgumentException($"Region '{region.Name}' references unknown action '{action}'.");
             }
         }
     }
@@ -436,7 +429,8 @@ internal sealed partial class ManagedBehaviorOracle
         BehaviorGraphDescriptor descriptor,
         LeafTable leaves,
         RegionDescriptor region,
-        BtNode node)
+        BtNode node
+    )
     {
         switch (node.Kind)
         {
@@ -444,7 +438,8 @@ internal sealed partial class ManagedBehaviorOracle
                 if (node.LeafName is null || (node.TaskConfig is null && !leaves.HasTask(node.LeafName)))
                 {
                     throw new ArgumentException(
-                        $"BT region '{region.Name}' references unknown task '{node.LeafName}'.");
+                        $"BT region '{region.Name}' references unknown task '{node.LeafName}'."
+                    );
                 }
 
                 break;
@@ -452,7 +447,8 @@ internal sealed partial class ManagedBehaviorOracle
                 if (node.LeafName is null || !leaves.HasCondition(node.LeafName))
                 {
                     throw new ArgumentException(
-                        $"BT region '{region.Name}' references unknown condition '{node.LeafName}'.");
+                        $"BT region '{region.Name}' references unknown condition '{node.LeafName}'."
+                    );
                 }
 
                 break;
@@ -460,7 +456,8 @@ internal sealed partial class ManagedBehaviorOracle
                 if (node.LeafName is null || !leaves.HasCondition(node.LeafName))
                 {
                     throw new ArgumentException(
-                        $"BT region '{region.Name}' guard references unknown condition '{node.LeafName}'.");
+                        $"BT region '{region.Name}' guard references unknown condition '{node.LeafName}'."
+                    );
                 }
 
                 break;
@@ -468,7 +465,8 @@ internal sealed partial class ManagedBehaviorOracle
                 if (node.LeafName is null || !descriptor.TryGetRegion(node.LeafName, out _))
                 {
                     throw new ArgumentException(
-                        $"BT region '{region.Name}' Run references unknown region '{node.LeafName}'.");
+                        $"BT region '{region.Name}' Run references unknown region '{node.LeafName}'."
+                    );
                 }
 
                 break;
@@ -489,9 +487,7 @@ internal sealed partial class ManagedBehaviorOracle
             throw new ArgumentException($"Unknown region '{regionName}'.");
         }
 
-        return region.Kind == RegionKind.Fsm
-            ? new FsmRegionRuntime(this, region)
-            : new BtRegionRuntime(this, region);
+        return region.Kind == RegionKind.Fsm ? new FsmRegionRuntime(this, region) : new BtRegionRuntime(this, region);
     }
 
     private abstract class RegionRuntime
@@ -514,9 +510,6 @@ internal sealed partial class ManagedBehaviorOracle
 
         public abstract IReadOnlyList<RegionRuntime> ActiveChildren();
 
-        public abstract void Capture(
-            List<string> path,
-            List<BtNodeStatus> nodeStatuses,
-            List<ActiveDelayTimer> delays);
+        public abstract void Capture(List<string> path, List<BtNodeStatus> nodeStatuses, List<ActiveDelayTimer> delays);
     }
 }

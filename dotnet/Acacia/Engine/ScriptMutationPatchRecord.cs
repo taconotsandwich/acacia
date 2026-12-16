@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptMutationPatchRecord(
@@ -6,4 +5,5 @@ internal readonly record struct ScriptMutationPatchRecord(
     ScriptMutationPatchFlags Flags,
     ulong ExpectedFieldRevision,
     uint ValueOffset,
-    uint ValueLength);
+    uint ValueLength
+);

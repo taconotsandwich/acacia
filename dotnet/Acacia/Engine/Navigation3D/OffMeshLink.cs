@@ -34,7 +34,8 @@ public readonly struct OffMeshLink : IEquatable<OffMeshLink>
         bool bidirectional = false,
         byte area = 2,
         float width = 0.5f,
-        string tag = "")
+        string tag = ""
+    )
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(end, nameof(end));

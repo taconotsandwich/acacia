@@ -8,10 +8,12 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRendererFeatureAsset
     [InspectorName("Mode")]
     [InspectorOrder(10)]
     internal AntiAliasingMode mode = AntiAliasingMode.Fxaa;
+
     [SerializeField]
     [InspectorName("Quality")]
     [InspectorOrder(11)]
     internal int quality = 2;
+
     [SerializeField]
     [InspectorName("Sharpness")]
     [InspectorOrder(12)]
@@ -27,8 +29,16 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRendererFeatureAsset
             mode = value;
         }
     }
-    public int Quality { get => quality; set => quality = value; }
-    public float Sharpness { get => sharpness; set => sharpness = value; }
+    public int Quality
+    {
+        get => quality;
+        set => quality = value;
+    }
+    public float Sharpness
+    {
+        get => sharpness;
+        set => sharpness = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.AntiAliasing;
     public override string DisplayName => "Anti-Aliasing";
@@ -41,9 +51,7 @@ public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRendererFeatureAsset
             Setting(nameof(sharpness), Sharpness),
         };
 
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         switch (Mode)
         {

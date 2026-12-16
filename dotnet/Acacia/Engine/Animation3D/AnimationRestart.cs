@@ -7,6 +7,7 @@ public enum AnimationRestart : byte
 {
     /// <summary>Enter it again from its start, fading from the pose it shows.</summary>
     Restart = 0,
+
     /// <summary>Keep its clock and take over the channel, with no fade.</summary>
     Continue = 1,
 }

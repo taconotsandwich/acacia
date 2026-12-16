@@ -109,11 +109,14 @@ public abstract partial class AgentBrain
         // leaves actually bound into the table is the AOT-safe, equivalent check.
         BehaviorGraphBinding.BindLeaves(asset, table, GetType());
 
-        if (asset.TargetBrain is { Length: > 0 } targetBrain &&
-            !string.Equals(targetBrain, GetType().FullName, StringComparison.Ordinal))
+        if (
+            asset.TargetBrain is { Length: > 0 } targetBrain
+            && !string.Equals(targetBrain, GetType().FullName, StringComparison.Ordinal)
+        )
         {
             throw new InvalidOperationException(
-                $"Behavior graph authored for '{targetBrain}' cannot be assigned to brain '{GetType().FullName}'.");
+                $"Behavior graph authored for '{targetBrain}' cannot be assigned to brain '{GetType().FullName}'."
+            );
         }
     }
 
@@ -127,8 +130,7 @@ public abstract partial class AgentBrain
         using var handle = Assets.Load(graph);
         if (!handle.IsLoaded)
         {
-            throw new InvalidOperationException(
-                handle.Error ?? $"Behavior graph asset '{graph}' could not be loaded.");
+            throw new InvalidOperationException(handle.Error ?? $"Behavior graph asset '{graph}' could not be loaded.");
         }
 
         return handle.Asset;
@@ -140,7 +142,8 @@ public abstract partial class AgentBrain
             AssetRef<BehaviorGraphAsset> @ref,
             BehaviorGraphAsset asset,
             LeafTable table,
-            bool preserveState)
+            bool preserveState
+        )
         {
             Ref = @ref;
             Asset = asset;

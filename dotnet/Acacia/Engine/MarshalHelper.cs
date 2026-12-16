@@ -28,7 +28,8 @@ public static class MarshalHelper
     /// <summary>Retrieve the behaviour from a GCHandle integer value.</summary>
     public static AcaciaScript? GetBehaviour(ulong handleValue)
     {
-        if (handleValue == 0) return null;
+        if (handleValue == 0)
+            return null;
         lock (Gate)
         {
             if (!Allocated.Contains(handleValue))
@@ -41,7 +42,8 @@ public static class MarshalHelper
     /// <summary>Free a GCHandle by its integer value.</summary>
     public static void Free(ulong handleValue)
     {
-        if (handleValue == 0) return;
+        if (handleValue == 0)
+            return;
         lock (Gate)
         {
             if (!Allocated.Contains(handleValue))
@@ -78,8 +80,7 @@ public static class MarshalHelper
         {
             failures = new List<Exception>
             {
-                new InvalidOperationException(
-                    $"Administrative play exit left {remaining} allocated GC handle(s)."),
+                new InvalidOperationException($"Administrative play exit left {remaining} allocated GC handle(s)."),
             };
         }
         if (failures is not null)

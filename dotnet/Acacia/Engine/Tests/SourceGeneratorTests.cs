@@ -50,24 +50,26 @@ public partial class SourceGeneratorTests
             "FieldlessManifestTest",
             new[] { CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken) },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
             out ImmutableArray<Diagnostic> diagnostics,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        string source = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string source = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         Assert.Empty(manifest.RootElement.GetProperty("referenceTypes").EnumerateArray());
@@ -78,21 +80,18 @@ public partial class SourceGeneratorTests
         Assert.Equal(0, type.GetProperty("dynamicFields").GetArrayLength());
         Assert.Equal(0, type.GetProperty("aggregateFields").GetArrayLength());
 
-        string serializer = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "ScriptSerializer.g.cs")
+        string serializer = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
         Assert.Contains("ScriptSerializer.RegisterGeneratedModule(", serializer, StringComparison.Ordinal);
         Assert.Contains(
             "TreeSerializer.WriteTable((global::Game.Marker)instance)",
             serializer,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains("\"FieldlessManifestTest\"", serializer, StringComparison.Ordinal);
         Assert.Contains("\"Game.Marker\"", serializer, StringComparison.Ordinal);
-        Assert.Contains(
-            "runtimeType == typeof(global::Game.Marker)",
-            serializer,
-            StringComparison.Ordinal);
+        Assert.Contains("runtimeType == typeof(global::Game.Marker)", serializer, StringComparison.Ordinal);
         Assert.DoesNotContain("GeneratedSerialize", serializer, StringComparison.Ordinal);
         Assert.DoesNotContain("GeneratedDeserialize", serializer, StringComparison.Ordinal);
         Assert.DoesNotContain("GeneratedTypeName", serializer, StringComparison.Ordinal);
@@ -119,15 +118,15 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA015");
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        string source = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
+        string source = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
@@ -170,15 +169,15 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Id == "ACACIA015");
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        string source = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
+        string source = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         JsonElement type = Assert.Single(manifest.RootElement.GetProperty("types").EnumerateArray());
@@ -210,9 +209,7 @@ public partial class SourceGeneratorTests
             """;
 
         RunBehaviourGenerator(userCode, out _, out ImmutableArray<Diagnostic> diagnostics);
-        Diagnostic[] replicationErrors = diagnostics
-            .Where(diagnostic => diagnostic.Id == "ACACIA015")
-            .ToArray();
+        Diagnostic[] replicationErrors = diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA015").ToArray();
         Assert.Equal(6, replicationErrors.Length);
         Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Hidden"));
         Assert.Contains(replicationErrors, diagnostic => diagnostic.GetMessage().Contains("Excluded"));
@@ -237,39 +234,40 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics
+        );
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string serializer = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "ScriptSerializer.g.cs")
+        string serializer = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
         Assert.Contains(
             "runtimeType == typeof(global::SerializerInheritance.ConcreteBase)",
             serializer,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.Contains(
             "runtimeType == typeof(global::SerializerInheritance.ConcreteDerived)",
             serializer,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "case global::SerializerInheritance.ConcreteBase",
-            serializer,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("case global::SerializerInheritance.ConcreteBase", serializer, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "case global::SerializerInheritance.ConcreteDerived",
             serializer,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
     public void ReferenceAttribute_IsFieldOnlyAndNonRepeatable()
     {
         AttributeUsageAttribute usage = Assert.IsType<AttributeUsageAttribute>(
-            Attribute.GetCustomAttribute(typeof(ReferenceAttribute), typeof(AttributeUsageAttribute)));
+            Attribute.GetCustomAttribute(typeof(ReferenceAttribute), typeof(AttributeUsageAttribute))
+        );
 
         Assert.Equal(AttributeTargets.Field, usage.ValidOn);
         Assert.False(usage.AllowMultiple);
@@ -307,37 +305,43 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
         const string canonicalName = "FactoryGame.Container.Payload";
         ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(canonicalName));
-        string source = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
+        string source = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
             .SourceText.ToString();
-        string expected = $$"""
-            // <auto-generated/>
-            #nullable enable
+        string expected =
+            $$"""
+                // <auto-generated/>
+                #nullable enable
 
-            namespace Acacia.Engine
-            {
-                [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-                internal static class GeneratedReferenceFactoryRegistration
+                namespace Acacia.Engine
                 {
-                    private static ulong Type_{{typeId:X16}} => 0UL;
-
-                    internal static void RegisterAll()
+                    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+                    internal static class GeneratedReferenceFactoryRegistration
                     {
-                        ScriptReferenceRuntime.RegisterFactory<global::FactoryGame.Container.Payload>(0x{{typeId:X16}}UL, Type_{{typeId:X16}}, "FactoryGame.Container.Payload", static () => new global::FactoryGame.Container.Payload());
+                        private static ulong Type_{{typeId:X16}} => 0UL;
+
+                        internal static void RegisterAll()
+                        {
+                            {{
+                                "ScriptReferenceRuntime.RegisterFactory<global::FactoryGame.Container.Payload>("
+                                + $"0x{typeId:X16}UL, Type_{typeId:X16}, \"FactoryGame.Container.Payload\", "
+                                + "static () => new global::FactoryGame.Container.Payload());"
+                            }}
+                        }
                     }
                 }
-            }
-            """ + System.Environment.NewLine;
+                """
+            + System.Environment.NewLine;
         Assert.Equal(expected.ReplaceLineEndings(), source.ReplaceLineEndings());
         Assert.DoesNotContain("UnrelatedAggregate", source, StringComparison.Ordinal);
     }
@@ -396,16 +400,16 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             userCode,
             out Compilation outputCompilation,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string source = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string source = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument manifest = JsonDocument.Parse(ExtractGeneratedConstString(source, "Json"));
         JsonElement root = manifest.RootElement;
@@ -413,25 +417,36 @@ public partial class SourceGeneratorTests
         JsonElement[] referenceTypes = root.GetProperty("referenceTypes").EnumerateArray().ToArray();
         Assert.Equal(
             new[] { "ReferenceGame.Buff", "ReferenceGame.Fire", "ReferenceGame.Ice" },
-            referenceTypes.Select(type => type.GetProperty("fullName").GetString()).ToArray());
+            referenceTypes.Select(type => type.GetProperty("fullName").GetString()).ToArray()
+        );
         Assert.All(referenceTypes, type => Assert.True(type.GetProperty("factoryEligible").GetBoolean()));
-        JsonElement ice = referenceTypes.Single(
-            type => type.GetProperty("fullName").GetString() == "ReferenceGame.Ice");
+        JsonElement ice = referenceTypes.Single(type =>
+            type.GetProperty("fullName").GetString() == "ReferenceGame.Ice"
+        );
         Assert.False(ice.TryGetProperty("typeAliases", out _));
-        JsonElement iceModifier = ice.GetProperty("fixedFields").EnumerateArray()
+        JsonElement iceModifier = ice.GetProperty("fixedFields")
+            .EnumerateArray()
             .Single(field => field.GetProperty("name").GetString() == "Modifier");
         Assert.Equal(20, iceModifier.GetProperty("typeTag").GetInt32());
-        Assert.Equal("ReferenceGame.IModifier", iceModifier
-            .GetProperty("referenceContract").GetProperty("declaredType").GetString());
-        Assert.Equal("ReferenceGame.Buff", Assert.Single(iceModifier
-            .GetProperty("referenceContract").GetProperty("implementers").EnumerateArray())
-            .GetProperty("fullName").GetString());
-        JsonElement iceSlow = ice.GetProperty("fixedFields").EnumerateArray()
+        Assert.Equal(
+            "ReferenceGame.IModifier",
+            iceModifier.GetProperty("referenceContract").GetProperty("declaredType").GetString()
+        );
+        Assert.Equal(
+            "ReferenceGame.Buff",
+            Assert
+                .Single(iceModifier.GetProperty("referenceContract").GetProperty("implementers").EnumerateArray())
+                .GetProperty("fullName")
+                .GetString()
+        );
+        JsonElement iceSlow = ice.GetProperty("fixedFields")
+            .EnumerateArray()
             .Single(field => field.GetProperty("name").GetString() == "Slow");
         Assert.Equal(JsonValueKind.Null, iceSlow.GetProperty("referenceContract").ValueKind);
 
         JsonElement script = Assert.Single(root.GetProperty("types").EnumerateArray());
-        Dictionary<string, JsonElement> fixedFields = script.GetProperty("fixedFields")
+        Dictionary<string, JsonElement> fixedFields = script
+            .GetProperty("fixedFields")
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
         Assert.Equal(20, fixedFields["Current"].GetProperty("typeTag").GetInt32());
@@ -440,31 +455,40 @@ public partial class SourceGeneratorTests
         Assert.Equal(JsonValueKind.Null, fixedFields["Current"].GetProperty("defaultValue").ValueKind);
         Assert.Equal(20, fixedFields["Data.Nested"].GetProperty("typeTag").GetInt32());
         Assert.Equal(new[] { "Data", "Nested" }, JsonStrings(fixedFields["Data.Nested"], "memberPath"));
-        Assert.All(
-            new[] { "Array", "List", "Set", "Map" },
-            name => Assert.False(fixedFields.ContainsKey(name), $"{name} must not also receive a fixed RID slot"));
+        Assert.All(new[] { "Array", "List", "Set", "Map" }, name =>
+            Assert.False(fixedFields.ContainsKey(name), $"{name} must not also receive a fixed RID slot")
+        );
 
-        Dictionary<string, JsonElement> dynamicFields = script.GetProperty("dynamicFields")
+        Dictionary<string, JsonElement> dynamicFields = script
+            .GetProperty("dynamicFields")
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
         Assert.Equal(20, dynamicFields["Array"].GetProperty("elementTag").GetInt32());
         Assert.Equal(20, dynamicFields["List"].GetProperty("elementTag").GetInt32());
         Assert.Equal(20, dynamicFields["Set"].GetProperty("elementTag").GetInt32());
         Assert.Equal(20, dynamicFields["Map"].GetProperty("valueTag").GetInt32());
-        Assert.All(
-            new[] { "Array", "List", "Set", "Map" },
-            name => Assert.Equal("ReferenceGame.IAbility", dynamicFields[name]
-                .GetProperty("referenceContract").GetProperty("declaredType").GetString()));
+        Assert.All(new[] { "Array", "List", "Set", "Map" }, name =>
+            Assert.Equal(
+                "ReferenceGame.IAbility",
+                dynamicFields[name].GetProperty("referenceContract").GetProperty("declaredType").GetString()
+            )
+        );
 
         JsonElement holders = dynamicFields["Holders"];
         Assert.Equal(19, holders.GetProperty("elementTag").GetInt32());
         Assert.Equal(JsonValueKind.Null, holders.GetProperty("referenceContract").ValueKind);
-        JsonElement nestedLeaf = holders.GetProperty("elementLayout").EnumerateArray()
+        JsonElement nestedLeaf = holders
+            .GetProperty("elementLayout")
+            .EnumerateArray()
             .Single(leaf => leaf.GetProperty("path").GetString() == "Nested");
         Assert.Equal(20, nestedLeaf.GetProperty("tag").GetInt32());
-        Assert.Equal("ReferenceGame.IAbility", nestedLeaf
-            .GetProperty("referenceContract").GetProperty("declaredType").GetString());
-        JsonElement countLeaf = holders.GetProperty("elementLayout").EnumerateArray()
+        Assert.Equal(
+            "ReferenceGame.IAbility",
+            nestedLeaf.GetProperty("referenceContract").GetProperty("declaredType").GetString()
+        );
+        JsonElement countLeaf = holders
+            .GetProperty("elementLayout")
+            .EnumerateArray()
             .Single(leaf => leaf.GetProperty("path").GetString() == "Count");
         Assert.Equal(JsonValueKind.Null, countLeaf.GetProperty("referenceContract").ValueKind);
 
@@ -476,32 +500,49 @@ public partial class SourceGeneratorTests
             .ToArray();
         Assert.Equal(new[] { "ReferenceGame.Fire", "ReferenceGame.Ice" }, abilityImplementers);
 
-        string descriptorSource = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "GeneratedDescriptorManifest.g.cs")
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using JsonDocument descriptor = JsonDocument.Parse(
-            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
-        Dictionary<string, JsonElement> descriptorFields = Assert.Single(
-                descriptor.RootElement.GetProperty("components").EnumerateArray())
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson")
+        );
+        Dictionary<string, JsonElement> descriptorFields = Assert
+            .Single(descriptor.RootElement.GetProperty("components").EnumerateArray())
             .GetProperty("fields")
             .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
         string abilityDescriptor = ReferenceDescriptorJson(
             "ReferenceGame.IAbility",
             "ReferenceGame.Fire",
-            "ReferenceGame.Ice");
+            "ReferenceGame.Ice"
+        );
         Assert.Equal(abilityDescriptor, descriptorFields["Current"].GetProperty("ty").GetRawText());
-        Assert.Equal(abilityDescriptor, descriptorFields["Array"]
-            .GetProperty("ty").GetProperty("element").GetRawText());
-        Assert.Equal(abilityDescriptor, descriptorFields["Map"]
-            .GetProperty("ty").GetProperty("element").GetProperty("fields")[1]
-            .GetProperty("ty").GetRawText());
-        Assert.Equal(abilityDescriptor, descriptorFields["Data"]
-            .GetProperty("ty").GetProperty("fields")[0].GetProperty("ty").GetRawText());
-        Assert.Equal(abilityDescriptor, descriptorFields["Holders"]
-            .GetProperty("ty").GetProperty("element").GetProperty("fields")[0]
-            .GetProperty("ty").GetRawText());
+        Assert.Equal(
+            abilityDescriptor,
+            descriptorFields["Array"].GetProperty("ty").GetProperty("element").GetRawText()
+        );
+        Assert.Equal(
+            abilityDescriptor,
+            descriptorFields["Map"]
+                .GetProperty("ty")
+                .GetProperty("element")
+                .GetProperty("fields")[1]
+                .GetProperty("ty")
+                .GetRawText()
+        );
+        Assert.Equal(
+            abilityDescriptor,
+            descriptorFields["Data"].GetProperty("ty").GetProperty("fields")[0].GetProperty("ty").GetRawText()
+        );
+        Assert.Equal(
+            abilityDescriptor,
+            descriptorFields["Holders"]
+                .GetProperty("ty")
+                .GetProperty("element")
+                .GetProperty("fields")[0]
+                .GetProperty("ty")
+                .GetRawText()
+        );
     }
 
     [Fact]
@@ -539,23 +580,33 @@ public partial class SourceGeneratorTests
         Diagnostic[] referenceDiagnostics = diagnostics
             .Where(diagnostic => diagnostic.Id is "ACACIA012" or "ACACIA013" or "ACACIA014")
             .ToArray();
-        Assert.Contains(referenceDiagnostics, diagnostic => diagnostic.Id == "ACACIA012" &&
-            diagnostic.GetMessage().Contains("ValueThing", StringComparison.Ordinal));
-        Assert.Contains(referenceDiagnostics, diagnostic => diagnostic.Id == "ACACIA013" &&
-            diagnostic.GetMessage().Contains("GenericThing", StringComparison.Ordinal));
-        Assert.Contains(referenceDiagnostics, diagnostic => diagnostic.Id == "ACACIA013" &&
-            diagnostic.GetMessage().Contains("MissingSerializable", StringComparison.Ordinal));
-        Assert.Contains(referenceDiagnostics, diagnostic => diagnostic.Id == "ACACIA013" &&
-            diagnostic.GetMessage().Contains("MissingFactory", StringComparison.Ordinal));
-        Assert.Contains(referenceDiagnostics, diagnostic => diagnostic.Id == "ACACIA013" &&
-            diagnostic.GetMessage().Contains("Dictionary reference keys", StringComparison.Ordinal));
-        Assert.Contains(referenceDiagnostics, diagnostic => diagnostic.Id == "ACACIA012" &&
-            diagnostic.GetMessage().Contains("System.Int32", StringComparison.Ordinal));
+        Assert.Contains(referenceDiagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA012" && diagnostic.GetMessage().Contains("ValueThing", StringComparison.Ordinal)
+        );
+        Assert.Contains(referenceDiagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA013" && diagnostic.GetMessage().Contains("GenericThing", StringComparison.Ordinal)
+        );
+        Assert.Contains(referenceDiagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA013"
+            && diagnostic.GetMessage().Contains("MissingSerializable", StringComparison.Ordinal)
+        );
+        Assert.Contains(referenceDiagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA013" && diagnostic.GetMessage().Contains("MissingFactory", StringComparison.Ordinal)
+        );
+        Assert.Contains(referenceDiagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA013"
+            && diagnostic.GetMessage().Contains("Dictionary reference keys", StringComparison.Ordinal)
+        );
+        Assert.Contains(referenceDiagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA012" && diagnostic.GetMessage().Contains("System.Int32", StringComparison.Ordinal)
+        );
         Assert.Equal(2, referenceDiagnostics.Count(diagnostic => diagnostic.Id == "ACACIA014"));
-        Assert.DoesNotContain(
-            diagnostics,
-            diagnostic => diagnostic.Id == "ACACIA014" &&
-                (diagnostic.GetMessage().Contains("ValidNull", StringComparison.Ordinal) ||
-                    diagnostic.GetMessage().Contains("ValidDefault", StringComparison.Ordinal)));
+        Assert.DoesNotContain(diagnostics, diagnostic =>
+            diagnostic.Id == "ACACIA014"
+            && (
+                diagnostic.GetMessage().Contains("ValidNull", StringComparison.Ordinal)
+                || diagnostic.GetMessage().Contains("ValidDefault", StringComparison.Ordinal)
+            )
+        );
     }
 }

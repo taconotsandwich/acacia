@@ -21,7 +21,8 @@ internal static partial class ScriptPacketWire
             ReadOwnerKey(source),
             BinaryPrimitives.ReadUInt64LittleEndian(source[48..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[56..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[60..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[60..])
+        );
     }
 
     internal static void WriteMutationPatch(Span<byte> destination, ScriptMutationPatchRecord record)
@@ -53,7 +54,8 @@ internal static partial class ScriptPacketWire
             flags,
             BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[16..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[20..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[20..])
+        );
     }
 
     internal static void WriteOwnerRevision(Span<byte> destination, ScriptOwnerRevisionRecord record)
@@ -77,7 +79,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[56..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[64..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[72..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[76..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[76..])
+        );
     }
 
     internal static void WritePatchResult(Span<byte> destination, ScriptPatchResultRecord record)
@@ -96,14 +99,10 @@ internal static partial class ScriptPacketWire
         uint fieldId = BinaryPrimitives.ReadUInt32LittleEndian(source);
         if (fieldId == 0 || BinaryPrimitives.ReadUInt32LittleEndian(source[4..]) != 0)
             throw new InvalidDataException("Script patch result is not canonical.");
-        return new ScriptPatchResultRecord(
-            fieldId,
-            BinaryPrimitives.ReadUInt64LittleEndian(source[8..]));
+        return new ScriptPatchResultRecord(fieldId, BinaryPrimitives.ReadUInt64LittleEndian(source[8..]));
     }
 
-    internal static void WriteInstallHandleRequest(
-        Span<byte> destination,
-        ScriptInstallHandleRequestRecord record)
+    internal static void WriteInstallHandleRequest(Span<byte> destination, ScriptInstallHandleRequestRecord record)
     {
         RequireDestination(destination, InstallHandleRequestSize, nameof(destination));
         destination[..InstallHandleRequestSize].Clear();
@@ -118,12 +117,11 @@ internal static partial class ScriptPacketWire
         return new ScriptInstallHandleRequestRecord(
             ReadOwnerKey(source),
             BinaryPrimitives.ReadUInt64LittleEndian(source[48..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[56..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(source[56..])
+        );
     }
 
-    internal static void WriteInstallHandleResult(
-        Span<byte> destination,
-        ScriptInstallHandleResultRecord record)
+    internal static void WriteInstallHandleResult(Span<byte> destination, ScriptInstallHandleResultRecord record)
     {
         RequireDestination(destination, InstallHandleResultSize, nameof(destination));
         destination[..InstallHandleResultSize].Clear();
@@ -138,15 +136,20 @@ internal static partial class ScriptPacketWire
         if (BinaryPrimitives.ReadUInt32LittleEndian(source[20..]) != 0)
             throw new InvalidDataException("Script handle-install result reserved bytes are nonzero.");
         var flags = (ScriptInstallHandleResultFlags)BinaryPrimitives.ReadUInt32LittleEndian(source[16..]);
-        if ((flags & ~(ScriptInstallHandleResultFlags.InstalledCandidate |
-            ScriptInstallHandleResultFlags.ExistingWinner)) != 0)
+        if (
+            (
+                flags
+                & ~(ScriptInstallHandleResultFlags.InstalledCandidate | ScriptInstallHandleResultFlags.ExistingWinner)
+            ) != 0
+        )
         {
             throw new InvalidDataException("Script handle-install result carries unknown flags.");
         }
         return new ScriptInstallHandleResultRecord(
             BinaryPrimitives.ReadUInt64LittleEndian(source),
             BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
-            flags);
+            flags
+        );
     }
 
     internal static void WritePrepare(Span<byte> destination, ScriptPrepareRecord record)
@@ -178,7 +181,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt32LittleEndian(source[80..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[84..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[88..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[92..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[92..])
+        );
     }
 
     internal static void WriteAdoptNode(Span<byte> destination, ScriptAdoptNodeRecord record)
@@ -211,7 +215,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[24..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[28..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[32..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[32..])
+        );
     }
 
     internal static void WriteAdoptField(Span<byte> destination, ScriptAdoptFieldRecord record)
@@ -241,12 +246,11 @@ internal static partial class ScriptPacketWire
             fieldId,
             BinaryPrimitives.ReadUInt32LittleEndian(source[8..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[12..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[16..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[16..])
+        );
     }
 
-    internal static void WritePrepareReceipt(
-        Span<byte> destination,
-        ScriptPrepareReceiptRecord record)
+    internal static void WritePrepareReceipt(Span<byte> destination, ScriptPrepareReceiptRecord record)
     {
         RequireDestination(destination, PrepareReceiptSize, nameof(destination));
         destination[..PrepareReceiptSize].Clear();
@@ -264,9 +268,16 @@ internal static partial class ScriptPacketWire
     {
         RequireSource(source, PrepareReceiptSize, nameof(source));
         var flags = (ScriptPrepareReceiptFlags)BinaryPrimitives.ReadUInt32LittleEndian(source[28..]);
-        if ((flags & ~(ScriptPrepareReceiptFlags.CreatedTable |
-            ScriptPrepareReceiptFlags.NoTable |
-            ScriptPrepareReceiptFlags.HasRetirements)) != 0)
+        if (
+            (
+                flags
+                & ~(
+                    ScriptPrepareReceiptFlags.CreatedTable
+                    | ScriptPrepareReceiptFlags.NoTable
+                    | ScriptPrepareReceiptFlags.HasRetirements
+                )
+            ) != 0
+        )
         {
             throw new InvalidDataException("Script prepare receipt carries unknown flags.");
         }
@@ -278,7 +289,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt32LittleEndian(source[24..]),
             flags,
             BinaryPrimitives.ReadUInt64LittleEndian(source[32..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[40..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(source[40..])
+        );
     }
 
     internal static void WritePreparedPlan(Span<byte> destination, ScriptPreparedPlanRecord record)
@@ -302,12 +314,11 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt32LittleEndian(source[16..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[20..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[24..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[28..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[28..])
+        );
     }
 
-    internal static void WriteAdoptionIdentity(
-        Span<byte> destination,
-        ScriptAdoptionIdentityRecord record)
+    internal static void WriteAdoptionIdentity(Span<byte> destination, ScriptAdoptionIdentityRecord record)
     {
         RequireDestination(destination, AdoptionIdentitySize, nameof(destination));
         if (record.LocalId == 0)
@@ -331,12 +342,11 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[32..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(source[32..])
+        );
     }
 
-    internal static void WriteRetirementIdentity(
-        Span<byte> destination,
-        ScriptRetirementIdentityRecord record)
+    internal static void WriteRetirementIdentity(Span<byte> destination, ScriptRetirementIdentityRecord record)
     {
         RequireDestination(destination, RetirementIdentitySize, nameof(destination));
         destination[..RetirementIdentitySize].Clear();
@@ -352,8 +362,10 @@ internal static partial class ScriptPacketWire
     {
         RequireSource(source, RetirementIdentitySize, nameof(source));
         uint reasonValue = BinaryPrimitives.ReadUInt32LittleEndian(source[40..]);
-        if (reasonValue > (uint)ScriptRetirementReason.PlayExit ||
-            BinaryPrimitives.ReadUInt32LittleEndian(source[44..]) != 0)
+        if (
+            reasonValue > (uint)ScriptRetirementReason.PlayExit
+            || BinaryPrimitives.ReadUInt32LittleEndian(source[44..]) != 0
+        )
         {
             throw new InvalidDataException("Script retirement identity is not canonical.");
         }
@@ -363,7 +375,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[32..]),
-            (ScriptRetirementReason)reasonValue);
+            (ScriptRetirementReason)reasonValue
+        );
     }
 
     internal static void WriteCommitBody(Span<byte> destination, ScriptCommitBodyRecord record)
@@ -391,7 +404,8 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt32LittleEndian(source[32..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[36..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[40..]),
-            BinaryPrimitives.ReadUInt32LittleEndian(source[44..]));
+            BinaryPrimitives.ReadUInt32LittleEndian(source[44..])
+        );
     }
 
     internal static void WriteCommitHandle(Span<byte> destination, ScriptCommitHandleRecord record)
@@ -423,12 +437,11 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[32..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[40..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(source[40..])
+        );
     }
 
-    internal static void WriteCommitReceipt(
-        Span<byte> destination,
-        ScriptCommitReceiptRecord record)
+    internal static void WriteCommitReceipt(Span<byte> destination, ScriptCommitReceiptRecord record)
     {
         RequireDestination(destination, CommitReceiptSize, nameof(destination));
         destination[..CommitReceiptSize].Clear();
@@ -451,7 +464,7 @@ internal static partial class ScriptPacketWire
             BinaryPrimitives.ReadUInt64LittleEndian(source[24..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[32..]),
             BinaryPrimitives.ReadUInt32LittleEndian(source[36..]),
-            BinaryPrimitives.ReadUInt64LittleEndian(source[40..]));
+            BinaryPrimitives.ReadUInt64LittleEndian(source[40..])
+        );
     }
-
 }

@@ -16,7 +16,9 @@ public class AudioMixerSettingsAsset : AcaciaDataAsset, ISerializationCallbacks
     /// <summary>Maximum number of simultaneously audible voices sent to the audio device.</summary>
     public int physical_voices = 64;
 
-    /// <summary>Maximum number of tracked voices, including those virtualized when exceeding physical voice count.</summary>
+    /// <summary>
+    /// Maximum number of tracked voices, including those virtualized when exceeding physical voice count.
+    /// </summary>
     public int virtual_voices = 512;
 
     public int command_queue_capacity = 4096;
@@ -48,9 +50,12 @@ public class AudioMixerSettingsAsset : AcaciaDataAsset, ISerializationCallbacks
     public AudioOutputMode output_mode = AudioOutputMode.Realtime;
 
     public AudioMasterConfig master = new();
-    public AudioBusConfig[] buses = [
-        new() { name = "Music" }, new() { name = "SFX" },
-        new() { name = "Voice" }, new() { name = "UI" },
+    public AudioBusConfig[] buses =
+    [
+        new() { name = "Music" },
+        new() { name = "SFX" },
+        new() { name = "Voice" },
+        new() { name = "UI" },
     ];
     public AudioRetiredBusConfig[] retired_buses = [];
     public AudioSendConfig[] sends = [];

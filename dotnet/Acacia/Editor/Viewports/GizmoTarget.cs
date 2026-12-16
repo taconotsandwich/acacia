@@ -12,7 +12,7 @@ namespace Acacia.Editor.Viewports;
 public sealed class GizmoTarget<T>
     where T : AcaciaScript
 {
-    private readonly JsonElement fields;
+    private readonly JsonElement _fields;
 
     internal GizmoTarget(NodeRef node, Vector3 position, Quaternion rotation, Vector3 scale, JsonElement fields)
     {
@@ -20,7 +20,7 @@ public sealed class GizmoTarget<T>
         Position = position;
         Rotation = rotation;
         Scale = scale;
-        this.fields = fields;
+        _fields = fields;
     }
 
     /// <summary>The node the script is on.</summary>
@@ -38,10 +38,11 @@ public sealed class GizmoTarget<T>
     /// <summary>The value authored for the script field <paramref name="field"/>, by its serialized name.</summary>
     public TValue Get<TValue>(string field)
     {
-        if (fields.ValueKind != JsonValueKind.Object || !fields.TryGetProperty(field, out var value))
+        if (_fields.ValueKind != JsonValueKind.Object || !_fields.TryGetProperty(field, out var value))
         {
             throw new KeyNotFoundException(
-                $"Node '{Node.Value}' has no authored value for field '{field}' of {typeof(T).FullName}.");
+                $"Node '{Node.Value}' has no authored value for field '{field}' of {typeof(T).FullName}."
+            );
         }
 
         return value.Deserialize<TValue>()!;

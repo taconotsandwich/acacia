@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptAdoptNodeRecord(
@@ -8,4 +7,5 @@ internal readonly record struct ScriptAdoptNodeRecord(
     ulong ExpectedLayoutId,
     uint FixedOffset,
     uint FixedLength,
-    uint DynamicCount);
+    uint DynamicCount
+);

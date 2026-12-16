@@ -10,8 +10,9 @@ public sealed class AudioCommandReplayResultsTests
     {
         if (System.Environment.GetEnvironmentVariable("ACACIA_COMMAND_REPLAY_REQUIRE_NO_REFLECTION") == "1")
             Assert.False(JsonSerializer.IsReflectionEnabledByDefault);
-        using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,
-            "Fixtures", $"audio-command-{name}.json")));
+        using var document = JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", $"audio-command-{name}.json"))
+        );
         var root = document.RootElement.Clone();
         return (AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(root.GetProperty("log").GetRawText())), root);
     }
@@ -19,8 +20,7 @@ public sealed class AudioCommandReplayResultsTests
     private static float[] Samples(JsonElement root, string name) =>
         root.GetProperty(name).EnumerateArray().Select(value => value.GetSingle()).ToArray();
 
-    private static void AssertSpectrum(float[] expected, float[] expectedPhases,
-        float[] actual, float[] actualPhases)
+    private static void AssertSpectrum(float[] expected, float[] expectedPhases, float[] actual, float[] actualPhases)
     {
         Assert.Equal(expected.Length, actual.Length);
         Assert.Equal(expected.Length, expectedPhases.Length);
@@ -30,28 +30,32 @@ public sealed class AudioCommandReplayResultsTests
         for (int i = 0; i < expected.Length; i++)
         {
             Assert.InRange(MathF.Abs(expected[i] - actual[i]), 0, 0.000001f);
-            Assert.InRange(MathF.Abs(expected[i] * MathF.Cos(expectedPhases[i])
-                - actual[i] * MathF.Cos(actualPhases[i])), 0, 0.000001f);
-            Assert.InRange(MathF.Abs(expected[i] * MathF.Sin(expectedPhases[i])
-                - actual[i] * MathF.Sin(actualPhases[i])), 0, 0.000001f);
+            Assert.InRange(
+                MathF.Abs(expected[i] * MathF.Cos(expectedPhases[i]) - actual[i] * MathF.Cos(actualPhases[i])),
+                0,
+                0.000001f
+            );
+            Assert.InRange(
+                MathF.Abs(expected[i] * MathF.Sin(expectedPhases[i]) - actual[i] * MathF.Sin(actualPhases[i])),
+                0,
+                0.000001f
+            );
         }
     }
 
     [Fact]
     public void SpectrumComparison_HandlesQuietBinsAndWrappedPhasesButRejectsSignalErrors()
     {
-        AssertSpectrum([0.00000006f, 0.5f], [1.72f, MathF.PI],
-            [0.00000005f, 0.5f], [2.92f, -MathF.PI]);
-        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
-            AssertSpectrum([0.5f], [0f], [0.5f], [0.01f]));
-        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
-            AssertSpectrum([0.5f], [0f], [0.51f], [0f]));
+        AssertSpectrum([0.00000006f, 0.5f], [1.72f, MathF.PI], [0.00000005f, 0.5f], [2.92f, -MathF.PI]);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertSpectrum([0.5f], [0f], [0.5f], [0.01f]));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertSpectrum([0.5f], [0f], [0.51f], [0f]));
     }
 
     private static void Finish(AudioCommandReplay replay)
     {
         float[] buffer = new float[674];
-        while (!replay.IsFinished) replay.Render(buffer);
+        while (!replay.IsFinished)
+            replay.Render(buffer);
     }
 
     [Fact]
@@ -75,11 +79,18 @@ public sealed class AudioCommandReplayResultsTests
         var histogram = new AudioLoudnessHistogram();
         Assert.True(replay.ReadLoudnessHistogram(ids[1], histogram));
         Assert.Equal(loudness, histogram.Snapshot);
-        Assert.Equal(expected.GetProperty("histogram").EnumerateArray().Select(value => value.GetUInt64()), histogram.Counts);
+        Assert.Equal(
+            expected.GetProperty("histogram").EnumerateArray().Select(value => value.GetUInt64()),
+            histogram.Counts
+        );
         var spectrum = new AudioSpectrumSnapshot();
         Assert.True(replay.ReadSpectrum(ids[2], spectrum));
-        AssertSpectrum(Samples(expected, "spectrum"), Samples(expected, "spectrum_phase"),
-            spectrum.Magnitudes, spectrum.Phases);
+        AssertSpectrum(
+            Samples(expected, "spectrum"),
+            Samples(expected, "spectrum_phase"),
+            spectrum.Magnitudes,
+            spectrum.Phases
+        );
         Assert.Equal(6, spectrum.FirstBin);
         var magnitudes = spectrum.Magnitudes;
         Assert.True(replay.ReadSpectrum(ids[2], spectrum));
@@ -175,7 +186,9 @@ public sealed class AudioCommandReplayResultsTests
             Assert.Throws<InvalidOperationException>(() => replay.ExportCapture(analyzer, path));
             Assert.False(File.Exists(path));
             Finish(replay);
-            Assert.Throws<InvalidOperationException>(() => replay.ExportCapture(analyzer, Path.Combine(directory, "missing", "capture.wav")));
+            Assert.Throws<InvalidOperationException>(() =>
+                replay.ExportCapture(analyzer, Path.Combine(directory, "missing", "capture.wav"))
+            );
             byte[] sentinel = [1, 2, 3, 4];
             File.WriteAllBytes(path, sentinel);
             ulong recordingBytes = memory.Usage(AudioMemoryCategory.Recording).ReservedBytes;
@@ -195,6 +208,9 @@ public sealed class AudioCommandReplayResultsTests
             Assert.Throws<InvalidOperationException>(() => replay.ExportCapture(ulong.MaxValue, path));
             Assert.Equal(wave, File.ReadAllBytes(path));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Acacia.Weaver.ShippedMetadata;
 
 internal sealed record CanonicalTypeMetadata(
@@ -14,4 +12,5 @@ internal sealed record CanonicalTypeMetadata(
     byte[] LayoutSignature,
     string WovenFieldTable,
     IReadOnlyDictionary<string, uint> FieldIds,
-    bool IsReferenceType);
+    bool IsReferenceType
+);

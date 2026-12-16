@@ -2,14 +2,21 @@ namespace Acacia.Engine;
 
 public static unsafe class AudioBackends
 {
-    public static string Id(this AudioBackend backend) => backend switch
-    {
-        AudioBackend.CoreAudio => "coreaudio", AudioBackend.Wasapi => "wasapi",
-        AudioBackend.Alsa => "alsa", AudioBackend.AAudio => "aaudio", AudioBackend.WebAudio => "webaudio",
-        AudioBackend.Asio => "asio", AudioBackend.Jack => "jack", AudioBackend.PipeWire => "pipewire",
-        AudioBackend.PulseAudio => "pulseaudio", AudioBackend.Phase => "phase",
-        _ => throw new ArgumentOutOfRangeException(nameof(backend)),
-    };
+    public static string Id(this AudioBackend backend) =>
+        backend switch
+        {
+            AudioBackend.CoreAudio => "coreaudio",
+            AudioBackend.Wasapi => "wasapi",
+            AudioBackend.Alsa => "alsa",
+            AudioBackend.AAudio => "aaudio",
+            AudioBackend.WebAudio => "webaudio",
+            AudioBackend.Asio => "asio",
+            AudioBackend.Jack => "jack",
+            AudioBackend.PipeWire => "pipewire",
+            AudioBackend.PulseAudio => "pulseaudio",
+            AudioBackend.Phase => "phase",
+            _ => throw new ArgumentOutOfRangeException(nameof(backend)),
+        };
 
     public static AudioBackend? FromDeviceId(string id)
     {
@@ -40,7 +47,8 @@ public static unsafe class AudioBackends
         for (int index = 0; index < count; index++)
         {
             FfiAudioBackendInfo value = native[index];
-            result[index] = new AudioBackendInfo(Decode(value.Backend),
+            result[index] = new AudioBackendInfo(
+                Decode(value.Backend),
                 AudioGuards.ReadBoolByte(value.Compiled, nameof(value.Compiled)),
                 AudioGuards.ReadBoolByte(value.Available, nameof(value.Available)),
                 AudioGuards.ReadBoolByte(value.IsDefault, nameof(value.IsDefault)),
@@ -48,7 +56,8 @@ public static unsafe class AudioBackends
                 AudioGuards.ReadBoolByte(value.Output, nameof(value.Output)),
                 AudioGuards.ReadBoolByte(value.ServerControlsRateAndBuffer, nameof(value.ServerControlsRateAndBuffer)),
                 AudioGuards.ReadBoolByte(value.SharedDuplexRateAndBuffer, nameof(value.SharedDuplexRateAndBuffer)),
-                AudioGuards.ReadBoolByte(value.ExternalPortRouting, nameof(value.ExternalPortRouting)));
+                AudioGuards.ReadBoolByte(value.ExternalPortRouting, nameof(value.ExternalPortRouting))
+            );
         }
         return result;
     }

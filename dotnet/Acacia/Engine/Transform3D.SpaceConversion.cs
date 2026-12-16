@@ -2,8 +2,8 @@ using System.Buffers;
 
 namespace Acacia.Engine;
 
-public sealed partial class Transform3D {
-
+public sealed partial class Transform3D
+{
     /// <summary>Read full world-space transforms for a batch of 3D transforms.</summary>
     internal static void GetWorldPoses(ReadOnlySpan<Transform3D> transforms, Span<NodePose3D> poses)
     {
@@ -38,7 +38,8 @@ public sealed partial class Transform3D {
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,
-                        (UIntPtr)count);
+                        (UIntPtr)count
+                    );
                     ThrowIfBatchFailed(status, statuses.AsSpan(0, count), "Failed to read world transform batch");
                 }
             }
@@ -66,8 +67,10 @@ public sealed partial class Transform3D {
             var localPosition = Divide(
                 System.Numerics.Vector3.Transform(
                     pose.Position - parentPosition,
-                    System.Numerics.Quaternion.Inverse(parentRotation)),
-                parentScale);
+                    System.Numerics.Quaternion.Inverse(parentRotation)
+                ),
+                parentScale
+            );
             var localRotation = System.Numerics.Quaternion.Inverse(parentRotation) * pose.Rotation;
             var localScale = Divide(pose.Scale, parentScale);
             SetLocalTransform(localPosition, localRotation, localScale);
@@ -187,7 +190,8 @@ public sealed partial class Transform3D {
     public void LookAt(System.Numerics.Vector3 worldTarget)
     {
         var direction = worldTarget - WorldPosition;
-        if (direction.LengthSquared() < 1e-8f) return;
+        if (direction.LengthSquared() < 1e-8f)
+            return;
         WorldRotation = RotationFromForward(System.Numerics.Vector3.Normalize(direction));
     }
 
@@ -210,7 +214,8 @@ public sealed partial class Transform3D {
         var scaled = new System.Numerics.Vector3(
             localPoint.X * scale.X,
             localPoint.Y * scale.Y,
-            localPoint.Z * scale.Z);
+            localPoint.Z * scale.Z
+        );
         return System.Numerics.Vector3.Transform(scaled, rotation) + position;
     }
 
@@ -220,7 +225,8 @@ public sealed partial class Transform3D {
         var (position, rotation, scale) = GetWorldTransform();
         var unrotated = System.Numerics.Vector3.Transform(
             worldPoint - position,
-            System.Numerics.Quaternion.Inverse(rotation));
+            System.Numerics.Quaternion.Inverse(rotation)
+        );
         return Divide(unrotated, scale);
     }
 
@@ -228,14 +234,13 @@ public sealed partial class Transform3D {
         System.Numerics.Vector3.Transform(localDirection, WorldRotation);
 
     public System.Numerics.Vector3 InverseTransformDirection(System.Numerics.Vector3 worldDirection) =>
-        System.Numerics.Vector3.Transform(
-            worldDirection,
-            System.Numerics.Quaternion.Inverse(WorldRotation));
+        System.Numerics.Vector3.Transform(worldDirection, System.Numerics.Quaternion.Inverse(WorldRotation));
 
     private bool TryGetParentWorldTransform(
         out System.Numerics.Vector3 position,
         out System.Numerics.Quaternion rotation,
-        out System.Numerics.Vector3 scale)
+        out System.Numerics.Vector3 scale
+    )
     {
         var parent = NativeMethods.acacia_entity_get_parent(_entity);
         // A general parent has no world pose: this node is a transform root.
@@ -300,7 +305,8 @@ public sealed partial class Transform3D {
     private static (
         System.Numerics.Vector3 Position,
         System.Numerics.Quaternion Rotation,
-        System.Numerics.Vector3 Scale) FromFfiTransform(FfiTransform3D t)
+        System.Numerics.Vector3 Scale
+    ) FromFfiTransform(FfiTransform3D t)
     {
         return (
             new System.Numerics.Vector3(t.Position.X, t.Position.Y, t.Position.Z),
@@ -309,25 +315,45 @@ public sealed partial class Transform3D {
         );
     }
 
-    private static System.Numerics.Vector3 FromFfiVec3(Vec3 value) =>
-        new(value.X, value.Y, value.Z);
+    private static System.Numerics.Vector3 FromFfiVec3(Vec3 value) => new(value.X, value.Y, value.Z);
 
-    private static System.Numerics.Quaternion FromFfiQuat(Quat value) =>
-        new(value.X, value.Y, value.Z, value.W);
+    private static System.Numerics.Quaternion FromFfiQuat(Quat value) => new(value.X, value.Y, value.Z, value.W);
 
     private static Vec3 ToFfiVec3(System.Numerics.Vector3 value) =>
-        new() { X = value.X, Y = value.Y, Z = value.Z };
+        new()
+        {
+            X = value.X,
+            Y = value.Y,
+            Z = value.Z,
+        };
 
     private static FfiTransform3D ToFfiTransform(
         System.Numerics.Vector3 position,
         System.Numerics.Quaternion rotation,
-        System.Numerics.Vector3 scale)
+        System.Numerics.Vector3 scale
+    )
     {
         return new FfiTransform3D
         {
-            Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z },
-            Rotation = new Quat { X = rotation.X, Y = rotation.Y, Z = rotation.Z, W = rotation.W },
-            Scale = new Vec3 { X = scale.X, Y = scale.Y, Z = scale.Z }
+            Position = new Vec3
+            {
+                X = position.X,
+                Y = position.Y,
+                Z = position.Z,
+            },
+            Rotation = new Quat
+            {
+                X = rotation.X,
+                Y = rotation.Y,
+                Z = rotation.Z,
+                W = rotation.W,
+            },
+            Scale = new Vec3
+            {
+                X = scale.X,
+                Y = scale.Y,
+                Z = scale.Z,
+            },
         };
     }
 
@@ -336,7 +362,8 @@ public sealed partial class Transform3D {
         return new System.Numerics.Vector3(
             divisor.X == 0f ? 0f : value.X / divisor.X,
             divisor.Y == 0f ? 0f : value.Y / divisor.Y,
-            divisor.Z == 0f ? 0f : value.Z / divisor.Z);
+            divisor.Z == 0f ? 0f : value.Z / divisor.Z
+        );
     }
 
     private static System.Numerics.Quaternion RotationFromForward(System.Numerics.Vector3 forward)
@@ -348,10 +375,23 @@ public sealed partial class Transform3D {
         var right = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(up, forward));
         up = System.Numerics.Vector3.Cross(forward, right);
         var mat = new System.Numerics.Matrix4x4(
-            right.X, right.Y, right.Z, 0,
-            up.X, up.Y, up.Z, 0,
-            forward.X, forward.Y, forward.Z, 0,
-            0, 0, 0, 1);
+            right.X,
+            right.Y,
+            right.Z,
+            0,
+            up.X,
+            up.Y,
+            up.Z,
+            0,
+            forward.X,
+            forward.Y,
+            forward.Z,
+            0,
+            0,
+            0,
+            0,
+            1
+        );
         return System.Numerics.Quaternion.CreateFromRotationMatrix(mat);
     }
 }

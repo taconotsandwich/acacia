@@ -19,13 +19,18 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(InterfaceViolation? other)
         {
-            if (other is null) return false;
-            if (ReferenceEquals(this, other)) return true;
-            if (ClassName != other.ClassName) return false;
-            if (Violations.Count != other.Violations.Count) return false;
+            if (other is null)
+                return false;
+            if (ReferenceEquals(this, other))
+                return true;
+            if (ClassName != other.ClassName)
+                return false;
+            if (Violations.Count != other.Violations.Count)
+                return false;
             for (int i = 0; i < Violations.Count; i++)
             {
-                if (!Violations[i].Equals(other.Violations[i])) return false;
+                if (!Violations[i].Equals(other.Violations[i]))
+                    return false;
             }
             return true;
         }

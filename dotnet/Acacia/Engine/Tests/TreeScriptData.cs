@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-public sealed class TreeScriptData : AcaciaDataAsset
-{
-}
+public sealed class TreeScriptData : AcaciaDataAsset { }

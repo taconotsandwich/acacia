@@ -8,5 +8,6 @@ public static class EnginePackages
     public static EnginePackageSelection SetEnabled(IReadOnlyList<string> enabled) =>
         EditorApi.Invoke<EnginePackageSelection>(
             EditorRoutes.PACKAGES_ENGINE_PACKAGES_SET_ENABLED,
-            EditorApi.Arg("enabled", enabled));
+            EditorApi.Arg("enabled", enabled)
+        );
 }

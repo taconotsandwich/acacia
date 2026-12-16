@@ -6,8 +6,10 @@ public enum PhysicsEventPhase : byte
 {
     /// <summary>The collision/trigger just started this frame.</summary>
     Enter = 0,
+
     /// <summary>The collision/trigger is ongoing from a previous frame.</summary>
     Stay = 1,
+
     /// <summary>The collision/trigger ended this frame.</summary>
     Exit = 2,
 }

@@ -1,12 +1,12 @@
 using System.Buffers.Binary;
-using System.Reflection;
 using System.Text;
 using Xunit;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Tests;
-public sealed partial class ScriptDispatchPacketTests {
 
+public sealed partial class ScriptDispatchPacketTests
+{
     [Fact]
     public unsafe void OverlayEndExceptionIsContainedAsInternalResponse()
     {
@@ -20,20 +20,20 @@ public sealed partial class ScriptDispatchPacketTests {
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
 
             uint returned = Invoke(packet);
             ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
             string detail = new UTF8Encoding(false, true).GetString(
                 packet,
                 checked((int)response.PayloadOffset),
-                checked((int)response.PayloadLength));
+                checked((int)response.PayloadLength)
+            );
 
             Assert.Equal((uint)ScriptPacketStatus.Internal, returned);
             Assert.Equal(ScriptPacketStatus.Internal, response.Status);
-            Assert.Equal(
-                ScriptPacketFlags.Response | ScriptPacketFlags.Fatal,
-                response.Flags);
+            Assert.Equal(ScriptPacketFlags.Response | ScriptPacketFlags.Fatal, response.Flags);
             Assert.Contains("injected overlay end failure", detail);
         }
         finally
@@ -53,10 +53,12 @@ public sealed partial class ScriptDispatchPacketTests {
             CanonicalEntryOffset,
             CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
             CanonicalEntryOffset,
-            ScriptPacketWire.DispatchLifecycleEntrySize);
+            ScriptPacketWire.DispatchLifecycleEntrySize
+        );
         BinaryPrimitives.WriteUInt16LittleEndian(
             packet.AsSpan(ScriptPacketWire.HeaderSize),
-            (ushort)ScriptDispatchControlKind.Destroy);
+            (ushort)ScriptDispatchControlKind.Destroy
+        );
 
         uint returned = Invoke(packet);
         ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
@@ -77,7 +79,8 @@ public sealed partial class ScriptDispatchPacketTests {
         byte[] packet = BuildLifecycleControlBatch(
             ScriptDispatchControlKind.Destroy,
             throwingHandle,
-            callbackFreeHandle);
+            callbackFreeHandle
+        );
 
         uint returned = Invoke(packet);
         ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
@@ -96,13 +99,7 @@ public sealed partial class ScriptDispatchPacketTests {
         ulong fatalDestroyHandle = MarshalHelper.Alloc(new DispatchPacketFatalDestroyScript());
         ulong sameControlHandle = MarshalHelper.Alloc(new DispatchPacketAttachmentOnlyScript());
         ulong laterControlHandle = MarshalHelper.Alloc(new DispatchPacketCountingScript());
-        ulong[] handles =
-        [
-            disableHandle,
-            fatalDestroyHandle,
-            sameControlHandle,
-            laterControlHandle,
-        ];
+        ulong[] handles = [disableHandle, fatalDestroyHandle, sameControlHandle, laterControlHandle];
         foreach (ulong handle in handles)
             PlayModeRuntime.TrackGCHandle(handle);
         DispatchPacketFatalDestroyScript.DestroyCount = 0;
@@ -114,14 +111,16 @@ public sealed partial class ScriptDispatchPacketTests {
                 (ScriptDispatchControlKind.Awake, [laterControlHandle]),
                 (ScriptDispatchControlKind.Destroy, [disableHandle]),
                 (ScriptDispatchControlKind.Destroy, [fatalDestroyHandle, sameControlHandle]),
-                (ScriptDispatchControlKind.Destroy, [laterControlHandle]));
+                (ScriptDispatchControlKind.Destroy, [laterControlHandle])
+            );
 
             uint returned = Invoke(packet);
             ScriptPacketHeader response = ScriptPacketWire.ReadHeader(packet);
             string detail = new UTF8Encoding(false, true).GetString(
                 packet,
                 checked((int)response.PayloadOffset),
-                checked((int)response.PayloadLength));
+                checked((int)response.PayloadLength)
+            );
 
             Assert.Equal((uint)ScriptPacketStatus.FatalManaged, returned);
             Assert.Equal(ScriptPacketStatus.FatalManaged, response.Status);
@@ -153,7 +152,8 @@ public sealed partial class ScriptDispatchPacketTests {
                 CanonicalEntryOffset,
                 CanonicalEntryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 CanonicalEntryOffset + 8,
-                ScriptPacketWire.DispatchLifecycleEntrySize - 8);
+                ScriptPacketWire.DispatchLifecycleEntrySize - 8
+            );
 
             AssertInvalidPacket(packet);
         }
@@ -175,7 +175,8 @@ public sealed partial class ScriptDispatchPacketTests {
                 entryOffset,
                 entryOffset + ScriptPacketWire.DispatchLifecycleEntrySize,
                 entryOffset,
-                ScriptPacketWire.DispatchLifecycleEntrySize);
+                ScriptPacketWire.DispatchLifecycleEntrySize
+            );
 
             AssertInvalidPacket(packet);
         }
@@ -197,7 +198,8 @@ public sealed partial class ScriptDispatchPacketTests {
                 CanonicalEntryOffset,
                 usedBytes,
                 CanonicalEntryOffset,
-                usedBytes - CanonicalEntryOffset);
+                usedBytes - CanonicalEntryOffset
+            );
 
             AssertInvalidPacket(packet);
         }
@@ -211,8 +213,8 @@ public sealed partial class ScriptDispatchPacketTests {
     public void ControlPacketRejectsTooManyTopLevelControls()
     {
         int usedBytes = checked(
-            ScriptPacketWire.HeaderSize +
-            (ScriptPacketWire.MaxPhaseEntries + 1) * ScriptPacketWire.DispatchControlSize);
+            ScriptPacketWire.HeaderSize + (ScriptPacketWire.MaxPhaseEntries + 1) * ScriptPacketWire.DispatchControlSize
+        );
         var packet = new byte[usedBytes];
         ScriptPacketWire.WriteHeader(
             packet,
@@ -228,7 +230,9 @@ public sealed partial class ScriptDispatchPacketTests {
                 0,
                 12,
                 0,
-                7));
+                7
+            )
+        );
 
         AssertInvalidPacket(packet);
     }

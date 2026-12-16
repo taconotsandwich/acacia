@@ -10,14 +10,25 @@ internal sealed class InputRebindOperation
     internal InputBindingSlot SwappedWith { get; private set; }
 
     internal InputRebindOperation(InputSession session, InputBindingSlot slot, ulong handle)
-    { Session = session; Slot = slot; Handle = handle; }
+    {
+        Session = session;
+        Slot = slot;
+        Handle = handle;
+    }
 
     internal unsafe void Refresh()
     {
-        if (Status != InputRebindStatus.Listening) return;
+        if (Status != InputRebindStatus.Listening)
+            return;
         InputRebindState state = default;
-        if (Session.HasEnded || NativeMethods.acacia_input_rebind_get_state(Slot.User.Index, Handle, (IntPtr)(&state)) == 0)
-        { Status = InputRebindStatus.Canceled; return; }
+        if (
+            Session.HasEnded
+            || NativeMethods.acacia_input_rebind_get_state(Slot.User.Index, Handle, (IntPtr)(&state)) == 0
+        )
+        {
+            Status = InputRebindStatus.Canceled;
+            return;
+        }
         Status = (InputRebindStatus)state.Status;
         Candidate = new(state.Candidate);
         SwappedWith = new(state.Swapped);
@@ -25,7 +36,8 @@ internal sealed class InputRebindOperation
 
     internal void Cancel()
     {
-        if (Status != InputRebindStatus.Listening) return;
+        if (Status != InputRebindStatus.Listening)
+            return;
         _ = NativeMethods.acacia_input_rebind_cancel(Slot.User.Index, Handle);
         Refresh();
     }

@@ -50,20 +50,20 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         _ = owner.DynamicField(FieldB);
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("write", 1, () =>
-        {
-            owner.WriteDynamic(FieldB, [0x21]);
-            owner.WriteDynamic(FieldA, [0x11]);
-            owner.WriteDynamic(FieldA, [0x12]);
-            Assert.Equal([0x12], owner.DynamicField(FieldA).Bytes);
-        }));
+            {
+                owner.WriteDynamic(FieldB, [0x21]);
+                owner.WriteDynamic(FieldA, [0x11]);
+                owner.WriteDynamic(FieldA, [0x12]);
+                Assert.Equal([0x12], owner.DynamicField(FieldA).Bytes);
+            }));
 
         Assert.Equal(1, exchange.PatchCount);
         Assert.Equal([FieldA, FieldB], exchange.PatchedFieldIds.Single());
         Assert.Null(ScriptBridge.GuardForDispatchPacket("read", 1, () =>
-        {
-            Assert.Equal([0x12], owner.DynamicField(FieldA).Bytes);
-            Assert.Equal([0x21], owner.DynamicField(FieldB).Bytes);
-        }));
+            {
+                Assert.Equal([0x12], owner.DynamicField(FieldA).Bytes);
+                Assert.Equal([0x21], owner.DynamicField(FieldB).Bytes);
+            }));
         Assert.Equal(1, exchange.PatchCount);
     }
 
@@ -74,10 +74,10 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         _ = owner.DynamicField(FieldA);
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("destroy", 1, () =>
-        {
-            owner.WriteDynamic(FieldA, [0x13]);
-            ScriptOwnerCache.DeferEviction(owner);
-        }));
+            {
+                owner.WriteDynamic(FieldA, [0x13]);
+                ScriptOwnerCache.DeferEviction(owner);
+            }));
 
         Assert.Equal(1, exchange.PatchCount);
         Assert.Throws<InvalidOperationException>(() => owner.DynamicField(FieldA));
@@ -91,10 +91,10 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         exchange.Operations.Clear();
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("early-read", 1, () =>
-        {
-            owner.WriteDynamic(FieldA, [0x13]);
-            Assert.Equal([0x20], owner.DynamicField(FieldB).Bytes);
-        }));
+            {
+                owner.WriteDynamic(FieldA, [0x13]);
+                Assert.Equal([0x20], owner.DynamicField(FieldB).Bytes);
+            }));
 
         Assert.Equal(["FETCH:2", "PATCH:1"], exchange.Operations);
         Assert.Equal(1, exchange.PatchCount);
@@ -109,11 +109,11 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         exchange.Operations.Clear();
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("early-read-rollback", 1, () =>
-        {
-            owner.WriteDynamic(FieldA, [0x13]);
-            Assert.Equal([0x20], owner.DynamicField(FieldB).Bytes);
-            throw new InvalidOperationException("callback failed after fetch");
-        }));
+            {
+                owner.WriteDynamic(FieldA, [0x13]);
+                Assert.Equal([0x20], owner.DynamicField(FieldB).Bytes);
+                throw new InvalidOperationException("callback failed after fetch");
+            }));
 
         Assert.Equal(["FETCH:2"], exchange.Operations);
         Assert.Equal(0, exchange.PatchCount);
@@ -129,14 +129,13 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         exchange.Operations.Clear();
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("explicit-batch-rollback", 1, () =>
-        {
-            owner.WriteDynamic(FieldA, [0x15]);
-            owner.WriteBatch(
-                [new ScriptBatchFieldWrite(FieldB, -1, new byte[] { 0x25 })]);
-            Assert.Equal([0x15], owner.DynamicField(FieldA).Bytes);
-            Assert.Equal([0x25], owner.DynamicField(FieldB).Bytes);
-            throw new InvalidOperationException("callback failed after explicit batch");
-        }));
+            {
+                owner.WriteDynamic(FieldA, [0x15]);
+                owner.WriteBatch([new ScriptBatchFieldWrite(FieldB, -1, new byte[] { 0x25 })]);
+                Assert.Equal([0x15], owner.DynamicField(FieldA).Bytes);
+                Assert.Equal([0x25], owner.DynamicField(FieldB).Bytes);
+                throw new InvalidOperationException("callback failed after explicit batch");
+            }));
 
         Assert.Empty(exchange.Operations);
         Assert.Equal(0, exchange.PatchCount);
@@ -149,10 +148,11 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
     {
         Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
 
-        Assert.Null(ScriptBridge.GuardForDispatchPacket("no-write", 1, static () =>
-        {
-            Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
-        }));
+        Assert.Null(
+            ScriptBridge.GuardForDispatchPacket("no-write", 1, static () =>
+                Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests)
+            )
+        );
 
         Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
     }
@@ -167,21 +167,21 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         exchange.Operations.Clear();
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("pending-resolve", 1, () =>
-        {
-            owner.WriteDynamic(FieldC, [0xff, 0xff, 0xff, 0xff]);
-            ScriptCachedDynamicField staged = owner.DynamicField(FieldC);
-            ulong stagedVersion = staged.ManagedVersion;
-            Assert.Equal(ScriptDynamicFieldFlags.IsNull, staged.Flags);
+            {
+                owner.WriteDynamic(FieldC, [0xff, 0xff, 0xff, 0xff]);
+                ScriptCachedDynamicField staged = owner.DynamicField(FieldC);
+                ulong stagedVersion = staged.ManagedVersion;
+                Assert.Equal(ScriptDynamicFieldFlags.IsNull, staged.Flags);
 
-            ScriptCachedDynamicField resolved = owner.DynamicReferenceField(FieldC);
+                ScriptCachedDynamicField resolved = owner.DynamicReferenceField(FieldC);
 
-            Assert.Same(staged, resolved);
-            Assert.Equal([0xff, 0xff, 0xff, 0xff], resolved.Bytes);
-            Assert.Equal(ScriptDynamicFieldFlags.IsNull, resolved.Flags);
-            Assert.Equal(initialRevision, resolved.Revision);
-            Assert.Equal(stagedVersion, resolved.ManagedVersion);
-            throw new InvalidOperationException("roll back after metadata-only fetch");
-        }));
+                Assert.Same(staged, resolved);
+                Assert.Equal([0xff, 0xff, 0xff, 0xff], resolved.Bytes);
+                Assert.Equal(ScriptDynamicFieldFlags.IsNull, resolved.Flags);
+                Assert.Equal(initialRevision, resolved.Revision);
+                Assert.Equal(stagedVersion, resolved.ManagedVersion);
+                throw new InvalidOperationException("roll back after metadata-only fetch");
+            }));
 
         Assert.Equal(["FETCH-METADATA:3"], exchange.Operations);
         Assert.Equal(0, exchange.PatchCount);
@@ -200,22 +200,25 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         exchange.Operations.Clear();
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("pending-fixed-resolve", 1, () =>
-        {
-            owner.WriteFixed(FixedField, 0, sizeof(int), 0x20);
-            Assert.Equal(0x20, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
+            {
+                owner.WriteFixed(FixedField, 0, sizeof(int), 0x20);
+                Assert.Equal(0x20, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
 
-            Assert.True(owner.TryGetResolvedReference(
-                FixedField,
-                ScriptResolvedReferenceRole.Fixed,
-                0,
-                out ScriptResolvedReferenceValue? resolved,
-                out ScriptOwnerCache resolvedCache));
-            Assert.NotNull(resolved);
-            Assert.Same(owner, resolvedCache);
-            Assert.Equal(ScriptResolvedReferenceFlags.Null, resolved.Record.Flags);
-            Assert.Equal(0x20, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
-            throw new InvalidOperationException("roll back after fixed metadata-only fetch");
-        }));
+                Assert.True(
+                    owner.TryGetResolvedReference(
+                        FixedField,
+                        ScriptResolvedReferenceRole.Fixed,
+                        0,
+                        out ScriptResolvedReferenceValue? resolved,
+                        out ScriptOwnerCache resolvedCache
+                    )
+                );
+                Assert.NotNull(resolved);
+                Assert.Same(owner, resolvedCache);
+                Assert.Equal(ScriptResolvedReferenceFlags.Null, resolved.Record.Flags);
+                Assert.Equal(0x20, owner.ReadFixed<int>(FixedField, 0, sizeof(int)));
+                throw new InvalidOperationException("roll back after fixed metadata-only fetch");
+            }));
 
         Assert.Equal(["FETCH-METADATA:FIXED"], exchange.Operations);
         Assert.Equal(0, exchange.PatchCount);
@@ -232,18 +235,19 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
         ScriptOwnerCache? resolvedCache = null;
 
         Assert.Null(ScriptBridge.GuardForDispatchPacket("pending-resolve", 1, () =>
-        {
-            owner.WriteDynamic(FieldA, [0x16]);
-            ScriptOwnerCache operationCache = owner.PrepareReferenceOperationTarget();
-            found = operationCache.TryGetResolvedReference(
-                FieldA,
-                ScriptResolvedReferenceRole.DynamicElement,
-                0,
-                out _,
-                out resolvedCache);
-            resolvedCache.WriteDynamic(FieldA, [0x17]);
-            throw new InvalidOperationException("callback failed after resolution boundary");
-        }));
+            {
+                owner.WriteDynamic(FieldA, [0x16]);
+                ScriptOwnerCache operationCache = owner.PrepareReferenceOperationTarget();
+                found = operationCache.TryGetResolvedReference(
+                    FieldA,
+                    ScriptResolvedReferenceRole.DynamicElement,
+                    0,
+                    out _,
+                    out resolvedCache
+                );
+                resolvedCache.WriteDynamic(FieldA, [0x17]);
+                throw new InvalidOperationException("callback failed after resolution boundary");
+            }));
 
         Assert.Equal(false, found);
         Assert.Same(owner, resolvedCache);
@@ -265,14 +269,12 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
             ScriptBridge.GuardForDispatchPacket("pending-resolve-conflict", 1, () =>
             {
                 owner.WriteDynamic(FieldA, [0x16]);
-                _ = owner.PrepareReferenceOperationTarget().TryGetResolvedReference(
-                    FieldA,
-                    ScriptResolvedReferenceRole.DynamicElement,
-                    0,
-                    out _,
-                    out _);
+                _ = owner
+                    .PrepareReferenceOperationTarget()
+                    .TryGetResolvedReference(FieldA, ScriptResolvedReferenceRole.DynamicElement, 0, out _, out _);
                 resolutionReturned = true;
-            }));
+            })
+        );
 
         Assert.Equal(ScriptPacketStatus.RevisionConflict, fatal.Status);
         Assert.True(fatal.Fatal);
@@ -300,7 +302,8 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
                 ScriptResolvedReferenceRole.DynamicElement,
                 0,
                 out _,
-                out resolvedCache);
+                out resolvedCache
+            );
         });
 
         Assert.Null(fatal);
@@ -331,7 +334,8 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
                 ScriptResolvedReferenceRole.Fixed,
                 0,
                 out _,
-                out resolvedCache);
+                out resolvedCache
+            );
         });
 
         Assert.Null(fatal);

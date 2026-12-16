@@ -3,6 +3,7 @@ namespace Acacia.Engine;
 internal static class AudioEventDispatcher
 {
     private readonly record struct Registration(WeakReference<AudioEventInstance> Reference, bool Owned);
+
     private static readonly Dictionary<uint, Registration> Instances = new();
     private static readonly List<AudioCallback<AudioBeatEvent>> Beats = new();
     private static readonly List<AudioCallback<AudioBarEvent>> Bars = new();
@@ -14,24 +15,35 @@ internal static class AudioEventDispatcher
     private static readonly List<AudioCallback<ValueTuple>> OutputDeviceFailures = new();
     private static readonly List<AudioCallback<AudioSessionChange>> SessionStateChanges = new();
     private static readonly List<AudioCallback<AudioConcurrencyDecision>> ConcurrencyDecisions = new();
-    private static readonly Dictionary<string, List<AudioCallback<AudioEventInstance>>> Programmers = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, List<AudioCallback<AudioEventInstance>>> Programmers = new(
+        StringComparer.Ordinal
+    );
     private static ulong _generation;
 
     internal static ulong CurrentGeneration => _generation;
 
-    internal static void Register(AudioEventInstance instance) => Instances.Add(instance.Id, new(new(instance), instance.OwnsInstance));
+    internal static void Register(AudioEventInstance instance) =>
+        Instances.Add(instance.Id, new(new(instance), instance.OwnsInstance));
 
     internal static AudioEventInstance GetOrRegisterBorrowed(uint id)
     {
-        if (TryGetInstance(id, out var existing)) return existing;
-        bool released = AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(id), "Audio event ownership read failed");
+        if (TryGetInstance(id, out var existing))
+            return existing;
+        bool released = AudioInterop.ReadBool(
+            NativeMethods.acacia_audio_event_is_released(id),
+            "Audio event ownership read failed"
+        );
         if (!released && Instances.TryGetValue(id, out var previous) && previous.Owned)
         {
             AudioInterop.Check(NativeMethods.acacia_audio_event_release(id), "Abandoned audio event release failed");
             released = true;
         }
-        string reference = released ? "" : AudioInterop.ReadText(id, NativeMethods.acacia_audio_event_get_asset_reference);
-        string path = Guid.TryParse(reference, out var guid) ? Assets.GetPath(new AssetId(guid)) ?? reference : reference;
+        string reference = released
+            ? ""
+            : AudioInterop.ReadText(id, NativeMethods.acacia_audio_event_get_asset_reference);
+        string path = Guid.TryParse(reference, out var guid)
+            ? Assets.GetPath(new AssetId(guid)) ?? reference
+            : reference;
         var instance = new AudioEventInstance(id, path, ownsInstance: false);
         Instances[id] = new(new(instance), false);
         return instance;
@@ -39,7 +51,8 @@ internal static class AudioEventDispatcher
 
     private static bool TryGetProgrammerInstance(uint id, out AudioEventInstance instance)
     {
-        if (TryGetInstance(id, out instance)) return true;
+        if (TryGetInstance(id, out instance))
+            return true;
         if (NativeMethods.acacia_audio_event_is_runtime_owned(id) != 1)
             return false;
         instance = GetOrRegisterBorrowed(id);
@@ -48,20 +61,41 @@ internal static class AudioEventDispatcher
 
     internal static void Unregister(AudioEventInstance instance)
     {
-        if (Instances.TryGetValue(instance.Id, out var reference) && reference.Reference.TryGetTarget(out var current) && ReferenceEquals(current, instance))
+        if (
+            Instances.TryGetValue(instance.Id, out var reference)
+            && reference.Reference.TryGetTarget(out var current)
+            && ReferenceEquals(current, instance)
+        )
             Instances.Remove(instance.Id);
     }
 
-    internal static IDisposable OnBeat(Action<AudioBeatEvent> callback) => new AudioCallback<AudioBeatEvent>(Beats, callback);
-    internal static IDisposable OnBar(Action<AudioBarEvent> callback) => new AudioCallback<AudioBarEvent>(Bars, callback);
-    internal static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) => new AudioCallback<AudioSubdivisionEvent>(Subdivisions, callback);
-    internal static IDisposable OnDeviceListChanged(Action<AudioDeviceListChange> callback) => new AudioCallback<AudioDeviceListChange>(DeviceListChanges, callback);
-    internal static IDisposable OnInputDeviceLost(Action<AudioInputSessionId> callback) => new AudioCallback<AudioInputSessionId>(InputDeviceLosses, callback);
-    internal static IDisposable OnInputPermissionChanged(Action<AudioInputPermission> callback) => new AudioCallback<AudioInputPermission>(InputPermissions, callback);
+    internal static IDisposable OnBeat(Action<AudioBeatEvent> callback) =>
+        new AudioCallback<AudioBeatEvent>(Beats, callback);
+
+    internal static IDisposable OnBar(Action<AudioBarEvent> callback) =>
+        new AudioCallback<AudioBarEvent>(Bars, callback);
+
+    internal static IDisposable OnSubdivision(Action<AudioSubdivisionEvent> callback) =>
+        new AudioCallback<AudioSubdivisionEvent>(Subdivisions, callback);
+
+    internal static IDisposable OnDeviceListChanged(Action<AudioDeviceListChange> callback) =>
+        new AudioCallback<AudioDeviceListChange>(DeviceListChanges, callback);
+
+    internal static IDisposable OnInputDeviceLost(Action<AudioInputSessionId> callback) =>
+        new AudioCallback<AudioInputSessionId>(InputDeviceLosses, callback);
+
+    internal static IDisposable OnInputPermissionChanged(Action<AudioInputPermission> callback) =>
+        new AudioCallback<AudioInputPermission>(InputPermissions, callback);
+
     internal static IDisposable OnOutputDeviceChanged(Action callback) => Parameterless(OutputDeviceChanges, callback);
+
     internal static IDisposable OnOutputDeviceFailed(Action callback) => Parameterless(OutputDeviceFailures, callback);
-    internal static IDisposable OnSessionStateChanged(Action<AudioSessionChange> callback) => new AudioCallback<AudioSessionChange>(SessionStateChanges, callback);
-    internal static IDisposable OnConcurrencyDecision(Action<AudioConcurrencyDecision> callback) => new AudioCallback<AudioConcurrencyDecision>(ConcurrencyDecisions, callback);
+
+    internal static IDisposable OnSessionStateChanged(Action<AudioSessionChange> callback) =>
+        new AudioCallback<AudioSessionChange>(SessionStateChanges, callback);
+
+    internal static IDisposable OnConcurrencyDecision(Action<AudioConcurrencyDecision> callback) =>
+        new AudioCallback<AudioConcurrencyDecision>(ConcurrencyDecisions, callback);
 
     private static IDisposable Parameterless(List<AudioCallback<ValueTuple>> registrations, Action callback)
     {
@@ -96,7 +130,12 @@ internal static class AudioEventDispatcher
                 }
                 break;
             case EngineEventId.AudioBeat:
-                var beat = new AudioBeatEvent(evt.F640, evt.U321, checked((byte)evt.U320), DspTime(evt.U64Aux, evt.U322));
+                var beat = new AudioBeatEvent(
+                    evt.F640,
+                    evt.U321,
+                    checked((byte)evt.U320),
+                    DspTime(evt.U64Aux, evt.U322)
+                );
                 foreach (var callback in Beats.ToArray())
                     callback.Invoke(beat);
                 break;
@@ -106,8 +145,10 @@ internal static class AudioEventDispatcher
                     callback.Invoke(bar);
                 break;
             case EngineEventId.AudioProgrammerRequest:
-                if (TryGetProgrammerInstance(evt.U320, out var programmerInstance)
-                    && Programmers.TryGetValue(programmerInstance.EventPath, out var registrations))
+                if (
+                    TryGetProgrammerInstance(evt.U320, out var programmerInstance)
+                    && Programmers.TryGetValue(programmerInstance.EventPath, out var registrations)
+                )
                     foreach (var callback in registrations.ToArray())
                         if (!programmerInstance.LocallyReleased)
                             callback.Invoke(programmerInstance);
@@ -127,7 +168,8 @@ internal static class AudioEventDispatcher
                     evt.U323,
                     evt.U321,
                     evt.F640,
-                    DspTime(evt.U64Aux, evt.U322));
+                    DspTime(evt.U64Aux, evt.U322)
+                );
                 foreach (var callback in Subdivisions.ToArray())
                     callback.Invoke(subdivision);
                 break;
@@ -163,7 +205,8 @@ internal static class AudioEventDispatcher
                 var sessionChange = new AudioSessionChange(
                     (AudioSessionState)evt.U320,
                     (AudioSessionReason)evt.U321,
-                    (AudioSessionRecovery)evt.U322);
+                    (AudioSessionRecovery)evt.U322
+                );
                 foreach (var callback in SessionStateChanges.ToArray())
                     callback.Invoke(sessionChange);
                 break;
@@ -186,18 +229,29 @@ internal static class AudioEventDispatcher
             if (reference.Reference.TryGetTarget(out var instance))
                 instance.Invalidate();
         Instances.Clear();
-        foreach (var callback in Beats.ToArray()) callback.Dispose();
-        foreach (var callback in Bars.ToArray()) callback.Dispose();
-        foreach (var callback in Subdivisions.ToArray()) callback.Dispose();
-        foreach (var callback in DeviceListChanges.ToArray()) callback.Dispose();
-        foreach (var callback in InputDeviceLosses.ToArray()) callback.Dispose();
-        foreach (var callback in InputPermissions.ToArray()) callback.Dispose();
-        foreach (var callback in OutputDeviceChanges.ToArray()) callback.Dispose();
-        foreach (var callback in OutputDeviceFailures.ToArray()) callback.Dispose();
-        foreach (var callback in SessionStateChanges.ToArray()) callback.Dispose();
-        foreach (var callback in ConcurrencyDecisions.ToArray()) callback.Dispose();
+        foreach (var callback in Beats.ToArray())
+            callback.Dispose();
+        foreach (var callback in Bars.ToArray())
+            callback.Dispose();
+        foreach (var callback in Subdivisions.ToArray())
+            callback.Dispose();
+        foreach (var callback in DeviceListChanges.ToArray())
+            callback.Dispose();
+        foreach (var callback in InputDeviceLosses.ToArray())
+            callback.Dispose();
+        foreach (var callback in InputPermissions.ToArray())
+            callback.Dispose();
+        foreach (var callback in OutputDeviceChanges.ToArray())
+            callback.Dispose();
+        foreach (var callback in OutputDeviceFailures.ToArray())
+            callback.Dispose();
+        foreach (var callback in SessionStateChanges.ToArray())
+            callback.Dispose();
+        foreach (var callback in ConcurrencyDecisions.ToArray())
+            callback.Dispose();
         foreach (var registrations in Programmers.Values)
-            foreach (var callback in registrations.ToArray()) callback.Dispose();
+        foreach (var callback in registrations.ToArray())
+            callback.Dispose();
         Programmers.Clear();
     }
 
@@ -207,15 +261,28 @@ internal static class AudioEventDispatcher
         {
             if (entry.Value.Reference.TryGetTarget(out _))
                 continue;
-            if (entry.Value.Owned && !AudioInterop.ReadBool(NativeMethods.acacia_audio_event_is_released(entry.Key), "Audio event ownership read failed"))
-                AudioInterop.Check(NativeMethods.acacia_audio_event_release(entry.Key), "Abandoned audio event release failed");
+            if (
+                entry.Value.Owned
+                && !AudioInterop.ReadBool(
+                    NativeMethods.acacia_audio_event_is_released(entry.Key),
+                    "Audio event ownership read failed"
+                )
+            )
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_event_release(entry.Key),
+                    "Abandoned audio event release failed"
+                );
             Instances.Remove(entry.Key);
         }
     }
 
     private static bool TryGetInstance(uint id, out AudioEventInstance instance)
     {
-        if (Instances.TryGetValue(id, out var reference) && reference.Reference.TryGetTarget(out var target) && !target.LocallyReleased)
+        if (
+            Instances.TryGetValue(id, out var reference)
+            && reference.Reference.TryGetTarget(out var target)
+            && !target.LocallyReleased
+        )
         {
             instance = target;
             return true;

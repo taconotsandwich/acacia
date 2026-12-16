@@ -16,6 +16,7 @@ namespace Acacia.SourceGenerator
         public string? ValueTypeName { get; }
         public string? ValueCategory { get; }
         public string? EnumUnderlyingType { get; }
+
         /// <summary>For enum elements in arrays/lists/dicts, the underlying type of the enum.</summary>
         public string? ElementEnumUnderlyingType { get; }
         public string? KeyEnumUnderlyingType { get; }
@@ -24,17 +25,22 @@ namespace Acacia.SourceGenerator
         public IReadOnlyList<EnumMemberInfo> ElementEnumVariants { get; }
         public IReadOnlyList<EnumMemberInfo> KeyEnumVariants { get; }
         public IReadOnlyList<EnumMemberInfo> ValueEnumVariants { get; }
+
         /// <summary>
         /// For [Serializable] types, the recursively classified sub-fields.
         /// Null for non-serializable categories.
         /// </summary>
         public List<SerializableFieldInfo>? SubFields { get; }
+
         /// <summary>For collections with [Serializable] element types, the element's sub-fields.</summary>
         public List<SerializableFieldInfo>? ElementSubFields { get; }
+
         /// <summary>For dictionaries with [Serializable] key types, the key's sub-fields.</summary>
         public List<SerializableFieldInfo>? KeySubFields { get; }
+
         /// <summary>For dictionaries with [Serializable] value types, the value's sub-fields.</summary>
         public List<SerializableFieldInfo>? ValueSubFields { get; }
+
         /// <summary>Property attributes (Range, Tooltip, etc.) collected from the field declaration.</summary>
         public List<FieldAttributeData> Attributes { get; }
         public string? AssetTypeName { get; }
@@ -50,13 +56,20 @@ namespace Acacia.SourceGenerator
         public bool Replicated { get; private set; }
         public bool Predict { get; private set; }
         public bool Interpolate { get; private set; }
+
         /// <summary>The keys <see cref="Name"/> was stored under before, from <c>[FormerlyNamed]</c>.</summary>
         public IReadOnlyList<string> FormerNames { get; private set; } = Array.Empty<string>();
 
-        public SerializableFieldInfo(string name, string typeName, string category,
-            string? elementTypeName = null, string? elementCategory = null,
-            string? keyTypeName = null, string? keyCategory = null,
-            string? valueTypeName = null, string? valueCategory = null,
+        public SerializableFieldInfo(
+            string name,
+            string typeName,
+            string category,
+            string? elementTypeName = null,
+            string? elementCategory = null,
+            string? keyTypeName = null,
+            string? keyCategory = null,
+            string? valueTypeName = null,
+            string? valueCategory = null,
             string? enumUnderlyingType = null,
             string? elementEnumUnderlyingType = null,
             string? keyEnumUnderlyingType = null,
@@ -76,7 +89,8 @@ namespace Acacia.SourceGenerator
             string? elementComponentTypeDescriptorKey = null,
             string? valueComponentTypeDescriptorKey = null,
             IReadOnlyList<string>? memberPath = null,
-            ReferenceContractInfo? referenceContract = null)
+            ReferenceContractInfo? referenceContract = null
+        )
         {
             Name = name;
             MemberPath = memberPath ?? new[] { name };
@@ -109,10 +123,7 @@ namespace Acacia.SourceGenerator
             ReferenceContract = referenceContract;
         }
 
-        public void SetDefaultValue(
-            bool hasInitializer,
-            string defaultValueJson,
-            string? descriptorDefaultValueJson)
+        public void SetDefaultValue(bool hasInitializer, string defaultValueJson, string? descriptorDefaultValueJson)
         {
             HasInitializer = hasInitializer;
             DefaultValueJson = defaultValueJson;

@@ -14,12 +14,7 @@ public readonly struct JointBrokenEvent3D
 
     public float BreakingTorque { get; }
 
-    public JointBrokenEvent3D(
-        Node? joint,
-        Node? bodyA,
-        Node? bodyB,
-        float breakingForce,
-        float breakingTorque)
+    public JointBrokenEvent3D(Node? joint, Node? bodyA, Node? bodyB, float breakingForce, float breakingTorque)
     {
         Joint = joint;
         BodyA = bodyA;

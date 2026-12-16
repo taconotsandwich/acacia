@@ -11,19 +11,15 @@ namespace Acacia.Engine.Tests;
 ///
 /// The geometry contract is validated in managed code before any FFI crossing, so the
 /// validation cases run without a native world. Because <c>SetMesh</c> takes spans, the
-/// cases cannot use an <see cref="Assert.Throws"/> lambda (a span cannot be captured); they
+/// cases cannot use an <c>Assert.Throws</c> lambda (a span cannot be captured); they
 /// assert the thrown type via a local try/catch instead.
 /// </summary>
 public class MeshColliderTests
 {
     private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
 
-    private static Vector3[] Triangle() => new[]
-    {
-        new Vector3(0f, 0f, 0f),
-        new Vector3(1f, 0f, 0f),
-        new Vector3(0f, 1f, 0f),
-    };
+    private static Vector3[] Triangle() =>
+        new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 1f, 0f) };
 
     private static Exception? Capture(Action action)
     {
@@ -42,8 +38,7 @@ public class MeshColliderTests
     public void SetMesh_RejectsEmptyVertices()
     {
         var collider = new MeshCollider(TestEntity(201));
-        Exception? caught = Capture(() =>
-            collider.SetMesh(ReadOnlySpan<Vector3>.Empty, new uint[] { 0, 1, 2 }));
+        Exception? caught = Capture(() => collider.SetMesh(ReadOnlySpan<Vector3>.Empty, new uint[] { 0, 1, 2 }));
         Assert.IsAssignableFrom<ArgumentException>(caught);
     }
 
@@ -51,8 +46,7 @@ public class MeshColliderTests
     public void SetMesh_RejectsEmptyIndices()
     {
         var collider = new MeshCollider(TestEntity(202));
-        Exception? caught = Capture(() =>
-            collider.SetMesh(Triangle(), ReadOnlySpan<uint>.Empty));
+        Exception? caught = Capture(() => collider.SetMesh(Triangle(), ReadOnlySpan<uint>.Empty));
         Assert.IsAssignableFrom<ArgumentException>(caught);
     }
 
@@ -60,8 +54,7 @@ public class MeshColliderTests
     public void SetMesh_RejectsNonTriangularIndices()
     {
         var collider = new MeshCollider(TestEntity(203));
-        Exception? caught = Capture(() =>
-            collider.SetMesh(Triangle(), new uint[] { 0, 1 }));
+        Exception? caught = Capture(() => collider.SetMesh(Triangle(), new uint[] { 0, 1 }));
         Assert.IsAssignableFrom<ArgumentException>(caught);
     }
 
@@ -69,8 +62,7 @@ public class MeshColliderTests
     public void SetMesh_RejectsOutOfRangeIndex()
     {
         var collider = new MeshCollider(TestEntity(204));
-        Exception? caught = Capture(() =>
-            collider.SetMesh(Triangle(), new uint[] { 0, 1, 9 }));
+        Exception? caught = Capture(() => collider.SetMesh(Triangle(), new uint[] { 0, 1, 9 }));
         Assert.IsAssignableFrom<ArgumentException>(caught);
     }
 
@@ -78,12 +70,7 @@ public class MeshColliderTests
     public void SetMesh_RejectsNonFiniteVertex()
     {
         var collider = new MeshCollider(TestEntity(205));
-        Vector3[] verts =
-        {
-            new Vector3(float.NaN, 0f, 0f),
-            new Vector3(1f, 0f, 0f),
-            new Vector3(0f, 1f, 0f),
-        };
+        Vector3[] verts = { new Vector3(float.NaN, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 1f, 0f) };
         Exception? caught = Capture(() => collider.SetMesh(verts, new uint[] { 0, 1, 2 }));
         Assert.IsAssignableFrom<ArgumentException>(caught);
     }
@@ -96,16 +83,18 @@ public class MeshColliderTests
         // world installed in the test host, the native side reports an error which surfaces as
         // the physics-failure InvalidOperationException -- the realistic boundary other engine
         // APIs hit in unit tests. Either way the call is wired, never a silent success.
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "physics.trimesh-collider",
                 "acacia_mesh_collider_set",
                 "acacia_error_get_last",
-                "acacia_error_clear"))
+                "acacia_error_clear"
+            )
+        )
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         var collider = new MeshCollider(TestEntity(206));
-        Exception? caught = Capture(() =>
-            collider.SetMesh(Triangle(), new uint[] { 0, 1, 2 }));
+        Exception? caught = Capture(() => collider.SetMesh(Triangle(), new uint[] { 0, 1, 2 }));
 
         Assert.IsType<InvalidOperationException>(caught);
     }

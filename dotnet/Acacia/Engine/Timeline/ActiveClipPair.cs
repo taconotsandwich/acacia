@@ -5,6 +5,4 @@ namespace Acacia.Engine.Timeline;
 /// first. Overlap is capped at two clips; <see cref="Secondary"/> is null when only
 /// one clip is active.
 /// </summary>
-public readonly record struct ActiveClipPair(
-    TimelineClip? Primary,
-    TimelineClip? Secondary);
+public readonly record struct ActiveClipPair(TimelineClip? Primary, TimelineClip? Secondary);

@@ -11,7 +11,8 @@ internal static partial class ScriptReferenceHandleRegistry
             ScriptOwnerKey owner,
             IAcaciaReferenceObject reference,
             ManagedGCHandle handle,
-            ulong handleValue)
+            ulong handleValue
+        )
         {
             Owner = owner;
             Reference = reference;
@@ -30,9 +31,7 @@ internal static partial class ScriptReferenceHandleRegistry
 
     private sealed class RetirementWork
     {
-        internal RetirementWork(
-            ScriptOwnerKey owner,
-            ScriptRetirementIdentityRecord record)
+        internal RetirementWork(ScriptOwnerKey owner, ScriptRetirementIdentityRecord record)
         {
             Owner = owner;
             Record = record;
@@ -54,14 +53,16 @@ internal static partial class ScriptReferenceHandleRegistry
     private static readonly object Gate = new();
     private static readonly Dictionary<ScriptOwnerKey, Entry> Entries = new();
     private static readonly Dictionary<ulong, Entry> Quarantined = new();
+
     [ThreadStatic]
-    private static Action? s_registerFault;
-    private static long s_requestId;
+    private static Action? _registerFault;
+    private static long _requestId;
 
     internal static IAcaciaReferenceObject? Resolve(
         ScriptOwnerCache sourceCache,
         ScriptResolvedReferenceValue resolved,
-        Func<ulong, string, ReferenceFactoryResult> factory)
+        Func<ulong, string, ReferenceFactoryResult> factory
+    )
     {
         ArgumentNullException.ThrowIfNull(sourceCache);
         ArgumentNullException.ThrowIfNull(resolved);
@@ -81,12 +82,14 @@ internal static partial class ScriptReferenceHandleRegistry
                 if (record.GcHandle == 0 || record.GcHandle != existing.HandleValue)
                 {
                     throw new InvalidDataException(
-                        "A cached managed reference owner disagrees with its incoming native handle.");
+                        "A cached managed reference owner disagrees with its incoming native handle."
+                    );
                 }
                 if (!ReferenceEquals(existing.Handle.Target, existing.Reference))
                 {
                     throw new InvalidDataException(
-                        "A cached managed reference handle no longer targets its exact object.");
+                        "A cached managed reference handle no longer targets its exact object."
+                    );
                 }
                 return RequireExactReference(existing.Reference, owner);
             }
@@ -95,7 +98,8 @@ internal static partial class ScriptReferenceHandleRegistry
                 ScriptOwnerCache.EvictAll();
                 throw new ScriptDispatchFatalException(
                     "A cached managed reference handle violated its native OwnerKey.",
-                    error);
+                    error
+                );
             }
         }
 
@@ -110,7 +114,8 @@ internal static partial class ScriptReferenceHandleRegistry
                 ScriptOwnerCache.EvictAll();
                 throw new ScriptDispatchFatalException(
                     "A native resolved-reference handle could not be reconciled safely.",
-                    error);
+                    error
+                );
             }
         }
         if (resolved.CanonicalTypeName is not { Length: > 0 } canonicalTypeName)
@@ -124,16 +129,15 @@ internal static partial class ScriptReferenceHandleRegistry
         }
         IAcaciaReferenceObject candidate = created.Reference
             ?? throw new InvalidOperationException("Reference factory returned no object.");
-        if (candidate.AcaciaReferenceTypeId != owner.TypeId ||
-            candidate.AcaciaReferenceLayoutId != owner.LayoutId)
+        if (candidate.AcaciaReferenceTypeId != owner.TypeId || candidate.AcaciaReferenceLayoutId != owner.LayoutId)
         {
             throw new InvalidOperationException(
-                "Reference factory returned an object with the wrong intrinsic type or layout identity.");
+                "Reference factory returned an object with the wrong intrinsic type or layout identity."
+            );
         }
         if (!candidate.AcaciaReferenceAttachment.IsDetached)
         {
-            throw new InvalidOperationException(
-                "Reference factory returned an object that was not detached.");
+            throw new InvalidOperationException("Reference factory returned an object that was not detached.");
         }
         try
         {
@@ -142,7 +146,8 @@ internal static partial class ScriptReferenceHandleRegistry
                 owner.TableOwnerId,
                 owner.ReferenceId,
                 owner.TypeId,
-                owner.LayoutId);
+                owner.LayoutId
+            );
             RequireExactReference(candidate, owner);
         }
         catch (Exception bindFailure)
@@ -172,13 +177,8 @@ internal static partial class ScriptReferenceHandleRegistry
         bool registered = false;
         try
         {
-            var install = new ScriptInstallHandleRequestRecord(
-                owner,
-                sourceCache.GraphRevision,
-                candidateValue);
-            ScriptPacketRequest request = ScriptPacketRequests.InstallHandles(
-                [install],
-                NextRequestId());
+            var install = new ScriptInstallHandleRequestRecord(owner, sourceCache.GraphRevision, candidateValue);
+            ScriptPacketRequest request = ScriptPacketRequests.InstallHandles([install], NextRequestId());
             ScriptPacketResponse response;
             try
             {
@@ -190,7 +190,8 @@ internal static partial class ScriptReferenceHandleRegistry
                 ScriptOwnerCache.EvictAll();
                 throw new ScriptDispatchFatalException(
                     "Script reference handle installation has an ambiguous native outcome.",
-                    error);
+                    error
+                );
             }
 
             using (response)
@@ -212,60 +213,62 @@ internal static partial class ScriptReferenceHandleRegistry
                 retained = true;
                 try
                 {
-                    ReadOnlySpan<byte> records = response.TopRecords(
-                        ScriptPacketWire.InstallHandleResultSize);
-                    if (response.Header.RecordCount != 1 ||
-                        response.Header.RecordsOffset != ScriptPacketWire.HeaderSize ||
-                        response.Header.UsedBytes != ScriptPacketWire.HeaderSize +
-                            ScriptPacketWire.InstallHandleResultSize ||
-                        response.Header.PayloadOffset != 0 || response.Header.PayloadLength != 0)
+                    ReadOnlySpan<byte> records = response.TopRecords(ScriptPacketWire.InstallHandleResultSize);
+                    if (
+                        response.Header.RecordCount != 1
+                        || response.Header.RecordsOffset != ScriptPacketWire.HeaderSize
+                        || response.Header.UsedBytes
+                            != ScriptPacketWire.HeaderSize + ScriptPacketWire.InstallHandleResultSize
+                        || response.Header.PayloadOffset != 0
+                        || response.Header.PayloadLength != 0
+                    )
                     {
                         throw new InvalidDataException(
-                            "Handle-install response must contain exactly one canonical result.");
+                            "Handle-install response must contain exactly one canonical result."
+                        );
                     }
-                    ScriptInstallHandleResultRecord result =
-                        ScriptPacketWire.ReadInstallHandleResult(records);
+                    ScriptInstallHandleResultRecord result = ScriptPacketWire.ReadInstallHandleResult(records);
                     if (result.WinnerHandle == 0 || result.GraphRevision == 0)
                     {
-                        throw new InvalidDataException(
-                            "Handle-install response contains a reserved zero result.");
+                        throw new InvalidDataException("Handle-install response contains a reserved zero result.");
                     }
-                    bool installedCandidate =
-                        (result.Flags & ScriptInstallHandleResultFlags.InstalledCandidate) != 0;
-                    bool existingWinner =
-                        (result.Flags & ScriptInstallHandleResultFlags.ExistingWinner) != 0;
-                    if (installedCandidate == existingWinner ||
-                        installedCandidate != (result.WinnerHandle == candidateValue))
+                    bool installedCandidate = (result.Flags & ScriptInstallHandleResultFlags.InstalledCandidate) != 0;
+                    bool existingWinner = (result.Flags & ScriptInstallHandleResultFlags.ExistingWinner) != 0;
+                    if (
+                        installedCandidate == existingWinner
+                        || installedCandidate != (result.WinnerHandle == candidateValue)
+                    )
                     {
-                        throw new InvalidDataException(
-                            "Handle-install response flags disagree with the winner.");
+                        throw new InvalidDataException("Handle-install response flags disagree with the winner.");
                     }
                     retained = installedCandidate;
                     ulong expectedGraphRevision = install.ExpectedGraphRevision;
                     if (installedCandidate)
                     {
-                        if (expectedGraphRevision == ulong.MaxValue ||
-                            result.GraphRevision != expectedGraphRevision + 1)
+                        if (
+                            expectedGraphRevision == ulong.MaxValue
+                            || result.GraphRevision != expectedGraphRevision + 1
+                        )
                         {
                             throw new InvalidDataException(
-                                "Installed handle result did not advance graph revision exactly once.");
+                                "Installed handle result did not advance graph revision exactly once."
+                            );
                         }
                     }
                     else if (result.GraphRevision != expectedGraphRevision)
                     {
-                        throw new InvalidDataException(
-                            "Existing handle winner changed graph revision.");
+                        throw new InvalidDataException("Existing handle winner changed graph revision.");
                     }
 
-                    bool resetCaches =
-                        (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0;
+                    bool resetCaches = (response.Header.Flags & ScriptPacketFlags.ResetCaches) != 0;
                     if (installedCandidate && !resetCaches)
                     {
                         ScriptOwnerCache.ObserveReferenceHandleInstallation(
                             sourceCache,
                             response.Header.StorageEpoch,
                             expectedGraphRevision,
-                            result.GraphRevision);
+                            result.GraphRevision
+                        );
                     }
                     else
                     {
@@ -273,27 +276,26 @@ internal static partial class ScriptReferenceHandleRegistry
                         ScriptOwnerCache.ObserveStorageEpoch(
                             response.Header.StorageEpoch,
                             reset: installedCandidate || resetCaches,
-                            requireAdvance: installedCandidate);
+                            requireAdvance: installedCandidate
+                        );
                     }
                     if (installedCandidate)
                     {
-                        s_registerFault?.Invoke();
+                        _registerFault?.Invoke();
                         lock (Gate)
                         {
-                            if (!Entries.TryAdd(
-                                    owner,
-                                    new Entry(owner, candidate, candidateHandle, candidateValue)))
+                            if (!Entries.TryAdd(owner, new Entry(owner, candidate, candidateHandle, candidateValue)))
                             {
                                 throw new InvalidOperationException(
-                                    "Installed reference handle collided in the managed registry.");
+                                    "Installed reference handle collided in the managed registry."
+                                );
                             }
                             registered = true;
                         }
                         return candidate;
                     }
 
-                    IAcaciaReferenceObject winner =
-                        RegisterExisting(owner, result.WinnerHandle);
+                    IAcaciaReferenceObject winner = RegisterExisting(owner, result.WinnerHandle);
                     Invalidate(candidate, owner);
                     retained = false;
                     return winner;
@@ -303,7 +305,8 @@ internal static partial class ScriptReferenceHandleRegistry
                     ScriptOwnerCache.EvictAll();
                     throw new ScriptDispatchFatalException(
                         "Script reference handle installation could not reconcile a successful native result.",
-                        error);
+                        error
+                    );
                 }
             }
         }
@@ -331,14 +334,15 @@ internal static partial class ScriptReferenceHandleRegistry
     internal static void RegisterCommitted(
         ScriptOwnerKey owner,
         IAcaciaReferenceObject reference,
-        ManagedGCHandle handle)
-        => RegisterCommitted(owner, reference, handle, HandleValue(handle));
+        ManagedGCHandle handle
+    ) => RegisterCommitted(owner, reference, handle, HandleValue(handle));
 
     internal static void RegisterCommitted(
         ScriptOwnerKey owner,
         IAcaciaReferenceObject reference,
         ManagedGCHandle handle,
-        ulong handleValue)
+        ulong handleValue
+    )
     {
         ArgumentNullException.ThrowIfNull(reference);
         Quarantine(owner, reference, handle, handleValue);
@@ -348,7 +352,7 @@ internal static partial class ScriptReferenceHandleRegistry
         RequireExactReference(reference, owner);
         if (HandleValue(handle) != handleValue)
             throw new InvalidOperationException("Committed reference handle value changed before registration.");
-        s_registerFault?.Invoke();
+        _registerFault?.Invoke();
         lock (Gate)
         {
             if (Entries.ContainsKey(owner))
@@ -364,7 +368,8 @@ internal static partial class ScriptReferenceHandleRegistry
         ScriptOwnerKey owner,
         IAcaciaReferenceObject reference,
         ManagedGCHandle handle,
-        ulong handleValue)
+        ulong handleValue
+    )
     {
         ArgumentNullException.ThrowIfNull(reference);
         Quarantine(owner, reference, handle, handleValue);
@@ -373,14 +378,12 @@ internal static partial class ScriptReferenceHandleRegistry
     internal static IDisposable PushRegisterFaultForTests(Action fault)
     {
         ArgumentNullException.ThrowIfNull(fault);
-        Action? previous = s_registerFault;
-        s_registerFault = fault;
+        Action? previous = _registerFault;
+        _registerFault = fault;
         return new RegisterFaultScope(previous);
     }
 
-    internal static void ValidateRetirement(
-        ScriptRetirementIdentityRecord retired,
-        ulong entityBits)
+    internal static void ValidateRetirement(ScriptRetirementIdentityRecord retired, ulong entityBits)
     {
         ScriptOwnerKey owner = RetirementOwner(retired, entityBits);
         owner.Validate();
@@ -391,14 +394,14 @@ internal static partial class ScriptReferenceHandleRegistry
         {
             if (retired.GcHandle == 0 || retired.GcHandle != entry.HandleValue)
             {
-                throw new InvalidDataException(
-                    "Retirement handle does not match the exact managed registry entry.");
+                throw new InvalidDataException("Retirement handle does not match the exact managed registry entry.");
             }
             RequireExactReference(entry.Reference, owner);
             if (!ReferenceEquals(entry.Handle.Target, entry.Reference))
             {
                 throw new InvalidDataException(
-                    "Retirement registry handle no longer targets its exact reference object.");
+                    "Retirement registry handle no longer targets its exact reference object."
+                );
             }
             return;
         }
@@ -409,8 +412,7 @@ internal static partial class ScriptReferenceHandleRegistry
             ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(HandlePointer(retired.GcHandle));
             if (handle.Target is not IAcaciaReferenceObject reference)
             {
-                throw new InvalidDataException(
-                    "Retirement handle does not target a managed reference object.");
+                throw new InvalidDataException("Retirement handle does not target a managed reference object.");
             }
             RequireExactReference(reference, owner);
         }
@@ -422,7 +424,8 @@ internal static partial class ScriptReferenceHandleRegistry
         {
             throw new InvalidDataException(
                 "Retirement handle could not be validated against its exact owner identity.",
-                error);
+                error
+            );
         }
     }
 }

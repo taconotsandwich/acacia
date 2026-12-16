@@ -14,7 +14,8 @@ internal sealed class ScriptCachedDynamicField
         ScriptDynamicEncoding encoding,
         ScriptDynamicFieldFlags flags,
         ulong revision,
-        byte[] bytes)
+        byte[] bytes
+    )
     {
         Encoding = encoding;
         Flags = flags;
@@ -58,11 +59,10 @@ internal sealed class ScriptCachedDynamicField
         _pendingBytes = bytes;
         if (Encoding != ScriptDynamicEncoding.Opaque)
         {
-            bool encodedNull = bytes.Length >= sizeof(int) &&
-                System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes) == -1;
-            Flags = encodedNull
-                ? Flags | ScriptDynamicFieldFlags.IsNull
-                : Flags & ~ScriptDynamicFieldFlags.IsNull;
+            bool encodedNull =
+                bytes.Length >= sizeof(int)
+                && System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes) == -1;
+            Flags = encodedNull ? Flags | ScriptDynamicFieldFlags.IsNull : Flags & ~ScriptDynamicFieldFlags.IsNull;
         }
         _parsedIdentity = null;
         _parsedValue = null;
@@ -85,11 +85,7 @@ internal sealed class ScriptCachedDynamicField
     // A skipped same-value write still restamps, so every set invalidates enumerators.
     internal void Restamp() => BumpManagedVersion();
 
-    internal void Install(
-        ScriptDynamicEncoding encoding,
-        ScriptDynamicFieldFlags flags,
-        ulong revision,
-        byte[] bytes)
+    internal void Install(ScriptDynamicEncoding encoding, ScriptDynamicFieldFlags flags, ulong revision, byte[] bytes)
     {
         Encoding = encoding;
         Flags = flags;
@@ -103,10 +99,7 @@ internal sealed class ScriptCachedDynamicField
         BumpManagedVersion(revision);
     }
 
-    internal void InstallMetadata(
-        ScriptDynamicEncoding encoding,
-        ScriptDynamicFieldFlags flags,
-        ulong revision)
+    internal void InstallMetadata(ScriptDynamicEncoding encoding, ScriptDynamicFieldFlags flags, ulong revision)
     {
         Encoding = encoding;
         Revision = revision;

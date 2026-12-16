@@ -13,14 +13,11 @@ public static partial class DataValueReader
     // only an integer in range: no text, no fractions. A float field takes an integer or
     // a number and must stay finite. A bool takes only a bool, a string only a string.
 
-    public static int ToInt32(object value) =>
-        (int)IntegerInRange(value, int.MinValue, int.MaxValue, "Int32");
+    public static int ToInt32(object value) => (int)IntegerInRange(value, int.MinValue, int.MaxValue, "Int32");
 
-    public static long ToInt64(object value) =>
-        value is long number ? number : throw Expected("an integer", value);
+    public static long ToInt64(object value) => value is long number ? number : throw Expected("an integer", value);
 
-    public static byte ToByte(object value) =>
-        (byte)IntegerInRange(value, byte.MinValue, byte.MaxValue, "Byte");
+    public static byte ToByte(object value) => (byte)IntegerInRange(value, byte.MinValue, byte.MaxValue, "Byte");
 
     public static float ToSingle(object value)
     {
@@ -39,17 +36,16 @@ public static partial class DataValueReader
         return double.IsFinite(number) ? number : throw Expected("a finite number", value);
     }
 
-    public static bool ToBoolean(object value) =>
-        value is bool flag ? flag : throw Expected("true or false", value);
+    public static bool ToBoolean(object value) => value is bool flag ? flag : throw Expected("true or false", value);
 
-    public static string ToString(object value) =>
-        value as string ?? throw Expected("a string", value);
+    public static string ToString(object value) => value as string ?? throw Expected("a string", value);
 
     /// <summary>
     /// An asset reference is an asset id. The empty string is the editor's unset form and
     /// reads as the empty ref; any other text that is not an asset id is an error.
     /// </summary>
-    public static AssetRef<TAsset> ToAssetRef<TAsset>(object value) where TAsset : Asset =>
+    public static AssetRef<TAsset> ToAssetRef<TAsset>(object value)
+        where TAsset : Asset =>
         value switch
         {
             "" => AssetRef<TAsset>.Empty,
@@ -60,9 +56,7 @@ public static partial class DataValueReader
     public static System.Numerics.Vector2 ToVector2(object value)
     {
         var list = RequireArray(value, 2, nameof(ToVector2));
-        var result = new System.Numerics.Vector2(
-            ToFiniteSingle(list[0], "x"),
-            ToFiniteSingle(list[1], "y"));
+        var result = new System.Numerics.Vector2(ToFiniteSingle(list[0], "x"), ToFiniteSingle(list[1], "y"));
         RuntimeReferenceGuards.RequireFinite(result, nameof(ToVector2));
         return result;
     }
@@ -73,7 +67,8 @@ public static partial class DataValueReader
         var result = new System.Numerics.Vector3(
             ToFiniteSingle(list[0], "x"),
             ToFiniteSingle(list[1], "y"),
-            ToFiniteSingle(list[2], "z"));
+            ToFiniteSingle(list[2], "z")
+        );
         RuntimeReferenceGuards.RequireFinite(result, nameof(ToVector3));
         return result;
     }
@@ -85,7 +80,8 @@ public static partial class DataValueReader
             ToFiniteSingle(list[0], "x"),
             ToFiniteSingle(list[1], "y"),
             ToFiniteSingle(list[2], "z"),
-            ToFiniteSingle(list[3], "w"));
+            ToFiniteSingle(list[3], "w")
+        );
         RuntimeReferenceGuards.RequireFinite(result, nameof(ToVector4));
         return result;
     }
@@ -97,7 +93,8 @@ public static partial class DataValueReader
             ToFiniteSingle(list[0], "x"),
             ToFiniteSingle(list[1], "y"),
             ToFiniteSingle(list[2], "z"),
-            ToFiniteSingle(list[3], "w"));
+            ToFiniteSingle(list[3], "w")
+        );
         return NormalizeRotation(result, nameof(ToQuaternion));
     }
 
@@ -124,24 +121,27 @@ public static partial class DataValueReader
     /// member. Anything else, numeric text included, is an error. The editor inspector,
     /// the native editor host and the Rust acaciadata importer read enums by the same rule.
     /// </summary>
-    public static TEnum ToEnum<TEnum>(object value) where TEnum : struct, Enum =>
-        (TEnum)ToEnum(typeof(TEnum), value, field: null);
+    public static TEnum ToEnum<TEnum>(object value)
+        where TEnum : struct, Enum => (TEnum)ToEnum(typeof(TEnum), value, field: null);
 
-    internal static TEnum ParseEnum<TEnum>(string text, string field) where TEnum : struct, Enum =>
-        (TEnum)ToEnum(typeof(TEnum), text, field);
+    internal static TEnum ParseEnum<TEnum>(string text, string field)
+        where TEnum : struct, Enum => (TEnum)ToEnum(typeof(TEnum), text, field);
 
     /// <summary>
     /// <see cref="ParseEnum{TEnum}"/> for callers that word their own error: false unless
     /// <paramref name="text"/> is a member name as declared or in snake_case.
     /// </summary>
-    internal static bool TryParseEnum<TEnum>(string text, out TEnum value) where TEnum : struct, Enum
+    internal static bool TryParseEnum<TEnum>(string text, out TEnum value)
+        where TEnum : struct, Enum
     {
         bool found = EnumMembers.For(typeof(TEnum)).ByName.TryGetValue(text, out object? member);
         value = found ? (TEnum)member! : default;
         return found;
     }
 
-    /// <summary>The enum rule for a type known only at run time; <paramref name="field"/> names the value in errors.</summary>
+    /// <summary>
+    /// The enum rule for a type known only at run time; <paramref name="field"/> names the value in errors.
+    /// </summary>
     internal static object ToEnum(Type enumType, object value, string? field)
     {
         EnumMembers members = EnumMembers.For(enumType);
@@ -149,20 +149,30 @@ public static partial class DataValueReader
         {
             string name when members.ByName.TryGetValue(name, out object? member) => member,
             string name => throw new UnknownEnumNameException(
-                $"{FieldPrefix(field)}'{name}' is not a {enumType.Name} member."),
+                $"{FieldPrefix(field)}'{name}' is not a {enumType.Name} member."
+            ),
             long number when members.ByValue.TryGetValue(number, out object? member) => member,
             long number => throw new FormatException(
-                $"{FieldPrefix(field)}{number.ToString(CultureInfo.InvariantCulture)} is not a declared {enumType.Name} value."),
+                $"{FieldPrefix(field)}{number.ToString(CultureInfo.InvariantCulture)} is not a declared {enumType.Name}"
+                    + " value."
+            ),
             _ => throw new FormatException(
-                $"{FieldPrefix(field)}{enumType.Name} expects a member name, its snake_case form, or a declared integer value; found {Describe(value)}."),
+                $"{FieldPrefix(field)}{enumType.Name} expects a member name, its snake_case form, or a declared "
+                    + $"integer value; found {Describe(value)}."
+            ),
         };
     }
 
-    /// <summary>True when <paramref name="name"/> is a member name of <typeparamref name="TEnum"/> or its snake_case form.</summary>
-    internal static bool IsEnumName<TEnum>(string name) where TEnum : struct, Enum =>
-        EnumMembers.For(typeof(TEnum)).ByName.ContainsKey(name);
+    /// <summary>
+    /// True when <paramref name="name"/> is a member name of <typeparamref name="TEnum"/> or its snake_case form.
+    /// </summary>
+    internal static bool IsEnumName<TEnum>(string name)
+        where TEnum : struct, Enum => EnumMembers.For(typeof(TEnum)).ByName.ContainsKey(name);
 
-    /// <summary>True when <paramref name="name"/> spells the member name <paramref name="declared"/>, as declared or in snake_case.</summary>
+    /// <summary>
+    /// True when <paramref name="name"/> spells the member name <paramref name="declared"/>, as declared or in
+    /// snake_case.
+    /// </summary>
     internal static bool NamesMember(string name, string declared) =>
         name == declared || name == EnumMembers.SnakeCase(declared);
 
@@ -202,8 +212,7 @@ public static partial class DataValueReader
         /// <c>PingPong</c> is <c>ping_pong</c>: an underscore before every upper-case letter
         /// after the first, then lower case; the Rust importer spells it the same way.
         /// </summary>
-        internal static string SnakeCase(string name) =>
-            AcaciaNaming.ToSnakeCase(name, splitAcronyms: true);
+        internal static string SnakeCase(string name) => AcaciaNaming.ToSnakeCase(name, splitAcronyms: true);
     }
 
     private static long IntegerInRange(object value, long least, long most, string type)
@@ -212,25 +221,28 @@ public static partial class DataValueReader
         return number >= least && number <= most
             ? number
             : throw Expected(
-                $"an integer in {type} range ({least.ToString(CultureInfo.InvariantCulture)} to {most.ToString(CultureInfo.InvariantCulture)})",
-                value);
+                $"an integer in {type} range ({least.ToString(CultureInfo.InvariantCulture)} to "
+                    + $"{most.ToString(CultureInfo.InvariantCulture)})",
+                value
+            );
     }
 
     private static FormatException Expected(string expected, object? value) =>
         new($"Expected {expected}, found {Describe(value)}.");
 
     /// <summary>Shows a decoded value with its kind, for error messages.</summary>
-    private static string Describe(object? value) => value switch
-    {
-        null => "nothing",
-        string text => $"the string '{text}'",
-        long number => $"the integer {number.ToString(CultureInfo.InvariantCulture)}",
-        double number => $"the number {number.ToString("R", CultureInfo.InvariantCulture)}",
-        bool flag => flag ? "true" : "false",
-        List<object> => "an array",
-        Dictionary<string, object> => "a table",
-        _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "nothing",
-    };
+    private static string Describe(object? value) =>
+        value switch
+        {
+            null => "nothing",
+            string text => $"the string '{text}'",
+            long number => $"the integer {number.ToString(CultureInfo.InvariantCulture)}",
+            double number => $"the number {number.ToString("R", CultureInfo.InvariantCulture)}",
+            bool flag => flag ? "true" : "false",
+            List<object> => "an array",
+            Dictionary<string, object> => "a table",
+            _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "nothing",
+        };
 
     private static List<object> RequireArray(object value, int? expectedCount, string name)
     {

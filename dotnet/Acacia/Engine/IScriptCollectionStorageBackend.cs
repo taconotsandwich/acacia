@@ -12,37 +12,15 @@ internal interface IScriptCollectionStorageBackend
 
     bool IsListNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec);
 
-    T GetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec);
+    T GetListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec);
 
-    void SetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec);
+    void SetListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec);
 
-    void InsertListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec);
+    void InsertListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec);
 
-    void RemoveListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec);
+    void RemoveListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec);
 
-    void ReplaceList<T>(
-        uint fieldId,
-        string fieldName,
-        T[] values,
-        ScriptCollectionCodec<T> codec);
+    void ReplaceList<T>(uint fieldId, string fieldName, T[] values, ScriptCollectionCodec<T> codec);
 
     ulong GetHashCollectionVersion(uint fieldId, string fieldName);
 
@@ -50,14 +28,16 @@ internal interface IScriptCollectionStorageBackend
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull;
 
     bool IsDictionaryNull<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull;
 
     bool TryGetDictionaryValue<TKey, TValue>(
@@ -66,7 +46,8 @@ internal interface IScriptCollectionStorageBackend
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
-        out TValue value)
+        out TValue value
+    )
         where TKey : notnull;
 
     DictionaryWriteResult UpsertDictionary<TKey, TValue>(
@@ -76,7 +57,8 @@ internal interface IScriptCollectionStorageBackend
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
         TValue value,
-        bool addOnly)
+        bool addOnly
+    )
         where TKey : notnull;
 
     bool RemoveDictionaryValue<TKey, TValue>(
@@ -84,7 +66,8 @@ internal interface IScriptCollectionStorageBackend
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        TKey key)
+        TKey key
+    )
         where TKey : notnull;
 
     KeyValuePair<TKey, TValue> GetDictionaryEntry<TKey, TValue>(
@@ -92,52 +75,29 @@ internal interface IScriptCollectionStorageBackend
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        int index)
+        int index
+    )
         where TKey : notnull;
 
     void ClearDictionary<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull;
 
-    int GetHashSetCount<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec);
+    int GetHashSetCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec);
 
-    bool IsHashSetNull<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec);
+    bool IsHashSetNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec);
 
-    bool HashSetContains<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element);
+    bool HashSetContains<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element);
 
-    bool AddHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element);
+    bool AddHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element);
 
-    bool RemoveHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element);
+    bool RemoveHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element);
 
-    T GetHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        int index);
+    T GetHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, int index);
 
-    void ClearHashSet<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec);
+    void ClearHashSet<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec);
 }

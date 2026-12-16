@@ -6,9 +6,8 @@ namespace Acacia.Engine.Tests;
 [Serializable, Version(2)]
 public sealed class DroppedTargetSave : IUpgradable
 {
-    [Reference] public List<QuestState> quests = new();
+    [Reference]
+    public List<QuestState> quests = new();
 
-    void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
-    {
-    }
+    void IUpgradable.Upgrade(int fromVersion, StoredFields stored) { }
 }

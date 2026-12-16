@@ -5,7 +5,8 @@ namespace Acacia.Engine.Http;
 
 internal static class HttpRouteMatch
 {
-    internal static readonly IReadOnlyDictionary<string, string> EmptyValues =
-        new ReadOnlyDictionary<string, string>(new Dictionary<string, string>());
+    internal static readonly IReadOnlyDictionary<string, string> EmptyValues = new ReadOnlyDictionary<string, string>(
+        new Dictionary<string, string>()
+    );
 }
 #endif

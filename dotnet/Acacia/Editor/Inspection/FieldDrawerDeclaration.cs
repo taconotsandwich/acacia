@@ -9,4 +9,5 @@ internal sealed record FieldDrawerDeclaration(
     string Attribute,
     string DrawerType,
     string Level,
-    bool SupportsMultiEdit);
+    bool SupportsMultiEdit
+);

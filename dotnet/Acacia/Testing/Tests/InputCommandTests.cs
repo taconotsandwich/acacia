@@ -1,5 +1,5 @@
-using Acacia.Engine;
 using System.Text.Json;
+using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Testing.Tests;
@@ -77,8 +77,10 @@ public sealed class InputCommandTests
         context.Input.TypeText("test\ntext");
         context.Input.ReleaseAll();
         JsonElement[] commands = context.DrainCommands().ToArray();
-        Assert.Equal(["move_pointer", "scroll", "type_text", "release_all"],
-            commands.Select(command => command.GetProperty("op").GetString()));
+        Assert.Equal(
+            ["move_pointer", "scroll", "type_text", "release_all"],
+            commands.Select(command => command.GetProperty("op").GetString())
+        );
         Assert.Equal(12.5f, commands[0].GetProperty("x").GetSingle());
         Assert.Equal(-2f, commands[1].GetProperty("x").GetSingle());
         Assert.Equal("test\ntext", commands[2].GetProperty("text").GetString());

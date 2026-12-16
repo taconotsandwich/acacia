@@ -22,13 +22,14 @@ public sealed class SetPoseVector3Task : SetPoseParameterTask<SetPoseVector3Task
     /// <param name="Graph">The graph whose vector3 parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "vector3")]
-        string Parameter,
+            string Parameter,
         float X,
         float Y,
         float Z,
         AnimatorTarget Target = default,
         PoseParameterScope Scope = PoseParameterScope.Persist,
-        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
+        AssetRef<AnimationGraphAsset> Graph = default
+    ) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 

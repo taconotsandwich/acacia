@@ -1,5 +1,4 @@
 using Acacia.Engine.Rendering;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -10,7 +9,9 @@ public class TextureFromImageTests
     public void FromImage_DecodesBytesIntoAnSrgbTextureByDefault()
     {
         var method = typeof(RuntimeTexture).GetMethod(
-            nameof(RuntimeTexture.FromImage), [typeof(ReadOnlySpan<byte>), typeof(bool)])!;
+            nameof(RuntimeTexture.FromImage),
+            [typeof(ReadOnlySpan<byte>), typeof(bool)]
+        )!;
         Assert.True(method.IsStatic);
         Assert.Equal(typeof(RuntimeTexture), method.ReturnType);
         Assert.Equal(true, method.GetParameters()[1].DefaultValue);

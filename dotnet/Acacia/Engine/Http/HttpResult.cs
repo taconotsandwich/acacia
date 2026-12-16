@@ -5,19 +5,22 @@ namespace Acacia.Engine.Http;
 
 public sealed class HttpResult
 {
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> s_emptyHeaders =
-        new ReadOnlyDictionary<string, IReadOnlyList<string>>(
-            new Dictionary<string, IReadOnlyList<string>>());
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> EmptyHeaders = new ReadOnlyDictionary<
+        string,
+        IReadOnlyList<string>
+    >(new Dictionary<string, IReadOnlyList<string>>());
 
     public HttpResult(
         int statusCode,
         ReadOnlyMemory<byte> body = default,
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? headers = null)
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? headers = null
+    )
     {
         if (statusCode is < 200 or > 599)
             throw new ArgumentOutOfRangeException(
                 nameof(statusCode),
-                "A final HTTP response status code must be between 200 and 599.");
+                "A final HTTP response status code must be between 200 and 599."
+            );
         if (statusCode is 204 or 304 && !body.IsEmpty)
             throw new ArgumentException($"HTTP status {statusCode} cannot carry a response body.", nameof(body));
 
@@ -61,10 +64,11 @@ public sealed class HttpResult
     }
 
     private static IReadOnlyDictionary<string, IReadOnlyList<string>> CopyHeaders(
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? headers)
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? headers
+    )
     {
         if (headers is null || headers.Count == 0)
-            return s_emptyHeaders;
+            return EmptyHeaders;
 
         var copy = new Dictionary<string, IReadOnlyList<string>>(headers.Count, StringComparer.OrdinalIgnoreCase);
         foreach ((string name, IReadOnlyList<string> values) in headers)
@@ -94,29 +98,37 @@ public sealed class HttpResult
         }
         if (IsTransportOwnedHeader(name))
         {
-            throw new ArgumentException(
-                $"HTTP header '{name}' is owned by the server transport.",
-                nameof(name));
+            throw new ArgumentException($"HTTP header '{name}' is owned by the server transport.", nameof(name));
         }
         foreach (char character in value)
         {
-            if (character is < ' ' and not '\t'
-                || character == '\u007f'
-                || char.IsSurrogate(character))
+            if (character is < ' ' and not '\t' || character == '\u007f' || char.IsSurrogate(character))
                 throw new ArgumentException("HTTP header value contains invalid characters.", nameof(value));
         }
     }
 
     private static bool IsHeaderNameCharacter(char character)
     {
-        if (character is >= '0' and <= '9'
-            or >= 'A' and <= 'Z'
-            or >= 'a' and <= 'z')
+        if (character is >= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z')
         {
             return true;
         }
-        return character is '!' or '#' or '$' or '%' or '&' or '\'' or '*'
-            or '+' or '-' or '.' or '^' or '_' or '`' or '|' or '~';
+        return character
+            is '!'
+                or '#'
+                or '$'
+                or '%'
+                or '&'
+                or '\''
+                or '*'
+                or '+'
+                or '-'
+                or '.'
+                or '^'
+                or '_'
+                or '`'
+                or '|'
+                or '~';
     }
 
     private static bool IsTransportOwnedHeader(string name)

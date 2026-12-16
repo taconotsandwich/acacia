@@ -5,23 +5,29 @@ namespace Acacia.Engine.Tests;
 
 public sealed class AudioLiveUpdateTests
 {
-    private static JsonDocument Fixture() => JsonDocument.Parse(File.ReadAllBytes(
-        Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio-live-update.json")));
+    private static JsonDocument Fixture() =>
+        JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio-live-update.json"))
+        );
 
     [Fact]
     public void ManagedEditsMatchEveryRustEditIncludingTypedValuesAndFullWidthClocks()
     {
         if (System.Environment.GetEnvironmentVariable("ACACIA_AUDIO_LIVE_REQUIRE_NO_REFLECTION") == "1")
             Assert.False(JsonSerializer.IsReflectionEnabledByDefault);
-        var effect = new AudioEffect(new FfiAudioEffectHandle {
-            TargetKind = 1,
-            TargetId = 7,
-            Slot = 1,
-            Generation = ulong.MaxValue,
-        });
+        var effect = new AudioEffect(
+            new FfiAudioEffectHandle
+            {
+                TargetKind = 1,
+                TargetId = 7,
+                Slot = 1,
+                Generation = ulong.MaxValue,
+            }
+        );
         var fade = AudioFade.SCurve(0.5f);
         using var config = JsonDocument.Parse("{\"type\":\"Gain\",\"gain_db\":-6}");
-        AudioLiveEdit[] edits = [
+        AudioLiveEdit[] edits =
+        [
             new AudioLiveEdit.MasterVolume(0.5f),
             new AudioLiveEdit.ClockPause(true),
             new AudioLiveEdit.VoiceVolume(new AudioVoiceId(8), 0.5f, fade),
@@ -58,26 +64,47 @@ public sealed class AudioLiveUpdateTests
             new AudioLiveEdit.GlobalParameter("mood", 0.5f),
             new AudioLiveEdit.Tempo(120),
             new AudioLiveEdit.GraphValue(
-                new AudioVoiceId(8), ulong.MaxValue - 2, "value", new AudioGraphValue(0.5f), ulong.MaxValue),
+                new AudioVoiceId(8),
+                ulong.MaxValue - 2,
+                "value",
+                new AudioGraphValue(0.5f),
+                ulong.MaxValue
+            ),
             new AudioLiveEdit.GraphValue(
-                new AudioVoiceId(8), ulong.MaxValue - 2, "value", new AudioGraphValue(3), ulong.MaxValue),
+                new AudioVoiceId(8),
+                ulong.MaxValue - 2,
+                "value",
+                new AudioGraphValue(3),
+                ulong.MaxValue
+            ),
             new AudioLiveEdit.GraphValue(
-                new AudioVoiceId(8), ulong.MaxValue - 2, "value", new AudioGraphValue(true), ulong.MaxValue),
+                new AudioVoiceId(8),
+                ulong.MaxValue - 2,
+                "value",
+                new AudioGraphValue(true),
+                ulong.MaxValue
+            ),
             new AudioLiveEdit.GraphTrigger(new AudioVoiceId(8), ulong.MaxValue - 2, "trigger", ulong.MaxValue),
-            new AudioLiveEdit.GraphDefinition(new AudioVoiceId(8), ulong.MaxValue - 2,
+            new AudioLiveEdit.GraphDefinition(
+                new AudioVoiceId(8),
+                ulong.MaxValue - 2,
                 new AudioSourceGraphDefinition()
                     .Node(1, AudioSourceGraphNode.Clip("bank:1/café", 1, looping: true))
                     .Output("audio", new AudioGraphPin(1, "audio")),
-                ulong.MaxValue, fade),
+                ulong.MaxValue,
+                fade
+            ),
         ];
         using var fixture = Fixture();
         var expected = fixture.RootElement.GetProperty("edits");
         Assert.Equal(edits.Length, expected.GetArrayLength());
-        for (int index = 0; index < edits.Length; index++) {
+        for (int index = 0; index < edits.Length; index++)
+        {
             using var actual = JsonDocument.Parse(AudioLiveCodec.WriteEdit(edits[index]));
             Assert.True(
                 JsonElement.DeepEquals(expected[index], actual.RootElement),
-                $"Wire mismatch for {edits[index].GetType().Name} at {index}");
+                $"Wire mismatch for {edits[index].GetType().Name} at {index}"
+            );
         }
     }
 
@@ -92,15 +119,16 @@ public sealed class AudioLiveUpdateTests
         using var message = JsonDocument.Parse(AudioLiveCodec.WriteEdit(edit));
         var definition = message.RootElement.GetProperty("definition");
         Assert.Single(definition.GetProperty("nodes").EnumerateArray());
-        var noiseSeed = definition.GetProperty("nodes")[0]
+        var noiseSeed = definition
+            .GetProperty("nodes")[0]
             .GetProperty("kind")
             .GetProperty("options")
             .GetProperty("noise_seed")
             .GetUInt32();
         Assert.Equal(uint.MaxValue, noiseSeed);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AudioLiveEdit.GraphDefinition(
-                new AudioVoiceId(8), 1, graph, options: new() { ControlCapacity = 0 }));
+            new AudioLiveEdit.GraphDefinition(new AudioVoiceId(8), 1, graph, options: new() { ControlCapacity = 0 })
+        );
     }
 
     [Fact]
@@ -110,9 +138,10 @@ public sealed class AudioLiveUpdateTests
         var snapshotJson = fixture.RootElement.GetProperty("snapshot").GetRawText();
         var snapshot = AudioInspection.FromJson(System.Text.Encoding.UTF8.GetBytes(snapshotJson));
         Assert.Equal("Master", snapshot.Buses[0].Path);
-        var results = fixture.RootElement.GetProperty("results").EnumerateArray()
-            .Select(value =>
-                AudioLiveCodec.ReadEditResult(System.Text.Encoding.UTF8.GetBytes(value.GetRawText())))
+        var results = fixture
+            .RootElement.GetProperty("results")
+            .EnumerateArray()
+            .Select(value => AudioLiveCodec.ReadEditResult(System.Text.Encoding.UTF8.GetBytes(value.GetRawText())))
             .ToArray();
         Assert.Null(results[0]);
         var created = results[1]!.Value;
@@ -142,13 +171,18 @@ public sealed class AudioLiveUpdateTests
     public void InvalidEditsFailBeforeCallingNative()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            AudioLiveCodec.WriteEdit(new AudioLiveEdit.VoicePause(AudioVoiceId.Empty, true)));
+            AudioLiveCodec.WriteEdit(new AudioLiveEdit.VoicePause(AudioVoiceId.Empty, true))
+        );
         Assert.Throws<InvalidOperationException>(() => new AudioLiveTarget(AudioVoiceId.Empty));
-        Assert.Throws<ArgumentException>(() => AudioLiveCodec.WriteEdit(
-            new AudioLiveEdit.EventLabel(3, "mood", new string('x', AudioLiveEdit.MaximumEditBytes))));
+        Assert.Throws<ArgumentException>(() =>
+            AudioLiveCodec.WriteEdit(
+                new AudioLiveEdit.EventLabel(3, "mood", new string('x', AudioLiveEdit.MaximumEditBytes))
+            )
+        );
         Assert.Throws<ArgumentException>(() => AudioLiveCodec.ReadEditResult([]));
         Assert.ThrowsAny<JsonException>(() => AudioLiveCodec.ReadEditResult("bad"u8));
         Assert.Throws<ArgumentException>(() =>
-            new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectKind.Custom));
+            new AudioLiveEdit.EffectAdd(new(AudioBusId.Master), AudioEffectKind.Custom)
+        );
     }
 }

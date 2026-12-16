@@ -19,11 +19,12 @@ public sealed class SetPoseBoolTask : SetPoseParameterTask<SetPoseBoolTask.Confi
     /// <param name="Graph">The graph whose bool parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "bool")]
-        string Parameter,
+            string Parameter,
         bool Value,
         AnimatorTarget Target = default,
         PoseParameterScope Scope = PoseParameterScope.Persist,
-        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
+        AssetRef<AnimationGraphAsset> Graph = default
+    ) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 

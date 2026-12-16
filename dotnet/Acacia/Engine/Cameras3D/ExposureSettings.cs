@@ -31,8 +31,7 @@ public readonly record struct ExposureSettings
     public static float Ev100FromApertureShutterIso(float aperture, float shutterTime, float iso) =>
         MathF.Log2(aperture * aperture / shutterTime * 100.0f / iso);
 
-    public float ExposureMultiplierAt(float ev100) =>
-        MathF.Pow(2.0f, Compensation) / (1.2f * MathF.Pow(2.0f, ev100));
+    public float ExposureMultiplierAt(float ev100) => MathF.Pow(2.0f, Compensation) / (1.2f * MathF.Pow(2.0f, ev100));
 
     public (float Min, float Max) Ev100Range()
     {

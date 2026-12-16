@@ -46,7 +46,8 @@ public sealed class EditorAssetsTests
                     AssetFieldEdit.Set("waves[1].enemy", "bat"),
                     AssetFieldEdit.Move("waves", 1, 0),
                     AssetFieldEdit.Remove("tags", 2),
-                ]);
+                ]
+            );
         }
 
         Assert.Equal(FieldEditTransport.Revision, revision);
@@ -91,8 +92,7 @@ public sealed class EditorAssetsTests
             }
         }
 
-        private static string Response(string value) =>
-            $$"""
+        private static string Response(string value) => $$"""
             {
               "value": {{value}},
               "error": null,
@@ -105,7 +105,7 @@ public sealed class EditorAssetsTests
     /// <summary>A host that keeps the bytes of one written asset.</summary>
     private sealed class AssetBytesTransport(AssetId id) : IEditorHostTransport
     {
-        private string? storedBytes;
+        private string? _storedBytes;
 
         public AssetId Id { get; } = id;
 
@@ -123,18 +123,17 @@ public sealed class EditorAssetsTests
                 case "Acacia.Editor.Assets.EditorAssets.WriteBytes":
                     WrittenPath = arguments.GetProperty("path").GetString();
                     UndoLabel = arguments.GetProperty("undoLabel").GetString();
-                    storedBytes = arguments.GetProperty("bytes").GetString();
+                    _storedBytes = arguments.GetProperty("bytes").GetString();
                     return Success(Id.ToString());
                 case "Acacia.Editor.Assets.EditorAssets.ReadBytes":
                     Assert.Equal(Id.ToString(), arguments.GetProperty("id").GetString());
-                    return Success(storedBytes);
+                    return Success(_storedBytes);
                 default:
                     throw new InvalidOperationException($"Unexpected route {api}.");
             }
         }
 
-        private static string Success(string? value) =>
-            $$"""
+        private static string Success(string? value) => $$"""
             {
               "value": {{JsonSerializer.Serialize(value)}},
               "error": null,

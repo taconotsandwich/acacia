@@ -17,7 +17,8 @@ public sealed class BehaviorTaskField
         bool required,
         BehaviorTaskValue? defaultValue,
         string[]? enumMembers = null,
-        Func<AssetId, bool>? assetResolves = null)
+        Func<AssetId, bool>? assetResolves = null
+    )
     {
         BehaviorGuards.RequireName(name, nameof(name));
         Name = name;
@@ -34,7 +35,9 @@ public sealed class BehaviorTaskField
 
     internal bool Required { get; }
 
-    /// <summary>The value an optional field reads as when the node has none; null for a null string or an empty asset.</summary>
+    /// <summary>
+    /// The value an optional field reads as when the node has none; null for a null string or an empty asset.
+    /// </summary>
     internal BehaviorTaskValue? DefaultValue { get; }
 
     /// <summary>Declares a bool field.</summary>
@@ -55,7 +58,8 @@ public sealed class BehaviorTaskField
             name,
             BehaviorTaskFieldKind.String,
             required,
-            defaultValue is null ? null : BehaviorTaskValue.String(defaultValue));
+            defaultValue is null ? null : BehaviorTaskValue.String(defaultValue)
+        );
 
     /// <summary>Declares an enum field by its member names.</summary>
     public static BehaviorTaskField Choice(string name, bool required, string[] members, string? defaultValue = null)
@@ -66,18 +70,18 @@ public sealed class BehaviorTaskField
             BehaviorTaskFieldKind.Choice,
             required,
             defaultValue is null ? null : BehaviorTaskValue.Choice(defaultValue),
-            enumMembers: members);
+            enumMembers: members
+        );
     }
 
-    /// <summary>Declares an asset reference field. An optional field reads as the empty reference when the node has none.</summary>
+    /// <summary>
+    /// Declares an asset reference field. An optional field reads as the empty reference when the node has none.
+    /// </summary>
     public static BehaviorTaskField AssetRef<T>(string name, bool required)
         where T : Asset =>
-        new(
-            name,
-            BehaviorTaskFieldKind.AssetRef,
-            required,
-            defaultValue: null,
-            assetResolves: static id => DataBridge.GetCached(id) is T || Assets.IsCompatible(new AssetRef<T>(id)));
+        new(name, BehaviorTaskFieldKind.AssetRef, required, defaultValue: null, assetResolves: static id =>
+            DataBridge.GetCached(id) is T || Assets.IsCompatible(new AssetRef<T>(id))
+        );
 
     /// <summary>Declares a typed identifier field.</summary>
     public static BehaviorTaskField Identifier(string name, bool required, uint defaultValue = 0) =>
@@ -97,17 +101,19 @@ public sealed class BehaviorTaskField
 
         if (value.Kind != Kind)
         {
-            problems.Add(Problem(
-                BehaviorBindingProblemKind.IncompatibleValue,
-                leaf,
-                $"expects {Kind} but the graph carries {value.Kind}."));
+            problems.Add(
+                Problem(
+                    BehaviorBindingProblemKind.IncompatibleValue,
+                    leaf,
+                    $"expects {Kind} but the graph carries {value.Kind}."
+                )
+            );
         }
         else if (Kind == BehaviorTaskFieldKind.Choice && Array.IndexOf(_enumMembers!, value.AsText) < 0)
         {
-            problems.Add(Problem(
-                BehaviorBindingProblemKind.IncompatibleValue,
-                leaf,
-                $"has no member '{value.AsText}'."));
+            problems.Add(
+                Problem(BehaviorBindingProblemKind.IncompatibleValue, leaf, $"has no member '{value.AsText}'.")
+            );
         }
         else if (Kind == BehaviorTaskFieldKind.AssetRef)
         {
@@ -121,7 +127,9 @@ public sealed class BehaviorTaskField
         {
             if (Required)
             {
-                problems.Add(Problem(BehaviorBindingProblemKind.MissingRequiredValue, leaf, "has an empty asset reference."));
+                problems.Add(
+                    Problem(BehaviorBindingProblemKind.MissingRequiredValue, leaf, "has an empty asset reference.")
+                );
             }
 
             return;
@@ -133,7 +141,8 @@ public sealed class BehaviorTaskField
         {
             resolved = _assetResolves!(asset);
         }
-        catch (Exception failure) when (failure is InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
+        catch (Exception failure)
+            when (failure is InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
         {
             resolved = false;
             reason = failure.Message;
@@ -141,11 +150,14 @@ public sealed class BehaviorTaskField
 
         if (!resolved)
         {
-            problems.Add(Problem(
-                BehaviorBindingProblemKind.UnresolvedAsset,
-                leaf,
-                $"references asset '{asset.Value}', which does not resolve to the field's type" +
-                (reason is null ? "." : $": {reason}")));
+            problems.Add(
+                Problem(
+                    BehaviorBindingProblemKind.UnresolvedAsset,
+                    leaf,
+                    $"references asset '{asset.Value}', which does not resolve to the field's type"
+                        + (reason is null ? "." : $": {reason}")
+                )
+            );
         }
     }
 

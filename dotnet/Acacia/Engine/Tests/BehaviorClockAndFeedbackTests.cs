@@ -62,7 +62,11 @@ public class BehaviorClockAndFeedbackTests
         return harness;
     }
 
-    private static Harness FrameDriven(uint tickInterval = 1, uint tickPhase = 0, PausePolicy policy = PausePolicy.Freeze)
+    private static Harness FrameDriven(
+        uint tickInterval = 1,
+        uint tickPhase = 0,
+        PausePolicy policy = PausePolicy.Freeze
+    )
     {
         var harness = new Harness();
         harness.Oracle.ConfigureClock(BehaviorClock.Frame, tickInterval, tickPhase, policy);
@@ -204,7 +208,9 @@ public class BehaviorClockAndFeedbackTests
         Assert.Throws<ArgumentOutOfRangeException>(() => oracle.ConfigureClock(BehaviorClock.Frame, 4, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => oracle.ConfigureClock(BehaviorClock.Manual, 2));
         Assert.Throws<ArgumentOutOfRangeException>(() => oracle.ConfigureClock((BehaviorClock)9));
-        Assert.Throws<ArgumentOutOfRangeException>(() => oracle.ConfigureClock(BehaviorClock.Frame, 1, 0, (PausePolicy)9));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            oracle.ConfigureClock(BehaviorClock.Frame, 1, 0, (PausePolicy)9)
+        );
         Assert.Equal(BehaviorClock.Manual, oracle.Clock);
     }
 

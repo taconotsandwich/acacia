@@ -32,79 +32,52 @@ public sealed class HttpRouteGroup
         return this;
     }
 
-    public HttpRoute Map(
-        string method,
-        string pattern,
-        Func<HttpContext, HttpResult> handler)
+    public HttpRoute Map(string method, string pattern, Func<HttpContext, HttpResult> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return AddRoute(
-            method,
-            pattern,
-            context => ValueTask.FromResult(handler(context)),
-            null);
+        return AddRoute(method, pattern, context => ValueTask.FromResult(handler(context)), null);
     }
 
     public HttpRoute Map(
         string method,
         string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler)
+        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
-        return AddRoute(
-            method,
-            pattern,
-            context => handler(context, context.RequestAborted),
-            null);
+        return AddRoute(method, pattern, context => handler(context, context.RequestAborted), null);
     }
 
-    public HttpRoute MapWorld(
-        string method,
-        string pattern,
-        Func<HttpContext, HttpResult> handler)
+    public HttpRoute MapWorld(string method, string pattern, Func<HttpContext, HttpResult> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         return AddRoute(method, pattern, null, new WorldHttpHandler(handler));
     }
 
-    public HttpRoute MapGet(string pattern, Func<HttpContext, HttpResult> handler) =>
+    public HttpRoute MapGet(string pattern, Func<HttpContext, HttpResult> handler) => Map("GET", pattern, handler);
+
+    public HttpRoute MapGet(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Map("GET", pattern, handler);
 
-    public HttpRoute MapGet(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
-        Map("GET", pattern, handler);
+    public HttpRoute MapPost(string pattern, Func<HttpContext, HttpResult> handler) => Map("POST", pattern, handler);
 
-    public HttpRoute MapPost(string pattern, Func<HttpContext, HttpResult> handler) =>
+    public HttpRoute MapPost(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Map("POST", pattern, handler);
 
-    public HttpRoute MapPost(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
-        Map("POST", pattern, handler);
+    public HttpRoute MapPut(string pattern, Func<HttpContext, HttpResult> handler) => Map("PUT", pattern, handler);
 
-    public HttpRoute MapPut(string pattern, Func<HttpContext, HttpResult> handler) =>
+    public HttpRoute MapPut(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Map("PUT", pattern, handler);
 
-    public HttpRoute MapPut(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
-        Map("PUT", pattern, handler);
+    public HttpRoute MapPatch(string pattern, Func<HttpContext, HttpResult> handler) => Map("PATCH", pattern, handler);
 
-    public HttpRoute MapPatch(string pattern, Func<HttpContext, HttpResult> handler) =>
-        Map("PATCH", pattern, handler);
-
-    public HttpRoute MapPatch(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
+    public HttpRoute MapPatch(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Map("PATCH", pattern, handler);
 
     public HttpRoute MapDelete(string pattern, Func<HttpContext, HttpResult> handler) =>
         Map("DELETE", pattern, handler);
 
-    public HttpRoute MapDelete(
-        string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
+    public HttpRoute MapDelete(string pattern, Func<HttpContext, CancellationToken, ValueTask<HttpResult>> handler) =>
         Map("DELETE", pattern, handler);
 
     public HttpRoute MapWorldGet(string pattern, Func<HttpContext, HttpResult> handler) =>
@@ -113,9 +86,7 @@ public sealed class HttpRouteGroup
     public HttpRoute MapWorldPost(string pattern, Func<HttpContext, HttpResult> handler) =>
         MapWorld("POST", pattern, handler);
 
-    public HttpRoute MapGet<TResponse>(
-        string pattern,
-        Func<HttpContext, TResponse> handler)
+    public HttpRoute MapGet<TResponse>(string pattern, Func<HttpContext, TResponse> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
@@ -124,121 +95,120 @@ public sealed class HttpRouteGroup
 
     public HttpRoute MapGet<TResponse>(
         string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler)
+        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
-        return MapGet(pattern, async (context, cancellationToken) => HttpResults.Json(
-            await handler(context, cancellationToken).ConfigureAwait(false),
-            responseType));
+        return MapGet(pattern, async (context, cancellationToken) =>
+            HttpResults.Json(await handler(context, cancellationToken).ConfigureAwait(false), responseType)
+        );
     }
 
-    public HttpRoute MapPost<TRequest, TResponse>(
-        string pattern,
-        Func<TRequest, HttpContext, TResponse> handler)
+    public HttpRoute MapPost<TRequest, TResponse>(string pattern, Func<TRequest, HttpContext, TResponse> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
         return MapPost(pattern, context =>
-            InvokeJson(context, requestType, request =>
-                HttpResults.Json(handler(request, context), responseType)));
+            InvokeJson(context, requestType, request => HttpResults.Json(handler(request, context), responseType))
+        );
     }
 
     public HttpRoute MapPost<TRequest, TResponse>(
         string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler)
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
-        return MapPost(pattern, (context, _) => InvokeJsonAsync(
-            context,
-            requestType,
-            async request => HttpResults.Json(
-                await handler(request, context, context.RequestAborted).ConfigureAwait(false),
-                responseType)));
+        return MapPost(pattern, (context, _) =>
+            InvokeJsonAsync(context, requestType, async request =>
+                HttpResults.Json(
+                    await handler(request, context, context.RequestAborted).ConfigureAwait(false),
+                    responseType
+                )
+            )
+        );
+    }
+
+    public HttpRoute MapPost<TRequest>(string pattern, Func<TRequest, HttpContext, HttpResult> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
+        return MapPost(pattern, context => InvokeJson(context, requestType, request => handler(request, context)));
     }
 
     public HttpRoute MapPost<TRequest>(
         string pattern,
-        Func<TRequest, HttpContext, HttpResult> handler)
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<HttpResult>> handler
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
-        return MapPost(pattern, context =>
-            InvokeJson(context, requestType, request => handler(request, context)));
+        return MapPost(pattern, (context, _) =>
+            InvokeJsonAsync(context, requestType, request => handler(request, context, context.RequestAborted))
+        );
     }
 
-    public HttpRoute MapPost<TRequest>(
-        string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<HttpResult>> handler)
-    {
-        ArgumentNullException.ThrowIfNull(handler);
-        JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
-        return MapPost(pattern, (context, _) => InvokeJsonAsync(
-            context,
-            requestType,
-            request => handler(request, context, context.RequestAborted)));
-    }
-
-    public HttpRoute MapPut<TRequest, TResponse>(
-        string pattern,
-        Func<TRequest, HttpContext, TResponse> handler)
+    public HttpRoute MapPut<TRequest, TResponse>(string pattern, Func<TRequest, HttpContext, TResponse> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
         return MapPut(pattern, context =>
-            InvokeJson(context, requestType, request =>
-                HttpResults.Json(handler(request, context), responseType)));
+            InvokeJson(context, requestType, request => HttpResults.Json(handler(request, context), responseType))
+        );
     }
 
     public HttpRoute MapPut<TRequest, TResponse>(
         string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler)
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
-        return MapPut(pattern, (context, _) => InvokeJsonAsync(
-            context,
-            requestType,
-            async request => HttpResults.Json(
-                await handler(request, context, context.RequestAborted).ConfigureAwait(false),
-                responseType)));
+        return MapPut(pattern, (context, _) =>
+            InvokeJsonAsync(context, requestType, async request =>
+                HttpResults.Json(
+                    await handler(request, context, context.RequestAborted).ConfigureAwait(false),
+                    responseType
+                )
+            )
+        );
     }
 
-    public HttpRoute MapPatch<TRequest, TResponse>(
-        string pattern,
-        Func<TRequest, HttpContext, TResponse> handler)
+    public HttpRoute MapPatch<TRequest, TResponse>(string pattern, Func<TRequest, HttpContext, TResponse> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
         return MapPatch(pattern, context =>
-            InvokeJson(context, requestType, request =>
-                HttpResults.Json(handler(request, context), responseType)));
+            InvokeJson(context, requestType, request => HttpResults.Json(handler(request, context), responseType))
+        );
     }
 
     public HttpRoute MapPatch<TRequest, TResponse>(
         string pattern,
-        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler)
+        Func<TRequest, HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
-        return MapPatch(pattern, (context, _) => InvokeJsonAsync(
-            context,
-            requestType,
-            async request => HttpResults.Json(
-                await handler(request, context, context.RequestAborted).ConfigureAwait(false),
-                responseType)));
+        return MapPatch(pattern, (context, _) =>
+            InvokeJsonAsync(context, requestType, async request =>
+                HttpResults.Json(
+                    await handler(request, context, context.RequestAborted).ConfigureAwait(false),
+                    responseType
+                )
+            )
+        );
     }
 
-    public HttpRoute MapDelete<TResponse>(
-        string pattern,
-        Func<HttpContext, TResponse> handler)
+    public HttpRoute MapDelete<TResponse>(string pattern, Func<HttpContext, TResponse> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
@@ -247,54 +217,41 @@ public sealed class HttpRouteGroup
 
     public HttpRoute MapDelete<TResponse>(
         string pattern,
-        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler)
+        Func<HttpContext, CancellationToken, ValueTask<TResponse>> handler
+    )
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
-        return MapDelete(pattern, async (context, cancellationToken) => HttpResults.Json(
-            await handler(context, cancellationToken).ConfigureAwait(false),
-            responseType));
+        return MapDelete(pattern, async (context, cancellationToken) =>
+            HttpResults.Json(await handler(context, cancellationToken).ConfigureAwait(false), responseType)
+        );
     }
 
-    public HttpRoute MapWorldGet<TResponse>(
-        string pattern,
-        Func<HttpContext, TResponse> handler)
+    public HttpRoute MapWorldGet<TResponse>(string pattern, Func<HttpContext, TResponse> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
         return MapWorldGet(pattern, context => HttpResults.Json(handler(context), responseType));
     }
 
-    public HttpRoute MapWorldPost<TRequest, TResponse>(
-        string pattern,
-        Func<TRequest, HttpContext, TResponse> handler)
+    public HttpRoute MapWorldPost<TRequest, TResponse>(string pattern, Func<TRequest, HttpContext, TResponse> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
         JsonTypeInfo<TResponse> responseType = HttpTypeRegistry.Get<TResponse>();
-        return MapWorldPost(pattern, context => InvokeJson(
-            context,
-            requestType,
-            request => HttpResults.Json(handler(request, context), responseType)));
+        return MapWorldPost(pattern, context =>
+            InvokeJson(context, requestType, request => HttpResults.Json(handler(request, context), responseType))
+        );
     }
 
-    public HttpRoute MapWorldPost<TRequest>(
-        string pattern,
-        Func<TRequest, HttpContext, HttpResult> handler)
+    public HttpRoute MapWorldPost<TRequest>(string pattern, Func<TRequest, HttpContext, HttpResult> handler)
     {
         ArgumentNullException.ThrowIfNull(handler);
         JsonTypeInfo<TRequest> requestType = HttpTypeRegistry.Get<TRequest>();
-        return MapWorldPost(pattern, context => InvokeJson(
-            context,
-            requestType,
-            request => handler(request, context)));
+        return MapWorldPost(pattern, context => InvokeJson(context, requestType, request => handler(request, context)));
     }
 
-    private HttpRoute AddRoute(
-        string method,
-        string pattern,
-        HttpHandler? handler,
-        WorldHttpHandler? worldHandler)
+    private HttpRoute AddRoute(string method, string pattern, HttpHandler? handler, WorldHttpHandler? worldHandler)
     {
         string normalizedMethod = HttpRoutePattern.NormalizeMethod(method);
         string combined = HttpRoutePattern.Combine(Definition.Prefix, pattern);
@@ -303,7 +260,8 @@ public sealed class HttpRouteGroup
             HttpRoutePattern.Parse(combined),
             Definition,
             handler,
-            worldHandler);
+            worldHandler
+        );
         _server.MutateRoutes(Definition.RouteEpoch, () => _server.AddRoute(route));
         return new HttpRoute(_server, route);
     }
@@ -311,7 +269,8 @@ public sealed class HttpRouteGroup
     private static HttpResult InvokeJson<TRequest>(
         HttpContext context,
         JsonTypeInfo<TRequest> requestType,
-        Func<TRequest, HttpResult> handler)
+        Func<TRequest, HttpResult> handler
+    )
     {
         if (!HasJsonContentType(context))
             return HttpResults.Status(415);
@@ -333,7 +292,8 @@ public sealed class HttpRouteGroup
     private static async ValueTask<HttpResult> InvokeJsonAsync<TRequest>(
         HttpContext context,
         JsonTypeInfo<TRequest> requestType,
-        Func<TRequest, ValueTask<HttpResult>> handler)
+        Func<TRequest, ValueTask<HttpResult>> handler
+    )
     {
         if (!HasJsonContentType(context))
             return HttpResults.Status(415);
@@ -355,17 +315,18 @@ public sealed class HttpRouteGroup
 
     private static bool HasJsonContentType(HttpContext context)
     {
-        if (!context.Request.TryGetHeader("Content-Type", out IReadOnlyList<string>? values)
-            || values is null)
+        if (!context.Request.TryGetHeader("Content-Type", out IReadOnlyList<string>? values) || values is null)
         {
             return false;
         }
         foreach (string value in values)
         {
             string mediaType = value.Split(';', 2)[0].Trim();
-            if (string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase)
+            if (
+                string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase)
                 || mediaType.StartsWith("application/", StringComparison.OrdinalIgnoreCase)
-                    && mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase))
+                    && mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 return true;
             }

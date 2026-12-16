@@ -8,4 +8,5 @@ internal sealed record LifecycleDescriptor(
     ulong TypeId,
     ushort CallbackBit,
     LifecycleAccessMode AccessMode,
-    IReadOnlyList<ulong> ManagedStateTypeIds);
+    IReadOnlyList<ulong> ManagedStateTypeIds
+);

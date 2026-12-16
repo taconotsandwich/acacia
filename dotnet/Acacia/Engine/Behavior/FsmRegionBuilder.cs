@@ -31,7 +31,8 @@ public sealed class FsmRegionBuilder : RegionBuilder
         string[]? onUpdate = null,
         string[]? onExit = null,
         string? body = null,
-        LayerStatus? terminal = null)
+        LayerStatus? terminal = null
+    )
     {
         BehaviorGuards.RequireName(name, nameof(name));
         BehaviorGuards.RequireOptionalName(body, nameof(body));
@@ -53,7 +54,8 @@ public sealed class FsmRegionBuilder : RegionBuilder
         int priority = 0,
         float delay = 0f,
         string? condition = null,
-        string? guard = null)
+        string? guard = null
+    )
     {
         BehaviorGuards.RequireName(from, nameof(from));
         BehaviorGuards.RequireName(to, nameof(to));
@@ -64,7 +66,9 @@ public sealed class FsmRegionBuilder : RegionBuilder
         return this;
     }
 
-    /// <summary>Adds a transition that fires when the source state's body region finishes with the given status.</summary>
+    /// <summary>
+    /// Adds a transition that fires when the source state's body region finishes with the given status.
+    /// </summary>
     /// <param name="from">Source state (must have a body region).</param>
     /// <param name="to">Destination state.</param>
     /// <param name="on">The body-completion status that fires the transition.</param>
@@ -78,6 +82,5 @@ public sealed class FsmRegionBuilder : RegionBuilder
         return this;
     }
 
-    internal override RegionDescriptor BuildRegion() =>
-        new(_name, RegionKind.Fsm, _initial, _states, _transitions);
+    internal override RegionDescriptor BuildRegion() => new(_name, RegionKind.Fsm, _initial, _states, _transitions);
 }

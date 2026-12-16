@@ -10,7 +10,8 @@ public sealed partial class Tier1FieldWeavePass
         WeaveApi api,
         MethodDefinition method,
         Instruction load,
-        WovenDictionaryField woven)
+        WovenDictionaryField woven
+    )
     {
         (Instruction? consumer, int depth, int pops, string? diagnostic) = FindCollectionConsumer(load);
         if (consumer is null)
@@ -19,8 +20,7 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var use = new LiveCollectionUse();
-        if (consumer.OpCode == OpCodes.Call || consumer.OpCode == OpCodes.Callvirt ||
-            consumer.OpCode == OpCodes.Newobj)
+        if (consumer.OpCode == OpCodes.Call || consumer.OpCode == OpCodes.Callvirt || consumer.OpCode == OpCodes.Newobj)
         {
             if (consumer.Operand is not MethodReference called)
             {
@@ -48,27 +48,24 @@ public sealed partial class Tier1FieldWeavePass
                             null,
                             new[] { woven.KeyType, woven.ValueType },
                             use,
-                            "dictionary");
+                            "dictionary"
+                        );
                         return use;
                     }
 
-                    if ((called.Name == "get_Keys" || called.Name == "get_Values") &&
-                        called.Parameters.Count == 0)
+                    if ((called.Name == "get_Keys" || called.Name == "get_Values") && called.Parameters.Count == 0)
                     {
-                        DictionaryProjection projection = called.Name == "get_Keys"
-                            ? DictionaryProjection.Keys
-                            : DictionaryProjection.Values;
+                        DictionaryProjection projection =
+                            called.Name == "get_Keys" ? DictionaryProjection.Keys : DictionaryProjection.Values;
                         MethodDefinition? target = FindShimMember(api.AcaciaScriptDictionaryDef, called);
                         if (target is null)
                         {
-                            use.Diagnostic = $"the Dictionary<TKey,TValue> member '{called.Name}' has no live-view equivalent";
+                            use.Diagnostic =
+                                $"the Dictionary<TKey,TValue> member '{called.Name}' has no live-view equivalent";
                             return use;
                         }
-                        use.Redirects.Add((
-                            consumer,
-                            MakeMemberRef(module, target, woven.KeyType, woven.ValueType)));
-                        AnalyzeDictionaryProjection(
-                            module, api, method, consumer, woven, projection, use);
+                        use.Redirects.Add((consumer, MakeMemberRef(module, target, woven.KeyType, woven.ValueType)));
+                        AnalyzeDictionaryProjection(module, api, method, consumer, woven, projection, use);
                         return use;
                     }
 
@@ -76,33 +73,29 @@ public sealed partial class Tier1FieldWeavePass
                     if (member is null)
                     {
                         use.Diagnostic =
-                            $"the Dictionary<TKey,TValue> member '{called.Name}' with signature " +
-                            $"'{called.FullName}' has no live-view equivalent";
+                            $"the Dictionary<TKey,TValue> member '{called.Name}' with signature "
+                            + $"'{called.FullName}' has no live-view equivalent";
                         return use;
                     }
-                    use.Redirects.Add((
-                        consumer,
-                        MakeMemberRef(module, member, woven.KeyType, woven.ValueType)));
+                    use.Redirects.Add((consumer, MakeMemberRef(module, member, woven.KeyType, woven.ValueType)));
                     return use;
                 }
 
-                if (declaring is not null &&
-                    api.DictionaryShimInterfaceClosure.Contains(declaring.FullName))
+                if (declaring is not null && api.DictionaryShimInterfaceClosure.Contains(declaring.FullName))
                 {
                     return use;
                 }
 
                 use.Diagnostic =
-                    $"the dictionary is the receiver of '{called.DeclaringType?.FullName}::{called.Name}', " +
-                    "which the live view does not implement";
+                    $"the dictionary is the receiver of '{called.DeclaringType?.FullName}::{called.Name}', "
+                    + "which the live view does not implement";
                 return use;
             }
 
             int parameterIndex = indexFromBottom - (isInstance ? 1 : 0);
             if (called.DeclaringType.FullName == CollectionsMarshalFullName)
             {
-                use.Diagnostic =
-                    $"CollectionsMarshal::{called.Name} requests a managed ref into Dictionary storage";
+                use.Diagnostic = $"CollectionsMarshal::{called.Name} requests a managed ref into Dictionary storage";
                 return use;
             }
             if (parameterIndex < 0 || parameterIndex >= called.Parameters.Count)
@@ -111,21 +104,23 @@ public sealed partial class Tier1FieldWeavePass
                 return use;
             }
 
-            if (!IsLiveViewAssignable(
-                called.Parameters[parameterIndex].ParameterType,
-                DictionaryOpenTypeFullName,
-                api.DictionaryShimInterfaceClosure))
+            if (
+                !IsLiveViewAssignable(
+                    called.Parameters[parameterIndex].ParameterType,
+                    DictionaryOpenTypeFullName,
+                    api.DictionaryShimInterfaceClosure
+                )
+            )
             {
                 use.Diagnostic =
-                    $"the dictionary is passed to '{called.DeclaringType?.FullName}::{called.Name}' as a " +
-                    "concrete Dictionary<TKey,TValue> parameter";
+                    $"the dictionary is passed to '{called.DeclaringType?.FullName}::{called.Name}' as a "
+                    + "concrete Dictionary<TKey,TValue> parameter";
             }
             return use;
         }
 
         TypeReference? sink = SinkTargetType(method, consumer);
-        if (sink is null || !IsLiveViewAssignable(
-            sink, DictionaryOpenTypeFullName, api.DictionaryShimInterfaceClosure))
+        if (sink is null || !IsLiveViewAssignable(sink, DictionaryOpenTypeFullName, api.DictionaryShimInterfaceClosure))
         {
             use.Diagnostic = sink is null
                 ? "the dictionary escapes to an operation the live view cannot satisfy"
@@ -141,10 +136,10 @@ public sealed partial class Tier1FieldWeavePass
         Instruction projectionCall,
         WovenDictionaryField woven,
         DictionaryProjection projection,
-        LiveCollectionUse use)
+        LiveCollectionUse use
+    )
     {
-        (Instruction? consumer, int depth, int pops, string? diagnostic) =
-            FindCollectionConsumer(projectionCall);
+        (Instruction? consumer, int depth, int pops, string? diagnostic) = FindCollectionConsumer(projectionCall);
         if (consumer is null)
         {
             use.Diagnostic = diagnostic;
@@ -178,8 +173,7 @@ public sealed partial class Tier1FieldWeavePass
             interfaceClosure = api.DictionaryValueInterfaceClosure;
             label = "Values";
         }
-        if (consumer.OpCode == OpCodes.Call || consumer.OpCode == OpCodes.Callvirt ||
-            consumer.OpCode == OpCodes.Newobj)
+        if (consumer.OpCode == OpCodes.Call || consumer.OpCode == OpCodes.Callvirt || consumer.OpCode == OpCodes.Newobj)
         {
             if (consumer.Operand is not MethodReference called)
             {
@@ -207,7 +201,8 @@ public sealed partial class Tier1FieldWeavePass
                             projection == DictionaryProjection.Keys ? "get_Keys" : "get_Values",
                             new[] { woven.KeyType, woven.ValueType },
                             use,
-                            $"dictionary {label}");
+                            $"dictionary {label}"
+                        );
                         return;
                     }
 
@@ -215,13 +210,11 @@ public sealed partial class Tier1FieldWeavePass
                     if (member is null)
                     {
                         use.Diagnostic =
-                            $"the Dictionary<TKey,TValue>.{label} member '{called.Name}' with signature " +
-                            $"'{called.FullName}' has no live-view equivalent";
+                            $"the Dictionary<TKey,TValue>.{label} member '{called.Name}' with signature "
+                            + $"'{called.FullName}' has no live-view equivalent";
                         return;
                     }
-                    use.Redirects.Add((
-                        consumer,
-                        MakeMemberRef(module, member, woven.KeyType, woven.ValueType)));
+                    use.Redirects.Add((consumer, MakeMemberRef(module, member, woven.KeyType, woven.ValueType)));
                     return;
                 }
 
@@ -231,8 +224,8 @@ public sealed partial class Tier1FieldWeavePass
                 }
 
                 use.Diagnostic =
-                    $"the dictionary {label} view is the receiver of " +
-                    $"'{called.DeclaringType?.FullName}::{called.Name}', which the live view does not implement";
+                    $"the dictionary {label} view is the receiver of "
+                    + $"'{called.DeclaringType?.FullName}::{called.Name}', which the live view does not implement";
                 return;
             }
 
@@ -242,12 +235,13 @@ public sealed partial class Tier1FieldWeavePass
                 use.Diagnostic = $"the dictionary {label} argument position could not be resolved";
                 return;
             }
-            if (!IsLiveViewAssignable(
-                called.Parameters[parameterIndex].ParameterType, sourceViewName, interfaceClosure))
+            if (
+                !IsLiveViewAssignable(called.Parameters[parameterIndex].ParameterType, sourceViewName, interfaceClosure)
+            )
             {
                 use.Diagnostic =
-                    $"the dictionary {label} view is passed to " +
-                    $"'{called.DeclaringType?.FullName}::{called.Name}' as a concrete {label} collection";
+                    $"the dictionary {label} view is passed to "
+                    + $"'{called.DeclaringType?.FullName}::{called.Name}' as a concrete {label} collection";
             }
             return;
         }
@@ -258,26 +252,20 @@ public sealed partial class Tier1FieldWeavePass
         {
             if (!use.ViewLocals.Any(item => ReferenceEquals(item.Local, local)))
             {
-                string projectionMethodName = projection == DictionaryProjection.Keys
-                    ? "get_Keys"
-                    : "get_Values";
-                if (!AllProjectionViewStoresAreCompatible(
-                    method, local, projectionMethodName, woven.ShimGetter))
+                string projectionMethodName = projection == DictionaryProjection.Keys ? "get_Keys" : "get_Values";
+                if (!AllProjectionViewStoresAreCompatible(method, local, projectionMethodName, woven.ShimGetter))
                 {
-                    use.Diagnostic =
-                        $"the dictionary {label} local has mixed or non-woven projection producers";
+                    use.Diagnostic = $"the dictionary {label} local has mixed or non-woven projection producers";
                     return;
                 }
-                use.ViewLocals.Add(new ViewLocalRetype(
-                    local, targetView, new[] { woven.KeyType, woven.ValueType }));
+                use.ViewLocals.Add(new ViewLocalRetype(local, targetView, new[] { woven.KeyType, woven.ValueType }));
                 for (Instruction? current = consumer.Next; current is not null; current = current.Next)
                 {
                     if (!LoadsLocalValue(method, current, local))
                     {
                         continue;
                     }
-                    AnalyzeDictionaryProjection(
-                        module, api, method, current, woven, projection, use);
+                    AnalyzeDictionaryProjection(module, api, method, current, woven, projection, use);
                     if (use.Diagnostic is not null)
                     {
                         return;
@@ -294,13 +282,14 @@ public sealed partial class Tier1FieldWeavePass
         }
     }
 
-    private static (Instruction? Consumer, int Depth, int Pops, string? Diagnostic)
-        FindCollectionConsumer(Instruction producer)
+    private static (Instruction? Consumer, int Depth, int Pops, string? Diagnostic) FindCollectionConsumer(
+        Instruction producer
+    )
     {
         const int guardDepth = 1;
         int depth = guardDepth;
         var visited = new HashSet<Instruction>();
-        for (Instruction? current = producer.Next; current is not null;)
+        for (Instruction? current = producer.Next; current is not null; )
         {
             if (!visited.Add(current))
             {
@@ -347,7 +336,8 @@ public sealed partial class Tier1FieldWeavePass
         string? projectionMethodName,
         TypeReference[] typeArguments,
         LiveCollectionUse use,
-        string label)
+        string label
+    )
     {
         Instruction? store = getEnumerator.Next;
         while (store is not null && store.OpCode == OpCodes.Nop)
@@ -360,17 +350,14 @@ public sealed partial class Tier1FieldWeavePass
             use.Diagnostic = $"a foreach over the {label} does not use its expected struct enumerator local";
             return;
         }
-        if (!AllEnumeratorStoresAreCompatible(
-            method, local, getEnumerator, shimGetter, projectionMethodName))
+        if (!AllEnumeratorStoresAreCompatible(method, local, getEnumerator, shimGetter, projectionMethodName))
         {
-            use.Diagnostic =
-                $"the {label} enumerator local has mixed or non-woven collection producers";
+            use.Diagnostic = $"the {label} enumerator local has mixed or non-woven collection producers";
             return;
         }
 
         use.Redirects.Add((getEnumerator, MakeMemberRef(module, targetGetEnumerator, typeArguments)));
-        use.Enumerators.Add(new EnumeratorRetype(
-            local, sourceEnumeratorFullName, targetEnumerator, typeArguments));
+        use.Enumerators.Add(new EnumeratorRetype(local, sourceEnumeratorFullName, targetEnumerator, typeArguments));
     }
 
     private static bool AllEnumeratorStoresAreCompatible(
@@ -378,7 +365,8 @@ public sealed partial class Tier1FieldWeavePass
         VariableDefinition local,
         Instruction initialGetEnumerator,
         MethodDefinition shimGetter,
-        string? projectionMethodName)
+        string? projectionMethodName
+    )
     {
         if (initialGetEnumerator.Operand is not MethodReference initialCall)
         {
@@ -404,11 +392,13 @@ public sealed partial class Tier1FieldWeavePass
                 return false;
             }
             Instruction? producer = PreviousNonNop(instruction);
-            if (producer?.Operand is not MethodReference getEnumerator ||
-                (producer.OpCode != OpCodes.Call && producer.OpCode != OpCodes.Callvirt) ||
-                getEnumerator.Name != "GetEnumerator" ||
-                getEnumerator.Parameters.Count != 0 ||
-                SafeResolve(getEnumerator.DeclaringType)?.FullName != sourceCollection)
+            if (
+                producer?.Operand is not MethodReference getEnumerator
+                || (producer.OpCode != OpCodes.Call && producer.OpCode != OpCodes.Callvirt)
+                || getEnumerator.Name != "GetEnumerator"
+                || getEnumerator.Parameters.Count != 0
+                || SafeResolve(getEnumerator.DeclaringType)?.FullName != sourceCollection
+            )
             {
                 return false;
             }
@@ -420,11 +410,13 @@ public sealed partial class Tier1FieldWeavePass
             producer = PreviousNonNop(producer);
             if (projectionMethodName is not null)
             {
-                if (producer?.Operand is not MethodReference projection ||
-                    (producer.OpCode != OpCodes.Call && producer.OpCode != OpCodes.Callvirt) ||
-                    projection.Name != projectionMethodName ||
-                    projection.Parameters.Count != 0 ||
-                    SafeResolve(projection.DeclaringType)?.FullName != DictionaryOpenTypeFullName)
+                if (
+                    producer?.Operand is not MethodReference projection
+                    || (producer.OpCode != OpCodes.Call && producer.OpCode != OpCodes.Callvirt)
+                    || projection.Name != projectionMethodName
+                    || projection.Parameters.Count != 0
+                    || SafeResolve(projection.DeclaringType)?.FullName != DictionaryOpenTypeFullName
+                )
                 {
                     return false;
                 }
@@ -435,8 +427,11 @@ public sealed partial class Tier1FieldWeavePass
                 producer = PreviousNonNop(producer);
             }
 
-            if (producer is null || branchTargets.Contains(producer) ||
-                !IsCompatibleWovenFieldLoad(producer, shimGetter))
+            if (
+                producer is null
+                || branchTargets.Contains(producer)
+                || !IsCompatibleWovenFieldLoad(producer, shimGetter)
+            )
             {
                 return false;
             }
@@ -448,7 +443,8 @@ public sealed partial class Tier1FieldWeavePass
         MethodDefinition method,
         VariableDefinition local,
         string projectionMethodName,
-        MethodDefinition shimGetter)
+        MethodDefinition shimGetter
+    )
     {
         HashSet<Instruction> branchTargets = CollectBranchTargets(method);
         bool found = false;
@@ -464,19 +460,23 @@ public sealed partial class Tier1FieldWeavePass
                 return false;
             }
             Instruction? projectionInstruction = PreviousNonNop(instruction);
-            if (projectionInstruction?.Operand is not MethodReference projection ||
-                (projectionInstruction.OpCode != OpCodes.Call &&
-                    projectionInstruction.OpCode != OpCodes.Callvirt) ||
-                projection.Name != projectionMethodName ||
-                projection.Parameters.Count != 0 ||
-                SafeResolve(projection.DeclaringType)?.FullName != DictionaryOpenTypeFullName ||
-                branchTargets.Contains(projectionInstruction))
+            if (
+                projectionInstruction?.Operand is not MethodReference projection
+                || (projectionInstruction.OpCode != OpCodes.Call && projectionInstruction.OpCode != OpCodes.Callvirt)
+                || projection.Name != projectionMethodName
+                || projection.Parameters.Count != 0
+                || SafeResolve(projection.DeclaringType)?.FullName != DictionaryOpenTypeFullName
+                || branchTargets.Contains(projectionInstruction)
+            )
             {
                 return false;
             }
             Instruction? fieldLoad = PreviousNonNop(projectionInstruction);
-            if (fieldLoad is null || branchTargets.Contains(fieldLoad) ||
-                !IsCompatibleWovenFieldLoad(fieldLoad, shimGetter))
+            if (
+                fieldLoad is null
+                || branchTargets.Contains(fieldLoad)
+                || !IsCompatibleWovenFieldLoad(fieldLoad, shimGetter)
+            )
             {
                 return false;
             }
@@ -484,11 +484,9 @@ public sealed partial class Tier1FieldWeavePass
         return found;
     }
 
-    private static bool IsCompatibleWovenFieldLoad(
-        Instruction? instruction, MethodDefinition expectedShimGetter)
+    private static bool IsCompatibleWovenFieldLoad(Instruction? instruction, MethodDefinition expectedShimGetter)
     {
-        if (instruction?.OpCode != OpCodes.Ldfld ||
-            instruction.Operand is not FieldReference reference)
+        if (instruction?.OpCode != OpCodes.Ldfld || instruction.Operand is not FieldReference reference)
         {
             return false;
         }
@@ -500,9 +498,9 @@ public sealed partial class Tier1FieldWeavePass
         string expectedReturn = expectedShimGetter.ReturnType.FullName;
         string expectedPrefix = $"<{field.Name}>k__";
         return field.DeclaringType.Methods.Any(method =>
-            method.Name.StartsWith(expectedPrefix, StringComparison.Ordinal) &&
-            method.Name.EndsWith("Shim", StringComparison.Ordinal) &&
-            method.ReturnType.FullName == expectedReturn);
+            method.Name.StartsWith(expectedPrefix, StringComparison.Ordinal)
+            && method.Name.EndsWith("Shim", StringComparison.Ordinal)
+            && method.ReturnType.FullName == expectedReturn
+        );
     }
-
 }

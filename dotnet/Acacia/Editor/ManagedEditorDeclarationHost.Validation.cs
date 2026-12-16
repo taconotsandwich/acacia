@@ -1,5 +1,4 @@
 using Acacia.Editor.Authoring;
-using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Shared;
@@ -8,7 +7,6 @@ namespace Acacia.Editor;
 
 internal sealed partial class ManagedEditorDeclarationHost
 {
-
     private EditorHostResponse RegisterPreviewProvider(EditorHostRequest request)
     {
         var providerType = request.RequiredArgument<Type>("providerType");
@@ -17,27 +15,28 @@ internal sealed partial class ManagedEditorDeclarationHost
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
-                $"Preview provider type '{providerType.FullName}' does not inherit AssetPreviewProvider.");
+                $"Preview provider type '{providerType.FullName}' does not inherit AssetPreviewProvider."
+            );
         }
 
         var provider = CreateProvider(factory);
         var descriptor = provider.Descriptor;
         ValidatePreviewProviderDescriptor(descriptor);
-        if (previewProviders.ContainsKey(descriptor.Id))
+        if (_previewProviders.ContainsKey(descriptor.Id))
         {
             return Duplicate("asset preview provider", descriptor.Id);
         }
 
-        previewProviders[descriptor.Id] = new AssetPreviewProviderRegistration(providerType, descriptor, provider);
+        _previewProviders[descriptor.Id] = new AssetPreviewProviderRegistration(providerType, descriptor, provider);
         return EditorHostResponse.Success();
     }
 
     internal AssetPreviewProvider? PreviewProvider(string id) =>
-        previewProviders.TryGetValue(id, out var registration) ? registration.Provider : null;
+        _previewProviders.TryGetValue(id, out var registration) ? registration.Provider : null;
 
     private IReadOnlyList<AssetPreviewProviderDescriptor> PreviewProviders() =>
-        previewProviders.Values
-            .Select(registration => registration.Descriptor)
+        _previewProviders
+            .Values.Select(registration => registration.Descriptor)
             .OrderBy(provider => provider.Order)
             .ThenBy(provider => provider.Id, StringComparer.Ordinal)
             .ToArray();
@@ -89,7 +88,8 @@ internal sealed partial class ManagedEditorDeclarationHost
         if (EditorDeclarationValidation.IsBuiltinToolId(descriptor.Id))
         {
             throw new ArgumentException(
-                $"Editor tool id '{descriptor.Id}' is a built-in tool id; built-in tools are not declared.");
+                $"Editor tool id '{descriptor.Id}' is a built-in tool id; built-in tools are not declared."
+            );
         }
 
         ValidateDimensions(descriptor.Dimensions);
@@ -182,14 +182,13 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static void ValidateDimension(NodeDimension dimension) =>
-        ValidateEnum(dimension, "node dimension");
+    private static void ValidateDimension(NodeDimension dimension) => ValidateEnum(dimension, "node dimension");
 
     private static void ValidateDimensions(EditorTargetDimensions dimensions)
     {
-        const EditorTargetDimensions Valid =
+        const EditorTargetDimensions valid =
             EditorTargetDimensions.General | EditorTargetDimensions.D2 | EditorTargetDimensions.D3;
-        if (dimensions == EditorTargetDimensions.None || (dimensions & ~Valid) != 0)
+        if (dimensions == EditorTargetDimensions.None || (dimensions & ~valid) != 0)
         {
             throw new ArgumentException("Editor target dimensions must contain General, D2, or D3 flags.");
         }
@@ -262,7 +261,8 @@ internal sealed partial class ManagedEditorDeclarationHost
         var value = factory.Method.Invoke(factory.Target, Array.Empty<object>());
         return value as AssetPreviewProvider
             ?? throw new InvalidOperationException(
-                $"Asset preview provider factory returned {value?.GetType().FullName ?? "null"}.");
+                $"Asset preview provider factory returned {value?.GetType().FullName ?? "null"}."
+            );
     }
 
     private static void InvokeAction<T>(Delegate action, T value, string label)
@@ -283,7 +283,8 @@ internal sealed partial class ManagedEditorDeclarationHost
     private static EditorHostResponse Duplicate(string kind, string id) =>
         EditorHostResponse.Failure(
             EditorHostErrorKind.InvalidArguments,
-            $"A {kind} is already registered with id '{id}'.");
+            $"A {kind} is already registered with id '{id}'."
+        );
 
     private sealed record CommandRegistration(CommandDescriptor Descriptor, Delegate Handler);
 
@@ -292,11 +293,11 @@ internal sealed partial class ManagedEditorDeclarationHost
     private sealed record AssetPreviewProviderRegistration(
         Type ProviderType,
         AssetPreviewProviderDescriptor Descriptor,
-        AssetPreviewProvider Provider);
+        AssetPreviewProvider Provider
+    );
 
     private static class EmptyArguments
     {
-        internal static readonly IReadOnlyDictionary<string, string> Value =
-            new Dictionary<string, string>();
+        internal static readonly IReadOnlyDictionary<string, string> Value = new Dictionary<string, string>();
     }
 }

@@ -16,7 +16,10 @@ public sealed class TweenResetReportTests
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
-                var handle = TweenClip.Delay(1).Append(TweenClip.Callback(() => throw new Exception("suppressed marker"))).Play();
+                var handle = TweenClip
+                    .Delay(1)
+                    .Append(TweenClip.Callback(() => throw new Exception("suppressed marker")))
+                    .Play();
                 waits.Add(handle.WaitAsync(TestContext.Current.CancellationToken));
                 handle.OnComplete(() => throw new Exception("suppressed completion"));
                 handle.OnTerminated(result =>
@@ -26,10 +29,13 @@ public sealed class TweenResetReportTests
                     Assert.Throws<TweenException>(() => TweenClip.Delay(1).Play());
                     Assert.Throws<TweenException>(() => TweenPreview.Begin(TweenClip.Delay(1)));
                     Assert.Equal(0u, TweenPlugin.Reset().Invoked);
-                    if (index == 0) throw new Exception("termination failed");
+                    if (index == 0)
+                        throw new Exception("termination failed");
                 });
-                if (index == 0) handle.Complete();
-                if (index == 1) handle.Pause();
+                if (index == 0)
+                    handle.Complete();
+                if (index == 1)
+                    handle.Pause();
                 handles.Add(handle);
             }
             var report = TweenPlugin.Reset();
@@ -51,20 +57,23 @@ public sealed class TweenResetReportTests
     {
         WithWorld(() =>
         {
-            int freshCalls = 0, terminations = 0;
+            int freshCalls = 0,
+                terminations = 0;
             TweenDispatchReport reset = default;
             var waits = new List<ValueTask<TweenResult?>>();
             for (int i = 0; i < 66; i++)
             {
                 int index = i;
-                var handle = TweenClip.Callback(() =>
-                {
-                    Assert.Equal(0, index);
-                    reset = TweenPlugin.Reset();
-                    Assert.All(waits, wait => Assert.True(wait.IsCompletedSuccessfully));
-                    Assert.Equal(0, TweenCallbackRegistry.LiveCount);
-                    TweenClip.Callback(() => freshCalls++).Play().Complete();
-                }).Play();
+                var handle = TweenClip
+                    .Callback(() =>
+                    {
+                        Assert.Equal(0, index);
+                        reset = TweenPlugin.Reset();
+                        Assert.All(waits, wait => Assert.True(wait.IsCompletedSuccessfully));
+                        Assert.Equal(0, TweenCallbackRegistry.LiveCount);
+                        TweenClip.Callback(() => freshCalls++).Play().Complete();
+                    })
+                    .Play();
                 waits.Add(handle.WaitAsync(TestContext.Current.CancellationToken));
                 handle.OnTerminated(_ => terminations++);
                 handle.Complete();
@@ -84,10 +93,24 @@ public sealed class TweenResetReportTests
 
     private static void WithWorld(Action action)
     {
-        if (!NativeFfiFixture.IsAvailable("tween reset reports", "acacia_tween_reset_begin", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "tween reset reports",
+                "acacia_tween_reset_begin",
+                "acacia_test_world_install"
+            )
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { action(); }
-        finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
     }
 }

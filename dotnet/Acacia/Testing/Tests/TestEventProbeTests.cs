@@ -30,9 +30,19 @@ public sealed class TestEventProbeTests
         loop.Swap();
         frame++;
         context.StopEventCapture();
-        Assert.Collection(probe.Entries,
-            first => { Assert.Equal(1UL, first.Frame); Assert.Equal(2UL, first.FixedTick); },
-            second => { Assert.Equal(2UL, second.Frame); Assert.Equal(4UL, second.FixedTick); });
+        Assert.Collection(
+            probe.Entries,
+            first =>
+            {
+                Assert.Equal(1UL, first.Frame);
+                Assert.Equal(2UL, first.FixedTick);
+            },
+            second =>
+            {
+                Assert.Equal(2UL, second.Frame);
+                Assert.Equal(4UL, second.FixedTick);
+            }
+        );
         Events.Send(new Delivered(3));
         loop.Swap();
         frame++;
@@ -50,18 +60,29 @@ public sealed class TestEventProbeTests
         var context = new TestContext(_ => throw new InvalidOperationException(), () => (frame, frame));
         EventProbe<Delivered>? probe = null;
         int bodyMutations = 0;
-        var execution = new TestExecution(TestExecutionTests.Definition(() => new TestInvocation(async test =>
-        {
-            probe = test.WatchEvents<Delivered>();
-            await Engine.Acacia.NextFrame();
-            probe.ExpectValues([new Delivered(1)]);
-            await Engine.Acacia.NextFrame();
-            bodyMutations++;
-        }, [], [async test =>
-        {
-            await test.Wait.Frames(2);
-            probe!.ExpectValues([new Delivered(1), new Delivered(2), new Delivered(3)]);
-        }])), context);
+        var execution = new TestExecution(
+            TestExecutionTests.Definition(() =>
+                new TestInvocation(
+                    async test =>
+                    {
+                        probe = test.WatchEvents<Delivered>();
+                        await Engine.Acacia.NextFrame();
+                        probe.ExpectValues([new Delivered(1)]);
+                        await Engine.Acacia.NextFrame();
+                        bodyMutations++;
+                    },
+                    [],
+                    [
+                        async test =>
+                        {
+                            await test.Wait.Frames(2);
+                            probe!.ExpectValues([new Delivered(1), new Delivered(2), new Delivered(3)]);
+                        },
+                    ]
+                )
+            ),
+            context
+        );
         execution.Start();
         Advance(1);
         Assert.Empty(execution.Failures);
@@ -88,7 +109,9 @@ public sealed class TestEventProbeTests
     internal sealed class EngineLoop : IDisposable
     {
         private const BindingFlags Flags = BindingFlags.Static | BindingFlags.NonPublic;
-        private readonly Action _clearEvents = typeof(Events).GetMethod("ClearForTests", Flags)!.CreateDelegate<Action>();
+        private readonly Action _clearEvents = typeof(Events)
+            .GetMethod("ClearForTests", Flags)!
+            .CreateDelegate<Action>();
         private readonly Action _clearScheduler;
         public Action Swap { get; } = typeof(Events).GetMethod("Swap", Flags)!.CreateDelegate<Action>();
         public Action Tick { get; }

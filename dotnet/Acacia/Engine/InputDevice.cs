@@ -12,20 +12,30 @@ public readonly partial struct InputDevice : IEquatable<InputDevice>
 
     public InputDeviceId Id { get; }
     public InputDeviceLayout Layout { get; }
+
     public bool Is(InputDeviceLayout layout) => Layout.Is(layout);
+
     public string Name { get; }
     public PlatformUserId PlatformUser { get; }
     public bool IsConnected => Layout.IsValid && NativeMethods.acacia_input_device_connected(Id.Value) != 0;
+
     public bool TryGetUser(out InputUser user)
     {
         int index = Layout.IsValid ? NativeMethods.acacia_input_device_user(Id.Value) : -1;
         user = index >= 0 ? new(index) : default;
         return index >= 0;
     }
-    public IReadOnlyList<InputControl> Controls => Layout.IsValid ? Input.ReadDeviceControls(this) : Array.Empty<InputControl>();
+
+    public IReadOnlyList<InputControl> Controls =>
+        Layout.IsValid ? Input.ReadDeviceControls(this) : Array.Empty<InputControl>();
+
     public bool Equals(InputDevice other) => Id == other.Id && Layout.IsValid == other.Layout.IsValid;
+
     public override bool Equals(object? other) => other is InputDevice device && Equals(device);
+
     public override int GetHashCode() => HashCode.Combine(Id, Layout.IsValid);
+
     public static bool operator ==(InputDevice a, InputDevice b) => a.Equals(b);
+
     public static bool operator !=(InputDevice a, InputDevice b) => !a.Equals(b);
 }

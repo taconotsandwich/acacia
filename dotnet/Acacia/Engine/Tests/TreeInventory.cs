@@ -6,8 +6,12 @@ public sealed class TreeInventory : ISerializationCallbacks
 {
     public string packed = "";
     public TreeTally tally;
-    [NonSerialized] public List<string> items = new();
-    [NonSerialized] public List<string> calls = new();
+
+    [NonSerialized]
+    public List<string> items = new();
+
+    [NonSerialized]
+    public List<string> calls = new();
 
     void ISerializationCallbacks.OnBeforeSave()
     {

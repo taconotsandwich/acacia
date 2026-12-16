@@ -10,7 +10,6 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -19,8 +18,7 @@ namespace Acacia.SourceGenerator
     public partial class LeafBindingGenerator
     {
         private const string TaskTypeAttributeName = "BehaviorTaskTypeAttribute";
-        private const string TaskTypeAttributeMetadataName =
-            "Acacia.Engine.Behavior.BehaviorTaskTypeAttribute";
+        private const string TaskTypeAttributeMetadataName = "Acacia.Engine.Behavior.BehaviorTaskTypeAttribute";
         private const string TaskBaseName = "BehaviorTask";
 
         private const string TaskFieldType = "global::Acacia.Engine.Behavior.BehaviorTaskField";
@@ -29,23 +27,28 @@ namespace Acacia.SourceGenerator
 
         private static readonly DiagnosticDescriptor InvalidTaskTypeRule = TaskRule(
             "ACACIA204",
-            "Invalid behavior task type");
+            "Invalid behavior task type"
+        );
 
         private static readonly DiagnosticDescriptor InvalidTaskIdRule = TaskRule(
             "ACACIA205",
-            "Invalid or duplicate behavior task identifier");
+            "Invalid or duplicate behavior task identifier"
+        );
 
         private static readonly DiagnosticDescriptor InvalidTaskConfigRule = TaskRule(
             "ACACIA206",
-            "Invalid behavior task configuration");
+            "Invalid behavior task configuration"
+        );
 
         private static readonly DiagnosticDescriptor UnsupportedTaskFieldRule = TaskRule(
             "ACACIA207",
-            "Unsupported behavior task configuration field");
+            "Unsupported behavior task configuration field"
+        );
 
         private static readonly DiagnosticDescriptor InvalidTaskDefaultRule = TaskRule(
             "ACACIA208",
-            "Invalid behavior task configuration default");
+            "Invalid behavior task configuration default"
+        );
 
         private static DiagnosticDescriptor TaskRule(string id, string title) =>
             new DiagnosticDescriptor(
@@ -54,21 +57,25 @@ namespace Acacia.SourceGenerator
                 messageFormat: "{0}",
                 category: "Acacia.Behavior",
                 defaultSeverity: DiagnosticSeverity.Error,
-                isEnabledByDefault: true);
+                isEnabledByDefault: true
+            );
 
         private static void InitializeTaskTypes(
             IncrementalGeneratorInitializationContext context,
-            IncrementalValueProvider<ImmutableArray<LeafClassInfo?>> leafClasses)
+            IncrementalValueProvider<ImmutableArray<LeafClassInfo?>> leafClasses
+        )
         {
-            IncrementalValuesProvider<TaskTypeInfo?> taskTypes =
-                context.SyntaxProvider.ForAttributeWithMetadataName(
+            IncrementalValuesProvider<TaskTypeInfo?> taskTypes = context
+                .SyntaxProvider.ForAttributeWithMetadataName(
                     TaskTypeAttributeMetadataName,
                     predicate: static (node, _) => node is ClassDeclarationSyntax,
-                    transform: static (ctx, _) => GetTaskTypeInfo(ctx))
+                    transform: static (ctx, _) => GetTaskTypeInfo(ctx)
+                )
                 .Where(static info => info != null);
 
-            IncrementalValueProvider<string?> assemblyName =
-                context.CompilationProvider.Select(static (compilation, _) => compilation.AssemblyName);
+            IncrementalValueProvider<string?> assemblyName = context.CompilationProvider.Select(
+                static (compilation, _) => compilation.AssemblyName
+            );
 
             context.RegisterSourceOutput(
                 leafClasses.Combine(taskTypes.Collect()).Combine(assemblyName),
@@ -79,23 +86,23 @@ namespace Acacia.SourceGenerator
                     {
                         spc.AddSource(
                             "BehaviorTaskRegistration.g.cs",
-                            SourceText.From(
-                                BuildTaskRegistration(tasks, input.Right == "Acacia.Engine"),
-                                Encoding.UTF8));
+                            SourceText.From(BuildTaskRegistration(tasks, input.Right == "Acacia.Engine"), Encoding.UTF8)
+                        );
                     }
 
                     spc.AddSource(
                         "BehaviorTaskManifest.g.cs",
-                        SourceText.From(
-                            BuildTaskManifest(tasks, MergeLeafClasses(input.Left.Left)),
-                            Encoding.UTF8));
-                });
+                        SourceText.From(BuildTaskManifest(tasks, MergeLeafClasses(input.Left.Left)), Encoding.UTF8)
+                    );
+                }
+            );
         }
 
         /// <summary>Reports every problem and returns the task types worth emitting, ordered by identifier.</summary>
         private static List<TaskTypeInfo> SoundTaskTypes(
             SourceProductionContext spc,
-            ImmutableArray<TaskTypeInfo?> items)
+            ImmutableArray<TaskTypeInfo?> items
+        )
         {
             List<TaskTypeInfo> sound = new List<TaskTypeInfo>();
             IEnumerable<IGrouping<string, TaskTypeInfo>> byId = items
@@ -112,10 +119,14 @@ namespace Acacia.SourceGenerator
                         spc.ReportDiagnostic(diagnostic);
                     if (declarations.Length > 1)
                     {
-                        spc.ReportDiagnostic(Diagnostic.Create(
-                            InvalidTaskIdRule,
-                            declaration.Location,
-                            $"Task type identifier '{declaration.Id}' is declared more than once in this assembly. Each [BehaviorTaskType] needs its own stable identifier."));
+                        spc.ReportDiagnostic(
+                            Diagnostic.Create(
+                                InvalidTaskIdRule,
+                                declaration.Location,
+                                $"Task type identifier '{declaration.Id}' is declared more than once in this assembly. "
+                                    + "Each [BehaviorTaskType] needs its own stable identifier."
+                            )
+                        );
                     }
                 }
 
@@ -130,13 +141,15 @@ namespace Acacia.SourceGenerator
         {
             if (ctx.TargetSymbol is not INamedTypeSymbol symbol)
                 return null;
-            AttributeData? attribute = ctx.Attributes.FirstOrDefault(
-                static candidate => GeneratorTypes.IsEngineType(candidate.AttributeClass, BehaviorNamespace, TaskTypeAttributeName));
+            AttributeData? attribute = ctx.Attributes.FirstOrDefault(static candidate =>
+                GeneratorTypes.IsEngineType(candidate.AttributeClass, BehaviorNamespace, TaskTypeAttributeName)
+            );
             if (attribute == null)
                 return null;
 
             Location location = ((ClassDeclarationSyntax)ctx.TargetNode).Identifier.GetLocation();
-            string id = attribute.ConstructorArguments.Length == 1
+            string id =
+                attribute.ConstructorArguments.Length == 1
                 && attribute.ConstructorArguments[0].Value is string declaredId
                     ? declaredId
                     : string.Empty;
@@ -157,18 +170,29 @@ namespace Acacia.SourceGenerator
                 symbol.Name,
                 category,
                 tooltip,
-                location);
+                location
+            );
             if (!IsValidTaskId(id))
             {
-                info.Diagnostics.Add(Diagnostic.Create(
-                    InvalidTaskIdRule,
-                    location,
-                    $"Task type identifier '{id}' on '{symbol.Name}' is invalid. Use letters, digits, '_', '.' and '-', not starting with '.' or '-'."));
+                info.Diagnostics.Add(
+                    Diagnostic.Create(
+                        InvalidTaskIdRule,
+                        location,
+                        $"Task type identifier '{id}' on '{symbol.Name}' is invalid. Use letters, digits, '_', '.' and "
+                            + "'-', not starting with '.' or '-'."
+                    )
+                );
             }
 
             if (!TryFindTaskBase(symbol, out ITypeSymbol? config))
             {
-                info.Diagnostics.Add(InvalidTaskType(location, $"'{symbol.Name}' is marked [BehaviorTaskType] and must derive from BehaviorTask or BehaviorTask<TConfig>."));
+                info.Diagnostics.Add(
+                    InvalidTaskType(
+                        location,
+                        $"'{symbol.Name}' is marked [BehaviorTaskType] and must derive from BehaviorTask or "
+                            + "BehaviorTask<TConfig>."
+                    )
+                );
                 return info;
             }
 
@@ -222,10 +246,12 @@ namespace Acacia.SourceGenerator
             if (!IsReachableFromGeneratedCode(symbol))
                 return $"Task type '{symbol.Name}' must be public or internal, as must every type containing it.";
             bool creatable = symbol.InstanceConstructors.Any(static constructor =>
-                constructor.Parameters.Length == 0 && IsReachableAccessibility(constructor.DeclaredAccessibility));
+                constructor.Parameters.Length == 0 && IsReachableAccessibility(constructor.DeclaredAccessibility)
+            );
             return creatable
                 ? null
-                : $"Task type '{symbol.Name}' needs a parameterless public or internal constructor, because every activation creates a new instance.";
+                : $"Task type '{symbol.Name}' needs a parameterless public or internal constructor, because every "
+                    + "activation creates a new instance.";
         }
 
         private static void ReadConfig(INamedTypeSymbol config, TaskTypeInfo info)
@@ -234,19 +260,41 @@ namespace Acacia.SourceGenerator
             IMethodSymbol[] constructors = DeclaredPublicConstructors(config);
             if (!config.IsRecord || !config.IsValueType || !config.IsReadOnly)
             {
-                info.Diagnostics.Add(Diagnostic.Create(InvalidTaskConfigRule, location, $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be a readonly record struct."));
+                info.Diagnostics.Add(
+                    Diagnostic.Create(
+                        InvalidTaskConfigRule,
+                        location,
+                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be a readonly record "
+                            + "struct."
+                    )
+                );
                 return;
             }
 
             if (!IsReachableFromGeneratedCode(config))
             {
-                info.Diagnostics.Add(Diagnostic.Create(InvalidTaskConfigRule, location, $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be public or internal, as must every type containing it."));
+                info.Diagnostics.Add(
+                    Diagnostic.Create(
+                        InvalidTaskConfigRule,
+                        location,
+                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be public or internal, "
+                            + "as must every type containing it."
+                    )
+                );
                 return;
             }
 
             if (constructors.Length != 1 || constructors[0].Parameters.Length == 0)
             {
-                info.Diagnostics.Add(Diagnostic.Create(InvalidTaskConfigRule, location, $"Configuration '{config.Name}' of task type '{info.SimpleName}' must have exactly one public constructor with at least one parameter. A task without fields derives from BehaviorTask."));
+                info.Diagnostics.Add(
+                    Diagnostic.Create(
+                        InvalidTaskConfigRule,
+                        location,
+                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must have exactly one public "
+                            + "constructor with at least one parameter. A task without fields derives from "
+                            + "BehaviorTask."
+                    )
+                );
                 return;
             }
 
@@ -261,10 +309,7 @@ namespace Acacia.SourceGenerator
             ReadFieldAnnotations(constructors[0], config, info);
         }
 
-        private static TaskFieldInfo? ReadField(
-            IParameterSymbol parameter,
-            INamedTypeSymbol config,
-            TaskTypeInfo info)
+        private static TaskFieldInfo? ReadField(IParameterSymbol parameter, INamedTypeSymbol config, TaskTypeInfo info)
         {
             Location location = SourceLocation(parameter, info.Location);
             string name = GeneratorStrings.Quote(parameter.Name);
@@ -274,10 +319,15 @@ namespace Acacia.SourceGenerator
             ITypeSymbol type = parameter.Type;
             TaskFieldInfo? Unsupported()
             {
-                info.Diagnostics.Add(Diagnostic.Create(
-                    UnsupportedTaskFieldRule,
-                    location,
-                    $"Field '{parameter.Name}' of '{config.Name}' has unsupported type '{type.ToDisplayString()}'. Fields are by-value bool, int, float, string, non-[Flags] enum, AssetRef<T>, or a readonly record struct with one public uint constructor parameter."));
+                info.Diagnostics.Add(
+                    Diagnostic.Create(
+                        UnsupportedTaskFieldRule,
+                        location,
+                        $"Field '{parameter.Name}' of '{config.Name}' has unsupported type '{type.ToDisplayString()}'. "
+                            + "Fields are by-value bool, int, float, string, non-[Flags] enum, AssetRef<T>, or a "
+                            + "readonly record struct with one public uint constructor parameter."
+                    )
+                );
                 return null;
             }
 
@@ -287,64 +337,71 @@ namespace Acacia.SourceGenerator
             switch (type.SpecialType)
             {
                 case SpecialType.System_Boolean:
-                    {
-                        string text = declared is bool value && value ? "true" : "false";
-                        return new TaskFieldInfo(
-                            parameter.Name,
-                            "bool",
-                            required,
-                            $"{TaskFieldType}.Bool({name}, {requiredArgument}{DefaultArgument(required, text)})",
-                            $"reader.Bool({name})",
-                            null,
-                            text);
-                    }
+                {
+                    string text = declared is bool value && value ? "true" : "false";
+                    return new TaskFieldInfo(
+                        parameter.Name,
+                        "bool",
+                        required,
+                        $"{TaskFieldType}.Bool({name}, {requiredArgument}{DefaultArgument(required, text)})",
+                        $"reader.Bool({name})",
+                        null,
+                        text
+                    );
+                }
                 case SpecialType.System_Int32:
-                    {
-                        string text = (declared is int value ? value : 0).ToString(CultureInfo.InvariantCulture);
-                        return new TaskFieldInfo(
-                            parameter.Name,
-                            "int",
-                            required,
-                            $"{TaskFieldType}.Int({name}, {requiredArgument}{DefaultArgument(required, text)})",
-                            $"reader.Int({name})",
-                            null,
-                            text);
-                    }
+                {
+                    string text = (declared is int value ? value : 0).ToString(CultureInfo.InvariantCulture);
+                    return new TaskFieldInfo(
+                        parameter.Name,
+                        "int",
+                        required,
+                        $"{TaskFieldType}.Int({name}, {requiredArgument}{DefaultArgument(required, text)})",
+                        $"reader.Int({name})",
+                        null,
+                        text
+                    );
+                }
                 case SpecialType.System_Single:
+                {
+                    float value = declared is float declaredValue ? declaredValue : 0f;
+                    if (float.IsNaN(value) || float.IsInfinity(value))
                     {
-                        float value = declared is float declaredValue ? declaredValue : 0f;
-                        if (float.IsNaN(value) || float.IsInfinity(value))
-                        {
-                            info.Diagnostics.Add(Diagnostic.Create(
+                        info.Diagnostics.Add(
+                            Diagnostic.Create(
                                 InvalidTaskDefaultRule,
                                 location,
-                                $"Field '{parameter.Name}' of '{config.Name}' has a non-finite default."));
-                            return null;
-                        }
+                                $"Field '{parameter.Name}' of '{config.Name}' has a non-finite default."
+                            )
+                        );
+                        return null;
+                    }
 
-                        string text = value.ToString("R", CultureInfo.InvariantCulture);
-                        return new TaskFieldInfo(
-                            parameter.Name,
-                            "float",
-                            required,
-                            $"{TaskFieldType}.Float({name}, {requiredArgument}{DefaultArgument(required, text + "f")})",
-                            $"reader.Float({name})",
-                            null,
-                            text);
-                    }
+                    string text = value.ToString("R", CultureInfo.InvariantCulture);
+                    return new TaskFieldInfo(
+                        parameter.Name,
+                        "float",
+                        required,
+                        $"{TaskFieldType}.Float({name}, {requiredArgument}{DefaultArgument(required, text + "f")})",
+                        $"reader.Float({name})",
+                        null,
+                        text
+                    );
+                }
                 case SpecialType.System_String:
-                    {
-                        string? value = declared as string;
-                        string code = GeneratorStrings.Quote(value);
-                        return new TaskFieldInfo(
-                            parameter.Name,
-                            "string",
-                            required,
-                            $"{TaskFieldType}.String({name}, {requiredArgument}{DefaultArgument(required, code)})",
-                            $"reader.String({name})!",
-                            null,
-                            value == null ? "null" : GeneratorStrings.JsonString(value));
-                    }
+                {
+                    string? value = declared as string;
+                    string code = GeneratorStrings.Quote(value);
+                    return new TaskFieldInfo(
+                        parameter.Name,
+                        "string",
+                        required,
+                        $"{TaskFieldType}.String({name}, {requiredArgument}{DefaultArgument(required, code)})",
+                        $"reader.String({name})!",
+                        null,
+                        value == null ? "null" : GeneratorStrings.JsonString(value)
+                    );
+                }
             }
 
             if (type is not INamedTypeSymbol named || !IsReachableFromGeneratedCode(named))
@@ -364,16 +421,17 @@ namespace Acacia.SourceGenerator
                     $"{TaskFieldType}.AssetRef<{assetCode}>({name}, {requiredArgument})",
                     $"reader.AssetRef<{assetCode}>({name})",
                     $"\"assetType\":{GeneratorStrings.JsonString(DescriptorKeys.AssetKey(namedAsset))}",
-                    "null");
+                    "null"
+                );
             }
 
             if (GeneratorTypes.IsExactEngineType(named, "Ease"))
             {
                 string defArg = required ? string.Empty : ", defaultValue: \"Linear\"";
                 string parseExpr =
-                    $"global::Acacia.Engine.Ease.TryFromName(reader.String({name}), out var __ease_{parameter.Name}) " +
-                    $"? __ease_{parameter.Name} " +
-                    ": throw new global::System.InvalidOperationException(\"Unknown Ease curve.\")";
+                    $"global::Acacia.Engine.Ease.TryFromName(reader.String({name}), out var __ease_{parameter.Name}) "
+                    + $"? __ease_{parameter.Name} "
+                    + ": throw new global::System.InvalidOperationException(\"Unknown Ease curve.\")";
                 return new TaskFieldInfo(
                     parameter.Name,
                     "string",
@@ -381,7 +439,8 @@ namespace Acacia.SourceGenerator
                     $"{TaskFieldType}.String({name}, {requiredArgument}{defArg})",
                     parseExpr,
                     null,
-                    GeneratorStrings.JsonString("Linear"));
+                    GeneratorStrings.JsonString("Linear")
+                );
             }
 
             if (IsIdentifierType(named))
@@ -393,7 +452,8 @@ namespace Acacia.SourceGenerator
                     $"{TaskFieldType}.Identifier({name}, {requiredArgument})",
                     $"new {CodeName(named)}(reader.Identifier({name}))",
                     $"\"identifierType\":{GeneratorStrings.JsonString(DisplayName(named))}",
-                    "0");
+                    "0"
+                );
             }
 
             return Unsupported();
@@ -406,10 +466,13 @@ namespace Acacia.SourceGenerator
             TaskTypeInfo info,
             Location location,
             string requiredArgument,
-            Func<TaskFieldInfo?> unsupported)
+            Func<TaskFieldInfo?> unsupported
+        )
         {
-            if (type.GetAttributes().Any(static attribute =>
-                    attribute.AttributeClass?.ToDisplayString() == "System.FlagsAttribute"))
+            if (
+                type.GetAttributes()
+                    .Any(static attribute => attribute.AttributeClass?.ToDisplayString() == "System.FlagsAttribute")
+            )
             {
                 return unsupported();
             }
@@ -428,17 +491,23 @@ namespace Acacia.SourceGenerator
             if (parameter.HasExplicitDefaultValue)
             {
                 // `= default` reaches here as null: the zero value.
-                decimal declared = parameter.ExplicitDefaultValue == null
-                    ? 0m
-                    : Convert.ToDecimal(parameter.ExplicitDefaultValue, CultureInfo.InvariantCulture);
+                decimal declared =
+                    parameter.ExplicitDefaultValue == null
+                        ? 0m
+                        : Convert.ToDecimal(parameter.ExplicitDefaultValue, CultureInfo.InvariantCulture);
                 IFieldSymbol? match = members.FirstOrDefault(member =>
-                    Convert.ToDecimal(member.ConstantValue, CultureInfo.InvariantCulture) == declared);
+                    Convert.ToDecimal(member.ConstantValue, CultureInfo.InvariantCulture) == declared
+                );
                 if (match == null)
                 {
-                    info.Diagnostics.Add(Diagnostic.Create(
-                        InvalidTaskDefaultRule,
-                        location,
-                        $"Field '{parameter.Name}' of '{config.Name}' defaults to a value no member of '{type.Name}' has. Enum values travel as member names."));
+                    info.Diagnostics.Add(
+                        Diagnostic.Create(
+                            InvalidTaskDefaultRule,
+                            location,
+                            $"Field '{parameter.Name}' of '{config.Name}' defaults to a value no member of '{type.Name}"
+                                + "' has. Enum values travel as member names."
+                        )
+                    );
                     return null;
                 }
 
@@ -449,18 +518,19 @@ namespace Acacia.SourceGenerator
             string typeCode = CodeName(type);
             string arms = string.Join(
                 ", ",
-                members.Select(member => $"{GeneratorStrings.Quote(member.Name)} => {typeCode}.@{member.Name}"));
-            string values = string.Join(
-                ",",
-                members.Select(static member => GeneratorStrings.JsonString(member.Name)));
+                members.Select(member => $"{GeneratorStrings.Quote(member.Name)} => {typeCode}.@{member.Name}")
+            );
+            string values = string.Join(",", members.Select(static member => GeneratorStrings.JsonString(member.Name)));
             return new TaskFieldInfo(
                 parameter.Name,
                 "choice",
                 !parameter.HasExplicitDefaultValue,
                 $"{TaskFieldType}.Choice({name}, {requiredArgument}, new string[] {{ {memberList} }}{defaultArgument})",
-                $"reader.EnumName({name}) switch {{ {arms}, _ => throw new global::System.InvalidOperationException({GeneratorStrings.Quote("Unknown member of " + type.Name + ".")}) }}",
+                $"reader.EnumName({name}) switch {{ {arms}, _ => throw new global::System."
+                    + $"InvalidOperationException({GeneratorStrings.Quote("Unknown member of " + type.Name + ".")}) }}",
                 $"\"enumType\":{GeneratorStrings.JsonString(DisplayName(type))},\"values\":[{values}]",
-                defaultName == null ? "null" : GeneratorStrings.JsonString(defaultName));
+                defaultName == null ? "null" : GeneratorStrings.JsonString(defaultName)
+            );
         }
 
         private static string DefaultArgument(bool required, string code) =>
@@ -475,17 +545,17 @@ namespace Acacia.SourceGenerator
             if (!type.IsRecord || !type.IsValueType || !type.IsReadOnly)
                 return false;
             IMethodSymbol[] constructors = DeclaredPublicConstructors(type);
-            return constructors.Length == 1 &&
-                constructors[0].Parameters.Length == 1 &&
-                constructors[0].Parameters[0].RefKind == RefKind.None &&
-                constructors[0].Parameters[0].Type.SpecialType == SpecialType.System_UInt32;
+            return constructors.Length == 1
+                && constructors[0].Parameters.Length == 1
+                && constructors[0].Parameters[0].RefKind == RefKind.None
+                && constructors[0].Parameters[0].Type.SpecialType == SpecialType.System_UInt32;
         }
 
         private static IMethodSymbol[] DeclaredPublicConstructors(INamedTypeSymbol type) =>
-            type.InstanceConstructors
-                .Where(static constructor =>
-                    !constructor.IsImplicitlyDeclared &&
-                    constructor.DeclaredAccessibility == Accessibility.Public)
+            type
+                .InstanceConstructors.Where(static constructor =>
+                    !constructor.IsImplicitlyDeclared && constructor.DeclaredAccessibility == Accessibility.Public
+                )
                 .ToArray();
 
         private static bool IsReachableFromGeneratedCode(INamedTypeSymbol type)
@@ -500,9 +570,9 @@ namespace Acacia.SourceGenerator
         }
 
         private static bool IsReachableAccessibility(Accessibility accessibility) =>
-            accessibility == Accessibility.Public ||
-            accessibility == Accessibility.Internal ||
-            accessibility == Accessibility.ProtectedOrInternal;
+            accessibility == Accessibility.Public
+            || accessibility == Accessibility.Internal
+            || accessibility == Accessibility.ProtectedOrInternal;
 
         private static Location SourceLocation(ISymbol symbol, Location fallback) =>
             symbol.Locations.FirstOrDefault(static location => location.IsInSource) ?? fallback;
@@ -510,8 +580,7 @@ namespace Acacia.SourceGenerator
         private static string CodeName(ITypeSymbol type) =>
             type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
-        private static string DisplayName(ITypeSymbol type) =>
-            CodeName(type).Replace("global::", string.Empty);
+        private static string DisplayName(ITypeSymbol type) => CodeName(type).Replace("global::", string.Empty);
 
         private static string BuildTaskRegistration(IReadOnlyList<TaskTypeInfo> tasks, bool isEngineAssembly)
         {
@@ -573,7 +642,8 @@ namespace Acacia.SourceGenerator
                 string declaration,
                 string read,
                 string? manifestDetail,
-                string manifestDefault)
+                string manifestDefault
+            )
             {
                 Name = name;
                 Kind = kind;
@@ -613,7 +683,8 @@ namespace Acacia.SourceGenerator
                 string simpleName,
                 string? category,
                 string? tooltip,
-                Location location)
+                Location location
+            )
             {
                 Id = id;
                 CodeName = codeName;

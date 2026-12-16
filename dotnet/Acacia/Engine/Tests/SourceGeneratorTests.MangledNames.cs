@@ -35,13 +35,15 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunBehaviourGenerator(
             source,
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error);
-        string serializer = Assert.Single(result.GeneratedSources, g => g.HintName == "ScriptSerializer.g.cs")
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
+        string serializer = Assert
+            .Single(result.GeneratedSources, g => g.HintName == "ScriptSerializer.g.cs")
             .SourceText.ToString();
         foreach (string type in new[] { "global::A.B_C", "global::A.B.C", "global::A_B.C" })
             Assert.Contains($"TreeSerializer.WriteTable(({type})instance)", serializer, StringComparison.Ordinal);

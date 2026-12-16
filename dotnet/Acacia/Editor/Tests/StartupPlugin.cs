@@ -29,27 +29,35 @@ public static class StartupPlugin
         EnableCount++;
         EditorCommands.Register(
             new CommandDescriptor(CommandId, "Plugin Command", "Tests", "Runs a plugin command."),
-            _ => CommandCount++);
+            _ => CommandCount++
+        );
         EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
         EditorCommands.RegisterShortcut(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
         EditorWindowRegistry.Register(
             new EditorWindowDescriptor(WindowId, "Plugin Window", "Tests", DockArea.Right),
-            () => new EditorApiSurfaceTests.MountedWindow());
-        EditorCreateMenu.Register(new NodeCreationDescriptor(
-            CreateNodeId,
-            "Create/Test Plugin Node2D",
-            "Test Plugin Node2D",
-            NodeDimension.D2,
-            Array.Empty<ComponentTypeRef>(),
-            "rectangle-group",
-            10,
-            NodeCreationPlacement.Transform2D));
-        EditorTools.Register(new EditorToolDescriptor(
-            ToolId,
-            "Plugin Paint",
-            EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
-            "assets/icons/plugin-paint.png",
-            10));
+            () => new EditorApiSurfaceTests.MountedWindow()
+        );
+        EditorCreateMenu.Register(
+            new NodeCreationDescriptor(
+                CreateNodeId,
+                "Create/Test Plugin Node2D",
+                "Test Plugin Node2D",
+                NodeDimension.D2,
+                Array.Empty<ComponentTypeRef>(),
+                "rectangle-group",
+                10,
+                NodeCreationPlacement.Transform2D
+            )
+        );
+        EditorTools.Register(
+            new EditorToolDescriptor(
+                ToolId,
+                "Plugin Paint",
+                EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
+                "assets/icons/plugin-paint.png",
+                10
+            )
+        );
         AssetActionRegistry.Register(
             new AssetActionDescriptor(
                 AssetActionId,
@@ -57,12 +65,15 @@ public static class StartupPlugin
                 "Test Plugin Action",
                 new[] { ".css" },
                 "document-text",
-                10),
-            _ => { });
+                10
+            ),
+            _ => { }
+        );
         AssetPreviewProviderRegistry.Register(() => new EditorApiSurfaceTests.TestPreviewProvider());
         EditorOverlayRegistry.Register(
             new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", DefaultDisplay: true),
-            () => new EditorApiSurfaceTests.TestOverlay());
+            () => new EditorApiSurfaceTests.TestOverlay()
+        );
     }
 
     [OnCodeDeinitializing]

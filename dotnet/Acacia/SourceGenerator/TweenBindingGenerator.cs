@@ -23,23 +23,21 @@ namespace Acacia.SourceGenerator
             messageFormat: "{0}",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<TweenBindingViolation?> violationProvider =
-                context.SyntaxProvider.CreateSyntaxProvider(
+            IncrementalValuesProvider<TweenBindingViolation?> violationProvider = context
+                .SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) => node is InvocationExpressionSyntax,
-                    transform: static (ctx, _) => InspectInvocation(ctx))
+                    transform: static (ctx, _) => InspectInvocation(ctx)
+                )
                 .Where(static v => v != null);
 
             context.RegisterSourceOutput(violationProvider, static (spc, violation) =>
-            {
-                spc.ReportDiagnostic(Diagnostic.Create(
-                    SelectorTypeRule,
-                    violation!.Location,
-                    violation.Message));
-            });
+                spc.ReportDiagnostic(Diagnostic.Create(SelectorTypeRule, violation!.Location, violation.Message))
+            );
         }
 
         private static TweenBindingViolation? InspectInvocation(GeneratorSyntaxContext ctx)
@@ -102,32 +100,33 @@ namespace Acacia.SourceGenerator
                 return null;
 
             ISymbol? fieldSymbol = ctx.SemanticModel.GetSymbolInfo(fieldAccess).Symbol;
-            IFieldSymbol? field = fieldSymbol as IFieldSymbol;
-            if (field == null)
+            if (fieldSymbol is not IFieldSymbol field)
                 return null;
 
-            string ownerTypeName = method.TypeArguments.Length == 1
-                ? method.TypeArguments[0].Name
-                : (field.ContainingType?.Name ?? "<unknown>");
+            string ownerTypeName =
+                method.TypeArguments.Length == 1
+                    ? method.TypeArguments[0].Name
+                    : (field.ContainingType?.Name ?? "<unknown>");
 
             bool expectFloat = methodName == OfMethodName;
             bool isFloat = field.Type.SpecialType == SpecialType.System_Single;
             bool isVector4 =
-                field.Type.Name == "Vector4" &&
-                field.Type.ContainingNamespace?.ToDisplayString() == "System.Numerics";
+                field.Type.Name == "Vector4" && field.Type.ContainingNamespace?.ToDisplayString() == "System.Numerics";
 
             string actualTypeName = field.Type.ToDisplayString();
 
             if (expectFloat && !isFloat)
             {
                 string message =
-                    $"TweenBinding.Of<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type float, got '{actualTypeName}'.";
+                    $"TweenBinding.Of<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type float, got "
+                    + $"'{actualTypeName}'.";
                 return new TweenBindingViolation(fieldAccess.GetLocation(), message);
             }
             if (!expectFloat && !isVector4)
             {
                 string message =
-                    $"TweenBinding.OfColor<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type System.Numerics.Vector4, got '{actualTypeName}'.";
+                    $"TweenBinding.OfColor<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type "
+                    + $"System.Numerics.Vector4, got '{actualTypeName}'.";
                 return new TweenBindingViolation(fieldAccess.GetLocation(), message);
             }
 

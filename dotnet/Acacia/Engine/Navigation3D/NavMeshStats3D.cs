@@ -34,7 +34,8 @@ public readonly struct NavMeshStats3D
         uint polygonCount,
         uint offMeshLinkCount,
         Vector3 boundsMin,
-        Vector3 boundsMax)
+        Vector3 boundsMax
+    )
     {
         EstimatedBytes = estimatedBytes;
         VertexCount = vertexCount;

@@ -6,12 +6,20 @@ public sealed partial class ActivationBinder
     {
         if (!context.Bindings.TryGetEntity(context.Track.BindingId, out var entity))
             throw new InvalidOperationException("Activation checkpoint target is missing.");
-        return new Checkpoint(this, entity, _getEnabled(entity),
-            _captures.ToDictionary(pair => pair.Key, pair => (pair.Value.Enabled, pair.Value.Clips.ToArray())));
+        return new Checkpoint(
+            this,
+            entity,
+            _getEnabled(entity),
+            _captures.ToDictionary(pair => pair.Key, pair => (pair.Value.Enabled, pair.Value.Clips.ToArray()))
+        );
     }
 
-    private sealed class Checkpoint(ActivationBinder binder, EntityRef entity, bool enabled,
-        Dictionary<EntityRef, (bool Enabled, TimelineActivationClip[] Clips)> captures) : ITimelineTrackCheckpoint
+    private sealed class Checkpoint(
+        ActivationBinder binder,
+        EntityRef entity,
+        bool enabled,
+        Dictionary<EntityRef, (bool Enabled, TimelineActivationClip[] Clips)> captures
+    ) : ITimelineTrackCheckpoint
     {
         public void Validate(TimelineEvaluationContext context) => _ = binder._getEnabled(entity);
 

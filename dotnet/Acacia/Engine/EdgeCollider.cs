@@ -13,7 +13,8 @@ public sealed partial class EdgeCollider : Collider2D
     /// <summary>Fewest points an edge polyline needs: one segment.</summary>
     private const int MinPointCount = 2;
 
-    internal EdgeCollider(EntityRef entity) : base(entity) { }
+    internal EdgeCollider(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>Number of points currently stored on the edge polyline.</summary>
     public int PointCount
@@ -25,9 +26,12 @@ public sealed partial class EdgeCollider : Collider2D
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_edge_collider_get_point_count(Entity.Inner, (nint)(&count)),
-                    "Failed to read EdgeCollider.PointCount");
+                    "Failed to read EdgeCollider.PointCount"
+                );
                 if (count < 0)
-                    throw new InvalidOperationException($"{nameof(PointCount)} returned invalid negative count {count}.");
+                    throw new InvalidOperationException(
+                        $"{nameof(PointCount)} returned invalid negative count {count}."
+                    );
                 return count;
             }
         }
@@ -49,7 +53,9 @@ public sealed partial class EdgeCollider : Collider2D
             }
         }
         if (written < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read EdgeCollider points", StatusCode.InvalidArgument));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to read EdgeCollider points", StatusCode.InvalidArgument)
+            );
         if (written == 0)
             return Array.Empty<Vector2>();
         if (written > count)
@@ -68,7 +74,9 @@ public sealed partial class EdgeCollider : Collider2D
     {
         if (points.Length < MinPointCount)
             throw new ArgumentException(
-                $"An edge collider needs at least {MinPointCount} points, got {points.Length}.", nameof(points));
+                $"An edge collider needs at least {MinPointCount} points, got {points.Length}.",
+                nameof(points)
+            );
         var floats = new float[points.Length * 2];
         for (int i = 0; i < points.Length; i++)
         {
@@ -80,7 +88,8 @@ public sealed partial class EdgeCollider : Collider2D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_edge_collider_set_points(Entity.Inner, (nint)buf, points.Length),
-                "Failed to write EdgeCollider points");
+                "Failed to write EdgeCollider points"
+            );
         }
     }
 }

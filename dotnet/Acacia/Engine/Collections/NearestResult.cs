@@ -5,7 +5,8 @@ namespace Acacia.Engine.Collections;
 /// <summary>
 /// A single result from a <see cref="KdTree{T}"/> nearest-neighbor query.
 /// </summary>
-public readonly struct NearestResult<T> where T : unmanaged
+public readonly struct NearestResult<T>
+    where T : unmanaged
 {
     /// <summary>The stored value at the matched point.</summary>
     public T Value { get; }
@@ -16,7 +17,9 @@ public readonly struct NearestResult<T> where T : unmanaged
     /// <summary>The squared Euclidean distance from the query point to <see cref="Position"/>.</summary>
     public float DistanceSq { get; }
 
-    /// <summary>Construct a result. Intended for use by the wrapper layer; callers receive these from query methods.</summary>
+    /// <summary>
+    /// Construct a result. Intended for use by the wrapper layer; callers receive these from query methods.
+    /// </summary>
     public NearestResult(T value, Vector3 position, float distanceSq)
     {
         Value = value;

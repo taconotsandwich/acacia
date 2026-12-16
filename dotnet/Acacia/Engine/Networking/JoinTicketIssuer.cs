@@ -15,7 +15,8 @@ public sealed class JoinTicketIssuer : IDisposable
         JoinTicketKeySnapshot key,
         string audience,
         byte[] audienceBytes,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider
+    )
     {
         _key = key;
         _audience = audience;
@@ -23,23 +24,14 @@ public sealed class JoinTicketIssuer : IDisposable
         _timeProvider = timeProvider;
     }
 
-    public static JoinTicketIssuer Create(
-        JoinTicketSigningKey key,
-        string audience)
+    public static JoinTicketIssuer Create(JoinTicketSigningKey key, string audience)
     {
         ArgumentNullException.ThrowIfNull(key);
         byte[] audienceBytes = JoinTicketWire.EncodeAudience(audience, nameof(audience));
-        return new JoinTicketIssuer(
-            key.CreateSnapshot(),
-            audience.Trim(),
-            audienceBytes,
-            TimeProvider.System);
+        return new JoinTicketIssuer(key.CreateSnapshot(), audience.Trim(), audienceBytes, TimeProvider.System);
     }
 
-    internal static JoinTicketIssuer Create(
-        JoinTicketSigningKey key,
-        string audience,
-        TimeProvider timeProvider)
+    internal static JoinTicketIssuer Create(JoinTicketSigningKey key, string audience, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -47,21 +39,20 @@ public sealed class JoinTicketIssuer : IDisposable
         return new JoinTicketIssuer(key.CreateSnapshot(), audience.Trim(), audienceBytes, timeProvider);
     }
 
-    public IssuedJoinTicket Issue(
-        Guid subject,
-        TimeSpan lifetime,
-        ReadOnlySpan<byte> claims = default)
+    public IssuedJoinTicket Issue(Guid subject, TimeSpan lifetime, ReadOnlySpan<byte> claims = default)
     {
         if (subject == Guid.Empty)
             throw new ArgumentException("Join-ticket subject must not be empty.", nameof(subject));
         long lifetimeSeconds = JoinTicketWire.ValidateLifetime(lifetime, nameof(lifetime));
         if (claims.Length > JoinTicketWire.MaxClaimsBytes)
-            throw new ArgumentException($"Join-ticket claims exceed {JoinTicketWire.MaxClaimsBytes} bytes.", nameof(claims));
+            throw new ArgumentException(
+                $"Join-ticket claims exceed {JoinTicketWire.MaxClaimsBytes} bytes.",
+                nameof(claims)
+            );
 
         lock (_gate)
         {
-            JoinTicketKeySnapshot key = _key
-                ?? throw new ObjectDisposedException(nameof(JoinTicketIssuer));
+            JoinTicketKeySnapshot key = _key ?? throw new ObjectDisposedException(nameof(JoinTicketIssuer));
             long issuedAt = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
             long expiresAt = checked(issuedAt + lifetimeSeconds);
             byte[] ticket = JoinTicketWire.Create(
@@ -71,12 +62,9 @@ public sealed class JoinTicketIssuer : IDisposable
                 expiresAt,
                 subject,
                 _audienceBytes,
-                claims);
-            return new IssuedJoinTicket(
-                ticket,
-                subject,
-                _audience,
-                DateTimeOffset.FromUnixTimeSeconds(expiresAt));
+                claims
+            );
+            return new IssuedJoinTicket(ticket, subject, _audience, DateTimeOffset.FromUnixTimeSeconds(expiresAt));
         }
     }
 

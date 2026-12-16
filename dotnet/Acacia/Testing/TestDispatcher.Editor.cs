@@ -8,8 +8,10 @@ public sealed partial class TestDispatcher
 {
     private static Func<IDisposable>? CreateEditorScope(JsonElement request)
     {
-        if (!request.TryGetProperty("editor_callback", out JsonElement pointer)
-            || pointer.ValueKind == JsonValueKind.Null)
+        if (
+            !request.TryGetProperty("editor_callback", out JsonElement pointer)
+            || pointer.ValueKind == JsonValueKind.Null
+        )
             return null;
 #if ACACIA_EDITOR
         nint callback = checked((nint)pointer.GetUInt64());

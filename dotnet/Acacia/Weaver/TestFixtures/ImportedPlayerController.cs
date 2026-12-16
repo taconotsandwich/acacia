@@ -13,15 +13,9 @@ namespace Acacia.Weaver.TestFixtures;
 [RequireComponent(typeof(ImportedSpinner))]
 public sealed class ImportedPlayerController : AcaciaScript, IStart, IUpdate, IOnDestroy
 {
-    public void Start()
-    {
-    }
+    public void Start() { }
 
-    public void Update()
-    {
-    }
+    public void Update() { }
 
-    public void OnDestroy()
-    {
-    }
+    public void OnDestroy() { }
 }

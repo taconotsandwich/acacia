@@ -5,26 +5,29 @@ namespace Acacia.Engine;
 internal static class TransformFrameCache
 {
     [ThreadStatic]
-    private static FrameState? t_state;
+    private static FrameState? _state;
+
     [ThreadStatic]
     internal static Exception? EndFailureForTests;
+
     [ThreadStatic]
     internal static Action<
         IReadOnlyDictionary<ulong, FfiTransform2D>,
-        IReadOnlyDictionary<ulong, FfiTransform3D>>? FlushOverrideForTests;
+        IReadOnlyDictionary<ulong, FfiTransform3D>
+    >? FlushOverrideForTests;
 
-    internal static bool IsActive => t_state is { Depth: > 0 };
+    internal static bool IsActive => _state is { Depth: > 0 };
 
     internal static void BeginPhase()
     {
-        if (t_state is not null)
+        if (_state is not null)
             throw new InvalidOperationException("A transform phase cannot begin inside another transform scope.");
-        t_state = new FrameState { PhaseActive = true };
+        _state = new FrameState { PhaseActive = true };
     }
 
     internal static void EndPhase()
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return;
         if (!state.PhaseActive || state.Depth != 0)
@@ -39,16 +42,16 @@ internal static class TransformFrameCache
         }
         finally
         {
-            t_state = null;
+            _state = null;
         }
     }
 
     internal static void Begin()
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
         {
-            t_state = new FrameState { Depth = 1 };
+            _state = new FrameState { Depth = 1 };
             return;
         }
 
@@ -61,7 +64,7 @@ internal static class TransformFrameCache
 
     internal static void End()
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return;
 
@@ -95,36 +98,36 @@ internal static class TransformFrameCache
         }
         finally
         {
-            t_state = null;
+            _state = null;
         }
     }
 
     internal static void Discard()
     {
-        t_state = null;
+        _state = null;
     }
 
     internal static void ResetForPlayExit()
     {
-        t_state = null;
+        _state = null;
         EndFailureForTests = null;
         FlushOverrideForTests = null;
     }
 
     internal static void DiscardCallback()
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return;
         state.Depth = 0;
         state.ClearCallback();
         if (!state.PhaseActive)
-            t_state = null;
+            _state = null;
     }
 
     internal static bool TryReadLocal2D(Entity entity, out FfiTransform2D transform)
     {
-        var state = t_state;
+        var state = _state;
         if (state != null)
         {
             ulong key = entity.Bits;
@@ -142,12 +145,12 @@ internal static class TransformFrameCache
 
     internal static void StoreLocal2D(Entity entity, FfiTransform2D transform)
     {
-        t_state?.Local2D.TryAdd(entity.Bits, transform);
+        _state?.Local2D.TryAdd(entity.Bits, transform);
     }
 
     internal static bool TryQueueLocal2D(Entity entity, FfiTransform2D transform)
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return false;
 
@@ -170,7 +173,7 @@ internal static class TransformFrameCache
 
     internal static bool TryReadWorld2D(Entity entity, out FfiTransform2D transform)
     {
-        var state = t_state;
+        var state = _state;
         if (state != null && state.World2D.TryGetValue(entity.Bits, out transform))
             return true;
 
@@ -182,12 +185,12 @@ internal static class TransformFrameCache
 
     internal static void StoreWorld2D(Entity entity, FfiTransform2D transform)
     {
-        t_state?.World2D.TryAdd(entity.Bits, transform);
+        _state?.World2D.TryAdd(entity.Bits, transform);
     }
 
     internal static bool TryReadLocal3D(Entity entity, out FfiTransform3D transform)
     {
-        var state = t_state;
+        var state = _state;
         if (state != null)
         {
             ulong key = entity.Bits;
@@ -205,12 +208,12 @@ internal static class TransformFrameCache
 
     internal static void StoreLocal3D(Entity entity, FfiTransform3D transform)
     {
-        t_state?.Local3D.TryAdd(entity.Bits, transform);
+        _state?.Local3D.TryAdd(entity.Bits, transform);
     }
 
     internal static bool TryQueueLocal3D(Entity entity, FfiTransform3D transform)
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return false;
 
@@ -233,7 +236,7 @@ internal static class TransformFrameCache
 
     internal static bool TryReadWorld3D(Entity entity, out FfiTransform3D transform)
     {
-        var state = t_state;
+        var state = _state;
         if (state != null && state.World3D.TryGetValue(entity.Bits, out transform))
             return true;
 
@@ -245,22 +248,20 @@ internal static class TransformFrameCache
 
     internal static void StoreWorld3D(Entity entity, FfiTransform3D transform)
     {
-        t_state?.World3D.TryAdd(entity.Bits, transform);
+        _state?.World3D.TryAdd(entity.Bits, transform);
     }
 
-    internal static int PendingLocal2DWriteCountForTests => t_state?.DirtyLocal2D.Count ?? 0;
+    internal static int PendingLocal2DWriteCountForTests => _state?.DirtyLocal2D.Count ?? 0;
 
-    internal static int PendingLocal3DWriteCountForTests => t_state?.DirtyLocal3D.Count ?? 0;
+    internal static int PendingLocal3DWriteCountForTests => _state?.DirtyLocal3D.Count ?? 0;
 
-    internal static int PendingPhaseLocal2DWriteCountForTests =>
-        t_state?.PhaseDirtyLocal2D.Count ?? 0;
+    internal static int PendingPhaseLocal2DWriteCountForTests => _state?.PhaseDirtyLocal2D.Count ?? 0;
 
-    internal static int PendingPhaseLocal3DWriteCountForTests =>
-        t_state?.PhaseDirtyLocal3D.Count ?? 0;
+    internal static int PendingPhaseLocal3DWriteCountForTests => _state?.PhaseDirtyLocal3D.Count ?? 0;
 
     internal static void FlushCommittedPhaseWritesForNativeRead()
     {
-        var state = t_state;
+        var state = _state;
         if (state == null || !state.PhaseActive)
             return;
         if (state.PhaseDirtyLocal2D.Count == 0 && state.PhaseDirtyLocal3D.Count == 0)
@@ -274,7 +275,7 @@ internal static class TransformFrameCache
     internal static void CommitPendingWritesForTeleport()
     {
         FlushCommittedPhaseWritesForNativeRead();
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return;
         if (state.DirtyLocal2D.Count == 0 && state.DirtyLocal3D.Count == 0)
@@ -286,7 +287,7 @@ internal static class TransformFrameCache
 
     internal static void RecordTeleport3D(Entity entity, FfiTransform3D transform)
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return;
         state.Local3D[entity.Bits] = transform;
@@ -297,7 +298,8 @@ internal static class TransformFrameCache
 
     private static void Flush(
         IReadOnlyDictionary<ulong, FfiTransform2D> dirtyLocal2D,
-        IReadOnlyDictionary<ulong, FfiTransform3D> dirtyLocal3D)
+        IReadOnlyDictionary<ulong, FfiTransform3D> dirtyLocal3D
+    )
     {
         if (FlushOverrideForTests is { } flushOverride)
         {
@@ -315,7 +317,8 @@ internal static class TransformFrameCache
                 values[i] = (
                     new Vector2(transform.Position.X, transform.Position.Y),
                     transform.Rotation,
-                    new Vector2(transform.Scale.X, transform.Scale.Y));
+                    new Vector2(transform.Scale.X, transform.Scale.Y)
+                );
                 i++;
             }
 
@@ -332,8 +335,14 @@ internal static class TransformFrameCache
                 transforms[i] = Transform3D.For(new Entity { Bits = bits });
                 values[i] = new NodePose3D(
                     new Vector3(transform.Position.X, transform.Position.Y, transform.Position.Z),
-                    new Quaternion(transform.Rotation.X, transform.Rotation.Y, transform.Rotation.Z, transform.Rotation.W),
-                    new Vector3(transform.Scale.X, transform.Scale.Y, transform.Scale.Z));
+                    new Quaternion(
+                        transform.Rotation.X,
+                        transform.Rotation.Y,
+                        transform.Rotation.Z,
+                        transform.Rotation.W
+                    ),
+                    new Vector3(transform.Scale.X, transform.Scale.Y, transform.Scale.Z)
+                );
                 i++;
             }
 

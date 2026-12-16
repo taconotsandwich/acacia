@@ -15,11 +15,18 @@ namespace Acacia.Shared
                 char character = name[index];
                 if (char.IsUpper(character))
                 {
-                    if (index > 0 && (splitAcronyms ||
-                        (char.IsLetterOrDigit(name[index - 1]) && !char.IsUpper(name[index - 1])) ||
-                        (index + 1 < name.Length &&
-                            char.IsUpper(name[index - 1]) &&
-                            char.IsLower(name[index + 1]))))
+                    if (
+                        index > 0
+                        && (
+                            splitAcronyms
+                            || (char.IsLetterOrDigit(name[index - 1]) && !char.IsUpper(name[index - 1]))
+                            || (
+                                index + 1 < name.Length
+                                && char.IsUpper(name[index - 1])
+                                && char.IsLower(name[index + 1])
+                            )
+                        )
+                    )
                     {
                         builder.Append('_');
                     }

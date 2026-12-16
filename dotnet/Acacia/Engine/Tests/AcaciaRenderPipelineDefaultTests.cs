@@ -10,14 +10,10 @@ public sealed class AcaciaRenderPipelineDefaultTests
     [Fact]
     public void DefaultPipelineHelpers_BuildPayloadsForTheirPromisedDimensions()
     {
-        var forward = TestDataPayload.DecodeTable(
-            AcaciaRenderer3DAsset.CreateForwardDefaultConfigPayload());
-        var forwardPlus = TestDataPayload.DecodeTable(
-            AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigPayload());
-        var deferred = TestDataPayload.DecodeTable(
-            AcaciaRenderer3DAsset.CreateDeferredDefaultConfigPayload());
-        var default2D = TestDataPayload.DecodeTable(
-            AcaciaRenderer2DAsset.CreateDefaultConfigPayload());
+        var forward = TestDataPayload.DecodeTable(AcaciaRenderer3DAsset.CreateForwardDefaultConfigPayload());
+        var forwardPlus = TestDataPayload.DecodeTable(AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigPayload());
+        var deferred = TestDataPayload.DecodeTable(AcaciaRenderer3DAsset.CreateDeferredDefaultConfigPayload());
+        var default2D = TestDataPayload.DecodeTable(AcaciaRenderer2DAsset.CreateDefaultConfigPayload());
 
         Assert.Equal((long)RenderingPath.Forward, forward["rendering_path"]);
         Assert.Equal((long)RenderingPath.ForwardPlus, forwardPlus["rendering_path"]);
@@ -28,10 +24,7 @@ public sealed class AcaciaRenderPipelineDefaultTests
         var renderer2D = new AcaciaRenderer2DAsset();
         Assert.Equal(nameof(AcaciaRenderer2DAsset), default2D["type"]);
         Assert.False(default2D.ContainsKey("rendering_path"));
-        Assert.Equal(
-            (double)renderer2D.IsometricAngle,
-            Assert.IsType<double>(default2D["isometric_angle"]),
-            5);
+        Assert.Equal((double)renderer2D.IsometricAngle, Assert.IsType<double>(default2D["isometric_angle"]), 5);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Sprites);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Composite);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UIOverlay);

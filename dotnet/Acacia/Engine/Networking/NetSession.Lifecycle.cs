@@ -6,11 +6,10 @@
 // world-pointer guard). The per-tick pumps drain raw inboxes and the event
 // stream from the same thread.
 
-
 namespace Acacia.Engine.Networking;
 
-public sealed partial class NetSession {
-
+public sealed partial class NetSession
+{
     /// <summary>
     /// W8.5 fix A2: drive one schedule tick. Standalone sessions need this
     /// to advance the network plugin's pumps. Runtime-hosted sessions are
@@ -25,17 +24,17 @@ public sealed partial class NetSession {
         using (admission)
         {
 #if !ACACIA_BROWSER
-        if (_standaloneHandle != 0)
-        {
-            uint status = NativeMethods.acacia_net_standalone_tick(_standaloneHandle);
-            NetStatus.ThrowIfError(status, "acacia_net_standalone_tick");
-            EngineEventDispatcher.DrainAndDispatchStandalone(EngineEventBlock.NetMask);
-        }
+            if (_standaloneHandle != 0)
+            {
+                uint status = NativeMethods.acacia_net_standalone_tick(_standaloneHandle);
+                NetStatus.ThrowIfError(status, "acacia_net_standalone_tick");
+                EngineEventDispatcher.DrainAndDispatchStandalone(EngineEventBlock.NetMask);
+            }
 #endif
-        _backend.Tick();
-        // After the App update, drain the C# managed pumps (events + inboxes).
-        DrainEvents();
-        DrainInboxes();
+            _backend.Tick();
+            // After the App update, drain the C# managed pumps (events + inboxes).
+            DrainEvents();
+            DrainInboxes();
         }
     }
 
@@ -160,7 +159,8 @@ public sealed partial class NetSession {
         bool retryEcsIrDeactivation;
         lock (_stateLock)
         {
-            retryEcsIrDeactivation = _ecsIrDeactivationPending
+            retryEcsIrDeactivation =
+                _ecsIrDeactivationPending
                 && !_backendActive
                 && !_isServer
                 && !_isClient
@@ -172,12 +172,14 @@ public sealed partial class NetSession {
             }
             else
             {
-                if (!_backendActive
+                if (
+                    !_backendActive
                     && !_isServer
                     && !_isClient
                     && _connections.Count == 0
                     && !_stopping
-                    && !_ecsIrDeactivationPending)
+                    && !_ecsIrDeactivationPending
+                )
                 {
                     return;
                 }
@@ -228,13 +230,17 @@ public sealed partial class NetSession {
     {
         lock (_stateLock)
         {
-            if (_backendActive
+            if (
+                _backendActive
                 || _stopping
                 || _ecsIrDeactivationPending
                 || _isServer
                 || _isClient
-                || _connections.Count != 0)
-                throw new InvalidOperationException("Network session is already active. Stop it before starting another role.");
+                || _connections.Count != 0
+            )
+                throw new InvalidOperationException(
+                    "Network session is already active. Stop it before starting another role."
+                );
         }
     }
 
@@ -276,7 +282,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _isServer;
+            lock (_stateLock)
+                return _isServer;
         }
     }
 
@@ -284,7 +291,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _isClient;
+            lock (_stateLock)
+                return _isClient;
         }
     }
 
@@ -292,7 +300,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _isHost;
+            lock (_stateLock)
+                return _isHost;
         }
     }
 
@@ -300,7 +309,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _stopping || _ecsIrDeactivationPending;
+            lock (_stateLock)
+                return _stopping || _ecsIrDeactivationPending;
         }
     }
 
@@ -309,7 +319,8 @@ public sealed partial class NetSession {
     {
         get
         {
-            lock (_stateLock) return _lastErrorDetail;
+            lock (_stateLock)
+                return _lastErrorDetail;
         }
     }
 }

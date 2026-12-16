@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptDispatchPhaseEntry(
@@ -6,4 +5,5 @@ internal readonly record struct ScriptDispatchPhaseEntry(
     ulong EntityBits,
     ulong TypeId,
     ScriptDispatchEntryFlags Flags,
-    ScriptFixedBlob FixedBlob = default);
+    ScriptFixedBlob FixedBlob = default
+);

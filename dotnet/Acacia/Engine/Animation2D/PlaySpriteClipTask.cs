@@ -22,19 +22,27 @@ public sealed class PlaySpriteClipTask : BehaviorTask<PlaySpriteClipTask.Config>
     /// <param name="Completion">How long the task stays running.</param>
     public readonly record struct Config(
         AssetRef<SpriteAnimationClipAsset> Clip,
-        [BehaviorTaskClaim("sprite-animator", HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
-        AnimatorTarget Target = default,
-        [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
-        PlaybackKey Playback = default,
+        [BehaviorTaskClaim(
+            "sprite-animator",
+            HeldWhile = nameof(Completion),
+            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
+        )]
+            AnimatorTarget Target = default,
+        [BehaviorTaskClaim(
+            AnimationTasks.PlaybackKeyClaim,
+            ZeroIsFree = true,
+            HeldWhile = nameof(Completion),
+            HeldValue = nameof(AnimationTaskCompletion.WhenFinished)
+        )]
+            PlaybackKey Playback = default,
         float Speed = 1f,
         SpriteReplacement Replacement = SpriteReplacement.Interrupt,
-        AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished);
+        AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished
+    );
 
-    protected override LayerStatus Tick(BehaviorTaskContext context) =>
-        _run?.Tick(context) ?? Start(context);
+    protected override LayerStatus Tick(BehaviorTaskContext context) => _run?.Tick(context) ?? Start(context);
 
-    protected override void Exit(BehaviorTaskContext context, ExitCause cause) =>
-        _run?.Exit(PlaybackStop.Immediate);
+    protected override void Exit(BehaviorTaskContext context, ExitCause cause) => _run?.Exit(PlaybackStop.Immediate);
 
     private LayerStatus Start(BehaviorTaskContext context)
     {

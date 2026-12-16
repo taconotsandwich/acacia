@@ -2,8 +2,12 @@ namespace Acacia.Engine;
 
 public static partial class Audio
 {
-    public static AudioVoice PlayMidi(MidiSampleBank bank, MidiFileTimeline? timeline = null,
-        MidiSamplerOptions? sampler = null, in AudioPlayOptions options = default)
+    public static AudioVoice PlayMidi(
+        MidiSampleBank bank,
+        MidiFileTimeline? timeline = null,
+        MidiSamplerOptions? sampler = null,
+        in AudioPlayOptions options = default
+    )
     {
         ArgumentNullException.ThrowIfNull(bank);
         var native = (sampler ?? new MidiSamplerOptions()).ToNative();
@@ -23,16 +27,33 @@ public static partial class Audio
         }
     }
 
-    private static unsafe AudioVoice StartMidiNative(ulong bank, ulong timeline, FfiMidiSamplerOptions sampler,
-        in AudioPlayOptions options)
+    private static unsafe AudioVoice StartMidiNative(
+        ulong bank,
+        ulong timeline,
+        FfiMidiSamplerOptions sampler,
+        in AudioPlayOptions options
+    )
     {
         using var scope = new AudioPlayScope(options);
         FfiAudioPlayOptions playback = scope.Value;
         uint voice;
-        StatusCode status = NativeMethods.acacia_audio_play_midi(bank, timeline, (IntPtr)(&sampler), (IntPtr)(&playback),
-            scope.SpatializerName, scope.SpatializerLength, scope.Preset, scope.MarkerPositions, scope.MarkerCount,
-            scope.Concurrency, scope.MixMatrix, scope.Ambisonic, scope.AttenuationCurve, scope.AttenuationCurveCount,
-            (IntPtr)(&voice));
+        StatusCode status = NativeMethods.acacia_audio_play_midi(
+            bank,
+            timeline,
+            (IntPtr)(&sampler),
+            (IntPtr)(&playback),
+            scope.SpatializerName,
+            scope.SpatializerLength,
+            scope.Preset,
+            scope.MarkerPositions,
+            scope.MarkerCount,
+            scope.Concurrency,
+            scope.MixMatrix,
+            scope.Ambisonic,
+            scope.AttenuationCurve,
+            scope.AttenuationCurveCount,
+            (IntPtr)(&voice)
+        );
         AudioInterop.Check(status, "MIDI sampler creation failed");
         return new AudioVoice(voice);
     }

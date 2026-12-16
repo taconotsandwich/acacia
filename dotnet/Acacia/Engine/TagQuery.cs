@@ -10,10 +10,13 @@ public sealed class TagQuery
     public TagQuery(IEnumerable<string> names, TagQueryMode mode, TagMatch matching = TagMatch.Exact)
     {
         ArgumentNullException.ThrowIfNull(names);
-        if (!EnumGuards.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
-        if (!EnumGuards.IsDefined(matching)) throw new ArgumentOutOfRangeException(nameof(matching));
+        if (!EnumGuards.IsDefined(mode))
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        if (!EnumGuards.IsDefined(matching))
+            throw new ArgumentOutOfRangeException(nameof(matching));
         _names = names.ToArray();
-        foreach (string name in _names) ValidateName(name);
+        foreach (string name in _names)
+            ValidateName(name);
         Names = Array.AsReadOnly(_names);
         Mode = mode;
         Matching = matching;
@@ -27,7 +30,10 @@ public sealed class TagQuery
         foreach (string segment in name.Split('.'))
         {
             if (segment.Length == 0 || segment.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_' && c != '-'))
-                throw new ArgumentException("Tags require nonempty dot-separated letters, digits, '_' or '-'.", nameof(name));
+                throw new ArgumentException(
+                    "Tags require nonempty dot-separated letters, digits, '_' or '-'.",
+                    nameof(name)
+                );
         }
     }
 }

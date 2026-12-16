@@ -22,13 +22,18 @@ public partial class SourceGeneratorTests
 
     [Fact]
     public void DuplicateBindingIdIsABuildError() =>
-        AssertInputAssetError(BoundJump("""
+        AssertInputAssetError(
+            BoundJump(
+                """
 id = "jumpKey"
 path = "Keyboard/Space"
 [[maps.Gameplay.actions.Jump.bindings]]
 id = "jumpKey"
 path = "Keyboard/KeyW"
-"""), "jumpKey");
+"""
+            ),
+            "jumpKey"
+        );
 
     [Theory]
     [InlineData("4key")]
@@ -63,34 +68,44 @@ path = "Keyboard/KeyW"
             new InMemoryAdditionalText("/project/OtherControls.acaciadata", GameplayJumpAsset),
         };
         var (_, diagnostics) = RunInputDiagnosticGenerator(files);
-        Assert.Contains(diagnostics, d => d.Severity == DiagnosticSeverity.Error
-            && d.GetMessage().Contains("Gameplay/Jump", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d =>
+            d.Severity == DiagnosticSeverity.Error && d.GetMessage().Contains("Gameplay/Jump", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
     public void UnknownFieldTypeIsABuildError() =>
-        AssertInputAssetError("""
+        AssertInputAssetError(
+            """
 type = "InputActionMapAsset"
 [valueTypes.Motion]
 fields = [{ name = "Amount", type = "UnknownField" }]
 [maps.Gameplay.actions.Move]
 type = "PassThrough"
 value = "Motion"
-""", "UnknownField");
+""",
+            "UnknownField"
+        );
 
     [Fact]
     public void PathFromAProviderLayoutIsAccepted()
     {
         var (output, diagnostics) = RunInputDiagnosticGenerator(
             new InMemoryAdditionalText("/project/PlayerControls.acaciadata", BoundJump("path = \"SpecialPad/Paddle\"")),
-            new InMemoryAdditionalText("/provider/assets/SpecialPad.acaciadata", """
+            new InMemoryAdditionalText(
+                "/provider/assets/SpecialPad.acaciadata",
+                """
 type = "InputDeviceLayoutAsset"
 name = "SpecialPad"
 extends = "Keyboard"
 controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
-"""));
+"""
+            )
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
     }
 
@@ -101,23 +116,34 @@ controls = [{ name = "Paddle", value = "button", usages = ["Launch"] }]
     {
         var (_, diagnostics) = RunInputDiagnosticGenerator(
             new InMemoryAdditionalText("/project/PlayerControls.acaciadata", BoundJump("path = \"SpecialPad/Paddle\"")),
-            new InMemoryAdditionalText("/provider/layouts/SpecialPad.acaciadata", header + """
+            new InMemoryAdditionalText(
+                "/provider/layouts/SpecialPad.acaciadata",
+                header
+                    + """
 name = "SpecialPad"
 controls = [{ name = "Paddle", value = "button" }]
-"""));
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error
-            && diagnostic.GetMessage().Contains("SpecialPad/Paddle", StringComparison.Ordinal));
+"""
+            )
+        );
+        Assert.Contains(diagnostics, diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+            && diagnostic.GetMessage().Contains("SpecialPad/Paddle", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
     public void KeywordActionNameIsEscaped()
     {
         var (output, diagnostics) = RunInputDiagnosticGenerator(
-            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", GameplayJumpAsset.Replace("Jump", "class")));
+            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", GameplayJumpAsset.Replace("Jump", "class"))
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         INamedTypeSymbol actions = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions"));
+            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayActions")
+        );
         Assert.Single(actions.GetMembers("class").OfType<IPropertySymbol>());
     }
 
@@ -126,18 +152,22 @@ controls = [{ name = "Paddle", value = "button" }]
     [InlineData("Keyboard/MissingPart", true)]
     public void InlinePartsTableIsParsed(string up, bool invalid)
     {
-        string asset = $$"""
-type = "InputActionMapAsset"
-maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ composite = "Directions", parts = { up = "{{up}}", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" } }] } } } }
-""";
+        string asset =
+            "type = \"InputActionMapAsset\"\n"
+            + """maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ """
+            + $$"""composite = "Directions", parts = { up = "{{up}}", down = "Keyboard/KeyS", """
+            + """left = "Keyboard/KeyA", right = "Keyboard/KeyD" } }] } } } }""";
         var (output, diagnostics) = RunInputDiagnosticGenerator(
-            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", asset));
+            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", asset)
+        );
         if (invalid)
             Assert.Contains(diagnostics, d => d.Severity == DiagnosticSeverity.Error && d.GetMessage().Contains(up));
         else
         {
             Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-            Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+            Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+                d.Severity == DiagnosticSeverity.Error
+            );
             Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+Game_playActions"));
         }
     }
@@ -146,22 +176,32 @@ maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ co
     public void InlineSchemesAndQuotedKeysAreParsed()
     {
         var (output, diagnostics) = RunInputDiagnosticGenerator(
-            new InMemoryAdditionalText("/project/settings/project/input.acaciadata", """
+            new InMemoryAdditionalText(
+                "/project/settings/project/input.acaciadata",
+                """
 type = "InputSettingsAsset"
 [input]
 schemes = { KeyboardMouse = { requires = ["Keyboard"], default = true } }
-"""),
-            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", """
+"""
+            ),
+            new InMemoryAdditionalText(
+                "/project/PlayerControls.acaciadata",
+                """
 'type' = 'InputActionMapAsset'
 [maps.'Game.play'.actions.'Jump']
 type = 'Button'
 bindings = [{ path = 'Keyboard/Space', scheme = 'KeyboardMouse' }]
-"""));
+"""
+            )
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+Game_playActions"));
         INamedTypeSymbol schemes = Assert.IsAssignableFrom<INamedTypeSymbol>(
-            output.GetTypeByMetadataName("Demo.ControlSchemes"));
+            output.GetTypeByMetadataName("Demo.ControlSchemes")
+        );
         Assert.Single(schemes.GetMembers("KeyboardMouse").OfType<IPropertySymbol>());
     }
 
@@ -170,25 +210,35 @@ bindings = [{ path = 'Keyboard/Space', scheme = 'KeyboardMouse' }]
     {
         Compilation output = RunInputAndNetworkingGenerators(
             FrameRpcScript.Replace("GameplayFrame", "classFrame"),
-            FixedStepAsset.Replace("maps.Gameplay", "maps.class"), out var diagnostics);
+            FixedStepAsset.Replace("maps.Gameplay", "maps.class"),
+            out var diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
     }
 
     [Fact]
     public void KeywordCustomValueNamesAreEscaped()
     {
         var (output, diagnostics) = RunInputDiagnosticGenerator(
-            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", """
+            new InMemoryAdditionalText(
+                "/project/PlayerControls.acaciadata",
+                """
 type = "InputActionMapAsset"
 [valueTypes.class]
 fields = [{ name = "return", type = "float" }]
 [maps.Gameplay.actions.event]
 type = "PassThrough"
 value = "class"
-"""));
+"""
+            )
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         Assert.NotNull(output.GetTypeByMetadataName("Demo.PlayerControls+class"));
     }
 
@@ -198,28 +248,32 @@ value = "class"
     private static void AssertInputAssetError(string asset, string detail)
     {
         var (_, diagnostics) = RunInputDiagnosticGenerator(
-            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", asset));
+            new InMemoryAdditionalText("/project/PlayerControls.acaciadata", asset)
+        );
         Diagnostic error = Assert.Single(diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
         Assert.Contains(detail, error.GetMessage(), StringComparison.Ordinal);
         Assert.Equal("/project/PlayerControls.acaciadata", error.Location.GetLineSpan().Path);
     }
 
     private static (Compilation Output, ImmutableArray<Diagnostic> Diagnostics) RunInputDiagnosticGenerator(
-        params InMemoryAdditionalText[] assets)
+        params InMemoryAdditionalText[] assets
+    )
     {
-        var files = assets.Append(new InMemoryAdditionalText("/engine/input/Keyboard.acaciadata", DiagnosticKeyboardLayout))
-            .Cast<AdditionalText>().ToImmutableArray();
+        var files = assets
+            .Append(new InMemoryAdditionalText("/engine/input/Keyboard.acaciadata", DiagnosticKeyboardLayout))
+            .Cast<AdditionalText>()
+            .ToImmutableArray();
         CSharpCompilation compilation = CSharpCompilation.Create(
-            "InputDiagnosticsTest", references: PlatformReferences(),
-            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        var options = new Dictionary<string, string>
-        {
-            ["build_property.RootNamespace"] = "Demo",
-        };
+            "InputDiagnosticsTest",
+            references: PlatformReferences(),
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
+        var options = new Dictionary<string, string> { ["build_property.RootNamespace"] = "Demo" };
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new InputActionsGenerator().AsSourceGenerator() },
             additionalTexts: files,
-            optionsProvider: new TestAnalyzerConfigOptionsProvider(options));
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(options)
+        );
         driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out var diagnostics);
         return (output, diagnostics);
     }

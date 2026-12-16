@@ -10,7 +10,8 @@ internal static partial class ShippedMetadataCanonicalizer
         string owner,
         string field,
         string role,
-        Dictionary<string, Dictionary<string, CanonicalReferenceImplementer>> contracts)
+        Dictionary<string, Dictionary<string, CanonicalReferenceImplementer>> contracts
+    )
     {
         if (source is null)
             throw new WeaverException($"dynamic field '{owner}.{field}' omits {role}Layout.");
@@ -20,33 +21,27 @@ internal static partial class ShippedMetadataCanonicalizer
         {
             ManifestAggregateLeaf leaf = source[index];
             string path = leaf.Path
-                ?? throw new WeaverException(
-                    $"dynamic field '{owner}.{field}' has a {role} leaf without a path.");
+                ?? throw new WeaverException($"dynamic field '{owner}.{field}' has a {role} leaf without a path.");
             string[] segments = path.Split('.');
             if (segments.Length == 0 || segments.Any(string.IsNullOrEmpty))
             {
-                throw new WeaverException(
-                    $"dynamic field '{owner}.{field}' has an invalid {role} leaf path.");
+                throw new WeaverException($"dynamic field '{owner}.{field}' has an invalid {role} leaf path.");
             }
             if (!paths.Add(path))
             {
                 throw new WeaverException(
-                    $"dynamic field '{owner}.{field}' {role} aggregate contains duplicate or " +
-                    $"prefix-conflicting paths '{path}' and '{path}'.");
+                    $"dynamic field '{owner}.{field}' {role} aggregate contains duplicate or "
+                        + $"prefix-conflicting paths '{path}' and '{path}'."
+                );
             }
-            byte tag = CheckedByte(
-                leaf.Tag,
-                $"dynamic field '{owner}.{field}' {role} leaf '{path}' tag");
+            byte tag = CheckedByte(leaf.Tag, $"dynamic field '{owner}.{field}' {role} leaf '{path}' tag");
             CanonicalReferenceContract? contract = CanonicalizeContract(
                 leaf.ReferenceContract,
                 tag == ScriptFieldTagContract.ReferenceRid,
                 $"dynamic field '{owner}.{field}' {role} leaf '{path}'",
-                contracts);
-            result[index] = new CanonicalAggregateLeaf(
-                path,
-                tag,
-                contract,
-                leaf.FormerNames ?? Array.Empty<string>());
+                contracts
+            );
+            result[index] = new CanonicalAggregateLeaf(path, tag, contract, leaf.FormerNames ?? Array.Empty<string>());
         }
         return result;
     }
@@ -60,7 +55,8 @@ internal static partial class ShippedMetadataCanonicalizer
         byte valueTag,
         IReadOnlyList<CanonicalAggregateLeaf> elementLayout,
         IReadOnlyList<CanonicalAggregateLeaf> keyLayout,
-        IReadOnlyList<CanonicalAggregateLeaf> valueLayout)
+        IReadOnlyList<CanonicalAggregateLeaf> valueLayout
+    )
     {
         string context = $"dynamic field '{owner}.{name}'";
         switch (kind)
@@ -71,12 +67,12 @@ internal static partial class ShippedMetadataCanonicalizer
                 if (valueTag == ScriptFieldTagContract.Aggregate)
                 {
                     throw new WeaverException(
-                        $"{context} scalar kind cannot use aggregate value tag {ScriptFieldTagContract.Aggregate}.");
+                        $"{context} scalar kind cannot use aggregate value tag {ScriptFieldTagContract.Aggregate}."
+                    );
                 }
                 if (valueTag == ScriptFieldTagContract.ReferenceRid)
                 {
-                    throw new WeaverException(
-                        $"{context} scalar kind cannot use a direct reference RID scalar.");
+                    throw new WeaverException($"{context} scalar kind cannot use a direct reference RID scalar.");
                 }
                 ValidateDynamicRole(valueTag, valueLayout, context, "value");
                 break;
@@ -89,24 +85,32 @@ internal static partial class ShippedMetadataCanonicalizer
                 break;
             case 3:
                 RequireUnusedDynamicRole(elementTag, elementLayout, context, "element");
-                if (keyTag is ScriptFieldTagContract.AssetRef or ScriptFieldTagContract.WorldRef or
-                    ScriptFieldTagContract.ReferenceRid)
+                if (
+                    keyTag
+                    is ScriptFieldTagContract.AssetRef
+                        or ScriptFieldTagContract.WorldRef
+                        or ScriptFieldTagContract.ReferenceRid
+                )
                 {
                     throw new WeaverException(
-                        $"{context} cannot use direct reference dictionary key tag {keyTag} " +
-                        $"(unsupported dictionary key tag {keyTag}).");
+                        $"{context} cannot use direct reference dictionary key tag {keyTag} "
+                            + $"(unsupported dictionary key tag {keyTag})."
+                    );
                 }
-                if (keyTag == ScriptFieldTagContract.Aggregate &&
-                    keyLayout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid))
+                if (
+                    keyTag == ScriptFieldTagContract.Aggregate
+                    && keyLayout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid)
+                )
                 {
                     throw new WeaverException(
-                        $"{context} cannot contain reference RID leaves in a dictionary key layout.");
+                        $"{context} cannot contain reference RID leaves in a dictionary key layout."
+                    );
                 }
                 if (!IsSupportedDictionaryKeyTag(keyTag, keyLayout))
                 {
                     throw new WeaverException(
-                        $"{context} uses unsupported dictionary key tag {keyTag} " +
-                        $"(unsupported key tag {keyTag}).");
+                        $"{context} uses unsupported dictionary key tag {keyTag} " + $"(unsupported key tag {keyTag})."
+                    );
                 }
                 ValidateDynamicRole(keyTag, keyLayout, context, "key");
                 ValidateDynamicRole(valueTag, valueLayout, context, "value");
@@ -120,13 +124,15 @@ internal static partial class ShippedMetadataCanonicalizer
         byte tag,
         IReadOnlyList<CanonicalAggregateLeaf> layout,
         string context,
-        string role)
+        string role
+    )
     {
         if (tag != 0 || layout.Count != 0)
         {
             throw new WeaverException(
-                $"{context} must use unused {role} tag 0 and an empty layout, " +
-                $"found tag {tag} with {layout.Count} leaves.");
+                $"{context} must use unused {role} tag 0 and an empty layout, "
+                    + $"found tag {tag} with {layout.Count} leaves."
+            );
         }
     }
 
@@ -134,15 +140,17 @@ internal static partial class ShippedMetadataCanonicalizer
         byte tag,
         IReadOnlyList<CanonicalAggregateLeaf> layout,
         string context,
-        string role)
+        string role
+    )
     {
         if (tag == ScriptFieldTagContract.Aggregate)
         {
             if (layout.Count == 0)
             {
                 throw new WeaverException(
-                    $"{context} uses invalid {role} role: aggregate tag {ScriptFieldTagContract.Aggregate} " +
-                    $"requires a nonempty layout ({role}Layout is empty).");
+                    $"{context} uses invalid {role} role: aggregate tag {ScriptFieldTagContract.Aggregate} "
+                        + $"requires a nonempty layout ({role}Layout is empty)."
+                );
             }
             ValidateAggregateLayout(layout, context, role);
             return;
@@ -150,32 +158,34 @@ internal static partial class ShippedMetadataCanonicalizer
         if (layout.Count != 0)
         {
             throw new WeaverException(
-                $"{context} supplies non-empty {role}Layout for non-aggregate {role} tag {tag}, " +
-                "which requires an empty layout.");
+                $"{context} supplies non-empty {role}Layout for non-aggregate {role} tag {tag}, "
+                    + "which requires an empty layout."
+            );
         }
         if (!IsSupportedDynamicScalarTag(tag))
         {
             throw new WeaverException(
-                $"{context} uses invalid {role} role: unsupported {role} tag {tag} " +
-                $"(unsupported tag {tag}).");
+                $"{context} uses invalid {role} role: unsupported {role} tag {tag} " + $"(unsupported tag {tag})."
+            );
         }
     }
 
     private static bool IsSupportedDynamicScalarTag(byte tag) =>
         tag <= ScriptFieldTagContract.WorldRef || tag == ScriptFieldTagContract.ReferenceRid;
 
-    private static bool IsSupportedDictionaryKeyTag(
-        byte tag,
-        IReadOnlyList<CanonicalAggregateLeaf> layout) =>
-        tag == ScriptFieldTagContract.Aggregate && layout.Count != 0 ||
-        IsSupportedDynamicScalarTag(tag) &&
-        tag is not ScriptFieldTagContract.AssetRef and not ScriptFieldTagContract.WorldRef and
-            not ScriptFieldTagContract.ReferenceRid;
+    private static bool IsSupportedDictionaryKeyTag(byte tag, IReadOnlyList<CanonicalAggregateLeaf> layout) =>
+        tag == ScriptFieldTagContract.Aggregate && layout.Count != 0
+        || IsSupportedDynamicScalarTag(tag)
+            && tag
+                is not ScriptFieldTagContract.AssetRef
+                    and not ScriptFieldTagContract.WorldRef
+                    and not ScriptFieldTagContract.ReferenceRid;
 
     private static void ValidateAggregateLayout(
         IReadOnlyList<CanonicalAggregateLeaf> layout,
         string context,
-        string role)
+        string role
+    )
     {
         var accepted = new List<string>();
         foreach (CanonicalAggregateLeaf leaf in layout)
@@ -183,23 +193,26 @@ internal static partial class ShippedMetadataCanonicalizer
             if (!IsSupportedDynamicScalarTag(leaf.Tag))
             {
                 throw new WeaverException(
-                    $"{context} {role} leaf '{leaf.Path}' uses unsupported scalar tag {leaf.Tag}.");
+                    $"{context} {role} leaf '{leaf.Path}' uses unsupported scalar tag {leaf.Tag}."
+                );
             }
             string path = leaf.Path;
             if (!IsValidDottedPath(path))
             {
-                throw new WeaverException(
-                    $"{context} has invalid {role} aggregate path '{path}'.");
+                throw new WeaverException($"{context} has invalid {role} aggregate path '{path}'.");
             }
             foreach (string existing in accepted)
             {
-                if (string.Equals(existing, path, StringComparison.Ordinal) ||
-                    IsDottedPathPrefix(existing, path) ||
-                    IsDottedPathPrefix(path, existing))
+                if (
+                    string.Equals(existing, path, StringComparison.Ordinal)
+                    || IsDottedPathPrefix(existing, path)
+                    || IsDottedPathPrefix(path, existing)
+                )
                 {
                     throw new WeaverException(
-                        $"{context} {role} aggregate contains duplicate or prefix-conflicting " +
-                        $"paths '{existing}' and '{path}'.");
+                        $"{context} {role} aggregate contains duplicate or prefix-conflicting "
+                            + $"paths '{existing}' and '{path}'."
+                    );
                 }
             }
             accepted.Add(path);
@@ -210,15 +223,14 @@ internal static partial class ShippedMetadataCanonicalizer
         path.Length != 0 && path.Split('.').All(segment => segment.Length != 0);
 
     private static bool IsDottedPathPrefix(string prefix, string path) =>
-        path.Length > prefix.Length &&
-        path.StartsWith(prefix, StringComparison.Ordinal) &&
-        path[prefix.Length] == '.';
+        path.Length > prefix.Length && path.StartsWith(prefix, StringComparison.Ordinal) && path[prefix.Length] == '.';
 
     private static CanonicalReferenceContract? CanonicalizeContract(
         ManifestReferenceContract? source,
         bool required,
         string context,
-        Dictionary<string, Dictionary<string, CanonicalReferenceImplementer>> contracts)
+        Dictionary<string, Dictionary<string, CanonicalReferenceImplementer>> contracts
+    )
     {
         if (!required)
         {
@@ -248,23 +260,28 @@ internal static partial class ShippedMetadataCanonicalizer
             if (sourceImplementer.TypeId != expectedTypeId)
             {
                 throw new WeaverException(
-                    $"{context} reference implementer '{fullName}' has type ID " +
-                    $"0x{sourceImplementer.TypeId:X16}, expected 0x{expectedTypeId:X16}.");
+                    $"{context} reference implementer '{fullName}' has type ID "
+                        + $"0x{sourceImplementer.TypeId:X16}, expected 0x{expectedTypeId:X16}."
+                );
             }
             var canonical = new CanonicalReferenceImplementer(fullName, sourceImplementer.TypeId);
             if (!local.TryAdd(fullName, canonical))
                 throw new WeaverException($"{context} repeats reference implementer '{fullName}'.");
-            if (merged.TryGetValue(fullName, out CanonicalReferenceImplementer? existing) &&
-                existing.TypeId != canonical.TypeId)
+            if (
+                merged.TryGetValue(fullName, out CanonicalReferenceImplementer? existing)
+                && existing.TypeId != canonical.TypeId
+            )
             {
                 throw new WeaverException(
-                    $"reference contract '{declaredType}' disagrees on implementer '{fullName}'.");
+                    $"reference contract '{declaredType}' disagrees on implementer '{fullName}'."
+                );
             }
             merged[fullName] = canonical;
         }
         return new CanonicalReferenceContract(
             declaredType,
-            local.Values.OrderBy(value => value.FullName, StringComparer.Ordinal).ToArray());
+            local.Values.OrderBy(value => value.FullName, StringComparer.Ordinal).ToArray()
+        );
     }
 
     private static CanonicalStructLayout ComputeLayout(IReadOnlyList<CanonicalFixedField> fields)
@@ -281,25 +298,23 @@ internal static partial class ShippedMetadataCanonicalizer
             offset = checked(offset + field.Size);
         }
         int tailPadding = (alignment - offset % alignment) % alignment;
-        return new CanonicalStructLayout(
-            checked(offset + tailPadding),
-            alignment,
-            layouts);
+        return new CanonicalStructLayout(checked(offset + tailPadding), alignment, layouts);
     }
 
     private static (ulong Id, byte[] Signature) ComputeScriptFingerprint(
         string fullName,
         IReadOnlyList<CanonicalFixedField> fixedFields,
         IReadOnlyList<CanonicalDynamicField> dynamicFields,
-        CanonicalStructLayout layout)
+        CanonicalStructLayout layout
+    )
     {
         var bytes = new List<byte>();
         PushString(bytes, "acacia-script-packet-layout");
         bytes.Add(0);
         PushUInt32(bytes, checked((uint)layout.Size));
         PushUInt32(bytes, checked((uint)layout.Alignment));
-        CanonicalFieldLayout[] orderedFixed = layout.Fields
-            .OrderBy(field => field.Offset)
+        CanonicalFieldLayout[] orderedFixed = layout
+            .Fields.OrderBy(field => field.Offset)
             .ThenBy(field => field.Field.Name, StringComparer.Ordinal)
             .ThenBy(field => field.Field.TypeTag)
             .ToArray();
@@ -326,14 +341,15 @@ internal static partial class ShippedMetadataCanonicalizer
         string fullName,
         IReadOnlyList<CanonicalFixedField> fixedFields,
         IReadOnlyList<CanonicalDynamicField> dynamicFields,
-        CanonicalStructLayout layout)
+        CanonicalStructLayout layout
+    )
     {
         var bytes = new List<byte>();
         PushString(bytes, "acacia-reference-layout");
         PushUInt32(bytes, checked((uint)layout.Size));
         PushUInt32(bytes, checked((uint)layout.Alignment));
-        CanonicalFieldLayout[] orderedFixed = layout.Fields
-            .OrderBy(field => field.Offset)
+        CanonicalFieldLayout[] orderedFixed = layout
+            .Fields.OrderBy(field => field.Offset)
             .ThenBy(field => field.Field.Name, Utf8OrdinalComparer.Instance)
             .ThenBy(field => field.Field.TypeTag)
             .ToArray();
@@ -354,5 +370,4 @@ internal static partial class ShippedMetadataCanonicalizer
             PushReferenceDynamicLayout(bytes, field);
         return FinishFingerprint(bytes, fullName, "reference");
     }
-
 }

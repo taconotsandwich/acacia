@@ -15,11 +15,9 @@ public static partial class ShippedMetadataCompiler
     private const string ZoneSchemaManifestTypeFullName = "Acacia.Generated.ZoneSchemaManifest";
     internal static readonly string EmptyZoneSchemaManifest = $"{{\"schemaVersion\":{ManifestSchema},\"schemas\":[]}}";
     private const string EngineAssemblyName = "Acacia.Engine";
-    private const string DescriptorManifestTypeFullName =
-        ManagedTypeNames.GeneratedDescriptorManifest;
+    private const string DescriptorManifestTypeFullName = ManagedTypeNames.GeneratedDescriptorManifest;
     private const string DescriptorManifestFieldName = "DescriptorManifestJsonLiteral";
-    private const string WovenFieldsAttributeFullName =
-        ManagedTypeNames.AcaciaWovenFieldsAttribute;
+    private const string WovenFieldsAttributeFullName = ManagedTypeNames.AcaciaWovenFieldsAttribute;
 
     public static ShippedAssemblyMetadata Extract(string assemblyPath)
     {
@@ -52,27 +50,29 @@ public static partial class ShippedMetadataCompiler
                     $"{{\"schemaVersion\":{ManifestSchema},\"types\":[]}}",
                     $"{{\"schemaVersion\":{ManifestSchema},\"components\":[]}}",
                     ReadBehaviorTaskManifest(assembly),
-                    EmptyZoneSchemaManifest);
+                    EmptyZoneSchemaManifest
+                );
             }
             throw new WeaverException(
-                $"shipped assembly '{assembly.Name.FullName}' is not woven; canonical metadata " +
-                "can only be emitted from the exact post-weave IL.");
+                $"shipped assembly '{assembly.Name.FullName}' is not woven; canonical metadata "
+                    + "can only be emitted from the exact post-weave IL."
+            );
         }
         if (version != Weaver.Version)
         {
             throw new WeaverException(
-                $"shipped assembly '{assembly.Name.FullName}' carries " +
-                $"{MarkerPass.MarkerFullName}: unsupported version {version}; expected {Weaver.Version}.");
+                $"shipped assembly '{assembly.Name.FullName}' carries "
+                    + $"{MarkerPass.MarkerFullName}: unsupported version {version}; expected {Weaver.Version}."
+            );
         }
 
         string manifestJson = ReadLiteral(
             assembly.MainModule,
             assembly.Name.FullName,
             ManifestTypeFullName,
-            ManifestFieldName);
-        CanonicalAssemblyMetadata canonical = ShippedMetadataCanonicalizer.Parse(
-            manifestJson,
-            assembly.Name.FullName);
+            ManifestFieldName
+        );
+        CanonicalAssemblyMetadata canonical = ShippedMetadataCanonicalizer.Parse(manifestJson, assembly.Name.FullName);
         VerifyWovenMetadata(assembly.MainModule, assembly.Name.FullName, canonical);
         return new ShippedAssemblyMetadata(
             assembly.Name.FullName,
@@ -80,31 +80,21 @@ public static partial class ShippedMetadataCompiler
             SHA256.HashData(snapshot),
             fullPath,
             canonical,
-            ReadLiteral(
-                assembly.MainModule,
-                assembly.Name.FullName,
-                BehaviorManifestTypeFullName,
-                ManifestFieldName),
-            ReadLiteral(
-                assembly.MainModule,
-                assembly.Name.FullName,
-                DataManifestTypeFullName,
-                ManifestFieldName),
+            ReadLiteral(assembly.MainModule, assembly.Name.FullName, BehaviorManifestTypeFullName, ManifestFieldName),
+            ReadLiteral(assembly.MainModule, assembly.Name.FullName, DataManifestTypeFullName, ManifestFieldName),
             ReadLiteral(
                 assembly.MainModule,
                 assembly.Name.FullName,
                 DescriptorManifestTypeFullName,
-                DescriptorManifestFieldName),
+                DescriptorManifestFieldName
+            ),
             ReadBehaviorTaskManifest(assembly),
-            ReadZoneSchemaManifest(assembly));
+            ReadZoneSchemaManifest(assembly)
+        );
     }
 
     private static string ReadBehaviorTaskManifest(AssemblyDefinition assembly) =>
-        ReadLiteral(
-            assembly.MainModule,
-            assembly.Name.FullName,
-            BehaviorTaskManifestTypeFullName,
-            ManifestFieldName);
+        ReadLiteral(assembly.MainModule, assembly.Name.FullName, BehaviorTaskManifestTypeFullName, ManifestFieldName);
 
     private static string ReadZoneSchemaManifest(AssemblyDefinition assembly) =>
         assembly.MainModule.GetType(ZoneSchemaManifestTypeFullName) is null
@@ -113,40 +103,46 @@ public static partial class ShippedMetadataCompiler
                 assembly.MainModule,
                 assembly.Name.FullName,
                 ZoneSchemaManifestTypeFullName,
-                ManifestFieldName);
+                ManifestFieldName
+            );
 
     private static string ReadLiteral(
         ModuleDefinition module,
         string assemblyIdentity,
         string typeFullName,
-        string fieldName)
+        string fieldName
+    )
     {
         TypeDefinition manifest = module.GetType(typeFullName)
             ?? throw new WeaverException(
-                $"woven assembly '{assemblyIdentity}' does not contain {typeFullName}; " +
-                "its generated metadata was not retained in shipped IL.");
-        FieldDefinition[] fields = manifest.Fields.Where(candidate =>
-            candidate.Name == fieldName && candidate.IsLiteral).ToArray();
+                $"woven assembly '{assemblyIdentity}' does not contain {typeFullName}; "
+                    + "its generated metadata was not retained in shipped IL."
+            );
+        FieldDefinition[] fields = manifest
+            .Fields.Where(candidate => candidate.Name == fieldName && candidate.IsLiteral)
+            .ToArray();
         if (fields.Length != 1)
         {
             throw new WeaverException(
-                $"woven assembly '{assemblyIdentity}' must have exactly one literal " +
-                $"{typeFullName}.{fieldName} field; found {fields.Length}.");
+                $"woven assembly '{assemblyIdentity}' must have exactly one literal "
+                    + $"{typeFullName}.{fieldName} field; found {fields.Length}."
+            );
         }
         FieldDefinition field = fields[0];
         return field.Constant as string
             ?? throw new WeaverException(
-                $"woven assembly '{assemblyIdentity}' has a non-string " +
-                $"{typeFullName}.{fieldName} constant.");
+                $"woven assembly '{assemblyIdentity}' has a non-string " + $"{typeFullName}.{fieldName} constant."
+            );
     }
 
     private static void VerifyWovenMetadata(
         ModuleDefinition module,
         string assemblyIdentity,
-        CanonicalAssemblyMetadata canonical)
+        CanonicalAssemblyMetadata canonical
+    )
     {
-        CanonicalTypeMetadata[] owners = canonical.ScriptTypes
-            .Concat(canonical.ReferenceTypes)
+        CanonicalTypeMetadata[] owners = canonical
+            .ScriptTypes.Concat(canonical.ReferenceTypes)
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();
         var expectedAttributes = new Dictionary<TypeDefinition, HashSet<ulong>>();
@@ -156,8 +152,8 @@ public static partial class ShippedMetadataCompiler
             TypeDefinition definition = ResolveManifestType(module, owner.FullName)
                 ?? ResolveForeignReferenceStorage(module, owner)
                 ?? throw new WeaverException(
-                    $"manifest owner '{owner.FullName}' is absent from shipped assembly " +
-                    $"'{assemblyIdentity}'.");
+                    $"manifest owner '{owner.FullName}' is absent from shipped assembly " + $"'{assemblyIdentity}'."
+                );
             if (!expectedAttributes.TryGetValue(definition, out HashSet<ulong>? expectedTypeIds))
             {
                 expectedTypeIds = [];
@@ -165,47 +161,56 @@ public static partial class ShippedMetadataCompiler
             }
             if (!expectedTypeIds.Add(owner.TypeId))
                 throw new WeaverException($"manifest repeats type ID 0x{owner.TypeId:X16}.");
-            CustomAttribute[] attributes = definition.CustomAttributes
-                .Where(attribute => attribute.AttributeType.FullName == WovenFieldsAttributeFullName)
+            CustomAttribute[] attributes = definition
+                .CustomAttributes.Where(attribute => attribute.AttributeType.FullName == WovenFieldsAttributeFullName)
                 .ToArray();
-            CustomAttribute[] matching = attributes.Where(attribute =>
-                attribute.ConstructorArguments.Count == 3 &&
-                attribute.ConstructorArguments[0].Value is ulong typeId &&
-                typeId == owner.TypeId).ToArray();
+            CustomAttribute[] matching = attributes
+                .Where(attribute =>
+                    attribute.ConstructorArguments.Count == 3
+                    && attribute.ConstructorArguments[0].Value is ulong typeId
+                    && typeId == owner.TypeId
+                )
+                .ToArray();
             if (matching.Length != 1)
             {
                 throw new WeaverException(
-                    $"shipped type '{owner.FullName}' must carry exactly one type-specific " +
-                    $"{WovenFieldsAttributeFullName}; found {matching.Length}.");
+                    $"shipped type '{owner.FullName}' must carry exactly one type-specific "
+                        + $"{WovenFieldsAttributeFullName}; found {matching.Length}."
+                );
             }
             CustomAttribute attribute = matching[0];
-            if (attribute.ConstructorArguments[1].Value is not ulong actualFingerprint ||
-                attribute.ConstructorArguments[2].Value is not string actualTable ||
-                owner.TypeId == 0 || actualFingerprint == 0)
+            if (
+                attribute.ConstructorArguments[1].Value is not ulong actualFingerprint
+                || attribute.ConstructorArguments[2].Value is not string actualTable
+                || owner.TypeId == 0
+                || actualFingerprint == 0
+            )
             {
-                throw new WeaverException(
-                    $"shipped type '{owner.FullName}' has malformed woven metadata.");
+                throw new WeaverException($"shipped type '{owner.FullName}' has malformed woven metadata.");
             }
             if (actualFingerprint != owner.LayoutFingerprint)
             {
                 throw new WeaverException(
-                    $"shipped type '{owner.FullName}' layout fingerprint mismatch: woven IL has " +
-                    $"0x{actualFingerprint:X16}, canonical manifest computes " +
-                    $"0x{owner.LayoutFingerprint:X16}.");
+                    $"shipped type '{owner.FullName}' layout fingerprint mismatch: woven IL has "
+                        + $"0x{actualFingerprint:X16}, canonical manifest computes "
+                        + $"0x{owner.LayoutFingerprint:X16}."
+                );
             }
             if (!string.Equals(actualTable, owner.WovenFieldTable, StringComparison.Ordinal))
             {
                 throw new WeaverException(
-                    $"shipped type '{owner.FullName}' woven field table disagrees with its " +
-                    "canonical manifest layout.");
+                    $"shipped type '{owner.FullName}' woven field table disagrees with its "
+                        + "canonical manifest layout."
+                );
             }
             if (signatures.TryGetValue(owner.LayoutFingerprint, out byte[]? existing))
             {
                 if (!existing.AsSpan().SequenceEqual(owner.LayoutSignature))
                 {
                     throw new WeaverException(
-                        $"shipped assembly '{assemblyIdentity}' contains distinct layouts at " +
-                        $"fingerprint 0x{owner.LayoutFingerprint:X16}.");
+                        $"shipped assembly '{assemblyIdentity}' contains distinct layouts at "
+                            + $"fingerprint 0x{owner.LayoutFingerprint:X16}."
+                    );
                 }
             }
             else
@@ -216,25 +221,32 @@ public static partial class ShippedMetadataCompiler
 
         foreach (TypeDefinition type in AllTypes(module.Types))
         {
-            CustomAttribute[] attributes = type.CustomAttributes.Where(attribute =>
-                attribute.AttributeType.FullName == WovenFieldsAttributeFullName).ToArray();
+            CustomAttribute[] attributes = type
+                .CustomAttributes.Where(attribute => attribute.AttributeType.FullName == WovenFieldsAttributeFullName)
+                .ToArray();
             // An abstract base is woven for the scripts deriving from it, but ships no layout.
             if (attributes.Length == 0 || type.IsAbstract)
                 continue;
             if (!expectedAttributes.TryGetValue(type, out HashSet<ulong>? expectedTypeIds))
             {
                 throw new WeaverException(
-                    $"shipped type '{type.FullName}' carries woven field metadata but is absent " +
-                    "from the canonical ECS field manifest.");
+                    $"shipped type '{type.FullName}' carries woven field metadata but is absent "
+                        + "from the canonical ECS field manifest."
+                );
             }
-            if (attributes.Length != expectedTypeIds.Count || attributes.Any(attribute =>
-                    attribute.ConstructorArguments.Count != 3 ||
-                    attribute.ConstructorArguments[0].Value is not ulong typeId ||
-                    !expectedTypeIds.Contains(typeId)))
+            if (
+                attributes.Length != expectedTypeIds.Count
+                || attributes.Any(attribute =>
+                    attribute.ConstructorArguments.Count != 3
+                    || attribute.ConstructorArguments[0].Value is not ulong typeId
+                    || !expectedTypeIds.Contains(typeId)
+                )
+            )
             {
                 throw new WeaverException(
-                    $"shipped type '{type.FullName}' carries an unexpected or malformed woven " +
-                    "field metadata identity.");
+                    $"shipped type '{type.FullName}' carries an unexpected or malformed woven "
+                        + "field metadata identity."
+                );
             }
         }
     }
@@ -242,20 +254,21 @@ public static partial class ShippedMetadataCompiler
     private static TypeDefinition? ResolveManifestType(ModuleDefinition module, string fullName)
     {
         (string definitionName, int arity) = ManifestDefinitionIdentity(fullName);
-        return AllTypes(module.Types).SingleOrDefault(type =>
-        {
-            string candidate = type.FullName.Replace('/', '.');
-            int tick;
-            while ((tick = candidate.IndexOf('`')) >= 0)
+        return AllTypes(module.Types)
+            .SingleOrDefault(type =>
             {
-                int end = tick + 1;
-                while (end < candidate.Length && char.IsDigit(candidate[end]))
-                    end++;
-                candidate = candidate.Remove(tick, end - tick);
-            }
-            return type.GenericParameters.Count == arity &&
-                string.Equals(candidate, definitionName, StringComparison.Ordinal);
-        });
+                string candidate = type.FullName.Replace('/', '.');
+                int tick;
+                while ((tick = candidate.IndexOf('`')) >= 0)
+                {
+                    int end = tick + 1;
+                    while (end < candidate.Length && char.IsDigit(candidate[end]))
+                        end++;
+                    candidate = candidate.Remove(tick, end - tick);
+                }
+                return type.GenericParameters.Count == arity
+                    && string.Equals(candidate, definitionName, StringComparison.Ordinal);
+            });
     }
 
     /// <summary>
@@ -264,11 +277,13 @@ public static partial class ShippedMetadataCompiler
     /// </summary>
     private static TypeDefinition? ResolveForeignReferenceStorage(
         ModuleDefinition module,
-        CanonicalTypeMetadata owner) =>
+        CanonicalTypeMetadata owner
+    ) =>
         owner.IsReferenceType
             ? module.GetType(
                 GeneratedTypeNaming.ForeignReferenceStorageNamespace,
-                GeneratedTypeNaming.ForeignReferenceStorageName(owner.TypeId))
+                GeneratedTypeNaming.ForeignReferenceStorageName(owner.TypeId)
+            )
             : null;
 
     private static (string DefinitionName, int Arity) ManifestDefinitionIdentity(string fullName)

@@ -1,4 +1,3 @@
-using Acacia.Editor.World;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Viewports;
@@ -16,7 +15,8 @@ public static class Viewports
         EditorApi.Invoke<Viewport>(
             EditorRoutes.VIEWPORTS_VIEWPORTS_OPEN,
             EditorApi.Arg("id", id),
-            EditorApi.Arg("mode", mode));
+            EditorApi.Arg("mode", mode)
+        );
 
     public static void Close(ViewportId id) =>
         EditorApi.Invoke(EditorRoutes.VIEWPORTS_VIEWPORTS_CLOSE, EditorApi.Arg("id", id));
@@ -25,5 +25,6 @@ public static class Viewports
         EditorApi.Invoke(
             EditorRoutes.VIEWPORTS_VIEWPORTS_SET_VIEWPORT_RECT,
             EditorApi.Arg("id", id),
-            EditorApi.Arg("rect", rect));
+            EditorApi.Arg("rect", rect)
+        );
 }

@@ -16,9 +16,11 @@ public sealed class TweenCancellationTests
             using var first = new CancellationTokenSource();
             using var second = new CancellationTokenSource();
             var pending = handle.WaitAsync(first.Token);
-            for (int i = 0; i < 256; i++) _ = handle.WaitAsync(first.Token);
+            for (int i = 0; i < 256; i++)
+                _ = handle.WaitAsync(first.Token);
             long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 4096; i++) _ = handle.WaitAsync(first.Token);
+            for (int i = 0; i < 4096; i++)
+                _ = handle.WaitAsync(first.Token);
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             Assert.Equal(0, allocated);
             Assert.Same(pending.AsTask(), handle.WaitAsync(first.Token).AsTask());
@@ -42,10 +44,14 @@ public sealed class TweenCancellationTests
             var handle = TweenClip.Delay(10).Play();
             var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             var tokenSource = AttachAbandonedWait(handle);
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
             Assert.True(tokenSource.IsAlive);
             handle.Kill();
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
             Assert.False(tokenSource.IsAlive);
             Assert.Equal(TweenOutcome.Killed, handleWait.Outcome());
         });
@@ -61,10 +67,20 @@ public sealed class TweenCancellationTests
 
     private static void WithWorld(Action action)
     {
-        if (!NativeFfiFixture.IsAvailable("tween cancellation", "acacia_tween_clip_play", "acacia_test_world_install")) return;
+        if (!NativeFfiFixture.IsAvailable("tween cancellation", "acacia_tween_clip_play", "acacia_test_world_install"))
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { TweenPlugin.Initialize(4); action(); }
-        finally { TweenPlugin.Reset(); TweenCallbackRegistry.Clear(); NativeTestFixtures.acacia_test_world_uninstall(world); }
+        try
+        {
+            TweenPlugin.Initialize(4);
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            TweenCallbackRegistry.Clear();
+            NativeTestFixtures.acacia_test_world_uninstall(world);
+        }
     }
 }

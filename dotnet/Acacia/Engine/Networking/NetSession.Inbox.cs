@@ -10,8 +10,8 @@ using System.Buffers;
 
 namespace Acacia.Engine.Networking;
 
-public sealed partial class NetSession {
-
+public sealed partial class NetSession
+{
     /// <summary>
     /// W10 fix #13: pre-teardown drain. Pumps the event buffer once so any
     /// pending Connected/Disconnected lands in the managed mirror, then
@@ -29,15 +29,15 @@ public sealed partial class NetSession {
         int count = 0;
         unsafe
         {
-            uint probeStatus = NativeMethods.acacia_net_connections(
-                IntPtr.Zero, 0, (IntPtr)(&count));
+            uint probeStatus = NativeMethods.acacia_net_connections(IntPtr.Zero, 0, (IntPtr)(&count));
             if (probeStatus != 0)
             {
                 NetStatus.ConsumeAndIgnoreLastError();
                 return;
             }
         }
-        if (count <= 0) return;
+        if (count <= 0)
+            return;
 
         ulong[] buf = new ulong[count];
         int wrote = 0;
@@ -45,8 +45,7 @@ public sealed partial class NetSession {
         {
             fixed (ulong* p = buf)
             {
-                uint status = NativeMethods.acacia_net_connections(
-                    (IntPtr)p, buf.Length, (IntPtr)(&wrote));
+                uint status = NativeMethods.acacia_net_connections((IntPtr)p, buf.Length, (IntPtr)(&wrote));
                 if (status != 0)
                 {
                     NetStatus.ConsumeAndIgnoreLastError();
@@ -94,19 +93,22 @@ public sealed partial class NetSession {
 
         public void AddDispatcher(IRawDispatcher dispatcher)
         {
-            lock (_lock) _dispatchers.Add(dispatcher);
+            lock (_lock)
+                _dispatchers.Add(dispatcher);
         }
 
         public void RemoveDispatcher(IRawDispatcher dispatcher)
         {
-            lock (_lock) _dispatchers.Remove(dispatcher);
+            lock (_lock)
+                _dispatchers.Remove(dispatcher);
         }
 
         public bool HasSubscribers
         {
             get
             {
-                lock (_lock) return _dispatchers.Count > 0;
+                lock (_lock)
+                    return _dispatchers.Count > 0;
             }
         }
 
@@ -114,19 +116,17 @@ public sealed partial class NetSession {
         {
             // Probe length first so we don't allocate when idle.
             int len = _session._backend.InboxLen(_typeId);
-            if (len <= 0) return;
+            if (len <= 0)
+                return;
 
             // Pull up to `len` records. Use a managed buffer; the payload
             // pool accounts for the next queued record's exact size. The
             // retry handles a record arriving between the probes without
             // allowing an oversized record to remain at the head forever.
             int recordCap = len;
-            int nextPayloadLen = ValidatePayloadLen(
-                _session._backend.InboxNextPayloadLen(_typeId));
+            int nextPayloadLen = ValidatePayloadLen(_session._backend.InboxNextPayloadLen(_typeId));
             long estimatedPayloadCap = Math.Max(2048L, (long)recordCap * 256L);
-            int payloadCap = (int)Math.Min(
-                NetworkPayloadLimits.MaxApplicationPayloadBytes,
-                estimatedPayloadCap);
+            int payloadCap = (int)Math.Min(NetworkPayloadLimits.MaxApplicationPayloadBytes, estimatedPayloadCap);
             payloadCap = Math.Max(payloadCap, nextPayloadLen);
             var records = ArrayPool<FfiRawIncoming>.Shared.Rent(recordCap);
             byte[] payload = ArrayPool<byte>.Shared.Rent(payloadCap);
@@ -142,12 +142,12 @@ public sealed partial class NetSession {
                         recordCap,
                         payload,
                         payload.Length,
-                        out payloadUsed);
+                        out payloadUsed
+                    );
                     if (written > 0)
                         break;
 
-                    int required = ValidatePayloadLen(
-                        _session._backend.InboxNextPayloadLen(_typeId));
+                    int required = ValidatePayloadLen(_session._backend.InboxNextPayloadLen(_typeId));
                     if (required <= payload.Length)
                         return;
 
@@ -161,7 +161,8 @@ public sealed partial class NetSession {
                 IRawDispatcher[] snap;
                 lock (_lock)
                 {
-                    if (_dispatchers.Count == 0) return;
+                    if (_dispatchers.Count == 0)
+                        return;
                     snap = _dispatchers.ToArray();
                 }
 
@@ -169,8 +170,7 @@ public sealed partial class NetSession {
                 {
                     ref FfiRawIncoming rec = ref records[i];
                     var from = new ClientId(rec.From);
-                    var slice = new ReadOnlySpan<byte>(
-                        payload, (int)rec.PayloadOffset, (int)rec.PayloadLen);
+                    var slice = new ReadOnlySpan<byte>(payload, (int)rec.PayloadOffset, (int)rec.PayloadLen);
                     for (int d = 0; d < snap.Length; d++)
                     {
                         snap[d].Dispatch(from, slice);
@@ -184,10 +184,7 @@ public sealed partial class NetSession {
             }
         }
 
-        public bool TryDrainOne(
-            out ClientId from,
-            out byte[]? payload,
-            out int payloadLength)
+        public bool TryDrainOne(out ClientId from, out byte[]? payload, out int payloadLength)
         {
             from = ClientId.None;
             payload = null;
@@ -195,19 +192,12 @@ public sealed partial class NetSession {
             if (_session._backend.InboxLen(_typeId) <= 0)
                 return false;
 
-            int required = ValidatePayloadLen(
-                _session._backend.InboxNextPayloadLen(_typeId));
+            int required = ValidatePayloadLen(_session._backend.InboxNextPayloadLen(_typeId));
             FfiRawIncoming[] records = ArrayPool<FfiRawIncoming>.Shared.Rent(1);
             byte[]? buffer = ArrayPool<byte>.Shared.Rent(Math.Max(1, required));
             try
             {
-                int written = _session._backend.DrainInbox(
-                    _typeId,
-                    records,
-                    1,
-                    buffer,
-                    buffer.Length,
-                    out int used);
+                int written = _session._backend.DrainInbox(_typeId, records, 1, buffer, buffer.Length, out int used);
                 if (written == 0)
                     return false;
                 if (written != 1 || used < 0 || used > buffer.Length)
@@ -215,9 +205,7 @@ public sealed partial class NetSession {
 
                 ref FfiRawIncoming record = ref records[0];
                 ulong end = (ulong)record.PayloadOffset + record.PayloadLen;
-                if (record.PayloadLen > int.MaxValue
-                    || record.PayloadOffset > int.MaxValue
-                    || end != (ulong)used)
+                if (record.PayloadLen > int.MaxValue || record.PayloadOffset > int.MaxValue || end != (ulong)used)
                 {
                     throw new BadImageFormatException("The network inbox returned an invalid payload range.");
                 }
@@ -239,12 +227,12 @@ public sealed partial class NetSession {
 
         private static int ValidatePayloadLen(int payloadLen)
         {
-            if (payloadLen < 0
-                || payloadLen > NetworkPayloadLimits.MaxApplicationPayloadBytes)
+            if (payloadLen < 0 || payloadLen > NetworkPayloadLimits.MaxApplicationPayloadBytes)
             {
                 throw new NetException(
                     "Network inbox payload exceeds the application payload limit.",
-                    NetError.FrameTooLarge);
+                    NetError.FrameTooLarge
+                );
             }
             return payloadLen;
         }
@@ -264,7 +252,8 @@ public sealed partial class NetSession {
         void Dispatch(ClientId from, ReadOnlySpan<byte> payload);
     }
 
-    internal sealed class TypedDispatcher<T> : IRawDispatcher where T : struct, INetMessage
+    internal sealed class TypedDispatcher<T> : IRawDispatcher
+        where T : struct, INetMessage
     {
         private readonly RawInbox _owner;
         private readonly Action<ClientId, T> _handler;

@@ -1,12 +1,10 @@
 using Mono.Cecil;
-using Mono.Cecil.Cil;
 using Xunit;
 
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
 {
-
     [Fact]
     public void Tier45_weave_rewrites_dictionary_and_set_fields_to_live_views()
     {
@@ -21,84 +19,137 @@ public sealed partial class WeaverTests
         Assert.Single(type.Fields, f => f.Name == "<Names>k__DictionaryShimCache");
         Assert.Single(type.Fields, f => f.Name == "<Seen>k__HashSetShimCache");
         Assert.DoesNotContain(type.Fields, f =>
-            f.Name is "AssetLookup" or "NodeLookup" or "CameraLookup" or
-                "AssetSet" or "NodeSet" or "CameraSet");
+            f.Name is "AssetLookup" or "NodeLookup" or "CameraLookup" or "AssetSet" or "NodeSet" or "CameraSet"
+        );
 
-        var dictionaryGetter = Assert.Single(
-            type.Methods, m => m.Name == "<Lookup>k__DictionaryShim");
-        var dictionarySetAll = Assert.Single(
-            type.Methods, m => m.Name == "<Lookup>k__DictionarySetAll");
+        var dictionaryGetter = Assert.Single(type.Methods, m => m.Name == "<Lookup>k__DictionaryShim");
+        var dictionarySetAll = Assert.Single(type.Methods, m => m.Name == "<Lookup>k__DictionarySetAll");
         var setGetter = Assert.Single(type.Methods, m => m.Name == "<Seen>k__HashSetShim");
         var setSetAll = Assert.Single(type.Methods, m => m.Name == "<Seen>k__HashSetSetAll");
         Assert.Equal(1, CountCalls(dictionaryGetter.Body.Instructions, "CreateDictionaryShim"));
         Assert.Equal(1, CountCalls(dictionarySetAll.Body.Instructions, "WriteWholeDictionaryValue"));
         Assert.Equal(1, CountCalls(setGetter.Body.Instructions, "CreateHashSetShim"));
         Assert.Equal(1, CountCalls(setSetAll.Body.Instructions, "WriteWholeHashSetValue"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<AssetLookup>k__DictionaryShim").Body.Instructions,
-            "CreateAssetRefDictionaryShim"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<NodeLookup>k__DictionaryShim").Body.Instructions,
-            "CreateNodeRefDictionaryShim"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<CameraLookup>k__DictionaryShim").Body.Instructions,
-            "CreateComponentRefDictionaryShim"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<AssetSet>k__HashSetShim").Body.Instructions,
-            "CreateAssetRefHashSetShim"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<NodeSet>k__HashSetShim").Body.Instructions,
-            "CreateNodeRefHashSetShim"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<CameraSet>k__HashSetShim").Body.Instructions,
-            "CreateComponentRefHashSetShim"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<AssetLookup>k__DictionarySetAll").Body.Instructions,
-            "WriteWholeDictionaryAssetRefs"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<NodeLookup>k__DictionarySetAll").Body.Instructions,
-            "WriteWholeDictionaryNodeRefs"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<CameraLookup>k__DictionarySetAll").Body.Instructions,
-            "WriteWholeDictionaryComponentRefs"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<AssetSet>k__HashSetSetAll").Body.Instructions,
-            "WriteWholeHashSetAssetRefs"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<NodeSet>k__HashSetSetAll").Body.Instructions,
-            "WriteWholeHashSetNodeRefs"));
-        Assert.Equal(1, CountCalls(
-            type.Methods.Single(m => m.Name == "<CameraSet>k__HashSetSetAll").Body.Instructions,
-            "WriteWholeHashSetComponentRefs"));
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<AssetLookup>k__DictionaryShim").Body.Instructions,
+                "CreateAssetRefDictionaryShim"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<NodeLookup>k__DictionaryShim").Body.Instructions,
+                "CreateNodeRefDictionaryShim"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<CameraLookup>k__DictionaryShim").Body.Instructions,
+                "CreateComponentRefDictionaryShim"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<AssetSet>k__HashSetShim").Body.Instructions,
+                "CreateAssetRefHashSetShim"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<NodeSet>k__HashSetShim").Body.Instructions,
+                "CreateNodeRefHashSetShim"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<CameraSet>k__HashSetShim").Body.Instructions,
+                "CreateComponentRefHashSetShim"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<AssetLookup>k__DictionarySetAll").Body.Instructions,
+                "WriteWholeDictionaryAssetRefs"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<NodeLookup>k__DictionarySetAll").Body.Instructions,
+                "WriteWholeDictionaryNodeRefs"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<CameraLookup>k__DictionarySetAll").Body.Instructions,
+                "WriteWholeDictionaryComponentRefs"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<AssetSet>k__HashSetSetAll").Body.Instructions,
+                "WriteWholeHashSetAssetRefs"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<NodeSet>k__HashSetSetAll").Body.Instructions,
+                "WriteWholeHashSetNodeRefs"
+            )
+        );
+        Assert.Equal(
+            1,
+            CountCalls(
+                type.Methods.Single(m => m.Name == "<CameraSet>k__HashSetSetAll").Body.Instructions,
+                "WriteWholeHashSetComponentRefs"
+            )
+        );
 
         var exercise = type.Methods.Single(m => m.Name == "Exercise");
         Assert.DoesNotContain(exercise.Body.Instructions, instruction =>
-            instruction.Operand is MethodReference method &&
-            method.DeclaringType.Resolve()?.FullName is
-                DictionaryOpenTypeFullName or DictionaryEnumeratorFullName or
-                DictionaryKeyCollectionFullName or DictionaryValueCollectionFullName or
-                DictionaryKeyEnumeratorFullName or DictionaryValueEnumeratorFullName or
-                HashSetOpenTypeFullName or HashSetEnumeratorFullName);
+            instruction.Operand is MethodReference method
+            && method.DeclaringType.Resolve()?.FullName
+                is DictionaryOpenTypeFullName
+                    or DictionaryEnumeratorFullName
+                    or DictionaryKeyCollectionFullName
+                    or DictionaryValueCollectionFullName
+                    or DictionaryKeyEnumeratorFullName
+                    or DictionaryValueEnumeratorFullName
+                    or HashSetOpenTypeFullName
+                    or HashSetEnumeratorFullName
+        );
 
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName ==
-                "Acacia.Engine.AcaciaScriptDictionary`2/Enumerator");
+            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptDictionary`2/Enumerator"
+        );
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName ==
-                "Acacia.Engine.AcaciaScriptDictionary`2/KeyCollection/Enumerator");
+            variable.VariableType.Resolve()?.FullName
+            == "Acacia.Engine.AcaciaScriptDictionary`2/KeyCollection/Enumerator"
+        );
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName ==
-                "Acacia.Engine.AcaciaScriptDictionary`2/ValueCollection/Enumerator");
+            variable.VariableType.Resolve()?.FullName
+            == "Acacia.Engine.AcaciaScriptDictionary`2/ValueCollection/Enumerator"
+        );
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName ==
-                "Acacia.Engine.AcaciaScriptDictionary`2/KeyCollection");
+            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptDictionary`2/KeyCollection"
+        );
         Assert.Contains(exercise.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName ==
-                "Acacia.Engine.AcaciaScriptHashSet`1/Enumerator");
+            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptHashSet`1/Enumerator"
+        );
 
-        var table = Assert.Single(
-            type.CustomAttributes,
-            a => a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute");
+        var table = Assert.Single(type.CustomAttributes, a =>
+            a.AttributeType.FullName == "Acacia.Engine.AcaciaWovenFieldsAttribute"
+        );
         string encoded = Assert.IsType<string>(table.ConstructorArguments[2].Value);
         Assert.Contains(":Lookup:0:0:242", encoded);
         Assert.Contains(":Names:0:0:242", encoded);
@@ -115,15 +166,23 @@ public sealed partial class WeaverTests
         var type = woven.MainModule.GetType(CollectionScriptFqn);
         var spilled = type.Methods.Single(m => m.Name == "DictionaryCompoundSpill");
         Assert.Contains(spilled.Body.Variables, variable =>
-            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptDictionary`2");
+            variable.VariableType.Resolve()?.FullName == "Acacia.Engine.AcaciaScriptDictionary`2"
+        );
 
-        foreach (string methodName in new[]
-                 { "DictionaryCompoundSpill", "DictionaryPrefixIncrement", "DictionaryPostfixIncrement" })
+        foreach (
+            string methodName in new[]
+            {
+                "DictionaryCompoundSpill",
+                "DictionaryPrefixIncrement",
+                "DictionaryPostfixIncrement",
+            }
+        )
         {
             var method = type.Methods.Single(m => m.Name == methodName);
             Assert.DoesNotContain(method.Body.Instructions, instruction =>
-                instruction.Operand is MethodReference reference &&
-                reference.DeclaringType.Resolve()?.FullName == DictionaryOpenTypeFullName);
+                instruction.Operand is MethodReference reference
+                && reference.DeclaringType.Resolve()?.FullName == DictionaryOpenTypeFullName
+            );
             Assert.Equal(1, CountCalls(method.Body.Instructions, "<Names>k__DictionaryShim"));
             Assert.Equal(1, CountCalls(method.Body.Instructions, "get_Item"));
             Assert.Equal(1, CountCalls(method.Body.Instructions, "set_Item"));
@@ -156,25 +215,29 @@ public sealed partial class WeaverTests
         }
 
         var listUnwoven = BuildTier4ListFixtureAssembly(
-            ListFixtureFlaw.None, stringElement: false, withCompoundIndexers: true);
+            ListFixtureFlaw.None,
+            stringElement: false,
+            withCompoundIndexers: true
+        );
         var listWoven = BuildTier4ListFixtureAssembly(
-            ListFixtureFlaw.None, stringElement: false, withCompoundIndexers: true);
+            ListFixtureFlaw.None,
+            stringElement: false,
+            withCompoundIndexers: true
+        );
         Weaver.Run(new WeaveOptions(listWoven, ReferencePaths));
         Assert.Empty(RunIlVerify(ilverify, listWoven).Except(RunIlVerify(ilverify, listUnwoven)));
 
         var dictionaryUnwoven = BuildTier45CollectionFixtureAssembly(withCompoundIndexers: true);
         var dictionaryWoven = BuildTier45CollectionFixtureAssembly(withCompoundIndexers: true);
         Weaver.Run(new WeaveOptions(dictionaryWoven, ReferencePaths));
-        Assert.Empty(
-            RunIlVerify(ilverify, dictionaryWoven).Except(RunIlVerify(ilverify, dictionaryUnwoven)));
+        Assert.Empty(RunIlVerify(ilverify, dictionaryWoven).Except(RunIlVerify(ilverify, dictionaryUnwoven)));
     }
 
     [Fact]
     public void Tier45_dictionary_manifest_requires_explicit_key_tag()
     {
         var dll = BuildTier45CollectionFixtureAssembly(omitDictionaryKeyTag: true);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("missing required property 'keyTag'", error.Message);
     }
 
@@ -182,8 +245,7 @@ public sealed partial class WeaverTests
     public void Tier45_set_manifest_requires_explicit_element_tag()
     {
         var dll = BuildTier45CollectionFixtureAssembly(omitSetElementTag: true);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("missing required property 'elementTag'", error.Message);
     }
 
@@ -191,8 +253,7 @@ public sealed partial class WeaverTests
     public void Tier45_dictionary_manifest_rejects_undefined_key_tag()
     {
         var dll = BuildTier45CollectionFixtureAssembly(dictionaryKeyTag: 23);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("unsupported key tag 23", error.Message);
     }
 
@@ -200,8 +261,7 @@ public sealed partial class WeaverTests
     public void Tier45_dictionary_manifest_rejects_value_tag_holes()
     {
         var dll = BuildTier45CollectionFixtureAssembly(dictionaryValueTag: 23);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("unsupported value tag 23", error.Message);
     }
 
@@ -209,8 +269,7 @@ public sealed partial class WeaverTests
     public void Tier45_dictionary_manifest_rejects_value_type_skew()
     {
         var dll = BuildTier45CollectionFixtureAssembly(dictionaryValueTag: 1);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled value type 'System.String'", error.Message);
         Assert.Contains("maps to tag 13", error.Message);
     }
@@ -219,8 +278,7 @@ public sealed partial class WeaverTests
     public void Tier45_set_manifest_rejects_undefined_element_tag()
     {
         var dll = BuildTier45CollectionFixtureAssembly(setElementTag: 23);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("unsupported element tag 23", error.Message);
     }
 
@@ -228,8 +286,7 @@ public sealed partial class WeaverTests
     public void Tier45_set_manifest_rejects_element_type_skew()
     {
         var dll = BuildTier45CollectionFixtureAssembly(setElementTag: 13);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains("compiled element type 'System.Int32'", error.Message);
         Assert.Contains("maps to tag 1", error.Message);
     }
@@ -251,12 +308,10 @@ public sealed partial class WeaverTests
     [InlineData(CollectionFixtureFlaw.MixedSetEnumeratorProducer, "mixed or non-woven collection producers")]
     [InlineData(CollectionFixtureFlaw.MixedCompoundDictionaryLocal, "concrete Dictionary")]
     [InlineData(CollectionFixtureFlaw.CompoundDictionaryLocalAddress, "concrete Dictionary")]
-    public void Tier45_collection_misuse_is_rejected_loudly(
-        CollectionFixtureFlaw flaw, string expected)
+    public void Tier45_collection_misuse_is_rejected_loudly(CollectionFixtureFlaw flaw, string expected)
     {
         var dll = BuildTier45CollectionFixtureAssembly(flaw: flaw);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
+        var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
         Assert.Contains(expected, error.Message);
         Assert.Contains(CollectionScriptFqn, error.Message);
     }

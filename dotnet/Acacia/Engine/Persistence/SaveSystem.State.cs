@@ -15,7 +15,8 @@ public static partial class SaveSystem
         void StartWrite(SemaphoreSlim slotGate);
     }
 
-    private sealed class AutoSaveRunner<T> : IAutoSaveRunner where T : class, new()
+    private sealed class AutoSaveRunner<T> : IAutoSaveRunner
+        where T : class, new()
     {
         private readonly AutoSaveConfig<T> _config;
 
@@ -32,11 +33,9 @@ public static partial class SaveSystem
             T data = _config.DataFactory();
             ArgumentNullException.ThrowIfNull(data);
             SaveMetadata? metadata = _config.MetadataFactory?.Invoke();
-            NativeSaveOperation operation = StartWriteNativeOperation(
-                _config.SlotIndex,
-                Encode(data),
-                metadata,
-                () => slotGate.Release());
+            NativeSaveOperation operation = StartWriteNativeOperation(_config.SlotIndex, Encode(data), metadata, () =>
+                slotGate.Release()
+            );
             operation.ObserveFaults();
         }
     }
@@ -111,10 +110,14 @@ public static partial class SaveSystem
         public SaveSlotInfo ToPublic()
         {
             RequireSaveSchema(SchemaVersion);
-            if (PlaytimeSeconds.HasValue &&
-                (!double.IsFinite(PlaytimeSeconds.Value) ||
-                 PlaytimeSeconds.Value < 0.0 ||
-                 PlaytimeSeconds.Value > float.MaxValue))
+            if (
+                PlaytimeSeconds.HasValue
+                && (
+                    !double.IsFinite(PlaytimeSeconds.Value)
+                    || PlaytimeSeconds.Value < 0.0
+                    || PlaytimeSeconds.Value > float.MaxValue
+                )
+            )
             {
                 throw new InvalidDataException("Save slot playtime must be finite and non-negative.");
             }
@@ -130,16 +133,15 @@ public static partial class SaveSystem
                     metadata[pair.Key] = pair.Value;
                 }
             }
-            var timestamp = DateTimeOffset
-                .FromUnixTimeSeconds(TimestampUnixSeconds)
-                .UtcDateTime;
+            var timestamp = DateTimeOffset.FromUnixTimeSeconds(TimestampUnixSeconds).UtcDateTime;
             return new SaveSlotInfo(
                 checked((int)SlotIndex),
                 timestamp,
                 checked((int)SchemaVersion),
                 PlaytimeSeconds.HasValue ? (float)PlaytimeSeconds.Value : null,
                 ThumbnailPath,
-                metadata);
+                metadata
+            );
         }
     }
 
@@ -158,11 +160,12 @@ public static partial class SaveSystem
 
     private static bool IsStorageStatusException(Exception ex)
     {
-        return ex is InvalidOperationException
-            or IOException
-            or InvalidDataException
-            or JsonException
-            or NotSupportedException
-            or UnauthorizedAccessException;
+        return ex
+            is InvalidOperationException
+                or IOException
+                or InvalidDataException
+                or JsonException
+                or NotSupportedException
+                or UnauthorizedAccessException;
     }
 }

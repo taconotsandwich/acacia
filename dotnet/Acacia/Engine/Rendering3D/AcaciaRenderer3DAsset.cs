@@ -62,10 +62,13 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
     {
         if (!EnumGuards.IsDefined(rendering_path))
         {
-            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                RenderPipelineDiagnosticSeverity.Error,
-                "ACRP100",
-                $"Renderer rendering_path must be Forward, ForwardPlus, or Deferred; got {(int)rendering_path}."));
+            diagnostics.Add(
+                new AcaciaRenderPipelineDiagnostic(
+                    RenderPipelineDiagnosticSeverity.Error,
+                    "ACRP100",
+                    $"Renderer rendering_path must be Forward, ForwardPlus, or Deferred; got {(int)rendering_path}."
+                )
+            );
         }
     }
 
@@ -74,9 +77,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         config["rendering_path"] = (int)rendering_path;
     }
 
-    private static byte[] CreateDefaultConfigPayload(
-        RenderingPath renderingPath,
-        bool includeUI)
+    private static byte[] CreateDefaultConfigPayload(RenderingPath renderingPath, bool includeUI)
     {
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -97,14 +98,14 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
                 ("normal_bias", 0.02f),
                 ("filter", 1),
                 ("cascade_split_lambda", 0.5f),
-                ("quality", 1)));
+                ("quality", 1)
+            )
+        );
         AddDefaultFeature(
             features,
             AcaciaRenderFeatureIdValues.LightClusters,
-            FeatureSettings(
-                ("tile_size", 16),
-                ("cluster_count_z", 24),
-                ("max_lights_per_cluster", 64)));
+            FeatureSettings(("tile_size", 16), ("cluster_count_z", 24), ("max_lights_per_cluster", 64))
+        );
         if (renderingPath == RenderingPath.Deferred)
         {
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.GBuffer);
@@ -117,10 +118,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         }
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sky);
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Transparent);
-        AddDefaultFeature(
-            features,
-            AcaciaRenderFeatureIdValues.Tonemap,
-            FeatureSettings(("contrast", 1.0f)));
+        AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Tonemap, FeatureSettings(("contrast", 1.0f)));
         if (includeUI)
         {
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UIWorldSpace);

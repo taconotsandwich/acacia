@@ -8,9 +8,7 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 public abstract class TileSource
 {
-    private protected TileSource()
-    {
-    }
+    private protected TileSource() { }
 
     internal abstract void Install(ulong tiledHandle);
 }

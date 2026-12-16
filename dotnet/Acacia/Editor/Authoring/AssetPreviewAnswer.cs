@@ -1,8 +1,3 @@
-using Acacia.Editor.Assets;
-using Acacia.Editor.Viewports;
-using Acacia.Editor.Windows;
-using Acacia.Engine;
-
 namespace Acacia.Editor.Authoring;
 
 /// <summary>
@@ -10,11 +5,7 @@ namespace Acacia.Editor.Authoring;
 /// may name a preview it was told to release: the editor does not show that
 /// one, and releases it again.
 /// </summary>
-public sealed record AssetPreviewAnswer(
-    ulong Request,
-    AssetPreviewState State,
-    string Detail = "",
-    string Message = "")
+public sealed record AssetPreviewAnswer(ulong Request, AssetPreviewState State, string Detail = "", string Message = "")
 {
     public static AssetPreviewAnswer Pending(ulong request) => new(request, AssetPreviewState.Pending);
 

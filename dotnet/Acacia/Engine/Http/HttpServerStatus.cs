@@ -7,5 +7,6 @@ public sealed record HttpServerStatus(
     HttpServerBinding? Binding,
     bool Ready,
     ulong Generation,
-    string? Error);
+    string? Error
+);
 #endif

@@ -13,8 +13,10 @@ public readonly record struct AudioConcurrencyDucking
     internal void Validate()
     {
         AudioGuards.RequireNonNegative(VolumeScale, nameof(VolumeScale));
-        if (VolumeScale > 1) throw new ArgumentOutOfRangeException(nameof(VolumeScale));
-        if (!EnumGuards.IsDefined(Mode)) throw new ArgumentOutOfRangeException(nameof(Mode));
+        if (VolumeScale > 1)
+            throw new ArgumentOutOfRangeException(nameof(VolumeScale));
+        if (!EnumGuards.IsDefined(Mode))
+            throw new ArgumentOutOfRangeException(nameof(Mode));
         AudioGuards.RequireNonNegative(AttackSeconds, nameof(AttackSeconds));
         AudioGuards.RequireNonNegative(RecoverySeconds, nameof(RecoverySeconds));
     }

@@ -51,11 +51,9 @@ public static class TimelineTomlText
     public static TimelineDefinition LoadAsset(string toml, string sectionPath = "timeline")
     {
         var root = Parse(toml);
-        if (!TryNavigate(root, sectionPath, out var section)
-            || section is not Dictionary<string, object?> dict)
+        if (!TryNavigate(root, sectionPath, out var section) || section is not Dictionary<string, object?> dict)
         {
-            throw new FormatException(
-                $"timeline TOML: section '[{sectionPath}]' is missing or not a table");
+            throw new FormatException($"timeline TOML: section '[{sectionPath}]' is missing or not a table");
         }
         return TimelineTomlLoader.Load(dict);
     }
@@ -64,14 +62,15 @@ public static class TimelineTomlText
     // AST normalization: Tomlyn types -> plain BCL types the loader expects
     // -----------------------------------------------------------------
 
-    private static object? Normalize(object? value) => value switch
-    {
-        null => null,
-        TomlTable table => NormalizeTable(table),
-        TomlArray array => NormalizeArray(array),
-        TomlTableArray tableArray => NormalizeTableArray(tableArray),
-        _ => value,
-    };
+    private static object? Normalize(object? value) =>
+        value switch
+        {
+            null => null,
+            TomlTable table => NormalizeTable(table),
+            TomlArray array => NormalizeArray(array),
+            TomlTableArray tableArray => NormalizeTableArray(tableArray),
+            _ => value,
+        };
 
     private static Dictionary<string, object?> NormalizeTable(TomlTable table)
     {
@@ -101,12 +100,12 @@ public static class TimelineTomlText
     // Section lookup
     // -----------------------------------------------------------------
 
-    private static bool TryNavigate(
-        Dictionary<string, object?> root, string dottedPath, out object? value)
+    private static bool TryNavigate(Dictionary<string, object?> root, string dottedPath, out object? value)
     {
         object? current = root;
-        foreach (var segment in dottedPath.Split('.',
-                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (
+            var segment in dottedPath.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        )
         {
             if (current is Dictionary<string, object?> dict && dict.TryGetValue(segment, out var next))
             {

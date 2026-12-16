@@ -2,8 +2,12 @@ namespace Acacia.Engine.UI;
 
 public sealed partial class UIPresentation
 {
-    public bool TryScrollIntoView(UIElementId element, UIScrollAlignment block = UIScrollAlignment.Nearest, UIScrollAlignment inline = UIScrollAlignment.Nearest) =>
-        Call(UIAbi.UIPresentationCommand.TryScrollIntoView, UIAbi.UICommandTargetScroll.Size, (_, a) => {
+    public bool TryScrollIntoView(
+        UIElementId element,
+        UIScrollAlignment block = UIScrollAlignment.Nearest,
+        UIScrollAlignment inline = UIScrollAlignment.Nearest
+    ) => Call(UIAbi.UIPresentationCommand.TryScrollIntoView, UIAbi.UICommandTargetScroll.Size, (_, a) =>
+        {
             EnumGuards.ThrowIfUndefined(block, nameof(block));
             EnumGuards.ThrowIfUndefined(inline, nameof(inline));
             UIMessageBuilder.Element(a, UIAbi.UICommandTargetScroll.element, element);

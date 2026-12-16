@@ -5,16 +5,31 @@ namespace Acacia.Engine.Tweening;
 
 internal readonly record struct TweenEffect(byte Kind, float Frequency, float Damping, uint? Seed)
 {
-    internal void Validate<T>(double duration) where T : unmanaged
+    internal void Validate<T>(double duration)
+        where T : unmanaged
     {
-        if (typeof(T) != typeof(float) && typeof(T) != typeof(Vector2)
-            && typeof(T) != typeof(Vector3) && typeof(T) != typeof(Vector4)
-            && typeof(T) != typeof(Mathematics.Color))
+        if (
+            typeof(T) != typeof(float)
+            && typeof(T) != typeof(Vector2)
+            && typeof(T) != typeof(Vector3)
+            && typeof(T) != typeof(Vector4)
+            && typeof(T) != typeof(Mathematics.Color)
+        )
             throw TweenErrors.Create(TweenError.TypeMismatch, "Effects support scalar, vector, and color targets.");
         TweenSettings.RequireTime(duration, nameof(duration));
-        if (!float.IsFinite(Frequency) || Frequency <= 0 || !float.IsFinite(Damping) || Damping < 0
-            || !double.IsFinite(Frequency * duration) || !double.IsFinite(Damping * duration))
-            throw TweenErrors.Create(TweenError.InvalidValue, nameof(Frequency), "Effect frequency must be positive; damping must be nonnegative and finite.");
+        if (
+            !float.IsFinite(Frequency)
+            || Frequency <= 0
+            || !float.IsFinite(Damping)
+            || Damping < 0
+            || !double.IsFinite(Frequency * duration)
+            || !double.IsFinite(Damping * duration)
+        )
+            throw TweenErrors.Create(
+                TweenError.InvalidValue,
+                nameof(Frequency),
+                "Effect frequency must be positive; damping must be nonnegative and finite."
+            );
     }
 
     internal void Write(Utf8JsonWriter writer)
@@ -23,7 +38,8 @@ internal readonly record struct TweenEffect(byte Kind, float Frequency, float Da
         writer.WriteNumber("kind", Kind);
         writer.WriteNumber("frequency", Frequency);
         writer.WriteNumber("damping", Damping);
-        if (Seed is { } seed) writer.WriteNumber("seed", seed);
+        if (Seed is { } seed)
+            writer.WriteNumber("seed", seed);
         writer.WriteEndObject();
     }
 }

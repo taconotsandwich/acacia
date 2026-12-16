@@ -9,7 +9,8 @@ internal sealed class HttpRouteDefinition
         HttpRoutePattern pattern,
         HttpRouteGroupDefinition group,
         HttpHandler? handler,
-        WorldHttpHandler? worldHandler)
+        WorldHttpHandler? worldHandler
+    )
     {
         Method = method;
         Pattern = pattern;

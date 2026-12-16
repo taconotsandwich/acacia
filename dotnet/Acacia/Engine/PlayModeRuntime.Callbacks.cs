@@ -1,16 +1,16 @@
 using System.Runtime.InteropServices;
+using Acacia.Engine.Serialization;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using Acacia.Engine.Http;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using Acacia.Engine.Networking;
 #endif
-using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
+
 public static partial class PlayModeRuntime
 {
-
     /// <summary>
     /// Exit play mode. Frees all GCHandles still owned by play mode.
     /// Lifecycle teardown (OnDisable, OnDestroy) is handled by Rust through
@@ -38,21 +38,16 @@ public static partial class PlayModeRuntime
     {
         try
         {
-            ManagedServiceStartGate.BeginGeneration(
-                CanBeginManagedPlayGeneration,
-                BeginManagedPlaySubsystems);
+            ManagedServiceStartGate.BeginGeneration(CanBeginManagedPlayGeneration, BeginManagedPlaySubsystems);
             return 0;
         }
         catch (Exception exception)
         {
             try
             {
-                Console.Error.WriteLine(
-                    $"[Acacia] Failed to begin managed play generation: {exception}");
+                Console.Error.WriteLine($"[Acacia] Failed to begin managed play generation: {exception}");
             }
-            catch
-            {
-            }
+            catch { }
             return -1;
         }
     }
@@ -91,17 +86,14 @@ public static partial class PlayModeRuntime
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
             quiesced &= TryQuiesceManagedPlaySubsystem(
                 "network sessions",
-                SessionManager.QuiesceManagedBackendsForPlayExit);
+                SessionManager.QuiesceManagedBackendsForPlayExit
+            );
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
-            quiesced &= TryQuiesceManagedPlaySubsystem(
-                "outbound HTTP",
-                AcaciaHttp.QuiesceForPlayExit);
+            quiesced &= TryQuiesceManagedPlaySubsystem("outbound HTTP", AcaciaHttp.QuiesceForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
-            quiesced &= TryQuiesceManagedPlaySubsystem(
-                "HTTP servers",
-                HttpServer.QuiesceAllForPlayExit);
+            quiesced &= TryQuiesceManagedPlaySubsystem("HTTP servers", HttpServer.QuiesceAllForPlayExit);
 #endif
             return quiesced ? 0 : -1;
         }
@@ -109,37 +101,28 @@ public static partial class PlayModeRuntime
         {
             try
             {
-                Console.Error.WriteLine(
-                    $"[Acacia] Failed to close managed service admission: {exception}");
+                Console.Error.WriteLine($"[Acacia] Failed to close managed service admission: {exception}");
             }
-            catch
-            {
-            }
+            catch { }
             return -1;
         }
     }
 
-    private static bool TryQuiesceManagedPlaySubsystem(
-        string subsystem,
-        Func<bool> quiesce)
+    private static bool TryQuiesceManagedPlaySubsystem(string subsystem, Func<bool> quiesce)
     {
         try
         {
             if (quiesce())
                 return true;
-            Console.Error.WriteLine(
-                $"[Acacia] Failed to quiesce managed {subsystem} for play exit.");
+            Console.Error.WriteLine($"[Acacia] Failed to quiesce managed {subsystem} for play exit.");
         }
         catch (Exception exception)
         {
             try
             {
-                Console.Error.WriteLine(
-                    $"[Acacia] Failed to quiesce managed {subsystem} for play exit: {exception}");
+                Console.Error.WriteLine($"[Acacia] Failed to quiesce managed {subsystem} for play exit: {exception}");
             }
-            catch
-            {
-            }
+            catch { }
         }
         return false;
     }
@@ -180,11 +163,13 @@ public static partial class PlayModeRuntime
         succeeded &= RunAdministrativeReset(Tweening.TweenCallbackRegistry.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Tweening.TweenBindingCache.ResetForPlayExit);
 #endif
-#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D)
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         succeeded &= RunAdministrativeReset(Cameras2D.VirtualCamera2D.ResetForPlayExit);
 #endif
-#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D)
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         succeeded &= RunAdministrativeReset(Cameras3D.VirtualCamera3D.ResetForPlayExit);
+#endif
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
         succeeded &= RunAdministrativeReset(Timeline.TimelineBlendCoordinator.ResetForPlayExit);
@@ -205,8 +190,7 @@ public static partial class PlayModeRuntime
         }
         succeeded &= RunAdministrativeReset(MarshalHelper.FreeAllForAdministrativeExit);
         succeeded &= ActiveGCHandleCount == 0 && MarshalHelper.AllocatedCount == 0;
-        succeeded &= RunAdministrativeReset(
-            ScriptReferenceHandleRegistry.ReleaseAllForAdministrativeExit);
+        succeeded &= RunAdministrativeReset(ScriptReferenceHandleRegistry.ReleaseAllForAdministrativeExit);
         return succeeded ? 0 : -1;
     }
 
@@ -243,9 +227,7 @@ public static partial class PlayModeRuntime
             {
                 Console.Error.WriteLine($"[Acacia] Administrative play exit failed: {exception}");
             }
-            catch
-            {
-            }
+            catch { }
             return false;
         }
     }
@@ -262,9 +244,7 @@ public static partial class PlayModeRuntime
             {
                 Console.Error.WriteLine($"[Acacia] Administrative play exit failed: {exception}");
             }
-            catch
-            {
-            }
+            catch { }
             return false;
         }
     }
@@ -293,21 +273,21 @@ public static partial class PlayModeRuntime
                     for (int index = 0; index < ownership.Handles.Length; index++)
                     {
                         ulong expectedHandle = ownership.Handles[index];
-                        if (EnterResponseRecords.TryGetValue(
-                                expectedHandle,
-                                out EnterResponseRecordOwner owner) &&
-                            ReferenceEquals(owner.Response, ownership) &&
-                            owner.Index == index)
+                        if (
+                            EnterResponseRecords.TryGetValue(expectedHandle, out EnterResponseRecordOwner owner)
+                            && ReferenceEquals(owner.Response, ownership)
+                            && owner.Index == index
+                        )
                         {
                             EnterResponseRecords.Remove(expectedHandle);
                         }
 
-                        ulong recordHandle = unchecked((ulong)Marshal.ReadInt64(
-                            ptr,
-                            checked(index * 32 + 16)));
-                        if (ownership.Pending[index] &&
-                            recordHandle == expectedHandle &&
-                            ActiveGCHandles.Remove(expectedHandle))
+                        ulong recordHandle = unchecked((ulong)Marshal.ReadInt64(ptr, checked(index * 32 + 16)));
+                        if (
+                            ownership.Pending[index]
+                            && recordHandle == expectedHandle
+                            && ActiveGCHandles.Remove(expectedHandle)
+                        )
                         {
                             ownership.Pending[index] = false;
                             handlesToRelease.Add(expectedHandle);
@@ -324,5 +304,4 @@ public static partial class PlayModeRuntime
             Marshal.FreeHGlobal(ptr);
         }
     }
-
 }

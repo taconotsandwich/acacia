@@ -7,4 +7,5 @@ public readonly record struct AcaciaRenderPipelineFeatureInfo(
     int Index,
     AcaciaRenderFeatureId Id,
     string Name,
-    bool Enabled);
+    bool Enabled
+);

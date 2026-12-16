@@ -107,13 +107,15 @@ public readonly partial struct InputAction<T>
     public TimeSpan PhaseDuration => InputActionReads.PhaseDuration(UserIndex, RequireId());
 
     /// <summary>The current untyped value of the action.</summary>
-    public InputValue RawValue => InputActionReads.ReadValue(
-        UserIndex,
-        RequireId(),
-        _action.Path,
-        _valueType.Kind,
-        _valueType.TypeId,
-        _valueType.SchemaHash);
+    public InputValue RawValue =>
+        InputActionReads.ReadValue(
+            UserIndex,
+            RequireId(),
+            _action.Path,
+            _valueType.Kind,
+            _valueType.TypeId,
+            _valueType.SchemaHash
+        );
 
     /// <summary>The current typed value, or the default value for <typeparamref name="T"/> when unavailable.</summary>
     public T Value => ReadValueOrDefault();
@@ -147,7 +149,9 @@ public readonly partial struct InputAction<T>
     internal ulong RequireId()
     {
         if (_action.Id == 0UL || _user.Index < 0)
-            throw new InvalidOperationException("Input action handle is default; take handles from generated controls.");
+            throw new InvalidOperationException(
+                "Input action handle is default; take handles from generated controls."
+            );
         return _action.Id;
     }
 }

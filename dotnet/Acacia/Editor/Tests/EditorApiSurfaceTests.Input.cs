@@ -25,13 +25,13 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallNativeHost(transport))
         {
             var error = Assert.Throws<InvalidOperationException>(() =>
-                EditorApi.Invoke(EditorRoutes.GAME_VIEW_SEND_INPUT,
-                    EditorApi.Arg("keys", new[] { "KeyA" })));
+                EditorApi.Invoke(EditorRoutes.GAME_VIEW_SEND_INPUT, EditorApi.Arg("keys", new[] { "KeyA" }))
+            );
             Assert.Contains("unknown keyboard control 'KeyA'", error.Message);
 
             error = Assert.Throws<InvalidOperationException>(() =>
-                EditorApi.Invoke<object>(EditorRoutes.GAME_VIEW_SEND_INPUT,
-                    EditorApi.Arg("keys", new[] { "KeyA" })));
+                EditorApi.Invoke<object>(EditorRoutes.GAME_VIEW_SEND_INPUT, EditorApi.Arg("keys", new[] { "KeyA" }))
+            );
             Assert.Contains("unknown keyboard control 'KeyA'", error.Message);
         }
     }

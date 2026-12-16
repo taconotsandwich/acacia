@@ -32,10 +32,14 @@ public class DataValueReaderScalarTests
         AssertRejected(() => DataValueReader.ToInt64(1.0), "Expected an integer, found the number 1.");
         AssertRejected(
             () => DataValueReader.ToByte(256L),
-            "Expected an integer in Byte range (0 to 255), found the integer 256.");
+            "Expected an integer in Byte range (0 to 255), found the integer 256."
+        );
         AssertRejected(() => DataValueReader.ToByte(-1L), "Expected an integer in Byte range");
         AssertRejected(() => DataValueReader.ToSingle("1.5"), "Expected a number, found the string '1.5'.");
-        AssertRejected(() => DataValueReader.ToSingle(1e39), "Expected a number in Single range, found the number 1E+39.");
+        AssertRejected(
+            () => DataValueReader.ToSingle(1e39),
+            "Expected a number in Single range, found the number 1E+39."
+        );
         AssertRejected(() => DataValueReader.ToDouble(double.NaN), "Expected a finite number, found the number NaN.");
         AssertRejected(() => DataValueReader.ToDouble(double.NegativeInfinity), "Expected a finite number");
         AssertRejected(() => DataValueReader.ToBoolean(1L), "Expected true or false, found the integer 1.");
@@ -54,8 +58,9 @@ public class DataValueReaderScalarTests
         DataBridge.ClearCache();
         var toml = "type = \"TestDataAsset\"\n" + line + "\n";
 
-        var error = Assert.Throws<TreeValueException>(
-            () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
+        var error = Assert.Throws<TreeValueException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml))
+        );
 
         Assert.StartsWith(message, error.Message, StringComparison.Ordinal);
     }

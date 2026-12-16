@@ -11,7 +11,14 @@ public readonly partial struct AudioVoice
             FfiAudioAmbisonicOptions options;
             byte present;
             ThrowIfInvalid();
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_get_ambisonic_options(Id.NativeValue, (IntPtr)(&options), (IntPtr)(&present)), "Ambisonic options query failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_get_ambisonic_options(
+                    Id.NativeValue,
+                    (IntPtr)(&options),
+                    (IntPtr)(&present)
+                ),
+                "Ambisonic options query failed"
+            );
             return present == 0 ? null : AudioAmbisonicOptions.From(options);
         }
     }
@@ -23,7 +30,16 @@ public readonly partial struct AudioVoice
         {
             _ = new AudioAmbisonicOptions { Rotation = value }.ToNative();
             ThrowIfInvalid();
-            AudioInterop.Check(NativeMethods.acacia_audio_voice_set_ambisonic_rotation(Id.NativeValue, value.X, value.Y, value.Z, value.W), "Ambisonic rotation failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_voice_set_ambisonic_rotation(
+                    Id.NativeValue,
+                    value.X,
+                    value.Y,
+                    value.Z,
+                    value.W
+                ),
+                "Ambisonic rotation failed"
+            );
         }
     }
 }

@@ -17,7 +17,11 @@ namespace Acacia.Engine.Lighting2D;
 /// </summary>
 public sealed partial class ShadowCaster : Component2D
 {
-    internal ShadowCaster(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal ShadowCaster(EntityRef entity)
+    {
+        Entity = entity;
+        Transform2D = Transform2D.For(entity.Inner);
+    }
 
     /// <summary>
     /// Number of vertices in the shadow-caster polygon. Returns 0 if the
@@ -27,8 +31,7 @@ public sealed partial class ShadowCaster : Component2D
     {
         get
         {
-            nuint count = NativeMethods.acacia_shadow_caster_get(
-                Entity.Inner, IntPtr.Zero, 0);
+            nuint count = NativeMethods.acacia_shadow_caster_get(Entity.Inner, IntPtr.Zero, 0);
             ThrowIfNativeError(count, "Native ShadowCaster vertex count read failed");
             return (int)count;
         }
@@ -45,8 +48,7 @@ public sealed partial class ShadowCaster : Component2D
     {
         if (destination.IsEmpty)
         {
-            nuint count = NativeMethods.acacia_shadow_caster_get(
-                Entity.Inner, IntPtr.Zero, 0);
+            nuint count = NativeMethods.acacia_shadow_caster_get(Entity.Inner, IntPtr.Zero, 0);
             ThrowIfNativeError(count, "Native ShadowCaster vertex read failed");
             return 0;
         }
@@ -58,7 +60,8 @@ public sealed partial class ShadowCaster : Component2D
                 nuint written = NativeMethods.acacia_shadow_caster_get(
                     Entity.Inner,
                     (nint)ptr,
-                    (nuint)destination.Length);
+                    (nuint)destination.Length
+                );
                 ThrowIfNativeError(written, "Native ShadowCaster vertex read failed");
                 return (int)written;
             }
@@ -75,10 +78,13 @@ public sealed partial class ShadowCaster : Component2D
         {
             fixed (Vector2* ptr = vertices)
             {
-                ThrowIfFailed(NativeMethods.acacia_shadow_caster_set(
-                    Entity.Inner,
-                    vertices.IsEmpty ? IntPtr.Zero : (nint)ptr,
-                    (nuint)vertices.Length));
+                ThrowIfFailed(
+                    NativeMethods.acacia_shadow_caster_set(
+                        Entity.Inner,
+                        vertices.IsEmpty ? IntPtr.Zero : (nint)ptr,
+                        (nuint)vertices.Length
+                    )
+                );
             }
         }
     }

@@ -1,8 +1,8 @@
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 using System.Numerics;
 
 namespace Acacia.Engine;
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 /// <summary>Describes a collision between two physics entities.</summary>
 public readonly struct CollisionEvent3D
 {
@@ -33,7 +33,8 @@ public readonly struct CollisionEvent3D
         ReadOnlyMemory<ContactPoint3D> contacts,
         float totalNormalImpulse,
         PhysicsEventPhase phase,
-        Vector3 relativeVelocity = default)
+        Vector3 relativeVelocity = default
+    )
     {
         Receiver = receiver;
         Other = other;

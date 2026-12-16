@@ -5,8 +5,7 @@ namespace Acacia.Engine.Tests;
 internal sealed class HangingCloseWebSocket : WebSocket
 {
     private WebSocketState _state = WebSocketState.Open;
-    private readonly TaskCompletionSource<bool> _closeEntered = new(
-        TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> _closeEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _closeOutputCallCount;
     private int _sendCallCount;
 
@@ -29,13 +28,14 @@ internal sealed class HangingCloseWebSocket : WebSocket
     public override Task CloseAsync(
         WebSocketCloseStatus closeStatus,
         string? statusDescription,
-        CancellationToken cancellationToken) =>
-        CloseOutputAsync(closeStatus, statusDescription, cancellationToken);
+        CancellationToken cancellationToken
+    ) => CloseOutputAsync(closeStatus, statusDescription, cancellationToken);
 
     public override async Task CloseOutputAsync(
         WebSocketCloseStatus closeStatus,
         string? statusDescription,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         Interlocked.Increment(ref _closeOutputCallCount);
         _closeEntered.TrySetResult(true);
@@ -53,14 +53,15 @@ internal sealed class HangingCloseWebSocket : WebSocket
 
     public override Task<WebSocketReceiveResult> ReceiveAsync(
         ArraySegment<byte> buffer,
-        CancellationToken cancellationToken) =>
-        Task.FromException<WebSocketReceiveResult>(new NotSupportedException());
+        CancellationToken cancellationToken
+    ) => Task.FromException<WebSocketReceiveResult>(new NotSupportedException());
 
     public override Task SendAsync(
         ArraySegment<byte> buffer,
         WebSocketMessageType messageType,
         bool endOfMessage,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         Interlocked.Increment(ref _sendCallCount);
         return Task.FromException(new NotSupportedException());

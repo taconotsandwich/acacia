@@ -21,25 +21,34 @@ public sealed partial class AudioClipAsset : Asset
     public ulong Handle => _state.Handle;
 
     /// <summary>Clip duration in seconds.</summary>
-    public double Duration => AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_audio_clip_duration(Handle),
-        "AudioClipAsset is not loaded.");
+    public double Duration =>
+        AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_audio_clip_duration(Handle),
+            "AudioClipAsset is not loaded."
+        );
 
     /// <summary>Number of audio channels.</summary>
-    public int Channels => AssetServerAssetInterop.RequirePositive(
-        NativeMethods.acacia_audio_clip_channels(Handle),
-        "AudioClipAsset is not loaded.");
+    public int Channels =>
+        AssetServerAssetInterop.RequirePositive(
+            NativeMethods.acacia_audio_clip_channels(Handle),
+            "AudioClipAsset is not loaded."
+        );
 
     /// <summary>Sample rate in Hz.</summary>
-    public int SampleRate => AssetServerAssetInterop.RequirePositive(
-        NativeMethods.acacia_audio_clip_sample_rate(Handle),
-        "AudioClipAsset is not loaded.");
+    public int SampleRate =>
+        AssetServerAssetInterop.RequirePositive(
+            NativeMethods.acacia_audio_clip_sample_rate(Handle),
+            "AudioClipAsset is not loaded."
+        );
 
     /// <summary>Whether the clip is buffered in memory or represented as streaming source metadata.</summary>
-    public AudioClipLoadType LoadType => AssetServerAssetInterop.RequireDefined<AudioClipLoadType>(
-        AssetServerAssetInterop.RequireNonNegative(
-            NativeMethods.acacia_audio_clip_load_type(Handle),
-            "AudioClipAsset is not loaded."),
-        "AudioClipAsset returned an unknown load type.");
+    public AudioClipLoadType LoadType =>
+        AssetServerAssetInterop.RequireDefined<AudioClipLoadType>(
+            AssetServerAssetInterop.RequireNonNegative(
+                NativeMethods.acacia_audio_clip_load_type(Handle),
+                "AudioClipAsset is not loaded."
+            ),
+            "AudioClipAsset returned an unknown load type."
+        );
 }
 #endif

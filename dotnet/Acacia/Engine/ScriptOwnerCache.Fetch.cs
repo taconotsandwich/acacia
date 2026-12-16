@@ -1,9 +1,7 @@
-
 namespace Acacia.Engine;
 
 internal sealed partial class ScriptOwnerCache
 {
-
     internal void WriteBatch(IReadOnlyList<ScriptBatchFieldWrite> writes)
     {
         ArgumentNullException.ThrowIfNull(writes);
@@ -14,7 +12,10 @@ internal sealed partial class ScriptOwnerCache
         foreach (ScriptBatchFieldWrite write in ordered)
         {
             if (write.FieldId == 0 || !seen.Add(write.FieldId))
-                throw new ArgumentException("A script patch batch contains a zero or duplicate field ID.", nameof(writes));
+                throw new ArgumentException(
+                    "A script patch batch contains a zero or duplicate field ID.",
+                    nameof(writes)
+                );
         }
         if (_fixedBlobs is not null && ordered.Any(static write => write.FixedOffset >= 0))
         {
@@ -24,20 +25,22 @@ internal sealed partial class ScriptOwnerCache
 
         ScriptOwnerCache cache = this;
         cache.RequireActive();
-        bool implicitScope = t_implicitWriteDepth > 0;
+        bool implicitScope = _implicitWriteDepth > 0;
         uint[] dynamicFieldIdsToFetch = ordered
-            .Where(write => write.FixedOffset < 0 &&
-                (!implicitScope || !cache._dynamicFields.ContainsKey(write.FieldId)))
+            .Where(write =>
+                write.FixedOffset < 0 && (!implicitScope || !cache._dynamicFields.ContainsKey(write.FieldId))
+            )
             .Select(static write => write.FieldId)
             .ToArray();
-        bool requireFixed = ordered.Any(static write => write.FixedOffset >= 0) &&
-            (!implicitScope || !cache._fixedFetched);
+        bool requireFixed =
+            ordered.Any(static write => write.FixedOffset >= 0) && (!implicitScope || !cache._fixedFetched);
         if (dynamicFieldIdsToFetch.Length > 0 || requireFixed)
         {
             cache = cache.Fetch(
                 dynamicFieldIdsToFetch,
                 requireFixed ? ScriptFetchFlags.Fixed : ScriptFetchFlags.None,
-                requireFixed);
+                requireFixed
+            );
         }
 
         var patches = new ScriptFieldPatch[ordered.Length];
@@ -59,7 +62,8 @@ internal sealed partial class ScriptOwnerCache
                     write.FieldId,
                     cache.FixedRevision,
                     ScriptMutationPatchFlags.None,
-                    value);
+                    value
+                );
                 fixedFieldIds.Add(write.FieldId);
             }
             else
@@ -70,11 +74,12 @@ internal sealed partial class ScriptOwnerCache
                     write.FieldId,
                     field.Revision,
                     ScriptMutationPatchFlags.None,
-                    value);
+                    value
+                );
             }
         }
 
-        if (t_implicitWriteDepth > 0)
+        if (_implicitWriteDepth > 0)
         {
             ImplicitWriteBatch batch = ImplicitBatchForWrite();
             for (int index = 0; index < ordered.Length; index++)
@@ -85,7 +90,8 @@ internal sealed partial class ScriptOwnerCache
                     ordered[index].FixedOffset >= 0,
                     ordered[index].FixedOffset,
                     cache.OwnerRevision,
-                    patches[index].ExpectedFieldRevision);
+                    patches[index].ExpectedFieldRevision
+                );
             }
             for (int index = 0; index < ordered.Length; index++)
             {
@@ -96,7 +102,8 @@ internal sealed partial class ScriptOwnerCache
                     ordered[index].FixedOffset,
                     cache.OwnerRevision,
                     patches[index].ExpectedFieldRevision,
-                    values[index]);
+                    values[index]
+                );
             }
             if (stagedFixed is not null)
             {
@@ -146,14 +153,17 @@ internal sealed partial class ScriptOwnerCache
         ScriptResolvedReferenceRole role,
         uint wireOffset,
         out ScriptResolvedReferenceValue? value,
-        out ScriptOwnerCache resolvedCache)
+        out ScriptOwnerCache resolvedCache
+    )
     {
-        resolvedCache = role == ScriptResolvedReferenceRole.Fixed
-            ? EnsureFixed(resolveReferences: true)
-            : EnsureDynamic(fieldId, resolveReferences: true);
+        resolvedCache =
+            role == ScriptResolvedReferenceRole.Fixed
+                ? EnsureFixed(resolveReferences: true)
+                : EnsureDynamic(fieldId, resolveReferences: true);
         return resolvedCache._resolvedReferences.TryGetValue(
             new ScriptResolvedReferenceKey(fieldId, role, wireOffset),
-            out value);
+            out value
+        );
     }
 
     internal void UpdateGraphRevision(ulong graphRevision)
@@ -172,8 +182,7 @@ internal sealed partial class ScriptOwnerCache
         ResetData();
     }
 
-    private ScriptOwnerCache EnsureFixed(bool resolveReferences = false)
-        => EnsureFixedCore(resolveReferences);
+    private ScriptOwnerCache EnsureFixed(bool resolveReferences = false) => EnsureFixedCore(resolveReferences);
 
     private ScriptOwnerCache EnsureFixedCore(bool resolveReferences)
     {
@@ -192,8 +201,8 @@ internal sealed partial class ScriptOwnerCache
         return Fetch(ReadOnlySpan<uint>.Empty, flags, requireFixed: true);
     }
 
-    private ScriptOwnerCache EnsureDynamic(uint fieldId, bool resolveReferences)
-        => EnsureDynamicCore(fieldId, resolveReferences);
+    private ScriptOwnerCache EnsureDynamic(uint fieldId, bool resolveReferences) =>
+        EnsureDynamicCore(fieldId, resolveReferences);
 
     private ScriptOwnerCache EnsureDynamicCore(uint fieldId, bool resolveReferences)
     {
@@ -203,9 +212,7 @@ internal sealed partial class ScriptOwnerCache
             return this;
         Span<uint> fields = stackalloc uint[1];
         fields[0] = fieldId;
-        ScriptFetchFlags flags = resolveReferences
-            ? ScriptFetchFlags.ResolveReferences
-            : ScriptFetchFlags.None;
+        ScriptFetchFlags flags = resolveReferences ? ScriptFetchFlags.ResolveReferences : ScriptFetchFlags.None;
         if (resolveReferences && hasField && _dynamicFields[fieldId].HasPending)
             flags |= ScriptFetchFlags.MetadataOnly;
         return Fetch(fields, flags, requireFixed: false);
@@ -213,11 +220,11 @@ internal sealed partial class ScriptOwnerCache
 
     internal ScriptOwnerCache PrepareReferenceOperationTarget()
     {
-        if (t_implicitWriteBatch is null && !_evicted)
+        if (_implicitWriteBatch is null && !_evicted)
             return this;
         ScriptOwnerKey owner = Owner;
         ScriptPacketTransport transport = _transport;
-        if (t_implicitWriteBatch is not null)
+        if (_implicitWriteBatch is not null)
             FlushImplicitWriteBatchBoundary();
         return For(owner, transport);
     }
@@ -226,22 +233,23 @@ internal sealed partial class ScriptOwnerCache
         ReadOnlySpan<uint> fieldIds,
         ScriptFetchFlags flags,
         bool requireFixed,
-        bool allowUnchangedRetry = true)
+        bool allowUnchangedRetry = true
+    )
     {
         bool allSelectedCached = fieldIds.Length != 0;
         foreach (uint fieldId in fieldIds)
             allSelectedCached &= _dynamicFields.ContainsKey(fieldId);
-        ulong knownRevision = (flags & ScriptFetchFlags.ResolveReferences) != 0
-            ? 0
-            : requireFixed && _fixedFetched || allSelectedCached
-                ? OwnerRevision
-                : 0;
+        ulong knownRevision =
+            (flags & ScriptFetchFlags.ResolveReferences) != 0 ? 0
+            : requireFixed && _fixedFetched || allSelectedCached ? OwnerRevision
+            : 0;
         ScriptPacketRequest request = ScriptPacketRequests.Fetch(
             Owner,
             knownRevision,
             fieldIds,
             flags,
-            NextRequestId());
+            NextRequestId()
+        );
         ScriptPacketResponse response;
         try
         {
@@ -251,9 +259,10 @@ internal sealed partial class ScriptOwnerCache
         {
             EvictAll();
             throw new ScriptDispatchFatalException(
-                "Script owner FETCH response was not observable; all owner caches were evicted. " +
-                $"Cause: {error.Message}",
-                error);
+                "Script owner FETCH response was not observable; all owner caches were evicted. "
+                    + $"Cause: {error.Message}",
+                error
+            );
         }
         using ScriptPacketResponse ownedResponse = response;
         try
@@ -272,21 +281,23 @@ internal sealed partial class ScriptOwnerCache
             {
                 EvictAll();
                 throw new ScriptDispatchFatalException(
-                    "Script owner FETCH returned UNCHANGED without a known owner revision.");
+                    "Script owner FETCH returned UNCHANGED without a known owner revision."
+                );
             }
             ScriptOwnerCache target = ResolveResponseTarget(
                 response.Header,
                 ownMutation: false,
                 ownMutationChanged: false,
-                out bool reset);
+                out bool reset
+            );
             if (reset && allowUnchangedRetry)
                 return target.Fetch(fieldIds, flags, requireFixed, allowUnchangedRetry: false);
-            if (requireFixed && !target._fixedFetched ||
-                fieldIds.Length != 0 && !AllFieldsCached(target, fieldIds))
+            if (requireFixed && !target._fixedFetched || fieldIds.Length != 0 && !AllFieldsCached(target, fieldIds))
             {
                 target.Poison("Native returned UNCHANGED without the requested managed cache rows.");
                 throw new ScriptDispatchFatalException(
-                    "Script owner fetch returned UNCHANGED for data absent from the managed cache.");
+                    "Script owner fetch returned UNCHANGED for data absent from the managed cache."
+                );
             }
             return target;
         }
@@ -295,15 +306,16 @@ internal sealed partial class ScriptOwnerCache
         {
             return InstallFetchResponse(response, fieldIds, flags, requireFixed);
         }
-        catch (Exception error) when (
-            error is InvalidDataException or OverflowException or ScriptDispatchFatalException)
+        catch (Exception error)
+            when (error is InvalidDataException or OverflowException or ScriptDispatchFatalException)
         {
             EvictAll();
             if (error is ScriptDispatchFatalException)
                 throw;
             throw new ScriptDispatchFatalException(
                 "Script owner FETCH response violated the trusted packet contract.",
-                error);
+                error
+            );
         }
     }
 
@@ -311,7 +323,8 @@ internal sealed partial class ScriptOwnerCache
         ScriptPacketResponse response,
         ReadOnlySpan<uint> requestedFieldIds,
         ScriptFetchFlags requestedFlags,
-        bool requireFixed)
+        bool requireFixed
+    )
     {
         ReadOnlySpan<byte> packet = response.UsedBytes;
         bool metadataOnly = (requestedFlags & ScriptFetchFlags.MetadataOnly) != 0;
@@ -325,8 +338,10 @@ internal sealed partial class ScriptOwnerCache
             throw Malformed("FETCH response contains a reserved zero revision.");
         if (snapshot.FixedLength > ScriptPacketWire.MaxFixedBlobBytes)
             throw Malformed("FETCH response fixed blob exceeds the ABI limit.");
-        if (snapshot.DynamicCount > ScriptPacketWire.MaxPhaseEntries ||
-            snapshot.ReferenceCount > ScriptPacketWire.MaxPhaseEntries)
+        if (
+            snapshot.DynamicCount > ScriptPacketWire.MaxPhaseEntries
+            || snapshot.ReferenceCount > ScriptPacketWire.MaxPhaseEntries
+        )
         {
             throw Malformed("FETCH response metadata count exceeds the ABI limit.");
         }
@@ -336,25 +351,28 @@ internal sealed partial class ScriptOwnerCache
             snapshot.FixedOffset,
             snapshot.FixedLength,
             8,
-            "fixed blob");
+            "fixed blob"
+        );
         ReadOnlySpan<byte> dynamicBytes = ScriptPacketWire.SliceRecords(
             packet,
             snapshot.DynamicOffset,
             snapshot.DynamicCount,
             ScriptPacketWire.DynamicFieldSize,
-            "dynamic fields");
+            "dynamic fields"
+        );
         ReadOnlySpan<byte> referenceBytes = ScriptPacketWire.SliceRecords(
             packet,
             snapshot.ReferencesOffset,
             snapshot.ReferenceCount,
             ScriptPacketWire.ResolvedReferenceSize,
-            "resolved references");
+            "resolved references"
+        );
         string canonicalName = DecodeName(
             packet,
             snapshot.CanonicalNameOffset,
             snapshot.CanonicalNameLength,
-            "owner canonical name")
-            ?? throw Malformed("FETCH response omitted the canonical owner name.");
+            "owner canonical name"
+        ) ?? throw Malformed("FETCH response omitted the canonical owner name.");
 
         if (!requireFixed && !fixedBytesSpan.IsEmpty)
         {
@@ -365,12 +383,14 @@ internal sealed partial class ScriptOwnerCache
 
         uint previousFieldId = 0;
         var parsedDynamic = new List<(ScriptDynamicFieldRecord Record, byte[] Data)>(
-            checked((int)snapshot.DynamicCount));
+            checked((int)snapshot.DynamicCount)
+        );
         ulong ownerByteCount = snapshot.FixedLength;
         for (int index = 0; index < snapshot.DynamicCount; index++)
         {
             ScriptDynamicFieldRecord field = ScriptPacketWire.ReadDynamicField(
-                dynamicBytes.Slice(index * ScriptPacketWire.DynamicFieldSize));
+                dynamicBytes.Slice(index * ScriptPacketWire.DynamicFieldSize)
+            );
             if (field.FieldId <= previousFieldId)
                 throw Malformed("FETCH dynamic fields are not unique and ascending by field ID.");
             previousFieldId = field.FieldId;
@@ -380,15 +400,11 @@ internal sealed partial class ScriptOwnerCache
                 throw Malformed($"FETCH field {field.FieldId} exceeds the dynamic-field ABI limit.");
             if (metadataOnly && (field.DataOffset != 0 || field.DataLength != 0))
             {
-                throw Malformed(
-                    $"METADATA_ONLY FETCH field {field.FieldId} returned a data range.");
+                throw Malformed($"METADATA_ONLY FETCH field {field.FieldId} returned a data range.");
             }
-            byte[] data = ScriptPacketWire.Slice(
-                packet,
-                field.DataOffset,
-                field.DataLength,
-                8,
-                $"dynamic field {field.FieldId}").ToArray();
+            byte[] data = ScriptPacketWire
+                .Slice(packet, field.DataOffset, field.DataLength, 8, $"dynamic field {field.FieldId}")
+                .ToArray();
             ownerByteCount = checked(ownerByteCount + field.DataLength);
             parsedDynamic.Add((field, data));
         }
@@ -412,16 +428,14 @@ internal sealed partial class ScriptOwnerCache
         bool resolveReferences = (requestedFlags & ScriptFetchFlags.ResolveReferences) != 0;
         if (!resolveReferences && !referenceBytes.IsEmpty)
             throw Malformed("FETCH response returned unrequested resolved-reference metadata.");
-        var parsedReferences = new Dictionary<
-            ScriptResolvedReferenceKey,
-            ScriptResolvedReferenceValue>();
-        var parsedReferenceRecords = new List<ScriptResolvedReferenceRecord>(
-            checked((int)snapshot.ReferenceCount));
+        var parsedReferences = new Dictionary<ScriptResolvedReferenceKey, ScriptResolvedReferenceValue>();
+        var parsedReferenceRecords = new List<ScriptResolvedReferenceRecord>(checked((int)snapshot.ReferenceCount));
         uint previousOccurrence = 0;
         for (int index = 0; index < snapshot.ReferenceCount; index++)
         {
             ScriptResolvedReferenceRecord record = ScriptPacketWire.ReadResolvedReference(
-                referenceBytes.Slice(index * ScriptPacketWire.ResolvedReferenceSize));
+                referenceBytes.Slice(index * ScriptPacketWire.ResolvedReferenceSize)
+            );
             if (record.OccurrenceId == 0 || record.OccurrenceId <= previousOccurrence)
                 throw Malformed("Resolved references are not unique and ascending by occurrence ID.");
             previousOccurrence = record.OccurrenceId;
@@ -432,15 +446,18 @@ internal sealed partial class ScriptOwnerCache
             }
             else
             {
-                if (record.Role == ScriptResolvedReferenceRole.Fixed ||
-                    !ContainsSortedFieldId(requestedFieldIds, record.FieldId))
+                if (
+                    record.Role == ScriptResolvedReferenceRole.Fixed
+                    || !ContainsSortedFieldId(requestedFieldIds, record.FieldId)
+                )
                     throw Malformed("Dynamic FETCH returned a foreign resolved-reference role or field ID.");
             }
             string? typeName = DecodeName(
                 packet,
                 record.CanonicalNameOffset,
                 record.CanonicalNameLength,
-                $"resolved reference {record.OccurrenceId} canonical name");
+                $"resolved reference {record.OccurrenceId} canonical name"
+            );
             ValidateResolvedReference(record, typeName);
             var key = new ScriptResolvedReferenceKey(record.FieldId, record.Role, record.WireOffset);
             if (!parsedReferences.TryAdd(key, new ScriptResolvedReferenceValue(record, typeName)))
@@ -448,90 +465,92 @@ internal sealed partial class ScriptOwnerCache
             parsedReferenceRecords.Add(record);
         }
 
-        ValidateFetchCanonicalRanges(
-            packet,
-            response.Header,
-            snapshot,
-            parsedDynamic,
-            parsedReferenceRecords);
+        ValidateFetchCanonicalRanges(packet, response.Header, snapshot, parsedDynamic, parsedReferenceRecords);
 
         byte[] fixedBytes = fixedBytesSpan.ToArray();
         ScriptOwnerCache target = ResolveResponseTarget(
             response.Header,
             ownMutation: false,
             ownMutationChanged: false,
-            out bool reset);
+            out bool reset
+        );
         // A blob owner's fixed bytes stay in the blob, so a reset loses nothing staged.
-        if (metadataOnly && !(requireFixed && _fixedBlobs is not null) &&
-            !ReferenceEquals(target, this))
+        if (metadataOnly && !(requireFixed && _fixedBlobs is not null) && !ReferenceEquals(target, this))
         {
             throw new ScriptDispatchFatalException(
-                "A metadata-only reference FETCH could not preserve staged managed field bytes after a cache reset.");
+                "A metadata-only reference FETCH could not preserve staged managed field bytes after a cache reset."
+            );
         }
-        if (!reset && target.StorageEpoch != 0 &&
-            target.StorageEpoch == response.Header.StorageEpoch)
+        if (!reset && target.StorageEpoch != 0 && target.StorageEpoch == response.Header.StorageEpoch)
         {
-            if (target.OwnerRevision != 0 && target.OwnerRevision != snapshot.OwnerRevision ||
-                target.FixedRevision != 0 && target.FixedRevision != snapshot.FixedRevision ||
-                target.GraphRevision != 0 && target.GraphRevision != snapshot.GraphRevision)
+            if (
+                target.OwnerRevision != 0 && target.OwnerRevision != snapshot.OwnerRevision
+                || target.FixedRevision != 0 && target.FixedRevision != snapshot.FixedRevision
+                || target.GraphRevision != 0 && target.GraphRevision != snapshot.GraphRevision
+            )
             {
-                throw Malformed(
-                    "Same-epoch FETCH changed an already-known owner revision.");
+                throw Malformed("Same-epoch FETCH changed an already-known owner revision.");
             }
-            if (target.CanonicalOwnerName is not null &&
-                !string.Equals(
-                    target.CanonicalOwnerName,
-                    canonicalName,
-                    StringComparison.Ordinal))
+            if (
+                target.CanonicalOwnerName is not null
+                && !string.Equals(target.CanonicalOwnerName, canonicalName, StringComparison.Ordinal)
+            )
             {
                 throw Malformed("Same-epoch FETCH changed the canonical owner name.");
             }
-            if (requireFixed && !metadataOnly && target._fixedFetched &&
-                !target.RequireFixedBytes().AsSpan().SequenceEqual(fixedBytes))
+            if (
+                requireFixed
+                && !metadataOnly
+                && target._fixedFetched
+                && !target.RequireFixedBytes().AsSpan().SequenceEqual(fixedBytes)
+            )
             {
                 throw Malformed("Same-epoch FETCH changed cached fixed bytes.");
             }
             foreach ((ScriptDynamicFieldRecord record, byte[] data) in parsedDynamic)
             {
-                if (target._dynamicMetadata.TryGetValue(
-                        record.FieldId,
-                        out ScriptCachedDynamicMetadata known) &&
-                    (known.Encoding != record.Encoding || known.Flags != record.Flags ||
-                     known.Revision != record.FieldRevision))
+                if (
+                    target._dynamicMetadata.TryGetValue(record.FieldId, out ScriptCachedDynamicMetadata known)
+                    && (
+                        known.Encoding != record.Encoding
+                        || known.Flags != record.Flags
+                        || known.Revision != record.FieldRevision
+                    )
+                )
                 {
-                    throw Malformed(
-                        $"Same-epoch FETCH changed cached field {record.FieldId} metadata.");
+                    throw Malformed($"Same-epoch FETCH changed cached field {record.FieldId} metadata.");
                 }
-                if (!metadataOnly && target._dynamicFields.TryGetValue(
-                        record.FieldId,
-                        out ScriptCachedDynamicField? cached) &&
-                    !cached.Bytes.AsSpan().SequenceEqual(data))
+                if (
+                    !metadataOnly
+                    && target._dynamicFields.TryGetValue(record.FieldId, out ScriptCachedDynamicField? cached)
+                    && !cached.Bytes.AsSpan().SequenceEqual(data)
+                )
                 {
-                    throw Malformed(
-                        $"Same-epoch FETCH changed cached field {record.FieldId} bytes.");
+                    throw Malformed($"Same-epoch FETCH changed cached field {record.FieldId} bytes.");
                 }
             }
             if (resolveReferences)
             {
-                if (requestedFieldIds.IsEmpty && target._resolvedFixedFetched &&
-                    !ResolvedScopeMatches(
-                        target._resolvedReferences,
-                        parsedReferences,
-                        static key => key.Role == ScriptResolvedReferenceRole.Fixed))
+                if (
+                    requestedFieldIds.IsEmpty
+                    && target._resolvedFixedFetched
+                    && !ResolvedScopeMatches(target._resolvedReferences, parsedReferences, static key =>
+                        key.Role == ScriptResolvedReferenceRole.Fixed
+                    )
+                )
                 {
-                    throw Malformed(
-                        "Same-epoch FETCH changed the cached fixed-reference resolution set.");
+                    throw Malformed("Same-epoch FETCH changed the cached fixed-reference resolution set.");
                 }
                 foreach (uint fieldId in requestedFieldIds)
                 {
-                    if (target._resolvedDynamicFields.Contains(fieldId) &&
-                        !ResolvedScopeMatches(
-                            target._resolvedReferences,
-                            parsedReferences,
-                            key => key.FieldId == fieldId))
+                    if (
+                        target._resolvedDynamicFields.Contains(fieldId)
+                        && !ResolvedScopeMatches(target._resolvedReferences, parsedReferences, key =>
+                            key.FieldId == fieldId
+                        )
+                    )
                     {
-                        throw Malformed(
-                            $"Same-epoch FETCH changed cached field {fieldId} reference resolutions.");
+                        throw Malformed($"Same-epoch FETCH changed cached field {fieldId} reference resolutions.");
                     }
                 }
             }
@@ -543,21 +562,13 @@ internal sealed partial class ScriptOwnerCache
         }
         foreach ((ScriptDynamicFieldRecord record, byte[] data) in parsedDynamic)
         {
-            var metadata = new ScriptCachedDynamicMetadata(
-                record.Encoding,
-                record.Flags,
-                record.FieldRevision);
+            var metadata = new ScriptCachedDynamicMetadata(record.Encoding, record.Flags, record.FieldRevision);
             target._dynamicMetadata[record.FieldId] = metadata;
             if (metadataOnly)
             {
-                if (target._dynamicFields.TryGetValue(
-                        record.FieldId,
-                        out ScriptCachedDynamicField? cachedMetadata))
+                if (target._dynamicFields.TryGetValue(record.FieldId, out ScriptCachedDynamicField? cachedMetadata))
                 {
-                    cachedMetadata.InstallMetadata(
-                        record.Encoding,
-                        record.Flags,
-                        record.FieldRevision);
+                    cachedMetadata.InstallMetadata(record.Encoding, record.Flags, record.FieldRevision);
                 }
                 continue;
             }
@@ -566,7 +577,8 @@ internal sealed partial class ScriptOwnerCache
             else
                 target._dynamicFields.Add(
                     record.FieldId,
-                    new ScriptCachedDynamicField(record.Encoding, record.Flags, record.FieldRevision, data));
+                    new ScriptCachedDynamicField(record.Encoding, record.Flags, record.FieldRevision, data)
+                );
         }
         if (resolveReferences)
         {

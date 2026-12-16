@@ -8,7 +8,6 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-
     [Fact]
     public void BehaviourRegistrationGenerator_WovenDictionaryAndHashSet_EmitCanonicalMetadataAndDefaults()
     {
@@ -111,114 +110,147 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorNativeHashCollectionsTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
             out var diagnostics,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        string ecsManifestSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
+        string ecsManifestSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedEcsFieldManifest.g.cs")
             .SourceText.ToString();
         string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
         Assert.Contains(
-            "\"name\":\"NullDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":false,\"defaultValue\":null",
-            ecsManifest);
+            "\"name\":\"NullDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,"
+                + "\"predict\":false,\"interpolate\":false,\"hasInitializer\":false,\"defaultValue\":null",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"DefaultDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":null",
-            ecsManifest);
+            "\"name\":\"DefaultDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":"
+                + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":null",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"EmptyDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[]",
-            ecsManifest);
+            "\"name\":\"EmptyDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":"
+                + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[]",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"_scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"beta\",2],[\"alpha\",1]]",
-            ecsManifest);
+            "\"name\":\"_scores\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\""
+                + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"beta\",2],[\""
+                + "alpha\",1]]",
+            ecsManifest
+        );
+        Assert.Contains("\"name\":\"Nodes\",\"kind\":3,\"elementTag\":0,\"keyTag\":1,\"valueTag\":18", ecsManifest);
+        Assert.Contains("\"name\":\"Cameras\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":18", ecsManifest);
         Assert.Contains(
-            "\"name\":\"Nodes\",\"kind\":3,\"elementTag\":0,\"keyTag\":1,\"valueTag\":18",
-            ecsManifest);
+            "\"name\":\"OrdinalDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":"
+                + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\","
+                + "4]]",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"Cameras\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":18",
-            ecsManifest);
+            "\"name\":\"NullComparerDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\""
+                + "replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":"
+                + "[[\"key\",5]]",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"OrdinalDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",4]]",
-            ecsManifest);
+            "\"name\":\"IndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,"
+                + "\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",2]]",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"NullComparerDictionary\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",5]]",
-            ecsManifest);
+            "\"name\":\"NullSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
+                + "predict\":false,\"interpolate\":false,\"hasInitializer\":false,\"defaultValue\":null",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"IndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":13,\"valueTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[[\"key\",2]]",
-            ecsManifest);
+            "\"name\":\"DefaultSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
+                + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":null",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"NullSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":false,\"defaultValue\":null",
-            ecsManifest);
+            "\"name\":\"EmptySet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
+                + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[]",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"DefaultSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":null",
-            ecsManifest);
+            "\"name\":\"DeduplicatedSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,"
+                + "\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[3,2]",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"EmptySet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[]",
-            ecsManifest);
+            "\"name\":\"_modes\",\"kind\":4,\"elementTag\":15,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\""
+                + "predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[2,1]",
+            ecsManifest
+        );
+        Assert.Contains("\"name\":\"Scripts\",\"kind\":4,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0", ecsManifest);
         Assert.Contains(
-            "\"name\":\"DeduplicatedSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[3,2]",
-            ecsManifest);
+            "\"name\":\"DefaultComparerSet\",\"kind\":4,\"elementTag\":13,\"keyTag\":0,\"valueTag\":0,\"replicated\":"
+                + "false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[\"value\"]",
+            ecsManifest
+        );
         Assert.Contains(
-            "\"name\":\"_modes\",\"kind\":4,\"elementTag\":15,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[2,1]",
-            ecsManifest);
-        Assert.Contains(
-            "\"name\":\"Scripts\",\"kind\":4,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
-        Assert.Contains(
-            "\"name\":\"DefaultComparerSet\",\"kind\":4,\"elementTag\":13,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[\"value\"]",
-            ecsManifest);
-        Assert.Contains(
-            "\"name\":\"DefaultLiteralComparerSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":[6]",
-            ecsManifest);
-        Assert.Contains(
-            "\"name\":\"Points\",\"kind\":1,\"elementTag\":8,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
-        Assert.Contains(
-            "\"name\":\"Path\",\"kind\":2,\"elementTag\":9,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
+            "\"name\":\"DefaultLiteralComparerSet\",\"kind\":4,\"elementTag\":1,\"keyTag\":0,\"valueTag\":0,\""
+                + "replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":"
+                + "[6]",
+            ecsManifest
+        );
+        Assert.Contains("\"name\":\"Points\",\"kind\":1,\"elementTag\":8,\"keyTag\":0,\"valueTag\":0", ecsManifest);
+        Assert.Contains("\"name\":\"Path\",\"kind\":2,\"elementTag\":9,\"keyTag\":0,\"valueTag\":0", ecsManifest);
         Assert.Contains(
             "\"name\":\"Rotations\",\"kind\":3,\"elementTag\":0,\"keyTag\":10,\"valueTag\":11",
-            ecsManifest);
+            ecsManifest
+        );
         Assert.Contains(
             "\"name\":\"SignedZeroIndexOverwrite\",\"kind\":3,\"elementTag\":0,\"keyTag\":8,\"valueTag\":1",
-            ecsManifest);
+            ecsManifest
+        );
         Assert.Contains(
             "\"name\":\"Orientations\",\"kind\":4,\"elementTag\":11,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
+            ecsManifest
+        );
         Assert.Contains(
             "\"name\":\"SignedZeroSet\",\"kind\":4,\"elementTag\":8,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
+            ecsManifest
+        );
         Assert.Contains(
             "\"name\":\"OverloadPath\",\"kind\":2,\"elementTag\":9,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
+            ecsManifest
+        );
         Assert.Contains(
             "\"name\":\"OverloadVectors\",\"kind\":1,\"elementTag\":10,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
+            ecsManifest
+        );
         Assert.Contains(
             "\"name\":\"OverloadQuaternions\",\"kind\":2,\"elementTag\":11,\"keyTag\":0,\"valueTag\":0",
-            ecsManifest);
+            ecsManifest
+        );
 
         using var ecsDocument = JsonDocument.Parse(ecsManifest);
-        JsonElement ecsType = Assert.Single(
-            ecsDocument.RootElement.GetProperty("types").EnumerateArray());
+        JsonElement ecsType = Assert.Single(ecsDocument.RootElement.GetProperty("types").EnumerateArray());
         Dictionary<string, JsonElement> dynamicFields = ecsType
             .GetProperty("dynamicFields")
             .EnumerateArray()
@@ -228,29 +260,38 @@ public partial class SourceGeneratorTests
         Assert.Equal(4, dynamicFields["Rotations"].GetProperty("defaultValue")[0][0].GetArrayLength());
         Assert.Equal(4, dynamicFields["Rotations"].GetProperty("defaultValue")[0][1].GetArrayLength());
         JsonElement signedZeroPair = Assert.Single(
-            dynamicFields["SignedZeroIndexOverwrite"].GetProperty("defaultValue").EnumerateArray());
+            dynamicFields["SignedZeroIndexOverwrite"].GetProperty("defaultValue").EnumerateArray()
+        );
         Assert.Equal(2, signedZeroPair[1].GetInt32());
         Assert.Single(dynamicFields["SignedZeroSet"].GetProperty("defaultValue").EnumerateArray());
         Assert.Equal(
             new[] { 1.0f, 2.0f, 3.0f },
-            dynamicFields["OverloadPath"].GetProperty("defaultValue")[0]
+            dynamicFields["OverloadPath"]
+                .GetProperty("defaultValue")[0]
                 .EnumerateArray()
-                .Select(component => component.GetSingle()));
+                .Select(component => component.GetSingle())
+        );
         Assert.Equal(
             new[] { 1.0f, 2.0f, 3.0f, 4.0f },
-            dynamicFields["OverloadVectors"].GetProperty("defaultValue")[0]
+            dynamicFields["OverloadVectors"]
+                .GetProperty("defaultValue")[0]
                 .EnumerateArray()
-                .Select(component => component.GetSingle()));
+                .Select(component => component.GetSingle())
+        );
         Assert.Equal(
             new[] { 5.0f, 6.0f, 7.0f, 8.0f },
-            dynamicFields["OverloadVectors"].GetProperty("defaultValue")[1]
+            dynamicFields["OverloadVectors"]
+                .GetProperty("defaultValue")[1]
                 .EnumerateArray()
-                .Select(component => component.GetSingle()));
+                .Select(component => component.GetSingle())
+        );
         Assert.Equal(
             new[] { 1.0f, 2.0f, 3.0f, 4.0f },
-            dynamicFields["OverloadQuaternions"].GetProperty("defaultValue")[0]
+            dynamicFields["OverloadQuaternions"]
+                .GetProperty("defaultValue")[0]
                 .EnumerateArray()
-                .Select(component => component.GetSingle()));
+                .Select(component => component.GetSingle())
+        );
 
         string[] reloadKeys = ReloadTreeKeys(outputCompilation, "global::MyGame.NativeCollections");
         foreach (string fieldName in new[] { "_scores", "_modes", "Nodes", "Cameras", "Scripts" })
@@ -258,15 +299,16 @@ public partial class SourceGeneratorTests
             Assert.DoesNotContain(fieldName, reloadKeys);
         }
 
-        string descriptorSource = Assert.Single(
-                result.GeneratedSources,
-                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+        string descriptorSource = Assert
+            .Single(result.GeneratedSources, source => source.HintName == "GeneratedDescriptorManifest.g.cs")
             .SourceText.ToString();
         using var descriptorDocument = JsonDocument.Parse(
-            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson")
+        );
         JsonElement descriptorComponent = Assert.Single(
             descriptorDocument.RootElement.GetProperty("components").EnumerateArray(),
-            component => component.GetProperty("name").GetString() == "NativeCollections");
+            component => component.GetProperty("name").GetString() == "NativeCollections"
+        );
         Dictionary<string, JsonElement> descriptorFields = descriptorComponent
             .GetProperty("fields")
             .EnumerateArray()
@@ -278,32 +320,44 @@ public partial class SourceGeneratorTests
         Assert.Equal("table", pairType.GetProperty("kind").GetString());
         Assert.Equal(
             new[] { "Key", "Value" },
-            pairType.GetProperty("fields").EnumerateArray()
-                .Select(field => field.GetProperty("name").GetString()));
+            pairType.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString())
+        );
         Assert.Equal(
             new[] { "beta", "alpha" },
-            descriptorFields["_scores"].GetProperty("defaultValue").EnumerateArray()
-                .Select(pair => pair.GetProperty("Key").GetString()));
+            descriptorFields["_scores"]
+                .GetProperty("defaultValue")
+                .EnumerateArray()
+                .Select(pair => pair.GetProperty("Key").GetString())
+        );
         JsonElement indexPair = Assert.Single(
-            descriptorFields["IndexOverwrite"].GetProperty("defaultValue").EnumerateArray());
+            descriptorFields["IndexOverwrite"].GetProperty("defaultValue").EnumerateArray()
+        );
         Assert.Equal(2, indexPair.GetProperty("Value").GetInt32());
         Assert.Equal(
             new[] { 3, 2 },
-            descriptorFields["DeduplicatedSet"].GetProperty("defaultValue")
+            descriptorFields["DeduplicatedSet"]
+                .GetProperty("defaultValue")
                 .EnumerateArray()
-                .Select(value => value.GetInt32()));
+                .Select(value => value.GetInt32())
+        );
         Assert.Equal(
             new[] { "First", "Second" },
-            descriptorFields["_modes"].GetProperty("ty").GetProperty("element")
+            descriptorFields["_modes"]
+                .GetProperty("ty")
+                .GetProperty("element")
                 .GetProperty("variants")
                 .EnumerateArray()
-                .Select(value => value.GetString()));
+                .Select(value => value.GetString())
+        );
         Assert.Equal(
             new[] { 1, 2 },
-            descriptorFields["_modes"].GetProperty("ty").GetProperty("element")
+            descriptorFields["_modes"]
+                .GetProperty("ty")
+                .GetProperty("element")
                 .GetProperty("values")
                 .EnumerateArray()
-                .Select(value => value.GetInt32()));
+                .Select(value => value.GetInt32())
+        );
 
         JsonElement cameraValueType = descriptorFields["Cameras"]
             .GetProperty("ty")
@@ -313,15 +367,15 @@ public partial class SourceGeneratorTests
         Assert.Equal("componentRef", cameraValueType.GetProperty("kind").GetString());
         Assert.Equal(
             "acacia.render3d.Camera3D",
-            cameraValueType.GetProperty("component_type").GetProperty("key").GetString());
+            cameraValueType.GetProperty("component_type").GetProperty("key").GetString()
+        );
 
-        JsonElement scriptElementType = descriptorFields["Scripts"]
-            .GetProperty("ty")
-            .GetProperty("element");
+        JsonElement scriptElementType = descriptorFields["Scripts"].GetProperty("ty").GetProperty("element");
         Assert.Equal("componentRef", scriptElementType.GetProperty("kind").GetString());
         Assert.Equal(
             "script://GameAssembly/MyGame.OtherScript",
-            scriptElementType.GetProperty("component_type").GetProperty("key").GetString());
+            scriptElementType.GetProperty("component_type").GetProperty("key").GetString()
+        );
     }
 
     [Fact]
@@ -360,39 +414,47 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorInvalidHashCollectionsTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out _,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
-        Diagnostic[] unsupportedTypes = diagnostics
-            .Where(diagnostic => diagnostic.Id == "ACASER001")
-            .ToArray();
+        Diagnostic[] unsupportedTypes = diagnostics.Where(diagnostic => diagnostic.Id == "ACASER001").ToArray();
         Assert.Equal(4, unsupportedTypes.Length);
         Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidReferenceKeys"));
         Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidColorKeys"));
         Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidColorValues"));
         Assert.Contains(unsupportedTypes, diagnostic => diagnostic.GetMessage().Contains("InvalidColorElements"));
 
-        Diagnostic[] unsupportedInitializers = diagnostics
-            .Where(diagnostic => diagnostic.Id == "ACACIA008")
-            .ToArray();
+        Diagnostic[] unsupportedInitializers = diagnostics.Where(diagnostic => diagnostic.Id == "ACACIA008").ToArray();
         Assert.Equal(6, unsupportedInitializers.Length);
         Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("CustomDictionary"));
         Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("CustomSet"));
         Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("NegativeDictionary"));
         Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("NegativeSet"));
         Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("DuplicateAdd"));
-        Assert.Contains(unsupportedInitializers, diagnostic => diagnostic.GetMessage().Contains("SignedZeroDuplicateAdd"));
-        Assert.All(
-            unsupportedTypes.Concat(unsupportedInitializers),
-            diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.Contains(unsupportedInitializers, diagnostic =>
+            diagnostic.GetMessage().Contains("SignedZeroDuplicateAdd")
+        );
+        Assert.All(unsupportedTypes.Concat(unsupportedInitializers), diagnostic =>
+            Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity)
+        );
     }
 
     [Fact]
@@ -422,36 +484,42 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorWovenRefArrayTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
 
-        GeneratedSourceResult manifest = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
+        GeneratedSourceResult manifest = Assert.Single(result.GeneratedSources, s =>
+            s.HintName == "GeneratedEcsFieldManifest.g.cs"
+        );
         string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
-        Assert.Contains(
-            "\"name\":\"Assets\",\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
-            manifestJson);
-        Assert.Contains(
-            "\"name\":\"Nodes\",\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
-            manifestJson);
-        Assert.Contains(
-            "\"name\":\"Cameras\",\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
-            manifestJson);
+        Assert.Contains("\"name\":\"Assets\",\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0", manifestJson);
+        Assert.Contains("\"name\":\"Nodes\",\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0", manifestJson);
+        Assert.Contains("\"name\":\"Cameras\",\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0", manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
         Assert.Empty(ReloadTreeKeys(outputCompilation, "global::MyGame.RefWaypoints"));
@@ -483,36 +551,42 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorWovenRefListTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
 
-        GeneratedSourceResult manifest = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedEcsFieldManifest.g.cs");
+        GeneratedSourceResult manifest = Assert.Single(result.GeneratedSources, s =>
+            s.HintName == "GeneratedEcsFieldManifest.g.cs"
+        );
         string manifestJson = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
-        Assert.Contains(
-            "\"name\":\"Assets\",\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0",
-            manifestJson);
-        Assert.Contains(
-            "\"name\":\"Nodes\",\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
-            manifestJson);
-        Assert.Contains(
-            "\"name\":\"Cameras\",\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0",
-            manifestJson);
+        Assert.Contains("\"name\":\"Assets\",\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0", manifestJson);
+        Assert.Contains("\"name\":\"Nodes\",\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0", manifestJson);
+        Assert.Contains("\"name\":\"Cameras\",\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0", manifestJson);
         Assert.Contains("\"name\":\"Scores\"", manifestJson);
 
         Assert.Empty(ReloadTreeKeys(outputCompilation, "global::MyGame.RefWaypoints"));

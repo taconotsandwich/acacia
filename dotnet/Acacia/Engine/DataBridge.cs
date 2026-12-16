@@ -12,10 +12,10 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class DataBridge
 {
-    private static readonly Dictionary<AssetId, AcaciaDataAsset> _cache = new();
-    private static readonly Dictionary<AssetId, DataAssetSource> _sources = new();
-    private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
-    private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
+    private static readonly Dictionary<AssetId, AcaciaDataAsset> Cache = new();
+    private static readonly Dictionary<AssetId, DataAssetSource> Sources = new();
+    private static readonly Dictionary<ulong, DataTypeRegistration> TypesById = new();
+    private static readonly Dictionary<string, DataTypeRegistration> TypesByName = new(StringComparer.Ordinal);
 
     public static void RegisterEngineDataTypes() => DataRegistration.RegisterAll();
 
@@ -29,18 +29,20 @@ public static class DataBridge
         string typeName,
         Type dataType,
         Func<AcaciaDataAsset> create,
-        Action<AcaciaDataAsset, Dictionary<string, object>> populate)
+        Action<AcaciaDataAsset, Dictionary<string, object>> populate
+    )
     {
         RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
         ArgumentNullException.ThrowIfNull(dataType);
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(populate);
 
-        if (_typesByName.TryGetValue(typeName, out var existing) && existing.TypeId != typeId)
+        if (TypesByName.TryGetValue(typeName, out var existing) && existing.TypeId != typeId)
         {
             throw new InvalidOperationException(
-                $"Data types '{existing.DataType.FullName}' and '{dataType.FullName}' are both named " +
-                $"'{typeName}'. A data file names its type by that name alone, so rename one of them.");
+                $"Data types '{existing.DataType.FullName}' and '{dataType.FullName}' are both named "
+                    + $"'{typeName}'. A data file names its type by that name alone, so rename one of them."
+            );
         }
 
         var registration = new DataTypeRegistration(
@@ -48,9 +50,10 @@ public static class DataBridge
             dataType,
             create,
             populate,
-            GameplayRegistrationOwner.Resolve(create, populate));
-        _typesById[typeId] = registration;
-        _typesByName[typeName] = registration;
+            GameplayRegistrationOwner.Resolve(create, populate)
+        );
+        TypesById[typeId] = registration;
+        TypesByName[typeName] = registration;
     }
 
     /// <summary>
@@ -58,19 +61,26 @@ public static class DataBridge
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_data_load")]
     public static unsafe int LoadDataAsset(
-        byte* assetIdPtr, int assetIdLen,
+        byte* assetIdPtr,
+        int assetIdLen,
         ulong typeId,
-        byte* payloadPtr, int payloadLen)
+        byte* payloadPtr,
+        int payloadLen
+    )
     {
         return InvokeLoadDataAsset((nint)assetIdPtr, assetIdLen, typeId, (nint)payloadPtr, payloadLen);
     }
 
     public static unsafe int InvokeLoadDataAsset(
-        nint assetIdPtr, int assetIdLen,
+        nint assetIdPtr,
+        int assetIdLen,
         ulong typeId,
-        nint payloadPtr, int payloadLen) =>
+        nint payloadPtr,
+        int payloadLen
+    ) =>
         Guarded(assetIdPtr, assetIdLen, assetId =>
-            CacheDataAsset(assetId, typeId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr))));
+            CacheDataAsset(assetId, typeId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr)))
+        );
 
     /// <summary>
     /// Runs a load or reload of the asset the id names for the native caller. A thrown error
@@ -117,14 +127,15 @@ public static class DataBridge
         ulong typeId,
         string typeName,
         Dictionary<string, object> fields,
-        byte[] sourcePayload)
+        byte[] sourcePayload
+    )
     {
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
 
         if (TryCreateSpecialDataAsset(typeName, fields, out var special))
         {
             special.Id = assetId;
-            _cache[assetId] = special;
+            Cache[assetId] = special;
             RememberSource(assetId, typeId, sourcePayload);
             return 0;
         }
@@ -137,7 +148,7 @@ public static class DataBridge
         registration.Populate(instance, fields);
         instance.Id = assetId;
 
-        _cache[assetId] = instance;
+        Cache[assetId] = instance;
         RememberSource(assetId, typeId, sourcePayload);
         return 0;
     }
@@ -156,8 +167,8 @@ public static class DataBridge
         try
         {
             var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
-            _cache.Remove(assetId);
-            _sources.Remove(assetId);
+            Cache.Remove(assetId);
+            Sources.Remove(assetId);
             return 0;
         }
         catch
@@ -173,11 +184,11 @@ public static class DataBridge
     {
         if (assetId.IsEmpty)
             return null;
-        return _cache.TryGetValue(assetId, out var data) ? data : null;
+        return Cache.TryGetValue(assetId, out var data) ? data : null;
     }
 
-    internal static T? GetCached<T>(AssetRef<T> asset) where T : AcaciaDataAsset =>
-        GetCached(asset.Id) as T;
+    internal static T? GetCached<T>(AssetRef<T> asset)
+        where T : AcaciaDataAsset => GetCached(asset.Id) as T;
 
     /// <summary>
     /// Seeds the cache with an already-constructed managed data asset, for in-memory data assets
@@ -190,31 +201,28 @@ public static class DataBridge
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
         ArgumentNullException.ThrowIfNull(asset);
         asset.Id = assetId;
-        _cache[assetId] = asset;
-        _sources.Remove(assetId);
+        Cache[assetId] = asset;
+        Sources.Remove(assetId);
     }
 
     /// <summary>
     /// Hot-reload a newly baked payload into the existing cached instance.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_data_reload")]
-    public static unsafe int ReloadDataAsset(
-        byte* assetIdPtr, int assetIdLen,
-        byte* payloadPtr, int payloadLen)
+    public static unsafe int ReloadDataAsset(byte* assetIdPtr, int assetIdLen, byte* payloadPtr, int payloadLen)
     {
         return InvokeReloadDataAsset((nint)assetIdPtr, assetIdLen, (nint)payloadPtr, payloadLen);
     }
 
-    public static unsafe int InvokeReloadDataAsset(
-        nint assetIdPtr, int assetIdLen,
-        nint payloadPtr, int payloadLen) =>
+    public static unsafe int InvokeReloadDataAsset(nint assetIdPtr, int assetIdLen, nint payloadPtr, int payloadLen) =>
         Guarded(assetIdPtr, assetIdLen, assetId =>
-            ReloadCachedDataAsset(assetId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr))));
+            ReloadCachedDataAsset(assetId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr)))
+        );
 
     internal static void ClearCache()
     {
-        _cache.Clear();
-        _sources.Clear();
+        Cache.Clear();
+        Sources.Clear();
     }
 
     internal static void ReleaseGameplayAssembly(AssemblyLoadContext context)
@@ -223,36 +231,42 @@ public static class DataBridge
 
         TreeSerializer.ReleaseGameplayAssembly(context);
 
-        foreach (ulong typeId in _typesById
-            .Where(pair => ReferenceEquals(pair.Value.Owner, context))
-            .Select(static pair => pair.Key)
-            .ToArray())
+        foreach (
+            ulong typeId in TypesById
+                .Where(pair => ReferenceEquals(pair.Value.Owner, context))
+                .Select(static pair => pair.Key)
+                .ToArray()
+        )
         {
-            _typesById.Remove(typeId);
+            TypesById.Remove(typeId);
         }
-        foreach (string typeName in _typesByName
-            .Where(pair => ReferenceEquals(pair.Value.Owner, context))
-            .Select(static pair => pair.Key)
-            .ToArray())
+        foreach (
+            string typeName in TypesByName
+                .Where(pair => ReferenceEquals(pair.Value.Owner, context))
+                .Select(static pair => pair.Key)
+                .ToArray()
+        )
         {
-            _typesByName.Remove(typeName);
+            TypesByName.Remove(typeName);
         }
-        foreach (AssetId assetId in _cache
-            .Where(pair => ReferenceEquals(
-                AssemblyLoadContext.GetLoadContext(pair.Value.GetType().Assembly),
-                context))
-            .Select(static pair => pair.Key)
-            .ToArray())
+        foreach (
+            AssetId assetId in Cache
+                .Where(pair =>
+                    ReferenceEquals(AssemblyLoadContext.GetLoadContext(pair.Value.GetType().Assembly), context)
+                )
+                .Select(static pair => pair.Key)
+                .ToArray()
+        )
         {
-            _cache.Remove(assetId);
+            Cache.Remove(assetId);
         }
     }
 
     internal static void RehydrateGameplayAssets()
     {
-        foreach ((AssetId assetId, DataAssetSource source) in _sources.ToArray())
+        foreach ((AssetId assetId, DataAssetSource source) in Sources.ToArray())
         {
-            if (!_cache.ContainsKey(assetId))
+            if (!Cache.ContainsKey(assetId))
                 _ = CacheDataAsset(assetId, source.TypeId, source.Payload);
         }
     }
@@ -260,7 +274,7 @@ public static class DataBridge
     internal static int ReloadCachedDataAsset(AssetId assetId, ReadOnlySpan<byte> payload)
     {
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
-        if (!_cache.TryGetValue(assetId, out var instance))
+        if (!Cache.TryGetValue(assetId, out var instance))
             return Failed(-1, $"Data asset '{assetId}' is not loaded, so it cannot be reloaded.");
 
         var (typeName, fields) = BinaryValueReader.Parse(payload);
@@ -272,11 +286,10 @@ public static class DataBridge
         AssetId assetId,
         string typeName,
         Dictionary<string, object> fields,
-        byte[] sourcePayload)
+        byte[] sourcePayload
+    )
     {
-        ulong typeId = _sources.TryGetValue(assetId, out DataAssetSource source)
-            ? source.TypeId
-            : 0;
+        ulong typeId = Sources.TryGetValue(assetId, out DataAssetSource source) ? source.TypeId : 0;
         if (TryReloadSpecialDataAsset(instance, typeName, fields))
         {
             RememberSource(assetId, typeId, sourcePayload);
@@ -284,19 +297,19 @@ public static class DataBridge
         }
 
         var registration = ResolveRegistration(0, typeName);
-        if (registration == null) return Unregistered(typeName);
+        if (registration == null)
+            return Unregistered(typeName);
 
         registration.Populate(instance, fields);
         RememberSource(assetId, typeId, sourcePayload);
         return 0;
     }
 
-    private static int Unregistered(string typeName) =>
-        Failed(-1, $"No managed data type '{typeName}' is registered.");
+    private static int Unregistered(string typeName) => Failed(-1, $"No managed data type '{typeName}' is registered.");
 
     private static void RememberSource(AssetId assetId, ulong typeId, byte[] sourcePayload)
     {
-        _sources[assetId] = new DataAssetSource(typeId, sourcePayload);
+        Sources[assetId] = new DataAssetSource(typeId, sourcePayload);
     }
 
     private static AssetId ParseAssetId(string value) =>
@@ -320,16 +333,17 @@ public static class DataBridge
 
     private static DataTypeRegistration? ResolveRegistration(ulong typeId, string typeName)
     {
-        if (typeId != 0 && _typesById.TryGetValue(typeId, out var byId))
+        if (typeId != 0 && TypesById.TryGetValue(typeId, out var byId))
             return byId;
 
-        return _typesByName.TryGetValue(typeName, out var byName) ? byName : null;
+        return TypesByName.TryGetValue(typeName, out var byName) ? byName : null;
     }
 
     private static bool TryCreateSpecialDataAsset(
         string typeName,
         Dictionary<string, object> fields,
-        out AcaciaDataAsset asset)
+        out AcaciaDataAsset asset
+    )
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         if (IsBehaviorGraphAssetType(typeName))
@@ -353,7 +367,8 @@ public static class DataBridge
     private static bool TryReloadSpecialDataAsset(
         AcaciaDataAsset instance,
         string typeName,
-        Dictionary<string, object> fields)
+        Dictionary<string, object> fields
+    )
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         if (instance is Behavior.BehaviorGraphAsset target && IsBehaviorGraphAssetType(typeName))
@@ -395,7 +410,8 @@ public static class DataBridge
         Type DataType,
         Func<AcaciaDataAsset> Create,
         Action<AcaciaDataAsset, Dictionary<string, object>> Populate,
-        AssemblyLoadContext? Owner);
+        AssemblyLoadContext? Owner
+    );
 
     private readonly record struct DataAssetSource(ulong TypeId, byte[] Payload);
 }

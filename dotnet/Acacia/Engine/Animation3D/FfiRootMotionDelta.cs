@@ -7,6 +7,11 @@ namespace Acacia.Engine.Animation3D;
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRootMotionDelta
 {
-    public float TranslationX, TranslationY, TranslationZ;
-    public float RotationX, RotationY, RotationZ, RotationW;
+    public float TranslationX,
+        TranslationY,
+        TranslationZ;
+    public float RotationX,
+        RotationY,
+        RotationZ,
+        RotationW;
 }

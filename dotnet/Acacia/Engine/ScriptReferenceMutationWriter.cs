@@ -13,9 +13,7 @@ internal sealed class ScriptReferenceMutationWriter
     private readonly Dictionary<uint, PendingPatch> _patches = new();
     private bool _finished;
 
-    internal ScriptReferenceMutationWriter(
-        ulong entityBits,
-        ulong requiredTableOwnerId)
+    internal ScriptReferenceMutationWriter(ulong entityBits, ulong requiredTableOwnerId)
     {
         _entityBits = entityBits;
         _requiredTableOwnerId = requiredTableOwnerId;
@@ -27,13 +25,15 @@ internal sealed class ScriptReferenceMutationWriter
         string fieldName,
         int fixedOffset,
         ulong expectedPreviousReferenceId,
-        object? replacement)
+        object? replacement
+    )
     {
         if (expectedPreviousReferenceId > ReferenceAttachment.MaxReferenceId)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(expectedPreviousReferenceId),
-                $"Expected RID {expectedPreviousReferenceId} exceeds the supported reference ID range.");
+                $"Expected RID {expectedPreviousReferenceId} exceeds the supported reference ID range."
+            );
         }
 
         Span<byte> expectedPrevious = stackalloc byte[sizeof(ulong)];
@@ -43,7 +43,8 @@ internal sealed class ScriptReferenceMutationWriter
             fieldName,
             expectedPrevious,
             valueWriter => valueWriter.WriteReference(replacement),
-            fixedOffset);
+            fixedOffset
+        );
     }
 
     internal void AddPatch(
@@ -51,7 +52,8 @@ internal sealed class ScriptReferenceMutationWriter
         string fieldName,
         ReadOnlySpan<byte> expectedPrevious,
         Action<AcaciaReferenceValueWriter> writeDetachedReplacement,
-        int fixedOffset = -1)
+        int fixedOffset = -1
+    )
     {
         ThrowIfFinished();
         if (fieldId == 0)
@@ -70,7 +72,9 @@ internal sealed class ScriptReferenceMutationWriter
                 fieldName,
                 fixedOffset,
                 ImmutableArray.CreateRange(expectedPrevious.ToArray()),
-                writeDetachedReplacement));
+                writeDetachedReplacement
+            )
+        );
     }
 
     internal ScriptReferenceCapturedMutation Finish()
@@ -80,9 +84,7 @@ internal sealed class ScriptReferenceMutationWriter
             throw new InvalidOperationException("A reference owner mutation must contain at least one field patch.");
         _finished = true;
 
-        PendingPatch[] ordered = _patches.Values
-            .OrderBy(static patch => patch.FieldId)
-            .ToArray();
+        PendingPatch[] ordered = _patches.Values.OrderBy(static patch => patch.FieldId).ToArray();
         var patches = ImmutableArray.CreateBuilder<ScriptReferenceCapturedPatch>(ordered.Length);
         foreach (PendingPatch pending in ordered)
         {
@@ -94,25 +96,28 @@ internal sealed class ScriptReferenceMutationWriter
                     pending.FieldName,
                     pending.FixedOffset,
                     pending.ExpectedPrevious,
-                    valueWriter.Finish()));
+                    valueWriter.Finish()
+                )
+            );
         }
 
         ulong externalTableOwnerId = _graph.ExternalTableOwnerId;
         ScriptReferenceCapturedNode[] nodes = _graph.FinishNodes();
-        var immutableNodes =
-            ImmutableArray.CreateBuilder<ScriptReferenceCapturedMutationNode>(nodes.Length);
+        var immutableNodes = ImmutableArray.CreateBuilder<ScriptReferenceCapturedMutationNode>(nodes.Length);
         foreach (ScriptReferenceCapturedNode node in nodes)
         {
-            var dynamicFields =
-                ImmutableArray.CreateBuilder<ScriptReferenceCapturedMutationField>(
-                    node.DynamicFields.Length);
+            var dynamicFields = ImmutableArray.CreateBuilder<ScriptReferenceCapturedMutationField>(
+                node.DynamicFields.Length
+            );
             foreach (ScriptReferenceCapturedDynamicField field in node.DynamicFields)
             {
                 dynamicFields.Add(
                     new ScriptReferenceCapturedMutationField(
                         field.FieldId,
                         field.FieldName,
-                        ImmutableArray.CreateRange(field.Data)));
+                        ImmutableArray.CreateRange(field.Data)
+                    )
+                );
             }
             immutableNodes.Add(
                 new ScriptReferenceCapturedMutationNode(
@@ -120,14 +125,17 @@ internal sealed class ScriptReferenceMutationWriter
                     node.Reference,
                     node.ConcreteTypeId,
                     ImmutableArray.CreateRange(node.FixedBlob),
-                    dynamicFields.MoveToImmutable()));
+                    dynamicFields.MoveToImmutable()
+                )
+            );
         }
         return new ScriptReferenceCapturedMutation(
             _entityBits,
             _requiredTableOwnerId,
             externalTableOwnerId,
             patches.MoveToImmutable(),
-            immutableNodes.MoveToImmutable());
+            immutableNodes.MoveToImmutable()
+        );
     }
 
     private static void ValidateFieldName(string fieldName)
@@ -142,7 +150,8 @@ internal sealed class ScriptReferenceMutationWriter
             throw new ArgumentException(
                 "A serialized field name must contain valid Unicode.",
                 nameof(fieldName),
-                error);
+                error
+            );
         }
     }
 
@@ -157,5 +166,6 @@ internal sealed class ScriptReferenceMutationWriter
         string FieldName,
         int FixedOffset,
         ImmutableArray<byte> ExpectedPrevious,
-        Action<AcaciaReferenceValueWriter> WriteDetachedReplacement);
+        Action<AcaciaReferenceValueWriter> WriteDetachedReplacement
+    );
 }

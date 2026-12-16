@@ -1,14 +1,11 @@
 using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.World;
 
 namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
-
     private sealed class RecordingHost : IEditorHost
     {
         public Dictionary<string, object?> ReturnValues { get; } = new();
@@ -46,9 +43,7 @@ public sealed partial class EditorApiSurfaceTests
             RequestJson = requestJson;
             RequestJsons.Add(requestJson);
             var api = RequestApi(requestJson);
-            return ResponsesByApi.TryGetValue(api, out var response)
-                ? response
-                : ResponseJson;
+            return ResponsesByApi.TryGetValue(api, out var response) ? response : ResponseJson;
         }
     }
 
@@ -58,8 +53,7 @@ public sealed partial class EditorApiSurfaceTests
         return document.RootElement.GetProperty("api").GetString() ?? string.Empty;
     }
 
-    private static string HostSuccessNull() =>
-        """
+    private static string HostSuccessNull() => """
         {
           "value": null,
           "error": null,
@@ -68,8 +62,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessString(string value) =>
-        $$"""
+    private static string HostSuccessString(string value) => $$"""
         {
           "value": {{JsonSerializer.Serialize(value)}},
           "error": null,
@@ -78,8 +71,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessBool(bool value) =>
-        $$"""
+    private static string HostSuccessBool(bool value) => $$"""
         {
           "value": {{value.ToString().ToLowerInvariant()}},
           "error": null,
@@ -92,17 +84,16 @@ public sealed partial class EditorApiSurfaceTests
     {
         var listJson = JsonSerializer.Serialize(values);
         return $$"""
-        {
-          "value": {{listJson}},
-          "error": null,
-          "message": "",
-          "refreshHints": []
-        }
-        """;
+            {
+              "value": {{listJson}},
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
     }
 
-    private static string HostSuccessEnginePackageState() =>
-        """
+    private static string HostSuccessEnginePackageState() => """
         {
           "value": {
             "requested": ["acacia-ui"],
@@ -134,8 +125,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessEnginePackageSelection() =>
-        """
+    private static string HostSuccessEnginePackageSelection() => """
         {
           "value": {
             "requested": ["acacia-ui"],
@@ -147,8 +137,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessJobStart(string jobId, string message) =>
-        $$"""
+    private static string HostSuccessJobStart(string jobId, string message) => $$"""
         {
           "value": {
             "jobId": {{jobId}},
@@ -160,11 +149,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessAssetRefreshResult(
-        int assetCount,
-        int staleCount,
-        int importedCount) =>
-        $$"""
+    private static string HostSuccessAssetRefreshResult(int assetCount, int staleCount, int importedCount) => $$"""
         {
           "value": {
             "assetCount": {{assetCount}},
@@ -177,8 +162,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessWorldDocument(string path, string name) =>
-        $$"""
+    private static string HostSuccessWorldDocument(string path, string name) => $$"""
         {
           "value": {
             "id": "{{path}}",
@@ -191,43 +175,35 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessImporterList() =>
-        HostSuccessImporterList("v1", "acacia-core", "source");
+    private static string HostSuccessImporterList() => HostSuccessImporterList("v1", "acacia-core", "source");
 
-    private static string HostSuccessImporterList(
-        string? algorithmVersion,
-        string? package,
-        string? stage)
+    private static string HostSuccessImporterList(string? algorithmVersion, string? package, string? stage)
     {
         var algorithmVersionField = algorithmVersion is not null
             ? $",\n              \"algorithmVersion\": \"{algorithmVersion}\""
             : string.Empty;
-        var packageField = package is not null
-            ? $",\n              \"package\": \"{package}\""
-            : string.Empty;
-        var stageField = stage is not null
-            ? $",\n              \"stage\": \"{stage}\""
-            : string.Empty;
+        var packageField = package is not null ? $",\n              \"package\": \"{package}\"" : string.Empty;
+        var stageField = stage is not null ? $",\n              \"stage\": \"{stage}\"" : string.Empty;
         return $$"""
-        {
-          "value": [
             {
-              "id": "copy",
-              "extensions": ["txt"]{{algorithmVersionField}}{{packageField}}{{stageField}}
+              "value": [
+                {
+                  "id": "copy",
+                  "extensions": ["txt"]{{algorithmVersionField}}{{packageField}}{{stageField}}
+                }
+              ],
+              "error": null,
+              "message": "",
+              "refreshHints": []
             }
-          ],
-          "error": null,
-          "message": "",
-          "refreshHints": []
-        }
-        """;
+            """;
     }
 
     private static string HostSuccessBuildReport(
         BuildProfileId profile,
         BuildResultKind result,
-        string outputPath) =>
-        $$"""
+        string outputPath
+    ) => $$"""
         {
           "value": {
             "profile": "{{profile}}",
@@ -243,8 +219,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostFailure(string kind, string message) =>
-        $$"""
+    private static string HostFailure(string kind, string message) => $$"""
         {
           "value": null,
           "error": {
@@ -256,8 +231,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string InspectorSchemaListJson() =>
-        """
+    private static string InspectorSchemaListJson() => """
         {
           "value": [
             {
@@ -292,8 +266,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string PropertyValueJson(string shape, string shapeValueJson) =>
-        $$"""
+    private static string PropertyValueJson(string shape, string shapeValueJson) => $$"""
         {
           "value": {
             "kind": "Value",
@@ -307,8 +280,7 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string InspectorContextJson() =>
-        """
+    private static string InspectorContextJson() => """
         {
           "value": {
             "nodes": ["root"],
@@ -383,10 +355,10 @@ public sealed partial class EditorApiSurfaceTests
             "build/player/macos",
             "assets/node-assets/main.node",
             Development: true,
-            Aot: false);
+            Aot: false
+        );
 
-    private static string HostSuccessWorldNodes() =>
-        """
+    private static string HostSuccessWorldNodes() => """
         {
           "value": [
             {

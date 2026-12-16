@@ -3,10 +3,9 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Xunit;
-using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 
@@ -100,7 +99,11 @@ namespace Game
     [Fact]
     public void EngineReferenceTypesTravelThroughTheirRuntimeWireForms()
     {
-        GeneratorRunResult result = RunNetworkingGenerator(ReferenceNetworking, out Compilation output, out ImmutableArray<Diagnostic> diagnostics);
+        GeneratorRunResult result = RunNetworkingGenerator(
+            ReferenceNetworking,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         string registration = Assert.Single(result.GeneratedSources).SourceText.ToString();
         ulong signature = XxHash3.HashUtf8("acacia.rpc:color,seq<assetref>,entityref");
@@ -131,7 +134,10 @@ namespace Game
         rpc.WriteEntityRef(default);
         byte[] rpcPayload = rpc.ToArray();
 
-        var context = new AssemblyLoadContext(nameof(EngineReferenceTypesTravelThroughTheirRuntimeWireForms), isCollectible: true);
+        var context = new AssemblyLoadContext(
+            nameof(EngineReferenceTypesTravelThroughTheirRuntimeWireForms),
+            isCollectible: true
+        );
         try
         {
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
@@ -140,12 +146,17 @@ namespace Game
             Assert.Equal(Convert.ToHexString(expected), Convert.ToHexString(encoded));
             string icon = iconId.ToString();
             Assert.Equal(
-                $"True|True|True|{icon}|{icon},AssetRef<Icon>.Empty|{new Color(1f, 0.5f, 0.25f)}|{Color.Red}|True|{Color.Blue}",
-                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded }));
+                $"True|True|True|{icon}|{icon},AssetRef<Icon>.Empty|{new Color(1f, 0.5f, 0.25f)}|{Color.Red}|True|"
+                    + $"{Color.Blue}",
+                codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded })
+            );
 
             Type painterType = assembly.GetType("Game.Painter", throwOnError: true)!;
             var painter = (IGeneratedScriptMethods)Activator.CreateInstance(painterType)!;
-            painter.InvokeScriptMethod(XxHash3.HashUtf8("Game::Painter::Paint"), NetworkingIntegrationTests.RpcArguments(rpcPayload));
+            painter.InvokeScriptMethod(
+                XxHash3.HashUtf8("Game::Painter::Paint"),
+                NetworkingIntegrationTests.RpcArguments(rpcPayload)
+            );
             Assert.Equal($"{Color.Green}|{icon}|True", painterType.GetField("Received")!.GetValue(painter));
         }
         finally

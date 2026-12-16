@@ -1,12 +1,12 @@
 namespace Acacia.Engine;
 
-/// <summary>One drained native action event, decoded and checked; scripts see it as <see cref="InputActionContext{T}"/>.</summary>
+/// <summary>
+/// One drained native action event, decoded and checked; scripts see it as <see cref="InputActionContext{T}"/>.
+/// </summary>
 internal readonly struct InputActionContext
 {
     internal InputActionContext(InputAction action, ActionEvent evt)
-        : this(action, evt, ReadOnlySpan<byte>.Empty)
-    {
-    }
+        : this(action, evt, ReadOnlySpan<byte>.Empty) { }
 
     internal InputActionContext(InputAction action, ActionEvent evt, ReadOnlySpan<byte> payloadBuffer)
     {
@@ -14,7 +14,11 @@ internal readonly struct InputActionContext
         InputGuards.RequireBoolByte(evt.CustomActuated, nameof(evt));
         RuntimeReferenceGuards.RequireFinite(evt.Timestamp, nameof(evt));
         if (evt.Timestamp < 0.0)
-            throw new ArgumentOutOfRangeException(nameof(evt), evt.Timestamp, "Input event timestamp must be non-negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(evt),
+                evt.Timestamp,
+                "Input event timestamp must be non-negative."
+            );
         Action = action;
         Phase = evt.Phase;
         ReadOnlySpan<byte> payload = SlicePayload(payloadBuffer, evt.PayloadOffset, evt.PayloadLen);
@@ -30,7 +34,8 @@ internal readonly struct InputActionContext
             evt.CustomTypeId,
             evt.CustomSchemaHash,
             payload,
-            evt.CustomActuated != 0);
+            evt.CustomActuated != 0
+        );
         Timestamp = TimeSpan.FromSeconds(evt.Timestamp);
         Frame = evt.Frame;
     }
@@ -46,7 +51,11 @@ internal readonly struct InputActionContext
         if (length == 0)
             return ReadOnlySpan<byte>.Empty;
         if (offset < 0 || length < 0 || offset > payloadBuffer.Length || length > payloadBuffer.Length - offset)
-            throw new ArgumentOutOfRangeException(nameof(length), length, "Input payload range is outside the provided buffer.");
+            throw new ArgumentOutOfRangeException(
+                nameof(length),
+                length,
+                "Input payload range is outside the provided buffer."
+            );
 
         return payloadBuffer.Slice(offset, length);
     }

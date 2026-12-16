@@ -12,14 +12,11 @@ public sealed class NativeFfiRequirementTests
     {
         bool invoked = false;
 
-        bool available = NativeFfiRequirement.Evaluate(
-            setting,
-            "test-capability",
-            () =>
-            {
-                invoked = true;
-                return Failure(NativeFfiProbeFailure.LibraryNotFound);
-            });
+        bool available = NativeFfiRequirement.Evaluate(setting, "test-capability", () =>
+        {
+            invoked = true;
+            return Failure(NativeFfiProbeFailure.LibraryNotFound);
+        });
 
         Assert.True(invoked);
         Assert.False(available);
@@ -28,29 +25,16 @@ public sealed class NativeFfiRequirementTests
     [Fact]
     public void RequiredPolicy_ThrowsForEveryProbeFailure()
     {
-        foreach (NativeFfiProbeFailure failure
-            in Enum.GetValues<NativeFfiProbeFailure>())
+        foreach (NativeFfiProbeFailure failure in Enum.GetValues<NativeFfiProbeFailure>())
         {
-            NativeFfiRequirementException error =
-                Assert.Throws<NativeFfiRequirementException>(
-                    () => NativeFfiRequirement.Evaluate(
-                        "1",
-                        "test-capability",
-                        () => Failure(failure)));
+            NativeFfiRequirementException error = Assert.Throws<NativeFfiRequirementException>(() =>
+                NativeFfiRequirement.Evaluate("1", "test-capability", () => Failure(failure))
+            );
 
-            Assert.Equal(
-                NativeFfiRequirement.RequiredUnavailableCode,
-                error.DiagnosticCode);
-            Assert.Contains(
-                $"failure={failure}",
-                error.Message,
-                StringComparison.Ordinal);
-            Assert.Contains(
-                $"selected='{StagedLibrary}'",
-                error.Message);
-            Assert.Contains(
-                $"attempted_paths=['{StagedLibrary}']",
-                error.Message);
+            Assert.Equal(NativeFfiRequirement.RequiredUnavailableCode, error.DiagnosticCode);
+            Assert.Contains($"failure={failure}", error.Message, StringComparison.Ordinal);
+            Assert.Contains($"selected='{StagedLibrary}'", error.Message);
+            Assert.Contains($"attempted_paths=['{StagedLibrary}']", error.Message);
             Assert.Contains("export='acacia_test_export'", error.Message);
             Assert.Contains("injected probe failure", error.Message);
         }
@@ -67,43 +51,36 @@ public sealed class NativeFfiRequirementTests
     {
         bool invoked = false;
 
-        NativeFfiRequirementException error = Assert.Throws<NativeFfiRequirementException>(
-            () => NativeFfiRequirement.Evaluate(
-                setting,
-                "test-capability",
-                () =>
-                {
-                    invoked = true;
-                    return Success();
-                }));
+        NativeFfiRequirementException error = Assert.Throws<NativeFfiRequirementException>(() =>
+            NativeFfiRequirement.Evaluate(setting, "test-capability", () =>
+            {
+                invoked = true;
+                return Success();
+            })
+        );
 
         Assert.False(invoked);
         Assert.Equal(NativeFfiRequirement.InvalidPolicyCode, error.DiagnosticCode);
-        Assert.Contains(
-            "must be exactly unset, '0', or '1'",
-            error.Message,
-            StringComparison.Ordinal);
+        Assert.Contains("must be exactly unset, '0', or '1'", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void RequiredFailure_EscapesControlCharactersInDiagnostics()
     {
-        NativeFfiRequirementException error = Assert.Throws<NativeFfiRequirementException>(
-            () => NativeFfiRequirement.Evaluate(
-                "1",
-                "test-capability",
-                () => NativeFfiProbeResult.Unavailable(
+        NativeFfiRequirementException error = Assert.Throws<NativeFfiRequirementException>(() =>
+            NativeFfiRequirement.Evaluate("1", "test-capability", () =>
+                NativeFfiProbeResult.Unavailable(
                     NativeFfiProbeFailure.ProbeFailed,
                     "test-capability",
                     "/repo/runtime",
                     ["/repo/runtime"],
                     "acacia_test_export",
-                    "native detail\0\t\r\n")));
+                    "native detail\0\t\r\n"
+                )
+            )
+        );
 
-        Assert.Contains(
-            "detail='native detail\\0\\t\\r\\n'",
-            error.Message,
-            StringComparison.Ordinal);
+        Assert.Contains("detail='native detail\\0\\t\\r\\n'", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("\0", error.Message, StringComparison.Ordinal);
     }
 
@@ -113,31 +90,16 @@ public sealed class NativeFfiRequirementTests
     [InlineData("1")]
     public void AvailableProbe_RunsUnderEveryValidPolicy(string? setting)
     {
-        Assert.True(NativeFfiRequirement.Evaluate(
-            setting,
-            "test-capability",
-            Success));
+        Assert.True(NativeFfiRequirement.Evaluate(setting, "test-capability", Success));
     }
 
     [Fact]
     public void Locator_SelectsDebugByContractEvenWhenOtherCopiesAreNewer()
     {
-        string root = Path.Combine(
-            Path.GetTempPath(),
-            $"acacia-native-ffi-locator-{Guid.NewGuid():N}");
-        string assemblyDirectory = Path.Combine(
-            root,
-            "dotnet",
-            "Acacia",
-            "Engine",
-            "Tests",
-            "bin",
-            "Debug",
-            "net10.0");
+        string root = Path.Combine(Path.GetTempPath(), $"acacia-native-ffi-locator-{Guid.NewGuid():N}");
+        string assemblyDirectory = Path.Combine(root, "dotnet", "Acacia", "Engine", "Tests", "bin", "Debug", "net10.0");
         string workspaceCopy = Path.Combine(root, "libacacia_runtime.test");
-        string stagedPath = Path.Combine(
-            assemblyDirectory,
-            "libacacia_runtime.test");
+        string stagedPath = Path.Combine(assemblyDirectory, "libacacia_runtime.test");
 
         try
         {
@@ -149,7 +111,8 @@ public sealed class NativeFfiRequirementTests
             NativeFfiLibraryLocation absent = NativeFfiLibraryLocator.Locate(
                 assemblyDirectory,
                 "libacacia_runtime.test",
-                File.Exists);
+                File.Exists
+            );
 
             Assert.Null(absent.SelectedPath);
             Assert.Equal([stagedPath], absent.AttemptedPaths);
@@ -159,7 +122,8 @@ public sealed class NativeFfiRequirementTests
             NativeFfiLibraryLocation location = NativeFfiLibraryLocator.Locate(
                 assemblyDirectory,
                 "libacacia_runtime.test",
-                File.Exists);
+                File.Exists
+            );
 
             Assert.Equal(stagedPath, location.SelectedPath);
             Assert.Equal([stagedPath], location.AttemptedPaths);
@@ -180,12 +144,8 @@ public sealed class NativeFfiRequirementTests
         NativeFfiRuntimeState state = fixture.Probe(hasStagedLibrary: false);
 
         Assert.False(state.Bootstrap.IsAvailable);
-        Assert.Equal(
-            NativeFfiProbeFailure.LibraryNotFound,
-            state.Bootstrap.Failure);
-        Assert.Equal(
-            [fixture.StagedPath],
-            state.Bootstrap.AttemptedPaths);
+        Assert.Equal(NativeFfiProbeFailure.LibraryNotFound, state.Bootstrap.Failure);
+        Assert.Equal([fixture.StagedPath], state.Bootstrap.AttemptedPaths);
         Assert.Null(state.Bootstrap.SelectedPath);
     }
 
@@ -198,14 +158,13 @@ public sealed class NativeFfiRequirementTests
         NativeFfiRuntimeState state = fixture.Probe();
 
         Assert.False(state.Bootstrap.IsAvailable);
-        Assert.Equal(
-            NativeFfiProbeFailure.LibraryLoadFailed,
-            state.Bootstrap.Failure);
+        Assert.Equal(NativeFfiProbeFailure.LibraryLoadFailed, state.Bootstrap.Failure);
         Assert.Equal(fixture.StagedPath, state.Bootstrap.SelectedPath);
         Assert.Contains(
             "System.BadImageFormatException: wrong architecture",
             state.Bootstrap.Detail,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -217,17 +176,16 @@ public sealed class NativeFfiRequirementTests
 
         Assert.False(state.Bootstrap.IsAvailable);
         Assert.Equal(NativeFfiProbeFailure.ExportMissing, state.Bootstrap.Failure);
-        Assert.Equal(
-            NativeFfiRuntimeProbe.BootstrapExport,
-            state.Bootstrap.ExportName);
+        Assert.Equal(NativeFfiRuntimeProbe.BootstrapExport, state.Bootstrap.ExportName);
     }
 
     [Fact]
     public void RuntimeProbe_PreservesExportProbeException()
     {
         ProbeFixture fixture = new();
-        fixture.NativeLibrary.ExportErrors[NativeFfiRuntimeProbe.BootstrapExport] =
-            new InvalidOperationException("probe exploded");
+        fixture.NativeLibrary.ExportErrors[NativeFfiRuntimeProbe.BootstrapExport] = new InvalidOperationException(
+            "probe exploded"
+        );
 
         NativeFfiRuntimeState state = fixture.Probe();
 
@@ -236,7 +194,8 @@ public sealed class NativeFfiRequirementTests
         Assert.Contains(
             "System.InvalidOperationException: probe exploded",
             state.Bootstrap.Detail,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -248,21 +207,19 @@ public sealed class NativeFfiRequirementTests
 
         NativeFfiProbeResult capability = state.ProbeExports(
             "collections",
-            [
-                "acacia_collections_spatial_map_new",
-                "acacia_collections_spatial_map_insert",
-            ],
-            fixture.NativeLibrary);
+            ["acacia_collections_spatial_map_new", "acacia_collections_spatial_map_insert"],
+            fixture.NativeLibrary
+        );
 
         Assert.False(capability.IsAvailable);
         Assert.Equal(NativeFfiProbeFailure.ExportMissing, capability.Failure);
         Assert.Equal("acacia_collections_spatial_map_new", capability.ExportName);
         Assert.Equal(fixture.StagedPath, capability.SelectedPath);
         Assert.Contains(
-            "'acacia_collections_spatial_map_new', " +
-            "'acacia_collections_spatial_map_insert'",
+            "'acacia_collections_spatial_map_new', " + "'acacia_collections_spatial_map_insert'",
             capability.Detail,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -280,12 +237,9 @@ public sealed class NativeFfiRequirementTests
 
         foreach (IReadOnlyList<string> exports in invalidContracts)
         {
-            NativeFfiRequirementException error =
-                Assert.Throws<NativeFfiRequirementException>(
-                    () => state.ProbeExports(
-                        "test-capability",
-                        exports,
-                        fixture.NativeLibrary));
+            NativeFfiRequirementException error = Assert.Throws<NativeFfiRequirementException>(() =>
+                state.ProbeExports("test-capability", exports, fixture.NativeLibrary)
+            );
 
             Assert.Equal(NativeFfiRequirement.InvalidProbeCode, error.DiagnosticCode);
         }
@@ -295,17 +249,17 @@ public sealed class NativeFfiRequirementTests
     public void RuntimeAndCapabilityProbes_SucceedWithRequiredExports()
     {
         ProbeFixture fixture = new();
-        fixture.NativeLibrary.Exports.UnionWith(
-            [
-                NativeFfiRuntimeProbe.BootstrapExport,
-                "acacia_collections_spatial_map_new",
-            ]);
+        fixture.NativeLibrary.Exports.UnionWith([
+            NativeFfiRuntimeProbe.BootstrapExport,
+            "acacia_collections_spatial_map_new",
+        ]);
         NativeFfiRuntimeState state = fixture.Probe();
 
         NativeFfiProbeResult capability = state.ProbeExports(
             "collections",
             ["acacia_collections_spatial_map_new"],
-            fixture.NativeLibrary);
+            fixture.NativeLibrary
+        );
 
         Assert.True(state.Bootstrap.IsAvailable);
         Assert.True(capability.IsAvailable);
@@ -319,59 +273,41 @@ public sealed class NativeFfiRequirementTests
         string testsDirectory = LocateTestsDirectory();
         string sources = string.Join(
             "\n",
-            Directory.EnumerateFiles(testsDirectory, "*.cs", SearchOption.AllDirectories)
+            Directory
+                .EnumerateFiles(testsDirectory, "*.cs", SearchOption.AllDirectories)
                 .Where(path => !IsBuildOutput(testsDirectory, path))
-                .Where(path => !path.EndsWith(
-                    nameof(NativeFfiRequirementTests) + ".cs",
-                    StringComparison.Ordinal))
+                .Where(path => !path.EndsWith(nameof(NativeFfiRequirementTests) + ".cs", StringComparison.Ordinal))
                 .Order(StringComparer.Ordinal)
-                .Select(File.ReadAllText));
+                .Select(File.ReadAllText)
+        );
 
-        Assert.Equal(
-            3,
-            Count(sources, @"if \(!CollectionsFfiAvailability\.\w+IsAvailable\) return;"));
-        Assert.Equal(
-            30,
-            Count(sources, @"if \(!TiledNavMeshFfiAvailability\.\w+IsAvailable\) return;"));
-        Assert.Equal(
-            1,
-            Count(sources, @"if \(!TimelineFfiAvailability\.IsAvailable\) return;"));
-        Assert.Equal(6, Count(sources, @"if \(!NativeAvailable\)"));
-        Assert.Equal(
-            51,
-            Count(sources, @"if \(!NativeFfiFixture\.IsAvailable\("));
-        Assert.Equal(
-            1,
-            Count(sources, @"if \(!NativePluginFixture\.TryPrepare\("));
+        Assert.Equal(3, Count(sources, @"if \(\s*!CollectionsFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
+        Assert.Equal(30, Count(sources, @"if \(\s*!TiledNavMeshFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
+        Assert.Equal(1, Count(sources, @"if \(\s*!TimelineFfiAvailability\.IsAvailable\s*\)\s+return;"));
+        Assert.Equal(6, Count(sources, @"if \(\s*!NativeAvailable\s*\)"));
+        Assert.Equal(51, Count(sources, @"if \(\s*!NativeFfiFixture\.IsAvailable\("));
+        Assert.Equal(1, Count(sources, @"if \(\s*!NativePluginFixture\.TryPrepare\("));
         Assert.Equal(
             1,
             Count(
                 sources,
-                @"(?s)if \(NativeFfiFixture\.SelectedPath is null\)\s*\{" +
-                @".*?TimelineFfiAvailability\.IsAvailable.*?return;.*?\}"));
+                @"(?s)if \(NativeFfiFixture\.SelectedPath is null\)\s*\{"
+                    + @".*?TimelineFfiAvailability\.IsAvailable.*?return;.*?\}"
+            )
+        );
 
-        Assert.DoesNotContain(
-            "NativeFfiFixture.LoadedHandle == IntPtr.Zero",
-            sources,
-            StringComparison.Ordinal);
+        Assert.DoesNotContain("NativeFfiFixture.LoadedHandle == IntPtr.Zero", sources, StringComparison.Ordinal);
         Assert.DoesNotContain("AcaciaFfiTestHost", sources, StringComparison.Ordinal);
         Assert.DoesNotContain("GetLastWriteTime", sources, StringComparison.Ordinal);
         Assert.DoesNotContain("Assert.True(true)", sources, StringComparison.Ordinal);
         Assert.DoesNotContain("TryBuildFixture", sources, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "TwoProcess_PingPong_TenRoundTrips",
-            sources,
-            StringComparison.Ordinal);
+        Assert.DoesNotContain("TwoProcess_PingPong_TenRoundTrips", sources, StringComparison.Ordinal);
     }
 
     private const string StagedLibrary = "/tests/bin/net10.0/libacacia_runtime.test";
 
     private static NativeFfiProbeResult Success() =>
-        NativeFfiProbeResult.Available(
-            "test-capability",
-            StagedLibrary,
-            [StagedLibrary],
-            "acacia_test_export");
+        NativeFfiProbeResult.Available("test-capability", StagedLibrary, [StagedLibrary], "acacia_test_export");
 
     private static NativeFfiProbeResult Failure(NativeFfiProbeFailure failure) =>
         NativeFfiProbeResult.Unavailable(
@@ -380,47 +316,37 @@ public sealed class NativeFfiRequirementTests
             StagedLibrary,
             [StagedLibrary],
             "acacia_test_export",
-            "injected probe failure");
+            "injected probe failure"
+        );
 
     private static int Count(string source, string pattern) =>
-        Regex.Matches(
-            source,
-            pattern,
-            RegexOptions.CultureInvariant).Count;
+        Regex.Matches(source, pattern, RegexOptions.CultureInvariant).Count;
 
     private static bool IsBuildOutput(string testsDirectory, string path)
     {
         string relative = Path.GetRelativePath(testsDirectory, path);
-        string firstSegment = relative.Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            2)[0];
+        string firstSegment = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], 2)[0];
         return string.Equals(firstSegment, "bin", StringComparison.Ordinal)
             || string.Equals(firstSegment, "obj", StringComparison.Ordinal);
     }
 
-    private static string LocateTestsDirectory(
-        [System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
+    private static string LocateTestsDirectory([System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
         string directory = Path.GetDirectoryName(sourceFile)!;
         if (File.Exists(Path.Combine(directory, "Acacia.Engine.Tests.csproj")))
             return directory;
 
-        throw new DirectoryNotFoundException(
-            $"Could not locate Acacia.Engine.Tests.csproj beside '{sourceFile}'.");
+        throw new DirectoryNotFoundException($"Could not locate Acacia.Engine.Tests.csproj beside '{sourceFile}'.");
     }
 
     private sealed class ProbeFixture
     {
-        private readonly string _root = Path.Combine(
-            Path.GetTempPath(),
-            $"acacia-native-ffi-probe-{Guid.NewGuid():N}");
+        private readonly string _root = Path.Combine(Path.GetTempPath(), $"acacia-native-ffi-probe-{Guid.NewGuid():N}");
 
         internal ProbeFixture()
         {
             AssemblyDirectory = Path.Combine(_root, "tests", "bin", "net10.0");
-            StagedPath = Path.Combine(
-                AssemblyDirectory,
-                "libacacia_runtime.test");
+            StagedPath = Path.Combine(AssemblyDirectory, "libacacia_runtime.test");
         }
 
         internal string AssemblyDirectory { get; }
@@ -434,10 +360,9 @@ public sealed class NativeFfiRequirementTests
             return NativeFfiRuntimeProbe.Probe(
                 AssemblyDirectory,
                 "libacacia_runtime.test",
-                path =>
-                    hasStagedLibrary
-                    && string.Equals(path, StagedPath, StringComparison.Ordinal),
-                NativeLibrary);
+                path => hasStagedLibrary && string.Equals(path, StagedPath, StringComparison.Ordinal),
+                NativeLibrary
+            );
         }
     }
 
@@ -451,8 +376,7 @@ public sealed class NativeFfiRequirementTests
 
         internal HashSet<string> Exports { get; } = new(StringComparer.Ordinal);
 
-        internal Dictionary<string, Exception> ExportErrors { get; } =
-            new(StringComparer.Ordinal);
+        internal Dictionary<string, Exception> ExportErrors { get; } = new(StringComparer.Ordinal);
 
         public IntPtr Load(string path)
         {
@@ -463,10 +387,7 @@ public sealed class NativeFfiRequirementTests
 
         public IntPtr GetMainProgramHandle() => MainProgramHandle;
 
-        public bool TryGetExport(
-            IntPtr handle,
-            string exportName,
-            out IntPtr address)
+        public bool TryGetExport(IntPtr handle, string exportName, out IntPtr address)
         {
             if (ExportErrors.TryGetValue(exportName, out Exception? error))
                 throw error;

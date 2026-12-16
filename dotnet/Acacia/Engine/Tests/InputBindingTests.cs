@@ -7,8 +7,14 @@ public sealed partial class InputBindingTests : IDisposable
 {
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
     private const string Keyboard = """[{"id":7,"layout":"Keyboard","name":"Keys","labels":{"KeyW":"Z"}}]""";
-    private const string Pad = """[{"id":9,"layout":"Gamepad","name":"Pad","display_names":{"Gamepad/South":"Cross"}}]""";
-    private const string Actions = """{"maps":{"Gameplay":{"default":true,"actions":{"Jump":{"type":"Button","bindings":[{"id":"primary","path":"Keyboard/Space"}]},"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]},"Forward":{"type":"Button","bindings":[{"path":"Keyboard/KeyW"}]}}}}}""";
+    private const string Pad =
+        """[{"id":9,"layout":"Gamepad","name":"Pad","display_names":{"Gamepad/South":"Cross"}}]""";
+    private const string Actions =
+        """{"maps":{"Gameplay":{"default":true,"actions":{"""
+        + "\"Jump\":"
+        + """{"type":"Button","bindings":[{"id":"primary","path":"Keyboard/Space"}]}"""
+        + ""","Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}"""
+        + ""","Forward":{"type":"Button","bindings":[{"path":"Keyboard/KeyW"}]}}}}}""";
 
     public InputBindingTests()
     {
@@ -18,8 +24,15 @@ public sealed partial class InputBindingTests : IDisposable
 
     public void Dispose()
     {
-        try { InputSession.End(); }
-        finally { _world.Dispose(); ManagedServiceStartGate.ResetForTests(); }
+        try
+        {
+            InputSession.End();
+        }
+        finally
+        {
+            _world.Dispose();
+            ManagedServiceStartGate.ResetForTests();
+        }
     }
 
     private static InputAction<bool> Action(string name) =>
@@ -64,8 +77,12 @@ public sealed partial class InputBindingTests : IDisposable
         var slot = Action("Jump").Binding(ControlScheme.None);
         slot.Override(InputControlPath.Of(Key.Enter));
         Assert.Contains("Gameplay/Jump@#primary", Input.PrimaryUser.Bindings.Save().ToToml());
-        _world.LoadActions(Actions.Replace("[{\"id\":\"primary\",\"path\":\"Keyboard/Space\"}]",
-            "[{\"path\":\"Keyboard/KeyJ\"},{\"id\":\"primary\",\"path\":\"Keyboard/Space\"}]"));
+        _world.LoadActions(
+            Actions.Replace(
+                "[{\"id\":\"primary\",\"path\":\"Keyboard/Space\"}]",
+                "[{\"path\":\"Keyboard/KeyJ\"},{\"id\":\"primary\",\"path\":\"Keyboard/Space\"}]"
+            )
+        );
         Assert.Equal(1, slot.Index);
         Assert.Equal(slot, Action("Jump").Binding(ControlScheme.None, 1));
         Assert.Equal(InputControlPath.Of(Key.Enter), slot.Path);

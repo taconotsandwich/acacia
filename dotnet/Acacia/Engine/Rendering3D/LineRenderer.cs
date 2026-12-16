@@ -11,8 +11,8 @@ namespace Acacia.Engine.Rendering3D;
 /// </summary>
 public sealed class LineRenderer : Renderer3D
 {
-    internal LineRenderer(EntityRef entity) : base(entity) { }
-
+    internal LineRenderer(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>Number of points in the line.</summary>
     public int PointCount
@@ -31,7 +31,9 @@ public sealed class LineRenderer : Renderer3D
         if (index < 0)
             throw new ArgumentOutOfRangeException(nameof(index), index, "Point index cannot be negative.");
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
-        ThrowIfFailed(NativeMethods.acacia_line_renderer_set_position(Entity.Inner, index, position.X, position.Y, position.Z));
+        ThrowIfFailed(
+            NativeMethods.acacia_line_renderer_set_position(Entity.Inner, index, position.X, position.Y, position.Z)
+        );
     }
 
     /// <summary>Get the position of a single point by index.</summary>
@@ -39,8 +41,12 @@ public sealed class LineRenderer : Renderer3D
     {
         if (index < 0)
             throw new ArgumentOutOfRangeException(nameof(index), index, "Point index cannot be negative.");
-        float x, y, z;
-        ThrowIfFailed(NativeMethods.acacia_line_renderer_get_position(Entity.Inner, index, (nint)(&x), (nint)(&y), (nint)(&z)));
+        float x,
+            y,
+            z;
+        ThrowIfFailed(
+            NativeMethods.acacia_line_renderer_get_position(Entity.Inner, index, (nint)(&x), (nint)(&y), (nint)(&z))
+        );
         var position = new Vector3(x, y, z);
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
         return position;
@@ -87,13 +93,19 @@ public sealed class LineRenderer : Renderer3D
     /// <summary>Set the RGBA color at the start of the line.</summary>
     public Color StartColor
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_line_renderer_set_start_color(Entity.Inner, value.R, value.G, value.B, value.A)
+            );
     }
 
     /// <summary>Set the RGBA color at the end of the line.</summary>
     public Color EndColor
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_line_renderer_set_end_color(Entity.Inner, value.R, value.G, value.B, value.A)
+            );
     }
 
     /// <summary>Number of smoothing subdivisions at corners. Default 0.</summary>
@@ -121,7 +133,10 @@ public sealed class LineRenderer : Renderer3D
     /// <summary>If true, points are in world space; if false, in local space. Default true.</summary>
     public bool UseWorldSpace
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer_set_use_world_space(Entity.Inner, value ? (byte)1 : (byte)0));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_line_renderer_set_use_world_space(Entity.Inner, value ? (byte)1 : (byte)0)
+            );
     }
 
     /// <summary>How the ribbon is oriented relative to the camera.</summary>
@@ -156,11 +171,16 @@ public sealed class LineRenderer : Renderer3D
             throw new InvalidOperationException(NativeErrors.Describe("Native LineRenderer call failed", status));
     }
 
-    private static bool ReadBoolByte(byte value, string propertyName) => value switch
-    {
-        0 => false,
-        1 => true,
-        _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native LineRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
-    };
+    private static bool ReadBoolByte(byte value, string propertyName) =>
+        value switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException(
+                NativeErrors.Describe(
+                    $"Native LineRenderer {propertyName} read returned invalid bool byte",
+                    StatusCode.InternalError
+                )
+            ),
+        };
 }

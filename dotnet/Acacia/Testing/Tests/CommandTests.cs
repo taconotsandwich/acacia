@@ -13,8 +13,10 @@ public sealed class CommandTests
         context.Artifacts.AttachText("state.txt", "ready");
         context.Logs.Expect("started", 2);
         JsonElement[] commands = context.DrainCommands().ToArray();
-        Assert.Equal(["observe", "attach_text", "expect_log"],
-            commands.Select(command => command.GetProperty("op").GetString()));
+        Assert.Equal(
+            ["observe", "attach_text", "expect_log"],
+            commands.Select(command => command.GetProperty("op").GetString())
+        );
         Assert.Equal(42, commands[0].GetProperty("value").GetInt32());
         Assert.Equal("ready", commands[1].GetProperty("text").GetString());
         Assert.Equal(2U, commands[2].GetProperty("count").GetUInt32());
@@ -25,11 +27,14 @@ public sealed class CommandTests
     public void StructuredValuesPreserveIntegerPrecisionAndNestedNulls()
     {
         TestContext context = TestExecutionTests.Context();
-        context.Observe("state", new Dictionary<string, object?>
-        {
-            ["tick"] = ulong.MaxValue,
-            ["values"] = new object?[] { true, null, 1.5 },
-        });
+        context.Observe(
+            "state",
+            new Dictionary<string, object?>
+            {
+                ["tick"] = ulong.MaxValue,
+                ["values"] = new object?[] { true, null, 1.5 },
+            }
+        );
         JsonElement value = Assert.Single(context.DrainCommands()).GetProperty("value");
         Assert.Equal(ulong.MaxValue, value.GetProperty("tick").GetUInt64());
         Assert.True(value.GetProperty("values")[0].GetBoolean());

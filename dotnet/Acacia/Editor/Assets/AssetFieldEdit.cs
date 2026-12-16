@@ -1,5 +1,3 @@
-using Acacia.Engine.Rendering;
-
 namespace Acacia.Editor.Assets;
 
 /// <summary>
@@ -31,7 +29,9 @@ public sealed record AssetFieldEdit
     /// <summary>Set the field at <paramref name="path"/> from its Inspector text.</summary>
     public static AssetFieldEdit Set(string path, string value) => new(path, value, null, null, null);
 
-    /// <summary>Add an element holding its type's defaults at the end of the array at <paramref name="path"/>.</summary>
+    /// <summary>
+    /// Add an element holding its type's defaults at the end of the array at <paramref name="path"/>.
+    /// </summary>
     public static AssetFieldEdit Add(string path) => new(path, null, "add", null, null);
 
     /// <summary>Remove the element at <paramref name="index"/> from the array at <paramref name="path"/>.</summary>

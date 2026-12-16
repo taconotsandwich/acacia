@@ -36,11 +36,7 @@ public static class TerrainEditor
     /// (default 1.0 m) with a constant falloff — the
     /// implicit shape for an absolute setter.
     /// </summary>
-    public static void SetHeight(
-        Terrain3D terrain,
-        Vector3 position,
-        float height,
-        float radius = 1.0f)
+    public static void SetHeight(Terrain3D terrain, Vector3 position, float height, float radius = 1.0f)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -51,7 +47,13 @@ public static class TerrainEditor
         // Constant falloff (0.0) — an absolute setter should land the
         // same target on every vertex inside the brush.
         var status = NativeMethods.acacia_terrain3d_editor_set_height(
-            terrain.Entity.Inner, position.X, position.Z, radius, height, 0.0f);
+            terrain.Entity.Inner,
+            position.X,
+            position.Z,
+            radius,
+            height,
+            0.0f
+        );
         ThrowIfFfiFailed(status, nameof(SetHeight));
     }
 
@@ -59,12 +61,7 @@ public static class TerrainEditor
     /// Add to the height at a position (positive
     /// <paramref name="delta"/> = raise, negative = lower).
     /// </summary>
-    public static void AddHeight(
-        Terrain3D terrain,
-        Vector3 position,
-        float delta,
-        float radius,
-        float falloff)
+    public static void AddHeight(Terrain3D terrain, Vector3 position, float delta, float radius, float falloff)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -75,7 +72,13 @@ public static class TerrainEditor
         terrain.EnsureAttached();
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain3d_editor_add_height(
-            terrain.Entity.Inner, position.X, position.Z, radius, delta, falloff);
+            terrain.Entity.Inner,
+            position.X,
+            position.Z,
+            radius,
+            delta,
+            falloff
+        );
         ThrowIfFfiFailed(status, nameof(AddHeight));
     }
 
@@ -84,11 +87,7 @@ public static class TerrainEditor
     /// toward the average of its 8 immediate neighbours; the
     /// strength is multiplied by per-vertex brush intensity.
     /// </summary>
-    public static void Smooth(
-        Terrain3D terrain,
-        Vector3 position,
-        float radius,
-        float strength)
+    public static void Smooth(Terrain3D terrain, Vector3 position, float radius, float strength)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -97,28 +96,28 @@ public static class TerrainEditor
         EnsureEditMode();
         // Smooth uses the default soft falloff (any non-0, non-1
         // value selects smoothstep on the Rust side).
-        const float Smoothstep = 2.0f;
+        const float smoothstep = 2.0f;
         var status = NativeMethods.acacia_terrain3d_editor_smooth(
-            terrain.Entity.Inner, position.X, position.Z, radius, strength, Smoothstep);
+            terrain.Entity.Inner,
+            position.X,
+            position.Z,
+            radius,
+            strength,
+            smoothstep
+        );
         ThrowIfFfiFailed(status, nameof(Smooth));
     }
 
     /// <summary>
     /// Flatten terrain to a target height within a radius.
     /// </summary>
-    public static void Flatten(
-        Terrain3D terrain,
-        Vector3 position,
-        float targetHeight,
-        float radius,
-        float strength)
+    public static void Flatten(Terrain3D terrain, Vector3 position, float targetHeight, float radius, float strength)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
         ValidateStrength(strength);
         if (!float.IsFinite(targetHeight))
-            throw new ArgumentException(
-                "targetHeight must be finite", nameof(targetHeight));
+            throw new ArgumentException("targetHeight must be finite", nameof(targetHeight));
         terrain.EnsureAttached();
         EnsureEditMode();
         // The FFI flatten path runs at full strength per call; map
@@ -133,7 +132,13 @@ public static class TerrainEditor
         // distance curve; multiplying targetHeight unchanged keeps
         // the centre on-target while the edge feathers naturally.
         var status = NativeMethods.acacia_terrain3d_editor_flatten(
-            terrain.Entity.Inner, position.X, position.Z, radius, targetHeight, falloff);
+            terrain.Entity.Inner,
+            position.X,
+            position.Z,
+            radius,
+            targetHeight,
+            falloff
+        );
         ThrowIfFfiFailed(status, nameof(Flatten));
     }
 
@@ -151,20 +156,21 @@ public static class TerrainEditor
         int layerIndex,
         float radius,
         float strength,
-        float falloff)
+        float falloff
+    )
     {
         Validate(terrain, position);
         ValidateRadius(radius);
         ValidateStrength(strength);
         if (layerIndex < 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(layerIndex), "layerIndex must be non-negative");
+            throw new ArgumentOutOfRangeException(nameof(layerIndex), "layerIndex must be non-negative");
         if (layerIndex >= Terrain3D.MaxLayers)
             throw new ArgumentOutOfRangeException(
                 nameof(layerIndex),
                 $"layerIndex {layerIndex} exceeds Terrain3D.MaxLayers "
-                + $"({Terrain3D.MaxLayers}); the splatmap backing store "
-                + "has only 16 channels (4 chunks x 4 RGBA).");
+                    + $"({Terrain3D.MaxLayers}); the splatmap backing store "
+                    + "has only 16 channels (4 chunks x 4 RGBA)."
+            );
         if (!float.IsFinite(falloff) || falloff < 0.0f)
             throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
         terrain.EnsureAttached();
@@ -172,10 +178,18 @@ public static class TerrainEditor
         if (layerCount > 0 && layerIndex >= layerCount)
             throw new ArgumentOutOfRangeException(
                 nameof(layerIndex),
-                $"layerIndex {layerIndex} exceeds terrain.LayerCount ({layerCount})");
+                $"layerIndex {layerIndex} exceeds terrain.LayerCount ({layerCount})"
+            );
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain3d_editor_paint(
-            terrain.Entity.Inner, position.X, position.Z, radius, layerIndex, strength, falloff);
+            terrain.Entity.Inner,
+            position.X,
+            position.Z,
+            radius,
+            layerIndex,
+            strength,
+            falloff
+        );
         ThrowIfFfiFailed(status, nameof(Paint));
     }
 
@@ -185,18 +199,19 @@ public static class TerrainEditor
     /// hole vertices and the Rapier heightfield substitutes
     /// <c>f32::MIN</c>.
     /// </summary>
-    public static void SetHole(
-        Terrain3D terrain,
-        Vector3 position,
-        float radius,
-        bool isHole)
+    public static void SetHole(Terrain3D terrain, Vector3 position, float radius, bool isHole)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
         terrain.EnsureAttached();
         EnsureEditMode();
         var status = NativeMethods.acacia_terrain3d_editor_set_hole(
-            terrain.Entity.Inner, position.X, position.Z, radius, isHole ? (byte)1 : (byte)0);
+            terrain.Entity.Inner,
+            position.X,
+            position.Z,
+            radius,
+            isHole ? (byte)1 : (byte)0
+        );
         ThrowIfFfiFailed(status, nameof(SetHole));
     }
 
@@ -214,20 +229,17 @@ public static class TerrainEditor
         if (Application.IsPlaying)
         {
             throw new InvalidOperationException(
-                "TerrainEditor methods can only be called in edit mode; the runtime "
-                + "is currently in play mode.");
+                "TerrainEditor methods can only be called in edit mode; the runtime " + "is currently in play mode."
+            );
         }
     }
 
     private static void Validate(Terrain3D terrain, Vector3 position)
     {
         ArgumentNullException.ThrowIfNull(terrain);
-        if (!float.IsFinite(position.X)
-            || !float.IsFinite(position.Y)
-            || !float.IsFinite(position.Z))
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
         {
-            throw new ArgumentException("position must contain only finite values",
-                nameof(position));
+            throw new ArgumentException("position must contain only finite values", nameof(position));
         }
     }
 
@@ -235,8 +247,7 @@ public static class TerrainEditor
     {
         if (!float.IsFinite(radius) || radius <= 0.0f)
         {
-            throw new ArgumentException("radius must be a positive finite number",
-                nameof(radius));
+            throw new ArgumentException("radius must be a positive finite number", nameof(radius));
         }
     }
 
@@ -244,8 +255,7 @@ public static class TerrainEditor
     {
         if (!float.IsFinite(strength) || strength < 0.0f || strength > 1.0f)
         {
-            throw new ArgumentException("strength must be a finite number in [0, 1]",
-                nameof(strength));
+            throw new ArgumentException("strength must be a finite number in [0, 1]", nameof(strength));
         }
     }
 
@@ -264,8 +274,9 @@ public static class TerrainEditor
         }
         throw new InvalidOperationException(
             $"TerrainEditor.{method} failed: {status}. "
-            + "Common causes: the terrain entity is dead or has no Terrain3D "
-            + "component, the TerrainData asset is not loaded, or a brush "
-            + "parameter was non-finite or non-positive.");
+                + "Common causes: the terrain entity is dead or has no Terrain3D "
+                + "component, the TerrainData asset is not loaded, or a brush "
+                + "parameter was non-finite or non-positive."
+        );
     }
 }

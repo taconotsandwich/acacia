@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 public enum Phase : byte

@@ -1,5 +1,5 @@
-using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
 using Xunit;
+using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Tests;
 
@@ -17,14 +17,15 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x901, exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x991, 0x992, 0x993, 0x994),
-            new ScriptPacketTransport(new RejectingExchange()));
+            new ScriptPacketTransport(new RejectingExchange())
+        );
         sibling.UpdateGraphRevision(1);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x901, 1),
-                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x901, 1), (_, _) =>
+                ReferenceFactoryResult.Created(candidate = new TestReference())
+            )
+        );
 
         AssertCandidateHandleLive(exchange, candidate!);
         Assert.Throws<InvalidOperationException>(() => sibling.UpdateGraphRevision(2));
@@ -42,10 +43,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x903, exchange);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x903, 3),
-                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x903, 3), (_, _) =>
+                ReferenceFactoryResult.Created(candidate = new TestReference())
+            )
+        );
 
         AssertCandidateHandleLive(exchange, candidate!);
         ScriptResolvedReferenceValue existing = Resolved(0x903, 3);
@@ -53,16 +54,15 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         {
             Record = existing.Record with
             {
-                Flags = ScriptResolvedReferenceFlags.HandlePresent |
-                    ScriptResolvedReferenceFlags.NamePresent,
+                Flags = ScriptResolvedReferenceFlags.HandlePresent | ScriptResolvedReferenceFlags.NamePresent,
                 GcHandle = exchange.CandidateHandle,
             },
         };
         IAcaciaReferenceObject? reconciled = ScriptReferenceHandleRegistry.Resolve(
             SourceCache(0x903, exchange),
             existing,
-            (_, _) => throw new InvalidOperationException(
-                "An existing quarantined handle must not invoke its factory."));
+            (_, _) => throw new InvalidOperationException("An existing quarantined handle must not invoke its factory.")
+        );
 
         Assert.Same(candidate, reconciled);
         RetireRegisteredCandidate(exchange, candidate!);
@@ -80,10 +80,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x902, exchange);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x902, 2),
-                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x902, 2), (_, _) =>
+                ReferenceFactoryResult.Created(candidate = new TestReference())
+            )
+        );
 
         AssertCandidateHandleLive(exchange, candidate!);
         ScriptReferenceHandleRegistry.ReleaseAllForPlayExit();
@@ -99,10 +99,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x90a, exchange);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x90a, 16),
-                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x90a, 16), (_, _) =>
+                ReferenceFactoryResult.Created(candidate = new TestReference())
+            )
+        );
 
         AssertCandidateHandleLive(exchange, candidate!);
         RetireRegisteredCandidate(exchange, candidate!);
@@ -123,10 +123,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
             ScriptOwnerCache cache = SourceCache(0x90b, exchange);
 
             Assert.Throws<ScriptDispatchFatalException>(() =>
-                ScriptReferenceHandleRegistry.Resolve(
-                    cache,
-                    Resolved(0x90b, 17),
-                    (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+                ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x90b, 17), (_, _) =>
+                    ReferenceFactoryResult.Created(candidate = new TestReference())
+                )
+            );
 
             Assert.True(candidate!.AcaciaReferenceAttachment.IsCollected);
         }
@@ -143,10 +143,9 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         var exchange = new InstallExchange(InstallMode.Installed);
         TestReference? candidate = null;
         ScriptOwnerCache source = SourceCache(0x910, exchange);
-        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(
-            source,
-            Resolved(0x910, 23),
-            (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
+        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(source, Resolved(0x910, 23), (_, _) =>
+            ReferenceFactoryResult.Created(candidate = new TestReference())
+        );
         Assert.Same(candidate, installed);
 
         foreach (ulong incomingHandle in new[] { 0UL, exchange.CandidateHandle ^ 1UL })
@@ -155,20 +154,14 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
             ScriptResolvedReferenceValue resolved = Resolved(0x910, 23);
             resolved = resolved with
             {
-                Record = resolved.Record with
-                {
-                    FieldId = 8,
-                    WireOffset = 16,
-                    GcHandle = incomingHandle,
-                },
+                Record = resolved.Record with { FieldId = 8, WireOffset = 16, GcHandle = incomingHandle },
             };
 
             Assert.Throws<ScriptDispatchFatalException>(() =>
-                ScriptReferenceHandleRegistry.Resolve(
-                    newScope,
-                    resolved,
-                    (_, _) => throw new InvalidOperationException(
-                        "A cached owner must not invoke its factory.")));
+                ScriptReferenceHandleRegistry.Resolve(newScope, resolved, (_, _) =>
+                    throw new InvalidOperationException("A cached owner must not invoke its factory.")
+                )
+            );
             Assert.Throws<InvalidOperationException>(() => newScope.UpdateGraphRevision(2));
         }
 
@@ -182,12 +175,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         var exchange = new InstallExchange(InstallMode.Installed);
         TestReference? candidate = null;
         ScriptOwnerCache source = SourceCache(0x911, exchange);
-        _ = ScriptReferenceHandleRegistry.Resolve(
-            source,
-            Resolved(0x911, 24),
-            (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
-        ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(
-            new IntPtr(unchecked((long)exchange.CandidateHandle)));
+        _ = ScriptReferenceHandleRegistry.Resolve(source, Resolved(0x911, 24), (_, _) =>
+            ReferenceFactoryResult.Created(candidate = new TestReference())
+        );
+        ManagedGCHandle handle = ManagedGCHandle.FromIntPtr(new IntPtr(unchecked((long)exchange.CandidateHandle)));
         try
         {
             handle.Target = new object();
@@ -195,20 +186,14 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
             ScriptResolvedReferenceValue resolved = Resolved(0x911, 24);
             resolved = resolved with
             {
-                Record = resolved.Record with
-                {
-                    FieldId = 8,
-                    WireOffset = 16,
-                    GcHandle = exchange.CandidateHandle,
-                },
+                Record = resolved.Record with { FieldId = 8, WireOffset = 16, GcHandle = exchange.CandidateHandle },
             };
 
             Assert.Throws<ScriptDispatchFatalException>(() =>
-                ScriptReferenceHandleRegistry.Resolve(
-                    newScope,
-                    resolved,
-                    (_, _) => throw new InvalidOperationException(
-                        "A cached owner must not invoke its factory.")));
+                ScriptReferenceHandleRegistry.Resolve(newScope, resolved, (_, _) =>
+                    throw new InvalidOperationException("A cached owner must not invoke its factory.")
+                )
+            );
         }
         finally
         {
@@ -226,10 +211,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x90d, exchange);
 
         Assert.Throws<InvalidOperationException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x90d, 20),
-                (_, _) => ReferenceFactoryResult.Created(wrong)));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x90d, 20), (_, _) =>
+                ReferenceFactoryResult.Created(wrong)
+            )
+        );
 
         Assert.True(wrong.AcaciaReferenceAttachment.IsDetached);
         Assert.Equal(0UL, exchange.CandidateHandle);
@@ -244,10 +229,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x90d, exchange);
 
         Assert.Throws<InvalidDataException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x90d, 20),
-                (_, _) => ReferenceFactoryResult.Created(mismatched)));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x90d, 20), (_, _) =>
+                ReferenceFactoryResult.Created(mismatched)
+            )
+        );
 
         Assert.True(mismatched.AcaciaReferenceAttachment.IsCollected);
         Assert.Equal(0UL, exchange.CandidateHandle);
@@ -264,10 +249,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         try
         {
             Assert.Throws<InvalidOperationException>(() =>
-                ScriptReferenceHandleRegistry.Resolve(
-                    cache,
-                    Resolved(0x90d, 20),
-                    (_, _) => ReferenceFactoryResult.Created(attached)));
+                ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x90d, 20), (_, _) =>
+                    ReferenceFactoryResult.Created(attached)
+                )
+            );
 
             ReferenceAttachment attachment = attached.AcaciaReferenceAttachment;
             Assert.True(attachment.IsAttached);
@@ -284,7 +269,8 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
                     attachment.TableOwnerId,
                     attachment.ReferenceId,
                     attachment.TypeId,
-                    attachment.LayoutId);
+                    attachment.LayoutId
+                );
             }
         }
     }
@@ -299,10 +285,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x90e, exchange);
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x90e, 21),
-                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x90e, 21), (_, _) =>
+                ReferenceFactoryResult.Created(candidate = new TestReference())
+            )
+        );
 
         AssertCandidateHandleLive(exchange, candidate!);
         FreeUnregisteredCandidate(exchange, candidate!);
@@ -318,13 +304,13 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache source = SourceCache(0x912, exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x912, 0x301, 0x401, 0x501),
-            new ScriptPacketTransport(new RejectingExchange()));
+            new ScriptPacketTransport(new RejectingExchange())
+        );
         sibling.UpdateGraphRevision(1);
 
-        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(
-            source,
-            Resolved(0x912, 25),
-            (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
+        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(source, Resolved(0x912, 25), (_, _) =>
+            ReferenceFactoryResult.Created(candidate = new TestReference())
+        );
 
         Assert.Same(candidate, installed);
         Assert.Equal(2UL, source.GraphRevision);
@@ -344,13 +330,13 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache source = SourceCache(0x913, exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x913, 0x301, 0x401, 0x501),
-            new ScriptPacketTransport(new RejectingExchange()));
+            new ScriptPacketTransport(new RejectingExchange())
+        );
         sibling.UpdateGraphRevision(1);
 
-        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(
-            source,
-            Resolved(0x913, 26),
-            (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference()));
+        IAcaciaReferenceObject? installed = ScriptReferenceHandleRegistry.Resolve(source, Resolved(0x913, 26), (_, _) =>
+            ReferenceFactoryResult.Created(candidate = new TestReference())
+        );
 
         Assert.Same(candidate, installed);
         Assert.Throws<InvalidOperationException>(() => source.UpdateGraphRevision(3));
@@ -368,14 +354,15 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x90f, exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x997, 0x998, 0x999, 0x99a),
-            new ScriptPacketTransport(new RejectingExchange()));
+            new ScriptPacketTransport(new RejectingExchange())
+        );
         sibling.UpdateGraphRevision(1);
 
         ScriptPacketException error = Assert.Throws<ScriptPacketException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x90f, 22),
-                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x90f, 22), (_, _) =>
+                ReferenceFactoryResult.Created(candidate = new TestReference())
+            )
+        );
 
         Assert.True(error.Fatal);
         Assert.True(candidate!.AcaciaReferenceAttachment.IsCollected);
@@ -391,10 +378,10 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x909, exchange);
 
         ScriptPacketException error = Assert.Throws<ScriptPacketException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x909, 15),
-                (_, _) => ReferenceFactoryResult.Created(rejected = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x909, 15), (_, _) =>
+                ReferenceFactoryResult.Created(rejected = new TestReference())
+            )
+        );
 
         Assert.Equal(ScriptPacketStatus.HandleRejected, error.Status);
         Assert.False(error.Fatal);
@@ -402,10 +389,9 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
 
         exchange.Mode = InstallMode.Installed;
         TestReference? installed = null;
-        IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(
-            cache,
-            Resolved(0x909, 15),
-            (_, _) => ReferenceFactoryResult.Created(installed = new TestReference()));
+        IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x909, 15), (_, _) =>
+            ReferenceFactoryResult.Created(installed = new TestReference())
+        );
         Assert.Same(installed, resolved);
         RetireRegisteredCandidate(exchange, installed!);
     }
@@ -420,16 +406,18 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
         ScriptOwnerCache cache = SourceCache(0x903, exchange);
         ScriptOwnerCache sibling = ScriptOwnerCache.For(
             ScriptOwnerKey.ForScript(0x903, 0x301, 0x401, 0x501),
-            new ScriptPacketTransport(new RejectingExchange()));
+            new ScriptPacketTransport(new RejectingExchange())
+        );
         sibling.UpdateGraphRevision(1);
-        using IDisposable fault = ScriptReferenceHandleRegistry.PushRegisterFaultForTests(
-            () => throw new InvalidOperationException("injected install registry failure"));
+        using IDisposable fault = ScriptReferenceHandleRegistry.PushRegisterFaultForTests(() =>
+            throw new InvalidOperationException("injected install registry failure")
+        );
 
         Assert.Throws<ScriptDispatchFatalException>(() =>
-            ScriptReferenceHandleRegistry.Resolve(
-                cache,
-                Resolved(0x903, 3),
-                (_, _) => ReferenceFactoryResult.Created(candidate = new TestReference())));
+            ScriptReferenceHandleRegistry.Resolve(cache, Resolved(0x903, 3), (_, _) =>
+                ReferenceFactoryResult.Created(candidate = new TestReference())
+            )
+        );
 
         AssertCandidateHandleLive(exchange, candidate!);
         Assert.Throws<InvalidOperationException>(() => cache.UpdateGraphRevision(3));
@@ -450,13 +438,18 @@ public sealed partial class ScriptReferenceHandleInstallTests : IDisposable
             reference.AcaciaReferenceTypeId,
             reference.AcaciaReferenceLayoutId,
             0x500,
-            26);
+            26
+        );
 
-        using (ScriptReferenceHandleRegistry.PushRegisterFaultForTests(
-            () => throw new InvalidOperationException("injected commit registry failure")))
+        using (
+            ScriptReferenceHandleRegistry.PushRegisterFaultForTests(() =>
+                throw new InvalidOperationException("injected commit registry failure")
+            )
+        )
         {
             Assert.Throws<InvalidOperationException>(() =>
-                ScriptReferenceHandleRegistry.RegisterCommitted(owner, reference, handle));
+                ScriptReferenceHandleRegistry.RegisterCommitted(owner, reference, handle)
+            );
         }
 
         Assert.Same(reference, handle.Target);

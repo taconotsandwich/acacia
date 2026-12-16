@@ -7,6 +7,7 @@ internal sealed class TweenPlacements
     private const int ChunkSize = 32;
     internal static TweenPlacements Empty { get; } = new([]);
     private readonly Chunk? _tail;
+
     // A later composition retains structural chunks, never this derived cache.
     private TweenClip.Placement[]? _flat;
 
@@ -18,7 +19,9 @@ internal sealed class TweenPlacements
     }
 
     internal TweenPlacements(TweenClip.Placement[] entries)
-    { _tail = entries.Length == 0 ? null : new(null, entries, entries.Length); }
+    {
+        _tail = entries.Length == 0 ? null : new(null, entries, entries.Length);
+    }
 
     private TweenPlacements(Chunk tail) => _tail = tail;
 
@@ -27,7 +30,8 @@ internal sealed class TweenPlacements
         int count = _tail?.Entries.Length ?? 0;
         bool extend = count < ChunkSize;
         var entries = new TweenClip.Placement[extend ? count + 1 : 1];
-        if (extend) _tail?.Entries.CopyTo(entries, 0);
+        if (extend)
+            _tail?.Entries.CopyTo(entries, 0);
         entries[^1] = placement;
         return new(new Chunk(extend ? _tail?.Previous : _tail, entries, checked((_tail?.Length ?? 0) + 1)));
     }
@@ -36,10 +40,13 @@ internal sealed class TweenPlacements
     {
         get
         {
-            if (_tail is not { } tail) return [];
-            if (tail.Previous is null) return tail.Entries;
+            if (_tail is not { } tail)
+                return [];
+            if (tail.Previous is null)
+                return tail.Entries;
             var existing = Volatile.Read(ref _flat);
-            if (existing is not null) return existing;
+            if (existing is not null)
+                return existing;
             var entries = new TweenClip.Placement[tail.Length];
             int offset = tail.Length;
             for (Chunk? chunk = tail; chunk is not null; chunk = chunk.Previous)

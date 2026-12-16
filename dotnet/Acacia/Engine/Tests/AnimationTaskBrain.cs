@@ -49,7 +49,9 @@ internal sealed class AnimationTaskBrain
         return Oracle.Status;
     }
 
-    /// <summary>Run frames until <paramref name="reached"/> holds, for what takes the asset server its own time.</summary>
+    /// <summary>
+    /// Run frames until <paramref name="reached"/> holds, for what takes the asset server its own time.
+    /// </summary>
     internal LayerStatus RunUntil(Func<bool> reached)
     {
         DateTime giveUp = DateTime.UtcNow.AddSeconds(30);
@@ -67,9 +69,7 @@ internal sealed class AnimationTaskBrain
     /// <summary>End every activation, under deferred commands as a host's script phase does.</summary>
     internal void Stop() => _world.Frame(0f, () => Oracle.Stop());
 
-    internal TaskPlayback Held(uint key) =>
-        Blackboard.Tasks().Keyed(new PlaybackKey(key)).Current!;
+    internal TaskPlayback Held(uint key) => Blackboard.Tasks().Keyed(new PlaybackKey(key)).Current!;
 
-    internal PlaybackResult LastResult(uint key) =>
-        Blackboard.LastPlaybackResult(new PlaybackKey(key));
+    internal PlaybackResult LastResult(uint key) => Blackboard.LastPlaybackResult(new PlaybackKey(key));
 }

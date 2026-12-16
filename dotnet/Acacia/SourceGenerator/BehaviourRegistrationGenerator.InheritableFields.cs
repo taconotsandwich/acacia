@@ -61,7 +61,8 @@ namespace Acacia.SourceGenerator
                 string codeQualifiedName,
                 ulong typeId,
                 IReadOnlyList<FixedNativeFieldInfo>? baseEntryFields,
-                IReadOnlyList<InheritableFieldDescription> declaredFields)
+                IReadOnlyList<InheritableFieldDescription> declaredFields
+            )
             {
                 FullyQualifiedName = fullyQualifiedName;
                 CodeQualifiedName = codeQualifiedName;
@@ -90,14 +91,19 @@ namespace Acacia.SourceGenerator
                 IPropertySymbol? property = owner.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault();
                 if (property == null)
                     continue;
-                fields.Add((
-                    (int)arguments[2].Value!,
-                    new WovenInheritedField(
-                        property,
-                        new FieldDefaultInfo(
-                            (bool)arguments[3].Value!,
-                            (string)arguments[4].Value!,
-                            (string?)arguments[5].Value))));
+                fields.Add(
+                    (
+                        (int)arguments[2].Value!,
+                        new WovenInheritedField(
+                            property,
+                            new FieldDefaultInfo(
+                                (bool)arguments[3].Value!,
+                                (string)arguments[4].Value!,
+                                (string?)arguments[5].Value
+                            )
+                        )
+                    )
+                );
             }
             return fields.OrderBy(field => field.Order).Select(field => field.Field).ToList();
         }
@@ -108,7 +114,10 @@ namespace Acacia.SourceGenerator
         /// <paramref name="baseFirst"/> is set. A woven field whose name a more-derived instance
         /// field takes is dropped, as <see cref="OwnerSerializedFields"/> drops a hidden field.
         /// </summary>
-        private static List<WovenInheritedField> OwnerWovenInheritedFields(INamedTypeSymbol symbol, bool baseFirst = false)
+        private static List<WovenInheritedField> OwnerWovenInheritedFields(
+            INamedTypeSymbol symbol,
+            bool baseFirst = false
+        )
         {
             var declaringTypes = new List<List<WovenInheritedField>>();
             var names = new HashSet<string>(StringComparer.Ordinal);
@@ -134,14 +143,16 @@ namespace Acacia.SourceGenerator
 
         private static IPropertySymbol? GetWrittenWovenInheritedField(IOperation operation)
         {
-            if (GetWriteTarget(operation) is not IPropertyReferenceOperation reference ||
-                reference.Instance == null ||
-                UnwrapDefaultOperation(reference.Instance) is not IInstanceReferenceOperation)
+            if (
+                GetWriteTarget(operation) is not IPropertyReferenceOperation reference
+                || reference.Instance == null
+                || UnwrapDefaultOperation(reference.Instance) is not IInstanceReferenceOperation
+            )
             {
                 return null;
             }
-            return GetWovenInheritedFields(reference.Property.ContainingType).Any(field =>
-                    SymbolEqualityComparer.Default.Equals(field.Property, reference.Property))
+            return GetWovenInheritedFields(reference.Property.ContainingType)
+                .Any(field => SymbolEqualityComparer.Default.Equals(field.Property, reference.Property))
                 ? reference.Property
                 : null;
         }
@@ -149,11 +160,13 @@ namespace Acacia.SourceGenerator
         private static InheritableScriptInfo? GetInheritableScriptInfo(GeneratorSyntaxContext ctx)
         {
             ClassDeclarationSyntax classDecl = (ClassDeclarationSyntax)ctx.Node;
-            if (ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol ||
-                symbol.IsSealed ||
-                symbol.DeclaredAccessibility != Accessibility.Public ||
-                !GeneratorTypes.InheritsFrom(symbol, BehaviourName) ||
-                IsUnsupportedScriptShape(symbol))
+            if (
+                ctx.SemanticModel.GetDeclaredSymbol(classDecl) is not INamedTypeSymbol symbol
+                || symbol.IsSealed
+                || symbol.DeclaredAccessibility != Accessibility.Public
+                || !GeneratorTypes.InheritsFrom(symbol, BehaviourName)
+                || IsUnsupportedScriptShape(symbol)
+            )
             {
                 return null;
             }
@@ -164,15 +177,20 @@ namespace Acacia.SourceGenerator
                 symbol,
                 compilation,
                 referenceBuilder,
-                inheritedView: true);
+                inheritedView: true
+            );
 
             // An abstract base is woven only if all of its state fits the blob prefix. Otherwise its
             // fields stay as they are, and a script inheriting them across assemblies is refused.
-            if (symbol.IsAbstract &&
-                (fixedFields.Count == 0 ||
-                 !fixedFields.All(IsDirectValueField) ||
-                 CollectDynamicFields(symbol, compilation, referenceBuilder).Count != 0 ||
-                 CollectAggregateFields(symbol, compilation, referenceBuilder).Count != 0))
+            if (
+                symbol.IsAbstract
+                && (
+                    fixedFields.Count == 0
+                    || !fixedFields.All(IsDirectValueField)
+                    || CollectDynamicFields(symbol, compilation, referenceBuilder).Count != 0
+                    || CollectAggregateFields(symbol, compilation, referenceBuilder).Count != 0
+                )
+            )
             {
                 return null;
             }
@@ -180,12 +198,11 @@ namespace Acacia.SourceGenerator
             var declaredFields = new List<InheritableFieldDescription>();
             foreach (IFieldSymbol field in symbol.GetMembers().OfType<IFieldSymbol>())
             {
-                if (fixedFields.Any(candidate =>
-                        IsDirectValueField(candidate) && candidate.Name == field.Name))
+                if (fixedFields.Any(candidate => IsDirectValueField(candidate) && candidate.Name == field.Name))
                 {
-                    declaredFields.Add(new InheritableFieldDescription(
-                        field.Name,
-                        GetFieldDefaultInfo(field, compilation)));
+                    declaredFields.Add(
+                        new InheritableFieldDescription(field.Name, GetFieldDefaultInfo(field, compilation))
+                    );
                 }
             }
 
@@ -196,7 +213,8 @@ namespace Acacia.SourceGenerator
                 codeQualifiedName,
                 GeneratorTypes.TypeId(fullyQualifiedName),
                 symbol.IsAbstract ? fixedFields : null,
-                declaredFields);
+                declaredFields
+            );
         }
 
         private static bool IsDirectValueField(FixedNativeFieldInfo field)
@@ -214,9 +232,7 @@ namespace Acacia.SourceGenerator
                 .Select(group => group.First())
                 .OrderBy(script => script.FullyQualifiedName, StringComparer.Ordinal)
                 .ToArray();
-            InheritableScriptInfo[] bases = scripts
-                .Where(script => script.BaseEntryFields != null)
-                .ToArray();
+            InheritableScriptInfo[] bases = scripts.Where(script => script.BaseEntryFields != null).ToArray();
             if (bases.Length == 0 && scripts.All(script => script.DeclaredFields.Count == 0))
                 return null;
 
@@ -231,12 +247,18 @@ namespace Acacia.SourceGenerator
                     InheritableFieldDescription field = script.DeclaredFields[order];
                     string descriptorDefault = GeneratorStrings.Quote(field.Default.DescriptorDefaultValueJson);
                     sb.Append("[assembly: global::Acacia.Engine.AcaciaInheritableField(typeof(")
-                        .Append(script.CodeQualifiedName).Append("), ")
-                        .Append(GeneratorStrings.Quote(field.Name)).Append(", ")
-                        .Append(order.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                        .Append(field.Default.HasInitializer ? "true" : "false").Append(", ")
-                        .Append(GeneratorStrings.Quote(field.Default.DefaultValueJson)).Append(", ")
-                        .Append(descriptorDefault).AppendLine(")]");
+                        .Append(script.CodeQualifiedName)
+                        .Append("), ")
+                        .Append(GeneratorStrings.Quote(field.Name))
+                        .Append(", ")
+                        .Append(order.ToString(CultureInfo.InvariantCulture))
+                        .Append(", ")
+                        .Append(field.Default.HasInitializer ? "true" : "false")
+                        .Append(", ")
+                        .Append(GeneratorStrings.Quote(field.Default.DefaultValueJson))
+                        .Append(", ")
+                        .Append(descriptorDefault)
+                        .AppendLine(")]");
                 }
             }
             if (bases.Length != 0)
@@ -247,7 +269,9 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("    internal static partial class EcsFieldManifest");
                 sb.AppendLine("    {");
                 sb.AppendLine(
-                    $"        internal const string InheritableBasesJson = {GeneratorStrings.Quote(BuildInheritableBasesJson(bases))};");
+                    "        internal const string InheritableBasesJson = "
+                        + $"{GeneratorStrings.Quote(BuildInheritableBasesJson(bases))};"
+                );
                 sb.AppendLine("    }");
                 sb.AppendLine("}");
             }
@@ -271,7 +295,8 @@ namespace Acacia.SourceGenerator
                     bases[i].BaseEntryFields!,
                     Array.Empty<SerializableFieldInfo>(),
                     Array.Empty<AggregateFieldInfo>(),
-                    factoryEligible: null);
+                    factoryEligible: null
+                );
             }
             sb.Append("]}");
             return sb.ToString();

@@ -1,12 +1,10 @@
 using System.Text;
 using System.Text.Json;
-using Acacia.Shared;
 
 namespace Acacia.Weaver.ShippedMetadata;
 
 public static partial class ShippedMetadataCompiler
 {
-
     private static string FieldRoot(string name)
     {
         int separator = name.IndexOf('.');
@@ -19,7 +17,8 @@ public static partial class ShippedMetadataCompiler
         string arrayName,
         string rowKind,
         string primaryKey,
-        string secondaryKey)
+        string secondaryKey
+    )
     {
         var rows = new List<ManifestRow>();
         var primaryOwners = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -29,41 +28,32 @@ public static partial class ShippedMetadataCompiler
             using JsonDocument document = ParseManifest(json, assemblyIdentity, rowKind);
             JsonElement root = document.RootElement;
             ValidateUniqueProperties(root, assemblyIdentity, rowKind, "$root");
-            if (root.ValueKind != JsonValueKind.Object ||
-                !root.TryGetProperty("schemaVersion", out JsonElement schema) ||
-                !schema.TryGetInt32(out int actualSchema) ||
-                actualSchema != expectedSchema ||
-                !root.TryGetProperty(arrayName, out JsonElement values) ||
-                values.ValueKind != JsonValueKind.Array)
+            if (
+                root.ValueKind != JsonValueKind.Object
+                || !root.TryGetProperty("schemaVersion", out JsonElement schema)
+                || !schema.TryGetInt32(out int actualSchema)
+                || actualSchema != expectedSchema
+                || !root.TryGetProperty(arrayName, out JsonElement values)
+                || values.ValueKind != JsonValueKind.Array
+            )
             {
                 throw new WeaverException(
-                    $"assembly '{assemblyIdentity}' has an invalid {rowKind} manifest; expected " +
-                    $"schema {expectedSchema} with an '{arrayName}' array.");
+                    $"assembly '{assemblyIdentity}' has an invalid {rowKind} manifest; expected "
+                        + $"schema {expectedSchema} with an '{arrayName}' array."
+                );
             }
             foreach (JsonElement value in values.EnumerateArray())
             {
                 if (value.ValueKind != JsonValueKind.Object)
                 {
                     throw new WeaverException(
-                        $"assembly '{assemblyIdentity}' has a non-object {rowKind} manifest row.");
+                        $"assembly '{assemblyIdentity}' has a non-object {rowKind} manifest row."
+                    );
                 }
-                string primary = RequireManifestKey(
-                    value,
-                    primaryKey,
-                    assemblyIdentity,
-                    rowKind);
-                string secondary = RequireManifestKey(
-                    value,
-                    secondaryKey,
-                    assemblyIdentity,
-                    rowKind);
+                string primary = RequireManifestKey(value, primaryKey, assemblyIdentity, rowKind);
+                string secondary = RequireManifestKey(value, secondaryKey, assemblyIdentity, rowKind);
                 RegisterManifestKey(primaryOwners, primary, assemblyIdentity, rowKind, primaryKey);
-                RegisterManifestKey(
-                    secondaryOwners,
-                    secondary,
-                    assemblyIdentity,
-                    rowKind,
-                    secondaryKey);
+                RegisterManifestKey(secondaryOwners, secondary, assemblyIdentity, rowKind, secondaryKey);
                 rows.Add(new ManifestRow(primary, secondary, value.Clone()));
             }
         }
@@ -75,9 +65,10 @@ public static partial class ShippedMetadataCompiler
             writer.WriteNumber("schemaVersion", expectedSchema);
             writer.WritePropertyName(arrayName);
             writer.WriteStartArray();
-            foreach (ManifestRow row in rows
-                         .OrderBy(row => row.Primary, StringComparer.Ordinal)
-                         .ThenBy(row => row.Secondary, StringComparer.Ordinal))
+            foreach (
+                ManifestRow row in rows.OrderBy(row => row.Primary, StringComparer.Ordinal)
+                    .ThenBy(row => row.Secondary, StringComparer.Ordinal)
+            )
             {
                 WriteCanonicalJson(writer, row.Value);
             }
@@ -87,10 +78,7 @@ public static partial class ShippedMetadataCompiler
         return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
     }
 
-    private static JsonDocument ParseManifest(
-        string json,
-        string assemblyIdentity,
-        string rowKind)
+    private static JsonDocument ParseManifest(string json, string assemblyIdentity, string rowKind)
     {
         try
         {
@@ -99,44 +87,34 @@ public static partial class ShippedMetadataCompiler
         catch (JsonException error)
         {
             throw new WeaverException(
-                $"assembly '{assemblyIdentity}' has invalid {rowKind} manifest JSON: " +
-                error.Message,
-                error);
+                $"assembly '{assemblyIdentity}' has invalid {rowKind} manifest JSON: " + error.Message,
+                error
+            );
         }
     }
 
-    private static string RequireManifestKey(
-        JsonElement row,
-        string key,
-        string assemblyIdentity,
-        string rowKind)
+    private static string RequireManifestKey(JsonElement row, string key, string assemblyIdentity, string rowKind)
     {
         if (!row.TryGetProperty(key, out JsonElement value))
         {
-            throw new WeaverException(
-                $"assembly '{assemblyIdentity}' {rowKind} row omits '{key}'.");
+            throw new WeaverException($"assembly '{assemblyIdentity}' {rowKind} row omits '{key}'.");
         }
         string text;
         if (string.Equals(key, "typeId", StringComparison.Ordinal))
         {
-            if (value.ValueKind != JsonValueKind.Number ||
-                !value.TryGetUInt64(out ulong typeId) || typeId == 0)
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetUInt64(out ulong typeId) || typeId == 0)
             {
-                throw new WeaverException(
-                    $"assembly '{assemblyIdentity}' {rowKind} row has invalid '{key}'.");
+                throw new WeaverException($"assembly '{assemblyIdentity}' {rowKind} row has invalid '{key}'.");
             }
             text = typeId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
         else
         {
-            text = value.ValueKind == JsonValueKind.String
-                ? value.GetString() ?? string.Empty
-                : string.Empty;
+            text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : string.Empty;
         }
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw new WeaverException(
-                $"assembly '{assemblyIdentity}' {rowKind} row has invalid '{key}'.");
+            throw new WeaverException($"assembly '{assemblyIdentity}' {rowKind} row has invalid '{key}'.");
         }
         return text;
     }
@@ -146,13 +124,15 @@ public static partial class ShippedMetadataCompiler
         string value,
         string assemblyIdentity,
         string rowKind,
-        string key)
+        string key
+    )
     {
         if (owners.TryGetValue(value, out string? previous))
         {
             throw new WeaverException(
-                $"{rowKind} manifest {key} '{value}' conflicts between assemblies " +
-                $"'{previous}' and '{assemblyIdentity}'.");
+                $"{rowKind} manifest {key} '{value}' conflicts between assemblies "
+                    + $"'{previous}' and '{assemblyIdentity}'."
+            );
         }
         owners.Add(value, assemblyIdentity);
     }
@@ -163,8 +143,11 @@ public static partial class ShippedMetadataCompiler
         {
             case JsonValueKind.Object:
                 writer.WriteStartObject();
-                foreach (JsonProperty property in value.EnumerateObject()
-                             .OrderBy(property => property.Name, StringComparer.Ordinal))
+                foreach (
+                    JsonProperty property in value
+                        .EnumerateObject()
+                        .OrderBy(property => property.Name, StringComparer.Ordinal)
+                )
                 {
                     writer.WritePropertyName(property.Name);
                     WriteCanonicalJson(writer, property.Value);
@@ -187,7 +170,8 @@ public static partial class ShippedMetadataCompiler
         JsonElement value,
         string assemblyIdentity,
         string rowKind,
-        string path)
+        string path
+    )
     {
         if (value.ValueKind == JsonValueKind.Object)
         {
@@ -197,14 +181,11 @@ public static partial class ShippedMetadataCompiler
                 if (!names.Add(property.Name))
                 {
                     throw new WeaverException(
-                        $"assembly '{assemblyIdentity}' {rowKind} manifest repeats JSON property " +
-                        $"'{property.Name}' at {path}.");
+                        $"assembly '{assemblyIdentity}' {rowKind} manifest repeats JSON property "
+                            + $"'{property.Name}' at {path}."
+                    );
                 }
-                ValidateUniqueProperties(
-                    property.Value,
-                    assemblyIdentity,
-                    rowKind,
-                    path + "." + property.Name);
+                ValidateUniqueProperties(property.Value, assemblyIdentity, rowKind, path + "." + property.Name);
             }
             return;
         }
@@ -213,11 +194,7 @@ public static partial class ShippedMetadataCompiler
         int index = 0;
         foreach (JsonElement element in value.EnumerateArray())
         {
-            ValidateUniqueProperties(
-                element,
-                assemblyIdentity,
-                rowKind,
-                $"{path}[{index++}]");
+            ValidateUniqueProperties(element, assemblyIdentity, rowKind, $"{path}[{index++}]");
         }
     }
 

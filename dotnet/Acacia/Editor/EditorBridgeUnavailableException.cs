@@ -4,12 +4,8 @@ namespace Acacia.Editor;
 public sealed class EditorBridgeUnavailableException : InvalidOperationException
 {
     public EditorBridgeUnavailableException()
-        : base("Acacia.Editor is a design-time API. The editor bridge has not been installed for this process.")
-    {
-    }
+        : base("Acacia.Editor is a design-time API. The editor bridge has not been installed for this process.") { }
 
     public EditorBridgeUnavailableException(string message)
-        : base(message)
-    {
-    }
+        : base(message) { }
 }

@@ -22,7 +22,4 @@ namespace Acacia.Weaver;
 /// marker (and later stages' field passes) run, matching a compile-time weave of
 /// an assembly the source generator already processed.
 /// </param>
-public sealed record WeaveOptions(
-    string AssemblyPath,
-    IReadOnlyList<string> ReferencePaths,
-    bool Import = false);
+public sealed record WeaveOptions(string AssemblyPath, IReadOnlyList<string> ReferencePaths, bool Import = false);

@@ -23,14 +23,16 @@ public sealed partial class WeaverTests
         "ReadReferenceObjectReferenceAggregateArraySnapshot",
         "AggregateReferenceSnapshotCount",
         "WriteAggregateReferenceArrayWhole",
-        1)]
-    public void reference_array_read_as_a_read_only_list_weaves_to_a_snapshot(
+        1
+    )]
+    public void ReferenceArrayReadAsAReadOnlyListWeavesToASnapshot(
         string manifest,
         string field,
         string helper,
         string callSite,
         string writeWhole,
-        int count)
+        int count
+    )
     {
         string unwoven = StageAggregateCompilerFixture(ReferenceArraySnapshotManifest(manifest));
         string dll = StageAggregateCompilerFixture(ReferenceArraySnapshotManifest(manifest));
@@ -39,9 +41,9 @@ public sealed partial class WeaverTests
         using (var woven = AssemblyDefinition.ReadAssembly(dll))
         {
             TypeDefinition reference = woven.MainModule.GetType(StatefulReferenceImplementationType);
-            MethodDefinition snapshot = Assert.Single(
-                reference.Methods,
-                method => method.Name == $"<{field}>k__ReferenceArraySnapshot");
+            MethodDefinition snapshot = Assert.Single(reference.Methods, method =>
+                method.Name == $"<{field}>k__ReferenceArraySnapshot"
+            );
             Assert.True(snapshot.ReturnType.IsArray);
             Assert.Empty(snapshot.Parameters);
             Assert.Equal(1, CountCalls(snapshot.Body.Instructions, helper));
@@ -56,14 +58,15 @@ public sealed partial class WeaverTests
 
         var loadContext = new AssemblyLoadContext(
             "acacia-reference-array-snapshot-" + Guid.NewGuid().ToString("N"),
-            isCollectible: true);
+            isCollectible: true
+        );
         loadContext.Resolving += (_, name) =>
             name.Name == "Acacia.Engine" ? typeof(Acacia.Engine.AcaciaScript).Assembly : null;
         try
         {
-            Type referenceType = loadContext.LoadFromAssemblyPath(dll).GetType(
-                StatefulReferenceImplementationType,
-                throwOnError: true)!;
+            Type referenceType = loadContext
+                .LoadFromAssemblyPath(dll)
+                .GetType(StatefulReferenceImplementationType, throwOnError: true)!;
             object root = Activator.CreateInstance(referenceType)!;
             Assert.Equal(count, referenceType.GetMethod(callSite)!.Invoke(root, null));
             referenceType.GetMethod(writeWhole)!.Invoke(root, new object?[] { null });
@@ -75,10 +78,11 @@ public sealed partial class WeaverTests
         }
     }
 
-    private static string ReferenceArraySnapshotManifest(string manifest) => manifest switch
-    {
-        "dynamic" => StatefulReferenceAllDynamicManifest(),
-        "collection" => StatefulReferenceCollectionManifest(),
-        _ => StatefulReferenceAggregateRoleManifest(),
-    };
+    private static string ReferenceArraySnapshotManifest(string manifest) =>
+        manifest switch
+        {
+            "dynamic" => StatefulReferenceAllDynamicManifest(),
+            "collection" => StatefulReferenceCollectionManifest(),
+            _ => StatefulReferenceAggregateRoleManifest(),
+        };
 }

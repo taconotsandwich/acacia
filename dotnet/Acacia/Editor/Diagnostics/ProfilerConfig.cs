@@ -4,4 +4,5 @@ public sealed record ProfilerConfig(
     bool Enabled,
     ProfilerDetailLevel DetailLevel,
     bool GpuProfiling,
-    int RingBufferCapacity);
+    int RingBufferCapacity
+);

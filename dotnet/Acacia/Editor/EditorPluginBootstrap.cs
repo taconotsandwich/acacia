@@ -3,14 +3,15 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Acacia.Editor.Authoring;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
 
-/// <summary>CoreCLR entry point used by the native editor shell to load managed editor declarations at startup.</summary>
+/// <summary>
+/// CoreCLR entry point used by the native editor shell to load managed editor declarations at startup.
+/// </summary>
 public static partial class EditorPluginBootstrap
 {
     private static readonly object StartupGate = new();
@@ -92,22 +93,23 @@ public static partial class EditorPluginBootstrap
         }
     }
 
-    private static System.Runtime.InteropServices.GCHandle resultHandle;
-    private static System.Runtime.InteropServices.GCHandle buildFailuresHandle;
-    private static System.Runtime.InteropServices.GCHandle assetFailuresHandle;
-    private static System.Runtime.InteropServices.GCHandle assetPreviewHandle;
-    private static EditorPluginStartupSession? startupSession;
-    private static EditorPluginStartupSession? pendingSession;
-    private static EditorPluginStartupSession? stoppedSession;
-    private static IReadOnlyList<EditorWindowState>? stoppedWindows;
-    private static readonly List<string> nativePlugins = new();
+    private static System.Runtime.InteropServices.GCHandle _resultHandle;
+    private static System.Runtime.InteropServices.GCHandle _buildFailuresHandle;
+    private static System.Runtime.InteropServices.GCHandle _assetFailuresHandle;
+    private static System.Runtime.InteropServices.GCHandle _assetPreviewHandle;
+    private static EditorPluginStartupSession? _startupSession;
+    private static EditorPluginStartupSession? _pendingSession;
+    private static EditorPluginStartupSession? _stoppedSession;
+    private static IReadOnlyList<EditorWindowState>? _stoppedWindows;
+    private static readonly List<string> NativePlugins = new();
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
     public static unsafe int LoadStartupDeclarations(
         byte* pluginPathsJsonPtr,
         int pluginPathsJsonLen,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         if (resultJsonPtr is null || resultJsonLen is null)
         {
@@ -120,7 +122,7 @@ public static partial class EditorPluginBootstrap
 
         try
         {
-            startupError = null;
+            _startupError = null;
             var pluginPaths = DecodePluginPaths(pluginPathsJsonPtr, pluginPathsJsonLen);
             WriteResult(PrepareStartupSession(pluginPaths), resultJsonPtr, resultJsonLen);
             return 0;
@@ -128,7 +130,7 @@ public static partial class EditorPluginBootstrap
         catch (Exception ex)
         {
             var message = ex.ToString();
-            startupError = Encoding.UTF8.GetBytes(message);
+            _startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin bootstrap failed: " + message);
             return -2;
         }
@@ -140,10 +142,10 @@ public static partial class EditorPluginBootstrap
         lock (StartupGate)
         {
             FreeResultHandle();
-            pendingSession?.Dispose();
-            pendingSession = null;
-            stoppedSession = null;
-            stoppedWindows = null;
+            _pendingSession?.Dispose();
+            _pendingSession = null;
+            _stoppedSession = null;
+            _stoppedWindows = null;
         }
     }
 
@@ -157,21 +159,21 @@ public static partial class EditorPluginBootstrap
     {
         try
         {
-            startupError = null;
+            _startupError = null;
             lock (StartupGate)
             {
-                if (pendingSession is null)
+                if (_pendingSession is null)
                 {
                     return -1;
                 }
 
                 FreeResultHandle();
-                var previous = startupSession;
+                var previous = _startupSession;
                 // Stop can refuse while agentic tasks are cancelling; the
                 // running session stays until it succeeds.
-                stoppedWindows = previous?.Stop();
-                startupSession = null;
-                stoppedSession = previous;
+                _stoppedWindows = previous?.Stop();
+                _startupSession = null;
+                _stoppedSession = previous;
             }
 
             return 0;
@@ -179,7 +181,7 @@ public static partial class EditorPluginBootstrap
         catch (Exception ex)
         {
             var message = ex.ToString();
-            startupError = Encoding.UTF8.GetBytes(message);
+            _startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin stop failed: " + message);
             return -2;
         }
@@ -197,7 +199,8 @@ public static partial class EditorPluginBootstrap
         byte* librariesJsonPtr,
         int librariesJsonLen,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         if (resultJsonPtr is null || resultJsonLen is null)
         {
@@ -208,22 +211,22 @@ public static partial class EditorPluginBootstrap
         *resultJsonLen = 0;
         try
         {
-            startupError = null;
+            _startupError = null;
             lock (StartupGate)
             {
-                if (pendingSession is null)
+                if (_pendingSession is null)
                 {
                     return -1;
                 }
 
-                var next = pendingSession;
-                pendingSession = null;
-                var previous = stoppedSession;
-                var windows = stoppedWindows;
-                stoppedSession = null;
-                stoppedWindows = null;
+                var next = _pendingSession;
+                _pendingSession = null;
+                var previous = _stoppedSession;
+                var windows = _stoppedWindows;
+                _stoppedSession = null;
+                _stoppedWindows = null;
                 PublishNativePlugins(DecodeString(librariesJsonPtr, librariesJsonLen));
-                startupSession = next;
+                _startupSession = next;
                 next.Start(previous is not null && next.SharesProjectWith(previous) ? windows : null);
                 WatchUnload(previous, EditorReports.Warn);
                 WriteResult(next.Declarations, resultJsonPtr, resultJsonLen);
@@ -234,7 +237,7 @@ public static partial class EditorPluginBootstrap
         catch (Exception ex)
         {
             var message = ex.ToString();
-            startupError = Encoding.UTF8.GetBytes(message);
+            _startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin commit failed: " + message);
             return -2;
         }
@@ -247,7 +250,8 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(RunStartupHooks))]
     public static unsafe int RunStartupHooks(byte* hookPtr, int hookLen) =>
         WithStartupSession(hookPtr, hookLen, (session, hook) =>
-            session.RunPlayModeHooks(Enum.Parse<EditorHook>(hook, ignoreCase: true)));
+            session.RunPlayModeHooks(Enum.Parse<EditorHook>(hook, ignoreCase: true))
+        );
 
     [UnmanagedCallersOnly(EntryPoint = nameof(RaiseStartupEvent))]
     public static unsafe int RaiseStartupEvent(byte* eventJsonPtr, int eventJsonLen) =>
@@ -263,16 +267,16 @@ public static partial class EditorPluginBootstrap
         byte* stageJsonPtr,
         int stageJsonLen,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         IReadOnlyList<string> failures = Array.Empty<string>();
-        var code = WithStartupSession(
-            stageJsonPtr,
-            stageJsonLen,
-            (session, stageJson) => failures = session.RunBuildProcessors(stageJson));
+        var code = WithStartupSession(stageJsonPtr, stageJsonLen, (session, stageJson) =>
+            failures = session.RunBuildProcessors(stageJson)
+        );
         if (code == 0)
         {
-            PinJson(ref buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+            PinJson(ref _buildFailuresHandle, failures, resultJsonPtr, resultJsonLen);
         }
 
         return code;
@@ -288,16 +292,16 @@ public static partial class EditorPluginBootstrap
         byte* changesJsonPtr,
         int changesJsonLen,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         IReadOnlyList<string> failures = Array.Empty<string>();
-        var code = WithStartupSession(
-            changesJsonPtr,
-            changesJsonLen,
-            (session, changesJson) => failures = session.RunAssetPostprocessors(changesJson));
+        var code = WithStartupSession(changesJsonPtr, changesJsonLen, (session, changesJson) =>
+            failures = session.RunAssetPostprocessors(changesJson)
+        );
         if (code == 0)
         {
-            PinJson(ref assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
+            PinJson(ref _assetFailuresHandle, failures, resultJsonPtr, resultJsonLen);
         }
 
         return code;
@@ -313,16 +317,16 @@ public static partial class EditorPluginBootstrap
         byte* callJsonPtr,
         int callJsonLen,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         AssetPreviewReply reply = new();
-        var code = WithStartupSession(
-            callJsonPtr,
-            callJsonLen,
-            (session, callJson) => reply = session.CallAssetPreview(callJson));
+        var code = WithStartupSession(callJsonPtr, callJsonLen, (session, callJson) =>
+            reply = session.CallAssetPreview(callJson)
+        );
         if (code == 0)
         {
-            PinJson(ref assetPreviewHandle, reply, resultJsonPtr, resultJsonLen);
+            PinJson(ref _assetPreviewHandle, reply, resultJsonPtr, resultJsonLen);
         }
 
         return code;
@@ -333,17 +337,21 @@ public static partial class EditorPluginBootstrap
     {
         try
         {
-            startupError = null;
+            _startupError = null;
             lock (StartupGate)
             {
-                pendingSession?.Dispose();
-                pendingSession = null;
-                startupSession?.Dispose();
-                startupSession = null;
+                _pendingSession?.Dispose();
+                _pendingSession = null;
+                _startupSession?.Dispose();
+                _startupSession = null;
             }
             return 0;
         }
-        catch (Exception error) { startupError = Encoding.UTF8.GetBytes(error.ToString()); return -2; }
+        catch (Exception error)
+        {
+            _startupError = Encoding.UTF8.GetBytes(error.ToString());
+            return -2;
+        }
     }
 
     /// <summary>
@@ -353,7 +361,8 @@ public static partial class EditorPluginBootstrap
     internal static EditorStartupDeclarations LoadStartupDeclarationsForTesting(
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
-        IReadOnlyList<string>? enginePackages = null)
+        IReadOnlyList<string>? enginePackages = null
+    )
     {
         using var session = CreateStartupSessionForTesting(pluginPaths, projectPath, enginePackages: enginePackages);
         return session.Declarations;
@@ -363,10 +372,12 @@ public static partial class EditorPluginBootstrap
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
         EditorWindowStateLocation? state = null,
-        IReadOnlyList<string>? enginePackages = null)
+        IReadOnlyList<string>? enginePackages = null
+    )
     {
         var session = EditorPluginStartupSession.Create(
-            new EditorPluginPaths(pluginPaths, projectPath, enginePackages ?? Array.Empty<string>(), state));
+            new EditorPluginPaths(pluginPaths, projectPath, enginePackages ?? Array.Empty<string>(), state)
+        );
         session.Start(null);
         return session;
     }
@@ -375,9 +386,12 @@ public static partial class EditorPluginBootstrap
     internal static EditorPluginStartupSession ReloadForTesting(
         EditorPluginStartupSession current,
         IReadOnlyList<string> pluginPaths,
-        string? projectPath = null)
+        string? projectPath = null
+    )
     {
-        var next = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>()));
+        var next = EditorPluginStartupSession.Create(
+            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>())
+        );
         var windows = current.Stop();
         next.Start(next.SharesProjectWith(current) ? windows : null);
         return next;
@@ -388,7 +402,8 @@ public static partial class EditorPluginBootstrap
         EditorPluginStartupSession current,
         IReadOnlyList<string> pluginPaths,
         Action<string> warn,
-        out Task unloadWatch)
+        out Task unloadWatch
+    )
     {
         var next = ReloadForTesting(current, pluginPaths);
         unloadWatch = WatchUnload(current, warn);
@@ -397,44 +412,40 @@ public static partial class EditorPluginBootstrap
 
     // The reload replaced `previous`; warn if its code stays loaded.
     private static Task WatchUnload(EditorPluginStartupSession? previous, Action<string> warn) =>
-        previous?.UnloadedContext is { } unloaded
-            ? EditorCodeUnloadWatch.Watch(unloaded, warn)
-            : Task.CompletedTask;
+        previous?.UnloadedContext is { } unloaded ? EditorCodeUnloadWatch.Watch(unloaded, warn) : Task.CompletedTask;
 
     private static EditorStartupDeclarations PrepareStartupSession(EditorPluginPaths pluginPaths)
     {
         lock (StartupGate)
         {
-            pendingSession?.Dispose();
-            pendingSession = null;
-            pendingSession = EditorPluginStartupSession.Create(pluginPaths);
-            return pendingSession.Declarations;
+            _pendingSession?.Dispose();
+            _pendingSession = null;
+            _pendingSession = EditorPluginStartupSession.Create(pluginPaths);
+            return _pendingSession.Declarations;
         }
     }
 
-    private static unsafe int InvokeStartupString(
-        byte* valuePtr,
-        int valueLen,
-        Action<string> callback) =>
+    private static unsafe int InvokeStartupString(byte* valuePtr, int valueLen, Action<string> callback) =>
         WithStartupSession(valuePtr, valueLen, (session, value) => session.Invoke(() => callback(value)));
 
     private static unsafe int WithStartupSession(
         byte* valuePtr,
         int valueLen,
-        Action<EditorPluginStartupSession, string> callback)
+        Action<EditorPluginStartupSession, string> callback
+    )
     {
         try
         {
-            startupError = null;
+            _startupError = null;
             var value = DecodeString(valuePtr, valueLen);
             lock (StartupGate)
             {
-                if (startupSession is null)
+                if (_startupSession is null)
                 {
                     throw new InvalidOperationException("No managed editor startup session is loaded.");
                 }
 
-                callback(startupSession, value);
+                callback(_startupSession, value);
             }
 
             return 0;
@@ -442,7 +453,7 @@ public static partial class EditorPluginBootstrap
         catch (Exception ex)
         {
             var message = ex.ToString();
-            startupError = Encoding.UTF8.GetBytes(message);
+            _startupError = Encoding.UTF8.GetBytes(message);
             Console.Error.WriteLine("Acacia editor plugin invocation failed: " + message);
             return -2;
         }
@@ -461,17 +472,17 @@ public static partial class EditorPluginBootstrap
 
     private static void PublishNativePlugins(string librariesJson)
     {
-        foreach (var name in nativePlugins)
+        foreach (var name in NativePlugins)
         {
             NativeLibraryResolver.UnregisterPluginLibrary(name);
         }
 
-        nativePlugins.Clear();
+        NativePlugins.Clear();
         var libraries = JsonSerializer.Deserialize<Dictionary<string, string>>(librariesJson);
         foreach (var (name, path) in libraries ?? new())
         {
             NativeLibraryResolver.RegisterPluginLibrary(name, path);
-            nativePlugins.Add(name);
+            NativePlugins.Add(name);
         }
     }
 
@@ -487,9 +498,9 @@ public static partial class EditorPluginBootstrap
 
     private static void FreeResultHandle()
     {
-        if (resultHandle.IsAllocated)
+        if (_resultHandle.IsAllocated)
         {
-            resultHandle.Free();
+            _resultHandle.Free();
         }
     }
 
@@ -498,13 +509,15 @@ public static partial class EditorPluginBootstrap
     private static unsafe void WriteResult(
         EditorStartupDeclarations declarations,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(declarations, JsonOptions));
-        resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
+        _resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
             bytes,
-            System.Runtime.InteropServices.GCHandleType.Pinned);
-        *resultJsonPtr = (byte*)resultHandle.AddrOfPinnedObject();
+            System.Runtime.InteropServices.GCHandleType.Pinned
+        );
+        *resultJsonPtr = (byte*)_resultHandle.AddrOfPinnedObject();
         *resultJsonLen = bytes.Length;
     }
 
@@ -514,7 +527,8 @@ public static partial class EditorPluginBootstrap
         ref System.Runtime.InteropServices.GCHandle handle,
         T value,
         byte** resultJsonPtr,
-        int* resultJsonLen)
+        int* resultJsonLen
+    )
     {
         if (handle.IsAllocated)
         {
@@ -524,9 +538,9 @@ public static partial class EditorPluginBootstrap
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value, JsonOptions));
         handle = System.Runtime.InteropServices.GCHandle.Alloc(
             bytes,
-            System.Runtime.InteropServices.GCHandleType.Pinned);
+            System.Runtime.InteropServices.GCHandleType.Pinned
+        );
         *resultJsonPtr = (byte*)handle.AddrOfPinnedObject();
         *resultJsonLen = bytes.Length;
     }
-
 }

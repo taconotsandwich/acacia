@@ -36,26 +36,19 @@ public struct Particle3D
     /// <summary>Angular velocity in radians per second.</summary>
     public float AngularVelocity;
 
-    internal static Particle3D FromFfi(in FfiParticle particle) => new()
-    {
-        Position = new Vector3(particle.Position.X, particle.Position.Y, particle.Position.Z),
-        Velocity = new Vector3(particle.Velocity.X, particle.Velocity.Y, particle.Velocity.Z),
-        Color = new Vector4(particle.Color.R, particle.Color.G, particle.Color.B, particle.Color.A),
-        Age = particle.Age,
-        Lifetime = particle.Lifetime,
-        Size = particle.Size,
-        Rotation = particle.Rotation,
-        AngularVelocity = particle.AngularVelocity,
-    };
+    internal static Particle3D FromFfi(in FfiParticle particle) =>
+        new()
+        {
+            Position = new Vector3(particle.Position.X, particle.Position.Y, particle.Position.Z),
+            Velocity = new Vector3(particle.Velocity.X, particle.Velocity.Y, particle.Velocity.Z),
+            Color = new Vector4(particle.Color.R, particle.Color.G, particle.Color.B, particle.Color.A),
+            Age = particle.Age,
+            Lifetime = particle.Lifetime,
+            Size = particle.Size,
+            Rotation = particle.Rotation,
+            AngularVelocity = particle.AngularVelocity,
+        };
 
     internal readonly FfiParticle ToFfi() =>
-        EmitFlags.PackParticle(
-            Position,
-            Velocity,
-            Color,
-            Age,
-            Lifetime,
-            Size,
-            Rotation,
-            AngularVelocity);
+        EmitFlags.PackParticle(Position, Velocity, Color, Age, Lifetime, Size, Rotation, AngularVelocity);
 }

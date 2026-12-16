@@ -5,12 +5,6 @@
 // A server engine has no InputUser, so a server build gets each asset's
 // FixedStep frames alone, which a ServerRpc can take.
 
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Text;
-
 namespace Acacia.SourceGenerator
 {
     internal sealed class InputActionInfo
@@ -18,6 +12,7 @@ namespace Acacia.SourceGenerator
         public string Name { get; }
         public string ActionType { get; }
         public string ValueType { get; }
+
         /// <summary>The action's `id` key, or null for "&lt;map key&gt;/&lt;name&gt;".</summary>
         public string? Key { get; }
 

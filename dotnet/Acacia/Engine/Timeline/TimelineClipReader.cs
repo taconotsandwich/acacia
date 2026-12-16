@@ -6,5 +6,6 @@ public delegate TClip TimelineClipReader<out TClip>(
     float startTime,
     float duration,
     IReadOnlyDictionary<string, object?> trackEntry,
-    IReadOnlyDictionary<string, object?> clipEntry)
+    IReadOnlyDictionary<string, object?> clipEntry
+)
     where TClip : TimelineClip;

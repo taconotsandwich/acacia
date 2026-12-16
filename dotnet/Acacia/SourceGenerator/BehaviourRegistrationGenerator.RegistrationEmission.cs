@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 using Acacia.Shared;
@@ -52,8 +51,10 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
-                if ((acaciaScript != null && ContainsConcreteSubclass(asm.GlobalNamespace, acaciaScript)) ||
-                    (inputProvider != null && ContainsConcreteSubclass(asm.GlobalNamespace, inputProvider)))
+                if (
+                    (acaciaScript != null && ContainsConcreteSubclass(asm.GlobalNamespace, acaciaScript))
+                    || (inputProvider != null && ContainsConcreteSubclass(asm.GlobalNamespace, inputProvider))
+                )
                 {
                     unwoven.Add(asm.Name);
                 }
@@ -61,9 +62,7 @@ namespace Acacia.SourceGenerator
 
             facades.Sort(StringComparer.Ordinal);
             unwoven.Sort(StringComparer.Ordinal);
-            return new ReferencedModuleScan(
-                ImmutableArray.CreateRange(facades),
-                ImmutableArray.CreateRange(unwoven));
+            return new ReferencedModuleScan(ImmutableArray.CreateRange(facades), ImmutableArray.CreateRange(unwoven));
         }
 
         private static bool AssemblyReferencesEngine(IAssemblySymbol asm)
@@ -82,10 +81,9 @@ namespace Acacia.SourceGenerator
         private static INamedTypeSymbol? FindGeneratedModuleFacade(IAssemblySymbol asm)
         {
             INamespaceSymbol? modulesNs = GetChildNamespace(
-                GetChildNamespace(
-                    GetChildNamespace(asm.GlobalNamespace, "Acacia"),
-                    "Generated"),
-                "Modules");
+                GetChildNamespace(GetChildNamespace(asm.GlobalNamespace, "Acacia"), "Generated"),
+                "Modules"
+            );
             if (modulesNs == null)
                 return null;
 
@@ -200,7 +198,11 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4}, static () => new {b.CodeQualifiedName}());");
+                sb.AppendLine(
+                    $"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL,"
+                        + $" Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4}, static "
+                        + $"() => new {b.CodeQualifiedName}());"
+                );
             }
             AppendScriptMethodTables(sb, behaviours);
             sb.AppendLine("        }");
@@ -211,28 +213,38 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in behaviours)
             {
                 string runtimeName = b.FullyQualifiedName;
-                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, {GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4});");
+                sb.AppendLine(
+                    $"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, Type_{b.TypeId:X16}, "
+                        + $"{GeneratorStrings.Quote(runtimeName)}, 0x{b.CallbackMask:X4});"
+                );
                 if (b.ExecutionOrder != 0)
                 {
-                    sb.AppendLine($"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});");
+                    sb.AppendLine(
+                        $"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});"
+                    );
                 }
-                List<ulong> requiredScripts = b.RequiredComponents
-                    .Where(required => required.ScriptTypeId.HasValue)
+                List<ulong> requiredScripts = b
+                    .RequiredComponents.Where(required => required.ScriptTypeId.HasValue)
                     .Select(required => required.ScriptTypeId!.Value)
                     .ToList();
                 if (requiredScripts.Count > 0)
                 {
-                    sb.Append($"            ScriptRuntime.SetScriptRequiredComponents(0x{b.TypeId:X16}UL, new ulong[] {{ ");
+                    sb.Append(
+                        $"            ScriptRuntime.SetScriptRequiredComponents(0x{b.TypeId:X16}UL, new ulong[] {{ "
+                    );
                     sb.Append(string.Join(", ", requiredScripts.Select(id => $"0x{id:X16}UL")));
                     sb.AppendLine(" });");
                 }
-                List<string> requiredNative = b.RequiredComponents
-                    .Where(required => !required.ScriptTypeId.HasValue)
+                List<string> requiredNative = b
+                    .RequiredComponents.Where(required => !required.ScriptTypeId.HasValue)
                     .Select(required => required.DescriptorKey)
                     .ToList();
                 if (requiredNative.Count > 0)
                 {
-                    sb.Append($"            ScriptRuntime.SetScriptRequiredNativeComponents(0x{b.TypeId:X16}UL, new string[] {{ ");
+                    sb.Append(
+                        $"            ScriptRuntime.SetScriptRequiredNativeComponents(0x{b.TypeId:X16}UL, new string[] "
+                            + $"{{ "
+                    );
                     sb.Append(string.Join(", ", requiredNative.Select(name => GeneratorStrings.Quote(name))));
                     sb.AppendLine(" });");
                 }
@@ -273,7 +285,9 @@ namespace Acacia.SourceGenerator
             // NativeLibrary.SetDllImportResolver is per-assembly, so user-script
             // native imports are only covered if the resolver is installed on
             // THIS (the user game) assembly.
-            sb.AppendLine("            ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);");
+            sb.AppendLine(
+                "            ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);"
+            );
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("#if ACACIA_BROWSER");
@@ -299,13 +313,21 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_script_dispatch_packet\")]");
-            sb.AppendLine("        public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) => ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);");
+            sb.AppendLine(
+                "        public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) => ScriptBridge."
+                    + "InvokeDispatchPacket(packetPtr, packetLen);"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_enter\")]");
-            sb.AppendLine("        public static int NativePlayEnter(nint bufPtr, int bufLen, nint outBufPtrPtr, nint outBufLenPtr) => PlayModeRuntime.InvokeEnter(bufPtr, bufLen, outBufPtrPtr, outBufLenPtr);");
+            sb.AppendLine(
+                "        public static int NativePlayEnter(nint bufPtr, int bufLen, nint outBufPtrPtr, nint "
+                    + "outBufLenPtr) => PlayModeRuntime.InvokeEnter(bufPtr, bufLen, outBufPtrPtr, outBufLenPtr);"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_begin_generation\")]");
-            sb.AppendLine("        public static int NativePlayBeginGeneration() => PlayModeRuntime.InvokeBeginGeneration();");
+            sb.AppendLine(
+                "        public static int NativePlayBeginGeneration() => PlayModeRuntime.InvokeBeginGeneration();"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_play_begin_exit\")]");
             sb.AppendLine("        public static int NativePlayBeginExit() => PlayModeRuntime.InvokeBeginExit();");
@@ -317,13 +339,23 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public static void NativePlayFree(nint ptr) => PlayModeRuntime.InvokeFree(ptr);");
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_load\")]");
-            sb.AppendLine("        public static int NativeDataLoad(nint assetIdPtr, int assetIdLen, ulong typeId, nint payloadPtr, int payloadLen) => DataBridge.InvokeLoadDataAsset(assetIdPtr, assetIdLen, typeId, payloadPtr, payloadLen);");
+            sb.AppendLine(
+                "        public static int NativeDataLoad(nint assetIdPtr, int assetIdLen, ulong typeId, nint "
+                    + "payloadPtr, int payloadLen) => DataBridge.InvokeLoadDataAsset(assetIdPtr, assetIdLen, typeId, "
+                    + "payloadPtr, payloadLen);"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_evict\")]");
-            sb.AppendLine("        public static int NativeDataEvict(nint assetIdPtr, int assetIdLen) => DataBridge.InvokeEvictDataAsset(assetIdPtr, assetIdLen);");
+            sb.AppendLine(
+                "        public static int NativeDataEvict(nint assetIdPtr, int assetIdLen) => DataBridge."
+                    + "InvokeEvictDataAsset(assetIdPtr, assetIdLen);"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_data_reload\")]");
-            sb.AppendLine("        public static int NativeDataReload(nint assetIdPtr, int assetIdLen, nint payloadPtr, int payloadLen) => DataBridge.InvokeReloadDataAsset(assetIdPtr, assetIdLen, payloadPtr, payloadLen);");
+            sb.AppendLine(
+                "        public static int NativeDataReload(nint assetIdPtr, int assetIdLen, nint payloadPtr, int "
+                    + "payloadLen) => DataBridge.InvokeReloadDataAsset(assetIdPtr, assetIdLen, payloadPtr, payloadLen);"
+            );
             sb.AppendLine();
             // ILC only exports [UnmanagedCallersOnly] entry points defined in the
             // ENTRY assembly, and this bootstrap is the entry assembly's whole
@@ -332,10 +364,16 @@ namespace Acacia.SourceGenerator
             // therefore be forwarded here; the engine's own [UnmanagedCallersOnly]
             // twins are never exported from a shared-library publish.
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_register_plugin_library\")]");
-            sb.AppendLine("        public static void NativeRegisterPluginLibrary(nint namePtr, int nameLen, nint pathPtr, int pathLen) => ScriptBridge.InvokeRegisterPluginLibrary(namePtr, nameLen, pathPtr, pathLen);");
+            sb.AppendLine(
+                "        public static void NativeRegisterPluginLibrary(nint namePtr, int nameLen, nint pathPtr, int "
+                    + "pathLen) => ScriptBridge.InvokeRegisterPluginLibrary(namePtr, nameLen, pathPtr, pathLen);"
+            );
             sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_unregister_plugin_library\")]");
-            sb.AppendLine("        public static void NativeUnregisterPluginLibrary(nint namePtr, int nameLen) => ScriptBridge.InvokeUnregisterPluginLibrary(namePtr, nameLen);");
+            sb.AppendLine(
+                "        public static void NativeUnregisterPluginLibrary(nint namePtr, int nameLen) => ScriptBridge."
+                    + "InvokeUnregisterPluginLibrary(namePtr, nameLen);"
+            );
             sb.AppendLine();
             // Native AOT host entry (called from crates/acacia-script-cs/src/hosting/bridge.rs).
             // Calls InitializeForAcaciaHostManaged(), which stays `internal` so it
@@ -387,7 +425,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            {");
             sb.AppendLine("                var message = ex.ToString();");
             sb.AppendLine("                ManagedBootstrapError.Report(message);");
-            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia managed bootstrap failed: \" + message);");
+            sb.AppendLine(
+                "                System.Console.Error.WriteLine(\"Acacia managed bootstrap failed: \" + message);"
+            );
             sb.AppendLine("                return -1;");
             sb.AppendLine("            }");
             sb.AppendLine("        }");
@@ -421,7 +461,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
             sb.AppendLine("            {");
-            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia browser managed bootstrap failed: \" + ex);");
+            sb.AppendLine(
+                "                System.Console.Error.WriteLine(\"Acacia browser managed bootstrap failed: \" + ex);"
+            );
             sb.AppendLine("                return -1;");
             sb.AppendLine("            }");
             sb.AppendLine("        }");
@@ -471,7 +513,10 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            _ => null,");
             sb.AppendLine("        };");
             sb.AppendLine();
-            sb.AppendLine("        internal static bool TryCreateByName(string name, out ulong id, out ushort callbackMask, out AcaciaScript? instance)");
+            sb.AppendLine(
+                "        internal static bool TryCreateByName(string name, out ulong id, out ushort callbackMask, out "
+                    + "AcaciaScript? instance)"
+            );
             sb.AppendLine("        {");
             sb.AppendLine("            switch (name)");
             sb.AppendLine("            {");
@@ -496,6 +541,5 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("}");
             return sb.ToString();
         }
-
     }
 }

@@ -7,19 +7,34 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class RevoluteJoint2D : Joint2D
 {
-    internal RevoluteJoint2D(EntityRef entity) : base(entity) { }
+    internal RevoluteJoint2D(EntityRef entity)
+        : base(entity) { }
 
     /// <summary>The minimum angle limit in radians. Setting also enables limits.</summary>
     public float MinAngle
     {
         get => ReadJoint().MinLimit;
-        set => UpdateJoint((ref FfiJoint2D data) => { data.MinLimit = value; data.HasLimits = 1; });
+        set =>
+            UpdateJoint(
+                (ref FfiJoint2D data) =>
+                {
+                    data.MinLimit = value;
+                    data.HasLimits = 1;
+                }
+            );
     }
 
     /// <summary>The maximum angle limit in radians. Setting also enables limits.</summary>
     public float MaxAngle
     {
         get => ReadJoint().MaxLimit;
-        set => UpdateJoint((ref FfiJoint2D data) => { data.MaxLimit = value; data.HasLimits = 1; });
+        set =>
+            UpdateJoint(
+                (ref FfiJoint2D data) =>
+                {
+                    data.MaxLimit = value;
+                    data.HasLimits = 1;
+                }
+            );
     }
 }

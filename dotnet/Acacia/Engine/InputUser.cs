@@ -29,8 +29,8 @@ public readonly partial struct InputUser : IEquatable<InputUser>
 
     public PlatformUserId PlatformUser => new(NativeMethods.acacia_input_user_platform_user(RequireIndex()));
 
-    public ControlScheme Scheme => ControlScheme.FromName(
-        Input.ReadNativeString(RequireIndex(), NativeMethods.acacia_input_active_scheme));
+    public ControlScheme Scheme =>
+        ControlScheme.FromName(Input.ReadNativeString(RequireIndex(), NativeMethods.acacia_input_active_scheme));
 
     public event InputSchemeChangedHandler SchemeChanged
     {
@@ -44,7 +44,8 @@ public readonly partial struct InputUser : IEquatable<InputUser>
         {
             int index = RequireIndex();
             int count = NativeMethods.acacia_input_paired_devices(index, IntPtr.Zero, 0);
-            if (count <= 0) return Array.Empty<InputDevice>();
+            if (count <= 0)
+                return Array.Empty<InputDevice>();
             uint[] ids = new uint[count];
             fixed (uint* ptr = ids)
             {
@@ -59,11 +60,13 @@ public readonly partial struct InputUser : IEquatable<InputUser>
     {
         byte opened = 0;
         var status = NativeMethods.acacia_input_open_binding_panel(RequireIndex(), (IntPtr)(&opened));
-        if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Input binding panel failed", status));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Input binding panel failed", status));
         return opened != 0;
     }
 
     public void Pair(InputDevice device) => ChangePair(device, true);
+
     public void Unpair(InputDevice device) => ChangePair(device, false);
 
     private void ChangePair(InputDevice device, bool pair)
@@ -78,16 +81,19 @@ public readonly partial struct InputUser : IEquatable<InputUser>
             throw new InvalidOperationException(NativeErrors.Describe("Input device pairing change failed", status));
     }
 
-    private int RequireIndex() => _slot > 0 ? Index
-        : throw new InvalidOperationException("Input user is default; take users from Input.");
+    private int RequireIndex() =>
+        _slot > 0 ? Index : throw new InvalidOperationException("Input user is default; take users from Input.");
 
     /// <summary>
     /// Activates <paramref name="map"/> for this user until the returned context is popped or the
     /// script session ends. Contexts resolve from the highest priority down, and equal priorities
     /// resolve the newest first; <paramref name="blocking"/> decides what lower contexts still see.
     /// </summary>
-    public InputContext PushContext(InputActionMap map, int priority = 0,
-                                    InputBlocking blocking = InputBlocking.BoundControls)
+    public InputContext PushContext(
+        InputActionMap map,
+        int priority = 0,
+        InputBlocking blocking = InputBlocking.BoundControls
+    )
     {
         if (_slot <= 0)
             throw new InvalidOperationException("Input user is default; take users from Input.");

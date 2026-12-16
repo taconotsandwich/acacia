@@ -27,7 +27,8 @@ public sealed partial class PatrolBrain : AgentBrain
     public static BehaviorGraphAsset BuildGraph()
     {
         var builder = new GraphBuilder();
-        builder.Fsm("AI", initial: "Patrol", root: true)
+        builder
+            .Fsm("AI", initial: "Patrol", root: true)
             .State("Patrol", onUpdate: new[] { nameof(Patrol) })
             .State("Rest", onUpdate: new[] { nameof(Rest) })
             .Transition("Patrol", "Rest", condition: nameof(IsTired))

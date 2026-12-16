@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -19,7 +17,8 @@ public sealed class TransitionDescriptor
         float delay = 0f,
         string? condition = null,
         string? guard = null,
-        LayerStatus? onStatus = null)
+        LayerStatus? onStatus = null
+    )
     {
         BehaviorGuards.RequireName(from, nameof(from));
         BehaviorGuards.RequireName(to, nameof(to));
@@ -31,7 +30,8 @@ public sealed class TransitionDescriptor
         {
             throw new ArgumentException(
                 "Body-status transitions must not also declare condition, guard, or delay fields.",
-                nameof(onStatus));
+                nameof(onStatus)
+            );
         }
 
         From = from;
@@ -61,7 +61,10 @@ public sealed class TransitionDescriptor
     /// <summary>Gets an additional guard condition name that must also pass, or <see langword="null"/>.</summary>
     public string? Guard { get; }
 
-    /// <summary>Gets the body-completion status that fires this transition, or <see langword="null"/> for a condition-driven transition.</summary>
+    /// <summary>
+    /// Gets the body-completion status that fires this transition, or <see langword="null"/> for a condition-driven
+    /// transition.
+    /// </summary>
     public LayerStatus? OnStatus { get; }
 
     /// <summary>Gets a value indicating whether this transition matches any source state.</summary>

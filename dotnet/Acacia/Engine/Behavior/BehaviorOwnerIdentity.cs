@@ -1,6 +1,5 @@
 #nullable enable
 
-
 namespace Acacia.Engine.Behavior;
 
 internal readonly struct BehaviorOwnerIdentity
@@ -31,6 +30,7 @@ internal readonly struct BehaviorOwnerIdentity
             owner.GetType(),
             new Entity { Bits = key.EntityBits },
             key.TypeId,
-            key.TableOwnerId);
+            key.TableOwnerId
+        );
     }
 }

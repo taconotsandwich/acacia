@@ -25,11 +25,28 @@ public partial class TreeSerializerTests
 
         // Fields are written in key order: all, first, named, second.
         Assert.Equal(
-            new List<object> { Null(), new Dictionary<string, object> { ["$id"] = 1L, ["$type"] = DashType, ["distance"] = 4.0 } },
-            table["all"]);
+            new List<object>
+            {
+                Null(),
+                new Dictionary<string, object>
+                {
+                    ["$id"] = 1L,
+                    ["$type"] = DashType,
+                    ["distance"] = 4.0,
+                },
+            },
+            table["all"]
+        );
         Assert.Equal(
-            new Dictionary<string, object> { ["$id"] = 2L, ["$type"] = ChainType, ["label"] = "c", ["next"] = Ref(1) },
-            table["first"]);
+            new Dictionary<string, object>
+            {
+                ["$id"] = 2L,
+                ["$type"] = ChainType,
+                ["label"] = "c",
+                ["next"] = Ref(1),
+            },
+            table["first"]
+        );
         Assert.Equal(Ref(1), table["second"]);
     }
 
@@ -59,11 +76,16 @@ public partial class TreeSerializerTests
     [Fact]
     public void References_AWriteRejectsATypeTheModelDoesNotList()
     {
-        var error = Assert.Throws<TreeValueException>(
-            () => TreeSerializer.Write(new TreeAbilityBook { second = new TreeBlink() }));
+        var error = Assert.Throws<TreeValueException>(() =>
+            TreeSerializer.Write(new TreeAbilityBook { second = new TreeBlink() })
+        );
 
         Assert.Equal("second", error.Path);
-        Assert.Contains("is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'", error.Detail, StringComparison.Ordinal);
+        Assert.Contains(
+            "is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'",
+            error.Detail,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -77,7 +99,10 @@ public partial class TreeSerializerTests
         var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
 
         Assert.Equal("all[1]", error.Path);
-        Assert.Equal("'Game.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'.", error.Detail);
+        Assert.Equal(
+            "'Game.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'.",
+            error.Detail
+        );
     }
 
     [Fact]
@@ -118,7 +143,11 @@ public partial class TreeSerializerTests
     [Fact]
     public void Strict_AReusedIdIsAnError()
     {
-        var table = new Dictionary<string, object> { ["first"] = Object(1, DashType), ["second"] = Object(1, DashType) };
+        var table = new Dictionary<string, object>
+        {
+            ["first"] = Object(1, DashType),
+            ["second"] = Object(1, DashType),
+        };
 
         var error = Assert.Throws<TreeValueException>(() => Read<TreeAbilityBook>(table, TreeLoadMode.Strict));
 
@@ -164,7 +193,11 @@ public partial class TreeSerializerTests
             [
                 new TreeDash { distance = 1f },
                 new TreeDash { distance = 2f },
-                new TreeChain { label = "c", next = new TreeDash { distance = 3f } },
+                new TreeChain
+                {
+                    label = "c",
+                    next = new TreeDash { distance = 3f },
+                },
             ];
             var value = new TreeAbilitySet();
             foreach (int index in order)
@@ -193,8 +226,19 @@ public partial class TreeSerializerTests
 
         // `owned` is written first, so `second` is id 1 and `first` id 2.
         Assert.Equal(
-            new List<object> { Ref(1), Ref(2), new Dictionary<string, object> { ["$id"] = 3L, ["$type"] = DashType, ["distance"] = 3.0 } },
-            table["set"]);
+            new List<object>
+            {
+                Ref(1),
+                Ref(2),
+                new Dictionary<string, object>
+                {
+                    ["$id"] = 3L,
+                    ["$type"] = DashType,
+                    ["distance"] = 3.0,
+                },
+            },
+            table["set"]
+        );
     }
 
     private static Dictionary<string, object> Object(long id, string type) => new() { ["$id"] = id, ["$type"] = type };

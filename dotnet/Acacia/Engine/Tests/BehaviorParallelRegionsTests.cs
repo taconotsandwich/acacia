@@ -49,7 +49,8 @@ public class BehaviorParallelRegionsTests
     private static BehaviorGraphDescriptor Graph(
         RootCompletion completion = RootCompletion.Repeat,
         ParallelPolicy policy = ParallelPolicy.RequireAll,
-        BtNode? attack = null)
+        BtNode? attack = null
+    )
     {
         var builder = new GraphBuilder { RootCompletion = completion };
         builder.Bt("Root", root: true).Root(Parallel(policy, Run("Gameplay"), Run("Body")));
@@ -64,15 +65,20 @@ public class BehaviorParallelRegionsTests
         string region,
         string[] states,
         (string From, string To, string When)[] moves,
-        BtNode? attack = null)
+        BtNode? attack = null
+    )
     {
         var fsm = builder.Fsm(region, states[0]);
         foreach (string state in states)
         {
             fsm.State(state, onExit: new[] { $"Leave{state}" }, body: $"{state}Tree");
-            builder.Bt($"{state}Tree").Root(state == "Attacking"
-                ? attack ?? Task(AttackTask, BehaviorTaskConfig.Empty.With("Limit", BehaviorTaskValue.Int(0)))
-                : Task($"{state}Task"));
+            builder
+                .Bt($"{state}Tree")
+                .Root(
+                    state == "Attacking"
+                        ? attack ?? Task(AttackTask, BehaviorTaskConfig.Empty.With("Limit", BehaviorTaskValue.Int(0)))
+                        : Task($"{state}Task")
+                );
         }
 
         foreach ((string from, string to, string when) in moves)
@@ -119,7 +125,9 @@ public class BehaviorParallelRegionsTests
             }
         }
 
-        var conditions = GameplayMoves.Concat(BodyMoves).Select(move => move.When)
+        var conditions = GameplayMoves
+            .Concat(BodyMoves)
+            .Select(move => move.When)
             .Concat(new[] { "LeftWins", "LeftLoses", "RightWins", "RightLoses" });
         foreach (string condition in conditions)
         {
@@ -130,12 +138,12 @@ public class BehaviorParallelRegionsTests
     }
 
     private void AddTask(LeafTable leaves, string task) => leaves.Task(task, () =>
-    {
-        _trace.Add($"task:{task}");
-        _executions[task] = _oracle.LeafExecution;
-        _taskDeltas.Add(_oracle.LeafDeltaTime);
-        return LayerStatus.Running;
-    });
+        {
+            _trace.Add($"task:{task}");
+            _executions[task] = _oracle.LeafExecution;
+            _taskDeltas.Add(_oracle.LeafDeltaTime);
+            return LayerStatus.Running;
+        });
 
     private void Start(BehaviorGraphDescriptor? graph = null)
     {
@@ -187,9 +195,11 @@ public class BehaviorParallelRegionsTests
         Evaluate();
     }
 
-    private void AssertOneExitPerActivation() => Assert.Equal(
-        _events.Where(entry => entry.Hook == "enter").Select(entry => entry.Execution),
-        _events.Where(entry => entry.Hook == "exit").Select(entry => entry.Execution));
+    private void AssertOneExitPerActivation() =>
+        Assert.Equal(
+            _events.Where(entry => entry.Hook == "enter").Select(entry => entry.Execution),
+            _events.Where(entry => entry.Hook == "exit").Select(entry => entry.Execution)
+        );
 
     private IEnumerable<ulong> DeliveredToTask() =>
         _events.Where(entry => entry.Hook == "feedback").Select(entry => entry.Value);
@@ -204,7 +214,8 @@ public class BehaviorParallelRegionsTests
         Assert.Equal(new[] { "task:GroundedTask", "task:LocomotionTask" }, Evaluate());
         Assert.Equal(
             new[] { "Root:bt", "Gameplay:Grounded", "GroundedTree:bt", "Body:Locomotion", "LocomotionTree:bt" },
-            _oracle.CaptureSnapshot().ActivePath);
+            _oracle.CaptureSnapshot().ActivePath
+        );
     }
 
     [Fact]
@@ -215,7 +226,8 @@ public class BehaviorParallelRegionsTests
 
         Assert.Equal(
             new[] { "task:GroundedTask", "exited:GroundedTask:Preempted", "exit:LeaveGrounded", "task:LocomotionTask" },
-            Evaluate("Jumped"));
+            Evaluate("Jumped")
+        );
         Assert.Equal(new[] { "task:AirborneTask", "task:LocomotionTask" }, Evaluate());
         Assert.Equal(locomotion, _executions["LocomotionTask"]);
     }
@@ -227,15 +239,20 @@ public class BehaviorParallelRegionsTests
 
         Assert.Equal(
             new[] { "task:LocomotionTask", "exited:LocomotionTask:Preempted", "exit:LeaveLocomotion" },
-            Evaluate("BodyPivot"));
+            Evaluate("BodyPivot")
+        );
         Assert.Equal(new[] { "task:PivotTask" }, Evaluate());
-        Assert.Equal(new[] { "task:PivotTask", "exited:PivotTask:Preempted", "exit:LeavePivot" }, Evaluate("BodyPivotDone"));
+        Assert.Equal(
+            new[] { "task:PivotTask", "exited:PivotTask:Preempted", "exit:LeavePivot" },
+            Evaluate("BodyPivotDone")
+        );
         Evaluate();
 
         Assert.DoesNotContain(_events, entry => entry.Hook == "exit");
         Assert.Equal(
             new[] { 1, 2, 3, 4, 5 },
-            _events.Where(entry => entry.Hook == "tick" && entry.Execution == attack).Select(entry => entry.Ticks));
+            _events.Where(entry => entry.Hook == "tick" && entry.Execution == attack).Select(entry => entry.Ticks)
+        );
     }
 
     [Fact]
@@ -253,7 +270,8 @@ public class BehaviorParallelRegionsTests
                 "exited:LocomotionTask:Preempted",
                 "exit:LeaveLocomotion",
             },
-            Evaluate("Jumped", "BodyJump"));
+            Evaluate("Jumped", "BodyJump")
+        );
         Assert.Equal(new[] { "task:AirborneTask", "task:JumpTask" }, Evaluate());
     }
 
@@ -306,7 +324,8 @@ public class BehaviorParallelRegionsTests
         Assert.Equal(new ulong[] { 1 }, DeliveredToTask());
         Assert.Equal(
             new[] { (attack, 1UL), (locomotion, 2UL) },
-            _feedback.Select(entry => (entry.Execution, entry.Value)));
+            _feedback.Select(entry => (entry.Execution, entry.Value))
+        );
     }
 
     [Fact]
@@ -324,7 +343,8 @@ public class BehaviorParallelRegionsTests
         Assert.Equal(FeedbackResult.Queued, _oracle.PostFeedback(attack, OutcomeKind, 1));
         Assert.Equal(
             new[] { "exited:test.await-feedback:Completed", "exit:LeaveAttacking", "task:LocomotionTask" },
-            Evaluate());
+            Evaluate()
+        );
 
         Assert.Equal(new[] { 0, 0, 1 }, _events.Where(entry => entry.Hook == "tick").Select(entry => entry.Ticks));
         Assert.Equal((attack, ExitCause.Completed), (_events[^1].Execution, _events[^1].Cause!.Value));
@@ -356,8 +376,15 @@ public class BehaviorParallelRegionsTests
         }
 
         Assert.Equal(
-            new[] { $"exited:{AttackTask}:{cause}", "exit:LeaveAttacking", $"exited:PivotTask:{cause}", "exit:LeavePivot" },
-            TakeTrace());
+            new[]
+            {
+                $"exited:{AttackTask}:{cause}",
+                "exit:LeaveAttacking",
+                $"exited:PivotTask:{cause}",
+                "exit:LeavePivot",
+            },
+            TakeTrace()
+        );
         Assert.Equal((attack, cause), (_events[^1].Execution, _events[^1].Cause!.Value));
         AssertOneExitPerActivation();
     }
@@ -457,7 +484,8 @@ public class BehaviorParallelRegionsTests
                 "exited:LocomotionTask:Preempted",
                 "exit:LeaveLocomotion",
             },
-            Advance(4, "AttackPressed", "BodyPivot"));
+            Advance(4, "AttackPressed", "BodyPivot")
+        );
         foreach (ulong skipped in new ulong[] { 5, 6, 7 })
         {
             Assert.Empty(Advance(skipped));
@@ -508,7 +536,8 @@ public class BehaviorParallelRegionsTests
 
         Assert.Equal(
             new[] { "task:LeftTask", "exited:LeftTask:Preempted", "task:RightTask", "exited:RightTask:Preempted" },
-            Evaluate("LeftWins"));
+            Evaluate("LeftWins")
+        );
         Assert.Equal(ExecutionPhase.Finished, _oracle.Phase);
         Assert.Equal(LayerStatus.Success, _oracle.Status);
     }
@@ -521,7 +550,8 @@ public class BehaviorParallelRegionsTests
 
         Assert.Equal(
             new[] { "task:LeftTask", "exited:LeftTask:Preempted", "task:RightTask", "exited:RightTask:Preempted" },
-            Evaluate("LeftLoses"));
+            Evaluate("LeftLoses")
+        );
         Assert.Equal(ExecutionPhase.Finished, _oracle.Phase);
         Assert.Equal(LayerStatus.Failure, _oracle.Status);
     }

@@ -43,8 +43,16 @@ internal sealed class HttpRoutePattern
                 if (!parameterNames.Add(name))
                     throw new ArgumentException($"Route parameter '{name}' is duplicated.", nameof(pattern));
                 if (catchAll && index != rawSegments.Length - 1)
-                    throw new ArgumentException("A catch-all route parameter must be the final segment.", nameof(pattern));
-                segments.Add(new HttpRouteSegment(name, catchAll ? HttpRouteSegmentKind.CatchAll : HttpRouteSegmentKind.Parameter));
+                    throw new ArgumentException(
+                        "A catch-all route parameter must be the final segment.",
+                        nameof(pattern)
+                    );
+                segments.Add(
+                    new HttpRouteSegment(
+                        name,
+                        catchAll ? HttpRouteSegmentKind.CatchAll : HttpRouteSegmentKind.Parameter
+                    )
+                );
                 continue;
             }
 
@@ -147,9 +155,11 @@ internal sealed class HttpRoutePattern
                 output[written++] = input[read++];
                 continue;
             }
-            if (read + 2 >= input.Length
+            if (
+                read + 2 >= input.Length
                 || !TryHex(input[read + 1], out byte high)
-                || !TryHex(input[read + 2], out byte low))
+                || !TryHex(input[read + 2], out byte low)
+            )
             {
                 throw new ArgumentException("HTTP path segment contains an invalid percent escape.", nameof(value));
             }

@@ -10,4 +10,5 @@ public sealed record AnimationFootPlacementNodeDescriptor(
     IReadOnlyList<BoneIndex> LeftIkChain,
     IReadOnlyList<BoneIndex> RightIkChain,
     BoneIndex Hip,
-    AnimationFootPlacementSettings Settings) : AnimationNodeDescriptor(Id, AnimationNodeKind.FootPlacement);
+    AnimationFootPlacementSettings Settings
+) : AnimationNodeDescriptor(Id, AnimationNodeKind.FootPlacement);

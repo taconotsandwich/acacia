@@ -8,25 +8,32 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 public sealed class StylizedMaterial : Material
 {
-    internal StylizedMaterial(ulong idLo, ulong idHi) : base(idLo, idHi) { }
+    internal StylizedMaterial(ulong idLo, ulong idHi)
+        : base(idLo, idHi) { }
 
-    public StylizedMaterial() : this(GuidToLoHi(Guid.NewGuid()))
+    public StylizedMaterial()
+        : this(GuidToLoHi(Guid.NewGuid()))
     {
         ThrowIfFailed(NativeMethods.acacia_material_create_stylized(IdLo, IdHi, 1f, 1f, 1f, 1f));
     }
 
-    public StylizedMaterial(Color baseColor) : this(GuidToLoHi(Guid.NewGuid()))
+    public StylizedMaterial(Color baseColor)
+        : this(GuidToLoHi(Guid.NewGuid()))
     {
-        ThrowIfFailed(NativeMethods.acacia_material_create_stylized(
-            IdLo,
-            IdHi,
-            baseColor.R,
-            baseColor.G,
-            baseColor.B,
-            baseColor.A));
+        ThrowIfFailed(
+            NativeMethods.acacia_material_create_stylized(
+                IdLo,
+                IdHi,
+                baseColor.R,
+                baseColor.G,
+                baseColor.B,
+                baseColor.A
+            )
+        );
     }
 
-    private StylizedMaterial((ulong lo, ulong hi) id) : base(id.lo, id.hi) { }
+    private StylizedMaterial((ulong lo, ulong hi) id)
+        : base(id.lo, id.hi) { }
 
     public Color ShadeColor
     {
@@ -137,17 +144,14 @@ public sealed class StylizedMaterial : Material
             unsafe
             {
                 byte value;
-                ThrowIfFailed(NativeMethods.acacia_material_get_stylized_double_sided(
-                    IdLo,
-                    IdHi,
-                    (nint)(&value)));
+                ThrowIfFailed(NativeMethods.acacia_material_get_stylized_double_sided(IdLo, IdHi, (nint)(&value)));
                 return value != 0;
             }
         }
-        set => ThrowIfFailed(NativeMethods.acacia_material_set_stylized_double_sided(
-            IdLo,
-            IdHi,
-            value ? (byte)1 : (byte)0));
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_material_set_stylized_double_sided(IdLo, IdHi, value ? (byte)1 : (byte)0)
+            );
     }
 
     private enum StylizedTextureSlot : byte
@@ -184,12 +188,10 @@ public sealed class StylizedMaterial : Material
         unsafe
         {
             byte* assetId = stackalloc byte[16];
-            ThrowIfFailed(NativeMethods.acacia_material_get_stylized_texture(
-                IdLo,
-                IdHi,
-                (byte)slot,
-                (nint)assetId));
-            return AssetRef<TextureAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16))));
+            ThrowIfFailed(NativeMethods.acacia_material_get_stylized_texture(IdLo, IdHi, (byte)slot, (nint)assetId));
+            return AssetRef<TextureAsset>.From(
+                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16)))
+            );
         }
     }
 
@@ -199,11 +201,7 @@ public sealed class StylizedMaterial : Material
         {
             byte* assetId = stackalloc byte[16];
             UuidConvert.ToBigEndian(texture.Id.Value, new Span<byte>(assetId, 16));
-            ThrowIfFailed(NativeMethods.acacia_material_set_stylized_texture(
-                IdLo,
-                IdHi,
-                (byte)slot,
-                (nint)assetId));
+            ThrowIfFailed(NativeMethods.acacia_material_set_stylized_texture(IdLo, IdHi, (byte)slot, (nint)assetId));
         }
     }
 
@@ -211,29 +209,30 @@ public sealed class StylizedMaterial : Material
     {
         unsafe
         {
-            float r, g, b, a;
-            ThrowIfFailed(NativeMethods.acacia_material_get_stylized_color(
-                IdLo,
-                IdHi,
-                (byte)slot,
-                (nint)(&r),
-                (nint)(&g),
-                (nint)(&b),
-                (nint)(&a)));
+            float r,
+                g,
+                b,
+                a;
+            ThrowIfFailed(
+                NativeMethods.acacia_material_get_stylized_color(
+                    IdLo,
+                    IdHi,
+                    (byte)slot,
+                    (nint)(&r),
+                    (nint)(&g),
+                    (nint)(&b),
+                    (nint)(&a)
+                )
+            );
             return new Color(r, g, b, a);
         }
     }
 
     private void WriteColor(StylizedColorSlot slot, Color color)
     {
-        ThrowIfFailed(NativeMethods.acacia_material_set_stylized_color(
-            IdLo,
-            IdHi,
-            (byte)slot,
-            color.R,
-            color.G,
-            color.B,
-            color.A));
+        ThrowIfFailed(
+            NativeMethods.acacia_material_set_stylized_color(IdLo, IdHi, (byte)slot, color.R, color.G, color.B, color.A)
+        );
     }
 
     private float ReadScalar(StylizedScalarSlot slot)
@@ -241,21 +240,13 @@ public sealed class StylizedMaterial : Material
         unsafe
         {
             float value;
-            ThrowIfFailed(NativeMethods.acacia_material_get_stylized_scalar(
-                IdLo,
-                IdHi,
-                (byte)slot,
-                (nint)(&value)));
+            ThrowIfFailed(NativeMethods.acacia_material_get_stylized_scalar(IdLo, IdHi, (byte)slot, (nint)(&value)));
             return value;
         }
     }
 
     private void WriteScalar(StylizedScalarSlot slot, float value)
     {
-        ThrowIfFailed(NativeMethods.acacia_material_set_stylized_scalar(
-            IdLo,
-            IdHi,
-            (byte)slot,
-            value));
+        ThrowIfFailed(NativeMethods.acacia_material_set_stylized_scalar(IdLo, IdHi, (byte)slot, value));
     }
 }

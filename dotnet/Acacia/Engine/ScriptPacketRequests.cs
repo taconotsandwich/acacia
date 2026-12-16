@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal static class ScriptPacketRequests
@@ -8,12 +7,22 @@ internal static class ScriptPacketRequests
         ulong knownOwnerRevision,
         ReadOnlySpan<uint> fieldIds,
         ScriptFetchFlags flags,
-        ulong requestId)
+        ulong requestId
+    )
     {
         owner.Validate();
         RequireRequestId(requestId);
-        if ((flags & ~(ScriptFetchFlags.Fixed | ScriptFetchFlags.AllDynamic |
-            ScriptFetchFlags.ResolveReferences | ScriptFetchFlags.MetadataOnly)) != 0)
+        if (
+            (
+                flags
+                & ~(
+                    ScriptFetchFlags.Fixed
+                    | ScriptFetchFlags.AllDynamic
+                    | ScriptFetchFlags.ResolveReferences
+                    | ScriptFetchFlags.MetadataOnly
+                )
+            ) != 0
+        )
             throw new ArgumentOutOfRangeException(nameof(flags));
         if (fieldIds.Length > ushort.MaxValue || fieldIds.Length > ScriptPacketWire.MaxQueriesOrPatches)
             throw new ArgumentOutOfRangeException(nameof(fieldIds));
@@ -34,12 +43,15 @@ internal static class ScriptPacketRequests
                 knownOwnerRevision,
                 checked((uint)fieldIdsOffset),
                 checked((ushort)fieldIds.Length),
-                flags));
+                flags
+            )
+        );
         for (int index = 0; index < fieldIds.Length; index++)
         {
             System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
                 bytes.AsSpan(fieldIdsOffset + index * sizeof(uint)),
-                fieldIds[index]);
+                fieldIds[index]
+            );
         }
         ScriptPacketWire.WriteHeader(
             bytes,
@@ -55,7 +67,9 @@ internal static class ScriptPacketRequests
                 fieldIds.IsEmpty ? 0 : checked((uint)(used - fieldIdsOffset)),
                 requestId,
                 0,
-                0));
+                0
+            )
+        );
         return new ScriptPacketRequest(bytes);
     }
 
@@ -63,7 +77,8 @@ internal static class ScriptPacketRequests
         ScriptOwnerKey owner,
         ulong expectedOwnerRevision,
         ReadOnlySpan<ScriptFieldPatch> patches,
-        ulong requestId)
+        ulong requestId
+    )
     {
         owner.Validate();
         RequireRequestId(requestId);
@@ -75,7 +90,8 @@ internal static class ScriptPacketRequests
         int ownerOffset = ScriptPacketWire.HeaderSize;
         int patchesOffset = ScriptPacketWire.Align8(ownerOffset + ScriptPacketWire.PatchOwnerSize);
         int cursor = ScriptPacketWire.Align8(
-            checked(patchesOffset + patches.Length * ScriptPacketWire.MutationPatchSize));
+            checked(patchesOffset + patches.Length * ScriptPacketWire.MutationPatchSize)
+        );
         var valueOffsets = new int[patches.Length];
         long ownerBytes = 0;
         for (int index = 0; index < patches.Length; index++)
@@ -85,7 +101,8 @@ internal static class ScriptPacketRequests
             {
                 throw new ArgumentException(
                     "PATCH_NON_REFERENCE does not accept detached-reference patch flags.",
-                    nameof(patches));
+                    nameof(patches)
+                );
             }
             if (patch.Value.Length > ScriptPacketWire.MaxDynamicFieldBytes)
                 throw new ArgumentOutOfRangeException(nameof(patches));
@@ -109,7 +126,9 @@ internal static class ScriptPacketRequests
                 owner,
                 expectedOwnerRevision,
                 checked((uint)patchesOffset),
-                checked((uint)patches.Length)));
+                checked((uint)patches.Length)
+            )
+        );
         for (int index = 0; index < patches.Length; index++)
         {
             ScriptFieldPatch patch = patches[index];
@@ -121,7 +140,9 @@ internal static class ScriptPacketRequests
                     patch.Flags,
                     patch.ExpectedFieldRevision,
                     checked((uint)valueOffset),
-                    checked((uint)patch.Value.Length)));
+                    checked((uint)patch.Value.Length)
+                )
+            );
             if (valueOffset != 0)
                 patch.Value.Span.CopyTo(bytes.AsSpan(valueOffset));
         }
@@ -139,13 +160,16 @@ internal static class ScriptPacketRequests
                 checked((uint)(used - patchesOffset)),
                 requestId,
                 0,
-                0));
+                0
+            )
+        );
         return new ScriptPacketRequest(bytes);
     }
 
     internal static ScriptPacketRequest InstallHandles(
         ReadOnlySpan<ScriptInstallHandleRequestRecord> records,
-        ulong requestId)
+        ulong requestId
+    )
     {
         RequireRequestId(requestId);
         if (records.IsEmpty || records.Length > ScriptPacketWire.MaxQueriesOrPatches)
@@ -166,7 +190,8 @@ internal static class ScriptPacketRequests
         {
             ScriptPacketWire.WriteInstallHandleRequest(
                 bytes.AsSpan(recordsOffset + index * ScriptPacketWire.InstallHandleRequestSize),
-                records[index]);
+                records[index]
+            );
         }
         ScriptPacketWire.WriteHeader(
             bytes,
@@ -182,18 +207,20 @@ internal static class ScriptPacketRequests
                 0,
                 requestId,
                 0,
-                0));
+                0
+            )
+        );
         return new ScriptPacketRequest(bytes);
     }
 
     internal static ScriptPacketRequest TransactionHeader(
         ScriptPacketOpcode opcode,
         ulong requestId,
-        ulong transactionId)
+        ulong transactionId
+    )
     {
         RequireRequestId(requestId);
-        if (opcode is not ScriptPacketOpcode.FetchPrepared and
-            not ScriptPacketOpcode.Abort)
+        if (opcode is not ScriptPacketOpcode.FetchPrepared and not ScriptPacketOpcode.Abort)
         {
             throw new ArgumentOutOfRangeException(nameof(opcode));
         }
@@ -214,7 +241,9 @@ internal static class ScriptPacketRequests
                 0,
                 requestId,
                 transactionId,
-                0));
+                0
+            )
+        );
         return new ScriptPacketRequest(bytes);
     }
 
@@ -225,7 +254,8 @@ internal static class ScriptPacketRequests
         ulong externalTableOwnerId,
         IReadOnlyList<ScriptFieldPatch> patches,
         IReadOnlyList<ScriptAdoptionNodeData> nodes,
-        ulong requestId)
+        ulong requestId
+    )
     {
         owner.Validate();
         RequireRequestId(requestId);
@@ -241,10 +271,13 @@ internal static class ScriptPacketRequests
         long stagedOwnerBytes = 0;
         foreach (ScriptFieldPatch patch in patches)
         {
-            if (patch.FieldId == 0 || patch.FieldId <= previousPatchId ||
-                patch.ExpectedFieldRevision == 0 ||
-                (patch.Flags & ~ScriptMutationPatchFlags.DetachedReferenceIds) != 0 ||
-                patch.Value.Length > ScriptPacketWire.MaxDynamicFieldBytes)
+            if (
+                patch.FieldId == 0
+                || patch.FieldId <= previousPatchId
+                || patch.ExpectedFieldRevision == 0
+                || (patch.Flags & ~ScriptMutationPatchFlags.DetachedReferenceIds) != 0
+                || patch.Value.Length > ScriptPacketWire.MaxDynamicFieldBytes
+            )
             {
                 throw new ArgumentException("Prepare patches are not canonical.", nameof(patches));
             }
@@ -257,10 +290,14 @@ internal static class ScriptPacketRequests
         {
             ScriptAdoptionNodeData node = nodes[nodeIndex]
                 ?? throw new ArgumentException("Prepare contains a null adoption node.", nameof(nodes));
-            if (node.LocalId != checked((uint)nodeIndex + 1) ||
-                node.ConcreteTypeId == 0 || node.ExpectedLayoutId == 0 ||
-                node.Reference is null || node.DynamicFields is null ||
-                node.FixedBytes.Length > ScriptPacketWire.MaxFixedBlobBytes)
+            if (
+                node.LocalId != checked((uint)nodeIndex + 1)
+                || node.ConcreteTypeId == 0
+                || node.ExpectedLayoutId == 0
+                || node.Reference is null
+                || node.DynamicFields is null
+                || node.FixedBytes.Length > ScriptPacketWire.MaxFixedBlobBytes
+            )
             {
                 throw new ArgumentException("Prepare adoption nodes are not canonical.", nameof(nodes));
             }
@@ -268,8 +305,13 @@ internal static class ScriptPacketRequests
             uint previousFieldId = 0;
             foreach (ScriptAdoptionFieldData field in node.DynamicFields)
             {
-                if (field is null || field.FieldId == 0 || field.FieldId <= previousFieldId ||
-                    field.Flags != 0 || field.Data.Length > ScriptPacketWire.MaxDynamicFieldBytes)
+                if (
+                    field is null
+                    || field.FieldId == 0
+                    || field.FieldId <= previousFieldId
+                    || field.Flags != 0
+                    || field.Data.Length > ScriptPacketWire.MaxDynamicFieldBytes
+                )
                     throw new ArgumentException("Prepare adoption fields are not canonical.", nameof(nodes));
                 previousFieldId = field.FieldId;
                 fieldCount = checked(fieldCount + 1);
@@ -283,21 +325,26 @@ internal static class ScriptPacketRequests
 
         int prepareOffset = ScriptPacketWire.HeaderSize;
         int patchesOffset = ScriptPacketWire.Align8(prepareOffset + ScriptPacketWire.PrepareSize);
-        int nodesOffset = nodes.Count == 0
-            ? 0
-            : ScriptPacketWire.Align8(
-                checked(patchesOffset + patches.Count * ScriptPacketWire.MutationPatchSize));
-        int nodeFieldsOffset = fieldCount == 0
-            ? 0
-            : ScriptPacketWire.Align8(
-                checked((nodesOffset == 0
-                    ? patchesOffset + patches.Count * ScriptPacketWire.MutationPatchSize
-                    : nodesOffset + nodes.Count * ScriptPacketWire.AdoptNodeSize)));
-        int metadataEnd = nodeFieldsOffset != 0
-            ? checked(nodeFieldsOffset + fieldCount * ScriptPacketWire.AdoptFieldSize)
-            : nodesOffset != 0
-                ? checked(nodesOffset + nodes.Count * ScriptPacketWire.AdoptNodeSize)
-                : checked(patchesOffset + patches.Count * ScriptPacketWire.MutationPatchSize);
+        int nodesOffset =
+            nodes.Count == 0
+                ? 0
+                : ScriptPacketWire.Align8(checked(patchesOffset + patches.Count * ScriptPacketWire.MutationPatchSize));
+        int nodeFieldsOffset =
+            fieldCount == 0
+                ? 0
+                : ScriptPacketWire.Align8(
+                    checked(
+                        (
+                            nodesOffset == 0
+                                ? patchesOffset + patches.Count * ScriptPacketWire.MutationPatchSize
+                                : nodesOffset + nodes.Count * ScriptPacketWire.AdoptNodeSize
+                        )
+                    )
+                );
+        int metadataEnd =
+            nodeFieldsOffset != 0 ? checked(nodeFieldsOffset + fieldCount * ScriptPacketWire.AdoptFieldSize)
+            : nodesOffset != 0 ? checked(nodesOffset + nodes.Count * ScriptPacketWire.AdoptNodeSize)
+            : checked(patchesOffset + patches.Count * ScriptPacketWire.MutationPatchSize);
         int cursor = ScriptPacketWire.Align8(metadataEnd);
         var patchValueOffsets = new int[patches.Count];
         for (int index = 0; index < patches.Count; index++)
@@ -346,7 +393,9 @@ internal static class ScriptPacketRequests
                 checked((uint)nodesOffset),
                 checked((uint)nodes.Count),
                 checked((uint)nodeFieldsOffset),
-                checked((uint)fieldCount)));
+                checked((uint)fieldCount)
+            )
+        );
         for (int index = 0; index < patches.Count; index++)
         {
             ScriptFieldPatch patch = patches[index];
@@ -358,7 +407,9 @@ internal static class ScriptPacketRequests
                     patch.Flags,
                     patch.ExpectedFieldRevision,
                     checked((uint)valueOffset),
-                    checked((uint)patch.Value.Length)));
+                    checked((uint)patch.Value.Length)
+                )
+            );
             if (valueOffset != 0)
                 patch.Value.Span.CopyTo(bytes.AsSpan(valueOffset));
         }
@@ -376,21 +427,24 @@ internal static class ScriptPacketRequests
                     node.ExpectedLayoutId,
                     checked((uint)fixedOffset),
                     checked((uint)node.FixedBytes.Length),
-                    checked((uint)node.DynamicFields.Count)));
+                    checked((uint)node.DynamicFields.Count)
+                )
+            );
             if (fixedOffset != 0)
                 node.FixedBytes.Span.CopyTo(bytes.AsSpan(fixedOffset));
             foreach (ScriptAdoptionFieldData field in node.DynamicFields)
             {
                 int dataOffset = nodeFieldOffsets[flattenedFieldIndex];
                 ScriptPacketWire.WriteAdoptField(
-                    bytes.AsSpan(
-                        nodeFieldsOffset + flattenedFieldIndex * ScriptPacketWire.AdoptFieldSize),
+                    bytes.AsSpan(nodeFieldsOffset + flattenedFieldIndex * ScriptPacketWire.AdoptFieldSize),
                     new ScriptAdoptFieldRecord(
                         node.LocalId,
                         field.FieldId,
                         checked((uint)dataOffset),
                         checked((uint)field.Data.Length),
-                        field.Flags));
+                        field.Flags
+                    )
+                );
                 if (dataOffset != 0)
                     field.Data.Span.CopyTo(bytes.AsSpan(dataOffset));
                 flattenedFieldIndex++;
@@ -410,7 +464,9 @@ internal static class ScriptPacketRequests
                 checked((uint)(used - patchesOffset)),
                 requestId,
                 0,
-                0));
+                0
+            )
+        );
         return new ScriptPacketRequest(bytes);
     }
 
@@ -418,26 +474,26 @@ internal static class ScriptPacketRequests
         ScriptCommitBodyRecord body,
         IReadOnlyList<ScriptCommitHandleRecord> handles,
         ulong requestId,
-        ulong transactionId)
+        ulong transactionId
+    )
     {
         RequireRequestId(requestId);
         if (transactionId == 0)
             throw new ArgumentOutOfRangeException(nameof(transactionId));
         ArgumentNullException.ThrowIfNull(handles);
-        if (handles.Count > ScriptPacketWire.MaxAdoptedNodes ||
-            body.HandleCount != handles.Count || body.Flags != 0)
+        if (handles.Count > ScriptPacketWire.MaxAdoptedNodes || body.HandleCount != handles.Count || body.Flags != 0)
         {
             throw new ArgumentOutOfRangeException(nameof(handles));
         }
         int bodyOffset = ScriptPacketWire.HeaderSize;
-        int handlesOffset = handles.Count == 0
-            ? 0
-            : ScriptPacketWire.Align8(bodyOffset + ScriptPacketWire.CommitBodySize);
+        int handlesOffset =
+            handles.Count == 0 ? 0 : ScriptPacketWire.Align8(bodyOffset + ScriptPacketWire.CommitBodySize);
         if (body.HandlesOffset != handlesOffset)
             throw new ArgumentException("Commit body handle offset is not canonical.", nameof(body));
-        int used = handles.Count == 0
-            ? bodyOffset + ScriptPacketWire.CommitBodySize
-            : checked(handlesOffset + handles.Count * ScriptPacketWire.CommitHandleSize);
+        int used =
+            handles.Count == 0
+                ? bodyOffset + ScriptPacketWire.CommitBodySize
+                : checked(handlesOffset + handles.Count * ScriptPacketWire.CommitHandleSize);
         RequirePacketSize(used);
         var bytes = new byte[used];
         ScriptPacketWire.WriteCommitBody(bytes.AsSpan(bodyOffset), body);
@@ -450,7 +506,8 @@ internal static class ScriptPacketRequests
             previousLocalId = handle.LocalId;
             ScriptPacketWire.WriteCommitHandle(
                 bytes.AsSpan(handlesOffset + index * ScriptPacketWire.CommitHandleSize),
-                handle);
+                handle
+            );
         }
         ScriptPacketWire.WriteHeader(
             bytes,
@@ -466,7 +523,9 @@ internal static class ScriptPacketRequests
                 handlesOffset == 0 ? 0 : checked((uint)(used - handlesOffset)),
                 requestId,
                 transactionId,
-                0));
+                0
+            )
+        );
         return new ScriptPacketRequest(bytes);
     }
 

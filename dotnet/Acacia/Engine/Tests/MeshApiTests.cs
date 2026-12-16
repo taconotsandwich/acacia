@@ -1,7 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -20,23 +19,15 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class MeshApiTests
 {
-    private static Vector3[] Triangle() => new[]
-    {
-        new Vector3(0f, 0f, 0f),
-        new Vector3(1f, 0f, 0f),
-        new Vector3(0f, 1f, 0f),
-    };
+    private static Vector3[] Triangle() =>
+        new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 1f, 0f) };
 
     [Fact]
     public void Create_RejectsEmptyPositions()
     {
         Assert.Throws<ArgumentException>(() =>
         {
-            var data = new MeshData
-            {
-                Positions = ReadOnlySpan<Vector3>.Empty,
-                Indices = new uint[] { 0, 1, 2 },
-            };
+            var data = new MeshData { Positions = ReadOnlySpan<Vector3>.Empty, Indices = new uint[] { 0, 1, 2 } };
             Mesh.Create(in data);
         });
     }
@@ -46,11 +37,7 @@ public class MeshApiTests
     {
         Assert.Throws<ArgumentException>(() =>
         {
-            var data = new MeshData
-            {
-                Positions = Triangle(),
-                Indices = ReadOnlySpan<uint>.Empty,
-            };
+            var data = new MeshData { Positions = Triangle(), Indices = ReadOnlySpan<uint>.Empty };
             Mesh.Create(in data);
         });
     }
@@ -60,11 +47,7 @@ public class MeshApiTests
     {
         Assert.Throws<ArgumentException>(() =>
         {
-            var data = new MeshData
-            {
-                Positions = Triangle(),
-                Indices = new uint[] { 0, 1 },
-            };
+            var data = new MeshData { Positions = Triangle(), Indices = new uint[] { 0, 1 } };
             Mesh.Create(in data);
         });
     }
@@ -74,11 +57,7 @@ public class MeshApiTests
     {
         Assert.Throws<ArgumentException>(() =>
         {
-            var data = new MeshData
-            {
-                Positions = Triangle(),
-                Indices = new uint[] { 0, 1, 9 },
-            };
+            var data = new MeshData { Positions = Triangle(), Indices = new uint[] { 0, 1, 9 } };
             Mesh.Create(in data);
         });
     }
@@ -133,11 +112,7 @@ public class MeshApiTests
     {
         Assert.Throws<ArgumentException>(() =>
         {
-            var data = new MeshData
-            {
-                Positions = Triangle(),
-                Indices = new uint[] { 0, 1, 2 },
-            };
+            var data = new MeshData { Positions = Triangle(), Indices = new uint[] { 0, 1, 2 } };
             Mesh.Update(AssetRef<MeshAsset>.Empty, in data);
         });
     }
@@ -149,11 +124,7 @@ public class MeshApiTests
         // before any FFI crossing.
         Assert.Throws<ArgumentException>(() =>
         {
-            var data = new MeshData
-            {
-                Positions = Triangle(),
-                Indices = new uint[] { 0, 1 },
-            };
+            var data = new MeshData { Positions = Triangle(), Indices = new uint[] { 0, 1 } };
             Mesh.Update(AssetRef<MeshAsset>.From(Guid.NewGuid()), in data);
         });
     }
@@ -174,11 +145,14 @@ public class MeshApiTests
         // realistic boundary other engine APIs hit in unit tests. If the runtime
         // dylib was not built, the FFI resolver throws too; either way the call
         // is wired, never a silent success on bad state.
-        if (!NativeFfiFixture.IsAvailable(
+        if (
+            !NativeFfiFixture.IsAvailable(
                 "rendering.mesh-create",
                 "acacia_mesh_create_from_data",
                 "acacia_error_get_last",
-                "acacia_error_clear"))
+                "acacia_error_clear"
+            )
+        )
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         // MeshData is a ref struct, so it cannot be captured by an Assert.Throws

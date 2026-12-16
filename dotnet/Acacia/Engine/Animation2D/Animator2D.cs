@@ -14,7 +14,11 @@ namespace Acacia.Engine.Animation2D;
 /// </remarks>
 public sealed partial class Animator2D : Component2D
 {
-    internal Animator2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal Animator2D(EntityRef entity)
+    {
+        Entity = entity;
+        Transform2D = Transform2D.For(entity.Inner);
+    }
 
     /// <summary>Return the entity's native Animator2D wrapper, throwing if absent.</summary>
     public static Animator2D Of(EntityRef entity) =>
@@ -38,18 +42,15 @@ public sealed partial class Animator2D : Component2D
             throw new ArgumentException("Animation clip reference must not be empty.", nameof(clip));
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(idBytes, 16));
-        StatusCode status = NativeMethods.acacia_animator2d_play(
-            Entity.Inner, (IntPtr)idBytes);
+        StatusCode status = NativeMethods.acacia_animator2d_play(Entity.Inner, (IntPtr)idBytes);
         ThrowIfFailed(status);
     }
 
     /// <summary>Pause playback. The playhead position is preserved.</summary>
-    public void Pause() =>
-        ThrowIfFailed(NativeMethods.acacia_animator2d_pause(Entity.Inner));
+    public void Pause() => ThrowIfFailed(NativeMethods.acacia_animator2d_pause(Entity.Inner));
 
     /// <summary>Resume playback from the current playhead position.</summary>
-    public void Resume() =>
-        ThrowIfFailed(NativeMethods.acacia_animator2d_resume(Entity.Inner));
+    public void Resume() => ThrowIfFailed(NativeMethods.acacia_animator2d_resume(Entity.Inner));
 
     /// <summary>
     /// Playback speed multiplier. <c>1.0</c> = forward normal, values below
@@ -61,22 +62,25 @@ public sealed partial class Animator2D : Component2D
         {
             if (!float.IsFinite(value))
                 throw new ArgumentOutOfRangeException(nameof(value), value, "Speed must be finite.");
-            ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(
-                Entity.Inner, value));
+            ThrowIfFailed(NativeMethods.acacia_animator2d_set_speed(Entity.Inner, value));
         }
     }
 
     /// <summary>Clock domain name driving this animator (<c>"game"</c> by default).</summary>
     public unsafe string Clock
     {
-        get => ClockNameCodec.ReadClockName(
-            (ptr, cap, len) => NativeMethods.acacia_animator2d_get_clock(Entity.Inner, ptr, cap, len),
-            ThrowIfFailed);
-        set => ClockNameCodec.WriteClockName(
-            value,
-            allowEmpty: false,
-            (ptr, len) => NativeMethods.acacia_animator2d_set_clock(Entity.Inner, ptr, len),
-            ThrowIfFailed);
+        get =>
+            ClockNameCodec.ReadClockName(
+                (ptr, cap, len) => NativeMethods.acacia_animator2d_get_clock(Entity.Inner, ptr, cap, len),
+                ThrowIfFailed
+            );
+        set =>
+            ClockNameCodec.WriteClockName(
+                value,
+                allowEmpty: false,
+                (ptr, len) => NativeMethods.acacia_animator2d_set_clock(Entity.Inner, ptr, len),
+                ThrowIfFailed
+            );
     }
 
     /// <summary>
@@ -87,8 +91,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             byte finished = 0;
-            StatusCode status = NativeMethods.acacia_animator2d_just_finished(
-                Entity.Inner, (IntPtr)(&finished));
+            StatusCode status = NativeMethods.acacia_animator2d_just_finished(Entity.Inner, (IntPtr)(&finished));
             ThrowIfFailed(status);
             return ReadBoolByte(finished, nameof(JustFinished));
         }
@@ -103,8 +106,7 @@ public sealed partial class Animator2D : Component2D
         get
         {
             int frame = -1;
-            StatusCode status = NativeMethods.acacia_animator2d_current_frame(
-                Entity.Inner, (IntPtr)(&frame));
+            StatusCode status = NativeMethods.acacia_animator2d_current_frame(Entity.Inner, (IntPtr)(&frame));
             ThrowIfFailed(status);
             if (frame < -1)
                 throw new InvalidOperationException($"Animator2D current frame returned invalid index {frame}.");
@@ -122,7 +124,6 @@ public sealed partial class Animator2D : Component2D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Native Animator2D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native Animator2D call failed", status));
     }
 }

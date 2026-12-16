@@ -13,35 +13,40 @@ public class NodeBatchApiTests
             nameof(Node.GetEnabled),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
-            typeof(Span<bool>));
+            typeof(Span<bool>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.SetEnabled),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
-            typeof(ReadOnlySpan<bool>));
+            typeof(ReadOnlySpan<bool>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetEnabledInTree),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
-            typeof(Span<bool>));
+            typeof(Span<bool>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetParents),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
-            typeof(Span<Node>));
+            typeof(Span<Node>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetChildCounts),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
-            typeof(Span<int>));
+            typeof(Span<int>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Node),
@@ -49,7 +54,8 @@ public class NodeBatchApiTests
             typeof(void),
             typeof(ReadOnlySpan<Node>),
             typeof(ReadOnlySpan<int>),
-            typeof(Span<Node>));
+            typeof(Span<Node>)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(Node),
@@ -58,17 +64,19 @@ public class NodeBatchApiTests
             typeof(ReadOnlySpan<Node>),
             typeof(Span<int>),
             typeof(Span<Node>),
-            typeof(int));
+            typeof(int)
+        );
 
         AssertNoPublicStaticMethod(
             typeof(World),
             nameof(World.FindTagsBatch),
             typeof(void),
             typeof(ReadOnlySpan<string>),
-                typeof(ActivityPolicy),
+            typeof(ActivityPolicy),
             typeof(Span<int>),
             typeof(Span<Node>),
-            typeof(int));
+            typeof(int)
+        );
     }
 
     [Fact]
@@ -92,12 +100,24 @@ public class NodeBatchApiTests
         Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(nodes, Array.Empty<int>(), new Node?[1], 1));
         Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(nodes, new int[1], Array.Empty<Node?>(), 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Node.GetChildrenInternal(nodes, new int[1], new Node?[1], 0));
-        Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(new Node[] { null! }, new int[1], new Node?[1], 1));
-        Assert.Throws<ArgumentException>(() => World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, Array.Empty<int>(), new Node?[1], 1));
-        Assert.Throws<ArgumentException>(() => World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), -1));
-        Assert.Throws<ArgumentException>(() => World.FindTagsBatch(new[] { "" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0));
-        Assert.Throws<ArgumentNullException>(() => World.FindTagsBatch(new string[] { null! }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0));
+        Assert.Throws<ArgumentException>(() =>
+            Node.GetChildrenInternal(new Node[] { null! }, new int[1], new Node?[1], 1)
+        );
+        Assert.Throws<ArgumentException>(() =>
+            World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, Array.Empty<int>(), new Node?[1], 1)
+        );
+        Assert.Throws<ArgumentException>(() =>
+            World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 1)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            World.FindTagsBatch(new[] { "Enemies" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), -1)
+        );
+        Assert.Throws<ArgumentException>(() =>
+            World.FindTagsBatch(new[] { "" }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0)
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            World.FindTagsBatch(new string[] { null! }, ActivityPolicy.Active, new int[1], Array.Empty<Node?>(), 0)
+        );
     }
 
     [Fact]
@@ -113,16 +133,20 @@ public class NodeBatchApiTests
         World.FindTagsBatch(Array.Empty<string>(), ActivityPolicy.Active, Array.Empty<int>(), Array.Empty<Node?>(), 0);
     }
 
-    private static void AssertNoPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
+    private static void AssertNoPublicStaticMethod(
+        Type hostType,
+        string name,
+        Type returnType,
+        params Type[] parameterTypes
+    )
     {
         var method = hostType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .SingleOrDefault(candidate =>
                 candidate.Name == name
                 && candidate.ReturnType == returnType
-                && candidate.GetParameters()
-                    .Select(parameter => parameter.ParameterType)
-                    .SequenceEqual(parameterTypes));
+                && candidate.GetParameters().Select(parameter => parameter.ParameterType).SequenceEqual(parameterTypes)
+            );
 
         Assert.Null(method);
     }

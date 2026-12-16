@@ -10,7 +10,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void ScriptMethodTables_ListCallableParameterlessVoidMethods()
     {
-        GeneratorRunResult result = RunBehaviourGenerator("""
+        GeneratorRunResult result = RunBehaviourGenerator(
+            """
             using System;
             using Acacia.Engine;
 
@@ -47,23 +48,28 @@ public partial class SourceGeneratorTests
             }
             """,
             out Compilation output,
-            out ImmutableArray<Diagnostic> diagnostics);
+            out ImmutableArray<Diagnostic> diagnostics
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            output.GetDiagnostics(TestContext.Current.CancellationToken),
-            d => d.Severity == DiagnosticSeverity.Error || d.Id is "CS0612" or "CS0618");
-        string registration = Assert.Single(
-                result.GeneratedSources,
-                s => s.HintName == "ScriptRegistration.g.cs")
+        Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error || d.Id is "CS0612" or "CS0618"
+        );
+        string registration = Assert
+            .Single(result.GeneratedSources, s => s.HintName == "ScriptRegistration.g.cs")
             .SourceText.ToString();
 
-        Assert.Contains("RegisterScriptMethods<global::Game.LevelEvents>(\"LevelEvents\", \"Game.LevelEvents\",", registration);
+        Assert.Contains(
+            "RegisterScriptMethods<global::Game.LevelEvents>(\"LevelEvents\", \"Game.LevelEvents\",",
+            registration
+        );
         Assert.DoesNotContain("\"Game.Quiet\", static method", registration);
         Assert.Equal(
             new[] { "Arm", "Explode", "FromBase", "Old", "Ping", "Shared", "event" },
-            Regex.Matches(registration, "\"(\\w+)\" => static script => script\\.@?\\1\\(\\),")
-                .Select(match => match.Groups[1].Value));
+            Regex
+                .Matches(registration, "\"(\\w+)\" => static script => script\\.@?\\1\\(\\),")
+                .Select(match => match.Groups[1].Value)
+        );
         Assert.Contains("script.@event()", registration);
         EmitImage(output);
     }

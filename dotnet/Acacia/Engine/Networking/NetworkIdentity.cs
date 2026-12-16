@@ -18,8 +18,10 @@ public readonly record struct NetworkIdentity
     {
         get
         {
-            if (!IsValid) return false;
-            if (Network.IsServer && !Owner.IsValid) return true;
+            if (!IsValid)
+                return false;
+            if (Network.IsServer && !Owner.IsValid)
+                return true;
             ClientId local = Network.LocalClientId;
             return local.IsValid && Owner == local;
         }

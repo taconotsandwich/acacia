@@ -6,4 +6,5 @@ public sealed record AnimationParameterDescriptor(
     AnimationParameterId Id,
     string Name,
     AnimationParameterKind Kind,
-    object? DefaultValue);
+    object? DefaultValue
+);

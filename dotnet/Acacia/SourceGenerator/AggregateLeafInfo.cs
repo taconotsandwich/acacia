@@ -12,9 +12,7 @@ namespace Acacia.SourceGenerator
         public IFieldSymbol Field { get; }
         public SerializableFieldInfo FieldInfo { get; }
 
-        public AggregateLeafInfo(
-            IReadOnlyList<IFieldSymbol> pathFields,
-            SerializableFieldInfo fieldInfo)
+        public AggregateLeafInfo(IReadOnlyList<IFieldSymbol> pathFields, SerializableFieldInfo fieldInfo)
         {
             PathFields = pathFields;
             RelativePath = pathFields.Select(field => field.Name).ToArray();

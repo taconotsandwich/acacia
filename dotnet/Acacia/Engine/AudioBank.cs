@@ -6,16 +6,18 @@ namespace Acacia.Engine;
 /// already retrieved clips and playing voices remain valid.</summary>
 public readonly record struct AudioBank(ulong Value)
 {
-    private ulong RequireId() => Value != 0
-        ? Value
-        : throw new InvalidOperationException("Audio bank handle is empty.");
+    private ulong RequireId() =>
+        Value != 0 ? Value : throw new InvalidOperationException("Audio bank handle is empty.");
 
     private unsafe FfiAudioBankInfo Info
     {
         get
         {
             FfiAudioBankInfo value;
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_get_info(RequireId(), (IntPtr)(&value)), "Audio bank info read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_get_info(RequireId(), (IntPtr)(&value)),
+                "Audio bank info read failed"
+            );
             return value;
         }
     }
@@ -25,7 +27,9 @@ public readonly record struct AudioBank(ulong Value)
         get
         {
             ulong id = RequireId();
-            return AudioInterop.ReadText(0, (_, buffer, length) => NativeMethods.acacia_audio_bank_get_name(id, buffer, length));
+            return AudioInterop.ReadText(0, (_, buffer, length) =>
+                NativeMethods.acacia_audio_bank_get_name(id, buffer, length)
+            );
         }
     }
 
@@ -38,13 +42,21 @@ public readonly record struct AudioBank(ulong Value)
     public unsafe AudioBankLease Retain()
     {
         ulong lease;
-        AudioInterop.Check(NativeMethods.acacia_audio_bank_retain(RequireId(), (IntPtr)(&lease)), "Audio bank retain failed");
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_bank_retain(RequireId(), (IntPtr)(&lease)),
+            "Audio bank retain failed"
+        );
         return new AudioBankLease(this, lease);
     }
+
     public bool Pinned
     {
         get => Info.Pinned != 0;
-        set => AudioInterop.Check(NativeMethods.acacia_audio_bank_set_pinned(RequireId(), value ? (byte)1 : (byte)0), "Audio bank pin change failed");
+        set =>
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_set_pinned(RequireId(), value ? (byte)1 : (byte)0),
+                "Audio bank pin change failed"
+            );
     }
 
     public IReadOnlyList<string> AssetNames
@@ -52,7 +64,9 @@ public readonly record struct AudioBank(ulong Value)
         get
         {
             ulong id = RequireId();
-            string names = AudioInterop.ReadText(0, (_, buffer, length) => NativeMethods.acacia_audio_bank_get_asset_names(id, buffer, length));
+            string names = AudioInterop.ReadText(0, (_, buffer, length) =>
+                NativeMethods.acacia_audio_bank_get_asset_names(id, buffer, length)
+            );
             return Array.AsReadOnly(names.Length == 0 ? Array.Empty<string>() : names.Split('\n'));
         }
     }
@@ -73,14 +87,19 @@ public readonly record struct AudioBank(ulong Value)
         };
         byte[] utf8 = AudioBanks.Name(name);
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_insert_asset(id, (IntPtr)text, utf8.Length, handle), "Audio bank asset insertion failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_insert_asset(id, (IntPtr)text, utf8.Length, handle),
+                "Audio bank asset insertion failed"
+            );
         GC.KeepAlive(asset);
     }
 
-    public unsafe AssetHandle<T> Asset<T>(string name) where T : Asset
+    public unsafe AssetHandle<T> Asset<T>(string name)
+        where T : Asset
     {
         ulong bank = RequireId();
-        AudioBankAssetKind kind = typeof(T) == typeof(AudioClipAsset) ? AudioBankAssetKind.Clip
+        AudioBankAssetKind kind =
+            typeof(T) == typeof(AudioClipAsset) ? AudioBankAssetKind.Clip
             : typeof(T) == typeof(AudioEventAsset) ? AudioBankAssetKind.Event
             : typeof(T) == typeof(AudioSourceGraphAsset) ? AudioBankAssetKind.SourceGraph
             : typeof(T) == typeof(AudioSnapshotAsset) ? AudioBankAssetKind.Snapshot
@@ -91,7 +110,17 @@ public readonly record struct AudioBank(ulong Value)
         byte* bytes = stackalloc byte[16];
         ulong handle;
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_get_asset(bank, (IntPtr)text, utf8.Length, (byte)kind, (IntPtr)bytes, (IntPtr)(&handle)), "Audio bank asset lookup failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_get_asset(
+                    bank,
+                    (IntPtr)text,
+                    utf8.Length,
+                    (byte)kind,
+                    (IntPtr)bytes,
+                    (IntPtr)(&handle)
+                ),
+                "Audio bank asset lookup failed"
+            );
         try
         {
             var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(bytes, 16)));
@@ -120,9 +149,13 @@ public readonly record struct AudioBank(ulong Value)
         byte[] utf8 = AudioBanks.Name(name);
         byte kind;
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_get_asset_kind(id, (IntPtr)text, utf8.Length, (IntPtr)(&kind)), "Audio bank asset kind read failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_get_asset_kind(id, (IntPtr)text, utf8.Length, (IntPtr)(&kind)),
+                "Audio bank asset kind read failed"
+            );
         var result = (AudioBankAssetKind)kind;
-        if (!EnumGuards.IsDefined(result)) throw new InvalidOperationException("Unknown bank asset kind.");
+        if (!EnumGuards.IsDefined(result))
+            throw new InvalidOperationException("Unknown bank asset kind.");
         return result;
     }
 
@@ -131,7 +164,10 @@ public readonly record struct AudioBank(ulong Value)
         ulong id = RequireId();
         byte[] utf8 = AudioBanks.Name(name);
         fixed (byte* text = utf8)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_remove_asset(id, (IntPtr)text, utf8.Length), "Audio bank clip removal failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_remove_asset(id, (IntPtr)text, utf8.Length),
+                "Audio bank clip removal failed"
+            );
     }
 
     public unsafe string AssetReference(string name)
@@ -145,7 +181,8 @@ public readonly record struct AudioBank(ulong Value)
         });
     }
 
-    public void Unload() => AudioInterop.Check(NativeMethods.acacia_audio_bank_unload(RequireId()), "Audio bank unload failed");
+    public void Unload() =>
+        AudioInterop.Check(NativeMethods.acacia_audio_bank_unload(RequireId()), "Audio bank unload failed");
 
     /// <summary>Synchronous bounded decode, or a file-backed streaming clip.
     /// Requires local filesystem access on the current runtime platform.</summary>
@@ -158,8 +195,19 @@ public readonly record struct AudioBank(ulong Value)
         byte[] file = RuntimeReferenceGuards.StrictUtf8.GetBytes(path);
         fixed (byte* keyPtr = key)
         fixed (byte* pathPtr = file)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_load_file(id, (IntPtr)keyPtr, key.Length,
-                (IntPtr)pathPtr, file.Length, (byte)options.Codec, (byte)options.LoadType, options.MaxFrames), "Audio bank file load failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_load_file(
+                    id,
+                    (IntPtr)keyPtr,
+                    key.Length,
+                    (IntPtr)pathPtr,
+                    file.Length,
+                    (byte)options.Codec,
+                    (byte)options.LoadType,
+                    options.MaxFrames
+                ),
+                "Audio bank file load failed"
+            );
     }
 
     /// <summary>Copies encoded bytes after budget admission, then decodes or
@@ -168,11 +216,23 @@ public readonly record struct AudioBank(ulong Value)
     {
         ulong id = RequireId();
         options.Validate();
-        if (encoded.IsEmpty) throw new ArgumentException("Encoded audio is empty.", nameof(encoded));
+        if (encoded.IsEmpty)
+            throw new ArgumentException("Encoded audio is empty.", nameof(encoded));
         byte[] key = AudioBanks.Name(name);
         fixed (byte* keyPtr = key)
         fixed (byte* data = encoded)
-            AudioInterop.Check(NativeMethods.acacia_audio_bank_load_bytes(id, (IntPtr)keyPtr, key.Length,
-                (IntPtr)data, (uint)encoded.Length, (byte)options.Codec, (byte)options.LoadType, options.MaxFrames), "Audio bank encoded load failed");
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_bank_load_bytes(
+                    id,
+                    (IntPtr)keyPtr,
+                    key.Length,
+                    (IntPtr)data,
+                    (uint)encoded.Length,
+                    (byte)options.Codec,
+                    (byte)options.LoadType,
+                    options.MaxFrames
+                ),
+                "Audio bank encoded load failed"
+            );
     }
 }

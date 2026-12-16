@@ -29,7 +29,8 @@ public readonly struct NavMeshStats2D
         uint vertexCount,
         uint polygonCount,
         Vector2 boundsMin,
-        Vector2 boundsMax)
+        Vector2 boundsMax
+    )
     {
         EstimatedBytes = estimatedBytes;
         VertexCount = vertexCount;

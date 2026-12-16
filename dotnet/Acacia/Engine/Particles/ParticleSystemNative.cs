@@ -11,11 +11,13 @@ internal abstract class ParticleSystemNative
 {
     /// <summary>The ABI backend code of a CPU particle system.</summary>
     internal const byte Cpu = 1;
+
     /// <summary>The ABI backend code of a GPU particle system.</summary>
     internal const byte Gpu = 2;
 
     /// <summary>The ABI event dimension code of a 2D particle system.</summary>
     internal const byte Dimension2D = 1;
+
     /// <summary>The ABI event dimension code of a 3D particle system.</summary>
     internal const byte Dimension3D = 2;
 
@@ -187,8 +189,7 @@ internal abstract class ParticleSystemNative
         Check(NativeStop((byte)behavior));
     }
 
-    internal void Restart(bool keepSeed) =>
-        Check(NativeRestart(keepSeed ? (byte)1 : (byte)0));
+    internal void Restart(bool keepSeed) => Check(NativeRestart(keepSeed ? (byte)1 : (byte)0));
 
     internal void Clear() => Check(NativeClear());
 
@@ -295,10 +296,10 @@ internal abstract class ParticleSystemNative
         return data;
     }
 
-    private unsafe void Write(FfiParticleSystem data) =>
-        Check(NativeSet((nint)(&data)));
+    private unsafe void Write(FfiParticleSystem data) => Check(NativeSet((nint)(&data)));
 
-    private TEnum ReadEnum<TEnum>(TEnum value, string property) where TEnum : struct, Enum
+    private TEnum ReadEnum<TEnum>(TEnum value, string property)
+        where TEnum : struct, Enum
     {
         if (!EnumGuards.IsDefined(value))
             throw new InvalidOperationException($"Native {_typeName}.{property} returned an unknown value {value}.");
@@ -308,7 +309,9 @@ internal abstract class ParticleSystemNative
     private int ToInt(uint value, string property)
     {
         if (value > int.MaxValue)
-            throw new InvalidOperationException($"Native {_typeName}.{property} returned a value outside the managed range.");
+            throw new InvalidOperationException(
+                $"Native {_typeName}.{property} returned a value outside the managed range."
+            );
         return (int)value;
     }
 }

@@ -32,15 +32,16 @@ public struct CameraState3D
     /// A sensible identity state: zero position, identity rotation, a 60 degree
     /// vertical FOV and conventional clip planes.
     /// </summary>
-    public static CameraState3D Default => new CameraState3D
-    {
-        Position = Vector3.Zero,
-        Rotation = Quaternion.Identity,
-        FieldOfView = 60f,
-        NearClip = 0.1f,
-        FarClip = 1000f,
-        Dutch = 0f,
-    };
+    public static CameraState3D Default =>
+        new CameraState3D
+        {
+            Position = Vector3.Zero,
+            Rotation = Quaternion.Identity,
+            FieldOfView = 60f,
+            NearClip = 0.1f,
+            FarClip = 1000f,
+            Dutch = 0f,
+        };
 
     /// <summary>
     /// Interpolates between two camera states. Position uses

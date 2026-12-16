@@ -15,13 +15,15 @@ public static class BuildPipeline
         EditorApi.Invoke<BuildReport>(
             EditorRoutes.BUILD_BUILD_PIPELINE_BUILD,
             EditorApi.Arg("id", id),
-            EditorApi.Arg("options", options));
+            EditorApi.Arg("options", options)
+        );
 
     public static BuildReport Build(BuildProfile profile, BuildOptions? options = null) =>
         EditorApi.Invoke<BuildReport>(
             EditorRoutes.BUILD_BUILD_PIPELINE_BUILD,
             EditorApi.Arg("profile", profile),
-            EditorApi.Arg("options", options));
+            EditorApi.Arg("options", options)
+        );
 
     public static BuildReport BuildAndRun(BuildProfileId id) =>
         EditorApi.Invoke<BuildReport>(EditorRoutes.BUILD_BUILD_PIPELINE_BUILD_AND_RUN, EditorApi.Arg("id", id));

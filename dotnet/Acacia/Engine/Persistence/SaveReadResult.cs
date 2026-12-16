@@ -1,6 +1,7 @@
 namespace Acacia.Engine.Persistence;
 
-public readonly struct SaveReadResult<T> where T : class
+public readonly struct SaveReadResult<T>
+    where T : class
 {
     internal static SaveReadResult<T> Missing => new(false, null, 0);
 

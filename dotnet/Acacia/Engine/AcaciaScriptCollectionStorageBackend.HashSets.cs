@@ -2,13 +2,9 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-internal sealed partial class AcaciaScriptCollectionStorageBackend {
-
-    public T GetHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        int index)
+internal sealed partial class AcaciaScriptCollectionStorageBackend
+{
+    public T GetHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, int index)
     {
         RequireThread();
         CachedSet<T> set = RequirePresent(Set(fieldId, fieldName, codec), fieldName);
@@ -16,78 +12,56 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         return set.Ordered[index];
     }
 
-    public void ClearHashSet<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    public void ClearHashSet<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         WriteSet(fieldId, new HashSet<T>(codec.Comparer), codec);
     }
 
-    private CachedSequence<T> Sequence<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    private CachedSequence<T> Sequence<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         ParserIdentity identity = Identity(fieldId, ParserKind.Sequence, codec, null);
         ScriptCachedDynamicField field = _owner.OwnerCache.DynamicField(fieldId);
-        return field.GetOrCreateParsed(
-            identity,
-            payload => ParseSequence(payload.Span, field, fieldName, codec));
+        return field.GetOrCreateParsed(identity, payload => ParseSequence(payload.Span, field, fieldName, codec));
     }
 
     private CachedDictionary<TKey, TValue> Dictionary<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
-        ParserIdentity identity = Identity(
-            fieldId,
-            ParserKind.Dictionary,
-            keyCodec,
-            valueCodec);
+        ParserIdentity identity = Identity(fieldId, ParserKind.Dictionary, keyCodec, valueCodec);
         ScriptCachedDynamicField field = _owner.OwnerCache.DynamicField(fieldId);
-        return field.GetOrCreateParsed(
-            identity,
-            payload => ParseDictionary(
-                payload.Span,
-                field,
-                fieldName,
-                keyCodec,
-                valueCodec));
+        return field.GetOrCreateParsed(identity, payload =>
+            ParseDictionary(payload.Span, field, fieldName, keyCodec, valueCodec)
+        );
     }
 
-    private CachedSet<T> Set<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    private CachedSet<T> Set<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         ParserIdentity identity = Identity(fieldId, ParserKind.Set, codec, null);
         ScriptCachedDynamicField field = _owner.OwnerCache.DynamicField(fieldId);
-        return field.GetOrCreateParsed(
-            identity,
-            payload => ParseSet(payload.Span, field, fieldName, codec));
+        return field.GetOrCreateParsed(identity, payload => ParseSet(payload.Span, field, fieldName, codec));
     }
 
-    private ParserIdentity Identity(
-        uint fieldId,
-        ParserKind kind,
-        object primary,
-        object? secondary)
+    private ParserIdentity Identity(uint fieldId, ParserKind kind, object primary, object? secondary)
     {
         if (fieldId == 0)
             throw new ArgumentOutOfRangeException(nameof(fieldId));
         if (_parserIdentities.TryGetValue(fieldId, out ParserIdentity? identity))
         {
-            if (identity.Kind != kind ||
-                !ReferenceEquals(identity.Primary, primary) ||
-                !ReferenceEquals(identity.Secondary, secondary))
+            if (
+                identity.Kind != kind
+                || !ReferenceEquals(identity.Primary, primary)
+                || !ReferenceEquals(identity.Secondary, secondary)
+            )
             {
                 throw new InvalidOperationException(
-                    $"Dynamic field {fieldId} was accessed with colliding collection metadata.");
+                    $"Dynamic field {fieldId} was accessed with colliding collection metadata."
+                );
             }
             return identity;
         }
@@ -100,7 +74,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         ReadOnlySpan<byte> payload,
         ScriptCachedDynamicField field,
         string fieldName,
-        ScriptCollectionCodec<T> codec)
+        ScriptCollectionCodec<T> codec
+    )
     {
         int count = ParseCount(payload, field, fieldName, out bool isNull);
         if (isNull)
@@ -122,17 +97,15 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         ScriptCachedDynamicField field,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         int count = ParseCount(payload, field, fieldName, out bool isNull);
         var values = new Dictionary<TKey, TValue>(count, keyCodec.Comparer);
         if (isNull)
         {
-            return new CachedDictionary<TKey, TValue>(
-                true,
-                values,
-                Array.Empty<KeyValuePair<TKey, TValue>>());
+            return new CachedDictionary<TKey, TValue>(true, values, Array.Empty<KeyValuePair<TKey, TValue>>());
         }
         var ordered = new KeyValuePair<TKey, TValue>[count];
         int offset = sizeof(int);
@@ -144,12 +117,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
             if (key is null)
                 throw Malformed(fieldName, $"entry {index} has a null key");
             int valueLength = ElementLength(payload[offset..], valueCodec, fieldName, index, "value");
-            TValue value = Decode(
-                valueCodec,
-                payload.Slice(offset, valueLength),
-                fieldName,
-                index,
-                "value");
+            TValue value = Decode(valueCodec, payload.Slice(offset, valueLength), fieldName, index, "value");
             offset = checked(offset + valueLength);
             if (!values.TryAdd(key, value))
                 throw Malformed(fieldName, $"entry {index} has a duplicate key");
@@ -163,7 +131,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         ReadOnlySpan<byte> payload,
         ScriptCachedDynamicField field,
         string fieldName,
-        ScriptCollectionCodec<T> codec)
+        ScriptCollectionCodec<T> codec
+    )
     {
         int count = ParseCount(payload, field, fieldName, out bool isNull);
         var values = new HashSet<T>(codec.Comparer);
@@ -188,7 +157,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         ReadOnlySpan<byte> payload,
         ScriptCachedDynamicField field,
         string fieldName,
-        out bool isNull)
+        out bool isNull
+    )
     {
         if (payload.Length < sizeof(int))
             throw Malformed(fieldName, "payload is missing its count prefix");
@@ -209,7 +179,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         ScriptCollectionCodec<T> codec,
         string fieldName,
         int index,
-        string role)
+        string role
+    )
     {
         try
         {
@@ -226,7 +197,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         ReadOnlySpan<byte> payload,
         string fieldName,
         int index,
-        string role)
+        string role
+    )
     {
         try
         {
@@ -244,10 +216,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
             throw Malformed(fieldName, $"payload has {payload.Length - offset} trailing bytes");
     }
 
-    private void WriteSequence<T>(
-        uint fieldId,
-        IReadOnlyList<T> values,
-        ScriptCollectionCodec<T> codec)
+    private void WriteSequence<T>(uint fieldId, IReadOnlyList<T> values, ScriptCollectionCodec<T> codec)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -262,7 +231,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         uint fieldId,
         Dictionary<TKey, TValue> values,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         var encoded = new (byte[] Key, byte[] Value)[values.Count];
@@ -282,10 +252,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         _owner.OwnerCache.WriteDynamic(fieldId, stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
     }
 
-    private void WriteSet<T>(
-        uint fieldId,
-        HashSet<T> values,
-        ScriptCollectionCodec<T> codec)
+    private void WriteSet<T>(uint fieldId, HashSet<T> values, ScriptCollectionCodec<T> codec)
     {
         byte[][] encoded = values.Select(codec.Encode).ToArray();
         Array.Sort(encoded, static (left, right) => left.AsSpan().SequenceCompareTo(right));
@@ -298,9 +265,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
         _owner.OwnerCache.WriteDynamic(fieldId, stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
     }
 
-    private static TCollection RequirePresent<TCollection>(
-        TCollection collection,
-        string fieldName)
+    private static TCollection RequirePresent<TCollection>(TCollection collection, string fieldName)
         where TCollection : ICachedCollection
     {
         if (collection.IsNull)
@@ -314,9 +279,6 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend {
             throw new ArgumentOutOfRangeException(nameof(index));
     }
 
-    private static InvalidDataException Malformed(
-        string fieldName,
-        string detail,
-        Exception? inner = null)
-        => new($"Dynamic collection field '{fieldName}' is malformed: {detail}.", inner);
+    private static InvalidDataException Malformed(string fieldName, string detail, Exception? inner = null) =>
+        new($"Dynamic collection field '{fieldName}' is malformed: {detail}.", inner);
 }

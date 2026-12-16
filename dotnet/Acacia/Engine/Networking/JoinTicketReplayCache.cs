@@ -18,10 +18,7 @@ internal sealed class JoinTicketReplayCache
 
     internal int Count => _count;
 
-    internal bool TrySpend(
-        JoinTicketNonce nonce,
-        long expiresAt,
-        long oldestAcceptedExpiration)
+    internal bool TrySpend(JoinTicketNonce nonce, long expiresAt, long oldestAcceptedExpiration)
     {
         if (_indices.TryGetValue(nonce, out int existingIndex))
         {

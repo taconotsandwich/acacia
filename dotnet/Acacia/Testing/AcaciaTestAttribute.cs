@@ -9,6 +9,7 @@ public sealed class AcaciaTestAttribute : Attribute
     public string[] Requires { get; set; } = [];
     public string[] Tags { get; set; } = [];
     public double FrameDelta { get; set; } = 1.0 / 60.0;
+
     // Zero leaves the project's authored fixed timestep unchanged.
     public double FixedDelta { get; set; }
     public int MaxFrames { get; set; } = 600;

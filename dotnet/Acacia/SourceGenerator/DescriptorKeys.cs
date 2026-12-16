@@ -17,8 +17,7 @@ namespace Acacia.SourceGenerator
                 {
                     continue;
                 }
-                if (attr.ConstructorArguments.Length == 1 &&
-                    attr.ConstructorArguments[0].Value is string key)
+                if (attr.ConstructorArguments.Length == 1 && attr.ConstructorArguments[0].Value is string key)
                 {
                     return key;
                 }

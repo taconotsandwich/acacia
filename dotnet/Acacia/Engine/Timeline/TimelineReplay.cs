@@ -10,15 +10,18 @@ public sealed class TimelineReplay : IDisposable
     {
         Policy = policy;
         _players = players;
-        foreach (var player in players) player.SetReplay(this);
+        foreach (var player in players)
+            player.SetReplay(this);
     }
 
     public void Dispose()
     {
-        if (_players is not { } players) return;
+        if (_players is not { } players)
+            return;
         if (!ScriptThread.IsCurrent || players.Any(player => player.IsTicking))
             throw new InvalidOperationException("End timeline replay on the script thread between ticks.");
-        foreach (var player in players) player.SetReplay(null);
+        foreach (var player in players)
+            player.SetReplay(null);
         _players = null;
     }
 }

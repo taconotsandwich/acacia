@@ -17,9 +17,11 @@ namespace Acacia.SourceGenerator
         private static IReadOnlyList<string> CollectScriptMethods(INamedTypeSymbol symbol, Compilation compilation)
         {
             var names = new SortedSet<string>(StringComparer.Ordinal);
-            for (INamedTypeSymbol? current = symbol;
-                 current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName);
-                 current = current.BaseType)
+            for (
+                INamedTypeSymbol? current = symbol;
+                current != null && !GeneratorTypes.IsExactEngineType(current, BehaviourName);
+                current = current.BaseType
+            )
             {
                 foreach (IMethodSymbol method in current.GetMembers().OfType<IMethodSymbol>())
                 {
@@ -31,12 +33,12 @@ namespace Acacia.SourceGenerator
         }
 
         private static bool IsScriptMethod(IMethodSymbol method, Compilation compilation) =>
-            method.MethodKind == MethodKind.Ordinary &&
-            !method.IsStatic &&
-            !method.IsGenericMethod &&
-            method.ReturnsVoid &&
-            method.Parameters.Length == 0 &&
-            compilation.IsSymbolAccessibleWithin(method, compilation.Assembly);
+            method.MethodKind == MethodKind.Ordinary
+            && !method.IsStatic
+            && !method.IsGenericMethod
+            && method.ReturnsVoid
+            && method.Parameters.Length == 0
+            && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly);
 
         private static void AppendScriptMethodTables(StringBuilder sb, List<BehaviourInfo> behaviours)
         {
@@ -49,10 +51,17 @@ namespace Acacia.SourceGenerator
             foreach (BehaviourInfo b in withMethods)
             {
                 string name = b.FullyQualifiedName.Substring(b.FullyQualifiedName.LastIndexOf('.') + 1);
-                sb.AppendLine($"            ScriptRuntime.RegisterScriptMethods<{b.CodeQualifiedName}>({GeneratorStrings.JsonString(name)}, {GeneratorStrings.JsonString(b.FullyQualifiedName)}, static method => method switch");
+                sb.AppendLine(
+                    $"            ScriptRuntime.RegisterScriptMethods<{b.CodeQualifiedName}"
+                        + $">({GeneratorStrings.JsonString(name)}, {GeneratorStrings.JsonString(b.FullyQualifiedName)},"
+                        + " static method => method switch"
+                );
                 sb.AppendLine("            {");
                 foreach (string method in b.ScriptMethods)
-                    sb.AppendLine($"                {GeneratorStrings.JsonString(method)} => static script => script.{MemberIdentifier(method)}(),");
+                    sb.AppendLine(
+                        $"                {GeneratorStrings.JsonString(method)} => static script => script."
+                            + $"{MemberIdentifier(method)}(),"
+                    );
                 sb.AppendLine("                _ => null,");
                 sb.AppendLine("            });");
             }

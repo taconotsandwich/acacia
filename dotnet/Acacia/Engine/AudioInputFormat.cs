@@ -10,4 +10,5 @@ public readonly record struct AudioInputFormat(
     ushort CaptureChannels,
     uint SampleRate,
     ushort Channels,
-    AudioStreamBuffering Buffering);
+    AudioStreamBuffering Buffering
+);

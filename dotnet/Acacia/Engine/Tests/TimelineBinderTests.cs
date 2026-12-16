@@ -24,14 +24,12 @@ public class TimelineBinderTests
     {
         public List<(string Kind, TimelineClip Clip, float Local, float Norm)> Calls { get; } = new();
 
-        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
-            => Calls.Add(("Evaluate", clip, localTime, normalizedTime));
+        public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) =>
+            Calls.Add(("Evaluate", clip, localTime, normalizedTime));
 
-        public void OnClipEnter(EntityRef entity, TimelineClip clip)
-            => Calls.Add(("Enter", clip, 0f, 0f));
+        public void OnClipEnter(EntityRef entity, TimelineClip clip) => Calls.Add(("Enter", clip, 0f, 0f));
 
-        public void OnClipExit(EntityRef entity, TimelineClip clip)
-            => Calls.Add(("Exit", clip, 0f, 0f));
+        public void OnClipExit(EntityRef entity, TimelineClip clip) => Calls.Add(("Exit", clip, 0f, 0f));
     }
 
     private sealed class NoOpMarkerHandler : ITimelineMarkerHandler
@@ -66,7 +64,8 @@ public class TimelineBinderTests
     {
         var curve = new Curve<float>(
             new[] { new CurveKey<float>(0f, 1f), new CurveKey<float>(2f, 5f) },
-            CurveInterpolation.Linear);
+            CurveInterpolation.Linear
+        );
         var clip = CurveClip("curve", startTime: 1f, duration: 2f, curve);
 
         Assert.Equal(new TimelineClipId("curve"), clip.Id);
@@ -120,8 +119,7 @@ public class TimelineBinderTests
     public void Registry_UnboundId_IsRejectedOnRegisterAndTryCreate()
     {
         TimelineRegistry.Reset();
-        Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register<RecordingBinder>(TrackTypeId.Unbound));
+        Assert.Throws<ArgumentException>(() => TimelineRegistry.Register<RecordingBinder>(TrackTypeId.Unbound));
         Assert.False(TimelineRegistry.TryCreate(TrackTypeId.Unbound, out _));
     }
 
@@ -152,7 +150,8 @@ public class TimelineBinderTests
     {
         TimelineRegistry.Reset();
         Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register<RecordingBinder>("Transform3DPosition", new TrackTypeId(78)));
+            TimelineRegistry.Register<RecordingBinder>("Transform3DPosition", new TrackTypeId(78))
+        );
     }
 
     [Fact]
@@ -160,7 +159,8 @@ public class TimelineBinderTests
     {
         TimelineRegistry.Reset();
         Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Signal", new MarkerTypeId(79)));
+            TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Signal", new MarkerTypeId(79))
+        );
     }
 
     [Fact]
@@ -172,11 +172,11 @@ public class TimelineBinderTests
         TimelineRegistry.Register<RecordingBinder>("Game.Fade", id);
 
         var taken = Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", id));
+            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", id)
+        );
         var builtIn = Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register<RecordingBinder>(
-                "Game.Pulse",
-                BuiltinTrackTypeId.Transform3DPosition.AsHandle()));
+            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", BuiltinTrackTypeId.Transform3DPosition.AsHandle())
+        );
 
         Assert.Contains("'Game.Fade'", taken.Message);
         Assert.Contains("'Game.Pulse'", taken.Message);
@@ -193,7 +193,8 @@ public class TimelineBinderTests
         TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Game.Cue", id);
 
         var taken = Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Game.Beat", id));
+            TimelineRegistry.RegisterMarker<NoOpMarkerHandler>("Game.Beat", id)
+        );
 
         Assert.Contains("'Game.Cue'", taken.Message);
         Assert.Contains("'Game.Beat'", taken.Message);
@@ -216,12 +217,17 @@ public class TimelineBinderTests
             0f,
             2f,
             bindingId,
-            TimelineControlMode.DriveTimeControl);
-        var context = Context(track, bindings, new[]
-        {
-            RootBindingSlot,
-            new TimelineBindingSlot(bindingId, TimelineBindingKind.TimeControl, Required: true),
-        });
+            TimelineControlMode.DriveTimeControl
+        );
+        var context = Context(
+            track,
+            bindings,
+            new[]
+            {
+                RootBindingSlot,
+                new TimelineBindingSlot(bindingId, TimelineBindingKind.TimeControl, Required: true),
+            }
+        );
         var binder = new ControlTrackBinder();
 
         binder.OnClipEnter(context, clip);
@@ -240,11 +246,15 @@ public class TimelineBinderTests
         var bindings = RootBindings().BindTimeControl(bindingId, nested);
         var track = Track("Nested", BuiltinTrackTypeId.NestedTimeline.AsHandle());
         var clip = new TimelineNestedTimelineClip(new TimelineClipId("Intro"), 0f, 2f, bindingId);
-        var context = Context(track, bindings, new[]
-        {
-            RootBindingSlot,
-            new TimelineBindingSlot(bindingId, TimelineBindingKind.TimeControl, Required: true),
-        });
+        var context = Context(
+            track,
+            bindings,
+            new[]
+            {
+                RootBindingSlot,
+                new TimelineBindingSlot(bindingId, TimelineBindingKind.TimeControl, Required: true),
+            }
+        );
         var binder = new NestedTimelineTrackBinder();
 
         binder.OnClipEnter(context, clip);
@@ -263,11 +273,15 @@ public class TimelineBinderTests
         var bindings = RootBindings().BindTimeControl(bindingId, playable);
         var track = Track("Playable", BuiltinTrackTypeId.Playable.AsHandle());
         var clip = new TimelinePlayableClip(new TimelineClipId("Cue"), 0f, 1f, bindingId);
-        var context = Context(track, bindings, new[]
-        {
-            RootBindingSlot,
-            new TimelineBindingSlot(bindingId, TimelineBindingKind.TimeControl, Required: true),
-        });
+        var context = Context(
+            track,
+            bindings,
+            new[]
+            {
+                RootBindingSlot,
+                new TimelineBindingSlot(bindingId, TimelineBindingKind.TimeControl, Required: true),
+            }
+        );
         var binder = new PlayableTrackBinder();
 
         binder.OnClipEnter(context, clip);
@@ -281,7 +295,8 @@ public class TimelineBinderTests
     private static TimelineEvaluationContext Context(
         TimelineTrack track,
         TimelineBindingSet bindings,
-        IEnumerable<TimelineBindingSlot> bindingSlots)
+        IEnumerable<TimelineBindingSlot> bindingSlots
+    )
     {
         var asset = Asset(2f, new[] { track }, bindings: bindingSlots);
         return new TimelineEvaluationContext(TimelineTestPlayers.Create(), asset, bindings, track, 0f);
@@ -299,8 +314,14 @@ public class TimelineBinderTests
         TimelineRegistry.Register<RecordingBinder>(id);
 
         var track = Track("Move", id);
-        track.AddClip(CurveClip("move", 0f, 2f,
-            new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear)));
+        track.AddClip(
+            CurveClip(
+                "move",
+                0f,
+                2f,
+                new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear)
+            )
+        );
 
         var asset = Asset(2f, new[] { track });
 
@@ -326,8 +347,9 @@ public class TimelineBinderTests
     {
         TimelineRegistry.Reset();
         var track = Track("X", new TrackTypeId(7));
-        track.AddClip(CurveClip("x", 0f, 1f,
-            new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear)));
+        track.AddClip(
+            CurveClip("x", 0f, 1f, new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear))
+        );
 
         var player = Player(Asset(1f, new[] { track }));
         player.Play();
@@ -357,10 +379,10 @@ public class TimelineBinderTests
         var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
-        player.Tick(1.5f);  // crosses StartTime=1
+        player.Tick(1.5f); // crosses StartTime=1
         Assert.Equal(("Enter", clip, 0f, 0f), binder.Calls[0]);
 
-        player.Tick(0.5f);  // still inside, no new enter
+        player.Tick(0.5f); // still inside, no new enter
         Assert.Single(binder.Calls, c => c.Kind == "Enter");
     }
 
@@ -413,14 +435,14 @@ public class TimelineBinderTests
         TimelineRegistry.Register<RecordingBinder>(id);
 
         var track = Track("Activation", id);
-        var clip = ActivationClip("active", 1f, 2f);  // [1, 3)
+        var clip = ActivationClip("active", 1f, 2f); // [1, 3)
         track.AddClip(clip);
 
         var player = Player(Asset(5f, new[] { track }));
         var binder = (RecordingBinder)player.Binders[0]!;
 
         player.Play();
-        player.Tick(4f);  // crosses both StartTime=1 and EndTime=3
+        player.Tick(4f); // crosses both StartTime=1 and EndTime=3
         Assert.Contains(binder.Calls, c => c.Kind == "Enter");
         Assert.Contains(binder.Calls, c => c.Kind == "Exit");
     }
@@ -433,8 +455,12 @@ public class TimelineBinderTests
         TimelineRegistry.Register<RecordingBinder>(id);
 
         var track = Track("Value", id);
-        var clip = CurveClip("value", 0f, 4f,
-            new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear));
+        var clip = CurveClip(
+            "value",
+            0f,
+            4f,
+            new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear)
+        );
         track.AddClip(clip);
 
         var player = Player(Asset(4f, new[] { track }));
@@ -481,9 +507,15 @@ public class TimelineBinderTests
                 tracks: new[] { track },
                 bindings: new[]
                 {
-                    new TimelineBindingSlot(new TimelineBindingId("Missing"), TimelineBindingKind.Entity, Required: true),
-                }),
-            new TimelineBindingSet());
+                    new TimelineBindingSlot(
+                        new TimelineBindingId("Missing"),
+                        TimelineBindingKind.Entity,
+                        Required: true
+                    ),
+                }
+            ),
+            new TimelineBindingSet()
+        );
         player.Play();
         // The clip enter and the evaluation each fail, and the tick reports both.
         var ex = Assert.Throws<AggregateException>(() => player.Tick(1f));
@@ -500,12 +532,9 @@ public class TimelineBinderTests
     {
         // End-to-end: typed clip + sampler + Curve produce the linearly interpolated value.
         var curve = new Curve<Vector3>(
-            new[]
-            {
-                new CurveKey<Vector3>(0f, Vector3.Zero),
-                new CurveKey<Vector3>(2f, new Vector3(2f, 4f, 6f)),
-            },
-            CurveInterpolation.Linear);
+            new[] { new CurveKey<Vector3>(0f, Vector3.Zero), new CurveKey<Vector3>(2f, new Vector3(2f, 4f, 6f)) },
+            CurveInterpolation.Linear
+        );
         var clip = CurveClip("curve", startTime: 1f, duration: 2f, curve);
 
         float local = TimelineSampler.ClipLocalTime(clip, 2f);

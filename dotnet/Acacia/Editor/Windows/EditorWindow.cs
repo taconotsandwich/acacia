@@ -5,7 +5,7 @@ namespace Acacia.Editor.Windows;
 /// <summary>Base class for C# editor windows rendered by the editor declaration UI.</summary>
 public abstract class EditorWindow
 {
-    private TimeSpan updateInterval = TimeSpan.FromMilliseconds(100);
+    private TimeSpan _updateInterval = TimeSpan.FromMilliseconds(100);
 
     public string Title { get; protected set; } = string.Empty;
 
@@ -17,24 +17,22 @@ public abstract class EditorWindow
 
     public TimeSpan UpdateInterval
     {
-        get => updateInterval;
-        set => updateInterval = value > TimeSpan.Zero
-            ? value
-            : throw new ArgumentOutOfRangeException(nameof(value), "Window update intervals must be positive.");
+        get => _updateInterval;
+        set =>
+            _updateInterval =
+                value > TimeSpan.Zero
+                    ? value
+                    : throw new ArgumentOutOfRangeException(nameof(value), "Window update intervals must be positive.");
     }
 
-    public virtual void OnEnable()
-    {
-    }
+    public virtual void OnEnable() { }
 
-    public virtual void OnDisable()
-    {
-    }
+    public virtual void OnDisable() { }
 
-    /// <summary>Builds the window's UI after <see cref="OnEnable"/>, through the window's <paramref name="gui"/>.</summary>
-    protected virtual void CreateGUI(EditorGui gui)
-    {
-    }
+    /// <summary>
+    /// Builds the window's UI after <see cref="OnEnable"/>, through the window's <paramref name="gui"/>.
+    /// </summary>
+    protected virtual void CreateGUI(EditorGui gui) { }
 
     internal void BuildGUI(EditorGui gui) => CreateGUI(gui);
 
@@ -42,21 +40,18 @@ public abstract class EditorWindow
 
     internal void Update() => OnUpdate();
 
-    public virtual void OnFocus()
-    {
-    }
+    public virtual void OnFocus() { }
 
-    public virtual void OnLostFocus()
-    {
-    }
+    public virtual void OnLostFocus() { }
 
-    public virtual void OnSelectionChanged()
-    {
-    }
+    public virtual void OnSelectionChanged() { }
 
     protected virtual void OnHierarchyChanged() { }
+
     protected virtual void OnProjectChanged() { }
+
     protected virtual void OnBecameVisible() { }
+
     protected virtual void OnBecameInvisible() { }
 
     /// <summary>
@@ -68,12 +63,17 @@ public abstract class EditorWindow
     protected virtual void OnAssetOpened(string assetId, string path) { }
 
     internal void HierarchyChanged() => OnHierarchyChanged();
+
     internal void ProjectChanged() => OnProjectChanged();
+
     internal void BecameVisible() => OnBecameVisible();
+
     internal void BecameInvisible() => OnBecameInvisible();
+
     internal void AssetOpened(string assetId, string path) => OnAssetOpened(assetId, path);
 
-    public void Repaint() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT, EditorApi.Arg("window", this));
+    public void Repaint() =>
+        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT, EditorApi.Arg("window", this));
 
     public void Close() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE, EditorApi.Arg("window", this));
 
@@ -86,8 +86,12 @@ public abstract class EditorWindow
     protected virtual void OnClosed() { }
 
     internal string CloseMessage => SaveChangesMessage;
+
     internal void Save() => SaveChanges();
+
     internal void Discard() => DiscardChanges();
+
     internal void Closed() => OnClosed();
+
     internal void MarkUnsaved() => HasUnsavedChanges = true;
 }

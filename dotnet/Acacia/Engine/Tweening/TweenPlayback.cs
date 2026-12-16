@@ -23,32 +23,51 @@ internal sealed class TweenPlayback(TweenId id)
     internal void OnComplete(Action callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        lock (_gate) { if (!_delivered && Lease.Observe(0)) _complete = callback; }
+        lock (_gate)
+        {
+            if (!_delivered && Lease.Observe(0))
+                _complete = callback;
+        }
     }
 
     internal void OnTerminated(Action<TweenResult> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        lock (_gate) { if (!_delivered && Lease.Observe(1)) _terminated = callback; }
+        lock (_gate)
+        {
+            if (!_delivered && Lease.Observe(1))
+                _terminated = callback;
+        }
     }
 
     internal ValueTask<TweenResult?> WaitAsync(CancellationToken token)
     {
         lock (_gate)
         {
-            if (Snapshot().Result is { } result) return ValueTask.FromResult<TweenResult?>(result);
+            if (Snapshot().Result is { } result)
+                return ValueTask.FromResult<TweenResult?>(result);
             if (_wait is null)
             {
                 _wait = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                try { SubscribeRetirement(); }
-                catch { _wait = null; throw; }
+                try
+                {
+                    SubscribeRetirement();
+                }
+                catch
+                {
+                    _wait = null;
+                    throw;
+                }
             }
             // Registration can synchronously report a concurrent retirement.
             if (!_wait.Task.IsCompleted && token.CanBeCanceled)
             {
                 var cancellations = _cancellations ??= [];
                 if (!cancellations.ContainsKey(token))
-                    cancellations.Add(token, token.UnsafeRegister(static state => ((TweenLease)state!).Control(7), Lease));
+                    cancellations.Add(
+                        token,
+                        token.UnsafeRegister(static state => ((TweenLease)state!).Control(7), Lease)
+                    );
             }
             return new(_wait.Task);
         }
@@ -58,8 +77,15 @@ internal sealed class TweenPlayback(TweenId id)
     {
         var context = RuntimeGCHandle.Alloc(this);
         delegate* unmanaged[Cdecl]<IntPtr, FfiTweenSnapshot*, void> callback = &Retired;
-        try { Lease.ObserveRetirement((IntPtr)callback, RuntimeGCHandle.ToIntPtr(context)); }
-        catch { context.Free(); throw; }
+        try
+        {
+            Lease.ObserveRetirement((IntPtr)callback, RuntimeGCHandle.ToIntPtr(context));
+        }
+        catch
+        {
+            context.Free();
+            throw;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -69,9 +95,18 @@ internal sealed class TweenPlayback(TweenId id)
         // No registry lookup or world access is needed, including world teardown.
         var owned = RuntimeGCHandle.FromIntPtr(context);
         var playback = (TweenPlayback)owned.Target!;
-        try { playback.SettleWait(TweenSnapshot.FromNative(*snapshot).Result!.Value); }
-        catch (Exception error) { playback._wait!.TrySetException(error); }
-        finally { owned.Free(); }
+        try
+        {
+            playback.SettleWait(TweenSnapshot.FromNative(*snapshot).Result!.Value);
+        }
+        catch (Exception error)
+        {
+            playback._wait!.TrySetException(error);
+        }
+        finally
+        {
+            owned.Free();
+        }
     }
 
     private void SettleWait(TweenResult result)
@@ -83,13 +118,22 @@ internal sealed class TweenPlayback(TweenId id)
             _cancellations = null;
         }
         List<Exception>? failures = null;
-        if (cancellations is not null) foreach (var registration in cancellations.Values)
-        {
-            try { registration.Dispose(); }
-            catch (Exception error) { (failures ??= []).Add(error); }
-        }
-        if (failures is not null) _wait!.TrySetException(new AggregateException(failures));
-        else _wait!.TrySetResult(result);
+        if (cancellations is not null)
+            foreach (var registration in cancellations.Values)
+            {
+                try
+                {
+                    registration.Dispose();
+                }
+                catch (Exception error)
+                {
+                    (failures ??= []).Add(error);
+                }
+            }
+        if (failures is not null)
+            _wait!.TrySetException(new AggregateException(failures));
+        else
+            _wait!.TrySetResult(result);
     }
 
     internal void Abandon()
@@ -104,10 +148,12 @@ internal sealed class TweenPlayback(TweenId id)
     {
         Action? complete;
         Action<TweenResult>? terminated;
-        TweenResult result = Snapshot().Result ?? throw new InvalidOperationException("A terminal notification needs a result.");
+        TweenResult result = Snapshot().Result
+            ?? throw new InvalidOperationException("A terminal notification needs a result.");
         lock (_gate)
         {
-            if (_delivered) return;
+            if (_delivered)
+                return;
             _delivered = true;
             complete = _complete;
             terminated = _terminated;
@@ -120,8 +166,14 @@ internal sealed class TweenPlayback(TweenId id)
         if (!suppressTermination && terminated is not null)
         {
             dispatch.Invoked++;
-            try { terminated(result); }
-            catch (Exception error) { dispatch.Failed(Id, error); }
+            try
+            {
+                terminated(result);
+            }
+            catch (Exception error)
+            {
+                dispatch.Failed(Id, error);
+            }
         }
     }
 }

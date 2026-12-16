@@ -2,8 +2,10 @@
 // Matches the xxhash-rust crate's xxh64::xxh64(data, 0) output so SourceGenerator,
 // Weaver, Engine, and native Rust produce identical IDs.
 
-using System;
 using System.Text;
+#if !NET6_0_OR_GREATER
+using System;
+#endif
 
 #if ACACIA_SOURCE_GENERATOR && !ACACIA_ENGINE_PACKAGE_FILTERED
 namespace Acacia.SourceGenerator
@@ -71,12 +73,15 @@ namespace Acacia.Shared
 
                 do
                 {
-                    v1 = Round(v1, ReadU64(data, pos)); pos += 8;
-                    v2 = Round(v2, ReadU64(data, pos)); pos += 8;
-                    v3 = Round(v3, ReadU64(data, pos)); pos += 8;
-                    v4 = Round(v4, ReadU64(data, pos)); pos += 8;
-                }
-                while (pos <= len - 32);
+                    v1 = Round(v1, ReadU64(data, pos));
+                    pos += 8;
+                    v2 = Round(v2, ReadU64(data, pos));
+                    pos += 8;
+                    v3 = Round(v3, ReadU64(data, pos));
+                    pos += 8;
+                    v4 = Round(v4, ReadU64(data, pos));
+                    pos += 8;
+                } while (pos <= len - 32);
 
                 acc = unchecked(Rotl(v1, 1) + Rotl(v2, 7) + Rotl(v3, 12) + Rotl(v4, 18));
                 acc = MergeAcc(acc, v1);

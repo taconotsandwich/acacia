@@ -1,18 +1,16 @@
-using System.Text;
-using Acacia.Shared;
+using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Acacia.Weaver.ShippedMetadata;
 
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
 {
-
     private static void ValidateResolvedLayoutOwners(
         ModuleDefinition module,
         IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
-        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes
+    )
     {
         var scriptDefinitions = new HashSet<TypeDefinition>();
         var scriptSignatures = new Dictionary<ulong, byte[]>();
@@ -23,7 +21,8 @@ public sealed partial class Tier1FieldWeavePass
             if (!scriptDefinitions.Add(definition) && TotalGenericArity(definition) == 0)
             {
                 throw new WeaverException(
-                    $"managed type '{definition.FullName}' has more than one script packet layout identity.");
+                    $"managed type '{definition.FullName}' has more than one script packet layout identity."
+                );
             }
         }
 
@@ -36,12 +35,14 @@ public sealed partial class Tier1FieldWeavePass
             if (scriptDefinitions.Contains(definition))
             {
                 throw new WeaverException(
-                    $"managed type '{definition.FullName}' has colliding script/reference layout identities.");
+                    $"managed type '{definition.FullName}' has colliding script/reference layout identities."
+                );
             }
             if (!referenceDefinitions.Add(definition) && TotalGenericArity(definition) == 0)
             {
                 throw new WeaverException(
-                    $"managed type '{definition.FullName}' has more than one reference layout identity.");
+                    $"managed type '{definition.FullName}' has more than one reference layout identity."
+                );
             }
         }
     }
@@ -49,14 +50,16 @@ public sealed partial class Tier1FieldWeavePass
     private static void RecordLayoutSignature(
         Dictionary<ulong, byte[]> signatures,
         CanonicalTypeMetadata type,
-        string kind)
+        string kind
+    )
     {
         if (signatures.TryGetValue(type.LayoutFingerprint, out byte[]? existing))
         {
             if (!existing.AsSpan().SequenceEqual(type.LayoutSignature))
             {
                 throw new WeaverException(
-                    $"distinct {kind} layouts collide at 0x{type.LayoutFingerprint:X16} ({type.FullName}).");
+                    $"distinct {kind} layouts collide at 0x{type.LayoutFingerprint:X16} ({type.FullName})."
+                );
             }
             return;
         }
@@ -66,26 +69,25 @@ public sealed partial class Tier1FieldWeavePass
     private static void EmbedOwnerLayoutMetadata(
         ModuleDefinition module,
         IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
-        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes
+    )
     {
         TypeDefinition scriptBase = WeaveApi.ResolveEngineType(module, AcaciaScriptFullName, out _);
         MethodDefinition scriptLayoutGetter = scriptBase.Methods.FirstOrDefault(method =>
-            method.Name == "get_WovenScriptLayoutId" && method.Parameters.Count == 0)
-            ?? throw new WeaverException(
-                $"'{AcaciaScriptFullName}' has no WovenScriptLayoutId getter.");
-        foreach (IGrouping<TypeDefinition, CanonicalTypeMetadata> group in scriptTypes
-                     .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type)))
+            method.Name == "get_WovenScriptLayoutId" && method.Parameters.Count == 0
+        ) ?? throw new WeaverException($"'{AcaciaScriptFullName}' has no WovenScriptLayoutId getter.");
+        foreach (
+            IGrouping<TypeDefinition, CanonicalTypeMetadata> group in scriptTypes.GroupBy(type =>
+                ResolveLocalManifestTypeDefinition(module, type)
+            )
+        )
         {
             TypeDefinition definition = group.Key;
             (TypeReference ClosedType, ulong LayoutId)[] variants = group
                 .OrderBy(type => type.FullName, StringComparer.Ordinal)
-                .Select(type => (
-                    ResolveManifestType(module, type.FullName).ClosedType,
-                    type.LayoutFingerprint))
+                .Select(type => (ResolveManifestType(module, type.FullName).ClosedType, type.LayoutFingerprint))
                 .ToArray();
-            ValidateClosedVariantIdentities(
-                definition,
-                variants.Select(variant => variant.ClosedType));
+            ValidateClosedVariantIdentities(definition, variants.Select(variant => variant.ClosedType));
             if (variants.Length == 1 && TotalGenericArity(definition) == 0)
             {
                 AddConstantOverride(module, definition, scriptLayoutGetter, variants[0].LayoutId);
@@ -96,116 +98,125 @@ public sealed partial class Tier1FieldWeavePass
             }
         }
 
-        foreach (IGrouping<TypeDefinition, CanonicalTypeMetadata> group in referenceTypes
-                     .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type)))
+        foreach (
+            IGrouping<TypeDefinition, CanonicalTypeMetadata> group in referenceTypes.GroupBy(type =>
+                ResolveLocalManifestTypeDefinition(module, type)
+            )
+        )
         {
             TypeDefinition definition = group.Key;
-            (CanonicalTypeMetadata Manifest, TypeReference ClosedType)[] variants =
-                group
-                    .OrderBy(type => type.FullName, StringComparer.Ordinal)
-                    .Select(type => (type, ResolveWovenManifestType(module, type).ClosedType))
-                    .ToArray();
-            ValidateClosedVariantIdentities(
-                definition,
-                variants.Select(variant => variant.ClosedType));
+            (CanonicalTypeMetadata Manifest, TypeReference ClosedType)[] variants = group
+                .OrderBy(type => type.FullName, StringComparer.Ordinal)
+                .Select(type => (type, ResolveWovenManifestType(module, type).ClosedType))
+                .ToArray();
+            ValidateClosedVariantIdentities(definition, variants.Select(variant => variant.ClosedType));
             bool needsDispatch = variants.Length != 1 || TotalGenericArity(definition) != 0;
             if (!needsDispatch)
             {
-                AddConstantProperty(
-                    module,
-                    definition,
-                    "AcaciaReferenceTypeId",
-                    variants[0].Manifest.TypeId);
+                AddConstantProperty(module, definition, "AcaciaReferenceTypeId", variants[0].Manifest.TypeId);
                 AddConstantProperty(
                     module,
                     definition,
                     "AcaciaReferenceLayoutId",
-                    variants[0].Manifest.LayoutFingerprint);
+                    variants[0].Manifest.LayoutFingerprint
+                );
                 continue;
             }
             AddDispatchedConstantProperty(
                 module,
                 definition,
                 "AcaciaReferenceTypeId",
-                variants.Select(variant => (variant.ClosedType, variant.Manifest.TypeId)).ToArray());
+                variants.Select(variant => (variant.ClosedType, variant.Manifest.TypeId)).ToArray()
+            );
             AddDispatchedConstantProperty(
                 module,
                 definition,
                 "AcaciaReferenceLayoutId",
-                variants.Select(variant => (variant.ClosedType, variant.Manifest.LayoutFingerprint))
-                    .ToArray());
+                variants.Select(variant => (variant.ClosedType, variant.Manifest.LayoutFingerprint)).ToArray()
+            );
         }
     }
 
-    private static void ValidateClosedVariantIdentities(
-        TypeDefinition definition,
-        IEnumerable<TypeReference> variants)
+    private static void ValidateClosedVariantIdentities(TypeDefinition definition, IEnumerable<TypeReference> variants)
     {
         TypeReference[] values = variants.ToArray();
-        if (values.Select(type => type.FullName).Distinct(StringComparer.Ordinal).Count() !=
-            values.Length)
+        if (values.Select(type => type.FullName).Distinct(StringComparer.Ordinal).Count() != values.Length)
         {
             throw new WeaverException(
-                $"managed generic type '{definition.FullName}' repeats a closed manifest identity.");
+                $"managed generic type '{definition.FullName}' repeats a closed manifest identity."
+            );
         }
     }
 
     private static void PatchGeneratedLayoutPlaceholders(
         ModuleDefinition module,
         IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
-        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes
+    )
     {
-        Dictionary<ulong, ulong> expected = scriptTypes.Concat(referenceTypes).ToDictionary(
-            type => type.TypeId,
-            type => type.LayoutFingerprint);
+        Dictionary<ulong, ulong> expected = scriptTypes
+            .Concat(referenceTypes)
+            .ToDictionary(type => type.TypeId, type => type.LayoutFingerprint);
         if (expected.Count == 0)
             return;
         TypeDefinition[] owners = new[]
         {
             module.GetType(ManagedTypeNames.ScriptRegistration),
             module.GetType(ManagedTypeNames.GeneratedReferenceFactoryRegistration),
-        }.OfType<TypeDefinition>().ToArray();
+        }
+            .OfType<TypeDefinition>()
+            .ToArray();
         if (owners.Length == 0)
         {
             throw new WeaverException(
-                $"assembly '{module.Assembly.Name.Name}' omits Weaver-owned generated layout placeholders.");
+                $"assembly '{module.Assembly.Name.Name}' omits Weaver-owned generated layout placeholders."
+            );
         }
         var getters = new Dictionary<ulong, MethodDefinition>();
-        foreach (PropertyDefinition property in owners.SelectMany(owner => owner.Properties)
-                     .Where(property => property.Name.StartsWith("Type_", StringComparison.Ordinal)))
+        foreach (
+            PropertyDefinition property in owners
+                .SelectMany(owner => owner.Properties)
+                .Where(property => property.Name.StartsWith("Type_", StringComparison.Ordinal))
+        )
         {
             const string prefix = "Type_";
-            if (!property.Name.StartsWith(prefix, StringComparison.Ordinal) ||
-                property.Name.Length != prefix.Length + 16 ||
-                !ulong.TryParse(
+            if (
+                !property.Name.StartsWith(prefix, StringComparison.Ordinal)
+                || property.Name.Length != prefix.Length + 16
+                || !ulong.TryParse(
                     property.Name[prefix.Length..],
                     System.Globalization.NumberStyles.AllowHexSpecifier,
                     System.Globalization.CultureInfo.InvariantCulture,
-                    out ulong typeId) ||
-                property.GetMethod is null || property.SetMethod is not null ||
-                property.PropertyType.MetadataType != MetadataType.UInt64)
+                    out ulong typeId
+                )
+                || property.GetMethod is null
+                || property.SetMethod is not null
+                || property.PropertyType.MetadataType != MetadataType.UInt64
+            )
             {
                 throw new WeaverException(
-                    $"generated registration contains malformed layout placeholder " +
-                    $"property '{property.Name}'.");
+                    $"generated registration contains malformed layout placeholder " + $"property '{property.Name}'."
+                );
             }
             if (!expected.ContainsKey(typeId))
             {
                 throw new WeaverException(
-                    $"generated registration placeholder '{property.Name}' has no exact manifest owner.");
+                    $"generated registration placeholder '{property.Name}' has no exact manifest owner."
+                );
             }
             if (!getters.TryAdd(typeId, property.GetMethod))
             {
-                throw new WeaverException(
-                    $"generated registration repeats type ID 0x{typeId:X16}.");
+                throw new WeaverException($"generated registration repeats type ID 0x{typeId:X16}.");
             }
         }
         ulong[] missing = expected.Keys.Except(getters.Keys).Order().ToArray();
         if (missing.Length != 0)
         {
             throw new WeaverException(
-                $"generated registration omits layout placeholders for: " +
-                string.Join(", ", missing.Select(typeId => $"0x{typeId:X16}")) + ".");
+                $"generated registration omits layout placeholders for: "
+                    + string.Join(", ", missing.Select(typeId => $"0x{typeId:X16}"))
+                    + "."
+            );
         }
 
         ValidateGeneratedRegistrationCalls(module, getters);
@@ -214,7 +225,8 @@ public sealed partial class Tier1FieldWeavePass
             if (!IsZeroLayoutPlaceholder(getter))
             {
                 throw new WeaverException(
-                    $"generated registration placeholder 'Type_{typeId:X16}' is not untouched zero.");
+                    $"generated registration placeholder 'Type_{typeId:X16}' is not untouched zero."
+                );
             }
             getter.Body.Instructions.Clear();
             getter.Body.ExceptionHandlers.Clear();
@@ -227,40 +239,48 @@ public sealed partial class Tier1FieldWeavePass
 
     private static bool IsZeroLayoutPlaceholder(MethodDefinition getter)
     {
-        if (!getter.IsStatic || getter.Parameters.Count != 0 || !getter.HasBody ||
-            getter.Body.ExceptionHandlers.Count != 0 || getter.Body.Variables.Count != 0)
+        if (
+            !getter.IsStatic
+            || getter.Parameters.Count != 0
+            || !getter.HasBody
+            || getter.Body.ExceptionHandlers.Count != 0
+            || getter.Body.Variables.Count != 0
+        )
         {
             return false;
         }
-        Instruction[] instructions = getter.Body.Instructions
-            .Where(instruction => instruction.OpCode != OpCodes.Nop)
+        Instruction[] instructions = getter
+            .Body.Instructions.Where(instruction => instruction.OpCode != OpCodes.Nop)
             .ToArray();
         if (instructions.Length == 2)
         {
-            return instructions[0].OpCode == OpCodes.Ldc_I8 &&
-                instructions[0].Operand is long value && value == 0 &&
-                instructions[1].OpCode == OpCodes.Ret;
+            return instructions[0].OpCode == OpCodes.Ldc_I8
+                && instructions[0].Operand is long value
+                && value == 0
+                && instructions[1].OpCode == OpCodes.Ret;
         }
-        return instructions.Length == 3 &&
-            instructions[0].OpCode == OpCodes.Ldc_I4_0 &&
-            instructions[1].OpCode.Code is Code.Conv_I8 or Code.Conv_U8 &&
-            instructions[2].OpCode == OpCodes.Ret;
+        return instructions.Length == 3
+            && instructions[0].OpCode == OpCodes.Ldc_I4_0
+            && instructions[1].OpCode.Code is Code.Conv_I8 or Code.Conv_U8
+            && instructions[2].OpCode == OpCodes.Ret;
     }
 
     private static void ValidateGeneratedRegistrationCalls(
         ModuleDefinition module,
-        IReadOnlyDictionary<ulong, MethodDefinition> getters)
+        IReadOnlyDictionary<ulong, MethodDefinition> getters
+    )
     {
-        Dictionary<MethodDefinition, ulong> typeIds = getters.ToDictionary(
-            pair => pair.Value,
-            pair => pair.Key);
+        Dictionary<MethodDefinition, ulong> typeIds = getters.ToDictionary(pair => pair.Value, pair => pair.Key);
         var usage = getters.Keys.ToDictionary(typeId => typeId, _ => 0);
         bool hasGeneratedRegistration = false;
         foreach (MethodDefinition method in module.GetTypes().SelectMany(type => type.Methods))
         {
-            if (!method.HasBody || method.DeclaringType.FullName is not
-                ManagedTypeNames.ScriptRegistration and not
-                ManagedTypeNames.GeneratedReferenceFactoryRegistration)
+            if (
+                !method.HasBody
+                || method.DeclaringType.FullName
+                    is not ManagedTypeNames.ScriptRegistration
+                        and not ManagedTypeNames.GeneratedReferenceFactoryRegistration
+            )
                 continue;
             if (method.Name is "RegisterAll" or "RegisterManagedFactories")
                 hasGeneratedRegistration = true;
@@ -270,13 +290,17 @@ public sealed partial class Tier1FieldWeavePass
                 if (!IsLayoutRegistrationCall(instructions[index]))
                     continue;
                 int getterIndex = FindLayoutGetter(instructions, index, typeIds, out ulong typeId);
-                if (getterIndex < 1 || instructions[getterIndex - 1].OpCode != OpCodes.Ldc_I8 ||
-                    instructions[getterIndex - 1].Operand is not long rawTypeId ||
-                    unchecked((ulong)rawTypeId) != typeId)
+                if (
+                    getterIndex < 1
+                    || instructions[getterIndex - 1].OpCode != OpCodes.Ldc_I8
+                    || instructions[getterIndex - 1].Operand is not long rawTypeId
+                    || unchecked((ulong)rawTypeId) != typeId
+                )
                 {
                     throw new WeaverException(
-                        $"generated registration '{method.FullName}' does not pair its type ID with " +
-                        "the exact Weaver-owned layout placeholder.");
+                        $"generated registration '{method.FullName}' does not pair its type ID with "
+                            + "the exact Weaver-owned layout placeholder."
+                    );
                 }
                 usage[typeId]++;
             }
@@ -287,22 +311,25 @@ public sealed partial class Tier1FieldWeavePass
         if (unused.Length != 0)
         {
             throw new WeaverException(
-                "generated layout placeholders are not consumed by registration calls: " +
-                string.Join(", ", unused.Select(typeId => $"0x{typeId:X16}")) + ".");
+                "generated layout placeholders are not consumed by registration calls: "
+                    + string.Join(", ", unused.Select(typeId => $"0x{typeId:X16}"))
+                    + "."
+            );
         }
     }
 
     private static bool IsLayoutRegistrationCall(Instruction instruction)
     {
-        if (instruction.OpCode.Code is not Code.Call and not Code.Callvirt ||
-            instruction.Operand is not MethodReference method)
+        if (
+            instruction.OpCode.Code is not Code.Call and not Code.Callvirt
+            || instruction.Operand is not MethodReference method
+        )
         {
             return false;
         }
         return method.DeclaringType.FullName switch
         {
-            ManagedTypeNames.ScriptRuntime => method.Name is
-                "RegisterScript" or "RegisterManagedScriptFactory",
+            ManagedTypeNames.ScriptRuntime => method.Name is "RegisterScript" or "RegisterManagedScriptFactory",
             ManagedTypeNames.ScriptReferenceRuntime => method.Name == "RegisterFactory",
             _ => false,
         };
@@ -312,13 +339,16 @@ public sealed partial class Tier1FieldWeavePass
         Mono.Collections.Generic.Collection<Instruction> instructions,
         int registrationIndex,
         IReadOnlyDictionary<MethodDefinition, ulong> typeIds,
-        out ulong typeId)
+        out ulong typeId
+    )
     {
         int lowerBound = Math.Max(0, registrationIndex - 32);
         for (int index = registrationIndex - 1; index >= lowerBound; index--)
         {
-            if (instructions[index].OpCode.Code is not Code.Call and not Code.Callvirt ||
-                instructions[index].Operand is not MethodReference method)
+            if (
+                instructions[index].OpCode.Code is not Code.Call and not Code.Callvirt
+                || instructions[index].Operand is not MethodReference method
+            )
             {
                 continue;
             }
@@ -343,15 +373,19 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         TypeDefinition type,
         MethodDefinition baseGetter,
-        ulong value)
+        ulong value
+    )
     {
         if (type.Methods.Any(method => method.Name == baseGetter.Name && method.Parameters.Count == 0))
             throw new WeaverException($"type '{type.FullName}' collides with Weaver-owned layout metadata.");
         var getter = new MethodDefinition(
             baseGetter.Name,
-            MethodAttributes.Family | MethodAttributes.Virtual | MethodAttributes.HideBySig |
-                MethodAttributes.SpecialName,
-            module.TypeSystem.UInt64);
+            MethodAttributes.Family
+                | MethodAttributes.Virtual
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName,
+            module.TypeSystem.UInt64
+        );
         getter.Overrides.Add(module.ImportReference(baseGetter));
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldc_I8, unchecked((long)value));
@@ -363,19 +397,21 @@ public sealed partial class Tier1FieldWeavePass
         ModuleDefinition module,
         TypeDefinition type,
         MethodDefinition baseGetter,
-        IReadOnlyList<(TypeReference ClosedType, ulong LayoutId)> variants)
+        IReadOnlyList<(TypeReference ClosedType, ulong LayoutId)> variants
+    )
     {
-        if (type.Methods.Any(method =>
-                method.Name == baseGetter.Name && method.Parameters.Count == 0))
+        if (type.Methods.Any(method => method.Name == baseGetter.Name && method.Parameters.Count == 0))
         {
-            throw new WeaverException(
-                $"type '{type.FullName}' collides with Weaver-owned layout metadata.");
+            throw new WeaverException($"type '{type.FullName}' collides with Weaver-owned layout metadata.");
         }
         var getter = new MethodDefinition(
             baseGetter.Name,
-            MethodAttributes.Family | MethodAttributes.Virtual | MethodAttributes.HideBySig |
-                MethodAttributes.SpecialName,
-            module.TypeSystem.UInt64);
+            MethodAttributes.Family
+                | MethodAttributes.Virtual
+                | MethodAttributes.HideBySig
+                | MethodAttributes.SpecialName,
+            module.TypeSystem.UInt64
+        );
         getter.Overrides.Add(module.ImportReference(baseGetter));
         ILProcessor il = getter.Body.GetILProcessor();
         foreach ((TypeReference closedType, ulong layoutId) in variants)
@@ -390,50 +426,63 @@ public sealed partial class Tier1FieldWeavePass
         type.Methods.Add(getter);
     }
 
-    private static void AddConstantProperty(
-        ModuleDefinition module,
-        TypeDefinition type,
-        string name,
-        ulong value)
+    private static void AddConstantProperty(ModuleDefinition module, TypeDefinition type, string name, ulong value)
     {
-        if (type.Properties.Any(property => property.Name == name) ||
-            type.Methods.Any(method => method.Name == $"get_{name}"))
+        if (
+            type.Properties.Any(property => property.Name == name)
+            || type.Methods.Any(method => method.Name == $"get_{name}")
+        )
         {
             throw new WeaverException($"type '{type.FullName}' collides with Weaver-owned {name} metadata.");
         }
         var getter = new MethodDefinition(
             $"get_{name}",
-            MethodAttributes.Public | MethodAttributes.Final | MethodAttributes.Virtual |
-                MethodAttributes.HideBySig | MethodAttributes.NewSlot | MethodAttributes.SpecialName,
-            module.TypeSystem.UInt64);
+            MethodAttributes.Public
+                | MethodAttributes.Final
+                | MethodAttributes.Virtual
+                | MethodAttributes.HideBySig
+                | MethodAttributes.NewSlot
+                | MethodAttributes.SpecialName,
+            module.TypeSystem.UInt64
+        );
         ILProcessor il = getter.Body.GetILProcessor();
         il.Emit(OpCodes.Ldc_I8, unchecked((long)value));
         il.Emit(OpCodes.Ret);
         type.Methods.Add(getter);
-        type.Properties.Add(new PropertyDefinition(name, PropertyAttributes.None, module.TypeSystem.UInt64)
-        {
-            GetMethod = getter,
-        });
+        type.Properties.Add(
+            new PropertyDefinition(name, PropertyAttributes.None, module.TypeSystem.UInt64) { GetMethod = getter }
+        );
     }
 
     private static void AddDispatchedConstantProperty(
         ModuleDefinition module,
         TypeDefinition type,
         string name,
-        IReadOnlyList<(TypeReference ClosedType, ulong Value)> variants)
+        IReadOnlyList<(TypeReference ClosedType, ulong Value)> variants
+    )
     {
         if (variants.Count == 0)
-            throw new ArgumentException("A dispatched metadata property requires at least one variant.", nameof(variants));
-        if (type.Properties.Any(property => property.Name == name) ||
-            type.Methods.Any(method => method.Name == $"get_{name}"))
+            throw new ArgumentException(
+                "A dispatched metadata property requires at least one variant.",
+                nameof(variants)
+            );
+        if (
+            type.Properties.Any(property => property.Name == name)
+            || type.Methods.Any(method => method.Name == $"get_{name}")
+        )
         {
             throw new WeaverException($"type '{type.FullName}' collides with Weaver-owned {name} metadata.");
         }
         var getter = new MethodDefinition(
             $"get_{name}",
-            MethodAttributes.Public | MethodAttributes.Final | MethodAttributes.Virtual |
-                MethodAttributes.HideBySig | MethodAttributes.NewSlot | MethodAttributes.SpecialName,
-            module.TypeSystem.UInt64);
+            MethodAttributes.Public
+                | MethodAttributes.Final
+                | MethodAttributes.Virtual
+                | MethodAttributes.HideBySig
+                | MethodAttributes.NewSlot
+                | MethodAttributes.SpecialName,
+            module.TypeSystem.UInt64
+        );
         ILProcessor il = getter.Body.GetILProcessor();
         foreach ((TypeReference closedType, ulong value) in variants)
         {
@@ -445,9 +494,8 @@ public sealed partial class Tier1FieldWeavePass
         }
         EmitUnsupportedWovenLayout(module, il, type, "reference");
         type.Methods.Add(getter);
-        type.Properties.Add(new PropertyDefinition(name, PropertyAttributes.None, module.TypeSystem.UInt64)
-        {
-            GetMethod = getter,
-        });
+        type.Properties.Add(
+            new PropertyDefinition(name, PropertyAttributes.None, module.TypeSystem.UInt64) { GetMethod = getter }
+        );
     }
 }

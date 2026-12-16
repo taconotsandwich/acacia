@@ -34,8 +34,7 @@ public sealed partial class NetworkingIntegrationTests
         using NetSession client = NetSession.Create();
         var disconnected = new ConcurrentQueue<ClientId>();
         server.StartServer(WebSocketServer((ushort)port));
-        client.StartClient(WebSocketClient(
-            NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
+        client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port)));
 
         for (int i = 0; i < 200 && server.Connections.Count == 0; i++)
         {

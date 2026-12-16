@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -132,28 +131,36 @@ public class LayoutTests
         Assert.Equal(56, Marshal.SizeOf<FfiZoneContributionHeader>());
         Assert.Equal(
             0,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Source)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Source)).ToInt32()
+        );
         Assert.Equal(
             8,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.ProfileId)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.ProfileId)).ToInt32()
+        );
         Assert.Equal(
             24,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.ResolvedWeight)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.ResolvedWeight)).ToInt32()
+        );
         Assert.Equal(
             32,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Factor)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Factor)).ToInt32()
+        );
         Assert.Equal(
             36,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Priority)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.Priority)).ToInt32()
+        );
         Assert.Equal(
             40,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.BlockOffset)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.BlockOffset)).ToInt32()
+        );
         Assert.Equal(
             44,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.BlockLen)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.BlockLen)).ToInt32()
+        );
         Assert.Equal(
             48,
-            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.IsGlobal)).ToInt32());
+            Marshal.OffsetOf<FfiZoneContributionHeader>(nameof(FfiZoneContributionHeader.IsGlobal)).ToInt32()
+        );
     }
 
     [Fact]

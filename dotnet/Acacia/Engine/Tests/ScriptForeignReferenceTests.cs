@@ -61,7 +61,8 @@ public sealed class ScriptForeignReferenceTests
                 synced.Power = foreign.Power;
                 foreign.Label = storage.Label;
                 synced.Label = foreign.Label;
-            });
+            }
+        );
 
     [Fact]
     public void Storing_a_foreign_object_copies_its_fields_into_one_storage()
@@ -106,7 +107,12 @@ public sealed class ScriptForeignReferenceTests
     [Fact]
     public void The_end_of_a_callback_copies_changes_into_attached_storage()
     {
-        var storage = new Storage { Power = 4, Label = "loaded", Attachment = Attached };
+        var storage = new Storage
+        {
+            Power = 4,
+            Label = "loaded",
+            Attachment = Attached,
+        };
         Foreign foreign = Assert.IsType<Foreign>(ScriptReferenceRuntime.ReadReferenceValue(storage));
         Assert.Equal((4f, "loaded"), (foreign.Power, foreign.Label));
 
@@ -172,7 +178,12 @@ public sealed class ScriptForeignReferenceTests
     [Fact]
     public void A_script_change_and_an_outside_change_to_other_fields_both_survive_a_callback()
     {
-        var storage = new Storage { Power = 4, Label = "loaded", Attachment = Attached };
+        var storage = new Storage
+        {
+            Power = 4,
+            Label = "loaded",
+            Attachment = Attached,
+        };
         Foreign foreign = Assert.IsType<Foreign>(ScriptReferenceRuntime.ReadReferenceValue(storage));
 
         foreign.Label = "scripted";
@@ -282,7 +293,8 @@ public sealed class ScriptForeignReferenceTests
             Assert.Equal(7f, unloaded.Power);
 
             ReloadedStorage reloaded = Assert.IsType<ReloadedStorage>(
-                ScriptReferenceRuntime.StoredReferenceValue(foreign));
+                ScriptReferenceRuntime.StoredReferenceValue(foreign)
+            );
             Assert.Equal(9f, reloaded.Power);
             Assert.Same(foreign, ScriptReferenceRuntime.ReadReferenceValue(reloaded));
             Assert.Same(unloaded, ScriptReferenceRuntime.ReadReferenceValue(unloaded));
@@ -316,7 +328,9 @@ public sealed class ScriptForeignReferenceTests
                 static () => new Foreign(),
                 static () => new Foreign(),
                 static (_, _, _) => { },
-                static (_, _, _) => { }));
+                static (_, _, _) => { }
+            )
+        );
 
         Assert.Contains(typeof(Foreign).FullName!, error.Message, StringComparison.Ordinal);
     }
@@ -369,21 +383,25 @@ public sealed class ScriptForeignReferenceTests
 
         public ReferenceAttachment AcaciaReferenceAttachment => Attachment;
 
-        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer)
-        {
-        }
+        public void CaptureAcaciaReferencePayload(AcaciaReferencePayloadWriter writer) { }
 
-        public void ClearAcaciaReferenceScratch()
-        {
-        }
+        public void ClearAcaciaReferenceScratch() { }
 
-        public void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId)
-        {
-        }
+        public void BindAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) { }
 
-        public void InvalidateAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId)
-        {
-        }
+        public void InvalidateAcaciaReference(
+            ulong entityBits,
+            ulong tableOwnerId,
+            ulong referenceId,
+            ulong typeId,
+            ulong layoutId
+        ) { }
     }
 
     /// <summary>Stands in for the storage a reloaded consumer generates for the same foreign type.</summary>

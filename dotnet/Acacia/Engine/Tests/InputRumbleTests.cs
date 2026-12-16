@@ -6,13 +6,19 @@ namespace Acacia.Engine.Tests;
 public sealed class InputRumbleTests : IDisposable
 {
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
+
     private readonly record struct Call(uint Device, float Low, float High, float Duration, bool Stopped);
 
     public InputRumbleTests()
     {
-        _world.DeviceFrame("""{"devices":[{"id":7,"layout":"Gamepad","name":"First"},{"id":9,"layout":"TestPad","name":"Second"},{"id":11,"layout":"Gamepad","name":"Third"}]}""");
+        _world.DeviceFrame(
+            """{"devices":[{"id":7,"layout":"Gamepad","name":"First"},"""
+                + """{"id":9,"layout":"TestPad","name":"Second"},{"id":11,"layout":"Gamepad","name":"Third"}]}"""
+        );
     }
+
     public void Dispose() => _world.Dispose();
+
     private Call[] Calls() => JsonSerializer.Deserialize<Call[]>(_world.HapticCallsJson())!;
 
     [Fact]
@@ -35,7 +41,10 @@ public sealed class InputRumbleTests : IDisposable
             Assert.False(call.Stopped);
         });
         user.StopRumble();
-        Assert.Equal(new uint[] { 7, 9 }, Calls().Where(call => call.Stopped).Select(call => call.Device).Order().ToArray());
+        Assert.Equal(
+            new uint[] { 7, 9 },
+            Calls().Where(call => call.Stopped).Select(call => call.Device).Order().ToArray()
+        );
         Assert.DoesNotContain(Calls(), call => call.Device == 11);
     }
 

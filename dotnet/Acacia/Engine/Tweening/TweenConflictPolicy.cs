@@ -1,3 +1,8 @@
 namespace Acacia.Engine.Tweening;
 
-public enum TweenConflictPolicy : byte { Replace, Reject, Coexist }
+public enum TweenConflictPolicy : byte
+{
+    Replace,
+    Reject,
+    Coexist,
+}

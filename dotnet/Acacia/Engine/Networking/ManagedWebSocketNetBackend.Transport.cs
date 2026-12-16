@@ -8,22 +8,18 @@ internal sealed partial class ManagedWebSocketNetBackend
         WebSocket socket,
         WebSocketCloseStatus status,
         string reason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
             if (socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
                 await socket.CloseOutputAsync(status, reason, cancellationToken).ConfigureAwait(false);
         }
-        catch
-        {
-        }
+        catch { }
     }
 
-    private async Task<byte[]> ReceiveOneBinaryMessageAsync(
-        WebSocket socket,
-        int maximumBytes,
-        CancellationToken ct)
+    private async Task<byte[]> ReceiveOneBinaryMessageAsync(WebSocket socket, int maximumBytes, CancellationToken ct)
     {
         int receiveBufferBytes = Math.Min(maximumBytes, 4096);
         if (!_budget.TryReserveFragmentedReceive(receiveBufferBytes))
@@ -47,14 +43,12 @@ internal sealed partial class ManagedWebSocketNetBackend
                 while (true)
                 {
                     WebSocketReceiveResult result = await socket.ReceiveAsync(buffer, ct).ConfigureAwait(false);
-                    if (result.MessageType == WebSocketMessageType.Close
+                    if (
+                        result.MessageType == WebSocketMessageType.Close
                         || result.MessageType != WebSocketMessageType.Binary
                         || message.Length > maximumBytes - result.Count
-                        || !TryGrowReceiveBuffer(
-                            message,
-                            result.Count,
-                            maximumBytes,
-                            ref reservedCapacity))
+                        || !TryGrowReceiveBuffer(message, result.Count, maximumBytes, ref reservedCapacity)
+                    )
                     {
                         throw new NetworkAuthenticationRejectedException();
                     }
@@ -78,16 +72,16 @@ internal sealed partial class ManagedWebSocketNetBackend
         MemoryStream message,
         int incomingBytes,
         int maximumBytes,
-        ref int reservedCapacity)
+        ref int reservedCapacity
+    )
     {
         int requiredCapacity = checked((int)message.Length + incomingBytes);
         if (requiredCapacity <= message.Capacity)
             return true;
-        int doubledCapacity = message.Capacity == 0
-            ? Math.Min(4096, maximumBytes)
-            : message.Capacity <= maximumBytes / 2
-                ? message.Capacity * 2
-                : maximumBytes;
+        int doubledCapacity =
+            message.Capacity == 0 ? Math.Min(4096, maximumBytes)
+            : message.Capacity <= maximumBytes / 2 ? message.Capacity * 2
+            : maximumBytes;
         int newCapacity = Math.Max(requiredCapacity, doubledCapacity);
         int additionalBytes = newCapacity - message.Capacity;
         if (!_budget.TryReserveFragmentedReceive(additionalBytes))
@@ -109,21 +103,25 @@ internal sealed partial class ManagedWebSocketNetBackend
         bool secure,
         string host,
         NetworkCredentialTransportPolicy policy,
-        string parameterName)
+        string parameterName
+    )
     {
         if (secure)
             return;
         if (policy != NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment)
         {
             throw new ArgumentException(
-                "Join tickets require encrypted WebSocket transport. For a loopback-only development listener, opt into AllowUnencryptedLocalDevelopment explicitly.",
-                parameterName);
+                "Join tickets require encrypted WebSocket transport. For a loopback-only development listener, opt "
+                    + "into AllowUnencryptedLocalDevelopment explicitly.",
+                parameterName
+            );
         }
         if (!NetworkEndpoint.IsLoopbackHost(host))
         {
             throw new ArgumentException(
                 "AllowUnencryptedLocalDevelopment is restricted to loopback hosts.",
-                parameterName);
+                parameterName
+            );
         }
     }
 
@@ -133,7 +131,8 @@ internal sealed partial class ManagedWebSocketNetBackend
         {
             throw new NetException(
                 "Managed WebSocket transport supports only ReliableOrdered channels.",
-                NetError.Conflict);
+                NetError.Conflict
+            );
         }
     }
 
@@ -150,18 +149,20 @@ internal sealed partial class ManagedWebSocketNetBackend
             Exception? failure = null;
             try
             {
-                if (peer.CancellationToken.IsCancellationRequested
-                    || peer.Socket.State != WebSocketState.Open)
+                if (peer.CancellationToken.IsCancellationRequested || peer.Socket.State != WebSocketState.Open)
                 {
                     terminate = true;
                 }
                 else
                 {
-                    await peer.Socket.SendAsync(
-                        sharedFrame.Bytes.AsMemory(),
-                        WebSocketMessageType.Binary,
-                        true,
-                        peer.CancellationToken).ConfigureAwait(false);
+                    await peer
+                        .Socket.SendAsync(
+                            sharedFrame.Bytes.AsMemory(),
+                            WebSocketMessageType.Binary,
+                            true,
+                            peer.CancellationToken
+                        )
+                        .ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (peer.CancellationToken.IsCancellationRequested)
@@ -186,7 +187,8 @@ internal sealed partial class ManagedWebSocketNetBackend
                 failure is null ? DisconnectReason.ClosedByPeer : DisconnectReason.Lost,
                 failure?.Message,
                 requireNonLocalOwner: true,
-                abortSocket: true);
+                abortSocket: true
+            );
             ReleaseDiscardedSends(peer.StopSendPumpAndDrain(), _budget);
             return;
         }
@@ -194,7 +196,8 @@ internal sealed partial class ManagedWebSocketNetBackend
 
     private static void ReleaseDiscardedSends(
         IReadOnlyList<SharedOutboundFrame> discarded,
-        ManagedWebSocketBudget budget)
+        ManagedWebSocketBudget budget
+    )
     {
         foreach (SharedOutboundFrame frame in discarded)
             frame.Release(budget);
@@ -210,7 +213,8 @@ internal sealed partial class ManagedWebSocketNetBackend
             if (_backgroundTasks.Count != 0)
             {
                 throw new InvalidOperationException(
-                    "WebSocket backend cleanup is still pending; retry disposal before starting a new run.");
+                    "WebSocket backend cleanup is still pending; retry disposal before starting a new run."
+                );
             }
             _generation++;
             _acceptQueuedWork = true;
@@ -242,15 +246,14 @@ internal sealed partial class ManagedWebSocketNetBackend
             },
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
+            TaskScheduler.Default
+        );
         return task;
     }
 
     private void RetireCompletedBackgroundTasksLocked()
     {
-        foreach (Task completed in _backgroundTasks.Keys
-            .Where(task => task.IsCompleted)
-            .ToArray())
+        foreach (Task completed in _backgroundTasks.Keys.Where(task => task.IsCompleted).ToArray())
         {
             _backgroundTasks.Remove(completed);
         }
@@ -269,9 +272,7 @@ internal sealed partial class ManagedWebSocketNetBackend
         {
             _ = Task.WaitAll(pending, timeoutMilliseconds);
         }
-        catch (AggregateException)
-        {
-        }
+        catch (AggregateException) { }
 #endif
     }
 
@@ -285,12 +286,12 @@ internal sealed partial class ManagedWebSocketNetBackend
         return trimmed;
     }
 
-    private static byte EncodeDisconnect(DisconnectReason reason) => reason switch
-    {
-        DisconnectReason.ClosedByPeer => 0,
-        DisconnectReason.Lost => 2,
-        DisconnectReason.AuthRejected => 3,
-        _ => 4,
-    };
-
+    private static byte EncodeDisconnect(DisconnectReason reason) =>
+        reason switch
+        {
+            DisconnectReason.ClosedByPeer => 0,
+            DisconnectReason.Lost => 2,
+            DisconnectReason.AuthRejected => 3,
+            _ => 4,
+        };
 }

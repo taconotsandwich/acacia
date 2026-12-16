@@ -24,7 +24,8 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
         ulong tableOwnerId,
         ulong referenceId,
         ulong typeId,
-        ulong layoutId)
+        ulong layoutId
+    )
     {
         State = state;
         EntityBits = entityBits;
@@ -39,27 +40,39 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
         ulong tableOwnerId,
         ulong referenceId,
         ulong typeId,
-        ulong layoutId)
+        ulong layoutId
+    )
     {
         if (!IsDetached)
         {
             throw new InvalidOperationException(
-                $"A reference object can only be bound once; its current state is {State}.");
+                $"A reference object can only be bound once; its current state is {State}."
+            );
         }
         if (entityBits == 0)
             throw new ArgumentOutOfRangeException(nameof(entityBits), "An attached reference needs a non-zero entity.");
         if (tableOwnerId == 0)
-            throw new ArgumentOutOfRangeException(nameof(tableOwnerId), "An attached reference needs a non-zero table owner ID.");
+            throw new ArgumentOutOfRangeException(
+                nameof(tableOwnerId),
+                "An attached reference needs a non-zero table owner ID."
+            );
         if (referenceId == 0 || referenceId > MaxReferenceId)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(referenceId),
-                $"An attached reference ID must be in the range 1..{MaxReferenceId}.");
+                $"An attached reference ID must be in the range 1..{MaxReferenceId}."
+            );
         }
         if (typeId == 0)
-            throw new ArgumentOutOfRangeException(nameof(typeId), "An attached reference needs a non-zero concrete type ID.");
+            throw new ArgumentOutOfRangeException(
+                nameof(typeId),
+                "An attached reference needs a non-zero concrete type ID."
+            );
         if (layoutId == 0)
-            throw new ArgumentOutOfRangeException(nameof(layoutId), "An attached reference needs a non-zero layout ID.");
+            throw new ArgumentOutOfRangeException(
+                nameof(layoutId),
+                "An attached reference needs a non-zero layout ID."
+            );
 
         return new ReferenceAttachment(
             ReferenceAttachmentState.Attached,
@@ -67,7 +80,8 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
             tableOwnerId,
             referenceId,
             typeId,
-            layoutId);
+            layoutId
+        );
     }
 
     public ReferenceAttachment Invalidate(
@@ -75,21 +89,26 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
         ulong tableOwnerId,
         ulong referenceId,
         ulong typeId,
-        ulong layoutId)
+        ulong layoutId
+    )
     {
         if (!IsAttached)
         {
             throw new InvalidOperationException(
-                $"Only an attached reference object can be invalidated; its current state is {State}.");
+                $"Only an attached reference object can be invalidated; its current state is {State}."
+            );
         }
-        if (EntityBits != entityBits ||
-            TableOwnerId != tableOwnerId ||
-            ReferenceId != referenceId ||
-            TypeId != typeId ||
-            LayoutId != layoutId)
+        if (
+            EntityBits != entityBits
+            || TableOwnerId != tableOwnerId
+            || ReferenceId != referenceId
+            || TypeId != typeId
+            || LayoutId != layoutId
+        )
         {
             throw new InvalidOperationException(
-                "Reference invalidation did not exactly match the object's attached identity.");
+                "Reference invalidation did not exactly match the object's attached identity."
+            );
         }
 
         return new ReferenceAttachment(
@@ -98,26 +117,24 @@ public readonly struct ReferenceAttachment : IEquatable<ReferenceAttachment>
             TableOwnerId,
             ReferenceId,
             TypeId,
-            LayoutId);
+            LayoutId
+        );
     }
 
     public bool Equals(ReferenceAttachment other) =>
-        State == other.State &&
-        EntityBits == other.EntityBits &&
-        TableOwnerId == other.TableOwnerId &&
-        ReferenceId == other.ReferenceId &&
-        TypeId == other.TypeId &&
-        LayoutId == other.LayoutId;
+        State == other.State
+        && EntityBits == other.EntityBits
+        && TableOwnerId == other.TableOwnerId
+        && ReferenceId == other.ReferenceId
+        && TypeId == other.TypeId
+        && LayoutId == other.LayoutId;
 
-    public override bool Equals(object? obj) =>
-        obj is ReferenceAttachment other && Equals(other);
+    public override bool Equals(object? obj) => obj is ReferenceAttachment other && Equals(other);
 
     public override int GetHashCode() =>
         HashCode.Combine(State, EntityBits, TableOwnerId, ReferenceId, TypeId, LayoutId);
 
-    public static bool operator ==(ReferenceAttachment left, ReferenceAttachment right) =>
-        left.Equals(right);
+    public static bool operator ==(ReferenceAttachment left, ReferenceAttachment right) => left.Equals(right);
 
-    public static bool operator !=(ReferenceAttachment left, ReferenceAttachment right) =>
-        !left.Equals(right);
+    public static bool operator !=(ReferenceAttachment left, ReferenceAttachment right) => !left.Equals(right);
 }

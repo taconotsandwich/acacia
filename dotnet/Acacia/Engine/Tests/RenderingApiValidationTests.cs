@@ -1,6 +1,4 @@
 using System.Numerics;
-using Color = Acacia.Engine.Mathematics.Color;
-
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Lighting2D;
@@ -9,8 +7,8 @@ using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.UI;
-
 using Xunit;
+using Color = Acacia.Engine.Mathematics.Color;
 
 namespace Acacia.Engine.Tests;
 
@@ -22,32 +20,29 @@ public class RenderingApiValidationTests
         Type textureReference = typeof(AssetRef<TextureAsset>);
         Assert.Equal(
             textureReference,
-            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.RimMaskTextureAsset))!.PropertyType);
+            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.RimMaskTextureAsset))!.PropertyType
+        );
         Assert.Equal(
             textureReference,
-            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.OutlineMaskTextureAsset))!.PropertyType);
+            typeof(StylizedMaterial).GetProperty(nameof(StylizedMaterial.OutlineMaskTextureAsset))!.PropertyType
+        );
     }
 
     [Fact]
     public void RenderTexture_RejectsInvalidFormatBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new RenderTextureDescriptor(16, 16, (RenderTextureFormat)255));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new RenderTexture(16, 16, (RenderTextureFormat)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTextureDescriptor(16, 16, (RenderTextureFormat)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RenderTexture(16, 16, (RenderTextureFormat)255));
     }
 
     [Fact]
     public void Texture_RejectsInvalidEnumsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new RuntimeTexture(16, 16, (RuntimeTextureFormat)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RuntimeTexture(16, 16, (RuntimeTextureFormat)255));
 
         var texture = RuntimeTexture.WrapBorrowed(1);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetFilterMode((TextureFilterMode)255));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetWrapMode((TextureWrapMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetFilterMode((TextureFilterMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => texture.SetWrapMode((TextureWrapMode)255));
     }
 
     [Fact]
@@ -55,8 +50,7 @@ public class RenderingApiValidationTests
     {
         var material = new UnlitMaterial(1, 1);
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => material.AlphaMode = (AlphaMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => material.AlphaMode = (AlphaMode)255);
     }
 
     [Fact]
@@ -92,8 +86,7 @@ public class RenderingApiValidationTests
     {
         var renderer = new MeshRenderer(TestEntity(91));
 
-        Assert.Throws<ArgumentException>(
-            () => renderer.Material = AssetRef<MaterialAsset>.Empty);
+        Assert.Throws<ArgumentException>(() => renderer.Material = AssetRef<MaterialAsset>.Empty);
     }
 
     [Fact]
@@ -101,8 +94,7 @@ public class RenderingApiValidationTests
     {
         var renderer = new BillboardRenderer(TestEntity(92));
 
-        Assert.Throws<ArgumentException>(
-            () => renderer.Material = AssetRef<MaterialAsset>.Empty);
+        Assert.Throws<ArgumentException>(() => renderer.Material = AssetRef<MaterialAsset>.Empty);
     }
 
     [Fact]
@@ -110,17 +102,14 @@ public class RenderingApiValidationTests
     {
         var renderer = new SkinnedMeshRenderer(TestEntity(93));
 
-        Assert.Throws<ArgumentException>(
-            () => renderer.Material = AssetRef<MaterialAsset>.Empty);
+        Assert.Throws<ArgumentException>(() => renderer.Material = AssetRef<MaterialAsset>.Empty);
     }
 
     [Fact]
     public void ComputeBuffer_RejectsInvalidTypeBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ComputeBuffer(1, 16, (ComputeBufferType)255));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ComputeBuffer(int.MaxValue, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ComputeBuffer(1, 16, (ComputeBufferType)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ComputeBuffer(int.MaxValue, 2));
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
@@ -152,7 +141,9 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentException>(() => shader.SetInt(" ", 1));
         Assert.Throws<ArgumentException>(() => shader.SetFloat("", 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetFloat("value", float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetVector("value", new Vector4(0f, 1f, float.PositiveInfinity, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            shader.SetVector("value", new Vector4(0f, 1f, float.PositiveInfinity, 1f))
+        );
         Assert.Throws<ArgumentNullException>(() => shader.SetBuffer("buffer", null!));
         Assert.Throws<ArgumentNullException>(() => shader.SetTexture("texture", null!));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(-1, 1, 1, 1));
@@ -182,22 +173,24 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.SelfCollisionDistance = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.WorldCollisionDistance = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.SolverFrequency = 0);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => cloth.ExternalAcceleration = new Vector3(0f, float.NaN, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.ExternalAcceleration = new Vector3(0f, float.NaN, 0f));
         Assert.Throws<ArgumentNullException>(() => cloth.SetCoefficients(null!));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new ClothSkinningCoefficient(-0.01f, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => cloth.SetCoefficients(new[] { new ClothSkinningCoefficient { MaxDistance = 0f, CollisionSphereDistance = float.NaN } }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ClothSkinningCoefficient(-0.01f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            cloth.SetCoefficients(
+                new[]
+                {
+                    new ClothSkinningCoefficient { MaxDistance = 0f, CollisionSphereDistance = float.NaN },
+                }
+            )
+        );
         var collider = TestEntity(125);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => cloth.AddCapsuleCollider(collider, Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f), 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => cloth.AddSphereCollider(collider, Vector3.Zero, 0f));
-        Assert.Throws<ArgumentNullException>(
-            () => cloth.AddCapsuleCollider(null!, Vector3.Zero, Vector3.UnitY, 1f));
-        Assert.Throws<ArgumentNullException>(
-            () => cloth.AddSphereCollider(null!, Vector3.Zero, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            cloth.AddCapsuleCollider(collider, Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f), 1f)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.AddSphereCollider(collider, Vector3.Zero, 0f));
+        Assert.Throws<ArgumentNullException>(() => cloth.AddCapsuleCollider(null!, Vector3.Zero, Vector3.UnitY, 1f));
+        Assert.Throws<ArgumentNullException>(() => cloth.AddSphereCollider(null!, Vector3.Zero, 1f));
 
         Assert.Equal(1.0f, cloth.StretchStiffness);
         Assert.Equal(10u, cloth.SolverFrequency);
@@ -206,16 +199,11 @@ public class RenderingApiValidationTests
     [Fact]
     public void PrimitiveMesh_RejectsInvalidKindAndSubdivisionsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => PrimitiveMesh.Create((PrimitiveKind)255, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => PrimitiveMesh.Create(PrimitiveKind.Sphere, 2, 8));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => PrimitiveMesh.Create(PrimitiveKind.Sphere, 3, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => PrimitiveMesh.Create(PrimitiveKind.Capsule, 2, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => PrimitiveMesh.Create(PrimitiveKind.Capsule, 3, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create((PrimitiveKind)255, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Sphere, 2, 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Sphere, 3, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Capsule, 2, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Capsule, 3, 0));
     }
 
     [Fact]
@@ -224,20 +212,13 @@ public class RenderingApiValidationTests
         var renderer = new AcaciaRenderer3DAsset();
         var pipeline = new AcaciaRenderPipelineAsset();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.RenderingPath = (RenderingPath)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => pipeline.HdrFormat = (HdrRenderTargetFormat)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => pipeline.LdrFormat = (LdrRenderTargetFormat)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => pipeline.DepthFormat = (DepthRenderTargetFormat)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => pipeline.SampleCount = 3);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => pipeline.MsaaSampleCount = (MsaaSampleCount)16);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => pipeline.DefaultCamera3DExposureMode = (ExposureMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.RenderingPath = (RenderingPath)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.HdrFormat = (HdrRenderTargetFormat)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.LdrFormat = (LdrRenderTargetFormat)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.DepthFormat = (DepthRenderTargetFormat)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.SampleCount = 3);
+        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.MsaaSampleCount = (MsaaSampleCount)16);
+        Assert.Throws<ArgumentOutOfRangeException>(() => pipeline.DefaultCamera3DExposureMode = (ExposureMode)255);
     }
 
     [Fact]
@@ -248,16 +229,11 @@ public class RenderingApiValidationTests
         var antiAliasing = new AcaciaAntiAliasingFeatureAsset();
         var temporal = new AcaciaTemporalAntiAliasingFeatureAsset();
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => shadow.Quality = (ShadowQuality)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => shadow.Filter = (ShadowFilter)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => colorGrading.Mode = (ColorGradingMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => antiAliasing.Mode = (AntiAliasingMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => temporal.Quality = (TemporalAntiAliasingQuality)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => shadow.Quality = (ShadowQuality)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => shadow.Filter = (ShadowFilter)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => colorGrading.Mode = (ColorGradingMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => antiAliasing.Mode = (AntiAliasingMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => temporal.Quality = (TemporalAntiAliasingQuality)255);
     }
 
     [Fact]
@@ -265,20 +241,15 @@ public class RenderingApiValidationTests
     {
         var camera = new Camera3D(TestEntity(10));
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.ProjectionType = (ProjectionType)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.ClearMode = (CameraClearMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.RenderType = (CameraRenderType)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.ExposureMode = (ExposureMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.ExposureMetering = (ExposureMetering)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Effects = (CameraEffects)4);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Effects = CameraEffects.DepthOfField | (CameraEffects)128);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ProjectionType = (ProjectionType)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ClearMode = (CameraClearMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.RenderType = (CameraRenderType)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMode = (ExposureMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMetering = (ExposureMetering)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Effects = (CameraEffects)4);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Effects = CameraEffects.DepthOfField | (CameraEffects)128
+        );
     }
 
     [Fact]
@@ -322,7 +293,9 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => line.PointCount = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => line.SetPosition(-1, Vector3.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() => line.SetPosition(0, new Vector3(float.NaN, 0f, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => line.SetPositions(new[] { new Vector3(0f, float.PositiveInfinity, 0f) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            line.SetPositions(new[] { new Vector3(0f, float.PositiveInfinity, 0f) })
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => line.GetPosition(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => line.StartWidth = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => line.EndWidth = -0.01f);
@@ -348,10 +321,8 @@ public class RenderingApiValidationTests
     {
         var billboard = new BillboardRenderer(TestEntity(40));
 
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => billboard.Size = new Vector2(-1.0f, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => billboard.Size = new Vector2(1.0f, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => billboard.Size = new Vector2(-1.0f, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => billboard.Size = new Vector2(1.0f, float.NaN));
     }
 
     [Fact]
@@ -359,10 +330,8 @@ public class RenderingApiValidationTests
     {
         var decal = new Decal(TestEntity(50));
 
-        Assert.Throws<ArgumentException>(
-            () => decal.Material = AssetRef<MaterialAsset>.Empty);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => decal.Channels = (DecalChannels)8);
+        Assert.Throws<ArgumentException>(() => decal.Material = AssetRef<MaterialAsset>.Empty);
+        Assert.Throws<ArgumentOutOfRangeException>(() => decal.Channels = (DecalChannels)8);
     }
 
     [Fact]
@@ -370,100 +339,116 @@ public class RenderingApiValidationTests
     {
         var referenceResolution = new Vector2(960.0f, 540.0f);
 
-        Assert.Throws<ArgumentException>(
-            () => UICanvas.Add(
+        Assert.Throws<ArgumentException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.Empty,
                 RenderMode.ScreenSpaceOverlay,
                 CanvasScaleMode.ConstantPixelSize,
                 referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => UICanvas.Add(
+                0.5f
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 (RenderMode)255,
                 CanvasScaleMode.ConstantPixelSize,
                 referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => UICanvas.Add(
+                0.5f
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 RenderMode.ScreenSpaceOverlay,
                 (CanvasScaleMode)255,
                 referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => UICanvas.Add(
+                0.5f
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 RenderMode.ScreenSpaceOverlay,
                 CanvasScaleMode.ConstantPixelSize,
                 referenceResolution,
                 (CanvasScreenMatchMode)255,
-                0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => UICanvas.Add(
+                0.5f
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 RenderMode.ScreenSpaceOverlay,
                 CanvasScaleMode.ConstantPixelSize,
                 Vector2.Zero,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => UICanvas.Add(
+                0.5f
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 RenderMode.ScreenSpaceOverlay,
                 CanvasScaleMode.ConstantPixelSize,
                 referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                2.0f));
-        Assert.Throws<InvalidOperationException>(
-            () => UICanvas.Add(
+                2.0f
+            )
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 RenderMode.ScreenSpaceCamera,
                 CanvasScaleMode.ConstantPixelSize,
                 referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f));
-        Assert.Throws<InvalidOperationException>(
-            () => UICanvas.Add(
+                0.5f
+            )
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 RenderMode.WorldSpace,
                 CanvasScaleMode.ConstantPixelSize,
                 referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f));
-        Assert.Throws<InvalidEntityException>(
-            () => UICanvas.Add(
+                0.5f
+            )
+        );
+        Assert.Throws<InvalidEntityException>(() =>
+            UICanvas.Add(
                 default,
                 Guid.NewGuid(),
                 RenderMode.ScreenSpaceOverlay,
                 CanvasScaleMode.ConstantPixelSize,
                 referenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
-                0.5f));
+                0.5f
+            )
+        );
         Assert.Throws<InvalidEntityException>(() => UICanvas.Remove(default));
 
         var canvas = new UICanvas(default);
         Assert.Throws<ArgumentException>(() => canvas.DocumentId = Guid.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.Mode = (RenderMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ScaleMode = (CanvasScaleMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => canvas.ScreenMatchMode = (CanvasScreenMatchMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ScreenMatchMode = (CanvasScreenMatchMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ReferenceResolution = Vector2.Zero);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.MatchWidthOrHeight = -1.0f);
         Assert.Throws<InvalidEntityException>(() => canvas.TargetCamera = default(CameraRef));
-        Assert.Throws<InvalidEntityException>(
-            () => canvas.WorldPlacement = default(UIWorldPlacement));
+        Assert.Throws<InvalidEntityException>(() => canvas.WorldPlacement = default(UIWorldPlacement));
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.PixelsPerUnit = 0.0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.WorldSize = default);
     }
@@ -471,12 +456,9 @@ public class RenderingApiValidationTests
     [Fact]
     public void WindowAndCursor_RejectInvalidEnumsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Window.Main.Mode = (WindowMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Window.Main.CursorLockMode = (CursorLockMode)255);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Cursor.SetCursor(null, Vector2.Zero, (CursorMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Main.Mode = (WindowMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Window.Main.CursorLockMode = (CursorLockMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cursor.SetCursor(null, Vector2.Zero, (CursorMode)255));
     }
 
     [Fact]
@@ -484,8 +466,7 @@ public class RenderingApiValidationTests
     {
         var renderer = new SpriteRenderer(TestEntity(80));
 
-        Assert.Throws<ArgumentException>(
-            () => renderer.Sprite = AssetRef<SpriteAsset>.Empty);
+        Assert.Throws<ArgumentException>(() => renderer.Sprite = AssetRef<SpriteAsset>.Empty);
     }
 
     [Fact]
@@ -507,6 +488,5 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinInfluences(new[] { invalidInfluence }));
     }
 
-    private static EntityRef TestEntity(ulong bits) =>
-        new(new Entity { Bits = bits });
+    private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
 }

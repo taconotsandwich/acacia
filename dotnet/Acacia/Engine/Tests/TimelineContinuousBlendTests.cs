@@ -18,11 +18,14 @@ public class TimelineContinuousBlendTests
     private const float Tol = 1e-5f;
     private const string TestPath = "Test.Property";
 
-    private sealed class RecordingBinder<T> : ITrackBinder<T> where T : struct
+    private sealed class RecordingBinder<T> : ITrackBinder<T>
+        where T : struct
     {
         public T LastApplied;
         public int ApplyCount;
+
         public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime) { }
+
         public void Apply(EntityRef entity, T value)
         {
             LastApplied = value;
@@ -112,8 +115,7 @@ public class TimelineContinuousBlendTests
     [Fact]
     public void TwoPlayers_Vec4Track_BlendByPlayerWeight()
     {
-        var (first, second) = BlendTwoPlayers(
-            new TrackTypeId(126), Vector4.Zero, new Vector4(10f, 20f, 30f, 40f));
+        var (first, second) = BlendTwoPlayers(new TrackTypeId(126), Vector4.Zero, new Vector4(10f, 20f, 30f, 40f));
 
         Assert.Equal(1, first.ApplyCount);
         Assert.Equal(0, second.ApplyCount);
@@ -141,7 +143,11 @@ public class TimelineContinuousBlendTests
     /// and <paramref name="second"/> constant, tick both, and flush once.
     /// </summary>
     private static (RecordingBinder<T> First, RecordingBinder<T> Second) BlendTwoPlayers<T>(
-        TrackTypeId id, T first, T second) where T : struct
+        TrackTypeId id,
+        T first,
+        T second
+    )
+        where T : struct
     {
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
@@ -156,7 +162,7 @@ public class TimelineContinuousBlendTests
         playerB.Play();
         playerA.Tick(1f);
         playerB.Tick(1f);
-        playerA.LateUpdate();   // flushes; later flushes in the frame are no-ops
+        playerA.LateUpdate(); // flushes; later flushes in the frame are no-ops
 
         return ((RecordingBinder<T>)playerA.Binders[0]!, (RecordingBinder<T>)playerB.Binders[0]!);
     }
@@ -165,7 +171,8 @@ public class TimelineContinuousBlendTests
     {
         var curve = new Curve<T>(
             new[] { new CurveKey<T>(0f, value), new CurveKey<T>(2f, value) },
-            CurveInterpolation.Linear);
+            CurveInterpolation.Linear
+        );
         var track = Track("V", id);
         track.AddClip(CurveClip("v", 0f, 2f, curve));
         return Asset(2f, new[] { track });

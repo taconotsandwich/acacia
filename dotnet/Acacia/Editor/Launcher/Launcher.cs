@@ -13,13 +13,22 @@ public static class Launcher
     }
 
     public static LauncherProjectStatus ValidateProjectPath(string path) =>
-        EditorApi.Invoke<LauncherProjectStatus>(EditorRoutes.LAUNCHER_LAUNCHER_VALIDATE_PROJECT_PATH, EditorApi.Arg("path", path));
+        EditorApi.Invoke<LauncherProjectStatus>(
+            EditorRoutes.LAUNCHER_LAUNCHER_VALIDATE_PROJECT_PATH,
+            EditorApi.Arg("path", path)
+        );
 
     public static LauncherProjectInfo CreateProject(NewProjectOptions options) =>
-        EditorApi.Invoke<LauncherProjectInfo>(EditorRoutes.LAUNCHER_LAUNCHER_CREATE_PROJECT, EditorApi.Arg("options", options));
+        EditorApi.Invoke<LauncherProjectInfo>(
+            EditorRoutes.LAUNCHER_LAUNCHER_CREATE_PROJECT,
+            EditorApi.Arg("options", options)
+        );
 
     public static LauncherProjectInfo RegisterExistingProject(string path) =>
-        EditorApi.Invoke<LauncherProjectInfo>(EditorRoutes.LAUNCHER_LAUNCHER_REGISTER_EXISTING_PROJECT, EditorApi.Arg("path", path));
+        EditorApi.Invoke<LauncherProjectInfo>(
+            EditorRoutes.LAUNCHER_LAUNCHER_REGISTER_EXISTING_PROJECT,
+            EditorApi.Arg("path", path)
+        );
 
     public static void RemoveRecentProject(string path) =>
         EditorApi.Invoke(EditorRoutes.LAUNCHER_LAUNCHER_REMOVE_RECENT_PROJECT, EditorApi.Arg("path", path));

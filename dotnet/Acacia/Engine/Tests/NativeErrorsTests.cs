@@ -70,7 +70,10 @@ public sealed class NativeErrorsTests
             .Output("value", new(1, pin));
 
         var error = Assert.Throws<InvalidOperationException>(() => graph.Validate());
-        Assert.Equal($"Source graph validation failed (source graph node 1 pin '{pin}': unknown output pin)", error.Message);
+        Assert.Equal(
+            $"Source graph validation failed (source graph node 1 pin '{pin}': unknown output pin)",
+            error.Message
+        );
         Assert.Null(NativeErrors.TakeLastError());
     }
 
@@ -81,15 +84,19 @@ public sealed class NativeErrorsTests
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_data_report_load_error((IntPtr)ptr, bytes.Length));
     }
 
-    private static bool NativeLastErrorAvailable() => NativeFfiFixture.IsAvailable(
-        "native.last-error",
-        "acacia_data_report_load_error",
-        "acacia_error_get_last",
-        "acacia_error_clear");
+    private static bool NativeLastErrorAvailable() =>
+        NativeFfiFixture.IsAvailable(
+            "native.last-error",
+            "acacia_data_report_load_error",
+            "acacia_error_get_last",
+            "acacia_error_clear"
+        );
 
-    private static bool NativeGraphErrorsAvailable() => NativeFfiFixture.IsAvailable(
-        "native.last-error.audio-source-graph",
-        "acacia_audio_source_graph_validate",
-        "acacia_error_get_last",
-        "acacia_error_clear");
+    private static bool NativeGraphErrorsAvailable() =>
+        NativeFfiFixture.IsAvailable(
+            "native.last-error.audio-source-graph",
+            "acacia_audio_source_graph_validate",
+            "acacia_error_get_last",
+            "acacia_error_clear"
+        );
 }

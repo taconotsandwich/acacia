@@ -23,10 +23,7 @@ public abstract class ProjectMaterial
     public AssetRef<MaterialAsset> Asset { get; }
 
     public void ClearOverrides() =>
-        Material.ThrowIfFailed(NativeMethods.acacia_project_material_clear_overrides(
-            _idLo,
-            _idHi,
-            _bindingSignature));
+        Material.ThrowIfFailed(NativeMethods.acacia_project_material_clear_overrides(_idLo, _idHi, _bindingSignature));
 
     protected float GetFloat(ulong propertyKey)
     {
@@ -37,10 +34,7 @@ public abstract class ProjectMaterial
 
     protected void SetFloat(ulong propertyKey, float value)
     {
-        ReadOnlySpan<uint> words = stackalloc uint[]
-        {
-            unchecked((uint)BitConverter.SingleToInt32Bits(value)),
-        };
+        ReadOnlySpan<uint> words = stackalloc uint[] { unchecked((uint)BitConverter.SingleToInt32Bits(value)) };
         SetUniform(propertyKey, ProjectMaterialPropertyKind.Float, words);
     }
 
@@ -79,10 +73,7 @@ public abstract class ProjectMaterial
 
     protected void SetVector4(ulong propertyKey, Vector4 value)
     {
-        ReadOnlySpan<uint> words = stackalloc uint[]
-        {
-            Bits(value.X), Bits(value.Y), Bits(value.Z), Bits(value.W),
-        };
+        ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.X), Bits(value.Y), Bits(value.Z), Bits(value.W) };
         SetUniform(propertyKey, ProjectMaterialPropertyKind.Vec4, words);
     }
 
@@ -95,10 +86,7 @@ public abstract class ProjectMaterial
 
     protected void SetColor(ulong propertyKey, Color value)
     {
-        ReadOnlySpan<uint> words = stackalloc uint[]
-        {
-            Bits(value.R), Bits(value.G), Bits(value.B), Bits(value.A),
-        };
+        ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.R), Bits(value.G), Bits(value.B), Bits(value.A) };
         SetUniform(propertyKey, ProjectMaterialPropertyKind.Color, words);
     }
 
@@ -144,12 +132,15 @@ public abstract class ProjectMaterial
     protected unsafe AssetRef<TextureAsset> GetTexture(ulong propertyKey)
     {
         byte* assetId = stackalloc byte[16];
-        Material.ThrowIfFailed(NativeMethods.acacia_project_material_get_texture(
-            _idLo,
-            _idHi,
-            _bindingSignature,
-            propertyKey,
-            (nint)assetId));
+        Material.ThrowIfFailed(
+            NativeMethods.acacia_project_material_get_texture(
+                _idLo,
+                _idHi,
+                _bindingSignature,
+                propertyKey,
+                (nint)assetId
+            )
+        );
         Guid id = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(assetId, 16));
         return id == Guid.Empty ? AssetRef<TextureAsset>.Empty : AssetRef<TextureAsset>.From(id);
     }
@@ -158,55 +149,56 @@ public abstract class ProjectMaterial
     {
         byte* assetId = stackalloc byte[16];
         UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(assetId, 16));
-        Material.ThrowIfFailed(NativeMethods.acacia_project_material_set_texture(
-            _idLo,
-            _idHi,
-            _bindingSignature,
-            propertyKey,
-            (nint)assetId));
-    }
-
-    private unsafe void GetUniform(
-        ulong propertyKey,
-        ProjectMaterialPropertyKind kind,
-        Span<uint> words)
-    {
-        fixed (uint* wordsPtr = words)
-        {
-            Material.ThrowIfFailed(NativeMethods.acacia_project_material_get_uniform(
+        Material.ThrowIfFailed(
+            NativeMethods.acacia_project_material_set_texture(
                 _idLo,
                 _idHi,
                 _bindingSignature,
                 propertyKey,
-                (byte)kind,
-                (nint)wordsPtr,
-                (nuint)words.Length));
-        }
+                (nint)assetId
+            )
+        );
     }
 
-    private unsafe void SetUniform(
-        ulong propertyKey,
-        ProjectMaterialPropertyKind kind,
-        ReadOnlySpan<uint> words)
+    private unsafe void GetUniform(ulong propertyKey, ProjectMaterialPropertyKind kind, Span<uint> words)
     {
         fixed (uint* wordsPtr = words)
         {
-            Material.ThrowIfFailed(NativeMethods.acacia_project_material_set_uniform(
-                _idLo,
-                _idHi,
-                _bindingSignature,
-                propertyKey,
-                (byte)kind,
-                (nint)wordsPtr,
-                (nuint)words.Length));
+            Material.ThrowIfFailed(
+                NativeMethods.acacia_project_material_get_uniform(
+                    _idLo,
+                    _idHi,
+                    _bindingSignature,
+                    propertyKey,
+                    (byte)kind,
+                    (nint)wordsPtr,
+                    (nuint)words.Length
+                )
+            );
         }
     }
 
-    private static uint Bits(float value) =>
-        unchecked((uint)BitConverter.SingleToInt32Bits(value));
+    private unsafe void SetUniform(ulong propertyKey, ProjectMaterialPropertyKind kind, ReadOnlySpan<uint> words)
+    {
+        fixed (uint* wordsPtr = words)
+        {
+            Material.ThrowIfFailed(
+                NativeMethods.acacia_project_material_set_uniform(
+                    _idLo,
+                    _idHi,
+                    _bindingSignature,
+                    propertyKey,
+                    (byte)kind,
+                    (nint)wordsPtr,
+                    (nuint)words.Length
+                )
+            );
+        }
+    }
 
-    private static float Float(uint value) =>
-        BitConverter.Int32BitsToSingle(unchecked((int)value));
+    private static uint Bits(float value) => unchecked((uint)BitConverter.SingleToInt32Bits(value));
+
+    private static float Float(uint value) => BitConverter.Int32BitsToSingle(unchecked((int)value));
 
     private enum ProjectMaterialPropertyKind : byte
     {

@@ -92,7 +92,11 @@ public sealed partial class NavMeshAgent2D : Component2D
         set
         {
             if (value is < 0 or > 99)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "Avoidance priority must be between 0 and 99.");
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "Avoidance priority must be between 0 and 99."
+                );
             _avoidancePriority = value;
         }
     }
@@ -100,44 +104,48 @@ public sealed partial class NavMeshAgent2D : Component2D
     public bool AutoBraking { get; set; } = true;
 
     [HideInInspector]
-    public Vector2 Velocity => NavigationGuards.ReadVec2(
-        NativeMethods.acacia_nav_agent2d_get_velocity,
-        Entity.Inner,
-        nameof(Velocity));
+    public Vector2 Velocity =>
+        NavigationGuards.ReadVec2(NativeMethods.acacia_nav_agent2d_get_velocity, Entity.Inner, nameof(Velocity));
 
     [HideInInspector]
-    public Vector2 DesiredVelocity => NavigationGuards.ReadVec2(
-        NativeMethods.acacia_nav_agent2d_get_desired_velocity,
-        Entity.Inner,
-        nameof(DesiredVelocity));
+    public Vector2 DesiredVelocity =>
+        NavigationGuards.ReadVec2(
+            NativeMethods.acacia_nav_agent2d_get_desired_velocity,
+            Entity.Inner,
+            nameof(DesiredVelocity)
+        );
 
     [HideInInspector]
-    public bool HasPath => NavigationGuards.ReadBoolByte(
-        NativeMethods.acacia_nav_agent2d_has_path(Entity.Inner),
-        nameof(HasPath));
+    public bool HasPath =>
+        NavigationGuards.ReadBoolByte(NativeMethods.acacia_nav_agent2d_has_path(Entity.Inner), nameof(HasPath));
 
     [HideInInspector]
-    public bool PathPending => NavigationGuards.ReadBoolByte(
-        NativeMethods.acacia_nav_agent2d_path_pending(Entity.Inner),
-        nameof(PathPending));
+    public bool PathPending =>
+        NavigationGuards.ReadBoolByte(NativeMethods.acacia_nav_agent2d_path_pending(Entity.Inner), nameof(PathPending));
 
     [HideInInspector]
-    public bool HasReachedDestination => NavigationGuards.ReadBoolByte(
-        NativeMethods.acacia_nav_agent2d_has_reached(Entity.Inner),
-        nameof(HasReachedDestination));
+    public bool HasReachedDestination =>
+        NavigationGuards.ReadBoolByte(
+            NativeMethods.acacia_nav_agent2d_has_reached(Entity.Inner),
+            nameof(HasReachedDestination)
+        );
 
     [HideInInspector]
-    public Vector2 Destination => NavigationGuards.ReadVec2(
-        NativeMethods.acacia_nav_agent2d_get_destination,
-        Entity.Inner,
-        nameof(Destination),
-        "NavMeshAgent2D destination is not set.");
+    public Vector2 Destination =>
+        NavigationGuards.ReadVec2(
+            NativeMethods.acacia_nav_agent2d_get_destination,
+            Entity.Inner,
+            nameof(Destination),
+            "NavMeshAgent2D destination is not set."
+        );
 
     [HideInInspector]
-    public uint PathGeneration => NavigationGuards.ReadUInt32(
-        NativeMethods.acacia_nav_agent2d_get_path_generation,
-        Entity.Inner,
-        nameof(PathGeneration));
+    public uint PathGeneration =>
+        NavigationGuards.ReadUInt32(
+            NativeMethods.acacia_nav_agent2d_get_path_generation,
+            Entity.Inner,
+            nameof(PathGeneration)
+        );
 
     [HideInInspector]
     public float RemainingDistance
@@ -151,18 +159,15 @@ public sealed partial class NavMeshAgent2D : Component2D
     }
 
     [HideInInspector]
-    public NavPath2D Path => NavigationGuards.ReadPath<Vec2, NavPath2D>(
-        (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav_agent2d_get_path(
-            Entity.Inner,
-            ptr,
-            cap,
-            count,
-            complete,
-            totalLen),
-        NavPath2D.Empty,
-        NavigationWorld2D.ToPath2D,
-        "NavMeshAgent2D path read failed",
-        nameof(Path));
+    public NavPath2D Path =>
+        NavigationGuards.ReadPath<Vec2, NavPath2D>(
+            (ptr, cap, count, complete, totalLen) =>
+                NativeMethods.acacia_nav_agent2d_get_path(Entity.Inner, ptr, cap, count, complete, totalLen),
+            NavPath2D.Empty,
+            NavigationWorld2D.ToPath2D,
+            "NavMeshAgent2D path read failed",
+            nameof(Path)
+        );
 
     public bool SetDestination(Vector2 target)
     {
@@ -170,13 +175,15 @@ public sealed partial class NavMeshAgent2D : Component2D
         var ffi = new Vec2 { X = target.X, Y = target.Y };
         return NavigationGuards.ReadBoolByte(
             NativeMethods.acacia_nav_agent2d_set_destination(Entity.Inner, ffi),
-            nameof(SetDestination));
+            nameof(SetDestination)
+        );
     }
 
     public void ResetPath() =>
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_agent2d_reset_path(Entity.Inner),
-            "NavMeshAgent2D path reset failed");
+            "NavMeshAgent2D path reset failed"
+        );
 
     public void Warp(Vector2 position)
     {
@@ -184,7 +191,8 @@ public sealed partial class NavMeshAgent2D : Component2D
         var ffi = new Vec2 { X = position.X, Y = position.Y };
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_agent2d_warp(Entity.Inner, ffi),
-            "NavMeshAgent2D warp failed");
+            "NavMeshAgent2D warp failed"
+        );
     }
 
     public void MoveBy(Vector2 offset)
@@ -193,6 +201,7 @@ public sealed partial class NavMeshAgent2D : Component2D
         var ffi = new Vec2 { X = offset.X, Y = offset.Y };
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_agent2d_move_by(Entity.Inner, ffi),
-            "NavMeshAgent2D move failed");
+            "NavMeshAgent2D move failed"
+        );
     }
 }

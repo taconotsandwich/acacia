@@ -1,3 +1,9 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioSubdivisionEvent(Quantization Grid, uint Index, uint Bar, double Beat, double DspTime);
+public readonly record struct AudioSubdivisionEvent(
+    Quantization Grid,
+    uint Index,
+    uint Bar,
+    double Beat,
+    double DspTime
+);

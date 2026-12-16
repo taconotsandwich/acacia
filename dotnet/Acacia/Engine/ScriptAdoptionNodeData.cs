@@ -6,4 +6,5 @@ internal sealed record ScriptAdoptionNodeData(
     ulong ExpectedLayoutId,
     ReadOnlyMemory<byte> FixedBytes,
     IReadOnlyList<ScriptAdoptionFieldData> DynamicFields,
-    IAcaciaReferenceObject Reference);
+    IAcaciaReferenceObject Reference
+);

@@ -24,6 +24,8 @@ public sealed class MidiMessage
     }
 
     private MidiMessage(byte[] bytes) => _bytes = bytes;
+
     internal static MidiMessage FromNative(byte[] bytes) => new(bytes);
+
     public byte[] ToArray() => (byte[])_bytes.Clone();
 }

@@ -1,6 +1,4 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
@@ -21,7 +19,8 @@ public sealed class BtNode
         AbortPolicy abortPolicy = AbortPolicy.None,
         int repeatCount = -1,
         float seconds = 0f,
-        BehaviorTaskConfig? taskConfig = null)
+        BehaviorTaskConfig? taskConfig = null
+    )
     {
         BehaviorGuards.RequireBtNodeKind(kind, nameof(kind));
         BehaviorGuards.RequireParallelPolicy(parallelPolicy, nameof(parallelPolicy));
@@ -44,7 +43,10 @@ public sealed class BtNode
     /// <summary>Gets the child nodes (empty for leaves).</summary>
     public IReadOnlyList<BtNode> Children { get; }
 
-    /// <summary>Gets the referenced leaf/region/condition name, or <see langword="null"/> for composites and decorators without a name.</summary>
+    /// <summary>
+    /// Gets the referenced leaf/region/condition name, or <see langword="null"/> for composites and decorators without
+    /// a name.
+    /// </summary>
     public string? LeafName { get; }
 
     /// <summary>Gets the parallel resolution policy (only meaningful for <see cref="BtNodeKind.Parallel"/>).</summary>
@@ -56,7 +58,10 @@ public sealed class BtNode
     /// <summary>Gets the repeat count for <see cref="BtNodeKind.Repeat"/> (-1 means forever).</summary>
     public int RepeatCount { get; }
 
-    /// <summary>Gets the duration in seconds for <see cref="BtNodeKind.Wait"/>, <see cref="BtNodeKind.Cooldown"/>, and <see cref="BtNodeKind.Timeout"/>.</summary>
+    /// <summary>
+    /// Gets the duration in seconds for <see cref="BtNodeKind.Wait"/>, <see cref="BtNodeKind.Cooldown"/>, and
+    /// <see cref="BtNodeKind.Timeout"/>.
+    /// </summary>
     public float Seconds { get; }
 
     /// <summary>
@@ -86,7 +91,11 @@ public sealed class BtNode
                 RequireChildCount(1);
                 RequireNoLeafName();
                 if (RepeatCount < -1 || RepeatCount == 0)
-                    throw new ArgumentOutOfRangeException(nameof(RepeatCount), RepeatCount, "Repeat count must be -1 or greater than zero.");
+                    throw new ArgumentOutOfRangeException(
+                        nameof(RepeatCount),
+                        RepeatCount,
+                        "Repeat count must be -1 or greater than zero."
+                    );
                 break;
             case BtNodeKind.Guard:
                 RequireChildCount(1);

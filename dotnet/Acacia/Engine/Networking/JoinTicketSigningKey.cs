@@ -21,7 +21,10 @@ public sealed class JoinTicketSigningKey : IDisposable
     public static JoinTicketSigningKey FromBytes(uint keyId, ReadOnlySpan<byte> secret)
     {
         if (secret.Length != SecretSize)
-            throw new ArgumentException($"Join-ticket signing keys must be exactly {SecretSize} bytes.", nameof(secret));
+            throw new ArgumentException(
+                $"Join-ticket signing keys must be exactly {SecretSize} bytes.",
+                nameof(secret)
+            );
         return new JoinTicketSigningKey(keyId, secret.ToArray());
     }
 
@@ -29,8 +32,7 @@ public sealed class JoinTicketSigningKey : IDisposable
     {
         lock (_gate)
         {
-            byte[] secret = _secret
-                ?? throw new ObjectDisposedException(nameof(JoinTicketSigningKey));
+            byte[] secret = _secret ?? throw new ObjectDisposedException(nameof(JoinTicketSigningKey));
             return new JoinTicketKeySnapshot(KeyId, secret.ToArray());
         }
     }

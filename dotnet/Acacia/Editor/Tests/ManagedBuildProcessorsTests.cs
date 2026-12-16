@@ -1,12 +1,14 @@
-using Acacia.Editor.Build;
 using System.Text.Json;
+using Acacia.Editor.Build;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
 
 public sealed class ManagedBuildProcessorsTests
 {
-    private const string Build = """{"target":"ios-sim","label":"iOS Simulator","profile":"release","outputPath":"artifacts/player","startupNodeAsset":"assets/scenes/start.acacia","aot":true}""";
+    private const string Build =
+        """{"target":"ios-sim","label":"iOS Simulator","profile":"re"""
+        + """lease","outputPath":"artifacts/player","startupNodeAsset":"assets/scenes/start.acacia","aot":true}""";
 
     [Theory]
     [InlineData("false")]
@@ -31,9 +33,7 @@ public sealed class ManagedBuildProcessorsTests
 
         Log.Clear();
         var failure = processors.Preprocess(Profile("Refused"));
-        Assert.Equal(
-            $"Build preprocessor {typeof(RefuseProcessor).FullName} failed: no signing key",
-            failure);
+        Assert.Equal($"Build preprocessor {typeof(RefuseProcessor).FullName} failed: no signing key", failure);
         Assert.Equal(new[] { "stamp pre", "refuse pre" }, Log);
     }
 
@@ -47,7 +47,8 @@ public sealed class ManagedBuildProcessorsTests
 
         Assert.Equal(
             new[] { $"Build postprocessor {typeof(RefuseProcessor).FullName} failed: the build failed" },
-            failures);
+            failures
+        );
         Assert.Equal(new[] { "stamp post", "refuse post", "archive post" }, Log);
     }
 
@@ -58,16 +59,31 @@ public sealed class ManagedBuildProcessorsTests
         Log.Clear();
 
         Assert.Empty(processors.Run($$"""{"stage":"preprocess","build":{{Build}}}"""));
-        Assert.Empty(processors.Run(
-            $$"""{"stage":"postprocess","build":{{Build}},"result":"succeeded","durationMs":1500,"errors":[]}"""));
+        Assert.Empty(
+            processors.Run(
+                $$"""{"stage":"postprocess","build":{{Build}},"result":"succeeded","durationMs":1500,"errors":[]}"""
+            )
+        );
         var failures = processors.Run(
-            $$"""{"stage":"postprocess","build":{{Build}},"result":"failed","durationMs":20,"errors":["link failed"]}""");
+            $$"""{"stage":"postprocess","build":{{Build}},"result":"failed","durationMs":20,"errors":["link failed"]}"""
+        );
 
         Assert.Single(failures);
         Assert.Equal(
-            new[] { "stamp pre", "refuse pre", "archive pre", "stamp post", "refuse post", "archive post",
-                "stamp post", "refuse post", "archive post" },
-            Log);
+            new[]
+            {
+                "stamp pre",
+                "refuse pre",
+                "archive pre",
+                "stamp post",
+                "refuse post",
+                "archive post",
+                "stamp post",
+                "refuse post",
+                "archive post",
+            },
+            Log
+        );
         var profile = Assert.IsType<BuildProfile>(StampProcessor.LastProfile);
         Assert.Equal(new BuildProfileId("ios-sim-release"), profile.Id);
         Assert.Equal("iOS Simulator", profile.Name);
@@ -92,12 +108,15 @@ public sealed class ManagedBuildProcessorsTests
     }
 
     // Listed out of order: the order, not the listing, decides.
-    private static ManagedBuildProcessors Processors() => new(new[]
-    {
-        new EditorBuildProcessorEntry(typeof(ArchiveProcessor), 10, () => new ArchiveProcessor()),
-        new EditorBuildProcessorEntry(typeof(StampProcessor), -5, () => new StampProcessor()),
-        new EditorBuildProcessorEntry(typeof(RefuseProcessor), 0, () => new RefuseProcessor()),
-    });
+    private static ManagedBuildProcessors Processors() =>
+        new(
+            new[]
+            {
+                new EditorBuildProcessorEntry(typeof(ArchiveProcessor), 10, () => new ArchiveProcessor()),
+                new EditorBuildProcessorEntry(typeof(StampProcessor), -5, () => new StampProcessor()),
+                new EditorBuildProcessorEntry(typeof(RefuseProcessor), 0, () => new RefuseProcessor()),
+            }
+        );
 
     private static BuildProfile Profile(string name) =>
         new(
@@ -108,7 +127,8 @@ public sealed class ManagedBuildProcessorsTests
             OutputPath: string.Empty,
             StartupNodeAsset: string.Empty,
             Development: true,
-            Aot: false);
+            Aot: false
+        );
 
     private static BuildReport Report(BuildResultKind result) =>
         new(
@@ -117,7 +137,8 @@ public sealed class ManagedBuildProcessorsTests
             OutputPath: string.Empty,
             TimeSpan.FromSeconds(1),
             Array.Empty<string>(),
-            Array.Empty<string>());
+            Array.Empty<string>()
+        );
 
     private static readonly List<string> Log = new();
 

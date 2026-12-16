@@ -16,17 +16,13 @@ public interface IAcaciaReferenceObject
 
     void ClearAcaciaReferenceScratch();
 
-    void BindAcaciaReference(
-        ulong entityBits,
-        ulong tableOwnerId,
-        ulong referenceId,
-        ulong typeId,
-        ulong layoutId);
+    void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId);
 
     void InvalidateAcaciaReference(
         ulong entityBits,
         ulong tableOwnerId,
         ulong referenceId,
         ulong typeId,
-        ulong layoutId);
+        ulong layoutId
+    );
 }

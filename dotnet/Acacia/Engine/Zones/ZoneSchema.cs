@@ -5,10 +5,15 @@ public sealed class ZoneSchema
     public string TypeName { get; }
     public ZoneResolveMode ResolveMode { get; }
     public IReadOnlyList<ZoneFieldSchema> Fields { get; }
+
     public ZoneSchema(string typeName, ZoneResolveMode resolveMode, IEnumerable<ZoneFieldSchema> fields)
     {
-        TypeName = typeName; ResolveMode = resolveMode; Fields = Array.AsReadOnly(fields.ToArray()); Validate();
+        TypeName = typeName;
+        ResolveMode = resolveMode;
+        Fields = Array.AsReadOnly(fields.ToArray());
+        Validate();
     }
+
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(TypeName) || !EnumGuards.IsDefined(ResolveMode))
@@ -16,7 +21,8 @@ public sealed class ZoneSchema
             throw new ZoneError(
                 ZoneErrorCode.InvalidSchema,
                 "Invalid type identity or resolve mode.",
-                typeName: TypeName);
+                typeName: TypeName
+            );
         }
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (ZoneFieldSchema field in Fields)
@@ -27,7 +33,8 @@ public sealed class ZoneSchema
                     ZoneErrorCode.InvalidSchema,
                     "Duplicate field.",
                     typeName: TypeName,
-                    field: field.Name);
+                    field: field.Name
+                );
             }
             field.Validate();
         }

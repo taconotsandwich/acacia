@@ -21,8 +21,8 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
     private const long MaxBytesPerPump = 8L * 1024 * 1024;
     private const long MaxCompletionBytesPerPump = 8L * 1024 * 1024;
 
-    private static readonly object s_activeSync = new();
-    private static NativeHttpServerBackend? s_active;
+    private static readonly object ActiveSync = new();
+    private static NativeHttpServerBackend? _active;
 
     private readonly ConcurrentQueue<NativeHttpCompletion> _completions = new();
     private readonly NativeHttpRequestCancellations _requestCancellations = new();
@@ -48,7 +48,8 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
         IReadOnlyList<HttpBackendRoute> routes,
         HttpBackendDispatcher dispatcher,
         HttpWorldPump worldPump,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(routes);
@@ -66,7 +67,8 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
 
             HttpNativeStatus.ThrowIfError(
                 NativeMethods.acacia_http_server_clear_routes(),
-                "acacia_http_server_clear_routes");
+                "acacia_http_server_clear_routes"
+            );
             RegisterRoutes(routes);
             HttpBackendBinding binding = StartNative(options);
             _generation = binding.Generation;
@@ -93,10 +95,12 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             {
                 HttpNativeStatus.ThrowIfError(
                     NativeMethods.acacia_http_server_set_ready(0),
-                    "acacia_http_server_set_ready");
+                    "acacia_http_server_set_ready"
+                );
                 HttpNativeStatus.ThrowIfError(
                     NativeMethods.acacia_http_server_begin_stop(),
-                    "acacia_http_server_begin_stop");
+                    "acacia_http_server_begin_stop"
+                );
             }
             catch
             {
@@ -110,8 +114,7 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
         long deadline = CreateDeadline(options.ShutdownTimeout);
         if (!_pumpGate.Enter(Remaining(deadline), cancellationToken))
         {
-            throw new TimeoutException(
-                "The managed HTTP pump did not quiesce before the shutdown deadline.");
+            throw new TimeoutException("The managed HTTP pump did not quiesce before the shutdown deadline.");
         }
 
         try
@@ -123,9 +126,7 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             DrainRequests(options.MaxPendingRequests, long.MaxValue);
             DrainAbortedRequests(options.MaxPendingRequests);
             WaitForDispatchesAndFlush(Remaining(deadline), cancellationToken);
-            HttpNativeStatus.ThrowIfError(
-                NativeMethods.acacia_http_server_stop(),
-                "acacia_http_server_stop");
+            HttpNativeStatus.ThrowIfError(NativeMethods.acacia_http_server_stop(), "acacia_http_server_stop");
             RefreshStats();
 
             Volatile.Write(ref _started, 0);
@@ -193,7 +194,8 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
         ThrowIfNotStarted();
         HttpNativeStatus.ThrowIfError(
             NativeMethods.acacia_http_server_set_ready(ready ? (byte)1 : (byte)0),
-            "acacia_http_server_set_ready");
+            "acacia_http_server_set_ready"
+        );
     }
 
     public HttpServerStats GetStats() => Volatile.Read(ref _stats);
@@ -207,10 +209,9 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             fixed (byte* messagePtr = bytes)
             {
                 HttpNativeStatus.ThrowIfError(
-                    NativeMethods.acacia_http_server_report_fatal_error(
-                        (IntPtr)messagePtr,
-                        bytes.Length),
-                    "acacia_http_server_report_fatal_error");
+                    NativeMethods.acacia_http_server_report_fatal_error((IntPtr)messagePtr, bytes.Length),
+                    "acacia_http_server_report_fatal_error"
+                );
             }
         }
     }
@@ -230,34 +231,34 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
 
     private unsafe void ReserveActiveBackend()
     {
-        lock (s_activeSync)
+        lock (ActiveSync)
         {
-            if (s_active is not null)
-                throw new InvalidOperationException(
-                    "Only one native HTTP server can be active in an Acacia world.");
+            if (_active is not null)
+                throw new InvalidOperationException("Only one native HTTP server can be active in an Acacia world.");
 
             delegate* unmanaged[Cdecl]<uint> callback = &PumpFromNative;
             HttpNativeStatus.ThrowIfError(
                 NativeMethods.acacia_http_server_register_pump_callback((IntPtr)callback),
-                "acacia_http_server_register_pump_callback");
+                "acacia_http_server_register_pump_callback"
+            );
 
-            s_active = this;
+            _active = this;
         }
     }
 
     private void ReleaseActiveBackend()
     {
-        lock (s_activeSync)
+        lock (ActiveSync)
         {
-            if (ReferenceEquals(s_active, this))
-                s_active = null;
+            if (ReferenceEquals(_active, this))
+                _active = null;
         }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static uint PumpFromNative()
     {
-        NativeHttpServerBackend? backend = Volatile.Read(ref s_active);
+        NativeHttpServerBackend? backend = Volatile.Read(ref _active);
         if (backend is null)
             return 0;
 
@@ -268,7 +269,10 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
         }
         catch (Exception exception)
         {
-            try { Console.Error.WriteLine($"[Acacia.Http] Pump failed: {exception}"); }
+            try
+            {
+                Console.Error.WriteLine($"[Acacia.Http] Pump failed: {exception}");
+            }
             catch { }
             return 1;
         }
@@ -276,17 +280,14 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
 
     private void Pump()
     {
-        if (Volatile.Read(ref _started) == 0
-            || Volatile.Read(ref _stopBegun) != 0
-            || !_pumpGate.TryEnter())
+        if (Volatile.Read(ref _started) == 0 || Volatile.Read(ref _stopBegun) != 0 || !_pumpGate.TryEnter())
         {
             return;
         }
 
         try
         {
-            if (Volatile.Read(ref _started) == 0
-                || Volatile.Read(ref _stopBegun) != 0)
+            if (Volatile.Read(ref _started) == 0 || Volatile.Read(ref _stopBegun) != 0)
             {
                 return;
             }
@@ -305,6 +306,5 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
             _pumpGate.Exit();
         }
     }
-
 }
 #endif

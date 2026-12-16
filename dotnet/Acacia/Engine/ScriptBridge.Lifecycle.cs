@@ -8,12 +8,12 @@ public static partial class ScriptBridge
         ulong scriptTypeId,
         ulong attachmentIdentity,
         byte enabled,
-        ScriptFixedBlob fixedBlob = default)
+        ScriptFixedBlob fixedBlob = default
+    )
     {
         if (gcHandle == 0 || entityBits == 0 || scriptTypeId == 0 || attachmentIdentity == 0)
         {
-            throw new ScriptDispatchFatalException(
-                "Script attachment binding contains a reserved zero identity.");
+            throw new ScriptDispatchFatalException("Script attachment binding contains a reserved zero identity.");
         }
         if (enabled > 1)
             throw new ScriptDispatchFatalException("Script attachment enabled state is not canonical.");
@@ -24,16 +24,13 @@ public static partial class ScriptBridge
         if (actualTypeId != scriptTypeId)
         {
             throw new ScriptDispatchFatalException(
-                $"Script attachment type mismatch: dispatch type 0x{scriptTypeId:X}, managed type 0x{actualTypeId:X}.");
+                $"Script attachment type mismatch: dispatch type 0x{scriptTypeId:X}, managed type 0x{actualTypeId:X}."
+            );
         }
 
         try
         {
-            behaviour.BindAttachment(
-                new Entity { Bits = entityBits },
-                attachmentIdentity,
-                enabled != 0,
-                fixedBlob);
+            behaviour.BindAttachment(new Entity { Bits = entityBits }, attachmentIdentity, enabled != 0, fixedBlob);
         }
         catch (ScriptDispatchFatalException)
         {
@@ -43,7 +40,8 @@ public static partial class ScriptBridge
         {
             throw new ScriptDispatchFatalException(
                 "Script attachment binding failed before lifecycle dispatch.",
-                error);
+                error
+            );
         }
     }
 
@@ -81,11 +79,7 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((IStart)script).Start());
     }
 
-    internal static void InvokeUpdate(
-        ulong gcHandle,
-        ulong entityBits,
-        float deltaTime,
-        ScriptFixedBlob fixedBlob)
+    internal static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime, ScriptFixedBlob fixedBlob)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeUpdate));
 
@@ -100,7 +94,8 @@ public static partial class ScriptBridge
         ulong gcHandle,
         ulong entityBits,
         float fixedDeltaTime,
-        ScriptFixedBlob fixedBlob)
+        ScriptFixedBlob fixedBlob
+    )
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeFixedUpdate));
 
@@ -111,11 +106,7 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((IFixedUpdate)script).FixedUpdate());
     }
 
-    internal static void InvokeLateUpdate(
-        ulong gcHandle,
-        ulong entityBits,
-        float deltaTime,
-        ScriptFixedBlob fixedBlob)
+    internal static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime, ScriptFixedBlob fixedBlob)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeLateUpdate));
 
@@ -131,10 +122,7 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationQuit));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(
-            behaviour,
-            behaviour,
-            static script => ((IOnApplicationQuit)script).OnApplicationQuit());
+        InvokeAsCurrent(behaviour, behaviour, static script => ((IOnApplicationQuit)script).OnApplicationQuit());
     }
 
     public static void InvokeApplicationFocusGained(ulong gcHandle, ulong entityBits)
@@ -142,10 +130,9 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationFocusGained));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(
-            behaviour,
-            behaviour,
-            static script => ((IOnApplicationFocusGained)script).OnApplicationFocusGained());
+        InvokeAsCurrent(behaviour, behaviour, static script =>
+            ((IOnApplicationFocusGained)script).OnApplicationFocusGained()
+        );
     }
 
     public static void InvokeApplicationFocusLost(ulong gcHandle, ulong entityBits)
@@ -153,10 +140,9 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationFocusLost));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(
-            behaviour,
-            behaviour,
-            static script => ((IOnApplicationFocusLost)script).OnApplicationFocusLost());
+        InvokeAsCurrent(behaviour, behaviour, static script =>
+            ((IOnApplicationFocusLost)script).OnApplicationFocusLost()
+        );
     }
 
     public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
@@ -213,10 +199,7 @@ public static partial class ScriptBridge
         }
     }
 
-    private static void InvokeAsCurrent<TState>(
-        AcaciaScript behaviour,
-        TState state,
-        Action<TState> callback)
+    private static void InvokeAsCurrent<TState>(AcaciaScript behaviour, TState state, Action<TState> callback)
     {
         AcaciaScript? previous = AcaciaScript.Current;
         AcaciaScript.Current = behaviour;
@@ -245,7 +228,8 @@ public static partial class ScriptBridge
         if (boundEntityBits != entityBits)
         {
             throw new ScriptDispatchFatalException(
-                $"Script callback entity mismatch: bound 0x{boundEntityBits:X}, dispatched 0x{entityBits:X}.");
+                $"Script callback entity mismatch: bound 0x{boundEntityBits:X}, dispatched 0x{entityBits:X}."
+            );
         }
     }
 }

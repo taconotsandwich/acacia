@@ -110,15 +110,22 @@ public sealed partial class Tilemap3D : Component3D
     /// <summary>Set the cell bounds, keeping the tiles inside both the old
     /// and the new bounds and dropping the rest.</summary>
     public void ResizeBounds(BoundsInt bounds) =>
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_resize_bounds(
-            Entity.Inner, bounds.Position.X, bounds.Position.Y, bounds.Position.Z,
-            bounds.Size.X, bounds.Size.Y, bounds.Size.Z));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_resize_bounds(
+                Entity.Inner,
+                bounds.Position.X,
+                bounds.Position.Y,
+                bounds.Position.Z,
+                bounds.Size.X,
+                bounds.Size.Y,
+                bounds.Size.Z
+            )
+        );
 
     /// <summary>Shrink <see cref="CellBounds"/> to the smallest box that
     /// holds every tile, or to <c>default</c> (the empty box at the origin)
     /// when no cell holds one.</summary>
-    public void CompressBounds() =>
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_compress_bounds(Entity.Inner));
+    public void CompressBounds() => ThrowIfFailed(NativeMethods.acacia_tilemap3d_compress_bounds(Entity.Inner));
 
     /// <summary>The cell value, <see cref="TileCell3D.Empty"/> for an empty
     /// cell or one outside <see cref="CellBounds"/>.</summary>
@@ -126,8 +133,16 @@ public sealed partial class Tilemap3D : Component3D
     {
         int tile;
         byte orientation;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_tile(
-            Entity.Inner, cell.X, cell.Y, cell.Z, (IntPtr)(&tile), (IntPtr)(&orientation)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_get_tile(
+                Entity.Inner,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                (IntPtr)(&tile),
+                (IntPtr)(&orientation)
+            )
+        );
         return CellValues.Cell(tile, orientation);
     }
 
@@ -141,8 +156,16 @@ public sealed partial class Tilemap3D : Component3D
     public void SetTile(Vector3Int cell, int tileId, CellOrientation orientation = default)
     {
         CellValues.RequireTileId(tileId);
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_tile(
-            Entity.Inner, cell.X, cell.Y, cell.Z, tileId, (byte)orientation.Index));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_set_tile(
+                Entity.Inner,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                tileId,
+                (byte)orientation.Index
+            )
+        );
     }
 
     /// <summary>Write one tile id and orientation to every cell of
@@ -152,14 +175,23 @@ public sealed partial class Tilemap3D : Component3D
     public void BoxFill(BoundsInt area, int tileId, CellOrientation orientation = default)
     {
         CellValues.RequireTileId(tileId);
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_box_fill(
-            Entity.Inner, area.Position.X, area.Position.Y, area.Position.Z,
-            area.Size.X, area.Size.Y, area.Size.Z, tileId, (byte)orientation.Index));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_box_fill(
+                Entity.Inner,
+                area.Position.X,
+                area.Position.Y,
+                area.Position.Z,
+                area.Size.X,
+                area.Size.Y,
+                area.Size.Z,
+                tileId,
+                (byte)orientation.Index
+            )
+        );
     }
 
     /// <summary>Empty every cell, keeping <see cref="CellBounds"/>.</summary>
-    public void ClearAllCells() =>
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_clear_all_cells(Entity.Inner));
+    public void ClearAllCells() => ThrowIfFailed(NativeMethods.acacia_tilemap3d_clear_all_cells(Entity.Inner));
 
     /// <summary>How many cells hold a tile.</summary>
     public unsafe int UsedCellCount
@@ -180,8 +212,9 @@ public sealed partial class Tilemap3D : Component3D
         ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells(Entity.Inner, IntPtr.Zero, 0, (IntPtr)(&count)));
         int[] cells = new int[count * 3];
         fixed (int* ptr = cells)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells(
-                Entity.Inner, (IntPtr)ptr, count, (IntPtr)(&count)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_get_used_cells(Entity.Inner, (IntPtr)ptr, count, (IntPtr)(&count))
+            );
         CellValues.Fill(results, cells, count);
     }
 
@@ -192,12 +225,26 @@ public sealed partial class Tilemap3D : Component3D
         ThrowIfNegativeTileId(tileId);
         ArgumentNullException.ThrowIfNull(results);
         int count;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(
-            Entity.Inner, tileId, IntPtr.Zero, 0, (IntPtr)(&count)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(
+                Entity.Inner,
+                tileId,
+                IntPtr.Zero,
+                0,
+                (IntPtr)(&count)
+            )
+        );
         int[] cells = new int[count * 3];
         fixed (int* ptr = cells)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(
-                Entity.Inner, tileId, (IntPtr)ptr, count, (IntPtr)(&count)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_get_used_cells_by_tile(
+                    Entity.Inner,
+                    tileId,
+                    (IntPtr)ptr,
+                    count,
+                    (IntPtr)(&count)
+                )
+            );
         CellValues.Fill(results, cells, count);
     }
 
@@ -207,8 +254,9 @@ public sealed partial class Tilemap3D : Component3D
     {
         RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
         int* cell = stackalloc int[3];
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_world_to_tile(
-            Entity.Inner, CellValues.Ffi(worldPosition), (IntPtr)cell));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_world_to_tile(Entity.Inner, CellValues.Ffi(worldPosition), (IntPtr)cell)
+        );
         return new Vector3Int(cell[0], cell[1], cell[2]);
     }
 
@@ -217,8 +265,9 @@ public sealed partial class Tilemap3D : Component3D
     public unsafe Vector3 TileToWorld(Vector3Int tile)
     {
         Vec3 world;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_to_world(
-            Entity.Inner, tile.X, tile.Y, tile.Z, (IntPtr)(&world)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_to_world(Entity.Inner, tile.X, tile.Y, tile.Z, (IntPtr)(&world))
+        );
         return new Vector3(world.X, world.Y, world.Z);
     }
 
@@ -227,8 +276,9 @@ public sealed partial class Tilemap3D : Component3D
     {
         RuntimeReferenceGuards.RequireFinite(localPosition, nameof(localPosition));
         int* cell = stackalloc int[3];
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_local_to_tile(
-            Entity.Inner, CellValues.Ffi(localPosition), (IntPtr)cell));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_local_to_tile(Entity.Inner, CellValues.Ffi(localPosition), (IntPtr)cell)
+        );
         return new Vector3Int(cell[0], cell[1], cell[2]);
     }
 
@@ -236,8 +286,9 @@ public sealed partial class Tilemap3D : Component3D
     public unsafe Vector3 TileToLocal(Vector3Int tile)
     {
         Vec3 local;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_to_local(
-            Entity.Inner, tile.X, tile.Y, tile.Z, (IntPtr)(&local)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_to_local(Entity.Inner, tile.X, tile.Y, tile.Z, (IntPtr)(&local))
+        );
         return new Vector3(local.X, local.Y, local.Z);
     }
 
@@ -257,9 +308,20 @@ public sealed partial class Tilemap3D : Component3D
         int tile;
         byte orientation;
         byte found;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_raycast(
-            Entity.Inner, CellValues.Ffi(worldOrigin), CellValues.Ffi(worldDirection), maxDistance,
-            (IntPtr)cell, (IntPtr)normal, (IntPtr)(&distance), (IntPtr)(&tile), (IntPtr)(&orientation), (IntPtr)(&found)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_raycast(
+                Entity.Inner,
+                CellValues.Ffi(worldOrigin),
+                CellValues.Ffi(worldDirection),
+                maxDistance,
+                (IntPtr)cell,
+                (IntPtr)normal,
+                (IntPtr)(&distance),
+                (IntPtr)(&tile),
+                (IntPtr)(&orientation),
+                (IntPtr)(&found)
+            )
+        );
         hit = found != 0 ? CellValues.Hit(cell, normal, distance, tile, orientation) : default;
         return found != 0;
     }
@@ -268,8 +330,9 @@ public sealed partial class Tilemap3D : Component3D
     public unsafe bool CellHasCollision(Vector3Int cell)
     {
         byte has;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_cell_has_collision(
-            Entity.Inner, cell.X, cell.Y, cell.Z, (IntPtr)(&has)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_cell_has_collision(Entity.Inner, cell.X, cell.Y, cell.Z, (IntPtr)(&has))
+        );
         return has != 0;
     }
 
@@ -290,8 +353,16 @@ public sealed partial class Tilemap3D : Component3D
         byte outValue;
         byte found;
         fixed (byte* keyPtr = keyBytes)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_bool(
-                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)(&outValue), (IntPtr)(&found)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_property_bool(
+                    Entity.Inner,
+                    tileId,
+                    (IntPtr)keyPtr,
+                    keyBytes.Length,
+                    (IntPtr)(&outValue),
+                    (IntPtr)(&found)
+                )
+            );
         value = outValue != 0;
         return found != 0;
     }
@@ -304,8 +375,16 @@ public sealed partial class Tilemap3D : Component3D
         long outValue;
         byte found;
         fixed (byte* keyPtr = keyBytes)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_i64(
-                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)(&outValue), (IntPtr)(&found)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_property_i64(
+                    Entity.Inner,
+                    tileId,
+                    (IntPtr)keyPtr,
+                    keyBytes.Length,
+                    (IntPtr)(&outValue),
+                    (IntPtr)(&found)
+                )
+            );
         value = outValue;
         return found != 0;
     }
@@ -318,8 +397,16 @@ public sealed partial class Tilemap3D : Component3D
         double outValue;
         byte found;
         fixed (byte* keyPtr = keyBytes)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_f64(
-                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)(&outValue), (IntPtr)(&found)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_property_f64(
+                    Entity.Inner,
+                    tileId,
+                    (IntPtr)keyPtr,
+                    keyBytes.Length,
+                    (IntPtr)(&outValue),
+                    (IntPtr)(&found)
+                )
+            );
         value = outValue;
         return found != 0;
     }
@@ -334,8 +421,18 @@ public sealed partial class Tilemap3D : Component3D
         byte* probe = stackalloc byte[256];
         fixed (byte* keyPtr = keyBytes)
         {
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_string(
-                Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)probe, 256, (IntPtr)(&length), (IntPtr)(&found)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_property_string(
+                    Entity.Inner,
+                    tileId,
+                    (IntPtr)keyPtr,
+                    keyBytes.Length,
+                    (IntPtr)probe,
+                    256,
+                    (IntPtr)(&length),
+                    (IntPtr)(&found)
+                )
+            );
             if (found == 0)
             {
                 value = string.Empty;
@@ -348,8 +445,18 @@ public sealed partial class Tilemap3D : Component3D
             }
             byte[] bytes = new byte[length];
             fixed (byte* bufPtr = bytes)
-                ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_property_string(
-                    Entity.Inner, tileId, (IntPtr)keyPtr, keyBytes.Length, (IntPtr)bufPtr, bytes.Length, (IntPtr)(&length), (IntPtr)(&found)));
+                ThrowIfFailed(
+                    NativeMethods.acacia_tilemap3d_tile_property_string(
+                        Entity.Inner,
+                        tileId,
+                        (IntPtr)keyPtr,
+                        keyBytes.Length,
+                        (IntPtr)bufPtr,
+                        bytes.Length,
+                        (IntPtr)(&length),
+                        (IntPtr)(&found)
+                    )
+                );
             value = RuntimeReferenceGuards.GetUtf8String(bytes);
             return true;
         }

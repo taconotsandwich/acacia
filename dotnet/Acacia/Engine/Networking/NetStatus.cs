@@ -17,11 +17,13 @@ internal static class NetStatus
     /// </summary>
     public static void ThrowIfError(uint status, string context)
     {
-        if (status == 0) return;
+        if (status == 0)
+            return;
         string detail = TakeLastError() ?? "(no detail)";
         throw new NetException(
             $"{context} failed: status={status} {DescribeStatus(status)} ({detail})",
-            (NetError)status);
+            (NetError)status
+        );
     }
 
     public static void ConsumeAndIgnoreLastError()
@@ -33,20 +35,21 @@ internal static class NetStatus
     private static unsafe string? TakeLastError() =>
         NativeErrors.TakeLastError(&NativeMethods.acacia_net_get_last_error, &NativeMethods.acacia_net_clear_error);
 
-    private static string DescribeStatus(uint status) => status switch
-    {
-        0 => "Ok",
-        4 => "InvalidArgument",
-        100 => "Io",
-        101 => "Codec",
-        102 => "Backpressure",
-        103 => "NotConnected",
-        104 => "Conflict",
-        105 => "Transport",
-        106 => "AuthRejected",
-        107 => "FrameTooLarge",
-        110 => "NetMissing",
-        111 => "WorldUnavailable",
-        _ => "Unknown",
-    };
+    private static string DescribeStatus(uint status) =>
+        status switch
+        {
+            0 => "Ok",
+            4 => "InvalidArgument",
+            100 => "Io",
+            101 => "Codec",
+            102 => "Backpressure",
+            103 => "NotConnected",
+            104 => "Conflict",
+            105 => "Transport",
+            106 => "AuthRejected",
+            107 => "FrameTooLarge",
+            110 => "NetMissing",
+            111 => "WorldUnavailable",
+            _ => "Unknown",
+        };
 }

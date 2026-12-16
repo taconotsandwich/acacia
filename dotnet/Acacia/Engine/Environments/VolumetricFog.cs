@@ -4,7 +4,11 @@ namespace Acacia.Engine.Environments;
 /// <summary>A homogeneous fog medium. Scattering and absorption are per metre at unit density.</summary>
 public sealed partial class VolumetricFog : Component3D
 {
-    internal VolumetricFog(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal VolumetricFog(EntityRef entity)
+    {
+        Entity = entity;
+        Transform3D = Transform3D.For(entity.Inner);
+    }
 
     private unsafe FfiVolumetricFog ReadData()
     {
@@ -12,24 +16,44 @@ public sealed partial class VolumetricFog : Component3D
         ThrowIfFailed(NativeMethods.acacia_environment_fog_get(Entity.Inner, (nint)(&data)));
         return data;
     }
+
     private unsafe void WriteData(FfiVolumetricFog data) =>
         ThrowIfFailed(NativeMethods.acacia_environment_fog_set(Entity.Inner, (nint)(&data)));
 
     public float Density
     {
         get => ReadData().Density;
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); var data = ReadData(); data.Density = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            var data = ReadData();
+            data.Density = value;
+            WriteData(data);
+        }
     }
     public float Scattering
     {
         get => ReadData().Scattering;
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); var data = ReadData(); data.Scattering = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            var data = ReadData();
+            data.Scattering = value;
+            WriteData(data);
+        }
     }
     public float Absorption
     {
         get => ReadData().Absorption;
-        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); var data = ReadData(); data.Absorption = value; WriteData(data); }
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            var data = ReadData();
+            data.Absorption = value;
+            WriteData(data);
+        }
     }
+
     /// <summary>HG asymmetry from -0.99 to 0.99; zero is isotropic.</summary>
     public float Anisotropy
     {
@@ -37,10 +61,14 @@ public sealed partial class VolumetricFog : Component3D
         set
         {
             value = RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            if (value < -0.99f || value > 0.99f) throw new ArgumentOutOfRangeException(nameof(value));
-            var data = ReadData(); data.Anisotropy = value; WriteData(data);
+            if (value < -0.99f || value > 0.99f)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            var data = ReadData();
+            data.Anisotropy = value;
+            WriteData(data);
         }
     }
+
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)

@@ -1,5 +1,3 @@
-using Acacia.Engine.UI;
-
 namespace Acacia.Editor;
 
 /// <summary>
@@ -8,4 +6,10 @@ namespace Acacia.Editor;
 /// it asked for.
 /// </summary>
 internal sealed record ViewportOverlayState(
-    string Viewport, string Id, bool Visible, string? Document, ulong Repaints, ulong Instance);
+    string Viewport,
+    string Id,
+    bool Visible,
+    string? Document,
+    ulong Repaints,
+    ulong Instance
+);

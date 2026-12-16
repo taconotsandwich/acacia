@@ -28,9 +28,7 @@ public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
     }
 
     public BakeAreaModifier(byte area, AreaModifierShape shape, Vector3 transformPos)
-        : this(area, shape, transformPos, Quaternion.Identity)
-    {
-    }
+        : this(area, shape, transformPos, Quaternion.Identity) { }
 
     /// <summary>
     /// Construct an axis-aligned box area modifier covering <c>[min, max]</c>.
@@ -56,11 +54,13 @@ public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
 
     private static void RequireFiniteRotation(Quaternion rotation, string name)
     {
-        if (!float.IsFinite(rotation.X)
+        if (
+            !float.IsFinite(rotation.X)
             || !float.IsFinite(rotation.Y)
             || !float.IsFinite(rotation.Z)
             || !float.IsFinite(rotation.W)
-            || rotation.LengthSquared() <= 0f)
+            || rotation.LengthSquared() <= 0f
+        )
         {
             throw new ArgumentOutOfRangeException(name, rotation, "Rotation must be a finite non-zero quaternion.");
         }

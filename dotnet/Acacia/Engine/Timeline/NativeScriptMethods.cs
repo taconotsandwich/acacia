@@ -30,9 +30,16 @@ internal static class NativeScriptMethods
             {
                 NativeErrors.ThrowIfFailed(
                     NativeMethods.acacia_native_script_method_lookup(
-                        (nint)typePtr, type.Length, (nint)namePtr, name.Length,
-                        (nint)(&match), (nint)(&scriptType), (nint)(&hasMethod)),
-                    "Rust script method lookup failed");
+                        (nint)typePtr,
+                        type.Length,
+                        (nint)namePtr,
+                        name.Length,
+                        (nint)(&match),
+                        (nint)(&scriptType),
+                        (nint)(&hasMethod)
+                    ),
+                    "Rust script method lookup failed"
+                );
             }
         }
         return new NativeMethodTarget((ScriptMethodMatch)match, scriptType, hasMethod != 0);
@@ -46,7 +53,11 @@ internal static class NativeScriptMethods
             fixed (byte* namePtr = name)
             {
                 return NativeMethods.acacia_native_script_invoke_method(
-                    entity, new ScriptTypeId { Id = scriptType }, (nint)namePtr, name.Length);
+                    entity,
+                    new ScriptTypeId { Id = scriptType },
+                    (nint)namePtr,
+                    name.Length
+                );
             }
         }
     }

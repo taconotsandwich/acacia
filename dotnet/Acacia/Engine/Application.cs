@@ -10,14 +10,14 @@ public static class Application
     public static Window MainWindow => Window.Main;
 #endif
 
-    private static int s_quitRequested;
+    private static int _quitRequested;
 
     /// <summary>Whether the engine is currently in play mode.</summary>
     public static bool IsPlaying
     {
         get
         {
-            if (!ManagedServiceStartGate.IsActive || Volatile.Read(ref s_quitRequested) != 0)
+            if (!ManagedServiceStartGate.IsActive || Volatile.Read(ref _quitRequested) != 0)
                 return false;
             try
             {
@@ -30,7 +30,7 @@ public static class Application
         }
     }
 
-    internal static void ResetPlayStateForExit() => Volatile.Write(ref s_quitRequested, 0);
+    internal static void ResetPlayStateForExit() => Volatile.Write(ref _quitRequested, 0);
 
     /// <summary>Whether gameplay update phases run continuously or on demand.</summary>
     public static FrameUpdateMode UpdateMode
@@ -46,7 +46,8 @@ public static class Application
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFrameRequestFailed(
                 NativeMethods.acacia_application_set_frame_update_mode((byte)value),
-                "Failed to set frame update mode");
+                "Failed to set frame update mode"
+            );
         }
     }
 
@@ -64,52 +65,55 @@ public static class Application
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFrameRequestFailed(
                 NativeMethods.acacia_application_set_frame_render_mode((byte)value),
-                "Failed to set frame render mode");
+                "Failed to set frame render mode"
+            );
         }
     }
 
     /// <summary>Request one gameplay update when updates are on demand.</summary>
-    public static void RequestUpdate() => ThrowIfFrameRequestFailed(
-        NativeMethods.acacia_application_request_update(),
-        "Failed to request an application update");
+    public static void RequestUpdate() =>
+        ThrowIfFrameRequestFailed(
+            NativeMethods.acacia_application_request_update(),
+            "Failed to request an application update"
+        );
 
     /// <summary>Request one rendered frame when rendering is on demand.</summary>
-    public static void RequestRender() => ThrowIfFrameRequestFailed(
-        NativeMethods.acacia_application_request_render(),
-        "Failed to request application rendering");
+    public static void RequestRender() =>
+        ThrowIfFrameRequestFailed(
+            NativeMethods.acacia_application_request_render(),
+            "Failed to request application rendering"
+        );
 
     /// <summary>Request one gameplay update and one rendered frame.</summary>
-    public static void RequestFrame() => ThrowIfFrameRequestFailed(
-        NativeMethods.acacia_application_request_frame(),
-        "Failed to request an application frame");
+    public static void RequestFrame() =>
+        ThrowIfFrameRequestFailed(
+            NativeMethods.acacia_application_request_frame(),
+            "Failed to request an application frame"
+        );
 
     /// <summary>The native library payload directory for the current player or editor-play session.</summary>
-    /// <remarks>This reports the desktop payload location, which may not exist when no payload has been staged. Browser players return an empty string.</remarks>
-    public static string NativeLibraryDirectory
-    {
-        get
-        {
+    /// <remarks>
+    /// This reports the desktop payload location, which may not exist when no payload has been staged. Browser players
+    /// return an empty string.
+    /// </remarks>
+    public static string NativeLibraryDirectory =>
 #if ACACIA_BROWSER
-            return string.Empty;
+        string.Empty;
 #else
-            return ReadNativeDirectory(NativeMethods.acacia_application_native_library_directory);
+        ReadNativeDirectory(NativeMethods.acacia_application_native_library_directory);
 #endif
-        }
-    }
 
     /// <summary>The native resource payload directory for the current player or editor-play session.</summary>
-    /// <remarks>This reports the desktop payload location, which may not exist when no payload has been staged. Browser players return an empty string.</remarks>
-    public static string NativeResourceDirectory
-    {
-        get
-        {
+    /// <remarks>
+    /// This reports the desktop payload location, which may not exist when no payload has been staged. Browser players
+    /// return an empty string.
+    /// </remarks>
+    public static string NativeResourceDirectory =>
 #if ACACIA_BROWSER
-            return string.Empty;
+        string.Empty;
 #else
-            return ReadNativeDirectory(NativeMethods.acacia_application_native_resource_directory);
+        ReadNativeDirectory(NativeMethods.acacia_application_native_resource_directory);
 #endif
-        }
-    }
 
     /// <summary>Request the application to quit.</summary>
     public static void Quit(int exitCode = 0)
@@ -120,10 +124,9 @@ public static class Application
         StatusCode status = NativeMethods.acacia_application_quit(exitCode);
         if (status != StatusCode.Ok)
         {
-            throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to request application quit", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to request application quit", status));
         }
-        Volatile.Write(ref s_quitRequested, 1);
+        Volatile.Write(ref _quitRequested, 1);
     }
 
     /// <summary>Open an external URL using the platform shell.</summary>
@@ -186,17 +189,11 @@ public static class Application
     {
         if (OperatingSystem.IsWindows())
         {
-            return new ProcessStartInfo(url.ToString())
-            {
-                UseShellExecute = true,
-            };
+            return new ProcessStartInfo(url.ToString()) { UseShellExecute = true };
         }
 
         string opener = OperatingSystem.IsMacOS() ? "open" : "xdg-open";
-        ProcessStartInfo info = new(opener)
-        {
-            UseShellExecute = false,
-        };
+        ProcessStartInfo info = new(opener) { UseShellExecute = false };
         info.ArgumentList.Add(url.ToString());
         return info;
     }

@@ -12,6 +12,7 @@ public enum RuntimeTextureFormat : byte
     RGBA16F = 4,
     RG16F = 5,
     R32F = 6,
+
     /// <summary>Same bytes as RGBA8 but sampled as sRGB (GPU decodes to linear).</summary>
     RGBA8Srgb = 7,
 }

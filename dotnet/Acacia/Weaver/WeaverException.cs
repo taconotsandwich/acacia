@@ -11,11 +11,9 @@ namespace Acacia.Weaver;
 /// </remarks>
 public sealed class WeaverException : Exception
 {
-    public WeaverException(string message) : base(message)
-    {
-    }
+    public WeaverException(string message)
+        : base(message) { }
 
-    public WeaverException(string message, Exception inner) : base(message, inner)
-    {
-    }
+    public WeaverException(string message, Exception inner)
+        : base(message, inner) { }
 }

@@ -25,10 +25,8 @@ public class Tier1FieldWeaveTests
 
     private readonly record struct WovenField(uint FieldId, string Name, int Offset, int Size, int Tag);
 
-    private static IReadOnlyList<Type> WovenTypes() => EngineAssembly
-        .GetTypes()
-        .Where(t => t.GetCustomAttribute<AcaciaWovenFieldsAttribute>() is not null)
-        .ToList();
+    private static IReadOnlyList<Type> WovenTypes() =>
+        EngineAssembly.GetTypes().Where(t => t.GetCustomAttribute<AcaciaWovenFieldsAttribute>() is not null).ToList();
 
     private static IReadOnlyList<WovenField> ParseWovenTable(Type type)
     {
@@ -37,12 +35,15 @@ public class Tier1FieldWeaveTests
         foreach (var record in attribute.Fields.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = record.Split(':');
-            fields.Add(new WovenField(
-                uint.Parse(parts[0]),
-                parts[1],
-                int.Parse(parts[2]),
-                int.Parse(parts[3]),
-                int.Parse(parts[4])));
+            fields.Add(
+                new WovenField(
+                    uint.Parse(parts[0]),
+                    parts[1],
+                    int.Parse(parts[2]),
+                    int.Parse(parts[3]),
+                    int.Parse(parts[4])
+                )
+            );
         }
 
         return fields;
@@ -60,8 +61,7 @@ public class Tier1FieldWeaveTests
     [Fact]
     public void Woven_fields_became_same_named_properties_and_the_field_is_gone()
     {
-        const BindingFlags any =
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
         var checkedAtLeastOne = false;
         foreach (var type in WovenTypes())
@@ -139,12 +139,13 @@ public class Tier1FieldWeaveTests
             expected.Add(fullName, offsets);
         }
 
-
         foreach (var type in WovenTypes())
         {
             var key = (type.FullName ?? type.Name).Replace('+', '.');
-            Assert.True(expected.TryGetValue(key, out var perField),
-                $"woven type {key} is absent from the generated ECS field manifest");
+            Assert.True(
+                expected.TryGetValue(key, out var perField),
+                $"woven type {key} is absent from the generated ECS field manifest"
+            );
 
             foreach (var woven in ParseWovenTable(type))
             {
@@ -156,8 +157,10 @@ public class Tier1FieldWeaveTests
                     continue;
                 }
 
-                Assert.True(perField!.TryGetValue(woven.Name, out var offset),
-                    $"woven field {key}.{woven.Name} is absent from the manifest");
+                Assert.True(
+                    perField!.TryGetValue(woven.Name, out var offset),
+                    $"woven field {key}.{woven.Name} is absent from the manifest"
+                );
                 Assert.Equal(offset, woven.Offset);
             }
         }
@@ -167,9 +170,13 @@ public class Tier1FieldWeaveTests
     public void Engine_manifest_preserves_virtual_camera_declaration_defaults()
     {
         using var document = JsonDocument.Parse(ReadManifestJson());
-        var camera = document.RootElement.GetProperty("types").EnumerateArray()
+        var camera = document
+            .RootElement.GetProperty("types")
+            .EnumerateArray()
             .Single(type => type.GetProperty("fullName").GetString() == typeof(VirtualCamera3D).FullName);
-        var fields = camera.GetProperty("fixedFields").EnumerateArray()
+        var fields = camera
+            .GetProperty("fixedFields")
+            .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
 
         Assert.True(fields[nameof(VirtualCamera3D.FieldOfView)].GetProperty("hasInitializer").GetBoolean());
@@ -191,9 +198,7 @@ public class Tier1FieldWeaveTests
             .Where(field => field.DeclaringType == brain)
             .OrderBy(field => field.Order)
             .ToArray();
-        Assert.Equal(
-            new[] { "_graph", "_clock", "_tickInterval", "_pausePolicy" },
-            fields.Select(field => field.Name));
+        Assert.Equal(new[] { "_graph", "_clock", "_tickInterval", "_pausePolicy" }, fields.Select(field => field.Name));
         Assert.True(fields[2].HasInitializer);
         Assert.Equal("1", fields[2].DefaultValueJson);
     }
@@ -202,9 +207,13 @@ public class Tier1FieldWeaveTests
     public void Engine_manifest_preserves_timeline_playback_settings()
     {
         using var document = JsonDocument.Parse(ReadManifestJson());
-        var player = document.RootElement.GetProperty("types").EnumerateArray()
+        var player = document
+            .RootElement.GetProperty("types")
+            .EnumerateArray()
             .Single(type => type.GetProperty("fullName").GetString() == typeof(TimelinePlayer).FullName);
-        var fields = player.GetProperty("fixedFields").EnumerateArray()
+        var fields = player
+            .GetProperty("fixedFields")
+            .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
 
         Assert.Equal(1f, fields["_speed"].GetProperty("defaultValue").GetSingle());
@@ -219,7 +228,9 @@ public class Tier1FieldWeaveTests
     {
         var manifestType = EngineAssembly.GetType("Acacia.Generated.EcsFieldManifest")!;
         var jsonField = manifestType.GetField(
-            constName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+            constName,
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
+        )!;
         return (string)jsonField.GetRawConstantValue()!;
     }
 

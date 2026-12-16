@@ -19,7 +19,9 @@ public readonly struct InputButtonState : IEquatable<InputButtonState>
 
     /// <summary>A button state, for replayed or tested frames.</summary>
     /// <param name="isPressed">Whether the button is held at the end of the step.</param>
-    /// <param name="pressCount">How many presses began during the step; <see cref="WasPressed"/> is true when it is above zero.</param>
+    /// <param name="pressCount">
+    /// How many presses began during the step; <see cref="WasPressed"/> is true when it is above zero.
+    /// </param>
     /// <param name="wasReleased">Whether the button was released during the step.</param>
     public InputButtonState(bool isPressed, int pressCount, bool wasReleased)
     {
@@ -32,10 +34,14 @@ public readonly struct InputButtonState : IEquatable<InputButtonState>
     /// <summary>A state from a native fixed sample's flags and press count.</summary>
     internal InputButtonState(byte nativeFlags, uint pressCount)
     {
-        if ((nativeFlags & ~(PressedFlag | WasPressedFlag | WasReleasedFlag)) != 0 ||
-            ((nativeFlags & WasPressedFlag) != 0) != (pressCount > 0))
+        if (
+            (nativeFlags & ~(PressedFlag | WasPressedFlag | WasReleasedFlag)) != 0
+            || ((nativeFlags & WasPressedFlag) != 0) != (pressCount > 0)
+        )
         {
-            throw new InvalidOperationException($"Native fixed input sample has inconsistent button flags {nativeFlags}.");
+            throw new InvalidOperationException(
+                $"Native fixed input sample has inconsistent button flags {nativeFlags}."
+            );
         }
         _flags = (byte)(nativeFlags & (PressedFlag | WasReleasedFlag));
         _pressCount = (int)Math.Min(pressCount, int.MaxValue);

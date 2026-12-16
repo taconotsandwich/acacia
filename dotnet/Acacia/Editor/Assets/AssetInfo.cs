@@ -8,4 +8,5 @@ public sealed record AssetInfo(
     string Path,
     string TypeName,
     IReadOnlyList<string> Labels,
-    AssetState State);
+    AssetState State
+);

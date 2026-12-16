@@ -1,10 +1,10 @@
-
 #nullable enable
-
 
 namespace Acacia.Engine.Behavior;
 
-/// <summary>An immutable region descriptor: either an FSM (states + transitions) or a behavior tree (root node).</summary>
+/// <summary>
+/// An immutable region descriptor: either an FSM (states + transitions) or a behavior tree (root node).
+/// </summary>
 public sealed class RegionDescriptor
 {
     private static readonly IReadOnlyList<StateDescriptor> EmptyStates = Array.Empty<StateDescriptor>();
@@ -17,7 +17,8 @@ public sealed class RegionDescriptor
         string? initialState = null,
         IReadOnlyList<StateDescriptor>? states = null,
         IReadOnlyList<TransitionDescriptor>? transitions = null,
-        BtNode? root = null)
+        BtNode? root = null
+    )
     {
         BehaviorGuards.RequireName(name, nameof(name));
         BehaviorGuards.RequireRegionKind(kind, nameof(kind));
@@ -25,8 +26,14 @@ public sealed class RegionDescriptor
         Kind = kind;
         if (kind == RegionKind.Fsm && root is not null)
             throw new ArgumentException("FSM regions must not carry a behavior-tree root.", nameof(root));
-        if (kind == RegionKind.BehaviorTree && (initialState is not null || states is not null || transitions is not null))
-            throw new ArgumentException("Behavior-tree regions must not carry FSM state or transition descriptors.", nameof(kind));
+        if (
+            kind == RegionKind.BehaviorTree
+            && (initialState is not null || states is not null || transitions is not null)
+        )
+            throw new ArgumentException(
+                "Behavior-tree regions must not carry FSM state or transition descriptors.",
+                nameof(kind)
+            );
 
         Name = name;
         InitialState = initialState;

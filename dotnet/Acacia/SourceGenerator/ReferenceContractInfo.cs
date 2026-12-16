@@ -7,9 +7,7 @@ namespace Acacia.SourceGenerator
         public string DeclaredType { get; }
         public IReadOnlyList<ReferenceImplementerInfo> Implementers { get; }
 
-        public ReferenceContractInfo(
-            string declaredType,
-            IReadOnlyList<ReferenceImplementerInfo> implementers)
+        public ReferenceContractInfo(string declaredType, IReadOnlyList<ReferenceImplementerInfo> implementers)
         {
             DeclaredType = declaredType;
             Implementers = implementers;

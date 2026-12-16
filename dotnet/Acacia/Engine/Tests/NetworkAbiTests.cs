@@ -61,7 +61,10 @@ public sealed class NetworkAbiTests
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_entity_set_owner", out _));
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_peer_disconnect", out _));
         }
-        finally { NativeLibrary.Free(handle); }
+        finally
+        {
+            NativeLibrary.Free(handle);
+        }
     }
 
     [Fact]
@@ -73,15 +76,24 @@ public sealed class NetworkAbiTests
         Assert.Equal(ulong.MaxValue, time.ServerTick);
         Assert.Equal(2.07, time.EstimatedServerElapsed, precision: 9);
         IntPtr handle = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, NetworkLibraryFileName()));
-        try { Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_time", out _)); }
-        finally { NativeLibrary.Free(handle); }
+        try
+        {
+            Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_time", out _));
+        }
+        finally
+        {
+            NativeLibrary.Free(handle);
+        }
     }
 
     [Fact]
     public void StandaloneQuicServerAbi_ReturnsHandleAndLeaseInOneStruct()
     {
         Assert.Equal(16, Marshal.SizeOf<FfiStandaloneQuicServer>());
-        Assert.Equal((IntPtr)8, Marshal.OffsetOf<FfiStandaloneQuicServer>(nameof(FfiStandaloneQuicServer.ValidatorLease)));
+        Assert.Equal(
+            (IntPtr)8,
+            Marshal.OffsetOf<FfiStandaloneQuicServer>(nameof(FfiStandaloneQuicServer.ValidatorLease))
+        );
     }
 
     [Fact]
@@ -99,7 +111,10 @@ public sealed class NetworkAbiTests
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_acknowledge_input", out _));
             Assert.True(NativeLibrary.TryGetExport(handle, "acacia_net_input_ack", out _));
         }
-        finally { NativeLibrary.Free(handle); }
+        finally
+        {
+            NativeLibrary.Free(handle);
+        }
     }
 
     [Fact]
@@ -124,8 +139,7 @@ public sealed class NetworkAbiTests
         IntPtr handle = NativeLibrary.Load(SystemLibraryName());
         try
         {
-            Assert.Throws<BadImageFormatException>(() =>
-                NativeLibraryResolver.ValidateAuthenticatedNetAbi(handle));
+            Assert.Throws<BadImageFormatException>(() => NativeLibraryResolver.ValidateAuthenticatedNetAbi(handle));
         }
         finally
         {
@@ -168,11 +182,13 @@ public sealed class NetworkAbiTests
             .Select(method => (Method: method, Import: method.GetCustomAttribute<LibraryImportAttribute>()))
             .Where(entry => entry.Import is not null)
             .ToDictionary(
-                entry => entry.Method.Name.EndsWith("_native", StringComparison.Ordinal)
-                    ? entry.Method.Name[..^"_native".Length]
-                    : entry.Method.Name,
+                entry =>
+                    entry.Method.Name.EndsWith("_native", StringComparison.Ordinal)
+                        ? entry.Method.Name[..^"_native".Length]
+                        : entry.Method.Name,
                 entry => entry.Import!,
-                StringComparer.Ordinal);
+                StringComparer.Ordinal
+            );
 
 #if ACACIA_BROWSER
         const string expectedWorldLibrary = "acacia_web_bridge";
@@ -183,7 +199,8 @@ public sealed class NetworkAbiTests
         {
             Assert.True(
                 imports.Remove(method, out LibraryImportAttribute? import),
-                $"Missing network import {method}.");
+                $"Missing network import {method}."
+            );
             Assert.Equal(expectedWorldLibrary, import.LibraryName);
             if (method == "acacia_net_get_last_error")
                 Assert.Equal("acacia_error_get_last", import.EntryPoint);

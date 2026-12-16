@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptAdoptFieldRecord(
@@ -6,4 +5,5 @@ internal readonly record struct ScriptAdoptFieldRecord(
     uint FieldId,
     uint DataOffset,
     uint DataLength,
-    uint Flags);
+    uint Flags
+);

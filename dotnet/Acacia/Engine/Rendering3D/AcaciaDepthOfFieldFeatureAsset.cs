@@ -21,20 +21,19 @@ public sealed class AcaciaDepthOfFieldFeatureAsset : AcaciaRendererFeature3DAsse
     /// The largest blur drawn, as a radius over the view height. A lens that would blur
     /// more is held to this. Between 0 and 0.1.
     /// </summary>
-    public float MaxBlurRadius { get => max_blur_radius; set => max_blur_radius = value; }
+    public float MaxBlurRadius
+    {
+        get => max_blur_radius;
+        set => max_blur_radius = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthOfField;
     public override string DisplayName => "Depth of Field";
 
     internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
-        new[]
-        {
-            Setting(nameof(max_blur_radius), MaxBlurRadius),
-        };
+        new[] { Setting(nameof(max_blur_radius), MaxBlurRadius) };
 
-    public override void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
+    public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
         if (!IsFinite(MaxBlurRadius) || MaxBlurRadius < 0.0f || MaxBlurRadius > 0.1f)
             AddInvalidSetting(assetId, diagnostics, nameof(max_blur_radius), "must be finite and between 0 and 0.1.");

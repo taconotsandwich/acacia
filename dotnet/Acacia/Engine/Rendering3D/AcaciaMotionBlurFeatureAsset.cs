@@ -8,26 +8,42 @@ public sealed class AcaciaMotionBlurFeatureAsset : AcaciaRendererFeature3DAsset
 {
     [SerializeField, Group("Motion Blur"), InspectorName("Amount"), InspectorOrder(10), Range(0.0f, 1.0f)]
     internal float amount = 0.5f;
+
     [SerializeField, InspectorName("Max Blur Radius"), InspectorOrder(11), Range(0.0f, 0.1f)]
     internal float max_blur_radius = 0.05f;
+
     [SerializeField, InspectorName("Sample Count"), InspectorOrder(12), Range(4.0f, 64.0f), EndGroup]
     internal int sample_count = 16;
 
     /// <summary>Fraction of the frame's displacement covered by blur, independent of shutter time.</summary>
-    public float Amount { get => amount; set => amount = value; }
+    public float Amount
+    {
+        get => amount;
+        set => amount = value;
+    }
+
     /// <summary>Largest blur radius as a fraction of view height.</summary>
-    public float MaxBlurRadius { get => max_blur_radius; set => max_blur_radius = value; }
-    public int SampleCount { get => sample_count; set => sample_count = value; }
+    public float MaxBlurRadius
+    {
+        get => max_blur_radius;
+        set => max_blur_radius = value;
+    }
+    public int SampleCount
+    {
+        get => sample_count;
+        set => sample_count = value;
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.MotionBlur;
     public override string DisplayName => "Motion Blur";
 
-    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() => new[]
-    {
-        Setting(nameof(amount), Amount),
-        Setting(nameof(max_blur_radius), MaxBlurRadius),
-        Setting(nameof(sample_count), SampleCount),
-    };
+    internal override IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
+        new[]
+        {
+            Setting(nameof(amount), Amount),
+            Setting(nameof(max_blur_radius), MaxBlurRadius),
+            Setting(nameof(sample_count), SampleCount),
+        };
 
     public override void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics)
     {

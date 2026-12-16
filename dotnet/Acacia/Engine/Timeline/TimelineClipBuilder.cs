@@ -21,4 +21,5 @@ internal delegate TimelineClip TimelineClipBuilder(
     float startTime,
     float duration,
     IReadOnlyDictionary<string, object?> trackEntry,
-    IReadOnlyDictionary<string, object?> clipEntry);
+    IReadOnlyDictionary<string, object?> clipEntry
+);

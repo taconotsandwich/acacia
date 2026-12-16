@@ -5,6 +5,7 @@ public enum TilemapProjection : byte
 {
     /// <summary>Axis-aligned square grid.</summary>
     Orthogonal = 0,
+
     /// <summary>Isometric diamond grid.</summary>
     Isometric = 1,
 }

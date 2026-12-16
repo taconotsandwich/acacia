@@ -1,3 +1,7 @@
 namespace Acacia.Engine.Zones;
 
-public enum ZoneResolveMode { Ordered, Normalized }
+public enum ZoneResolveMode
+{
+    Ordered,
+    Normalized,
+}

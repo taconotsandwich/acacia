@@ -24,7 +24,8 @@ namespace Acacia.Engine.Timeline;
 /// </remarks>
 public sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
 {
-    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
+    public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) =>
+        TimelineTrackCheckpoint.Stateless;
 
     /// <inheritdoc/>
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
@@ -38,20 +39,21 @@ public sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
     public void OnClipEnter(EntityRef entity, TimelineClip clip)
     {
         if (clip is not TimelineMethodCallClip methodCall)
-            throw new ArgumentException(
-                "MethodCallBinder requires a TimelineMethodCallClip.",
-                nameof(clip));
+            throw new ArgumentException("MethodCallBinder requires a TimelineMethodCallClip.", nameof(clip));
 
         string typeName = methodCall.ComponentTypeName;
         ScriptMethodMatch managed = ScriptRuntime.MatchScriptMethods(typeName, out ScriptMethodTable? table);
-        NativeMethodTarget native = managed == ScriptMethodMatch.FullName
-            ? default
-            : NativeScriptMethods.Lookup(typeName, methodCall.MethodName);
+        NativeMethodTarget native =
+            managed == ScriptMethodMatch.FullName
+                ? default
+                : NativeScriptMethods.Lookup(typeName, methodCall.MethodName);
 
         if (table is not null && (managed == ScriptMethodMatch.FullName || native.Match == ScriptMethodMatch.None))
             InvokeManaged(entity, table, methodCall);
-        else if (native.Match == ScriptMethodMatch.FullName ||
-                 (native.Match == ScriptMethodMatch.SimpleName && managed == ScriptMethodMatch.None))
+        else if (
+            native.Match == ScriptMethodMatch.FullName
+            || (native.Match == ScriptMethodMatch.SimpleName && managed == ScriptMethodMatch.None)
+        )
             InvokeNative(entity, native, methodCall);
         else
             throw NotResolvable(methodCall);
@@ -64,8 +66,7 @@ public sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
         if (entity.Inner.Bits == 0)
             throw EmptyTarget();
 
-        AcaciaScript script = table.Find(new Node(entity.Inner))
-            ?? throw MissingScript(table.FullName);
+        AcaciaScript script = table.Find(new Node(entity.Inner)) ?? throw MissingScript(table.FullName);
         table.Invoke(script, methodCall.MethodName);
     }
 
@@ -84,17 +85,19 @@ public sealed class MethodCallBinder : ITrackBinder, ITimelineCheckpointBinder
             case StatusCode.ComponentNotFound or StatusCode.EntityDead:
                 throw MissingScript(methodCall.ComponentTypeName);
             default:
-                throw new InvalidOperationException(NativeErrors.Describe(
-                    $"Timeline method call '{methodCall.ComponentTypeName}.{methodCall.MethodName}' failed",
-                    status));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe(
+                        $"Timeline method call '{methodCall.ComponentTypeName}.{methodCall.MethodName}' failed",
+                        status
+                    )
+                );
         }
     }
 
     private static InvalidOperationException NotResolvable(TimelineMethodCallClip methodCall) =>
         new($"Timeline method call target '{methodCall.ComponentTypeName}.{methodCall.MethodName}' is not resolvable.");
 
-    private static InvalidOperationException EmptyTarget() =>
-        new("Timeline method call target is empty.");
+    private static InvalidOperationException EmptyTarget() => new("Timeline method call target is empty.");
 
     private static InvalidOperationException MissingScript(string typeName) =>
         new($"Timeline method call target does not have a '{typeName}' component.");

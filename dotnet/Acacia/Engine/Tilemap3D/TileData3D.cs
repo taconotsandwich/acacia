@@ -16,8 +16,8 @@ namespace Acacia.Engine.Tilemap3D;
 public sealed class TileData3D : IDisposable
 {
     internal static readonly AsyncLocal<Func<byte[]?, ITileData3D>?> Query = new();
-    private ITileData3D? editorData;
-    private bool disposed;
+    private ITileData3D? _editorData;
+    private bool _disposed;
     private ulong _handle;
 
     /// <summary>Creates empty tile data: empty cell bounds at the origin.</summary>
@@ -25,7 +25,7 @@ public sealed class TileData3D : IDisposable
     public TileData3D()
     {
         if (Query.Value is { } factory)
-            editorData = factory(null);
+            _editorData = factory(null);
         else
         {
             _handle = NativeMethods.acacia_tilemap3d_tile_data_new();
@@ -34,7 +34,7 @@ public sealed class TileData3D : IDisposable
         }
     }
 
-    private TileData3D(ITileData3D data) => editorData = data;
+    private TileData3D(ITileData3D data) => _editorData = data;
 
     private TileData3D(ulong handle)
     {
@@ -61,14 +61,15 @@ public sealed class TileData3D : IDisposable
     public unsafe byte[] ToBytes()
     {
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
             return data.ToBytes();
         int length;
         ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
         byte[] bytes = new byte[length];
         fixed (byte* ptr = bytes)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_encode(
-                _handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_data_encode(_handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length))
+            );
         return bytes;
     }
 
@@ -82,7 +83,7 @@ public sealed class TileData3D : IDisposable
         get
         {
             ThrowIfDisposed();
-            if (editorData is { } data)
+            if (_editorData is { } data)
                 return data.CellBounds;
             int* bounds = stackalloc int[6];
             ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_cell_bounds(_handle, (IntPtr)bounds));
@@ -96,7 +97,7 @@ public sealed class TileData3D : IDisposable
         get
         {
             ThrowIfDisposed();
-            if (editorData is { } data)
+            if (_editorData is { } data)
                 return data.UsedCellCount;
             int count;
             ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_used_cell_count(_handle, (IntPtr)(&count)));
@@ -109,12 +110,20 @@ public sealed class TileData3D : IDisposable
     public unsafe TileCell3D GetTile(Vector3Int cell)
     {
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
             return data.GetTile(cell);
         int tile;
         byte orientation;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_tile(
-            _handle, cell.X, cell.Y, cell.Z, (IntPtr)(&tile), (IntPtr)(&orientation)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_get_tile(
+                _handle,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                (IntPtr)(&tile),
+                (IntPtr)(&orientation)
+            )
+        );
         return CellValues.Cell(tile, orientation);
     }
 
@@ -128,13 +137,21 @@ public sealed class TileData3D : IDisposable
     {
         CellValues.RequireTileId(tileId);
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
         {
             data.SetTile(cell, tileId, orientation);
             return;
         }
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_set_tile(
-            _handle, cell.X, cell.Y, cell.Z, tileId, (byte)orientation.Index));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_set_tile(
+                _handle,
+                cell.X,
+                cell.Y,
+                cell.Z,
+                tileId,
+                (byte)orientation.Index
+            )
+        );
     }
 
     /// <summary>Writes one tile id and orientation to every cell of
@@ -144,14 +161,24 @@ public sealed class TileData3D : IDisposable
     {
         CellValues.RequireTileId(tileId);
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
         {
             data.BoxFill(area, tileId, orientation);
             return;
         }
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_box_fill(
-            _handle, area.Position.X, area.Position.Y, area.Position.Z,
-            area.Size.X, area.Size.Y, area.Size.Z, tileId, (byte)orientation.Index));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_box_fill(
+                _handle,
+                area.Position.X,
+                area.Position.Y,
+                area.Position.Z,
+                area.Size.X,
+                area.Size.Y,
+                area.Size.Z,
+                tileId,
+                (byte)orientation.Index
+            )
+        );
     }
 
     /// <summary>Replaces <paramref name="results"/> with the cells that hold a tile.</summary>
@@ -159,17 +186,20 @@ public sealed class TileData3D : IDisposable
     {
         ArgumentNullException.ThrowIfNull(results);
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
         {
             data.GetUsedCells(results);
             return;
         }
         int count;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(_handle, IntPtr.Zero, 0, (IntPtr)(&count)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(_handle, IntPtr.Zero, 0, (IntPtr)(&count))
+        );
         int[] cells = new int[count * 3];
         fixed (int* ptr = cells)
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(
-                _handle, (IntPtr)ptr, count, (IntPtr)(&count)));
+            ThrowIfFailed(
+                NativeMethods.acacia_tilemap3d_tile_data_get_used_cells(_handle, (IntPtr)ptr, count, (IntPtr)(&count))
+            );
         CellValues.Fill(results, cells, count);
     }
 
@@ -178,14 +208,22 @@ public sealed class TileData3D : IDisposable
     public void ResizeBounds(BoundsInt bounds)
     {
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
         {
             data.ResizeBounds(bounds);
             return;
         }
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_resize_bounds(
-            _handle, bounds.Position.X, bounds.Position.Y, bounds.Position.Z,
-            bounds.Size.X, bounds.Size.Y, bounds.Size.Z));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_resize_bounds(
+                _handle,
+                bounds.Position.X,
+                bounds.Position.Y,
+                bounds.Position.Z,
+                bounds.Size.X,
+                bounds.Size.Y,
+                bounds.Size.Z
+            )
+        );
     }
 
     /// <summary>Shrinks <see cref="CellBounds"/> to the smallest box that
@@ -194,7 +232,7 @@ public sealed class TileData3D : IDisposable
     public void CompressBounds()
     {
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
         {
             data.CompressBounds();
             return;
@@ -211,12 +249,18 @@ public sealed class TileData3D : IDisposable
     /// The origin, direction or cell size is not finite, or
     /// <paramref name="maxDistance"/> is NaN or negative.
     /// </exception>
-    public unsafe bool Raycast(Vector3 localOrigin, Vector3 localDirection, Vector3 cellSize, float maxDistance, out CellHit hit)
+    public unsafe bool Raycast(
+        Vector3 localOrigin,
+        Vector3 localDirection,
+        Vector3 cellSize,
+        float maxDistance,
+        out CellHit hit
+    )
     {
         CellValues.RequireRay(localOrigin, localDirection, maxDistance);
         RuntimeReferenceGuards.RequireFinite(cellSize, nameof(cellSize));
         ThrowIfDisposed();
-        if (editorData is { } data)
+        if (_editorData is { } data)
             return data.Raycast(localOrigin, localDirection, cellSize, maxDistance, out hit);
         int* cell = stackalloc int[3];
         int* normal = stackalloc int[3];
@@ -224,9 +268,21 @@ public sealed class TileData3D : IDisposable
         int tile;
         byte orientation;
         byte found;
-        ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_raycast(
-            _handle, CellValues.Ffi(localOrigin), CellValues.Ffi(localDirection), CellValues.Ffi(cellSize), maxDistance,
-            (IntPtr)cell, (IntPtr)normal, (IntPtr)(&distance), (IntPtr)(&tile), (IntPtr)(&orientation), (IntPtr)(&found)));
+        ThrowIfFailed(
+            NativeMethods.acacia_tilemap3d_tile_data_raycast(
+                _handle,
+                CellValues.Ffi(localOrigin),
+                CellValues.Ffi(localDirection),
+                CellValues.Ffi(cellSize),
+                maxDistance,
+                (IntPtr)cell,
+                (IntPtr)normal,
+                (IntPtr)(&distance),
+                (IntPtr)(&tile),
+                (IntPtr)(&orientation),
+                (IntPtr)(&found)
+            )
+        );
         hit = found != 0 ? CellValues.Hit(cell, normal, distance, tile, orientation) : default;
         return found != 0;
     }
@@ -234,8 +290,8 @@ public sealed class TileData3D : IDisposable
     /// <summary>Releases the native handle.</summary>
     public void Dispose()
     {
-        disposed = true;
-        editorData = null;
+        _disposed = true;
+        _editorData = null;
         if (_handle != 0)
         {
             NativeMethods.acacia_tilemap3d_tile_data_dispose(_handle);
@@ -255,7 +311,7 @@ public sealed class TileData3D : IDisposable
 
     private void ThrowIfDisposed()
     {
-        if (disposed || (_handle == 0 && editorData is null))
+        if (_disposed || (_handle == 0 && _editorData is null))
             throw new ObjectDisposedException(nameof(TileData3D));
     }
 

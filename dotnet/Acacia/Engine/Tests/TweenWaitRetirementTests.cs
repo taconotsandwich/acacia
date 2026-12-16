@@ -8,8 +8,12 @@ namespace Acacia.Engine.Tests;
 public sealed class TweenWaitRetirementTests
 {
     private static readonly TweenSettings Manual = new() { Clock = TweenClock.Manual };
+
     [StructLayout(LayoutKind.Sequential)]
-    private struct Scalar { public float Value; }
+    private struct Scalar
+    {
+        public float Value;
+    }
 
     [Theory]
     [InlineData(TweenOutcome.Completed)]
@@ -28,8 +32,15 @@ public sealed class TweenWaitRetirementTests
             Ecs.RegisterComponentTypeId<Scalar>((UIntPtr)component);
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
             Scalar scalar = default;
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_add_component(entity.Inner,
-                new ComponentTypeId { Id = (UIntPtr)component }, (IntPtr)(&scalar), (UIntPtr)4));
+            Assert.Equal(
+                StatusCode.Ok,
+                NativeMethods.acacia_entity_add_component(
+                    entity.Inner,
+                    new ComponentTypeId { Id = (UIntPtr)component },
+                    (IntPtr)(&scalar),
+                    (UIntPtr)4
+                )
+            );
             var binding = TweenBinding<float>.Resolve(component, nameof(Scalar.Value));
             var clip = TweenClip.To(TweenTargets.Component(entity, binding), 1, 1, Manual);
             if (outcome == TweenOutcome.ConflictRejected)
@@ -37,16 +48,29 @@ public sealed class TweenWaitRetirementTests
                 clip.Play();
                 TweenPlugin.AdvanceManual(0);
             }
-            var handle = clip.With(Manual with { Conflict = outcome == TweenOutcome.ConflictRejected
-                ? TweenConflictPolicy.Reject : TweenConflictPolicy.Replace }).Play();
-            int completed = 0, terminated = 0;
+            var handle = clip.With(
+                    Manual with
+                    {
+                        Conflict =
+                            outcome == TweenOutcome.ConflictRejected
+                                ? TweenConflictPolicy.Reject
+                                : TweenConflictPolicy.Replace,
+                    }
+                )
+                .Play();
+            int completed = 0,
+                terminated = 0;
             handle.OnComplete(() => completed++).OnTerminated(_ => terminated++);
             var (pending, tokenSource) = AttachWait(handle);
             Assert.False(pending.IsCompleted);
             switch (outcome)
             {
-                case TweenOutcome.Completed: handle.Complete(); break;
-                case TweenOutcome.Killed: handle.Kill(); break;
+                case TweenOutcome.Completed:
+                    handle.Complete();
+                    break;
+                case TweenOutcome.Killed:
+                    handle.Kill();
+                    break;
                 case TweenOutcome.Canceled:
                     handle.Pause();
                     Cancel(tokenSource);
@@ -64,8 +88,13 @@ public sealed class TweenWaitRetirementTests
                     break;
                 case TweenOutcome.BindingInvalidated:
                     handle.Pause();
-                    Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_remove_component(entity.Inner,
-                        new ComponentTypeId { Id = (UIntPtr)component }));
+                    Assert.Equal(
+                        StatusCode.Ok,
+                        NativeMethods.acacia_entity_remove_component(
+                            entity.Inner,
+                            new ComponentTypeId { Id = (UIntPtr)component }
+                        )
+                    );
                     TweenPlugin.AdvanceManual(0);
                     break;
                 case TweenOutcome.SessionReset:
@@ -74,14 +103,18 @@ public sealed class TweenWaitRetirementTests
                     Assert.Equal((byte)1, started);
                     Assert.Equal(StatusCode.Ok, NativeMethods.acacia_tween_reset_end());
                     break;
-                case TweenOutcome.ConflictRejected: TweenPlugin.AdvanceManual(0); break;
+                case TweenOutcome.ConflictRejected:
+                    TweenPlugin.AdvanceManual(0);
+                    break;
             }
             Assert.True(pending.IsCompletedSuccessfully);
             Assert.Equal(outcome, pending.Outcome());
             Assert.Equal(0, completed);
             Assert.Equal(0, terminated);
             Assert.True(TweenPlugin.GetStatistics().PendingNotifications > 0);
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
             Assert.False(tokenSource.IsAlive);
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
             Assert.Equal(outcome == TweenOutcome.Completed ? 1 : 0, completed);
@@ -96,8 +129,11 @@ public sealed class TweenWaitRetirementTests
     {
         WithWorld(() =>
         {
-            var blocker = TweenClip.Delay(0.125).Append(TweenClip.Callback(() => throw new Exception("marker")))
-                .With(Manual with { Repeat = TweenRepeat.Restart(16) }).Play();
+            var blocker = TweenClip
+                .Delay(0.125)
+                .Append(TweenClip.Callback(() => throw new Exception("marker")))
+                .With(Manual with { Repeat = TweenRepeat.Restart(16) })
+                .Play();
             var before = blocker.GetSnapshot();
             int calls = 0;
             var handle = TweenClip.Delay(10).With(Manual).Play().OnTerminated(_ => calls++);
@@ -105,8 +141,10 @@ public sealed class TweenWaitRetirementTests
             var pending = handle.WaitAsync(cancellation.Token);
             handle.Pause();
             cancellation.Cancel();
-            Assert.Equal(TweenError.CapacityExceeded,
-                Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(2)).Error);
+            Assert.Equal(
+                TweenError.CapacityExceeded,
+                Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(2)).Error
+            );
             Assert.True(pending.IsCompletedSuccessfully);
             Assert.Equal(TweenOutcome.Canceled, pending.Outcome());
             Assert.Equal(before, blocker.GetSnapshot());
@@ -119,7 +157,8 @@ public sealed class TweenWaitRetirementTests
     [Fact]
     public async Task NativeWorldDestructionSettlesWaitWithoutAnyManagedDrain()
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
         try
@@ -133,14 +172,17 @@ public sealed class TweenWaitRetirementTests
             var result = (await pending)!.Value;
             Assert.Equal(TweenOutcome.SessionReset, result.Outcome);
             Assert.Equal(0, calls);
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
             Assert.False(source.IsAlive);
             Assert.Equal(handle.Id, result.Id);
         }
         finally
         {
             TweenCallbackRegistry.ResetForPlayExit();
-            if (world != 0) NativeTestFixtures.acacia_test_world_uninstall(world);
+            if (world != 0)
+                NativeTestFixtures.acacia_test_world_uninstall(world);
         }
     }
 
@@ -169,17 +211,28 @@ public sealed class TweenWaitRetirementTests
                 var retirement = new Thread(() =>
                 {
                     start.SignalAndWait();
-                    try { lease.Control(8); }
-                    catch (Exception error) { retirementError = error; }
+                    try
+                    {
+                        lease.Control(8);
+                    }
+                    catch (Exception error)
+                    {
+                        retirementError = error;
+                    }
                 });
                 retirement.Start();
                 start.SignalAndWait();
                 try
                 {
-                    if (complete) handle.Complete();
-                    else TweenPlugin.AdvanceManual(1);
+                    if (complete)
+                        handle.Complete();
+                    else
+                        TweenPlugin.AdvanceManual(1);
                 }
-                finally { retirement.Join(); }
+                finally
+                {
+                    retirement.Join();
+                }
                 Assert.Null(retirementError);
                 Assert.True(pending.IsCompletedSuccessfully);
                 var result = pending.Settled();
@@ -207,7 +260,9 @@ public sealed class TweenWaitRetirementTests
         {
             var (playback, pending) = CompleteAndForget();
             Assert.True(pending.IsCompletedSuccessfully);
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
             Assert.False(playback.IsAlive);
             Assert.Equal(TweenOutcome.Completed, pending.Result!.Value.Outcome);
         });
@@ -232,15 +287,25 @@ public sealed class TweenWaitRetirementTests
         return (handle.WaitAsync(source.Token), new WeakReference(source));
     }
 
-    private static bool Available() => NativeFfiFixture.IsAvailable("tween retirement waits",
-        "acacia_tween_lease_wait", "acacia_test_world_install");
+    private static bool Available() =>
+        NativeFfiFixture.IsAvailable("tween retirement waits", "acacia_tween_lease_wait", "acacia_test_world_install");
 
     private static void WithWorld(Action action)
     {
-        if (!Available()) return;
+        if (!Available())
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { TweenPlugin.Initialize(new TweenCapacity(4, 4, 32, 16, 8)); action(); }
-        finally { TweenPlugin.Reset(); TweenCallbackRegistry.Clear(); NativeTestFixtures.acacia_test_world_uninstall(world); }
+        try
+        {
+            TweenPlugin.Initialize(new TweenCapacity(4, 4, 32, 16, 8));
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            TweenCallbackRegistry.Clear();
+            NativeTestFixtures.acacia_test_world_uninstall(world);
+        }
     }
 }

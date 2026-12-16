@@ -7,4 +7,5 @@ internal sealed record ScriptReferenceCapturedNode(
     IAcaciaReferenceObject Reference,
     ulong ConcreteTypeId,
     byte[] FixedBlob,
-    ScriptReferenceCapturedDynamicField[] DynamicFields);
+    ScriptReferenceCapturedDynamicField[] DynamicFields
+);

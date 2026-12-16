@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -26,16 +24,27 @@ public sealed class InputSchemeBatchTests
             calls.Add("first:" + change.Current.Name);
             SchemeChangedDispatcher.Unregister(Input.PrimaryUser, first);
         };
-        InputSchemeChangedHandler second = (in ControlSchemeChanged change) => calls.Add("second:" + change.Current.Name);
+        InputSchemeChangedHandler second = (in ControlSchemeChanged change) =>
+            calls.Add("second:" + change.Current.Name);
         SchemeChangedDispatcher.Register(Input.PrimaryUser, first);
         SchemeChangedDispatcher.Register(Input.PrimaryUser, second);
         try
         {
-            SchemeChangedDispatcher.DispatchBatch(new[]
-            {
-                new ControlSchemeChanged(Input.PrimaryUser, ControlScheme.None, ControlScheme.FromName("KeyboardMouse")),
-                new ControlSchemeChanged(Input.PrimaryUser, ControlScheme.FromName("KeyboardMouse"), ControlScheme.FromName("Gamepad")),
-            });
+            SchemeChangedDispatcher.DispatchBatch(
+                new[]
+                {
+                    new ControlSchemeChanged(
+                        Input.PrimaryUser,
+                        ControlScheme.None,
+                        ControlScheme.FromName("KeyboardMouse")
+                    ),
+                    new ControlSchemeChanged(
+                        Input.PrimaryUser,
+                        ControlScheme.FromName("KeyboardMouse"),
+                        ControlScheme.FromName("Gamepad")
+                    ),
+                }
+            );
             Assert.Equal(new[] { "first:KeyboardMouse", "second:KeyboardMouse", "second:Gamepad" }, calls);
         }
         finally

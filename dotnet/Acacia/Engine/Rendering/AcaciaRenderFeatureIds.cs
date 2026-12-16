@@ -22,7 +22,8 @@ public static class AcaciaRenderFeatureIds
     internal static AcaciaRenderFeatureId Ssr { get; } = new(AcaciaRenderFeatureIdValues.Ssr);
     public static AcaciaRenderFeatureId DepthOfField { get; } = new(AcaciaRenderFeatureIdValues.DepthOfField);
     public static AcaciaRenderFeatureId MotionBlur { get; } = new(AcaciaRenderFeatureIdValues.MotionBlur);
-    public static AcaciaRenderFeatureId TemporalAntiAliasing { get; } = new(AcaciaRenderFeatureIdValues.TemporalAntiAliasing);
+    public static AcaciaRenderFeatureId TemporalAntiAliasing { get; } =
+        new(AcaciaRenderFeatureIdValues.TemporalAntiAliasing);
     public static AcaciaRenderFeatureId Bloom { get; } = new(AcaciaRenderFeatureIdValues.Bloom);
     public static AcaciaRenderFeatureId ColorGrading { get; } = new(AcaciaRenderFeatureIdValues.ColorGrading);
     public static AcaciaRenderFeatureId AntiAliasing { get; } = new(AcaciaRenderFeatureIdValues.AntiAliasing);

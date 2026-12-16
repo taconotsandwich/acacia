@@ -8,4 +8,5 @@ public sealed record ConsoleLogEntry(
     string Category,
     string Message,
     string Source,
-    string? StackTrace);
+    string? StackTrace
+);

@@ -12,9 +12,13 @@ public sealed class AudioRecordingTests
         Assert.Equal(32, Marshal.OffsetOf<FfiAudioRecordingStatus>(nameof(FfiAudioRecordingStatus.Paused)).ToInt32());
         var native = new FfiAudioRecordingStatus
         {
-            Frames = (1UL << 54) + 1, MaxFrames = (1UL << 54) + 2,
-            DroppedFrames = (1UL << 54) + 3, Discontinuities = (1UL << 54) + 4,
-            Paused = 1, Finished = 1, LimitReached = 1,
+            Frames = (1UL << 54) + 1,
+            MaxFrames = (1UL << 54) + 2,
+            DroppedFrames = (1UL << 54) + 3,
+            Discontinuities = (1UL << 54) + 4,
+            Paused = 1,
+            Finished = 1,
+            LimitReached = 1,
         };
         var status = AudioRecordingStatus.FromNative(native);
         Assert.Equal(native.Frames, status.Frames);
@@ -28,8 +32,12 @@ public sealed class AudioRecordingTests
     public void InvalidBudgetsFailBeforeNativeCalls()
     {
         Assert.Equal(2_880_000u, new AudioRecordingOptions().MaxFrames);
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = 0 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = uint.MaxValue }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = 0 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioMixer.StartRecording(AudioBusId.Master, new AudioRecordingOptions { MaxFrames = uint.MaxValue })
+        );
         Assert.Throws<ArgumentException>(() => new AudioRecording(0));
     }
 

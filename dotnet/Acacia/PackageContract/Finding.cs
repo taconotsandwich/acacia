@@ -6,4 +6,5 @@ internal sealed record Finding(
     int Line,
     string Reference,
     string[] Packages,
-    string[] Defines);
+    string[] Defines
+);

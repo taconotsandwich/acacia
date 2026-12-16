@@ -5,20 +5,22 @@ internal sealed partial class ScriptOwnerCache
     private static readonly object RegistryGate = new();
     private static readonly Dictionary<ScriptOwnerKey, ScriptOwnerCache> Registry = new();
     private static readonly Dictionary<ulong, HashSet<ScriptOwnerKey>> RegistryByEntity = new();
-    private static long s_requestId;
-    private static ulong s_storageEpoch;
+    private static long _requestId;
+    private static ulong _storageEpoch;
+
     [ThreadStatic]
-    private static ImplicitWriteBatch? t_implicitWriteBatch;
+    private static ImplicitWriteBatch? _implicitWriteBatch;
+
     [ThreadStatic]
-    private static int t_implicitWriteDepth;
+    private static int _implicitWriteDepth;
+
     [ThreadStatic]
-    private static List<ScriptOwnerCache>? t_deferredEvictions;
+    private static List<ScriptOwnerCache>? _deferredEvictions;
 
     private readonly ScriptPacketTransport _transport;
     private readonly Dictionary<uint, ScriptCachedDynamicField> _dynamicFields = new();
     private readonly Dictionary<uint, ScriptCachedDynamicMetadata> _dynamicMetadata = new();
-    private readonly Dictionary<ScriptResolvedReferenceKey, ScriptResolvedReferenceValue>
-        _resolvedReferences = new();
+    private readonly Dictionary<ScriptResolvedReferenceKey, ScriptResolvedReferenceValue> _resolvedReferences = new();
     private readonly HashSet<uint> _resolvedDynamicFields = new();
     private byte[]? _fixedBytes;
     private byte[]? _pendingFixedBytes;
@@ -49,9 +51,7 @@ internal sealed partial class ScriptOwnerCache
 
     internal string? CanonicalOwnerName { get; private set; }
 
-    internal static ScriptOwnerCache For(
-        ScriptOwnerKey owner,
-        ScriptPacketTransport? transport = null)
+    internal static ScriptOwnerCache For(ScriptOwnerKey owner, ScriptPacketTransport? transport = null)
     {
         owner.Validate();
         lock (RegistryGate)
@@ -73,29 +73,29 @@ internal sealed partial class ScriptOwnerCache
 
     internal static void BeginImplicitWriteBatch()
     {
-        t_implicitWriteDepth++;
+        _implicitWriteDepth++;
     }
 
     internal static void FlushImplicitWriteBatchBoundary()
     {
-        if (t_implicitWriteDepth == 0)
+        if (_implicitWriteDepth == 0)
             return;
-        ImplicitWriteBatch? batch = t_implicitWriteBatch;
-        t_implicitWriteBatch = null;
+        ImplicitWriteBatch? batch = _implicitWriteBatch;
+        _implicitWriteBatch = null;
         CommitImplicitWrites(batch);
     }
 
     internal static void EndImplicitWriteBatch()
     {
-        if (t_implicitWriteDepth == 0)
+        if (_implicitWriteDepth == 0)
             return;
-        if (t_implicitWriteDepth == 1)
+        if (_implicitWriteDepth == 1)
             StageForeignReferenceChanges();
-        t_implicitWriteDepth--;
-        if (t_implicitWriteDepth > 0)
+        _implicitWriteDepth--;
+        if (_implicitWriteDepth > 0)
             return;
-        ImplicitWriteBatch? batch = t_implicitWriteBatch;
-        t_implicitWriteBatch = null;
+        ImplicitWriteBatch? batch = _implicitWriteBatch;
+        _implicitWriteBatch = null;
         try
         {
             CommitImplicitWrites(batch);
@@ -143,9 +143,9 @@ internal sealed partial class ScriptOwnerCache
 
     internal static void DiscardImplicitWriteBatch()
     {
-        ImplicitWriteBatch? batch = t_implicitWriteBatch;
-        t_implicitWriteBatch = null;
-        t_implicitWriteDepth = 0;
+        ImplicitWriteBatch? batch = _implicitWriteBatch;
+        _implicitWriteBatch = null;
+        _implicitWriteDepth = 0;
         try
         {
             RestoreFixedBlobWrites();
@@ -163,24 +163,23 @@ internal sealed partial class ScriptOwnerCache
         }
     }
 
-    internal static bool ImplicitWriteBatchAllocatedForTests =>
-        t_implicitWriteBatch is not null;
+    internal static bool ImplicitWriteBatchAllocatedForTests => _implicitWriteBatch is not null;
 
     internal static void DeferEviction(ScriptOwnerCache cache)
     {
         ArgumentNullException.ThrowIfNull(cache);
-        if (t_implicitWriteDepth == 0)
+        if (_implicitWriteDepth == 0)
         {
             EvictExact(cache);
             return;
         }
-        (t_deferredEvictions ??= new List<ScriptOwnerCache>()).Add(cache);
+        (_deferredEvictions ??= new List<ScriptOwnerCache>()).Add(cache);
     }
 
     private static void FlushDeferredEvictions()
     {
-        List<ScriptOwnerCache>? caches = t_deferredEvictions;
-        t_deferredEvictions = null;
+        List<ScriptOwnerCache>? caches = _deferredEvictions;
+        _deferredEvictions = null;
         if (caches is null)
             return;
         foreach (ScriptOwnerCache cache in caches)
@@ -191,8 +190,10 @@ internal sealed partial class ScriptOwnerCache
     {
         lock (RegistryGate)
         {
-            if (Registry.TryGetValue(cache.Owner, out ScriptOwnerCache? registered) &&
-                ReferenceEquals(registered, cache))
+            if (
+                Registry.TryGetValue(cache.Owner, out ScriptOwnerCache? registered)
+                && ReferenceEquals(registered, cache)
+            )
             {
                 Registry.Remove(cache.Owner);
                 UnindexOwnerLocked(cache.Owner);
@@ -229,11 +230,9 @@ internal sealed partial class ScriptOwnerCache
         }
     }
 
-    internal static void EvictAll()
-        => EvictAll(resetStorageEpoch: true);
+    internal static void EvictAll() => EvictAll(resetStorageEpoch: true);
 
-    internal static void EvictAllPreservingStorageEpoch()
-        => EvictAll(resetStorageEpoch: false);
+    internal static void EvictAllPreservingStorageEpoch() => EvictAll(resetStorageEpoch: false);
 
     private static void EvictAll(bool resetStorageEpoch)
     {
@@ -248,37 +247,33 @@ internal sealed partial class ScriptOwnerCache
         Registry.Clear();
         RegistryByEntity.Clear();
         if (resetStorageEpoch)
-            s_storageEpoch = 0;
+            _storageEpoch = 0;
     }
 
-    internal static void ObserveStorageEpoch(
-        ulong storageEpoch,
-        bool reset,
-        bool requireAdvance = false)
+    internal static void ObserveStorageEpoch(ulong storageEpoch, bool reset, bool requireAdvance = false)
     {
         if (storageEpoch == 0)
         {
             EvictAll();
-            throw new ScriptDispatchFatalException(
-                "A successful script packet response returned storage epoch zero.");
+            throw new ScriptDispatchFatalException("A successful script packet response returned storage epoch zero.");
         }
         lock (RegistryGate)
         {
-            if (s_storageEpoch != 0)
+            if (_storageEpoch != 0)
             {
-                if (storageEpoch < s_storageEpoch)
+                if (storageEpoch < _storageEpoch)
+                {
+                    EvictAllLocked(resetStorageEpoch: true);
+                    throw new ScriptDispatchFatalException("Observed script storage epoch regressed.");
+                }
+                if (requireAdvance && storageEpoch == _storageEpoch)
                 {
                     EvictAllLocked(resetStorageEpoch: true);
                     throw new ScriptDispatchFatalException(
-                        "Observed script storage epoch regressed.");
+                        "A successful script storage mutation did not advance storage epoch."
+                    );
                 }
-                if (requireAdvance && storageEpoch == s_storageEpoch)
-                {
-                    EvictAllLocked(resetStorageEpoch: true);
-                    throw new ScriptDispatchFatalException(
-                        "A successful script storage mutation did not advance storage epoch.");
-                }
-                reset |= storageEpoch != s_storageEpoch;
+                reset |= storageEpoch != _storageEpoch;
             }
             if (reset)
             {
@@ -287,7 +282,7 @@ internal sealed partial class ScriptOwnerCache
                 Registry.Clear();
                 RegistryByEntity.Clear();
             }
-            s_storageEpoch = storageEpoch;
+            _storageEpoch = storageEpoch;
         }
     }
 
@@ -295,49 +290,60 @@ internal sealed partial class ScriptOwnerCache
         ScriptOwnerCache source,
         ulong storageEpoch,
         ulong expectedGraphRevision,
-        ulong graphRevision)
+        ulong graphRevision
+    )
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (storageEpoch == 0 || expectedGraphRevision == 0 ||
-            expectedGraphRevision == ulong.MaxValue ||
-            graphRevision != expectedGraphRevision + 1)
+        if (
+            storageEpoch == 0
+            || expectedGraphRevision == 0
+            || expectedGraphRevision == ulong.MaxValue
+            || graphRevision != expectedGraphRevision + 1
+        )
         {
             EvictAll();
             throw new ScriptDispatchFatalException(
-                "A successful reference-handle installation returned non-canonical revisions.");
+                "A successful reference-handle installation returned non-canonical revisions."
+            );
         }
         lock (RegistryGate)
         {
             source.RequireActive();
-            if (!Registry.TryGetValue(source.Owner, out ScriptOwnerCache? registered) ||
-                !ReferenceEquals(source, registered))
+            if (
+                !Registry.TryGetValue(source.Owner, out ScriptOwnerCache? registered)
+                || !ReferenceEquals(source, registered)
+            )
+            {
+                EvictAllLocked(resetStorageEpoch: true);
+                throw new ScriptDispatchFatalException("The reference-handle source cache is no longer authoritative.");
+            }
+            if (
+                source.GraphRevision != expectedGraphRevision
+                || Registry.Values.Any(cache =>
+                    cache.Owner.EntityBits == source.Owner.EntityBits
+                    && cache.GraphRevision != 0
+                    && cache.GraphRevision != expectedGraphRevision
+                )
+            )
             {
                 EvictAllLocked(resetStorageEpoch: true);
                 throw new ScriptDispatchFatalException(
-                    "The reference-handle source cache is no longer authoritative.");
+                    "Reference-handle installation observed divergent entity graph revisions."
+                );
             }
-            if (source.GraphRevision != expectedGraphRevision ||
-                Registry.Values.Any(cache =>
-                    cache.Owner.EntityBits == source.Owner.EntityBits &&
-                    cache.GraphRevision != 0 &&
-                    cache.GraphRevision != expectedGraphRevision))
+            if (_storageEpoch != 0)
             {
-                EvictAllLocked(resetStorageEpoch: true);
-                throw new ScriptDispatchFatalException(
-                    "Reference-handle installation observed divergent entity graph revisions.");
-            }
-            if (s_storageEpoch != 0)
-            {
-                if (storageEpoch <= s_storageEpoch)
+                if (storageEpoch <= _storageEpoch)
                 {
                     EvictAllLocked(resetStorageEpoch: true);
                     throw new ScriptDispatchFatalException(
-                        "A reference-handle installation did not advance the storage epoch.");
+                        "A reference-handle installation did not advance the storage epoch."
+                    );
                 }
-                if (storageEpoch - s_storageEpoch != 1)
+                if (storageEpoch - _storageEpoch != 1)
                 {
                     EvictAllLocked(resetStorageEpoch: false);
-                    s_storageEpoch = storageEpoch;
+                    _storageEpoch = storageEpoch;
                     return;
                 }
             }
@@ -350,7 +356,7 @@ internal sealed partial class ScriptOwnerCache
                 cache.GraphRevision = graphRevision;
                 cache.InvalidateResolvedReferences();
             }
-            s_storageEpoch = storageEpoch;
+            _storageEpoch = storageEpoch;
         }
     }
 
@@ -374,22 +380,24 @@ internal sealed partial class ScriptOwnerCache
     {
         ScriptOwnerCache cache = EnsureDynamic(fieldId, resolveReferences: false);
         ScriptCachedDynamicField field = cache._dynamicFields[fieldId];
-        if (t_implicitWriteDepth > 0 && cache.IsUnchangedImplicitWrite(fieldId, -1, value))
+        if (_implicitWriteDepth > 0 && cache.IsUnchangedImplicitWrite(fieldId, -1, value))
         {
             field.Restamp();
             return;
         }
         byte[] staged = value.ToArray();
-        if (t_implicitWriteDepth > 0)
+        if (_implicitWriteDepth > 0)
         {
-            ImplicitBatchForWrite().Stage(
-                cache,
-                fieldId,
-                isFixed: false,
-                fixedOffset: -1,
-                expectedOwnerRevision: cache.OwnerRevision,
-                expectedFieldRevision: field.Revision,
-                value: staged);
+            ImplicitBatchForWrite()
+                .Stage(
+                    cache,
+                    fieldId,
+                    isFixed: false,
+                    fixedOffset: -1,
+                    expectedOwnerRevision: cache.OwnerRevision,
+                    expectedFieldRevision: field.Revision,
+                    value: staged
+                );
             field.StagePending(staged);
             cache.InvalidateResolvedDynamicReferences(fieldId);
             return;
@@ -400,7 +408,8 @@ internal sealed partial class ScriptOwnerCache
         {
             cache.CommitPatches(
                 [new ScriptFieldPatch(fieldId, field.Revision, ScriptMutationPatchFlags.None, staged)],
-                fixedFieldIds: ReadOnlySpan<uint>.Empty);
+                fixedFieldIds: ReadOnlySpan<uint>.Empty
+            );
         }
         catch
         {

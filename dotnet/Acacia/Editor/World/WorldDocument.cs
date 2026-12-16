@@ -30,7 +30,8 @@ public sealed class WorldDocument
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_DOCUMENT_SAVE_AS,
             EditorApi.Arg("id", Id),
-            EditorApi.Arg("path", path));
+            EditorApi.Arg("path", path)
+        );
 
     public void Close() => EditorApi.Invoke(EditorRoutes.WORLD_WORLD_DOCUMENT_CLOSE, EditorApi.Arg("id", Id));
 }

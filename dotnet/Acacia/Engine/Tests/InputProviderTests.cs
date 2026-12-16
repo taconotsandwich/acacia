@@ -7,8 +7,11 @@ public sealed class InputProviderTests : IDisposable
 {
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
     private readonly TestProvider _provider = new();
-    private const string Actions = """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
-    private static InputAction<bool> Fire => new(Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
+    private const string Actions =
+        """{"maps":{"Gameplay":{"default":true"""
+        + ""","actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
+    private static InputAction<bool> Fire =>
+        new(Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
 
     public InputProviderTests()
     {
@@ -20,8 +23,14 @@ public sealed class InputProviderTests : IDisposable
 
     public void Dispose()
     {
-        try { InputSession.End(); }
-        finally { _world.Dispose(); }
+        try
+        {
+            InputSession.End();
+        }
+        finally
+        {
+            _world.Dispose();
+        }
     }
 
     private void Poll()
@@ -73,7 +82,17 @@ public sealed class InputProviderTests : IDisposable
     private static void RunProviderThread(Action write)
     {
         Exception? failure = null;
-        var thread = new Thread(() => { try { write(); } catch (Exception error) { failure = error; } });
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                write();
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
+        });
         thread.Start();
         thread.Join();
         Assert.Null(failure);
@@ -124,7 +143,10 @@ public sealed class InputProviderTests : IDisposable
     [Fact]
     public void UsageChangesReachBindingsOnAnAlreadyConnectedDevice()
     {
-        _world.LoadActions("""{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"usage":"Submit"}]}}}}}""");
+        _world.LoadActions(
+            """{"maps":{"Gameplay":{"default":true"""
+                + ""","actions":{"Fire":{"type":"Button","bindings":[{"usage":"Submit"}]}}}}}"""
+        );
         _provider.WriteInPoll = false;
         _provider.Context.SetUsage(_provider.Device, InputUsages.Submit, InputControlPath.Of(GamepadButton.East));
         _provider.Context.Events.Write(_provider.Device, InputControlPath.Of(GamepadButton.East), true);
@@ -138,7 +160,11 @@ public sealed class InputProviderTests : IDisposable
     {
         InputSession.End();
         var provider = new TestProvider();
-        InputProviderRegistration.Register(() => { InputSession.End(); return provider; });
+        InputProviderRegistration.Register(() =>
+        {
+            InputSession.End();
+            return provider;
+        });
         InputProviderRuntime.BeginGeneration();
         Assert.Equal(0, provider.Starts);
         Assert.Empty(Input.Devices);
@@ -149,8 +175,10 @@ public sealed class InputProviderTests : IDisposable
     [InlineData(true)]
     public void EndingDuringProviderCallbacksClosesTheSnapshot(bool inDisplay)
     {
-        if (inDisplay) _provider.OnDisplay = InputSession.End;
-        else _provider.OnPoll = InputSession.End;
+        if (inDisplay)
+            _provider.OnDisplay = InputSession.End;
+        else
+            _provider.OnPoll = InputSession.End;
         Poll();
         Assert.Equal(1, _provider.Stops);
         Assert.Empty(Input.Devices);
@@ -181,43 +209,58 @@ public sealed class InputProviderTests : IDisposable
         var south = InputControlPath.Of(GamepadButton.South);
         Assert.Throws<ArgumentException>(() => _provider.Context.Events.Write(_provider.Device, south, 1f));
         Assert.Throws<ArgumentException>(() => _provider.Context.Events.Write(default, south, true));
-        Assert.Throws<InvalidOperationException>(() => _provider.Context.SetUsage(_provider.Device,
-            InputUsages.Submit, InputControlPath.Of(GamepadStick.Left)));
+        Assert.Throws<InvalidOperationException>(() =>
+            _provider.Context.SetUsage(_provider.Device, InputUsages.Submit, InputControlPath.Of(GamepadStick.Left))
+        );
         _provider.Context.RemoveDevice(_provider.Device);
         Assert.Throws<ArgumentException>(() => _provider.Context.Events.Write(_provider.Device, south, true));
     }
 
     private sealed class TestProvider : InputDeviceProvider
     {
-        internal static readonly AssetRef<TextureAsset> Icon = AssetRef<TextureAsset>.From(Guid.Parse("00000000-0000-0000-0000-000000000007"));
+        internal static readonly AssetRef<TextureAsset> Icon = AssetRef<TextureAsset>.From(
+            Guid.Parse("00000000-0000-0000-0000-000000000007")
+        );
         internal InputProviderContext Context = null!;
         internal InputDevice Device;
-        internal int Starts, Stops, Polls;
-        internal bool Pressed, WriteInPoll = true;
-        internal Action? OnPoll, OnDisplay;
+        internal int Starts,
+            Stops,
+            Polls;
+        internal bool Pressed,
+            WriteInPoll = true;
+        internal Action? OnPoll,
+            OnDisplay;
         internal readonly List<RumbleEffect> Rumbles = new();
+
         protected internal override void Start(InputProviderContext context)
         {
             Starts++;
             Context = context;
             Device = context.AddDevice(new(InputLayouts.Gamepad, "Managed pad", new(7)));
         }
+
         protected internal override void Stop() => Stops++;
+
         protected internal override void Poll()
         {
             Polls++;
             OnPoll?.Invoke();
-            if (Context.IsClosed) return;
-            if (WriteInPoll) Context.Events.Write(Device, InputControlPath.Of(GamepadButton.South), Pressed);
+            if (Context.IsClosed)
+                return;
+            if (WriteInPoll)
+                Context.Events.Write(Device, InputControlPath.Of(GamepadButton.South), Pressed);
         }
+
         protected internal override string? DisplayName(InputDevice device, InputControlPath path)
         {
             Assert.True(path.Layout.IsValid);
             OnDisplay?.Invoke();
             return path == InputControlPath.Of(GamepadButton.South) ? "Confirm" : null;
         }
+
         protected internal override AssetRef<TextureAsset>? Glyph(InputDevice device, InputControlPath path) =>
             path == InputControlPath.Of(GamepadButton.South) ? Icon : null;
+
         protected internal override void Rumble(InputDevice device, in RumbleEffect effect) => Rumbles.Add(effect);
     }
 }

@@ -12,6 +12,7 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaDataAsset
     [InspectorName("Enabled")]
     [InspectorOrder(0)]
     internal bool enabled = true;
+
     [SerializeField]
     [InspectorName("Order")]
     [InspectorOrder(1)]
@@ -32,54 +33,54 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaDataAsset
 
     public abstract AcaciaRenderFeatureId FeatureId { get; }
     public virtual string DisplayName => FeatureId.ToString();
+
     /// <summary>True when this feature can be serialized into the native render pipeline today.</summary>
     public bool IsNativeBacked => AcaciaRendererAsset.IsNativeBackedFeatureId(FeatureId);
 
     internal virtual IReadOnlyList<AcaciaRenderFeatureSetting> GetSettings() =>
         Array.Empty<AcaciaRenderFeatureSetting>();
 
-    public virtual void ValidateSettings(
-        string assetId,
-        IList<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-    }
+    public virtual void ValidateSettings(string assetId, IList<AcaciaRenderPipelineDiagnostic> diagnostics) { }
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, bool value) =>
-        new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string key, bool value) => new(key, value);
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, int value) =>
-        new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string key, int value) => new(key, value);
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, float value) =>
-        new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string key, float value) => new(key, value);
 
-    internal static AcaciaRenderFeatureSetting Setting(string key, string value) =>
-        new(key, value);
+    internal static AcaciaRenderFeatureSetting Setting(string key, string value) => new(key, value);
 
     protected static void AddInvalidSetting(
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics,
         string setting,
-        string message)
+        string message
+    )
     {
-        diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-            RenderPipelineDiagnosticSeverity.Error,
-            "ACRP120",
-            $"Renderer feature asset '{assetId}' has invalid setting '{setting}': {message}"));
+        diagnostics.Add(
+            new AcaciaRenderPipelineDiagnostic(
+                RenderPipelineDiagnosticSeverity.Error,
+                "ACRP120",
+                $"Renderer feature asset '{assetId}' has invalid setting '{setting}': {message}"
+            )
+        );
     }
 
     protected static void AddUnsupportedSetting(
         string assetId,
         IList<AcaciaRenderPipelineDiagnostic> diagnostics,
         string setting,
-        string message)
+        string message
+    )
     {
-        diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-            RenderPipelineDiagnosticSeverity.Error,
-            "ACRP112",
-            $"Renderer feature asset '{assetId}' uses unsupported setting '{setting}': {message}"));
+        diagnostics.Add(
+            new AcaciaRenderPipelineDiagnostic(
+                RenderPipelineDiagnosticSeverity.Error,
+                "ACRP112",
+                $"Renderer feature asset '{assetId}' uses unsupported setting '{setting}': {message}"
+            )
+        );
     }
 
-    protected static bool IsFinite(float value) =>
-        float.IsFinite(value);
+    protected static bool IsFinite(float value) => float.IsFinite(value);
 }

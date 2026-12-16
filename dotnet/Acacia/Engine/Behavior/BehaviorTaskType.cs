@@ -5,7 +5,9 @@ using System.Runtime.Loader;
 
 namespace Acacia.Engine.Behavior;
 
-/// <summary>A registered task type: what the declaration says, in runtime form. Emitted by the <c>LeafBindingGenerator</c>.</summary>
+/// <summary>
+/// A registered task type: what the declaration says, in runtime form. Emitted by the <c>LeafBindingGenerator</c>.
+/// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class BehaviorTaskType
 {
@@ -17,7 +19,8 @@ public sealed class BehaviorTaskType
         Type taskType,
         Delegate create,
         BehaviorTaskField[] fields,
-        Func<BehaviorTaskConfigReader, Func<BehaviorTask>> bind)
+        Func<BehaviorTaskConfigReader, Func<BehaviorTask>> bind
+    )
     {
         RequireId(id);
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -55,32 +58,30 @@ public sealed class BehaviorTaskType
         string id,
         BehaviorTaskField[] fields,
         Func<BehaviorTaskConfigReader, TConfig> decode,
-        Func<TTask> create)
+        Func<TTask> create
+    )
         where TTask : BehaviorTask<TConfig>
         where TConfig : struct
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(decode);
         ArgumentNullException.ThrowIfNull(create);
-        return new BehaviorTaskType(
-            id,
-            typeof(TTask),
-            create,
-            (BehaviorTaskField[])fields.Clone(),
-            reader =>
+        return new BehaviorTaskType(id, typeof(TTask), create, (BehaviorTaskField[])fields.Clone(), reader =>
+        {
+            // Decoded once per bind: a config struct is a value, so every activation shares it safely.
+            TConfig config = decode(reader);
+            return () =>
             {
-                // Decoded once per bind: a config struct is a value, so every activation shares it safely.
-                TConfig config = decode(reader);
-                return () =>
-                {
-                    TTask task = create();
-                    task.Configure(config);
-                    return task;
-                };
-            });
+                TTask task = create();
+                task.Configure(config);
+                return task;
+            };
+        });
     }
 
-    /// <summary>Whether an identifier can name a task type: letters, digits, '_', '.', and '-', not starting with '.' or '-'.</summary>
+    /// <summary>
+    /// Whether an identifier can name a task type: letters, digits, '_', '.', and '-', not starting with '.' or '-'.
+    /// </summary>
     internal static bool IsValidId(string? id)
     {
         if (string.IsNullOrEmpty(id) || id[0] is '.' or '-')
@@ -105,18 +106,22 @@ public sealed class BehaviorTaskType
     internal Func<BehaviorTask>? Bind(
         LeafRequirement requirement,
         BehaviorTaskConfig config,
-        List<BehaviorBindingProblem> problems)
+        List<BehaviorBindingProblem> problems
+    )
     {
         int before = problems.Count;
         foreach ((string name, _) in config.Values)
         {
             if (!_fields.Any(field => string.Equals(field.Name, name, StringComparison.Ordinal)))
             {
-                problems.Add(new BehaviorBindingProblem(
-                    BehaviorBindingProblemKind.UnknownField,
-                    requirement,
-                    name,
-                    $"Task type '{Id}' has no field '{name}'."));
+                problems.Add(
+                    new BehaviorBindingProblem(
+                        BehaviorBindingProblemKind.UnknownField,
+                        requirement,
+                        name,
+                        $"Task type '{Id}' has no field '{name}'."
+                    )
+                );
             }
         }
 
@@ -125,9 +130,7 @@ public sealed class BehaviorTaskType
             field.Validate(requirement, config, problems);
         }
 
-        return problems.Count == before
-            ? _bind(new BehaviorTaskConfigReader(config, _fields))
-            : null;
+        return problems.Count == before ? _bind(new BehaviorTaskConfigReader(config, _fields)) : null;
     }
 
     private static void RequireId(string id)

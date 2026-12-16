@@ -29,7 +29,8 @@ public sealed class TimelineDefinition
         IEnumerable<TimelineBindingSlot> bindings,
         IEnumerable<TimelineTrack> tracks,
         IEnumerable<TimelineMarker>? markers = null,
-        IEnumerable<TrackGroup>? groups = null)
+        IEnumerable<TrackGroup>? groups = null
+    )
     {
         if (!string.Equals(schema, SchemaId, StringComparison.Ordinal))
             throw new ArgumentException($"Timeline schema must be '{SchemaId}'.", nameof(schema));

@@ -44,7 +44,8 @@ public abstract partial class ParticleSystem3D : Component3D
         ComponentRegistry.TryGet<ParticleSystem3D>(entity.Inner, out var system)
             ? system!
             : throw new InvalidOperationException(
-                "Entity has neither a CpuParticleSystem3D nor a GpuParticleSystem3D component.");
+                "Entity has neither a CpuParticleSystem3D nor a GpuParticleSystem3D component."
+            );
 
     // -- Authored settings -------------------------------------------------
 
@@ -187,8 +188,7 @@ public abstract partial class ParticleSystem3D : Component3D
     /// Whether the live particles finish their lifetimes (the default) or are
     /// removed at once.
     /// </param>
-    public void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting) =>
-        Native.Stop(behavior);
+    public void Stop(ParticleStopBehavior behavior = ParticleStopBehavior.StopEmitting) => Native.Stop(behavior);
 
     /// <summary>Remove every particle and play again from the beginning.</summary>
     /// <param name="keepSeed">

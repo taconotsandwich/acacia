@@ -42,8 +42,7 @@ public class CameraBrainDutchTests
     {
         // A roll about the view axis must not change where the camera looks: the Z
         // (view) axis is invariant under the added roll for any base rotation.
-        var rotation = Quaternion.CreateFromAxisAngle(
-            Vector3.Normalize(new Vector3(0.3f, 0.8f, -0.5f)), 1.1f);
+        var rotation = Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(0.3f, 0.8f, -0.5f)), 1.1f);
         var result = CameraBrain3D.ApplyDutch(rotation, 37f);
 
         var lookBefore = Vector3.Transform(Vector3.UnitZ, rotation);

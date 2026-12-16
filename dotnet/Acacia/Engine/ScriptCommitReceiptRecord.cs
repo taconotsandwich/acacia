@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal readonly record struct ScriptCommitReceiptRecord(
@@ -8,4 +7,5 @@ internal readonly record struct ScriptCommitReceiptRecord(
     ulong TableOwnerId,
     uint AdoptedCount,
     uint RetiredCount,
-    ulong TerminalDigest);
+    ulong TerminalDigest
+);

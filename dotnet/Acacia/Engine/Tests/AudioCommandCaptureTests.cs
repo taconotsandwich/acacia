@@ -9,10 +9,17 @@ public sealed class AudioCommandCaptureTests
 {
     private static (AudioCommandCaptureLog Log, float[] Samples) Fixture()
     {
-        using var fixture = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,
-            "Fixtures", "audio-command-replay.json")));
-        var log = AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(fixture.RootElement.GetProperty("log").GetRawText()));
-        var samples = fixture.RootElement.GetProperty("samples").EnumerateArray().Select(value => value.GetSingle()).ToArray();
+        using var fixture = JsonDocument.Parse(
+            File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "audio-command-replay.json"))
+        );
+        var log = AudioCommandCaptureLog.FromJson(
+            Encoding.UTF8.GetBytes(fixture.RootElement.GetProperty("log").GetRawText())
+        );
+        var samples = fixture
+            .RootElement.GetProperty("samples")
+            .EnumerateArray()
+            .Select(value => value.GetSingle())
+            .ToArray();
         return (log, samples);
     }
 
@@ -30,7 +37,10 @@ public sealed class AudioCommandCaptureTests
         Assert.Equal(2ul, log.Status.AcceptedCommands);
         Assert.Equal(2ul, log.Status.Dispatched);
         Assert.Equal(2, log.Commands.GetArrayLength());
-        Assert.Equal(log.StartDspSample, log.Commands[0].GetProperty("application").GetProperty("dsp_sample").GetUInt64());
+        Assert.Equal(
+            log.StartDspSample,
+            log.Commands[0].GetProperty("application").GetProperty("dsp_sample").GetUInt64()
+        );
         Assert.Equal(2, log.RenderBlocks.GetArrayLength());
         Assert.Equal(JsonValueKind.Object, log.Checkpoint.ValueKind);
         Assert.Equal(JsonValueKind.Object, log.Config.ValueKind);
@@ -122,11 +132,19 @@ public sealed class AudioCommandCaptureTests
         Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(active, memory));
         incomplete["status"]!["recording"] = false;
         incomplete["status"]!["missed_commands"] = 1;
-        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(
-            AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString())), memory));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioCommandReplay.Create(
+                AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString())),
+                memory
+            )
+        );
         incomplete["status"]!["missed_commands"] = 0;
         incomplete["checkpoint"] = null;
-        Assert.Throws<InvalidOperationException>(() => AudioCommandReplay.Create(
-            AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString())), memory));
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioCommandReplay.Create(
+                AudioCommandCaptureLog.FromJson(Encoding.UTF8.GetBytes(incomplete.ToJsonString())),
+                memory
+            )
+        );
     }
 }

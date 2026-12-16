@@ -40,7 +40,8 @@ public sealed class Window
             ulong id = 0;
             ThrowIfFailed(
                 NativeMethods.acacia_window_create((IntPtr)titlePtr, titleBytes.Length, (IntPtr)(&ffi), (IntPtr)(&id)),
-                "failed to create window");
+                "failed to create window"
+            );
             return new Window(new WindowId(id));
         }
     }
@@ -76,7 +77,11 @@ public sealed class Window
     public WindowSize Size
     {
         get => new(Width, Height);
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_size_by_id(Id.Value, value.Width, value.Height), "failed to set window size");
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_size_by_id(Id.Value, value.Width, value.Height),
+                "failed to set window size"
+            );
     }
 
     /// <summary>The window client-area width in physical pixels.</summary>
@@ -111,11 +116,19 @@ public sealed class Window
         if (physicalSize.Width <= 0 || physicalSize.Height <= 0)
             throw new ArgumentOutOfRangeException(nameof(physicalSize), "Physical size must be greater than zero.");
         if (!double.IsFinite(scaleFactor) || scaleFactor <= 0d)
-            throw new ArgumentOutOfRangeException(nameof(scaleFactor), "Scale factor must be finite and greater than zero.");
+            throw new ArgumentOutOfRangeException(
+                nameof(scaleFactor),
+                "Scale factor must be finite and greater than zero."
+            );
         var logical = new System.Numerics.Vector2(
-            (float)(physicalSize.Width / scaleFactor), (float)(physicalSize.Height / scaleFactor));
+            (float)(physicalSize.Width / scaleFactor),
+            (float)(physicalSize.Height / scaleFactor)
+        );
         if (!float.IsFinite(logical.X) || !float.IsFinite(logical.Y) || logical.X <= 0f || logical.Y <= 0f)
-            throw new ArgumentOutOfRangeException(nameof(scaleFactor), "Scale factor produces an invalid logical size.");
+            throw new ArgumentOutOfRangeException(
+                nameof(scaleFactor),
+                "Scale factor produces an invalid logical size."
+            );
         return logical;
     }
 
@@ -123,7 +136,8 @@ public sealed class Window
     public float AspectRatio => (float)Width / Height;
 
     /// <summary>The platform scale factor for the window.</summary>
-    public double ScaleFactor => RequirePositiveNative(NativeMethods.acacia_window_get_scale_factor_by_id(Id.Value), "window scale factor");
+    public double ScaleFactor =>
+        RequirePositiveNative(NativeMethods.acacia_window_get_scale_factor_by_id(Id.Value), "window scale factor");
 
     /// <summary>Whether the window currently has input focus.</summary>
     public bool Focused => ReadBoolByte(NativeMethods.acacia_window_is_focused_by_id(Id.Value), nameof(Focused));
@@ -145,10 +159,12 @@ public sealed class Window
     }
 
     /// <summary>Whether a close request has been received or issued.</summary>
-    public bool CloseRequested => ReadBoolByte(NativeMethods.acacia_window_is_close_requested_by_id(Id.Value), nameof(CloseRequested));
+    public bool CloseRequested =>
+        ReadBoolByte(NativeMethods.acacia_window_is_close_requested_by_id(Id.Value), nameof(CloseRequested));
 
     /// <summary>Whether the window size changed during the current frame.</summary>
-    public bool ResizedThisFrame => ReadBoolByte(NativeMethods.acacia_window_is_resized_this_frame_by_id(Id.Value), nameof(ResizedThisFrame));
+    public bool ResizedThisFrame =>
+        ReadBoolByte(NativeMethods.acacia_window_is_resized_this_frame_by_id(Id.Value), nameof(ResizedThisFrame));
 
     /// <summary>The runtime display mode for the window.</summary>
     public WindowMode Mode
@@ -162,7 +178,10 @@ public sealed class Window
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_window_set_mode_by_id(Id.Value, (byte)value), "failed to set window mode");
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_mode_by_id(Id.Value, (byte)value),
+                "failed to set window mode"
+            );
         }
     }
 
@@ -170,21 +189,33 @@ public sealed class Window
     public bool Resizable
     {
         get => ReadBoolByte(NativeMethods.acacia_window_is_resizable_by_id(Id.Value), nameof(Resizable));
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_resizable_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set window resizable state");
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_resizable_by_id(Id.Value, value ? (byte)1 : (byte)0),
+                "failed to set window resizable state"
+            );
     }
 
     /// <summary>Whether presentation is synchronized to the display refresh.</summary>
     public bool VSync
     {
         get => ReadBoolByte(NativeMethods.acacia_window_is_vsync_enabled_by_id(Id.Value), nameof(VSync));
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_vsync_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set window vsync");
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_vsync_by_id(Id.Value, value ? (byte)1 : (byte)0),
+                "failed to set window vsync"
+            );
     }
 
     /// <summary>Whether the operating-system cursor is visible over the window.</summary>
     public bool CursorVisible
     {
         get => ReadBoolByte(NativeMethods.acacia_window_is_cursor_visible_by_id(Id.Value), nameof(CursorVisible));
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_cursor_visible_by_id(Id.Value, value ? (byte)1 : (byte)0), "failed to set cursor visibility");
+        set =>
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_cursor_visible_by_id(Id.Value, value ? (byte)1 : (byte)0),
+                "failed to set cursor visibility"
+            );
     }
 
     /// <summary>How the cursor is constrained relative to the window.</summary>
@@ -199,7 +230,10 @@ public sealed class Window
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
-            ThrowIfFailed(NativeMethods.acacia_window_set_cursor_lock_mode_by_id(Id.Value, (byte)value), "failed to set cursor lock mode");
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_cursor_lock_mode_by_id(Id.Value, (byte)value),
+                "failed to set cursor lock mode"
+            );
         }
     }
 
@@ -207,7 +241,8 @@ public sealed class Window
     /// Whether the window takes text: on while a UI field in it has focus or,
     /// for the main window, while a script's <c>TextInputSession</c> is open.
     /// </summary>
-    public bool TextInputEnabled => ReadBoolByte(NativeMethods.acacia_window_is_text_input_enabled_by_id(Id.Value), nameof(TextInputEnabled));
+    public bool TextInputEnabled =>
+        ReadBoolByte(NativeMethods.acacia_window_is_text_input_enabled_by_id(Id.Value), nameof(TextInputEnabled));
 
     /// <summary>Requests that the backend closes the window.</summary>
     public void RequestClose()
@@ -219,7 +254,9 @@ public sealed class Window
     {
         int required = NativeMethods.acacia_window_get_ids(IntPtr.Zero, 0);
         if (required == int.MinValue)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read windows", StatusCode.InternalError));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to read windows", StatusCode.InternalError)
+            );
 
         int count = required < 0 ? -required : required;
         ulong[] ids = new ulong[count];
@@ -227,7 +264,9 @@ public sealed class Window
         {
             int written = NativeMethods.acacia_window_get_ids((IntPtr)idsPtr, ids.Length);
             if (written == int.MinValue)
-                throw new InvalidOperationException(NativeErrors.Describe("Failed to read windows", StatusCode.InternalError));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Failed to read windows", StatusCode.InternalError)
+                );
             if (written < 0 || written > ids.Length)
                 throw new InvalidOperationException("Native window id buffer contract was violated.");
 
@@ -245,7 +284,9 @@ public sealed class Window
     {
         int required = NativeMethods.acacia_window_get_title_by_id(id.Value, IntPtr.Zero, 0);
         if (required == int.MinValue)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read window title", StatusCode.InternalError));
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to read window title", StatusCode.InternalError)
+            );
         if (required == 0)
         {
             return string.Empty;
@@ -257,7 +298,9 @@ public sealed class Window
         {
             int written = NativeMethods.acacia_window_get_title_by_id(id.Value, (IntPtr)ptr, bytes.Length);
             if (written == int.MinValue)
-                throw new InvalidOperationException(NativeErrors.Describe("Failed to read window title", StatusCode.InternalError));
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Failed to read window title", StatusCode.InternalError)
+                );
             if (written < 0 || written > bytes.Length)
                 throw new InvalidOperationException("Native window title buffer contract was violated.");
             return RuntimeReferenceGuards.GetUtf8String(bytes.AsSpan(0, written));
@@ -269,7 +312,10 @@ public sealed class Window
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
         fixed (byte* ptr = bytes)
         {
-            ThrowIfFailed(NativeMethods.acacia_window_set_title_by_id(id.Value, (IntPtr)ptr, bytes.Length), "failed to set window title");
+            ThrowIfFailed(
+                NativeMethods.acacia_window_set_title_by_id(id.Value, (IntPtr)ptr, bytes.Length),
+                "failed to set window title"
+            );
         }
     }
 

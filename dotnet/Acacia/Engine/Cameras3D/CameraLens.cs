@@ -8,14 +8,21 @@ namespace Acacia.Engine.Cameras3D;
 /// <param name="SensorHeight">Sensor height in millimetres; 24 is a full-frame sensor.</param>
 /// <param name="Aperture">Aperture as an f-number.</param>
 /// <param name="FocusDistance">Distance to the plane in focus, in metres.</param>
-/// <param name="BladeCount">Number of aperture blades, at least 3. Depth of field spreads out-of-focus highlights into a polygon of as many sides.</param>
-/// <param name="BladeRotation">Rotation of the aperture blades, in degrees anticlockwise. At 0 one corner of an out-of-focus highlight points straight up.</param>
+/// <param name="BladeCount">
+/// Number of aperture blades, at least 3. Depth of field spreads out-of-focus highlights into a polygon of as many
+/// sides.
+/// </param>
+/// <param name="BladeRotation">
+/// Rotation of the aperture blades, in degrees anticlockwise. At 0 one corner of an out-of-focus highlight points
+/// straight up.
+/// </param>
 public readonly record struct CameraLens(
     float SensorHeight,
     float Aperture,
     float FocusDistance,
     int BladeCount,
-    float BladeRotation)
+    float BladeRotation
+)
 {
     /// <summary>A full-frame f/2.8 lens focused at 10 m with five blades.</summary>
     public static CameraLens Default => new(24.0f, 2.8f, 10.0f, 5, 0.0f);
@@ -27,7 +34,8 @@ public readonly record struct CameraLens(
             data.LensAperture,
             data.LensFocusDistance,
             (int)data.LensBladeCount,
-            data.LensBladeRotation);
+            data.LensBladeRotation
+        );
     }
 
     internal void WriteTo(ref FfiCamera3D data)

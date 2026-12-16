@@ -6,9 +6,7 @@ internal sealed class EmptyHttpServiceProvider : IServiceProvider
 {
     internal static readonly EmptyHttpServiceProvider Instance = new();
 
-    private EmptyHttpServiceProvider()
-    {
-    }
+    private EmptyHttpServiceProvider() { }
 
     public object? GetService(Type serviceType)
     {

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -11,11 +10,7 @@ namespace Acacia.SourceGenerator
         public bool IsInitializer { get; }
         public Location Location { get; }
 
-        public NativeAggregateViolationSite(
-            string aggregatePath,
-            string message,
-            bool isInitializer,
-            Location location)
+        public NativeAggregateViolationSite(string aggregatePath, string message, bool isInitializer, Location location)
         {
             AggregatePath = aggregatePath;
             Message = message;
@@ -25,15 +20,17 @@ namespace Acacia.SourceGenerator
 
         public bool Equals(NativeAggregateViolationSite? other)
         {
-            if (other is null) return false;
-            return AggregatePath == other.AggregatePath &&
-                Message == other.Message &&
-                IsInitializer == other.IsInitializer &&
-                Location.SourceSpan.Equals(other.Location.SourceSpan) &&
-                string.Equals(
+            if (other is null)
+                return false;
+            return AggregatePath == other.AggregatePath
+                && Message == other.Message
+                && IsInitializer == other.IsInitializer
+                && Location.SourceSpan.Equals(other.Location.SourceSpan)
+                && string.Equals(
                     Location.SourceTree?.FilePath,
                     other.Location.SourceTree?.FilePath,
-                    StringComparison.Ordinal);
+                    StringComparison.Ordinal
+                );
         }
 
         public override bool Equals(object? obj) => Equals(obj as NativeAggregateViolationSite);

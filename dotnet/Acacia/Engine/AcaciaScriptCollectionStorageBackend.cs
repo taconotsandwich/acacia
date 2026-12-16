@@ -41,14 +41,11 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
     private sealed record CachedDictionary<TKey, TValue>(
         bool IsNull,
         Dictionary<TKey, TValue> Values,
-        KeyValuePair<TKey, TValue>[] Ordered)
-        : ICachedCollection
+        KeyValuePair<TKey, TValue>[] Ordered
+    ) : ICachedCollection
         where TKey : notnull;
 
-    private sealed record CachedSet<T>(
-        bool IsNull,
-        HashSet<T> Values,
-        T[] Ordered) : ICachedCollection;
+    private sealed record CachedSet<T>(bool IsNull, HashSet<T> Values, T[] Ordered) : ICachedCollection;
 
     private AcaciaScriptCollectionStorageBackend(AcaciaScript owner)
     {
@@ -81,11 +78,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         return Sequence(fieldId, fieldName, codec).IsNull;
     }
 
-    public T GetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec)
+    public T GetListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         CachedSequence<T> sequence = RequirePresent(Sequence(fieldId, fieldName, codec), fieldName);
@@ -93,12 +86,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         return sequence.Values[index];
     }
 
-    public void SetListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
+    public void SetListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         CachedSequence<T> sequence = RequirePresent(Sequence(fieldId, fieldName, codec), fieldName);
@@ -108,12 +96,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         WriteSequence(fieldId, replacement, codec);
     }
 
-    public void InsertListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
+    public void InsertListElement<T>(uint fieldId, string fieldName, int index, T value, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         CachedSequence<T> sequence = RequirePresent(Sequence(fieldId, fieldName, codec), fieldName);
@@ -128,15 +111,12 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
             insertionIndex,
             replacement,
             insertionIndex + 1,
-            sequence.Values.Length - insertionIndex);
+            sequence.Values.Length - insertionIndex
+        );
         WriteSequence(fieldId, replacement, codec);
     }
 
-    public void RemoveListElement<T>(
-        uint fieldId,
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec)
+    public void RemoveListElement<T>(uint fieldId, string fieldName, int index, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         CachedSequence<T> sequence = RequirePresent(Sequence(fieldId, fieldName, codec), fieldName);
@@ -147,11 +127,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         WriteSequence(fieldId, replacement, codec);
     }
 
-    public void ReplaceList<T>(
-        uint fieldId,
-        string fieldName,
-        T[] values,
-        ScriptCollectionCodec<T> codec)
+    public void ReplaceList<T>(uint fieldId, string fieldName, T[] values, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         ArgumentNullException.ThrowIfNull(values);
@@ -168,20 +144,20 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireThread();
-        return RequirePresent(
-            Dictionary(fieldId, fieldName, keyCodec, valueCodec),
-            fieldName).Values.Count;
+        return RequirePresent(Dictionary(fieldId, fieldName, keyCodec, valueCodec), fieldName).Values.Count;
     }
 
     public bool IsDictionaryNull<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireThread();
@@ -194,7 +170,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
-        out TValue value)
+        out TValue value
+    )
         where TKey : notnull
     {
         RequireThread();
@@ -202,7 +179,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
             throw new ArgumentNullException(nameof(key));
         CachedDictionary<TKey, TValue> dictionary = RequirePresent(
             Dictionary(fieldId, fieldName, keyCodec, valueCodec),
-            fieldName);
+            fieldName
+        );
         return dictionary.Values.TryGetValue(key, out value!);
     }
 
@@ -213,7 +191,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         ScriptCollectionCodec<TValue> valueCodec,
         TKey key,
         TValue value,
-        bool addOnly)
+        bool addOnly
+    )
         where TKey : notnull
     {
         RequireThread();
@@ -221,14 +200,12 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
             throw new ArgumentNullException(nameof(key));
         CachedDictionary<TKey, TValue> dictionary = RequirePresent(
             Dictionary(fieldId, fieldName, keyCodec, valueCodec),
-            fieldName);
+            fieldName
+        );
         bool existed = dictionary.Values.ContainsKey(key);
         if (existed && addOnly)
             return DictionaryWriteResult.AlreadyExists;
-        var replacement = new Dictionary<TKey, TValue>(dictionary.Values, keyCodec.Comparer)
-        {
-            [key] = value,
-        };
+        var replacement = new Dictionary<TKey, TValue>(dictionary.Values, keyCodec.Comparer) { [key] = value };
         WriteDictionary(fieldId, replacement, keyCodec, valueCodec);
         return existed ? DictionaryWriteResult.Replaced : DictionaryWriteResult.Inserted;
     }
@@ -238,7 +215,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        TKey key)
+        TKey key
+    )
         where TKey : notnull
     {
         RequireThread();
@@ -246,7 +224,8 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
             throw new ArgumentNullException(nameof(key));
         CachedDictionary<TKey, TValue> dictionary = RequirePresent(
             Dictionary(fieldId, fieldName, keyCodec, valueCodec),
-            fieldName);
+            fieldName
+        );
         var replacement = new Dictionary<TKey, TValue>(dictionary.Values, keyCodec.Comparer);
         if (!replacement.Remove(key))
             return false;
@@ -259,13 +238,15 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        int index)
+        int index
+    )
         where TKey : notnull
     {
         RequireThread();
         CachedDictionary<TKey, TValue> dictionary = RequirePresent(
             Dictionary(fieldId, fieldName, keyCodec, valueCodec),
-            fieldName);
+            fieldName
+        );
         RequireIndex(index, dictionary.Ordered.Length);
         return dictionary.Ordered[index];
     }
@@ -274,51 +255,33 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
+        ScriptCollectionCodec<TValue> valueCodec
+    )
         where TKey : notnull
     {
         RequireThread();
-        WriteDictionary(
-            fieldId,
-            new Dictionary<TKey, TValue>(keyCodec.Comparer),
-            keyCodec,
-            valueCodec);
+        WriteDictionary(fieldId, new Dictionary<TKey, TValue>(keyCodec.Comparer), keyCodec, valueCodec);
     }
 
-    public int GetHashSetCount<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    public int GetHashSetCount<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         return RequirePresent(Set(fieldId, fieldName, codec), fieldName).Values.Count;
     }
 
-    public bool IsHashSetNull<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    public bool IsHashSetNull<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         RequireThread();
         return Set(fieldId, fieldName, codec).IsNull;
     }
 
-    public bool HashSetContains<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool HashSetContains<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         RequireThread();
-        return RequirePresent(Set(fieldId, fieldName, codec), fieldName)
-            .Values.Contains(element);
+        return RequirePresent(Set(fieldId, fieldName, codec), fieldName).Values.Contains(element);
     }
 
-    public bool AddHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool AddHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         RequireThread();
         CachedSet<T> set = RequirePresent(Set(fieldId, fieldName, codec), fieldName);
@@ -329,11 +292,7 @@ internal sealed partial class AcaciaScriptCollectionStorageBackend : IScriptColl
         return true;
     }
 
-    public bool RemoveHashSetElement<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec,
-        T element)
+    public bool RemoveHashSetElement<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec, T element)
     {
         RequireThread();
         CachedSet<T> set = RequirePresent(Set(fieldId, fieldName, codec), fieldName);

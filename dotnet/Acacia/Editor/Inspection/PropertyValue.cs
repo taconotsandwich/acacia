@@ -27,44 +27,134 @@ public readonly record struct PropertyValue
     public IReadOnlyDictionary<string, PropertyValue>? Fields { get; init; }
 
     public static PropertyValue Null => new() { Kind = PropertyValueKind.Null };
+
     public static PropertyValue Bool(bool value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Bool, BoolValue = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Bool,
+            BoolValue = value,
+        };
+
     public static PropertyValue Int(long value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Int, IntValue = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Int,
+            IntValue = value,
+        };
+
     public static PropertyValue Float(double value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Float, FloatValue = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Float,
+            FloatValue = value,
+        };
+
     public static PropertyValue String(string? value) =>
-        value is null ? Null : new() { Kind = PropertyValueKind.Value, Shape = ValueShape.String, TextValue = value };
+        value is null
+            ? Null
+            : new()
+            {
+                Kind = PropertyValueKind.Value,
+                Shape = ValueShape.String,
+                TextValue = value,
+            };
+
     public static PropertyValue Vector2(Vector2 value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Vec2, Vector2Value = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Vec2,
+            Vector2Value = value,
+        };
+
     public static PropertyValue Vector3(Vector3 value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Vec3, Vector3Value = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Vec3,
+            Vector3Value = value,
+        };
+
     public static PropertyValue Vector4(Vector4 value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Vec4, Vector4Value = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Vec4,
+            Vector4Value = value,
+        };
+
     public static PropertyValue Quaternion(Quaternion value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Quat, QuaternionValue = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Quat,
+            QuaternionValue = value,
+        };
+
     public static PropertyValue Color(Color value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Color, ColorValue = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Color,
+            ColorValue = value,
+        };
+
     public static PropertyValue Length(double value, string unit = "px") =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Length, FloatValue = value, TextValue = unit };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Length,
+            FloatValue = value,
+            TextValue = unit,
+        };
+
     public static PropertyValue Asset(AssetId value, string? assetType = null) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Asset, AssetValue = value, TypeName = assetType };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Asset,
+            AssetValue = value,
+            TypeName = assetType,
+        };
+
     public static PropertyValue Id(ulong value) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.Id, IdValue = value };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.Id,
+            IdValue = value,
+        };
+
     public static PropertyValue List(IReadOnlyList<PropertyValue> items) =>
-        new() { Kind = PropertyValueKind.Value, Shape = ValueShape.List, Items = items.ToArray() };
+        new()
+        {
+            Kind = PropertyValueKind.Value,
+            Shape = ValueShape.List,
+            Items = items.ToArray(),
+        };
+
     public static PropertyValue Node(NodeRef value) => new() { Kind = PropertyValueKind.Node, NodeValue = value };
+
     public static PropertyValue Enum(string value, string enumType) =>
-        new() { Kind = PropertyValueKind.Enum, TextValue = value, TypeName = enumType };
+        new()
+        {
+            Kind = PropertyValueKind.Enum,
+            TextValue = value,
+            TypeName = enumType,
+        };
 
     /// <summary>An array value: one element per item, in order. The items are copied.</summary>
     public static PropertyValue Array(IReadOnlyList<PropertyValue> items) =>
         new() { Kind = PropertyValueKind.Array, Items = items.ToArray() };
 
     /// <summary>A table value: one member per field name. The fields are copied.</summary>
-    public static PropertyValue Table(IReadOnlyDictionary<string, PropertyValue> fields) => new()
-    {
-        Kind = PropertyValueKind.Table,
-        Fields = fields.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
-    };
+    public static PropertyValue Table(IReadOnlyDictionary<string, PropertyValue> fields) =>
+        new()
+        {
+            Kind = PropertyValueKind.Table,
+            Fields = fields.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+        };
 }

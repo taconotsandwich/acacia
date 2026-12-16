@@ -1,5 +1,3 @@
 namespace Acacia.Engine.Tests;
 
-internal sealed partial class OtherLookupScript : AcaciaScript
-{
-}
+internal sealed partial class OtherLookupScript : AcaciaScript { }

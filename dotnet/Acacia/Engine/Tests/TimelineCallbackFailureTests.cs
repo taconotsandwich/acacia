@@ -79,7 +79,8 @@ public sealed class TimelineCallbackFailureTests : IDisposable
 
         Assert.Equal(
             new[] { "exit A failed", "enter B failed", "evaluate B failed" },
-            error.InnerExceptions.Select(inner => inner.Message));
+            error.InnerExceptions.Select(inner => inner.Message)
+        );
         Assert.Equal(1.5f, player.CurrentTime);
         Assert.Equal(new[] { "B" }, EnteredIds(player));
     }

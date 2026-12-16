@@ -8,7 +8,8 @@ public sealed partial class Tier1FieldWeavePass
     private static void ApplyReferenceAttachmentPlans(
         ModuleDefinition module,
         WeaveApi api,
-        IReadOnlyList<ReferenceObjectWeavePlan> plans)
+        IReadOnlyList<ReferenceObjectWeavePlan> plans
+    )
     {
         if (plans.Count == 0)
         {
@@ -18,237 +19,336 @@ public sealed partial class Tier1FieldWeavePass
         TypeDefinition interfaceDefinition = WeaveApi.ResolveEngineType(
             module,
             AcaciaReferenceObjectFullName,
-            out bool interfaceLocal);
+            out bool interfaceLocal
+        );
         TypeReference interfaceType = interfaceLocal
             ? interfaceDefinition
             : module.ImportReference(interfaceDefinition);
         TypeDefinition attachmentDefinition = WeaveApi.ResolveEngineType(
             module,
             ReferenceAttachmentFullName,
-            out bool attachmentLocal);
+            out bool attachmentLocal
+        );
         TypeReference attachmentType = attachmentLocal
             ? attachmentDefinition
             : module.ImportReference(attachmentDefinition);
         MethodReference bindAttachment = module.ImportReference(
-            attachmentDefinition.Methods.Single(method =>
-                method.Name == "Bind" && method.Parameters.Count == 5));
+            attachmentDefinition.Methods.Single(method => method.Name == "Bind" && method.Parameters.Count == 5)
+        );
         MethodReference invalidateAttachment = module.ImportReference(
-            attachmentDefinition.Methods.Single(method =>
-                method.Name == "Invalidate" && method.Parameters.Count == 5));
+            attachmentDefinition.Methods.Single(method => method.Name == "Invalidate" && method.Parameters.Count == 5)
+        );
 
         MethodDefinition interfaceGetter = interfaceDefinition.Methods.Single(method =>
-            method.Name == "get_AcaciaReferenceAttachment" && method.Parameters.Count == 0);
+            method.Name == "get_AcaciaReferenceAttachment" && method.Parameters.Count == 0
+        );
         MethodDefinition interfaceBind = interfaceDefinition.Methods.Single(method =>
-            method.Name == "BindAcaciaReference" && method.Parameters.Count == 5);
+            method.Name == "BindAcaciaReference" && method.Parameters.Count == 5
+        );
         MethodDefinition interfaceInvalidate = interfaceDefinition.Methods.Single(method =>
-            method.Name == "InvalidateAcaciaReference" && method.Parameters.Count == 5);
+            method.Name == "InvalidateAcaciaReference" && method.Parameters.Count == 5
+        );
         MethodDefinition interfaceCapture = interfaceDefinition.Methods.Single(method =>
-            method.Name == "CaptureAcaciaReferencePayload" && method.Parameters.Count == 1);
+            method.Name == "CaptureAcaciaReferencePayload" && method.Parameters.Count == 1
+        );
         MethodDefinition interfaceClear = interfaceDefinition.Methods.Single(method =>
-            method.Name == "ClearAcaciaReferenceScratch" && method.Parameters.Count == 0);
+            method.Name == "ClearAcaciaReferenceScratch" && method.Parameters.Count == 0
+        );
         TypeDefinition writerDefinition = WeaveApi.ResolveEngineType(
             module,
             ReferencePayloadWriterFullName,
-            out bool writerLocal);
-        TypeReference writerType = writerLocal
-            ? writerDefinition
-            : module.ImportReference(writerDefinition);
+            out bool writerLocal
+        );
+        TypeReference writerType = writerLocal ? writerDefinition : module.ImportReference(writerDefinition);
         MethodReference beginPayload = module.ImportReference(
-            writerDefinition.Methods.Single(method =>
-                method.Name == "BeginPayload" && method.Parameters.Count == 4));
+            writerDefinition.Methods.Single(method => method.Name == "BeginPayload" && method.Parameters.Count == 4)
+        );
         MethodReference writeFixedValue = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteFixedValue" && method.HasGenericParameters &&
-                method.Parameters.Count == 3));
+                method.Name == "WriteFixedValue" && method.HasGenericParameters && method.Parameters.Count == 3
+            )
+        );
         MethodReference writeFixedValueBoxed = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteFixedValueBoxed" && !method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Name == "WriteFixedValueBoxed" && !method.HasGenericParameters && method.Parameters.Count == 4
+            )
+        );
         MethodReference writeFixedReference = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteFixedReference" && method.Parameters.Count == 2));
+                method.Name == "WriteFixedReference" && method.Parameters.Count == 2
+            )
+        );
         MethodReference isDetached = module.ImportReference(
             attachmentDefinition.Methods.Single(method =>
-                method.Name == "get_IsDetached" && method.Parameters.Count == 0));
-        TypeDefinition runtimeDefinition = WeaveApi.ResolveEngineType(
-            module,
-            ReferenceRuntimeFullName,
-            out _);
+                method.Name == "get_IsDetached" && method.Parameters.Count == 0
+            )
+        );
+        TypeDefinition runtimeDefinition = WeaveApi.ResolveEngineType(module, ReferenceRuntimeFullName, out _);
         MethodReference readFixedValue = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadFixedValue" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Name == "ReadFixedValue" && method.HasGenericParameters && method.Parameters.Count == 4
+            )
+        );
         MethodReference writeFixedRuntimeValue = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteFixedValue" && method.HasGenericParameters &&
-                method.Parameters.Count == 5));
+                method.Name == "WriteFixedValue" && method.HasGenericParameters && method.Parameters.Count == 5
+            )
+        );
         MethodReference readFixedBoxed = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadFixedValueBoxed" && !method.HasGenericParameters &&
-                method.Parameters.Count == 5));
+                method.Name == "ReadFixedValueBoxed" && !method.HasGenericParameters && method.Parameters.Count == 5
+            )
+        );
         MethodReference writeFixedBoxed = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteFixedValueBoxed" && !method.HasGenericParameters &&
-                method.Parameters.Count == 6));
+                method.Name == "WriteFixedValueBoxed" && !method.HasGenericParameters && method.Parameters.Count == 6
+            )
+        );
         MethodReference readReference = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadReferenceField" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Name == "ReadReferenceField" && method.HasGenericParameters && method.Parameters.Count == 4
+            )
+        );
         MethodReference writeReference = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteReferenceField" && method.HasGenericParameters &&
-                method.Parameters.Count == 5));
+                method.Name == "WriteReferenceField" && method.HasGenericParameters && method.Parameters.Count == 5
+            )
+        );
         MethodReference readDynamicString = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadReferenceObjectDynamicString" &&
-                !method.HasGenericParameters && method.Parameters.Count == 3));
+                method.Name == "ReadReferenceObjectDynamicString"
+                && !method.HasGenericParameters
+                && method.Parameters.Count == 3
+            )
+        );
         MethodReference writeDynamicString = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteReferenceObjectDynamicString" &&
-                !method.HasGenericParameters && method.Parameters.Count == 4));
+                method.Name == "WriteReferenceObjectDynamicString"
+                && !method.HasGenericParameters
+                && method.Parameters.Count == 4
+            )
+        );
         MethodReference readArrayLength = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadReferenceObjectArrayLength" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.Name == "ReadReferenceObjectArrayLength"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 6
+            )
+        );
         MethodReference readArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadReferenceObjectArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 7));
+                method.Name == "ReadReferenceObjectArrayElement"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 7
+            )
+        );
         MethodReference writeArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteReferenceObjectArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 8));
+                method.Name == "WriteReferenceObjectArrayElement"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 8
+            )
+        );
         MethodReference writeWholeArray = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteWholeReferenceObjectArray" &&
-                method.HasGenericParameters && method.Parameters.Count == 7));
+                method.Name == "WriteWholeReferenceObjectArray"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 7
+            )
+        );
         MethodReference readReferenceAggregateArrayLength = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadReferenceObjectReferenceAggregateArrayLength" &&
-                method.HasGenericParameters && method.Parameters.Count == 5));
+                method.Name == "ReadReferenceObjectReferenceAggregateArrayLength"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 5
+            )
+        );
         MethodReference readReferenceAggregateArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ReadReferenceObjectReferenceAggregateArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.Name == "ReadReferenceObjectReferenceAggregateArrayElement"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 6
+            )
+        );
         MethodReference writeReferenceAggregateArrayElement = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteReferenceObjectReferenceAggregateArrayElement" &&
-                method.HasGenericParameters && method.Parameters.Count == 7));
+                method.Name == "WriteReferenceObjectReferenceAggregateArrayElement"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 7
+            )
+        );
         MethodReference writeWholeReferenceAggregateArray = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteWholeReferenceObjectReferenceAggregateArray" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.Name == "WriteWholeReferenceObjectReferenceAggregateArray"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 6
+            )
+        );
         MethodReference createListView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "CreateReferenceObjectListView" &&
-                method.HasGenericParameters && method.Parameters.Count == 7));
+                method.Name == "CreateReferenceObjectListView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 7
+            )
+        );
         MethodReference createReferenceAggregateListView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "CreateReferenceObjectReferenceAggregateListView" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.Name == "CreateReferenceObjectReferenceAggregateListView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 6
+            )
+        );
         MethodReference createDictionaryView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "CreateReferenceObjectDictionaryView" &&
-                method.HasGenericParameters && method.Parameters.Count == 10));
+                method.Name == "CreateReferenceObjectDictionaryView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 10
+            )
+        );
         MethodReference createReferenceAggregateDictionaryValueView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name ==
-                    "CreateReferenceObjectReferenceAggregateDictionaryValueView" &&
-                method.HasGenericParameters && method.Parameters.Count == 9));
+                method.Name == "CreateReferenceObjectReferenceAggregateDictionaryValueView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 9
+            )
+        );
         MethodReference createSetView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "CreateReferenceObjectHashSetView" &&
-                method.HasGenericParameters && method.Parameters.Count == 7));
+                method.Name == "CreateReferenceObjectHashSetView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 7
+            )
+        );
         MethodReference createReferenceAggregateSetView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "CreateReferenceObjectReferenceAggregateHashSetView" &&
-                method.HasGenericParameters && method.Parameters.Count == 6));
+                method.Name == "CreateReferenceObjectReferenceAggregateHashSetView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 6
+            )
+        );
         MethodReference writeListView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteReferenceObjectListView" &&
-                method.HasGenericParameters && method.Parameters.Count == 4));
+                method.Name == "WriteReferenceObjectListView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 4
+            )
+        );
         MethodReference writeDictionaryView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteReferenceObjectDictionaryView" &&
-                method.HasGenericParameters && method.Parameters.Count == 4));
+                method.Name == "WriteReferenceObjectDictionaryView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 4
+            )
+        );
         MethodReference writeSetView = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "WriteReferenceObjectHashSetView" &&
-                method.HasGenericParameters && method.Parameters.Count == 4));
+                method.Name == "WriteReferenceObjectHashSetView"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 4
+            )
+        );
         MethodReference getDetachedList = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "GetDetachedReferenceObjectList" &&
-                method.HasGenericParameters && method.Parameters.Count == 3));
+                method.Name == "GetDetachedReferenceObjectList"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 3
+            )
+        );
         MethodReference getDetachedDictionary = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "GetDetachedReferenceObjectDictionary" &&
-                method.HasGenericParameters && method.Parameters.Count == 3));
+                method.Name == "GetDetachedReferenceObjectDictionary"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 3
+            )
+        );
         MethodReference getDetachedSet = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "GetDetachedReferenceObjectHashSet" &&
-                method.HasGenericParameters && method.Parameters.Count == 3));
+                method.Name == "GetDetachedReferenceObjectHashSet"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 3
+            )
+        );
         MethodReference clearCollectionScratch = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "ClearReferenceObjectCollectionScratch" &&
-                !method.HasGenericParameters && method.Parameters.Count == 1));
+                method.Name == "ClearReferenceObjectCollectionScratch"
+                && !method.HasGenericParameters
+                && method.Parameters.Count == 1
+            )
+        );
         MethodReference beginAggregateWrite = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "BeginReferenceObjectAggregateWrite" &&
-                !method.HasGenericParameters && method.Parameters.Count == 1));
+                method.Name == "BeginReferenceObjectAggregateWrite"
+                && !method.HasGenericParameters
+                && method.Parameters.Count == 1
+            )
+        );
         MethodReference commitAggregateWrite = module.ImportReference(
             runtimeDefinition.Methods.Single(method =>
-                method.Name == "CommitReferenceObjectAggregateWrite" &&
-                !method.HasGenericParameters && method.Parameters.Count == 2));
+                method.Name == "CommitReferenceObjectAggregateWrite"
+                && !method.HasGenericParameters
+                && method.Parameters.Count == 2
+            )
+        );
         MethodReference writeDynamicList = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteDynamicList" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Name == "WriteDynamicList" && method.HasGenericParameters && method.Parameters.Count == 4
+            )
+        );
         MethodReference writeDynamicArray = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteDynamicArray" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Name == "WriteDynamicArray" && method.HasGenericParameters && method.Parameters.Count == 4
+            )
+        );
         MethodReference writePayloadDynamicString = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteDynamicString" && !method.HasGenericParameters &&
-                method.Parameters.Count == 3));
+                method.Name == "WriteDynamicString" && !method.HasGenericParameters && method.Parameters.Count == 3
+            )
+        );
         MethodReference writeDynamicDictionary = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteDynamicDictionary" && method.HasGenericParameters &&
-                method.Parameters.Count == 5));
+                method.Name == "WriteDynamicDictionary" && method.HasGenericParameters && method.Parameters.Count == 5
+            )
+        );
         MethodReference writeDynamicSet = module.ImportReference(
             writerDefinition.Methods.Single(method =>
-                method.Name == "WriteDynamicSet" && method.HasGenericParameters &&
-                method.Parameters.Count == 4));
+                method.Name == "WriteDynamicSet" && method.HasGenericParameters && method.Parameters.Count == 4
+            )
+        );
         TypeDefinition valueWriterDefinition = WeaveApi.ResolveEngineType(
             module,
             ManagedTypeNames.AcaciaReferenceValueWriter,
-            out bool valueWriterLocal);
+            out bool valueWriterLocal
+        );
         TypeReference valueWriterType = valueWriterLocal
             ? valueWriterDefinition
             : module.ImportReference(valueWriterDefinition);
         MethodReference valueWriterWriteCollectionValue = module.ImportReference(
             valueWriterDefinition.Methods.Single(method =>
-                method.Name == "WriteCollectionValue" && method.HasGenericParameters &&
-                method.Parameters.Count == 5));
-        MethodReference valueWriterWriteReferenceAggregateCollectionValue =
-            module.ImportReference(
-                valueWriterDefinition.Methods.Single(method =>
-                    method.Name == "WriteReferenceAggregateCollectionValue" &&
-                    method.HasGenericParameters && method.Parameters.Count == 4));
+                method.Name == "WriteCollectionValue" && method.HasGenericParameters && method.Parameters.Count == 5
+            )
+        );
+        MethodReference valueWriterWriteReferenceAggregateCollectionValue = module.ImportReference(
+            valueWriterDefinition.Methods.Single(method =>
+                method.Name == "WriteReferenceAggregateCollectionValue"
+                && method.HasGenericParameters
+                && method.Parameters.Count == 4
+            )
+        );
 
         MethodAttributes publicInterfaceMethod =
-            MethodAttributes.Public |
-            MethodAttributes.Final |
-            MethodAttributes.Virtual |
-            MethodAttributes.HideBySig |
-            MethodAttributes.NewSlot;
+            MethodAttributes.Public
+            | MethodAttributes.Final
+            | MethodAttributes.Virtual
+            | MethodAttributes.HideBySig
+            | MethodAttributes.NewSlot;
         List<ReferenceAttachmentGroup> attachmentGroups = BuildReferenceAttachmentGroups(plans);
         foreach (ReferenceAttachmentGroup group in attachmentGroups)
         {
             var attachmentField = new FieldDefinition(
                 ReferenceAttachmentFieldName,
                 FieldAttributes.Family,
-                attachmentType);
+                attachmentType
+            );
             group.Owner.Fields.Add(attachmentField);
             group.AttachmentField = attachmentField;
             group.Owner.Interfaces.Add(new InterfaceImplementation(interfaceType));
@@ -258,20 +358,20 @@ public sealed partial class Tier1FieldWeavePass
             var getter = new MethodDefinition(
                 "get_AcaciaReferenceAttachment",
                 publicInterfaceMethod | MethodAttributes.SpecialName,
-                attachmentType);
+                attachmentType
+            );
             getter.Overrides.Add(module.ImportReference(interfaceGetter));
             ILProcessor getterIl = getter.Body.GetILProcessor();
             getterIl.Emit(OpCodes.Ldarg_0);
             getterIl.Emit(OpCodes.Ldfld, attachmentField);
             getterIl.Emit(OpCodes.Ret);
             group.Owner.Methods.Add(getter);
-            group.Owner.Properties.Add(new PropertyDefinition(
-                "AcaciaReferenceAttachment",
-                PropertyAttributes.None,
-                attachmentType)
-            {
-                GetMethod = getter,
-            });
+            group.Owner.Properties.Add(
+                new PropertyDefinition("AcaciaReferenceAttachment", PropertyAttributes.None, attachmentType)
+                {
+                    GetMethod = getter,
+                }
+            );
 
             MethodDefinition bind = CreateAttachmentMutationMethod(
                 module,
@@ -279,7 +379,8 @@ public sealed partial class Tier1FieldWeavePass
                 attachmentField,
                 "BindAcaciaReference",
                 bindAttachment,
-                publicInterfaceMethod);
+                publicInterfaceMethod
+            );
             bind.Overrides.Add(module.ImportReference(interfaceBind));
             MethodDefinition invalidate = CreateAttachmentMutationMethod(
                 module,
@@ -287,7 +388,8 @@ public sealed partial class Tier1FieldWeavePass
                 attachmentField,
                 "InvalidateAcaciaReference",
                 invalidateAttachment,
-                publicInterfaceMethod);
+                publicInterfaceMethod
+            );
             invalidate.Overrides.Add(module.ImportReference(interfaceInvalidate));
         }
 
@@ -334,7 +436,8 @@ public sealed partial class Tier1FieldWeavePass
             writeDynamicSet,
             valueWriterType,
             valueWriterWriteCollectionValue,
-            valueWriterWriteReferenceAggregateCollectionValue);
+            valueWriterWriteReferenceAggregateCollectionValue
+        );
 
         foreach (ReferenceObjectWeavePlan plan in plans)
         {
@@ -355,13 +458,10 @@ public sealed partial class Tier1FieldWeavePass
                 writeDynamicList,
                 writeDynamicDictionary,
                 writeDynamicSet,
-                MethodAttributes.Assembly | MethodAttributes.HideBySig);
-            MethodDefinition clear = CreateReferenceClearHelper(
-                module,
-                plan,
-                clearCollectionScratch);
-            ReferenceAttachmentGroup group = attachmentGroups.Single(candidate =>
-                candidate.Plans.Contains(plan));
+                MethodAttributes.Assembly | MethodAttributes.HideBySig
+            );
+            MethodDefinition clear = CreateReferenceClearHelper(module, plan, clearCollectionScratch);
+            ReferenceAttachmentGroup group = attachmentGroups.Single(candidate => candidate.Plans.Contains(plan));
             if (group.Plans.Count == 1)
             {
                 capture.Name = "CaptureAcaciaReferencePayload";
@@ -382,7 +482,8 @@ public sealed partial class Tier1FieldWeavePass
                 "CaptureAcaciaReferencePayload",
                 writerType,
                 publicInterfaceMethod,
-                plan => plan.CapturePayload);
+                plan => plan.CapturePayload
+            );
             capture.Overrides.Add(module.ImportReference(interfaceCapture));
             MethodDefinition clear = CreateReferencePlanDispatcher(
                 module,
@@ -390,9 +491,9 @@ public sealed partial class Tier1FieldWeavePass
                 "ClearAcaciaReferenceScratch",
                 parameterType: null,
                 publicInterfaceMethod,
-                plan => plan.ClearScratch);
+                plan => plan.ClearScratch
+            );
             clear.Overrides.Add(module.ImportReference(interfaceClear));
         }
     }
-
 }

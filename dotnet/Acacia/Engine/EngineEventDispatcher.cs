@@ -1,5 +1,7 @@
 using System.Buffers;
+#if !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING)
 using System.Runtime.InteropServices;
+#endif
 
 namespace Acacia.Engine;
 
@@ -38,7 +40,8 @@ internal static class EngineEventDispatcher
             standaloneNet: false,
             shouldStop: null,
             stopState: 0,
-            ref context);
+            ref context
+        );
         Events.Swap();
         context.ThrowFailures();
     }
@@ -46,10 +49,7 @@ internal static class EngineEventDispatcher
     internal static void DrainAndDispatch(uint domainMask) =>
         DrainAndDispatch(domainMask, shouldStop: null, stopState: 0);
 
-    internal static void DrainAndDispatch(
-        uint domainMask,
-        Func<ulong, bool>? shouldStop,
-        ulong stopState)
+    internal static void DrainAndDispatch(uint domainMask, Func<ulong, bool>? shouldStop, ulong stopState)
     {
         DispatchContext context = default;
         DrainAndDispatchCore(
@@ -58,7 +58,8 @@ internal static class EngineEventDispatcher
             standaloneNet: false,
             shouldStop,
             stopState,
-            ref context);
+            ref context
+        );
         context.ThrowFailures();
     }
 
@@ -74,7 +75,8 @@ internal static class EngineEventDispatcher
             standaloneNet: true,
             shouldStop: null,
             stopState: 0,
-            ref context);
+            ref context
+        );
         context.ThrowFailures();
     }
 
@@ -87,19 +89,18 @@ internal static class EngineEventDispatcher
         int eventCapacity,
         IntPtr outArena,
         int arenaCapacity,
-        IntPtr outInfo)
+        IntPtr outInfo
+    )
     {
         IntPtr export = Volatile.Read(ref _standaloneEventsDrainExport);
         if (export == IntPtr.Zero)
         {
             IntPtr handle = NativeLibraryResolver.GetAuthenticatedNetLibraryHandle();
             if (!NativeLibrary.TryGetExport(handle, "acacia_events_drain", out export))
-                throw new EntryPointNotFoundException(
-                    "Loaded acacia_net library is missing 'acacia_events_drain'.");
+                throw new EntryPointNotFoundException("Loaded acacia_net library is missing 'acacia_events_drain'.");
             Volatile.Write(ref _standaloneEventsDrainExport, export);
         }
-        var fn = (delegate* unmanaged[Cdecl]<
-            uint, ulong, ulong, uint, IntPtr, int, IntPtr, int, IntPtr, int>)export;
+        var fn = (delegate* unmanaged[Cdecl]<uint, ulong, ulong, uint, IntPtr, int, IntPtr, int, IntPtr, int>)export;
         return (StatusCode)fn(
             domainMask,
             entityFilter,
@@ -109,7 +110,8 @@ internal static class EngineEventDispatcher
             eventCapacity,
             outArena,
             arenaCapacity,
-            outInfo);
+            outInfo
+        );
     }
 #endif
 
@@ -119,7 +121,8 @@ internal static class EngineEventDispatcher
         bool standaloneNet,
         Func<ulong, bool>? shouldStop,
         ulong stopState,
-        ref DispatchContext context)
+        ref DispatchContext context
+    )
     {
         FfiEngineEvent[] events = ArrayPool<FfiEngineEvent>.Shared.Rent(DefaultEventCapacity);
         byte[] arena = ArrayPool<byte>.Shared.Rent(DefaultArenaCapacity);
@@ -144,7 +147,8 @@ internal static class EngineEventDispatcher
                             events.Length,
                             (IntPtr)arenaPtr,
                             arena.Length,
-                            (IntPtr)(&info));
+                            (IntPtr)(&info)
+                        );
                     }
                     else
 #endif
@@ -158,7 +162,8 @@ internal static class EngineEventDispatcher
                             events.Length,
                             (IntPtr)arenaPtr,
                             arena.Length,
-                            (IntPtr)(&info));
+                            (IntPtr)(&info)
+                        );
                     }
                     if (status != StatusCode.Ok)
                     {
@@ -227,7 +232,8 @@ internal static class EngineEventDispatcher
         int arenaBytes,
         Func<ulong, bool>? shouldStop,
         ulong stopState,
-        ref DispatchContext context)
+        ref DispatchContext context
+    )
     {
         return DispatchBatchCore(records.AsSpan(0, count), arena, shouldStop, stopState, ref context);
     }
@@ -237,7 +243,8 @@ internal static class EngineEventDispatcher
         byte[] arena,
         Func<ulong, bool>? shouldStop,
         ulong stopState,
-        ref DispatchContext context)
+        ref DispatchContext context
+    )
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
         InputSession inputSession = InputSession.Current;
@@ -252,9 +259,7 @@ internal static class EngineEventDispatcher
             ref readonly FfiEngineEvent evt = ref records[i];
             int offset = checked((int)evt.PayloadOffset);
             int length = checked((int)evt.PayloadLen);
-            ReadOnlySpan<byte> payload = length == 0
-                ? ReadOnlySpan<byte>.Empty
-                : arena.AsSpan(offset, length);
+            ReadOnlySpan<byte> payload = length == 0 ? ReadOnlySpan<byte>.Empty : arena.AsSpan(offset, length);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
             if ((evt.EventId & 0xFF00) == EngineEventBlock.Input)
             {
@@ -262,12 +267,14 @@ internal static class EngineEventDispatcher
                 {
                     DispatchInput(in evt, arena, offset, length, payload);
                 }
-                if (shouldStop is not null && shouldStop(stopState)) return true;
+                if (shouldStop is not null && shouldStop(stopState))
+                    return true;
                 continue;
             }
 #endif
             DispatchRecord(in evt, payload, audioGeneration, ref context);
-            if (shouldStop is not null && shouldStop(stopState)) return true;
+            if (shouldStop is not null && shouldStop(stopState))
+                return true;
         }
         return false;
     }
@@ -288,7 +295,8 @@ internal static class EngineEventDispatcher
         in FfiEngineEvent evt,
         ReadOnlySpan<byte> payload,
         ulong audioGeneration,
-        ref DispatchContext context)
+        ref DispatchContext context
+    )
     {
         switch (evt.EventId & 0xFF00)
         {
@@ -354,7 +362,8 @@ internal static class EngineEventDispatcher
         byte[] arena,
         int payloadOffset,
         int payloadLength,
-        ReadOnlySpan<byte> payload)
+        ReadOnlySpan<byte> payload
+    )
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
         switch (evt.EventId)
@@ -382,9 +391,8 @@ internal static class EngineEventDispatcher
         {
             case EngineEventId.Physics2DCollision:
             {
-                var contacts = evt.U321 == 0
-                    ? Array.Empty<ContactPoint2D>()
-                    : DecodeContacts2D(payload, checked((int)evt.U321));
+                var contacts =
+                    evt.U321 == 0 ? Array.Empty<ContactPoint2D>() : DecodeContacts2D(payload, checked((int)evt.U321));
                 var phase = (PhysicsEventPhase)checked((byte)evt.U320);
                 Node? nodeA = TryLiveNode(evt.SourceEntity);
                 Node? nodeB = TryLiveNode(evt.TargetEntity);
@@ -415,12 +423,15 @@ internal static class EngineEventDispatcher
             }
             case EngineEventId.Physics2DJointBroken:
             {
-                Events.Send(new JointBrokenEvent2D(
-                    TryLiveNode(evt.SourceEntity),
-                    TryLiveNode(evt.TargetEntity),
-                    TryLiveNode(evt.U64Aux),
-                    evt.F320,
-                    evt.F321));
+                Events.Send(
+                    new JointBrokenEvent2D(
+                        TryLiveNode(evt.SourceEntity),
+                        TryLiveNode(evt.TargetEntity),
+                        TryLiveNode(evt.U64Aux),
+                        evt.F320,
+                        evt.F321
+                    )
+                );
                 break;
             }
         }
@@ -434,9 +445,8 @@ internal static class EngineEventDispatcher
         {
             case EngineEventId.Physics3DCollision:
             {
-                var contacts = evt.U321 == 0
-                    ? Array.Empty<ContactPoint3D>()
-                    : DecodeContacts3D(payload, checked((int)evt.U321));
+                var contacts =
+                    evt.U321 == 0 ? Array.Empty<ContactPoint3D>() : DecodeContacts3D(payload, checked((int)evt.U321));
                 var phase = (PhysicsEventPhase)checked((byte)evt.U320);
                 Node? nodeA = TryLiveNode(evt.SourceEntity);
                 Node? nodeB = TryLiveNode(evt.TargetEntity);
@@ -467,12 +477,15 @@ internal static class EngineEventDispatcher
             }
             case EngineEventId.Physics3DJointBroken:
             {
-                Events.Send(new JointBrokenEvent3D(
-                    TryLiveNode(evt.SourceEntity),
-                    TryLiveNode(evt.TargetEntity),
-                    TryLiveNode(evt.U64Aux),
-                    evt.F320,
-                    evt.F321));
+                Events.Send(
+                    new JointBrokenEvent3D(
+                        TryLiveNode(evt.SourceEntity),
+                        TryLiveNode(evt.TargetEntity),
+                        TryLiveNode(evt.U64Aux),
+                        evt.F320,
+                        evt.F321
+                    )
+                );
                 break;
             }
         }
@@ -517,11 +530,11 @@ internal static class EngineEventDispatcher
                         events.Length,
                         (IntPtr)arenaPtr,
                         arena.Length,
-                        (IntPtr)(&info));
+                        (IntPtr)(&info)
+                    );
                     if (status != StatusCode.Ok)
                     {
-                        throw new InvalidOperationException(
-                            NativeErrors.Describe("Failed to read UI actions", status));
+                        throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI actions", status));
                     }
                 }
 
@@ -531,7 +544,8 @@ internal static class EngineEventDispatcher
                         cursor,
                         cursor,
                         UI.UIActionReadError.InvalidCursor.Instance,
-                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty);
+                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty
+                    );
                 }
 
                 if ((info.StatusFlags & BatchStatusCursorOverrun) != 0)
@@ -541,8 +555,10 @@ internal static class EngineEventDispatcher
                         new UI.UIActionCursor(info.NextCursor),
                         new UI.UIActionReadError.CursorOverrun(
                             new UI.UIActionCursor(info.OldestAvailable),
-                            info.OldestFrame),
-                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty);
+                            info.OldestFrame
+                        ),
+                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty
+                    );
                 }
 
                 if ((info.StatusFlags & BatchStatusInsufficientBuffer) != 0 && info.ReadCount == 0)
@@ -571,9 +587,7 @@ internal static class EngineEventDispatcher
                         continue;
                     int offset = checked((int)evt.PayloadOffset);
                     int length = checked((int)evt.PayloadLen);
-                    ReadOnlySpan<byte> payload = length == 0
-                        ? ReadOnlySpan<byte>.Empty
-                        : arena.AsSpan(offset, length);
+                    ReadOnlySpan<byte> payload = length == 0 ? ReadOnlySpan<byte>.Empty : arena.AsSpan(offset, length);
                     list.Add(UI.UIWire.ReadEngineUIEvent(payload, evt.Frame, evt.Sequence));
                 }
 
@@ -587,7 +601,8 @@ internal static class EngineEventDispatcher
                 new UI.UIActionCursor(firstCursor),
                 new UI.UIActionCursor(lastNextCursor),
                 null,
-                list.ToImmutable());
+                list.ToImmutable()
+            );
         }
         finally
         {
@@ -632,7 +647,8 @@ internal static class EngineEventDispatcher
                 {
                     var dict = new Dictionary<string, Animation3D.TagPayloadValue>(
                         checked((int)count),
-                        StringComparer.Ordinal);
+                        StringComparer.Ordinal
+                    );
                     for (uint i = 0; i < count; i++)
                     {
                         string key = reader.ReadString();
@@ -644,22 +660,23 @@ internal static class EngineEventDispatcher
                             2 => new Animation3D.TagPayloadValue.Bool(reader.ReadU8() != 0),
                             3 => new Animation3D.TagPayloadValue.String(reader.ReadString()),
                             4 => new Animation3D.TagPayloadValue.Vec3(
-                                new System.Numerics.Vector3(
-                                    reader.ReadF32(),
-                                    reader.ReadF32(),
-                                    reader.ReadF32())),
+                                new System.Numerics.Vector3(reader.ReadF32(), reader.ReadF32(), reader.ReadF32())
+                            ),
                             5 => new Animation3D.TagPayloadValue.AssetRef(
-                                new AssetId(new Guid(reader.ReadBytes(16), bigEndian: true))),
+                                new AssetId(new Guid(reader.ReadBytes(16), bigEndian: true))
+                            ),
                             _ => throw new InvalidDataException($"Unknown animation tag payload value kind {kind}."),
                         };
                         dict[key] = value;
                     }
                     map = new System.Collections.ObjectModel.ReadOnlyDictionary<string, Animation3D.TagPayloadValue>(
-                        dict);
+                        dict
+                    );
                 }
-                var eventType = evt.Phase == (byte)EngineEventPhase.Start
-                    ? Animation3D.TagEventType.Enter
-                    : Animation3D.TagEventType.Exit;
+                var eventType =
+                    evt.Phase == (byte)EngineEventPhase.Start
+                        ? Animation3D.TagEventType.Enter
+                        : Animation3D.TagEventType.Exit;
                 Node? node = TryLiveNode(evt.SourceEntity);
                 var tagEvent = new Animation3D.AnimationTagEvent(node, tagName, eventType, map);
                 Events.Send(tagEvent);
@@ -700,7 +717,8 @@ internal static class EngineEventDispatcher
                 if (count == 0)
                 {
                     map = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(
-                        new Dictionary<string, string>(StringComparer.Ordinal));
+                        new Dictionary<string, string>(StringComparer.Ordinal)
+                    );
                 }
                 else
                 {

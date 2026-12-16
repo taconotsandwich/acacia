@@ -1,7 +1,7 @@
-
 namespace Acacia.Engine;
 
-public sealed class AssetHandle<T> : IDisposable where T : Asset
+public sealed class AssetHandle<T> : IDisposable
+    where T : Asset
 {
     private readonly AssetHandleState? _handle;
     private readonly bool _ownsHandle;
@@ -23,7 +23,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         Func<float>? progress = null,
         Func<string?>? error = null,
         Func<byte[]>? bytes = null,
-        Func<string>? text = null)
+        Func<string>? text = null
+    )
     {
         AssetRef = asset;
         _handle = handle == 0 ? null : new AssetHandleState(handle, release);
@@ -47,13 +48,12 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         get
         {
             EnsureNotDisposed();
-            return _state is { } state
-                ? AssetRuntimeGuards.RequireState(state(), "asset state")
-                : Handle == 0
-                    ? AssetState.Missing
-                    : AssetRuntimeGuards.RequireState(
-                        NativeMethods.acacia_asset_handle_state(Handle),
-                        "native asset handle state");
+            return _state is { } state ? AssetRuntimeGuards.RequireState(state(), "asset state")
+                : Handle == 0 ? AssetState.Missing
+                : AssetRuntimeGuards.RequireState(
+                    NativeMethods.acacia_asset_handle_state(Handle),
+                    "native asset handle state"
+                );
         }
     }
 
@@ -64,7 +64,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireProgress(
                 _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_asset_handle_progress(Handle)),
-                "asset load progress");
+                "asset load progress"
+            );
         }
     }
 
@@ -125,7 +126,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
             return AssetServerAssetInterop.ReadUtf8(
                 handle,
                 NativeMethods.acacia_text_asset_text,
-                $"Asset '{AssetRef}' has no text payload.");
+                $"Asset '{AssetRef}' has no text payload."
+            );
         }
     }
 
@@ -135,8 +137,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         {
             EnsureNotDisposed();
             if (IsDone)
-                return new AcaciaAwaitable<T>(
-                    new CompletedFuncValueContinuation<T>(GetReadyResult));
+                return new AcaciaAwaitable<T>(new CompletedFuncValueContinuation<T>(GetReadyResult));
 
             var continuation = new PredicateValueContinuation<T>(() => IsDone, GetReadyResult);
             ContinuationScheduler.Add(continuation.CreatePending());
@@ -166,7 +167,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         throw new InvalidOperationException(
             error == null
                 ? $"Asset '{AssetRef}' finished with state {state}."
-                : $"Asset '{AssetRef}' finished with state {state}: {error}");
+                : $"Asset '{AssetRef}' finished with state {state}: {error}"
+        );
     }
 
     private unsafe string? GetNativeError()
@@ -196,7 +198,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
     {
         int len = AssetServerAssetInterop.RequireNonNegative(
             NativeMethods.acacia_binary_asset_len(handle),
-            "BytesAsset is not loaded.");
+            "BytesAsset is not loaded."
+        );
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
@@ -214,8 +217,6 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
             throw new ObjectDisposedException(nameof(AssetHandle<T>));
     }
 
-    private static bool IsTerminal(AssetState state) => state is
-        AssetState.Loaded or
-        AssetState.Failed or
-        AssetState.Missing;
+    private static bool IsTerminal(AssetState state) =>
+        state is AssetState.Loaded or AssetState.Failed or AssetState.Missing;
 }

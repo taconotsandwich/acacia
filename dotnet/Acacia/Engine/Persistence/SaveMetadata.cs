@@ -19,8 +19,7 @@ public sealed class SaveMetadata : Dictionary<string, string>
         if (PlaytimeSeconds.HasValue)
         {
             RuntimeReferenceGuards.RequireNonNegative(PlaytimeSeconds.Value, nameof(PlaytimeSeconds));
-            metadata["playtime_seconds"] = PlaytimeSeconds.Value.ToString(
-                CultureInfo.InvariantCulture);
+            metadata["playtime_seconds"] = PlaytimeSeconds.Value.ToString(CultureInfo.InvariantCulture);
         }
         if (ThumbnailPath is not null)
         {

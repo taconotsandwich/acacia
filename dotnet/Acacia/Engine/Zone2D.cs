@@ -107,7 +107,8 @@ public sealed partial class Zone2D : Component2D
                 ZoneErrorCode.InvalidValue,
                 "BlendDistance must be finite and not negative.",
                 typeName: nameof(Zone2D),
-                field: "blend_distance");
+                field: "blend_distance"
+            );
         }
         if (!float.IsFinite(data.Weight) || data.Weight < 0f || data.Weight > 1f)
         {
@@ -115,7 +116,8 @@ public sealed partial class Zone2D : Component2D
                 ZoneErrorCode.InvalidValue,
                 "Weight must be finite and in [0, 1].",
                 typeName: nameof(Zone2D),
-                field: "weight");
+                field: "weight"
+            );
         }
     }
 
@@ -134,22 +136,25 @@ public sealed partial class Zone2D : Component2D
             data.Revision,
             data.PointCount,
             NativeMethods.acacia_zone2d_get_points,
-            FailureMessage);
+            FailureMessage
+        );
     }
 
-    private static ZoneShape2D DecodeShape(Vector2[] points, FfiZone2D data) => data.Shape switch
-    {
-        FfiZoneShape2D.Global => new ZoneShape2D.Global(),
-        FfiZoneShape2D.Rect => new ZoneShape2D.Rect(new Vector2(data.Size.X, data.Size.Y)),
-        FfiZoneShape2D.Circle => new ZoneShape2D.Circle(data.Radius),
-        FfiZoneShape2D.Capsule => new ZoneShape2D.Capsule(data.Radius, data.HalfHeight),
-        FfiZoneShape2D.Polygon => new ZoneShape2D.Polygon(points),
-        _ => throw new ZoneError(
-            ZoneErrorCode.InvalidShape,
-            "Unsupported 2D zone shape tag.",
-            typeName: nameof(Zone2D),
-            field: "shape"),
-    };
+    private static ZoneShape2D DecodeShape(Vector2[] points, FfiZone2D data) =>
+        data.Shape switch
+        {
+            FfiZoneShape2D.Global => new ZoneShape2D.Global(),
+            FfiZoneShape2D.Rect => new ZoneShape2D.Rect(new Vector2(data.Size.X, data.Size.Y)),
+            FfiZoneShape2D.Circle => new ZoneShape2D.Circle(data.Radius),
+            FfiZoneShape2D.Capsule => new ZoneShape2D.Capsule(data.Radius, data.HalfHeight),
+            FfiZoneShape2D.Polygon => new ZoneShape2D.Polygon(points),
+            _ => throw new ZoneError(
+                ZoneErrorCode.InvalidShape,
+                "Unsupported 2D zone shape tag.",
+                typeName: nameof(Zone2D),
+                field: "shape"
+            ),
+        };
 
     private void WriteShape(FfiZone2D data, ZoneShape2D shape)
     {
@@ -186,7 +191,8 @@ public sealed partial class Zone2D : Component2D
                     ZoneErrorCode.InvalidShape,
                     "Unsupported 2D zone shape.",
                     typeName: nameof(Zone2D),
-                    field: "shape");
+                    field: "shape"
+                );
         }
         WriteData(data, points);
     }

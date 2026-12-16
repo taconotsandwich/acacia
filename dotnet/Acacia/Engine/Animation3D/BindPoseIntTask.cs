@@ -18,10 +18,11 @@ public sealed class BindPoseIntTask : BindPoseParameterTask<BindPoseIntTask.Conf
     /// <param name="Graph">The graph whose int parameters the editor offers; the task never reads it.</param>
     public readonly record struct Config(
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.Parameters, nameof(Graph), Filter = "int")]
-        string Parameter,
+            string Parameter,
         string BlackboardKey,
         AnimatorTarget Target = default,
-        AssetRef<AnimationGraphAsset> Graph = default) : IPoseParameterConfig;
+        AssetRef<AnimationGraphAsset> Graph = default
+    ) : IPoseParameterConfig;
 
     private protected override string TaskId => Id;
 

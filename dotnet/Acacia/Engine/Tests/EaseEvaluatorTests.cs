@@ -12,8 +12,7 @@ public class EaseEvaluatorTests
 {
     private const float Tol = 1e-5f;
 
-    public static IEnumerable<object[]> AllEases() =>
-        Ease.BuiltInAll.Select(e => new object[] { e });
+    public static IEnumerable<object[]> AllEases() => Ease.BuiltInAll.Select(e => new object[] { e });
 
     [Theory]
     [MemberData(nameof(AllEases))]

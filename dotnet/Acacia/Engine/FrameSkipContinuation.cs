@@ -1,4 +1,3 @@
-
 namespace Acacia.Engine;
 
 internal sealed class FrameSkipContinuation : IContinuation
@@ -15,11 +14,14 @@ internal sealed class FrameSkipContinuation : IContinuation
 
     internal PendingContinuation CreatePending(CancellationToken ct)
     {
-        _pending = new PendingContinuation(() =>
-        {
-            _remaining--;
-            return _remaining <= 0;
-        }, ct: ct);
+        _pending = new PendingContinuation(
+            () =>
+            {
+                _remaining--;
+                return _remaining <= 0;
+            },
+            ct: ct
+        );
         return _pending;
     }
 

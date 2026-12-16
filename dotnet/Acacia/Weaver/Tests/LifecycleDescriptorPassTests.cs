@@ -12,16 +12,14 @@ public sealed class LifecycleDescriptorPassTests
         string assembly = LifecycleDescriptorFixtureBuilder.Stage();
         try
         {
-            WeaveResult result = Weaver.Run(new WeaveOptions(
-                assembly,
-                LifecycleDescriptorFixtureBuilder.ReferencePaths,
-                Import: true));
+            WeaveResult result = Weaver.Run(
+                new WeaveOptions(assembly, LifecycleDescriptorFixtureBuilder.ReferencePaths, Import: true)
+            );
 
-            Assert.Equal(
-                new[] { "import-facade", "lifecycle-descriptors", "marker" },
-                result.AppliedPasses);
-            IReadOnlyList<EmittedLifecycleDescriptor> descriptors =
-                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly);
+            Assert.Equal(new[] { "import-facade", "lifecycle-descriptors", "marker" }, result.AppliedPasses);
+            IReadOnlyList<EmittedLifecycleDescriptor> descriptors = LifecycleDescriptorFixtureBuilder.ReadDescriptors(
+                assembly
+            );
 
             ulong pure = LifecycleDescriptorFixtureBuilder.TypeId("PureScript");
             EmittedLifecycleDescriptor[] pureDescriptors = descriptors
@@ -67,14 +65,10 @@ public sealed class LifecycleDescriptorPassTests
         string assembly = LifecycleDescriptorFixtureBuilder.Stage();
         try
         {
-            Weaver.Run(new WeaveOptions(
-                assembly,
-                LifecycleDescriptorFixtureBuilder.ReferencePaths,
-                Import: true));
-            EmittedLifecycleDescriptor descriptor =
-                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly)
-                    .Single(candidate => candidate.TypeId ==
-                        LifecycleDescriptorFixtureBuilder.TypeId(scriptName));
+            Weaver.Run(new WeaveOptions(assembly, LifecycleDescriptorFixtureBuilder.ReferencePaths, Import: true));
+            EmittedLifecycleDescriptor descriptor = LifecycleDescriptorFixtureBuilder
+                .ReadDescriptors(assembly)
+                .Single(candidate => candidate.TypeId == LifecycleDescriptorFixtureBuilder.TypeId(scriptName));
 
             Assert.Equal((byte)LifecycleAccessMode.WorldExclusive, descriptor.AccessMode);
             Assert.False(descriptor.HasManagedStateDomain);
@@ -91,17 +85,16 @@ public sealed class LifecycleDescriptorPassTests
         string assembly = LifecycleDescriptorFixtureBuilder.Stage();
         try
         {
-            Weaver.Run(new WeaveOptions(
-                assembly,
-                LifecycleDescriptorFixtureBuilder.ReferencePaths,
-                Import: true));
-            IReadOnlyList<EmittedLifecycleDescriptor> descriptors =
-                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly);
+            Weaver.Run(new WeaveOptions(assembly, LifecycleDescriptorFixtureBuilder.ReferencePaths, Import: true));
+            IReadOnlyList<EmittedLifecycleDescriptor> descriptors = LifecycleDescriptorFixtureBuilder.ReadDescriptors(
+                assembly
+            );
 
             foreach (string scriptName in LifecycleDescriptorFixtureBuilder.ArrayOpcodeScriptNames)
             {
                 EmittedLifecycleDescriptor descriptor = descriptors.Single(candidate =>
-                    candidate.TypeId == LifecycleDescriptorFixtureBuilder.TypeId(scriptName));
+                    candidate.TypeId == LifecycleDescriptorFixtureBuilder.TypeId(scriptName)
+                );
                 Assert.Equal((byte)LifecycleAccessMode.WorldExclusive, descriptor.AccessMode);
                 Assert.Empty(descriptor.ManagedStateTypeIds);
             }
@@ -118,19 +111,16 @@ public sealed class LifecycleDescriptorPassTests
         string assembly = LifecycleDescriptorFixtureBuilder.Stage();
         try
         {
-            Weaver.Run(new WeaveOptions(
-                assembly,
-                LifecycleDescriptorFixtureBuilder.ReferencePaths,
-                Import: true));
-            IReadOnlyList<EmittedLifecycleDescriptor> descriptors =
-                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly);
+            Weaver.Run(new WeaveOptions(assembly, LifecycleDescriptorFixtureBuilder.ReferencePaths, Import: true));
+            IReadOnlyList<EmittedLifecycleDescriptor> descriptors = LifecycleDescriptorFixtureBuilder.ReadDescriptors(
+                assembly
+            );
             ulong sharedBase = LifecycleDescriptorFixtureBuilder.TypeId("SharedBaseScript");
 
             foreach (string scriptName in new[] { "SharedLeftScript", "SharedRightScript" })
             {
                 ulong script = LifecycleDescriptorFixtureBuilder.TypeId(scriptName);
-                EmittedLifecycleDescriptor descriptor = descriptors.Single(candidate =>
-                    candidate.TypeId == script);
+                EmittedLifecycleDescriptor descriptor = descriptors.Single(candidate => candidate.TypeId == script);
                 Assert.Equal((byte)LifecycleAccessMode.Declared, descriptor.AccessMode);
                 Assert.Equal(new[] { script, sharedBase }, descriptor.ManagedStateTypeIds);
             }
@@ -147,15 +137,12 @@ public sealed class LifecycleDescriptorPassTests
         string assembly = LifecycleDescriptorFixtureBuilder.Stage();
         try
         {
-            Weaver.Run(new WeaveOptions(
-                assembly,
-                LifecycleDescriptorFixtureBuilder.ReferencePaths,
-                Import: true));
-            EmittedLifecycleDescriptor descriptor =
-                LifecycleDescriptorFixtureBuilder.ReadDescriptors(assembly)
-                    .Single(candidate => candidate.TypeId ==
-                        LifecycleDescriptorFixtureBuilder.TypeId(
-                            "AmbiguousVirtualReceiverScript"));
+            Weaver.Run(new WeaveOptions(assembly, LifecycleDescriptorFixtureBuilder.ReferencePaths, Import: true));
+            EmittedLifecycleDescriptor descriptor = LifecycleDescriptorFixtureBuilder
+                .ReadDescriptors(assembly)
+                .Single(candidate =>
+                    candidate.TypeId == LifecycleDescriptorFixtureBuilder.TypeId("AmbiguousVirtualReceiverScript")
+                );
 
             Assert.Equal((byte)LifecycleAccessMode.WorldExclusive, descriptor.AccessMode);
             Assert.Empty(descriptor.ManagedStateTypeIds);
@@ -174,24 +161,17 @@ public sealed class LifecycleDescriptorPassTests
         {
             using var definition = AssemblyDefinition.ReadAssembly(assembly);
             ModuleDefinition module = definition.MainModule;
-            TypeDefinition script = module.GetType(
-                "Acacia.Weaver.LifecycleFixtures.PureScript");
-            var missingAssembly = new AssemblyNameReference(
-                "Missing.ScriptBase",
-                new Version(1, 0));
+            TypeDefinition script = module.GetType("Acacia.Weaver.LifecycleFixtures.PureScript");
+            var missingAssembly = new AssemblyNameReference("Missing.ScriptBase", new Version(1, 0));
             module.AssemblyReferences.Add(missingAssembly);
-            script.BaseType = new TypeReference(
-                "Missing",
-                "ScriptBase",
-                module,
-                missingAssembly);
+            script.BaseType = new TypeReference("Missing", "ScriptBase", module, missingAssembly);
 
-            IReadOnlyList<LifecycleDescriptor> descriptors =
-                LifecycleDescriptorAnalysis.AnalyzeScript(module, script);
+            IReadOnlyList<LifecycleDescriptor> descriptors = LifecycleDescriptorAnalysis.AnalyzeScript(module, script);
 
             Assert.Equal(11, descriptors.Count);
             Assert.All(descriptors, descriptor =>
-                Assert.Equal(LifecycleAccessMode.WorldExclusive, descriptor.AccessMode));
+                Assert.Equal(LifecycleAccessMode.WorldExclusive, descriptor.AccessMode)
+            );
         }
         finally
         {

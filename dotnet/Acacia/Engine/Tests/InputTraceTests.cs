@@ -17,7 +17,10 @@ public sealed class InputTraceTests
         Assert.Equal(3, user.ReadTrace(0, shortRead));
         var all = new InputIntent[3];
         Assert.Equal(3, user.ReadTrace(0, all));
-        Assert.Equal(new[] { ActionPhase.Started, ActionPhase.Performed, ActionPhase.Canceled }, all.Select(entry => entry.Phase));
+        Assert.Equal(
+            new[] { ActionPhase.Started, ActionPhase.Performed, ActionPhase.Canceled },
+            all.Select(entry => entry.Phase)
+        );
         Assert.True(all[0].Sequence < all[1].Sequence && all[1].Sequence < all[2].Sequence);
         Assert.Equal(all[0].Sequence, shortRead[0].Sequence);
         Assert.Equal(2, user.ReadTrace(shortRead[0].Sequence, Span<InputIntent>.Empty));
@@ -32,7 +35,13 @@ public sealed class InputTraceTests
     [Fact]
     public void EventDeviceMetadataDistinguishesMaxIdFromNoDevice()
     {
-        var raw = new IntentEntry { Phase = ActionPhase.Started, HasDevice = 1, DeviceId = uint.MaxValue, Sequence = 9 };
+        var raw = new IntentEntry
+        {
+            Phase = ActionPhase.Started,
+            HasDevice = 1,
+            DeviceId = uint.MaxValue,
+            Sequence = 9,
+        };
         var intent = new InputIntent(raw);
         Assert.Equal(uint.MaxValue, intent.DeviceId);
         Assert.Equal(9UL, intent.Sequence);

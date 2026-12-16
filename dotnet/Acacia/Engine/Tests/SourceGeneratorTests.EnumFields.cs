@@ -64,40 +64,51 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: cancellationToken);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorEnumFieldsTest",
             new[] { tree },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true)
+        );
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics,
+            cancellationToken
+        );
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(
-            outputCompilation.GetDiagnostics(),
-            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(cancellationToken), diagnostic =>
+            diagnostic.Severity == DiagnosticSeverity.Error
+        );
 
-        string descriptorSource = Assert.Single(
-                Assert.Single(driver.GetRunResult().Results).GeneratedSources,
-                source => source.HintName == "GeneratedDescriptorManifest.g.cs")
+        string descriptorSource = Assert
+            .Single(Assert.Single(driver.GetRunResult().Results).GeneratedSources, source =>
+                source.HintName == "GeneratedDescriptorManifest.g.cs"
+            )
             .SourceText.ToString();
         using var document = JsonDocument.Parse(
-            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson"));
-        var fields = document.RootElement.GetProperty("components")[0]
-            .GetProperty("fields").EnumerateArray()
+            ExtractGeneratedPropertyString(descriptorSource, "DescriptorManifestJson")
+        );
+        var fields = document
+            .RootElement.GetProperty("components")[0]
+            .GetProperty("fields")
+            .EnumerateArray()
             .ToDictionary(field => field.GetProperty("name").GetString()!);
 
         JsonElement mode = fields["Mode"].GetProperty("ty");
         Assert.Equal(
             new[] { "Low", "High", "Negative" },
-            mode.GetProperty("variants").EnumerateArray().Select(name => name.GetString()));
+            mode.GetProperty("variants").EnumerateArray().Select(name => name.GetString())
+        );
         Assert.Equal(
             new[] { 3, 40, -7 },
-            mode.GetProperty("values").EnumerateArray().Select(value => value.GetInt32()));
+            mode.GetProperty("values").EnumerateArray().Select(value => value.GetInt32())
+        );
         Assert.Equal(40, fields["Mode"].GetProperty("defaultValue").GetInt32());
 
         // No member names these, and a field still holds them.
@@ -106,9 +117,7 @@ public partial class SourceGeneratorTests
         Assert.Equal(3, fields["Both"].GetProperty("defaultValue").GetInt32());
 
         Assert.Equal(-3, fields["Bias"].GetProperty("defaultValue").GetInt32());
-        Assert.Equal(
-            -3,
-            fields["Bias"].GetProperty("ty").GetProperty("values")[0].GetInt32());
+        Assert.Equal(-3, fields["Bias"].GetProperty("ty").GetProperty("values")[0].GetInt32());
 
         JsonElement far = fields["Far"].GetProperty("ty").GetProperty("values");
         Assert.Equal(2, far[0].GetInt32());
@@ -117,19 +126,23 @@ public partial class SourceGeneratorTests
 
         Assert.Equal(
             new[] { 3, 40, -7 },
-            fields["Modes"].GetProperty("ty").GetProperty("element").GetProperty("values")
-                .EnumerateArray().Select(value => value.GetInt32()));
+            fields["Modes"]
+                .GetProperty("ty")
+                .GetProperty("element")
+                .GetProperty("values")
+                .EnumerateArray()
+                .Select(value => value.GetInt32())
+        );
         Assert.Equal(
             new[] { 3, -7 },
-            fields["Modes"].GetProperty("defaultValue").EnumerateArray()
-                .Select(value => value.GetInt32()));
+            fields["Modes"].GetProperty("defaultValue").EnumerateArray().Select(value => value.GetInt32())
+        );
 
-        JsonElement key = fields["Counts"].GetProperty("ty").GetProperty("element")
-            .GetProperty("fields")[0];
+        JsonElement key = fields["Counts"].GetProperty("ty").GetProperty("element").GetProperty("fields")[0];
         Assert.Equal("Key", key.GetProperty("name").GetString());
         Assert.Equal(
             new[] { 3, 40, -7 },
-            key.GetProperty("ty").GetProperty("values").EnumerateArray()
-                .Select(value => value.GetInt32()));
+            key.GetProperty("ty").GetProperty("values").EnumerateArray().Select(value => value.GetInt32())
+        );
     }
 }

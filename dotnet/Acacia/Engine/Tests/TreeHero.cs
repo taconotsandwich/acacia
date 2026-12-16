@@ -10,12 +10,24 @@ public sealed class TreeHero : IUpgradable, ISerializationCallbacks
     public List<string> titles = new();
     public TreeStat stat = new() { value = 7 };
     public TreeRenamed? renamed;
-    [NonSerialized] public List<string> calls = new();
-    [NonSerialized] public List<string> names = new();
-    [NonSerialized] public string? rawMood;
-    [NonSerialized] public bool moodAsEnum;
-    [NonSerialized] public bool levelAsText;
-    [NonSerialized] public TreeQuiet? quiet;
+
+    [NonSerialized]
+    public List<string> calls = new();
+
+    [NonSerialized]
+    public List<string> names = new();
+
+    [NonSerialized]
+    public string? rawMood;
+
+    [NonSerialized]
+    public bool moodAsEnum;
+
+    [NonSerialized]
+    public bool levelAsText;
+
+    [NonSerialized]
+    public TreeQuiet? quiet;
 
     void IUpgradable.Upgrade(int fromVersion, StoredFields stored)
     {

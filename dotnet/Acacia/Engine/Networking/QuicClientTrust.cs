@@ -23,16 +23,11 @@ public sealed class QuicClientTrust
     public static QuicClientTrust CustomRoots(string serverName, params byte[][] rootsDer) =>
         new(QuicTrustKind.CustomRoots, serverName, CopyCertificates(rootsDer, nameof(rootsDer)));
 
-    public static QuicClientTrust PinnedCertificate(
-        string serverName,
-        ReadOnlySpan<byte> certificateDer)
+    public static QuicClientTrust PinnedCertificate(string serverName, ReadOnlySpan<byte> certificateDer)
     {
         if (certificateDer.IsEmpty || certificateDer.Length > NetworkServerIdentity.MaxCertificateBytes)
             throw new ArgumentOutOfRangeException(nameof(certificateDer));
-        return new QuicClientTrust(
-            QuicTrustKind.PinnedCertificate,
-            serverName,
-            new[] { certificateDer.ToArray() });
+        return new QuicClientTrust(QuicTrustKind.PinnedCertificate, serverName, new[] { certificateDer.ToArray() });
     }
 
     private static byte[][] CopyCertificates(IReadOnlyList<byte[]> certificates, string parameterName)

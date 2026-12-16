@@ -6,21 +6,22 @@ namespace Acacia.Editor;
 
 internal sealed class EditorPluginLoadContext : AssemblyLoadContext
 {
-    private readonly AssemblyDependencyResolver[] resolvers;
-    private readonly string[] directories;
+    private readonly AssemblyDependencyResolver[] _resolvers;
+    private readonly string[] _directories;
 
     internal EditorPluginLoadContext(IReadOnlyList<string> pluginPaths)
         : base("EditorPlugins", isCollectible: true)
     {
         var paths = pluginPaths.Select(ValidatePath).ToArray();
-        resolvers = paths.Select(path => new AssemblyDependencyResolver(path)).ToArray();
-        directories = paths.Select(path => Path.GetDirectoryName(path)!)
-            .Distinct(StringComparer.Ordinal).ToArray();
+        _resolvers = paths.Select(path => new AssemblyDependencyResolver(path)).ToArray();
+        _directories = paths.Select(path => Path.GetDirectoryName(path)!).Distinct(StringComparer.Ordinal).ToArray();
     }
 
     internal Assembly LoadPlugin(string path) => LoadPlugin(path, image: null);
 
-    /// <summary>Loads <paramref name="path"/> from <paramref name="image"/>, its already verified bytes, when given.</summary>
+    /// <summary>
+    /// Loads <paramref name="path"/> from <paramref name="image"/>, its already verified bytes, when given.
+    /// </summary>
     internal Assembly LoadPlugin(string path, byte[]? image)
     {
         var fullPath = ValidatePath(path);
@@ -32,7 +33,8 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
         }
 
         var loaded = Assemblies.FirstOrDefault(assembly =>
-            AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), name));
+            AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), name)
+        );
         if (loaded is not null)
         {
             return loaded;
@@ -45,8 +47,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
         // this build, instead of reading mutable output paths on first use.
         foreach (var reference in plugin.GetReferencedAssemblies())
         {
-            if (SharedContract(reference) is null
-                && DependencyPath(reference) is { } dependency)
+            if (SharedContract(reference) is null && DependencyPath(reference) is { } dependency)
             {
                 LoadPlugin(dependency);
             }
@@ -69,7 +70,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
 
     private string? DependencyPath(AssemblyName assemblyName)
     {
-        foreach (var resolver in resolvers)
+        foreach (var resolver in _resolvers)
         {
             var path = resolver.ResolveAssemblyToPath(assemblyName);
             if (path is not null)
@@ -78,7 +79,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
             }
         }
 
-        foreach (var directory in directories)
+        foreach (var directory in _directories)
         {
             var path = Path.Combine(directory, $"{assemblyName.Name}.dll");
             if (File.Exists(path))
@@ -99,7 +100,7 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
             return LoadUnmanagedDllFromPath(plugin);
         }
 
-        foreach (var resolver in resolvers)
+        foreach (var resolver in _resolvers)
         {
             var path = resolver.ResolveUnmanagedDllToPath(unmanagedDllName);
             if (path is not null)

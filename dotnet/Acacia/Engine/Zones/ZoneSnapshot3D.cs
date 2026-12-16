@@ -37,19 +37,41 @@ public sealed class ZoneSnapshot3D : IDisposable
         return new ZoneSnapshot3D(handle);
     }
 
-    public ulong Revision { get { RequireLive(); return _revision; } }
+    public ulong Revision
+    {
+        get
+        {
+            RequireLive();
+            return _revision;
+        }
+    }
 
-    public int ZoneCount { get { RequireLive(); return _zoneCount; } }
+    public int ZoneCount
+    {
+        get
+        {
+            RequireLive();
+            return _zoneCount;
+        }
+    }
 
     public unsafe ZoneQuery3D Query(Vector3 point, ZoneLayerMask layers)
     {
         RequireLive();
         ulong handle = 0;
-        ZoneNative.Check(NativeMethods.acacia_zone_snapshot3d_query(
-            _handle,
-            new Vec3 { X = point.X, Y = point.Y, Z = point.Z },
-            layers.Value,
-            (IntPtr)(&handle)));
+        ZoneNative.Check(
+            NativeMethods.acacia_zone_snapshot3d_query(
+                _handle,
+                new Vec3
+                {
+                    X = point.X,
+                    Y = point.Y,
+                    Z = point.Z,
+                },
+                layers.Value,
+                (IntPtr)(&handle)
+            )
+        );
         return new ZoneQuery3D(handle, null);
     }
 
@@ -61,12 +83,20 @@ public sealed class ZoneSnapshot3D : IDisposable
         ulong handle = 0;
         try
         {
-            ZoneNative.Check(NativeMethods.acacia_zone_snapshot3d_query_into(
-                _handle,
-                new Vec3 { X = point.X, Y = point.Y, Z = point.Z },
-                layers.Value,
-                bufHandle,
-                (IntPtr)(&handle)));
+            ZoneNative.Check(
+                NativeMethods.acacia_zone_snapshot3d_query_into(
+                    _handle,
+                    new Vec3
+                    {
+                        X = point.X,
+                        Y = point.Y,
+                        Z = point.Z,
+                    },
+                    layers.Value,
+                    bufHandle,
+                    (IntPtr)(&handle)
+                )
+            );
         }
         catch
         {
@@ -84,7 +114,8 @@ public sealed class ZoneSnapshot3D : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         _disposed = true;
         ulong handle = _handle;
         _handle = 0;

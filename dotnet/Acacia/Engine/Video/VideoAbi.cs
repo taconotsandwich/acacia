@@ -7,7 +7,6 @@ internal static class VideoAbi
     internal static void Validate(uint actual, string structure)
     {
         if (actual != Version)
-            throw new InvalidOperationException(
-                $"{structure} ABI: unsupported version {actual}; expected {Version}.");
+            throw new InvalidOperationException($"{structure} ABI: unsupported version {actual}; expected {Version}.");
     }
 }

@@ -14,7 +14,11 @@ namespace Acacia.SourceGenerator
         /// with or without type arguments.
         /// </summary>
         private static bool IsTryGetCall(SyntaxNode node) =>
-            node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name: { Identifier: { ValueText: "TryGet" } } } };
+            node
+                is InvocationExpressionSyntax
+                {
+                    Expression: MemberAccessExpressionSyntax { Name: { Identifier: { ValueText: "TryGet" } } }
+                };
 
         /// <summary>
         /// The type a <c>StoredFields.TryGet&lt;T&gt;</c> call reads, or null for another call
@@ -22,9 +26,11 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static ITypeSymbol? StoredValueType(GeneratorSyntaxContext context, CancellationToken cancellation)
         {
-            if (context.SemanticModel.GetSymbolInfo(context.Node, cancellation).Symbol is not IMethodSymbol method ||
-                method.TypeArguments.Length != 1 ||
-                !GeneratorTypes.IsExactEngineType(method.ContainingType, "StoredFields"))
+            if (
+                context.SemanticModel.GetSymbolInfo(context.Node, cancellation).Symbol is not IMethodSymbol method
+                || method.TypeArguments.Length != 1
+                || !GeneratorTypes.IsExactEngineType(method.ContainingType, "StoredFields")
+            )
             {
                 return null;
             }
@@ -74,10 +80,14 @@ namespace Acacia.SourceGenerator
 
         internal sealed partial class ModelBuilder
         {
-            private readonly Dictionary<string, KeyValuePair<ITypeSymbol, Shape>> _storedValues =
-                new Dictionary<string, KeyValuePair<ITypeSymbol, Shape>>(StringComparer.Ordinal);
+            private readonly Dictionary<string, KeyValuePair<ITypeSymbol, Shape>> _storedValues = new Dictionary<
+                string,
+                KeyValuePair<ITypeSymbol, Shape>
+            >(StringComparer.Ordinal);
 
-            /// <summary>The shape of each type a <c>StoredFields.TryGet</c> call reads, and the objects it reaches.</summary>
+            /// <summary>
+            /// The shape of each type a <c>StoredFields.TryGet</c> call reads, and the objects it reaches.
+            /// </summary>
             public void AddStoredValues(IEnumerable<ITypeSymbol> types)
             {
                 foreach (ITypeSymbol type in types)
@@ -96,7 +106,12 @@ namespace Acacia.SourceGenerator
             public List<StoredValue> StoredValues()
             {
                 var values = new List<StoredValue>();
-                foreach (KeyValuePair<string, KeyValuePair<ITypeSymbol, Shape>> entry in _storedValues.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+                foreach (
+                    KeyValuePair<string, KeyValuePair<ITypeSymbol, Shape>> entry in _storedValues.OrderBy(
+                        entry => entry.Key,
+                        StringComparer.Ordinal
+                    )
+                )
                 {
                     Shape shape = entry.Value.Value;
                     Shape? value = ProblemOf(shape) == null ? shape : null;
@@ -115,24 +130,34 @@ namespace Acacia.SourceGenerator
             /// </summary>
             private Shape? StoredReference(ITypeSymbol type, Shape value)
             {
-                bool byValue = value.Kind == ShapeKind.Object || (value.Kind == ShapeKind.Leaf && value.Problem != null);
-                if (type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } || !byValue || !IsAccessible(type))
+                bool byValue =
+                    value.Kind == ShapeKind.Object || (value.Kind == ShapeKind.Leaf && value.Problem != null);
+                if (
+                    type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface }
+                    || !byValue
+                    || !IsAccessible(type)
+                )
                     return null;
                 if (_shapes.TryGetValue("r:" + value.Code, out Shape? own))
                     return ProblemOf(own) == null ? own : null;
-                List<ObjectModel> implementers = _shapes.Values
-                    .Where(shape => shape.Kind == ShapeKind.Reference)
+                List<ObjectModel> implementers = _shapes
+                    .Values.Where(shape => shape.Kind == ShapeKind.Reference)
                     .SelectMany(shape => shape.Implementers)
                     .Where(model => model.Problem == null && Converts(model.Symbol, type))
                     .Distinct()
                     .OrderBy(model => model.Canonical, StringComparer.Ordinal)
                     .ToList();
-                return implementers.Count == 0 ? null : Cached(Shape.Reference(value.Code, type.CanonicalName(), implementers));
+                return implementers.Count == 0
+                    ? null
+                    : Cached(Shape.Reference(value.Code, type.CanonicalName(), implementers));
             }
 
             private bool Converts(ITypeSymbol from, ITypeSymbol to)
             {
-                Microsoft.CodeAnalysis.Operations.CommonConversion conversion = _compilation.ClassifyCommonConversion(from, to);
+                Microsoft.CodeAnalysis.Operations.CommonConversion conversion = _compilation.ClassifyCommonConversion(
+                    from,
+                    to
+                );
                 return conversion.IsIdentity || (conversion.IsImplicit && conversion.IsReference);
             }
         }
@@ -151,10 +176,18 @@ namespace Acacia.SourceGenerator
                 foreach (StoredValue stored in values)
                 {
                     string? value = stored.Value == null ? null : Read(stored.Value, "v", Fresh(stored.Value));
-                    string? reference = stored.Reference == null ? null : Read(stored.Reference, "v", Fresh(stored.Reference));
-                    string read = value == null ? reference! : reference == null ? value : "r.IsReference(v) ? " + reference + " : " + value;
+                    string? reference =
+                        stored.Reference == null ? null : Read(stored.Reference, "v", Fresh(stored.Reference));
+                    string read =
+                        value == null ? reference!
+                        : reference == null ? value
+                        : "r.IsReference(v) ? " + reference + " : " + value;
                     _sb.AppendLine();
-                    _sb.Append("            .Add<").Append(stored.Code).Append(">(static (object v, TreeReader r) => ").Append(read).Append(')');
+                    _sb.Append("            .Add<")
+                        .Append(stored.Code)
+                        .Append(">(static (object v, TreeReader r) => ")
+                        .Append(read)
+                        .Append(')');
                 }
                 _sb.AppendLine(";");
             }

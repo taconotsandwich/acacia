@@ -37,7 +37,8 @@ public class ManagedSha256Tests
     [InlineData("abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")]
     [InlineData(
         "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
-        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")]
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    )]
     public void MatchesKnownVectors(string input, string expectedHex)
     {
         var hash = Hash(System.Text.Encoding.ASCII.GetBytes(input));
@@ -51,9 +52,7 @@ public class ManagedSha256Tests
         var input = new byte[1_000_000];
         Array.Fill(input, (byte)'a');
         var hash = Hash(input);
-        Assert.Equal(
-            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
-            Hex(hash));
+        Assert.Equal("cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0", Hex(hash));
     }
 
     [Fact]
@@ -73,7 +72,8 @@ public class ManagedSha256Tests
 
             Assert.True(
                 expected.AsSpan().SequenceEqual(actual),
-                $"SHA-256 mismatch at length {len}: expected {Hex(expected)}, got {Hex(actual)}");
+                $"SHA-256 mismatch at length {len}: expected {Hex(expected)}, got {Hex(actual)}"
+            );
         }
     }
 
@@ -84,13 +84,7 @@ public class ManagedSha256Tests
         // produced, so existing serialized asset references keep resolving. Run
         // FromStableName's exact post-processing on the framework hash and confirm
         // the real FromStableName (now on the managed hash) lands on the same Guid.
-        string[] names =
-        [
-            "Materials/Default",
-            "worlds/main.acacia",
-            "a",
-            "ünîcødé/asset name with spaces",
-        ];
+        string[] names = ["Materials/Default", "worlds/main.acacia", "a", "ünîcødé/asset name with spaces"];
 
         Span<byte> uuid = stackalloc byte[16];
         foreach (var name in names)

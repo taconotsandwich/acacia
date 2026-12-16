@@ -17,23 +17,23 @@ public class PluginErrorTests
     [Fact]
     public void GetLastError_HostWithoutPluginExport_ReturnsNull()
     {
-        const string StaticPluginName = "static_plugin_without_error_export";
+        const string staticPluginName = "static_plugin_without_error_export";
 
-        NativeLibraryResolver.RegisterPluginLibrary(StaticPluginName, "@main");
+        NativeLibraryResolver.RegisterPluginLibrary(staticPluginName, "@main");
         try
         {
             // The message is thread-local, and on macOS the main program's
             // lookup also sees exports of plugins other tests loaded globally,
             // so read on a fresh thread that has recorded nothing.
             string? message = "unread";
-            var reader = new Thread(() => message = PluginError.GetLastError(StaticPluginName));
+            var reader = new Thread(() => message = PluginError.GetLastError(staticPluginName));
             reader.Start();
             reader.Join();
             Assert.Null(message);
         }
         finally
         {
-            NativeLibraryResolver.UnregisterPluginLibrary(StaticPluginName);
+            NativeLibraryResolver.UnregisterPluginLibrary(staticPluginName);
         }
     }
 }

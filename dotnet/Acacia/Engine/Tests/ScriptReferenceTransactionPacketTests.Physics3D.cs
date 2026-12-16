@@ -22,7 +22,8 @@ public sealed partial class ScriptReferenceTransactionPacketTests
             ScriptReferenceTransaction.Execute(
                 Owner(currentEntity),
                 Mutation(currentEntity, nodes),
-                new ScriptPacketTransport(exchange));
+                new ScriptPacketTransport(exchange)
+            );
         });
 
         Events.SendTo(handler, default(CollisionEvent3D));

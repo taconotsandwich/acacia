@@ -8,7 +8,6 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-
     [Fact]
     public void NetworkingGenerator_EmitsMessageTypeIdAndCodecs()
     {
@@ -46,19 +45,30 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "NetworkingGeneratorTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new NetworkingGenerator());
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -113,9 +123,13 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunNetworkingGenerator(
             userCode,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics
+        );
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACACIA105");
+        Assert.Contains(
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
+            d => d.Id == "ACACIA105"
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -138,9 +152,13 @@ public partial class SourceGeneratorTests
         GeneratorRunResult result = RunNetworkingGenerator(
             userCode,
             out Compilation outputCompilation,
-            out var diagnostics);
+            out var diagnostics
+        );
 
-        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)), d => d.Id == "ACACIA106");
+        Assert.Contains(
+            diagnostics.Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken)),
+            d => d.Id == "ACACIA106"
+        );
         Assert.Empty(result.GeneratedSources);
     }
 
@@ -159,13 +177,17 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorBootstrapTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         // The acacia CLI marks the leaf game csproj with
         // <AcaciaEntryAssembly>true</AcaciaEntryAssembly>, which surfaces to the
@@ -177,44 +199,49 @@ public partial class SourceGeneratorTests
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
                 ["build_property.AcaciaEntryAssembly"] = "true",
-            });
+            }
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
-            optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
+            optionsProvider: optionsProvider
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out _,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        GeneratedSourceResult bootstrap = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
+        GeneratedSourceResult bootstrap = Assert.Single(result.GeneratedSources, s =>
+            s.HintName == "GeneratedRuntimeBootstrap.g.cs"
+        );
         string source = bootstrap.SourceText.ToString();
 
         // The module initializer installs the per-assembly plugin import
         // resolver on the user game assembly.
         Assert.Contains("[System.Runtime.CompilerServices.ModuleInitializer]", source);
-        Assert.Contains(
-            "ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);",
-            source);
-        Assert.Contains(
-            "public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) =>",
-            source);
+        Assert.Contains("ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);", source);
+        Assert.Contains("public static uint NativeDispatchPacket(nint packetPtr, uint packetLen) =>", source);
         Assert.Contains("ScriptBridge.InvokeDispatchPacket(packetPtr, packetLen);", source);
         Assert.Contains("return ManagedAbi.Handshake;", source);
-        foreach (string removed in new[]
-        {
-            "NativeOnReferencesCollected",
-            "NativeOnCollision3D",
-            "NativeOnTrigger3D",
-            "NativeOnCollision2D",
-            "NativeOnTrigger2D",
-            "managed_on_collision_3d",
-            "managed_on_trigger_3d",
-            "managed_on_collision_2d",
-            "managed_on_trigger_2d",
-        })
+        foreach (
+            string removed in new[]
+            {
+                "NativeOnReferencesCollected",
+                "NativeOnCollision3D",
+                "NativeOnTrigger3D",
+                "NativeOnCollision2D",
+                "NativeOnTrigger2D",
+                "managed_on_collision_3d",
+                "managed_on_trigger_3d",
+                "managed_on_collision_2d",
+                "managed_on_trigger_2d",
+            }
+        )
         {
             Assert.DoesNotContain(removed, source);
         }
@@ -235,13 +262,17 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "MyLib",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         // A referenced library game csproj sets AcaciaGameAssembly but NOT
         // AcaciaEntryAssembly: it must NOT emit the FFI bootstrap (that would be a
@@ -251,23 +282,28 @@ public partial class SourceGeneratorTests
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
-            });
+            }
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
-            optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
+            optionsProvider: optionsProvider
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out _,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        Assert.DoesNotContain(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
+        Assert.DoesNotContain(result.GeneratedSources, s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
 
-        GeneratedSourceResult facade = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "AcaciaGeneratedModule.g.cs");
+        GeneratedSourceResult facade = Assert.Single(result.GeneratedSources, s =>
+            s.HintName == "AcaciaGeneratedModule.g.cs"
+        );
         string source = facade.SourceText.ToString();
         Assert.Contains("namespace Acacia.Generated.Modules.", source);
         Assert.Contains("public static class AcaciaGeneratedModule", source);
@@ -295,48 +331,48 @@ public partial class SourceGeneratorTests
             "ReferenceOnlyLib",
             new[] { CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken) },
             PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
         var optionsProvider = new TestAnalyzerConfigOptionsProvider(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
-            });
+            }
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
-            optionsProvider: optionsProvider);
+            optionsProvider: optionsProvider
+        );
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out _,
             out ImmutableArray<Diagnostic> diagnostics,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        Assert.DoesNotContain(
-            result.GeneratedSources,
-            generated => generated.HintName == "GeneratedRuntimeBootstrap.g.cs");
+        Assert.DoesNotContain(result.GeneratedSources, generated =>
+            generated.HintName == "GeneratedRuntimeBootstrap.g.cs"
+        );
 
-        string factorySource = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
+        string factorySource = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
             .SourceText.ToString();
         Assert.Contains("internal static void RegisterAll()", factorySource, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "ScriptReferenceRuntime.RegisterFactory",
-            factorySource,
-            StringComparison.Ordinal);
+        Assert.DoesNotContain("ScriptReferenceRuntime.RegisterFactory", factorySource, StringComparison.Ordinal);
         Assert.DoesNotContain("ReferenceOnlyLib.Payload", factorySource, StringComparison.Ordinal);
 
-        string facadeSource = Assert.Single(
-                result.GeneratedSources,
-                generated => generated.HintName == "AcaciaGeneratedModule.g.cs")
+        string facadeSource = Assert
+            .Single(result.GeneratedSources, generated => generated.HintName == "AcaciaGeneratedModule.g.cs")
             .SourceText.ToString();
         Assert.Contains("public static void RegisterReferenceFactories()", facadeSource);
         Assert.Contains(
             "global::Acacia.Engine.GeneratedReferenceFactoryRegistration.RegisterAll();",
             facadeSource,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -365,14 +401,18 @@ public partial class SourceGeneratorTests
                 }
             }
             """,
-            engine);
+            engine
+        );
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText("""
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            """
             namespace MyGame
             {
                 public class Player : Acacia.Engine.AcaciaScript { }
             }
-            """, cancellationToken: TestContext.Current.CancellationToken);
+            """,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         List<MetadataReference> references = CoreReferencesWithoutEngine();
         references.Add(engine);
         references.Add(library);
@@ -380,43 +420,57 @@ public partial class SourceGeneratorTests
             "MyGame",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var optionsProvider = new TestAnalyzerConfigOptionsProvider(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
                 ["build_property.AcaciaEntryAssembly"] = "true",
-            });
+            }
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
-            optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
+            optionsProvider: optionsProvider
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out _,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Id == "ACACIA006");
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        GeneratedSourceResult bootstrap = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
+        GeneratedSourceResult bootstrap = Assert.Single(result.GeneratedSources, s =>
+            s.HintName == "GeneratedRuntimeBootstrap.g.cs"
+        );
         string source = bootstrap.SourceText.ToString();
 
         Assert.Contains(
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptsForNativeHost();",
-            source);
+            source
+        );
         Assert.Contains(
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterData();",
-            source);
+            source
+        );
         Assert.Contains(
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterSerializers();",
-            source);
+            source
+        );
         Assert.Contains(
-            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptFactoriesManagedOnly();",
-            source);
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptFactoriesManagedOnly()"
+                + ";",
+            source
+        );
         Assert.Contains(
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterReferenceFactories();",
-            source);
+            source
+        );
 
         // The bootstrap reports its failure through the native export, not
         // the process environment.
@@ -425,74 +479,77 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain("NativeProcessEnvironment", source);
         Assert.DoesNotContain("Environment.SetEnvironmentVariable", source);
 
+        Assert.Equal(3, source.Split("GeneratedReferenceFactoryRegistration.RegisterAll();").Length - 1);
         Assert.Equal(
             3,
-            source.Split("GeneratedReferenceFactoryRegistration.RegisterAll();").Length - 1);
-        Assert.Equal(
-            3,
-            source.Split(
-                "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterReferenceFactories();")
-                .Length - 1);
+            source
+                .Split(
+                    "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterReferenceFactories()"
+                        + ";"
+                )
+                .Length - 1
+        );
         int referenceFactoryRegistration = source.IndexOf(
             "GeneratedReferenceFactoryRegistration.RegisterAll();",
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         int fieldMapValidation = source.IndexOf(
             "ScriptRuntime.LoadFieldMapForRegisteredScripts();",
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.InRange(referenceFactoryRegistration, 0, fieldMapValidation - 1);
-        int registrationBegin = source.IndexOf(
-            "ScriptRuntime.BeginScriptRegistration();",
-            StringComparison.Ordinal);
+        int registrationBegin = source.IndexOf("ScriptRuntime.BeginScriptRegistration();", StringComparison.Ordinal);
         Assert.InRange(registrationBegin, 0, referenceFactoryRegistration - 1);
         int entryRegistration = source.IndexOf(
             "ScriptRegistration.RegisterAll();",
             registrationBegin,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         int moduleRegistration = source.IndexOf(
             "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptsForNativeHost();",
             entryRegistration,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.InRange(referenceFactoryRegistration, registrationBegin + 1, entryRegistration - 1);
         Assert.InRange(entryRegistration, registrationBegin + 1, moduleRegistration - 1);
         Assert.InRange(moduleRegistration, entryRegistration + 1, fieldMapValidation - 1);
-        int managedOnly = source.IndexOf(
-            "private static void InitializeManagedOnly()",
-            StringComparison.Ordinal);
+        int managedOnly = source.IndexOf("private static void InitializeManagedOnly()", StringComparison.Ordinal);
         int managedReferenceFactories = source.IndexOf(
             "GeneratedReferenceFactoryRegistration.RegisterAll();",
             managedOnly,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.InRange(managedReferenceFactories, managedOnly + 1, source.Length - 1);
         Assert.DoesNotContain("ScriptRuntime.BeginManagedRegistration();", source);
 
         int browserBootstrap = source.IndexOf(
             "internal static int InitializeForAcaciaBrowserHostManaged()",
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         int browserBegin = source.IndexOf(
             "ScriptRuntime.BeginScriptRegistration();",
             browserBootstrap,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         int browserReferenceFactories = source.IndexOf(
             "GeneratedReferenceFactoryRegistration.RegisterAll();",
             browserBegin,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         int browserScripts = source.IndexOf(
             "ScriptRegistration.RegisterAll();",
             browserReferenceFactories,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         int browserRegistrationCommit = source.IndexOf(
             "ScriptRuntime.CommitScriptRegistration();",
             browserScripts,
-            StringComparison.Ordinal);
+            StringComparison.Ordinal
+        );
         Assert.InRange(browserBegin, browserBootstrap + 1, browserReferenceFactories - 1);
         Assert.InRange(browserReferenceFactories, browserBegin + 1, browserScripts - 1);
-        Assert.InRange(
-            browserScripts,
-            browserReferenceFactories + 1,
-            browserRegistrationCommit - 1);
-        Assert.DoesNotContain(
-            "ScriptRuntime.LoadFieldMapForRegisteredScripts();",
-            source[browserBootstrap..]);
+        Assert.InRange(browserScripts, browserReferenceFactories + 1, browserRegistrationCommit - 1);
+        Assert.DoesNotContain("ScriptRuntime.LoadFieldMapForRegisteredScripts();", source[browserBootstrap..]);
     }
 
     [Fact]
@@ -507,14 +564,18 @@ public partial class SourceGeneratorTests
                 public class Ghost : Acacia.Engine.AcaciaScript { }
             }
             """,
-            engine);
+            engine
+        );
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText("""
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            """
             namespace MyGame
             {
                 public class Player : Acacia.Engine.AcaciaScript { }
             }
-            """, cancellationToken: TestContext.Current.CancellationToken);
+            """,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         List<MetadataReference> references = CoreReferencesWithoutEngine();
         references.Add(engine);
         references.Add(library);
@@ -522,19 +583,27 @@ public partial class SourceGeneratorTests
             "MyGame",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         var optionsProvider = new TestAnalyzerConfigOptionsProvider(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["build_property.AcaciaGameAssembly"] = "true",
                 ["build_property.AcaciaEntryAssembly"] = "true",
-            });
+            }
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
-            optionsProvider: optionsProvider);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
+            optionsProvider: optionsProvider
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out _,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Diagnostic outsideRoot = Assert.Single(diagnostics, d => d.Id == "ACACIA006");
         Assert.Contains("OutsideLib", outsideRoot.GetMessage());
@@ -555,33 +624,43 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: TestContext.Current.CancellationToken);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(
+            userCode,
+            cancellationToken: TestContext.Current.CancellationToken
+        );
         MetadataReference[] references = PlatformReferences();
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorRuntimeNameTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
+        );
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
-            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics, TestContext.Current.CancellationToken);
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() }
+        );
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation,
+            out Compilation outputCompilation,
+            out var diagnostics,
+            TestContext.Current.CancellationToken
+        );
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
-        GeneratedSourceResult registration = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptRegistration.g.cs");
+        GeneratedSourceResult registration = Assert.Single(result.GeneratedSources, s =>
+            s.HintName == "ScriptRegistration.g.cs"
+        );
         string registrationSource = registration.SourceText.ToString();
         Assert.Contains("ScriptRuntime.RegisterManagedScriptFactory<global::MyGame.Player>", registrationSource);
         Assert.Contains(", \"MyGame.Player\",", registrationSource);
         Assert.DoesNotContain(", \"Player\",", registrationSource);
 
-        GeneratedSourceResult factory = Assert.Single(
-            result.GeneratedSources,
-            s => s.HintName == "ScriptFactory.g.cs");
+        GeneratedSourceResult factory = Assert.Single(result.GeneratedSources, s => s.HintName == "ScriptFactory.g.cs");
         string factorySource = factory.SourceText.ToString();
         Assert.Contains("case \"MyGame.Player\":", factorySource);
         Assert.DoesNotContain("case \"Player\":", factorySource);

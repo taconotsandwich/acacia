@@ -40,15 +40,15 @@ public class AudioSourceGraphTests
         Assert.Contains("1..=64", Assert.Throws<InvalidOperationException>(() => invalid.Validate()).Message);
     }
 
-    private static AudioSourceGraphDefinition Blowing(AudioSourceGraphNode wind) => new AudioSourceGraphDefinition()
-        .Node(1, wind)
-        .Output("audio", new(1, "audio"));
+    private static AudioSourceGraphDefinition Blowing(AudioSourceGraphNode wind) =>
+        new AudioSourceGraphDefinition().Node(1, wind).Output("audio", new(1, "audio"));
 
-    private static AudioSourceGraphDefinition Struck(AudioSourceGraphNode modal) => new AudioSourceGraphDefinition()
-        .Node(1, AudioSourceGraphNode.OnStart())
-        .Node(2, modal)
-        .Connect(new(1, "out"), new(2, "strike"))
-        .Output("audio", new(2, "audio"));
+    private static AudioSourceGraphDefinition Struck(AudioSourceGraphNode modal) =>
+        new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.OnStart())
+            .Node(2, modal)
+            .Connect(new(1, "out"), new(2, "strike"))
+            .Output("audio", new(2, "audio"));
 
     /// <summary>What Rust holds after parsing, written back by Rust.</summary>
     private static byte[] ThroughRust(AudioSourceGraphDefinition graph)
@@ -70,9 +70,20 @@ public class AudioSourceGraphTests
     [Fact]
     public void WindBuilderRoundTripsThroughRust()
     {
-        var graph = Blowing(AudioSourceGraphNode.Wind(new AudioWindOptions {
-            Seed = 7, Speed = 0.25f, Intensity = 0.5f, LowHz = 150f, HighHz = 3000f, Q = 2f, Turbulence = 0.125f,
-        }));
+        var graph = Blowing(
+            AudioSourceGraphNode.Wind(
+                new AudioWindOptions
+                {
+                    Seed = 7,
+                    Speed = 0.25f,
+                    Intensity = 0.5f,
+                    LowHz = 150f,
+                    HighHz = 3000f,
+                    Q = 2f,
+                    Turbulence = 0.125f,
+                }
+            )
+        );
         var layout = graph.Validate(48_000);
         Assert.Equal(AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
         Assert.Contains(layout.Nodes[0].Inputs, pin => pin.Name == "speed" && pin.Signal == AudioGraphSignal.Float);
@@ -91,12 +102,16 @@ public class AudioSourceGraphTests
     [InlineData(AudioModalMaterial.Stone)]
     public void ModalBuilderRoundTripsEachMaterialThroughRust(AudioModalMaterial material)
     {
-        var graph = Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Material = material, FundamentalHz = 220f }));
+        var graph = Struck(
+            AudioSourceGraphNode.Modal(new AudioModalOptions { Material = material, FundamentalHz = 220f })
+        );
         var layout = graph.Validate(48_000);
         Assert.Equal(AudioGraphSignal.Audio(1), Assert.Single(layout.Outputs).Signal);
         Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "velocity" && pin.Signal == AudioGraphSignal.Float);
         Assert.Contains(layout.Nodes[1].Inputs, pin => pin.Name == "strike" && pin.Signal == AudioGraphSignal.Trigger);
-        Assert.Contains(layout.Nodes[1].Outputs, pin => pin.Name == "finished" && pin.Signal == AudioGraphSignal.Trigger);
+        Assert.Contains(layout.Nodes[1].Outputs, pin =>
+            pin.Name == "finished" && pin.Signal == AudioGraphSignal.Trigger
+        );
         var restored = AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes());
         Assert.Equal(graph.ToRuntimeBytes(), restored.ToRuntimeBytes());
         byte[] kept = ThroughRust(graph);
@@ -106,13 +121,19 @@ public class AudioSourceGraphTests
     [Fact]
     public void ModalMaterialsAndExplicitModesReachRust()
     {
-        byte[] metal = ThroughRust(Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Material = AudioModalMaterial.Metal })));
-        byte[] wood = ThroughRust(Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Material = AudioModalMaterial.Wood })));
+        byte[] metal = ThroughRust(
+            Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Material = AudioModalMaterial.Metal }))
+        );
+        byte[] wood = ThroughRust(
+            Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Material = AudioModalMaterial.Wood }))
+        );
         Assert.NotEqual(metal, wood);
         var modes = new AudioModalMode[] { new(440f, 0.5f, 1f), new(880f, 0.25f, 0.5f) };
         byte[] explicitModes = ThroughRust(Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Modes = modes })));
         Assert.NotEqual(metal, explicitModes);
-        byte[] empty = ThroughRust(Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Modes = Array.Empty<AudioModalMode>() })));
+        byte[] empty = ThroughRust(
+            Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Modes = Array.Empty<AudioModalMode>() }))
+        );
         Assert.Equal(metal, empty);
     }
 
@@ -133,19 +154,28 @@ public class AudioSourceGraphTests
         Assert.Contains(field, error);
     }
 
-    public static TheoryData<AudioSourceGraphDefinition, string> RefusedWindAndModalOptions() => new()
-    {
-        { Blowing(AudioSourceGraphNode.Wind(new AudioWindOptions { Speed = 2f })), "speed" },
-        { Blowing(AudioSourceGraphNode.Wind(new AudioWindOptions { LowHz = 5000f, HighHz = 100f })), "high_hz" },
-        { Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { FundamentalHz = -1f })), "fundamental_hz" },
-        { Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { Modes = new AudioModalMode[] { new(440f, 0f, 1f) } })), "decay" },
-    };
+    public static TheoryData<AudioSourceGraphDefinition, string> RefusedWindAndModalOptions() =>
+        new()
+        {
+            { Blowing(AudioSourceGraphNode.Wind(new AudioWindOptions { Speed = 2f })), "speed" },
+            { Blowing(AudioSourceGraphNode.Wind(new AudioWindOptions { LowHz = 5000f, HighHz = 100f })), "high_hz" },
+            { Struck(AudioSourceGraphNode.Modal(new AudioModalOptions { FundamentalHz = -1f })), "fundamental_hz" },
+            {
+                Struck(
+                    AudioSourceGraphNode.Modal(
+                        new AudioModalOptions { Modes = new AudioModalMode[] { new(440f, 0f, 1f) } }
+                    )
+                ),
+                "decay"
+            },
+        };
 
     [Fact]
     public void ModalBuilderRefusesAnUndefinedMaterial()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AudioSourceGraphNode.Modal(new AudioModalOptions { Material = (AudioModalMaterial)99 }));
+            AudioSourceGraphNode.Modal(new AudioModalOptions { Material = (AudioModalMaterial)99 })
+        );
     }
 
     [Fact]
@@ -155,15 +185,23 @@ public class AudioSourceGraphTests
         Assert.Contains("strike", Assert.Throws<InvalidOperationException>(() => graph.Validate()).Message);
     }
 
-    private static AudioSourceGraphDefinition Tone() => new AudioSourceGraphDefinition()
-        .Node(5, AudioSourceGraphNode.Input("frequency", AudioGraphSignal.Float, new AudioGraphValue(440f)))
-        .Node(8, AudioSourceGraphNode.Oscillator())
-        .Node(9, AudioSourceGraphNode.Effect(new AudioEffectPreset(AudioEffectKind.Gain) {
-            Parameters = new[] { new AudioEffectParameter(0, -6f) },
-        }, 1))
-        .Connect(new(5, "out"), new(8, "frequency"))
-        .Connect(new(8, "audio"), new(9, "audio"))
-        .Output("audio", new(9, "audio"));
+    private static AudioSourceGraphDefinition Tone() =>
+        new AudioSourceGraphDefinition()
+            .Node(5, AudioSourceGraphNode.Input("frequency", AudioGraphSignal.Float, new AudioGraphValue(440f)))
+            .Node(8, AudioSourceGraphNode.Oscillator())
+            .Node(
+                9,
+                AudioSourceGraphNode.Effect(
+                    new AudioEffectPreset(AudioEffectKind.Gain)
+                    {
+                        Parameters = new[] { new AudioEffectParameter(0, -6f) },
+                    },
+                    1
+                )
+            )
+            .Connect(new(5, "out"), new(8, "frequency"))
+            .Connect(new(8, "audio"), new(9, "audio"))
+            .Output("audio", new(9, "audio"));
 
     [Fact]
     public void DefinitionAndAssetRoundTripThroughRust()
@@ -209,11 +247,22 @@ public class AudioSourceGraphTests
         {
             var graph = new AudioSourceGraphDefinition().Node(1, node).Output("audio", new(1, "audio"));
             Assert.Contains("missing", Assert.Throws<InvalidOperationException>(() => graph.Validate(48000)).Message);
-            Assert.Equal(new uint[] { 1 }, graph.Validate(48000, new Dictionary<string, AudioClipAsset> { ["sample"] = clip.Asset }).ExecutionOrder);
+            Assert.Equal(
+                new uint[] { 1 },
+                graph.Validate(48000, new Dictionary<string, AudioClipAsset> { ["sample"] = clip.Asset }).ExecutionOrder
+            );
         }
-        var stereo = new AudioSourceGraphDefinition().Node(1, AudioSourceGraphNode.Clip("sample", 2)).Output("audio", new(1, "audio"));
-        Assert.Contains("channels", Assert.Throws<InvalidOperationException>(() => stereo.Validate(48000,
-            new Dictionary<string, AudioClipAsset> { ["sample"] = clip.Asset })).Message);
+        var stereo = new AudioSourceGraphDefinition()
+            .Node(1, AudioSourceGraphNode.Clip("sample", 2))
+            .Output("audio", new(1, "audio"));
+        Assert.Contains(
+            "channels",
+            Assert
+                .Throws<InvalidOperationException>(() =>
+                    stereo.Validate(48000, new Dictionary<string, AudioClipAsset> { ["sample"] = clip.Asset })
+                )
+                .Message
+        );
     }
 
     [Fact]
@@ -235,6 +284,9 @@ public class AudioSourceGraphTests
             .Output("value", new(6, "out"));
         Assert.Equal(6, graph.Validate().Nodes.Count);
         Assert.Equal(1, graph.Validate().DelaySamples);
-        Assert.Equal(graph.Validate().ExecutionOrder, AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes()).Validate().ExecutionOrder);
+        Assert.Equal(
+            graph.Validate().ExecutionOrder,
+            AudioSourceGraphDefinition.FromRuntimeBytes(graph.ToRuntimeBytes()).Validate().ExecutionOrder
+        );
     }
 }

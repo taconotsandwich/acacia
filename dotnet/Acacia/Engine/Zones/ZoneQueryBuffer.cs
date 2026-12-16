@@ -61,18 +61,21 @@ public sealed class ZoneQueryBuffer : IDisposable
         {
             throw new ZoneError(
                 ZoneErrorCode.InvalidValue,
-                $"Cannot {action} a ZoneQueryBuffer while a ZoneQuery leases it.");
+                $"Cannot {action} a ZoneQueryBuffer while a ZoneQuery leases it."
+            );
         }
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
+        if (_disposed)
+            return;
         if (_leased)
         {
             throw new ZoneError(
                 ZoneErrorCode.InvalidValue,
-                "Cannot dispose a ZoneQueryBuffer while a ZoneQuery leases it.");
+                "Cannot dispose a ZoneQueryBuffer while a ZoneQuery leases it."
+            );
         }
         _disposed = true;
         ulong handle = _handle;

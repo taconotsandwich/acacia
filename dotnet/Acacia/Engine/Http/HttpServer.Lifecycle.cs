@@ -3,8 +3,8 @@ using System.Runtime.ExceptionServices;
 
 namespace Acacia.Engine.Http;
 
-public sealed partial class HttpServer {
-
+public sealed partial class HttpServer
+{
     public void Dispose()
     {
         DisposeAsync().AsTask().GetAwaiter().GetResult();
@@ -165,10 +165,7 @@ public sealed partial class HttpServer {
 #if ACACIA_BROWSER
             succeeded &= run?.IsQuiesced ?? true;
 #else
-            run?.WaitForWorkersAsync(CancellationToken.None)
-                .AsTask()
-                .GetAwaiter()
-                .GetResult();
+            run?.WaitForWorkersAsync(CancellationToken.None).AsTask().GetAwaiter().GetResult();
 #endif
         }
         catch
@@ -205,9 +202,7 @@ public sealed partial class HttpServer {
                 {
                     _stats = backend.GetStats();
                 }
-                catch
-                {
-                }
+                catch { }
             }
             _ready = false;
         }
@@ -276,11 +271,10 @@ public sealed partial class HttpServer {
             if (!retainBackend)
                 _binding = null;
             _ready = false;
-            _state = retainBackend || workersRemain
-                ? HttpServerState.Stopping
-                : failure is null
-                    ? HttpServerState.Stopped
-                    : HttpServerState.Faulted;
+            _state =
+                retainBackend || workersRemain ? HttpServerState.Stopping
+                : failure is null ? HttpServerState.Stopped
+                : HttpServerState.Faulted;
             _error = failure?.Message;
         }
 
@@ -333,9 +327,7 @@ public sealed partial class HttpServer {
     {
         lock (_sync)
         {
-            ObjectDisposedException.ThrowIf(
-                _lifetimeState != HttpServerLifetimeState.Active,
-                this);
+            ObjectDisposedException.ThrowIf(_lifetimeState != HttpServerLifetimeState.Active, this);
         }
     }
 
@@ -343,16 +335,15 @@ public sealed partial class HttpServer {
     {
         if (_managedPlayClosing)
         {
-            throw new InvalidOperationException(
-                "HTTP server operations are unavailable during managed play shutdown.");
+            throw new InvalidOperationException("HTTP server operations are unavailable during managed play shutdown.");
         }
     }
 
     internal static bool ResetAllForPlayExit()
     {
         HttpServer[] servers;
-        lock (s_playExitSync)
-            servers = s_playExitServers.ToArray();
+        lock (PlayExitSync)
+            servers = PlayExitServers.ToArray();
 
         bool succeeded = true;
         foreach (HttpServer server in servers)
@@ -366,24 +357,21 @@ public sealed partial class HttpServer {
                 succeeded = false;
                 try
                 {
-                    Console.Error.WriteLine(
-                        $"[Acacia.Http] Administrative server reset failed: {exception}");
+                    Console.Error.WriteLine($"[Acacia.Http] Administrative server reset failed: {exception}");
                 }
-                catch
-                {
-                }
+                catch { }
             }
         }
 
-        lock (s_playExitSync)
-            return succeeded && s_playExitServers.Count == 0;
+        lock (PlayExitSync)
+            return succeeded && PlayExitServers.Count == 0;
     }
 
     internal static bool QuiesceAllForPlayExit()
     {
         HttpServer[] servers;
-        lock (s_playExitSync)
-            servers = s_playExitServers.ToArray();
+        lock (PlayExitSync)
+            servers = PlayExitServers.ToArray();
         bool succeeded = true;
         foreach (HttpServer server in servers)
         {
@@ -403,31 +391,30 @@ public sealed partial class HttpServer {
     {
         get
         {
-            lock (s_playExitSync)
-                return s_playExitServers.Count == 0;
+            lock (PlayExitSync)
+                return PlayExitServers.Count == 0;
         }
     }
 
     internal static bool IsTrackedForPlayExitForTests(HttpServer server)
     {
-        lock (s_playExitSync)
-            return s_playExitServers.Contains(server);
+        lock (PlayExitSync)
+            return PlayExitServers.Contains(server);
     }
 
     private static void RegisterForPlayExit(HttpServer server)
     {
-        lock (s_playExitSync)
-            s_playExitServers.Add(server);
+        lock (PlayExitSync)
+            PlayExitServers.Add(server);
     }
 
     private static void UnregisterForPlayExit(HttpServer server)
     {
-        lock (s_playExitSync)
-            s_playExitServers.Remove(server);
+        lock (PlayExitSync)
+            PlayExitServers.Remove(server);
     }
 
-    private static IReadOnlyList<HttpBackendRoute> CreateBackendRoutes(
-        IReadOnlyList<HttpRouteDefinition> routes)
+    private static IReadOnlyList<HttpBackendRoute> CreateBackendRoutes(IReadOnlyList<HttpRouteDefinition> routes)
     {
         var result = new HttpBackendRoute[routes.Count];
         for (int index = 0; index < routes.Count; index++)
@@ -436,9 +423,8 @@ public sealed partial class HttpServer {
             result[index] = new HttpBackendRoute(
                 route.Method,
                 route.Pattern.Template,
-                route.WorldHandler is null
-                    ? HttpBackendExecution.Service
-                    : HttpBackendExecution.World);
+                route.WorldHandler is null ? HttpBackendExecution.Service : HttpBackendExecution.World
+            );
         }
         return Array.AsReadOnly(result);
     }

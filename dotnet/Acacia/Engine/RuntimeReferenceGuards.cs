@@ -1,4 +1,3 @@
-
 #nullable enable
 
 using System.Numerics;
@@ -21,13 +20,19 @@ internal static class RuntimeReferenceGuards
     internal static void RequireAssetId(AssetId id, string name)
     {
         if (id.IsEmpty)
-            throw new ArgumentException($"{name} must not be empty. Use AssetId.Empty only for explicit empty references.", name);
+            throw new ArgumentException(
+                $"{name} must not be empty. Use AssetId.Empty only for explicit empty references.",
+                name
+            );
     }
 
     internal static void RequireNodeId(NodeId id, string name)
     {
         if (id.IsEmpty)
-            throw new ArgumentException($"{name} must not be empty. Use NodeId.Empty only for explicit empty references.", name);
+            throw new ArgumentException(
+                $"{name} must not be empty. Use NodeId.Empty only for explicit empty references.",
+                name
+            );
     }
 
     internal static TimeSpan RequireNonNegativeDelay(TimeSpan delay, string name)
@@ -107,17 +112,31 @@ internal static class RuntimeReferenceGuards
 
     internal static void RequireFinite(Vector4 value, string name)
     {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
+        if (
+            !float.IsFinite(value.X)
+            || !float.IsFinite(value.Y)
+            || !float.IsFinite(value.Z)
+            || !float.IsFinite(value.W)
+        )
             throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite values.");
     }
 
     internal static void RequireFinite(Quaternion value, string name)
     {
-        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
+        if (
+            !float.IsFinite(value.X)
+            || !float.IsFinite(value.Y)
+            || !float.IsFinite(value.Z)
+            || !float.IsFinite(value.W)
+        )
             throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite values.");
         float lengthSquared = value.X * value.X + value.Y * value.Y + value.Z * value.Z + value.W * value.W;
         if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and must not be the zero quaternion.");
+            throw new ArgumentOutOfRangeException(
+                name,
+                value,
+                $"{name} must be finite and must not be the zero quaternion."
+            );
     }
 
     internal static void RequireFiniteComponents(Vector2 value, string name) => RequireFinite(value, name);
@@ -127,10 +146,16 @@ internal static class RuntimeReferenceGuards
     internal static void RequireFiniteUnitColor(Vector4 value, string name)
     {
         RequireFinite(value, name);
-        if (value.X < 0f || value.X > 1f ||
-            value.Y < 0f || value.Y > 1f ||
-            value.Z < 0f || value.Z > 1f ||
-            value.W < 0f || value.W > 1f)
+        if (
+            value.X < 0f
+            || value.X > 1f
+            || value.Y < 0f
+            || value.Y > 1f
+            || value.Z < 0f
+            || value.Z > 1f
+            || value.W < 0f
+            || value.W > 1f
+        )
         {
             throw new ArgumentOutOfRangeException(name, value, $"{name} components must be in [0, 1].");
         }
@@ -162,14 +187,21 @@ internal static class RuntimeReferenceGuards
         RequireFinite(value, name);
         float lengthSquared = value.LengthSquared();
         if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and must not be the zero vector.");
+            throw new ArgumentOutOfRangeException(
+                name,
+                value,
+                $"{name} must be finite and must not be the zero vector."
+            );
     }
 
     internal static string[] RequirePathSegments(NodePath path, string name, bool allowSelf)
     {
         string? value = path.Value;
         if (value is null)
-            throw new ArgumentException($"{name} must not be default. Use NodePath.This for self-relative lookups.", name);
+            throw new ArgumentException(
+                $"{name} must not be default. Use NodePath.This for self-relative lookups.",
+                name
+            );
 
         if (allowSelf && string.Equals(value, NodePath.SelfSegment, StringComparison.Ordinal))
             return Array.Empty<string>();
@@ -215,6 +247,5 @@ internal static class RuntimeReferenceGuards
         return StrictUtf8.GetBytes(value);
     }
 
-    internal static string GetUtf8String(ReadOnlySpan<byte> bytes) =>
-        StrictUtf8.GetString(bytes);
+    internal static string GetUtf8String(ReadOnlySpan<byte> bytes) => StrictUtf8.GetString(bytes);
 }

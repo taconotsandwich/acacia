@@ -14,8 +14,12 @@ public readonly struct InputActionMap : IEquatable<InputActionMap>
     }
 
     public bool Equals(InputActionMap other) => Id == other.Id;
+
     public override bool Equals(object? obj) => obj is InputActionMap other && Equals(other);
+
     public override int GetHashCode() => Id.GetHashCode();
+
     public static bool operator ==(InputActionMap left, InputActionMap right) => left.Equals(right);
+
     public static bool operator !=(InputActionMap left, InputActionMap right) => !left.Equals(right);
 }

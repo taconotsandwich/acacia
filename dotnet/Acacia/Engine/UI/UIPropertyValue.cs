@@ -41,11 +41,9 @@ internal readonly struct UIPropertyValue
 
     internal void WriteArenaTo(Span<byte> destination) => Arena.CopyTo(destination);
 
-    internal static UIPropertyValue Boolean(bool value) =>
-        new(UIPropertyValueKind.Boolean, value ? 1u : 0u, 0);
+    internal static UIPropertyValue Boolean(bool value) => new(UIPropertyValueKind.Boolean, value ? 1u : 0u, 0);
 
-    internal static UIPropertyValue Integer(long value) =>
-        new(UIPropertyValueKind.Integer, unchecked((ulong)value), 0);
+    internal static UIPropertyValue Integer(long value) => new(UIPropertyValueKind.Integer, unchecked((ulong)value), 0);
 
     internal static UIPropertyValue Number(double value)
     {
@@ -220,7 +218,8 @@ internal readonly struct UIPropertyValue
             ? new UITextRange(
                 U32(payload, UIAbi.UIRange.start),
                 U32(payload, UIAbi.UIRange.end),
-                ReadText(payload[UIAbi.UIRange.@class..]))
+                ReadText(payload[UIAbi.UIRange.@class..])
+            )
             : default;
         return held;
     }
@@ -236,10 +235,13 @@ internal readonly struct UIPropertyValue
         for (int i = 0; i < count; i++)
         {
             ReadOnlySpan<byte> record = records.Slice(i * UIAbi.UIRange.Size, UIAbi.UIRange.Size);
-            ranges.Add(new UITextRange(
-                U32(record, UIAbi.UIRange.start),
-                U32(record, UIAbi.UIRange.end),
-                ReadText(record[UIAbi.UIRange.@class..])));
+            ranges.Add(
+                new UITextRange(
+                    U32(record, UIAbi.UIRange.start),
+                    U32(record, UIAbi.UIRange.end),
+                    ReadText(record[UIAbi.UIRange.@class..])
+                )
+            );
         }
         value = ranges.MoveToImmutable();
         return true;
@@ -253,10 +255,13 @@ internal readonly struct UIPropertyValue
                 BinaryPrimitives.ReadUInt64LittleEndian(payload[UIAbi.UIElementRect.window..]),
                 new Vector2(
                     BinaryPrimitives.ReadSingleLittleEndian(payload[UIAbi.UIElementRect.x..]),
-                    BinaryPrimitives.ReadSingleLittleEndian(payload[UIAbi.UIElementRect.y..])),
+                    BinaryPrimitives.ReadSingleLittleEndian(payload[UIAbi.UIElementRect.y..])
+                ),
                 new Vector2(
                     BinaryPrimitives.ReadSingleLittleEndian(payload[UIAbi.UIElementRect.width..]),
-                    BinaryPrimitives.ReadSingleLittleEndian(payload[UIAbi.UIElementRect.height..])))
+                    BinaryPrimitives.ReadSingleLittleEndian(payload[UIAbi.UIElementRect.height..])
+                )
+            )
             : default;
         return held;
     }
@@ -273,17 +278,17 @@ internal readonly struct UIPropertyValue
     private bool Holds(UIPropertyValueKind kind, out ReadOnlySpan<byte> payload)
     {
         payload = _payload;
-        return Kind == kind
-            && UIPropertyValueLayout.TryPayloadBytes(kind, out int bytes)
-            && payload.Length >= bytes;
+        return Kind == kind && UIPropertyValueLayout.TryPayloadBytes(kind, out int bytes) && payload.Length >= bytes;
     }
 
     private static uint U32(ReadOnlySpan<byte> bytes, int offset) =>
         BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
 
-    private static UILengthPercentage ReadLength(ReadOnlySpan<byte> record) => new(
-        BinaryPrimitives.ReadSingleLittleEndian(record[UIAbi.UILengthPercentage.value..]),
-        (UILengthPercentageUnit)U32(record, UIAbi.UILengthPercentage.unit));
+    private static UILengthPercentage ReadLength(ReadOnlySpan<byte> record) =>
+        new(
+            BinaryPrimitives.ReadSingleLittleEndian(record[UIAbi.UILengthPercentage.value..]),
+            (UILengthPercentageUnit)U32(record, UIAbi.UILengthPercentage.unit)
+        );
 
     private string ReadText(ReadOnlySpan<byte> reference)
     {
@@ -293,17 +298,22 @@ internal readonly struct UIPropertyValue
             : Encoding.UTF8.GetString(_arena.AsSpan((int)U32(reference, UIAbi.UIStringRef.offset), length));
     }
 
-    private UICollectionKey ReadKey(ReadOnlySpan<byte> record) => new(
-        (UICollectionKeyKind)U32(record, UIAbi.UICollectionKey.kind),
-        BinaryPrimitives.ReadInt64LittleEndian(record[UIAbi.UICollectionKey.integer..]),
-        ReadText(record[UIAbi.UICollectionKey.text..]));
+    private UICollectionKey ReadKey(ReadOnlySpan<byte> record) =>
+        new(
+            (UICollectionKeyKind)U32(record, UIAbi.UICollectionKey.kind),
+            BinaryPrimitives.ReadInt64LittleEndian(record[UIAbi.UICollectionKey.integer..]),
+            ReadText(record[UIAbi.UICollectionKey.text..])
+        );
 
-    private static byte[] KeyText(UICollectionKey key) => key.Kind switch
-    {
-        UICollectionKeyKind.Integer => [],
-        UICollectionKeyKind.Text => Encoding.UTF8.GetBytes(key.Text ?? throw new ArgumentNullException(nameof(key))),
-        _ => throw new ArgumentOutOfRangeException(nameof(key)),
-    };
+    private static byte[] KeyText(UICollectionKey key) =>
+        key.Kind switch
+        {
+            UICollectionKeyKind.Integer => [],
+            UICollectionKeyKind.Text => Encoding.UTF8.GetBytes(
+                key.Text ?? throw new ArgumentNullException(nameof(key))
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(key)),
+        };
 
     private static void WriteKey(Span<byte> record, UICollectionKey key, int textOffset, int textLength)
     {

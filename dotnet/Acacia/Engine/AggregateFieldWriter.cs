@@ -37,36 +37,36 @@ public sealed class AggregateFieldWriter
         _writer!.Write(encoded);
     }
 
-    public void WriteAssetRef<TAsset>(AssetRef<TAsset> value) where TAsset : Asset
-        => WriteGuid(value.Id.Value);
+    public void WriteAssetRef<TAsset>(AssetRef<TAsset> value)
+        where TAsset : Asset => WriteGuid(value.Id.Value);
 
-    public void WriteNode<TNode>(TNode? value) where TNode : Node
+    public void WriteNode<TNode>(TNode? value)
+        where TNode : Node
     {
         if (AcaciaScript.RequiresResolvedHashReferences && value is not null && !value.IsAlive)
         {
-            throw new InvalidOperationException(
-                "A dead node cannot be encoded in an aggregate hash role.");
+            throw new InvalidOperationException("A dead node cannot be encoded in an aggregate hash role.");
         }
         WriteGuid(value is { IsAlive: true } ? value.Id.Value : Guid.Empty);
     }
 
-    public void WriteComponent<TComponent>(TComponent? value) where TComponent : Component
+    public void WriteComponent<TComponent>(TComponent? value)
+        where TComponent : Component
     {
         if (AcaciaScript.RequiresResolvedHashReferences && value is not null && !value.IsAlive)
         {
-            throw new InvalidOperationException(
-                "A dead component cannot be encoded in an aggregate hash role.");
+            throw new InvalidOperationException("A dead component cannot be encoded in an aggregate hash role.");
         }
         WriteGuid(value is { IsAlive: true } ? value.Node.Id.Value : Guid.Empty);
     }
 
-    public void WriteSerializedReference<T>(T? value) where T : class
+    public void WriteSerializedReference<T>(T? value)
+        where T : class
     {
         RequireOpen();
         if (_referenceWriter is null)
         {
-            throw new InvalidOperationException(
-                "A serialized RID aggregate leaf requires a reference-owner writer.");
+            throw new InvalidOperationException("A serialized RID aggregate leaf requires a reference-owner writer.");
         }
         _referenceWriter.WriteReference(value);
     }
@@ -77,7 +77,8 @@ public sealed class AggregateFieldWriter
         if (_referenceWriter is not null)
         {
             throw new InvalidOperationException(
-                "A reference-bearing aggregate writer must be finished through FinishReference.");
+                "A reference-bearing aggregate writer must be finished through FinishReference."
+            );
         }
         _finished = true;
         _writer!.Flush();
@@ -95,8 +96,7 @@ public sealed class AggregateFieldWriter
         RequireOpen();
         if (_referenceWriter is null || _referenceOwner is null)
         {
-            throw new InvalidOperationException(
-                "A byte-only aggregate writer must be finished through Finish.");
+            throw new InvalidOperationException("A byte-only aggregate writer must be finished through Finish.");
         }
         _finished = true;
         _referenceOwner.AppendNestedAggregate(_referenceWriter);
@@ -126,11 +126,10 @@ public sealed class AggregateFieldWriter
         if (tag == 3)
         {
             double value = System.Buffers.Binary.BinaryPrimitives.ReadDoubleLittleEndian(encoded);
-            value = value == 0d
-                ? 0d
-                : double.IsNaN(value)
-                    ? BitConverter.Int64BitsToDouble(unchecked((long)0x7ff8_0000_0000_0000UL))
-                    : value;
+            value =
+                value == 0d ? 0d
+                : double.IsNaN(value) ? BitConverter.Int64BitsToDouble(unchecked((long)0x7ff8_0000_0000_0000UL))
+                : value;
             System.Buffers.Binary.BinaryPrimitives.WriteDoubleLittleEndian(encoded, value);
             return;
         }
@@ -147,11 +146,10 @@ public sealed class AggregateFieldWriter
         {
             Span<byte> laneBytes = encoded.Slice(lane * sizeof(float), sizeof(float));
             float value = System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(laneBytes);
-            value = value == 0f
-                ? 0f
-                : float.IsNaN(value)
-                    ? BitConverter.Int32BitsToSingle(unchecked((int)0x7fc0_0000U))
-                    : value;
+            value =
+                value == 0f ? 0f
+                : float.IsNaN(value) ? BitConverter.Int32BitsToSingle(unchecked((int)0x7fc0_0000U))
+                : value;
             System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(laneBytes, value);
         }
     }

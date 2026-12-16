@@ -32,11 +32,16 @@ public sealed class TweenCapacityTests
         {
             var root = TweenClip.Delay(1).Play();
             Assert.Throws<TweenException>(() => TweenClip.Delay(1).Play());
-            var large = TweenClip.Sequence().Append(TweenClip.Delay(1)).Append(TweenClip.Delay(1)).Append(TweenClip.Delay(1));
+            var large = TweenClip
+                .Sequence()
+                .Append(TweenClip.Delay(1))
+                .Append(TweenClip.Delay(1))
+                .Append(TweenClip.Delay(1));
             Assert.Throws<TweenException>(() => large.Play());
             var sequence = TweenClip.Sequence().Append(TweenClip.Callback(() => { })).Play();
             Assert.Equal(new TweenStatistics(1, 1, 1, 0), TweenPlugin.GetStatistics());
-            root.Kill(); sequence.Kill();
+            root.Kill();
+            sequence.Kill();
             Assert.Equal(1u, TweenPlugin.GetStatistics().PendingNotifications);
             TweenPlugin.DrainCallbacks();
             Assert.Equal(default, TweenPlugin.GetStatistics());
@@ -57,7 +62,10 @@ public sealed class TweenCapacityTests
                 handle.OnComplete(() => calls++);
                 Assert.Throws<TweenException>(() => handle.OnTerminated(_ => { }));
                 Assert.Equal(1u, TweenPlugin.GetStatistics().ReservedCallbacks);
-                if (i % 2 == 0) handle.Complete(); else handle.Kill();
+                if (i % 2 == 0)
+                    handle.Complete();
+                else
+                    handle.Kill();
                 Assert.Equal(1u, TweenPlugin.GetStatistics().ReservedCallbacks);
                 var report = TweenPlugin.DrainCallbacks();
                 Assert.Equal(1u, report.Released);
@@ -77,8 +85,11 @@ public sealed class TweenCapacityTests
         WithWorld(Capacity with { PendingNotifications = 5 }, () =>
         {
             int calls = 0;
-            var handle = TweenClip.Delay(1).Append(TweenClip.Callback(() => calls++))
-                .With(Manual with { Repeat = TweenRepeat.Restart(10) }).Play();
+            var handle = TweenClip
+                .Delay(1)
+                .Append(TweenClip.Callback(() => calls++))
+                .With(Manual with { Repeat = TweenRepeat.Restart(10) })
+                .Play();
             var before = handle.GetSnapshot();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(10));
             Assert.Equal(before, handle.GetSnapshot());
@@ -104,8 +115,10 @@ public sealed class TweenCapacityTests
     {
         WithWorld(Capacity, () =>
         {
-            var handle = TweenClip.Callback(() => throw new Exception("overflow callback"))
-                .With(Manual with { Repeat = TweenRepeat.Restart(1_000_000_000) }).Play();
+            var handle = TweenClip
+                .Callback(() => throw new Exception("overflow callback"))
+                .With(Manual with { Repeat = TweenRepeat.Restart(1_000_000_000) })
+                .Play();
             var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             var before = handle.GetSnapshot();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(0));
@@ -124,8 +137,10 @@ public sealed class TweenCapacityTests
         WithWorld(Capacity with { PendingNotifications = 6 }, () =>
         {
             var early = TweenClip.Delay(10).With(Manual with { UpdatePhase = TweenUpdatePhase.EarlyUpdate }).Play();
-            var late = TweenClip.Callback(() => { }).With(Manual with {
-                UpdatePhase = TweenUpdatePhase.LateUpdate, Repeat = TweenRepeat.Restart(4) }).Play();
+            var late = TweenClip
+                .Callback(() => { })
+                .With(Manual with { UpdatePhase = TweenUpdatePhase.LateUpdate, Repeat = TweenRepeat.Restart(4) })
+                .Play();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(1));
             Assert.Equal(0, early.GetSnapshot()!.Value.Elapsed);
             Assert.True(late.IsActive);
@@ -160,7 +175,9 @@ public sealed class TweenCapacityTests
         {
             var entity = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
             var transform = new Transform3D(entity);
-            var handle = TweenClip.To(TweenTargets.LocalPosition3D(entity), System.Numerics.Vector3.UnitX * 10, 1, Manual).Play();
+            var handle = TweenClip
+                .To(TweenTargets.LocalPosition3D(entity), System.Numerics.Vector3.UnitX * 10, 1, Manual)
+                .Play();
             var burst = TweenClip.Callback(() => { }).With(Manual with { Repeat = TweenRepeat.Restart(3) }).Play();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(1));
             Assert.Equal(System.Numerics.Vector3.Zero, transform.LocalPosition);
@@ -179,19 +196,27 @@ public sealed class TweenCapacityTests
     {
         WithWorld(Capacity with { PendingNotifications = 8 }, () =>
         {
-            var blocker = TweenClip.Delay(0.125).Append(TweenClip.Callback(() => throw new Exception("marker ran")))
-                .With(Manual with { Repeat = TweenRepeat.Restart(16) }).Play();
+            var blocker = TweenClip
+                .Delay(0.125)
+                .Append(TweenClip.Callback(() => throw new Exception("marker ran")))
+                .With(Manual with { Repeat = TweenRepeat.Restart(16) })
+                .Play();
             int baseline = TweenCallbackRegistry.LiveCount;
             int delivered = 0;
             var callbackError = new InvalidOperationException("cleanup observer failed");
-            var canceled = TweenClip.Delay(1).With(Manual).Play().OnTerminated(result =>
-            {
-                Assert.Equal(TweenOutcome.Canceled, result.Outcome);
-                delivered++;
-                // Overwrite the native thread-local error during dispatch.
-                NativeMethods.acacia_tween_advance(-1, TweenClock.Manual.NativeKind, (byte)TweenUpdatePhase.Update);
-                if (throwingObserver) throw callbackError;
-            });
+            var canceled = TweenClip
+                .Delay(1)
+                .With(Manual)
+                .Play()
+                .OnTerminated(result =>
+                {
+                    Assert.Equal(TweenOutcome.Canceled, result.Outcome);
+                    delivered++;
+                    // Overwrite the native thread-local error during dispatch.
+                    NativeMethods.acacia_tween_advance(-1, TweenClock.Manual.NativeKind, (byte)TweenUpdatePhase.Update);
+                    if (throwingObserver)
+                        throw callbackError;
+                });
             canceled.Pause();
             using var cancellation = new CancellationTokenSource();
             var wait = canceled.WaitAsync(cancellation.Token);
@@ -202,27 +227,46 @@ public sealed class TweenCapacityTests
             {
                 var aggregate = Assert.IsType<AggregateException>(error);
                 Assert.Equal(2, aggregate.InnerExceptions.Count);
-                Assert.Equal(TweenError.CapacityExceeded, Assert.IsType<TweenException>(aggregate.InnerExceptions[0]).Error);
+                Assert.Equal(
+                    TweenError.CapacityExceeded,
+                    Assert.IsType<TweenException>(aggregate.InnerExceptions[0]).Error
+                );
                 Assert.Same(callbackError, aggregate.InnerExceptions[1]);
             }
-            else Assert.Equal(TweenError.CapacityExceeded, Assert.IsType<TweenException>(error).Error);
+            else
+                Assert.Equal(TweenError.CapacityExceeded, Assert.IsType<TweenException>(error).Error);
             Assert.True(wait.IsCompletedSuccessfully);
             Assert.Equal(TweenOutcome.Canceled, wait.Outcome());
             Assert.Equal(1, delivered);
             Assert.Equal(before, blocker.GetSnapshot());
             Assert.Equal(baseline, TweenCallbackRegistry.LiveCount);
             Assert.Equal(0u, TweenPlugin.GetStatistics().PendingNotifications);
-            Assert.Equal(TweenError.CapacityExceeded, Assert.Throws<TweenException>(() => TweenPlugin.Advance(2)).Error);
+            Assert.Equal(
+                TweenError.CapacityExceeded,
+                Assert.Throws<TweenException>(() => TweenPlugin.Advance(2)).Error
+            );
             Assert.Equal(1, delivered);
         });
     }
 
     private static void WithWorld(TweenCapacity capacity, Action action)
     {
-        if (!NativeFfiFixture.IsAvailable("tween capacities", "acacia_tween_init_capacity", "acacia_test_world_install")) return;
+        if (
+            !NativeFfiFixture.IsAvailable("tween capacities", "acacia_tween_init_capacity", "acacia_test_world_install")
+        )
+            return;
         ulong world = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, world);
-        try { TweenPlugin.Initialize(capacity); action(); }
-        finally { TweenPlugin.Reset(); TweenCallbackRegistry.Clear(); NativeTestFixtures.acacia_test_world_uninstall(world); }
+        try
+        {
+            TweenPlugin.Initialize(capacity);
+            action();
+        }
+        finally
+        {
+            TweenPlugin.Reset();
+            TweenCallbackRegistry.Clear();
+            NativeTestFixtures.acacia_test_world_uninstall(world);
+        }
     }
 }

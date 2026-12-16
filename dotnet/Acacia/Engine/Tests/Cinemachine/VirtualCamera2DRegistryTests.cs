@@ -97,16 +97,19 @@ public class VirtualCamera2DRegistryTests
             var candidates = new List<CameraBrain2D.Candidate>();
             foreach (var v in VirtualCamera2D.All)
             {
-                candidates.Add(new CameraBrain2D.Candidate(
-                    v.Priority,
-                    v.EntityIndex,
-                    new CameraState2D
-                    {
-                        Position = new Vector2(v.EntityIndex, 0),
-                        Rotation = 0f,
-                        Zoom = 1f,
-                        Background = new Vector4(0f, 0f, 0f, 1f),
-                    }));
+                candidates.Add(
+                    new CameraBrain2D.Candidate(
+                        v.Priority,
+                        v.EntityIndex,
+                        new CameraState2D
+                        {
+                            Position = new Vector2(v.EntityIndex, 0),
+                            Rotation = 0f,
+                            Zoom = 1f,
+                            Background = new Vector4(0f, 0f, 0f, 1f),
+                        }
+                    )
+                );
             }
 
             CameraState2D output = brain.Resolve(candidates, 0.016f);

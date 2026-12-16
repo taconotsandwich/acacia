@@ -4,7 +4,6 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -24,9 +23,11 @@ public partial class SourceGeneratorTests
         else
         {
             Assert.Contains(fixture.Errors, diagnostic =>
-                diagnostic.Id == "ACACIA701" && diagnostic.GetMessage().Contains("assets/"));
+                diagnostic.Id == "ACACIA701" && diagnostic.GetMessage().Contains("assets/")
+            );
         }
     }
+
     [Fact]
     public void EditorTools_AreListedById_WithTheirDescriptorAndFactory()
     {
@@ -36,7 +37,13 @@ public partial class SourceGeneratorTests
 
             namespace Studio
             {
-                [EditorTool("studio.paint", Name = "Paint", Icon = "assets/icons/paint.png", ComponentTarget = typeof(Camera3D), Order = 5, Dimensions = EditorTargetDimensions.D3)]
+                [EditorTool(
+                    "studio.paint",
+                    Name = "Paint",
+                    Icon = "assets/icons/paint.png",
+                    ComponentTarget = typeof(Camera3D),
+                    Order = 5,
+                    Dimensions = EditorTargetDimensions.D3)]
                 public sealed class PaintTool : EditorTool { }
 
                 public static class Nested
@@ -57,13 +64,16 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Assert.Empty(fixture.Errors);
-        fixture.Run(declared => Assert.Equal(
-            new[]
-            {
-                "tool studio.measure|MeasureTool|All|assets/icons/measure.png|0|none Studio.Nested+MeasureTool",
-                "tool studio.paint|Paint|D3|assets/icons/paint.png|5|acacia.render3d.Camera3D Studio.PaintTool",
-            },
-            declared.Entries));
+        fixture.Run(declared =>
+            Assert.Equal(
+                new[]
+                {
+                    "tool studio.measure|MeasureTool|All|assets/icons/measure.png|0|none Studio.Nested+MeasureTool",
+                    "tool studio.paint|Paint|D3|assets/icons/paint.png|5|acacia.render3d.Camera3D Studio.PaintTool",
+                },
+                declared.Entries
+            )
+        );
     }
 
     [Fact]
@@ -79,10 +89,14 @@ public partial class SourceGeneratorTests
             [EditorTool("studio.plain", Icon = "assets/icons/a.png")] public sealed class NotATool { }
             [EditorTool("studio.no-icon")] public sealed class NoIcon : EditorTool { }
             [EditorTool("studio.icon", Icon = "Assets/Icons/Paint.png")] public sealed class BadIcon : EditorTool { }
-            [EditorTool("studio.target", Icon = "assets/icons/a.png", ComponentTarget = typeof(Component3D))] public sealed class AbstractTarget : EditorTool { }
-            [EditorTool("studio.name", Name = "", Icon = "assets/icons/a.png")] public sealed class NoName : EditorTool { }
-            [EditorTool("studio.dimensions", Icon = "assets/icons/a.png", Dimensions = EditorTargetDimensions.None)] public sealed class NoDimensions : EditorTool { }
-            [EditorTool("studio.ctor", Icon = "assets/icons/a.png")] public sealed class NeedsArgs : EditorTool { public NeedsArgs(int value) { } }
+            [EditorTool("studio.target", Icon = "assets/icons/a.png", ComponentTarget = typeof(Component3D))]
+            public sealed class AbstractTarget : EditorTool { }
+            [EditorTool("studio.name", Name = "", Icon = "assets/icons/a.png")]
+            public sealed class NoName : EditorTool { }
+            [EditorTool("studio.dimensions", Icon = "assets/icons/a.png", Dimensions = EditorTargetDimensions.None)]
+            public sealed class NoDimensions : EditorTool { }
+            [EditorTool("studio.ctor", Icon = "assets/icons/a.png")]
+            public sealed class NeedsArgs : EditorTool { public NeedsArgs(int value) { } }
             [EditorTool("studio.generic", Icon = "assets/icons/a.png")] public sealed class Generic<T> : EditorTool { }
             [EditorTool("studio.same", Icon = "assets/icons/a.png")] public sealed class First : EditorTool { }
             [EditorTool("studio.same", Icon = "assets/icons/b.png")] public sealed class Second : EditorTool { }
@@ -90,22 +104,52 @@ public partial class SourceGeneratorTests
 
         EditorFixture fixture = RunEditorGenerator(source);
 
-        string[] messages = fixture.Errors
-            .Where(diagnostic => diagnostic.Id == "ACACIA701")
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
         Assert.Equal(12, messages.Length);
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'Builtin': tool id 'select' is a built-in tool id."));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'Blank': the tool id must not be empty."));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'Abstract': the class must not be abstract."));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'NotATool': the class must derive from Acacia.Editor.Authoring.EditorTool."));
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'Builtin': tool id 'select' is a built-in tool id.")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'Blank': the tool id must not be empty.")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'Abstract': the class must not be abstract.")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains(
+                "[EditorTool] on 'NotATool': the class must derive from Acacia.Editor.Authoring.EditorTool."
+            )
+        );
         Assert.Contains(messages, message => message.Contains("[EditorTool] on 'NoIcon': the tool needs an Icon"));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'BadIcon': icon 'Assets/Icons/Paint.png' is not a project asset path: it must start with assets/."));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'AbstractTarget': component target 'Acacia.Engine.Component3D' must be a component class that is not abstract."));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'NoName': the tool name must not be empty."));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'NoDimensions': the tool dimensions must name General, D2 or D3."));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'NeedsArgs': the class must have a parameterless constructor"));
-        Assert.Contains(messages, message => message.Contains("[EditorTool] on 'Generic<T>': the class must not be generic"));
-        Assert.Contains(messages, message => message.Contains("editor tool id 'studio.same' is already declared in this assembly."));
+        Assert.Contains(messages, message =>
+            message.Contains(
+                "[EditorTool] on 'BadIcon': icon 'Assets/Icons/Paint.png' is not a project asset path: it must start "
+                    + "with assets/."
+            )
+        );
+        Assert.Contains(messages, message =>
+            message.Contains(
+                "[EditorTool] on 'AbstractTarget': component target 'Acacia.Engine.Component3D' must be a component "
+                    + "class that is not abstract."
+            )
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'NoName': the tool name must not be empty.")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'NoDimensions': the tool dimensions must name General, D2 or D3.")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'NeedsArgs': the class must have a parameterless constructor")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'Generic<T>': the class must not be generic")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("editor tool id 'studio.same' is already declared in this assembly.")
+        );
     }
 }

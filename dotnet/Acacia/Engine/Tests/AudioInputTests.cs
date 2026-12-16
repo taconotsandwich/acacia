@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -75,15 +74,29 @@ public class AudioInputTests
     [Fact]
     public void Start_BadOptions_ThrowBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Channels = 65 }, null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { SourceChannel = 64 }, null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { SampleRate = 0 }, null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { LatencyMs = 0 }, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInput.Open(new AudioInputOptions { Channels = 65 }, null!)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInput.Open(new AudioInputOptions { SourceChannel = 64 }, null!)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInput.Open(new AudioInputOptions { SampleRate = 0 }, null!)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInput.Open(new AudioInputOptions { LatencyMs = 0 }, null!)
+        );
         Assert.Throws<ArgumentException>(() => AudioInput.Open(new AudioInputOptions { Device = "" }, null!));
         Assert.Throws<ArgumentException>(() => AudioInput.Open(new AudioInputOptions { Device = "   " }, null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Processing = new((AudioInputProcessingMode)4, 0, 0) }, null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Processing = new(0, (AudioInputProcessingMode)4, 0) }, null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioInput.Open(new AudioInputOptions { Processing = new(0, 0, (AudioInputProcessingMode)4) }, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInput.Open(new AudioInputOptions { Processing = new((AudioInputProcessingMode)4, 0, 0) }, null!)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInput.Open(new AudioInputOptions { Processing = new(0, (AudioInputProcessingMode)4, 0) }, null!)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            AudioInput.Open(new AudioInputOptions { Processing = new(0, 0, (AudioInputProcessingMode)4) }, null!)
+        );
     }
 
     [Fact]
@@ -98,16 +111,38 @@ public class AudioInputTests
     [Fact]
     public void Monitor_BadOptions_ThrowBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Volume = -1f }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Volume = float.NaN }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { LatencyMs = 0 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { FadeIn = new AudioFade { Seconds = -1f } }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).StopMonitor(new AudioFade { Shape = (FadeShape)9 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Volume = -1f })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Volume = float.NaN })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { LatencyMs = 0 })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { FadeIn = new AudioFade { Seconds = -1f } })
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioInputSession(1).Monitor(
+                new AudioInputMonitorOptions { FadeIn = new AudioFade { Shape = (FadeShape)9 } }
+            )
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AudioInputSession(1).StopMonitor(new AudioFade { Shape = (FadeShape)9 })
+        );
         foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0f, 10_001f })
-            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { MaxCorrectionPpm = value } }));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new AudioInputSession(1).Monitor(
+                    new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { MaxCorrectionPpm = value } }
+                )
+            );
         foreach (float value in new[] { float.NaN, float.PositiveInfinity, 0f, 61f })
-            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { ResponseSeconds = value } }));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new AudioInputSession(1).Monitor(
+                    new AudioInputMonitorOptions { Drift = new AudioInputDriftOptions { ResponseSeconds = value } }
+                )
+            );
     }
 
     [Fact]
@@ -118,8 +153,12 @@ public class AudioInputTests
         using AudioMemory memory = AudioMemory.Create();
         Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions(), memory));
         foreach (ushort channels in new ushort[] { 9, 12, 64 })
-            Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions { Channels = channels }, memory));
-        Assert.Throws<InvalidOperationException>(() => AudioInput.Open(new AudioInputOptions { Device = "core:mic", SampleRate = 44_100 }, memory));
+            Assert.Throws<InvalidOperationException>(() =>
+                AudioInput.Open(new AudioInputOptions { Channels = channels }, memory)
+            );
+        Assert.Throws<InvalidOperationException>(() =>
+            AudioInput.Open(new AudioInputOptions { Device = "core:mic", SampleRate = 44_100 }, memory)
+        );
         Assert.Throws<InvalidOperationException>(new AudioInputSession(1).Stop);
         Assert.Throws<InvalidOperationException>(AudioInput.CloseAll);
         Assert.Throws<InvalidOperationException>(() => AudioInput.PermissionError);
@@ -132,7 +171,9 @@ public class AudioInputTests
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).Position);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).Diagnostics);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).Error);
-        Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).Monitor(new AudioInputMonitorOptions()));
+        Assert.Throws<InvalidOperationException>(() =>
+            new AudioInputSession(1).Monitor(new AudioInputMonitorOptions())
+        );
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).StopMonitor());
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).MonitorVoice);
         Assert.Throws<InvalidOperationException>(() => new AudioInputSession(1).MonitorDrift);
@@ -154,7 +195,10 @@ public class AudioInputTests
     {
         Assert.Equal(3, Marshal.SizeOf<FfiAudioInputProcessingCapabilities>());
         Assert.Equal(3, Marshal.SizeOf<FfiAudioInputProcessingStatus>());
-        Assert.Equal(2, Offset<FfiAudioInputProcessingStatus>(nameof(FfiAudioInputProcessingStatus.AutomaticGainControl)));
+        Assert.Equal(
+            2,
+            Offset<FfiAudioInputProcessingStatus>(nameof(FfiAudioInputProcessingStatus.AutomaticGainControl))
+        );
         var capabilities = AudioInput.ProcessingCapabilities;
         Assert.False(capabilities.EchoCancellation);
         Assert.False(capabilities.NoiseSuppression);
@@ -167,10 +211,19 @@ public class AudioInputTests
         AudioEventDispatcher.ResetForPlayExit();
         var first = new AudioInputSession(41);
         var second = new AudioInputSession(42);
-        int firstLosses = 0, secondLosses = 0;
+        int firstLosses = 0,
+            secondLosses = 0;
         using var left = first.OnDeviceLost(() => firstLosses++);
         using var right = second.OnDeviceLost(() => secondLosses++);
-        EngineEventDispatcher.DispatchRecord(new FfiEngineEvent { EventId = EngineEventId.AudioInputDeviceLost, Phase = (byte)EngineEventPhase.End, SourceId = 42 }, ReadOnlySpan<byte>.Empty);
+        EngineEventDispatcher.DispatchRecord(
+            new FfiEngineEvent
+            {
+                EventId = EngineEventId.AudioInputDeviceLost,
+                Phase = (byte)EngineEventPhase.End,
+                SourceId = 42,
+            },
+            ReadOnlySpan<byte>.Empty
+        );
         Assert.Equal(0, firstLosses);
         Assert.Equal(1, secondLosses);
         Assert.Throws<InvalidOperationException>(first.Dispose);

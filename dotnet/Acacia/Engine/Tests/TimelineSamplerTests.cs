@@ -149,7 +149,9 @@ public class TimelineSamplerTests
         var a = Clip("a", 0f, 5f);
         var b = Clip("b", 1f, 5f);
         var c = Clip("c", 2f, 5f);
-        track.AddClip(a); track.AddClip(b); track.AddClip(c);
+        track.AddClip(a);
+        track.AddClip(b);
+        track.AddClip(c);
 
         var active = TimelineSampler.FindActiveClips(track, 3f);
         Assert.Same(a, active.Primary);
@@ -240,12 +242,9 @@ public class TimelineSamplerTests
     {
         var clip = Clip("clip", startTime: 1f, duration: 4f);
         var curve = new Curve<float>(
-            new[]
-            {
-                new CurveKey<float>(0f, 10f),
-                new CurveKey<float>(4f, 30f),
-            },
-            CurveInterpolation.Linear);
+            new[] { new CurveKey<float>(0f, 10f), new CurveKey<float>(4f, 30f) },
+            CurveInterpolation.Linear
+        );
 
         // Sample at clip start: local time 0, curve value at 0 == 10.
         float v0 = curve.Sample(TimelineSampler.ClipLocalTime(clip, 1f));

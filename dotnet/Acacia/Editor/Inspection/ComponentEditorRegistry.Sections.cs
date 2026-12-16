@@ -4,7 +4,7 @@ namespace Acacia.Editor.Inspection;
 
 internal sealed partial class ComponentEditorRegistry
 {
-    private readonly Dictionary<string, ShownSection> shown = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ShownSection> _shown = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Show the Inspector's sections for component types with an editor and
@@ -18,8 +18,10 @@ internal sealed partial class ComponentEditorRegistry
     /// <exception cref="ArgumentException">A section does not list its node first.</exception>
     public IReadOnlyList<ComponentEditorGuiLayout> Show(IReadOnlyList<ComponentEditorSection> sections)
     {
-        if (sections.FirstOrDefault(section => section.Nodes is not [var first, ..] || first != section.Node)
-            is { } unlisted)
+        if (
+            sections.FirstOrDefault(section => section.Nodes is not [var first, ..] || first != section.Node) is
+            { } unlisted
+        )
         {
             throw new ArgumentException($"Inspector section '{unlisted.Id}' must list its node first.");
         }
@@ -30,7 +32,7 @@ internal sealed partial class ComponentEditorRegistry
             listed.TryAdd(section.Id, section);
         }
 
-        var gone = shown
+        var gone = _shown
             .Where(pair => !listed.TryGetValue(pair.Key, out var section) || section != pair.Value.Section)
             .Select(pair => pair.Key)
             .Order(StringComparer.Ordinal)
@@ -43,22 +45,25 @@ internal sealed partial class ComponentEditorRegistry
         var layouts = new List<ComponentEditorGuiLayout>(sections.Count);
         foreach (var section in sections)
         {
-            if (!shown.TryGetValue(section.Id, out var open))
+            if (!_shown.TryGetValue(section.Id, out var open))
             {
                 open = Open(section);
-                shown[section.Id] = open;
+                _shown[section.Id] = open;
             }
 
-            layouts.Add(new ComponentEditorGuiLayout(
-                section.Id,
-                open.Gui.DocumentPath,
-                (open.Gui as InspectorGui)?.DefaultFields switch
-                {
-                    InspectorDefaultFields.BeforeDocument => ComponentEditorGuiLayout.BeforeDocument,
-                    InspectorDefaultFields.AfterDocument => ComponentEditorGuiLayout.AfterDocument,
-                    _ => null,
-                },
-                open.Instance));
+            layouts.Add(
+                new ComponentEditorGuiLayout(
+                    section.Id,
+                    open.Gui.DocumentPath,
+                    (open.Gui as InspectorGui)?.DefaultFields switch
+                    {
+                        InspectorDefaultFields.BeforeDocument => ComponentEditorGuiLayout.BeforeDocument,
+                        InspectorDefaultFields.AfterDocument => ComponentEditorGuiLayout.AfterDocument,
+                        _ => null,
+                    },
+                    open.Instance
+                )
+            );
         }
 
         return layouts;
@@ -73,7 +78,7 @@ internal sealed partial class ComponentEditorRegistry
     {
         foreach (var (id, canvas) in canvases)
         {
-            if (!shown.TryGetValue(id, out var open))
+            if (!_shown.TryGetValue(id, out var open))
             {
                 continue;
             }
@@ -82,14 +87,15 @@ internal sealed partial class ComponentEditorRegistry
                 canvas,
                 $"The inspector GUI of '{id}'",
                 $"The inspector GUI of '{id}' failed to present",
-                () => shown.TryGetValue(id, out var current) && ReferenceEquals(current, open));
+                () => _shown.TryGetValue(id, out var current) && ReferenceEquals(current, open)
+            );
         }
     }
 
     /// <summary>Hide every shown section, in id order, before the editor code unloads.</summary>
     public void Close()
     {
-        foreach (var id in shown.Keys.Order(StringComparer.Ordinal).ToArray())
+        foreach (var id in _shown.Keys.Order(StringComparer.Ordinal).ToArray())
         {
             Hide(id);
         }
@@ -143,21 +149,23 @@ internal sealed partial class ComponentEditorRegistry
                 new ComponentTypeRef(section.ComponentType, section.ComponentType),
                 new PropertyPath(field.Path),
                 field.Label,
-                field.Arguments);
+                field.Arguments
+            );
             Drawer(field.Attribute).CreateFieldGUI(gui, handle);
             return new ShownSection(section, gui, null);
         }
         catch (Exception error)
         {
             EditorReports.Error(
-                $"The field drawer of '{field.Path}' on {section.ComponentType} failed to show the field: {error}");
+                $"The field drawer of '{field.Path}' on {section.ComponentType} failed to show the field: {error}"
+            );
             return new ShownSection(section, new EditorGui(EditorApplication.RepaintAll), null);
         }
     }
 
     private void Hide(string id)
     {
-        if (!shown.Remove(id, out var open) || open.Editor is null)
+        if (!_shown.Remove(id, out var open) || open.Editor is null)
         {
             return;
         }

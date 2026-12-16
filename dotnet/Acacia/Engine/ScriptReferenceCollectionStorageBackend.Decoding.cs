@@ -3,35 +3,24 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-internal sealed partial class ScriptReferenceCollectionStorageBackend {
-
-    public void ClearHashSet<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+internal sealed partial class ScriptReferenceCollectionStorageBackend
+{
+    public void ClearHashSet<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         ParsedSequence set = RequirePresent(ParseSet(fieldId, fieldName, codec));
         ReplaceSet(fieldId, fieldName, set.Payload, Array.Empty<T>(), codec);
     }
 
-    private ParsedSequence ParseSequence<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
-        => ParseSequencePayload(
-            ReadPayload(fieldId, fieldName, codec.RequiresReferenceContext),
-            fieldName,
-            codec);
+    private ParsedSequence ParseSequence<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec) =>
+        ParseSequencePayload(ReadPayload(fieldId, fieldName, codec.RequiresReferenceContext), fieldName, codec);
 
-    private ParsedSequence ParseSet<T>(
-        uint fieldId,
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
+    private ParsedSequence ParseSet<T>(uint fieldId, string fieldName, ScriptCollectionCodec<T> codec)
     {
         ParsedSequence set = ParseSequencePayload(
             ReadPayload(fieldId, fieldName, codec.RequiresReferenceContext),
             fieldName,
-            codec);
+            codec
+        );
         if (!set.IsNull)
             RejectDuplicateElements(set.Elements, codec, fieldName, "set elements");
         return set;
@@ -40,7 +29,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
     private static ParsedSequence ParseSequencePayload<T>(
         byte[] payload,
         string fieldName,
-        ScriptCollectionCodec<T> codec)
+        ScriptCollectionCodec<T> codec
+    )
     {
         ArgumentNullException.ThrowIfNull(codec);
         int count = ReadCount(payload, fieldName, out bool isNull);
@@ -49,7 +39,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
                 payload,
                 IsNull: true,
                 Elements: Array.Empty<byte[]>(),
-                WireOffsets: Array.Empty<int>());
+                WireOffsets: Array.Empty<int>()
+            );
         if (count > payload.Length - sizeof(int))
             throw Malformed(fieldName, $"count {count} cannot fit in {payload.Length} bytes");
 
@@ -81,20 +72,19 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
-        byte[] payload)
+        byte[] payload
+    )
         where TKey : notnull
     {
         if (keyCodec.RequiresReferenceContext)
         {
             throw new InvalidOperationException(
-                $"Dictionary field '{fieldName}' cannot use a serialized reference as its key.");
+                $"Dictionary field '{fieldName}' cannot use a serialized reference as its key."
+            );
         }
         int count = ReadCount(payload, fieldName, out bool isNull);
         if (isNull)
-            return new ParsedDictionary(
-                payload,
-                IsNull: true,
-                Entries: Array.Empty<ParsedDictionaryEntry>());
+            return new ParsedDictionary(payload, IsNull: true, Entries: Array.Empty<ParsedDictionaryEntry>());
         if (count > (payload.Length - sizeof(int)) / 2)
             throw Malformed(fieldName, $"count {count} cannot fit in {payload.Length} bytes");
 
@@ -102,29 +92,11 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         int offset = sizeof(int);
         for (int index = 0; index < count; index++)
         {
-            byte[] key = ReadElement(
-                payload,
-                ref offset,
-                keyCodec,
-                fieldName,
-                index,
-                "key",
-                out int keyOffset);
+            byte[] key = ReadElement(payload, ref offset, keyCodec, fieldName, index, "key", out int keyOffset);
             if (keyCodec.IsString && BinaryPrimitives.ReadInt32LittleEndian(key) == -1)
                 throw Malformed(fieldName, $"dictionary entry {index} has a null string key");
-            byte[] value = ReadElement(
-                payload,
-                ref offset,
-                valueCodec,
-                fieldName,
-                index,
-                "value",
-                out int valueOffset);
-            entries[index] = new ParsedDictionaryEntry(
-                key,
-                keyOffset,
-                value,
-                valueOffset);
+            byte[] value = ReadElement(payload, ref offset, valueCodec, fieldName, index, "value", out int valueOffset);
+            entries[index] = new ParsedDictionaryEntry(key, keyOffset, value, valueOffset);
         }
         if (offset != payload.Length)
             throw Malformed(fieldName, $"payload has {payload.Length - offset} trailing bytes");
@@ -143,16 +115,15 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-        => ParseDictionary(
+        ScriptCollectionCodec<TValue> valueCodec
+    )
+        where TKey : notnull =>
+        ParseDictionary(
             fieldName,
             keyCodec,
             valueCodec,
-            ReadPayload(
-                fieldId,
-                fieldName,
-                keyCodec.RequiresReferenceContext || valueCodec.RequiresReferenceContext));
+            ReadPayload(fieldId, fieldName, keyCodec.RequiresReferenceContext || valueCodec.RequiresReferenceContext)
+        );
 
     private static byte[] ReadElement<T>(
         byte[] payload,
@@ -161,7 +132,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         string fieldName,
         int index,
         string role,
-        out int wireOffset)
+        out int wireOffset
+    )
     {
         wireOffset = offset;
         int length;
@@ -184,14 +156,16 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         uint fieldId,
         int wireOffset,
         string fieldName,
-        ReferenceFieldRole role)
+        ReferenceFieldRole role
+    )
     {
         if (!codec.RequiresReferenceContext)
             return codec.Decode(bytes);
         if (fieldId == 0)
         {
             throw new InvalidOperationException(
-                $"RID-bearing collection field '{fieldName}' is missing its deterministic field ID.");
+                $"RID-bearing collection field '{fieldName}' is missing its deterministic field ID."
+            );
         }
         if (wireOffset < 0)
             throw new ArgumentOutOfRangeException(nameof(wireOffset));
@@ -200,22 +174,21 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         {
             int nextWireOffset = wireOffset;
             int endWireOffset = checked(wireOffset + bytes.Length);
-            return codec.Decode(
-                bytes,
-                (aggregatePath, referenceId) =>
-                {
-                    IAcaciaReferenceObject? resolved = ResolveNext(
-                        fieldId,
-                        fieldName,
-                        role,
-                        aggregatePath,
-                        referenceId,
-                        nextWireOffset,
-                        endWireOffset,
-                        out int resolvedOffset);
-                    nextWireOffset = checked(resolvedOffset + 1);
-                    return resolved;
-                });
+            return codec.Decode(bytes, (aggregatePath, referenceId) =>
+            {
+                IAcaciaReferenceObject? resolved = ResolveNext(
+                    fieldId,
+                    fieldName,
+                    role,
+                    aggregatePath,
+                    referenceId,
+                    nextWireOffset,
+                    endWireOffset,
+                    out int resolvedOffset
+                );
+                nextWireOffset = checked(resolvedOffset + 1);
+                return resolved;
+            });
         }
 
         ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(bytes);
@@ -225,13 +198,15 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             role,
             aggregatePath: null,
             referenceId,
-            checked((uint)wireOffset));
+            checked((uint)wireOffset)
+        );
         if (resolved is null)
             return default!;
         if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
-            $"Native reference contract validation returned an object incompatible with collection field '{fieldName}'.");
+            $"Native reference contract validation returned an object incompatible with collection field '{fieldName}'."
+        );
     }
 
     private IAcaciaReferenceObject? ResolveNext(
@@ -242,34 +217,31 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ulong referenceId,
         int startWireOffset,
         int endWireOffset,
-        out int resolvedOffset)
+        out int resolvedOffset
+    )
     {
         ScriptOwnerCache cache = SourceCache();
         ScriptResolvedReferenceRole resolvedRole = ToResolvedRole(role);
         for (int offset = startWireOffset; offset < endWireOffset; offset++)
         {
             bool found = cache.TryGetResolvedReference(
-                    fieldId,
-                    resolvedRole,
-                    checked((uint)offset),
-                    out ScriptResolvedReferenceValue? resolvedValue,
-                    out ScriptOwnerCache resolvedCache);
+                fieldId,
+                resolvedRole,
+                checked((uint)offset),
+                out ScriptResolvedReferenceValue? resolvedValue,
+                out ScriptOwnerCache resolvedCache
+            );
             cache = resolvedCache;
             if (!found)
                 continue;
             if (resolvedValue!.Record.ReferenceId != referenceId)
                 continue;
             resolvedOffset = offset;
-            return ResolveValue(
-                cache,
-                fieldName,
-                role,
-                aggregatePath,
-                referenceId,
-                resolvedValue);
+            return ResolveValue(cache, fieldName, role, aggregatePath, referenceId, resolvedValue);
         }
         throw new InvalidDataException(
-            $"FETCH omitted resolved-reference metadata for aggregate path '{aggregatePath}' in field '{fieldName}'.");
+            $"FETCH omitted resolved-reference metadata for aggregate path '{aggregatePath}' in field '{fieldName}'."
+        );
     }
 
     private IAcaciaReferenceObject? ResolveExact(
@@ -278,26 +250,25 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ReferenceFieldRole role,
         string? aggregatePath,
         ulong referenceId,
-        uint wireOffset)
+        uint wireOffset
+    )
     {
         ScriptOwnerCache cache = SourceCache();
-        if (!cache.TryGetResolvedReference(
+        if (
+            !cache.TryGetResolvedReference(
                 fieldId,
                 ToResolvedRole(role),
                 wireOffset,
                 out ScriptResolvedReferenceValue? resolvedValue,
-                out ScriptOwnerCache resolvedCache))
+                out ScriptOwnerCache resolvedCache
+            )
+        )
         {
             throw new InvalidDataException(
-                $"FETCH omitted resolved-reference metadata at byte {wireOffset} for field '{fieldName}'.");
+                $"FETCH omitted resolved-reference metadata at byte {wireOffset} for field '{fieldName}'."
+            );
         }
-        return ResolveValue(
-            resolvedCache,
-            fieldName,
-            role,
-            aggregatePath,
-            referenceId,
-            resolvedValue!);
+        return ResolveValue(resolvedCache, fieldName, role, aggregatePath, referenceId, resolvedValue!);
     }
 
     private static IAcaciaReferenceObject? ResolveValue(
@@ -306,17 +277,17 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ReferenceFieldRole role,
         string? aggregatePath,
         ulong referenceId,
-        ScriptResolvedReferenceValue resolvedValue)
+        ScriptResolvedReferenceValue resolvedValue
+    )
     {
         if (resolvedValue.Record.ReferenceId != referenceId)
         {
             throw new InvalidDataException(
-                $"Resolved-reference metadata disagrees with RID {referenceId} for field '{fieldName}' role {role} path '{aggregatePath}'.");
+                $"Resolved-reference metadata disagrees with RID {referenceId} for field '{fieldName}' role {role} "
+                    + $"path '{aggregatePath}'."
+            );
         }
-        return ScriptReferenceHandleRegistry.Resolve(
-            cache,
-            resolvedValue,
-            ScriptReferenceRuntime.Create);
+        return ScriptReferenceHandleRegistry.Resolve(cache, resolvedValue, ScriptReferenceRuntime.Create);
     }
 
     private ScriptOwnerCache SourceCache()
@@ -327,31 +298,38 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         if (!attachment.IsAttached)
         {
             throw new InvalidOperationException(
-                $"A reference collection can only be resolved on an attached reference object; its current state is {attachment.State}.");
+                "A reference collection can only be resolved on an attached reference object; its current state is "
+                    + $"{attachment.State}."
+            );
         }
-        return ScriptOwnerCache.For(new ScriptOwnerKey(
-            ScriptOwnerKind.Reference,
-            attachment.EntityBits,
-            attachment.TypeId,
-            attachment.LayoutId,
-            attachment.TableOwnerId,
-            attachment.ReferenceId));
+        return ScriptOwnerCache.For(
+            new ScriptOwnerKey(
+                ScriptOwnerKind.Reference,
+                attachment.EntityBits,
+                attachment.TypeId,
+                attachment.LayoutId,
+                attachment.TableOwnerId,
+                attachment.ReferenceId
+            )
+        );
     }
 
-    private static ScriptResolvedReferenceRole ToResolvedRole(ReferenceFieldRole role) => role switch
-    {
-        ReferenceFieldRole.Fixed => ScriptResolvedReferenceRole.Fixed,
-        ReferenceFieldRole.DynamicElement => ScriptResolvedReferenceRole.DynamicElement,
-        ReferenceFieldRole.DynamicValue => ScriptResolvedReferenceRole.DynamicValue,
-        _ => throw new ArgumentOutOfRangeException(nameof(role)),
-    };
+    private static ScriptResolvedReferenceRole ToResolvedRole(ReferenceFieldRole role) =>
+        role switch
+        {
+            ReferenceFieldRole.Fixed => ScriptResolvedReferenceRole.Fixed,
+            ReferenceFieldRole.DynamicElement => ScriptResolvedReferenceRole.DynamicElement,
+            ReferenceFieldRole.DynamicValue => ScriptResolvedReferenceRole.DynamicValue,
+            _ => throw new ArgumentOutOfRangeException(nameof(role)),
+        };
 
     private T[] DecodeSequence<T>(
         ParsedSequence sequence,
         ScriptCollectionCodec<T> codec,
         uint fieldId,
         string fieldName,
-        ReferenceFieldRole role)
+        ReferenceFieldRole role
+    )
     {
         var values = new T[sequence.Count];
         for (int index = 0; index < values.Length; index++)
@@ -362,7 +340,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
                 fieldId,
                 sequence.WireOffsets[index],
                 fieldName,
-                role);
+                role
+            );
         }
         return values;
     }
@@ -382,22 +361,27 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec,
         uint fieldId,
-        string fieldName)
+        string fieldName
+    )
         where TKey : notnull
     {
         var values = new List<DictionaryValue<TKey, TValue>>(dictionary.Count);
         foreach (ParsedDictionaryEntry entry in dictionary.Entries)
         {
-            values.Add(new DictionaryValue<TKey, TValue>(
-                keyCodec.Decode(entry.Key),
-                Decode(
-                    valueCodec,
-                    entry.Value,
-                    fieldId,
-                    entry.ValueWireOffset,
-                    fieldName,
-                    ReferenceFieldRole.DynamicValue),
-                entry.Key));
+            values.Add(
+                new DictionaryValue<TKey, TValue>(
+                    keyCodec.Decode(entry.Key),
+                    Decode(
+                        valueCodec,
+                        entry.Value,
+                        fieldId,
+                        entry.ValueWireOffset,
+                        fieldName,
+                        ReferenceFieldRole.DynamicValue
+                    ),
+                    entry.Key
+                )
+            );
         }
         return values;
     }
@@ -407,7 +391,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ScriptCollectionCodec<T> codec,
         uint fieldId,
         string fieldName,
-        T element)
+        T element
+    )
     {
         if (!codec.RequiresReferenceContext)
         {
@@ -425,7 +410,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
                 fieldId,
                 set.WireOffsets[index],
                 fieldName,
-                ReferenceFieldRole.DynamicElement);
+                ReferenceFieldRole.DynamicElement
+            );
             if (comparer.Equals(current, element))
                 return index;
         }

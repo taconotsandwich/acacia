@@ -56,9 +56,11 @@ public class Aabb2DTests
         Assert.Throws<ArgumentException>(() => Aabb2D.FromMinMax(new Vector2(2f, 0f), Vector2.One));
         Assert.Throws<ArgumentOutOfRangeException>(() => Aabb2D.FromCenterSize(Vector2.Zero, new Vector2(1f, -1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Aabb2D.FromCenterHalfExtents(Vector2.Zero, new Vector2(-1f, 1f)));
+            Aabb2D.FromCenterHalfExtents(Vector2.Zero, new Vector2(-1f, 1f))
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Aabb2D.Zero.ContainsPoint(new Vector2(float.PositiveInfinity, 0f)));
+            Aabb2D.Zero.ContainsPoint(new Vector2(float.PositiveInfinity, 0f))
+        );
         Assert.Throws<ArgumentOutOfRangeException>(() => Aabb2D.Zero.IntersectsCircle(Vector2.Zero, -0.1f));
         Assert.Throws<InvalidOperationException>(() => Aabb2D.Empty.ClosestPoint(Vector2.Zero));
     }

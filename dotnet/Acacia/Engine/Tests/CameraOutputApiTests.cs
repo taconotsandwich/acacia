@@ -67,7 +67,9 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FitViewport(new Vector2(1f, float.PositiveInfinity)));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Background = new Vector4(0f, 0f, 0f, 2f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.WorldToScreenPoint(new Vector2(float.NaN, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ScreenToWorldPoint(new Vector2(0f, float.PositiveInfinity)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.ScreenToWorldPoint(new Vector2(0f, float.PositiveInfinity))
+        );
     }
 
     [Fact]
@@ -83,14 +85,14 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Far = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ClearColor = new Vector4(-0.1f, 0f, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Viewport = new CameraViewport(0f, 0f, 0f, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.WorldToScreenPoint(Vector3.Zero, 0f, 100f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.ScreenToWorldPoint(new Vector3(float.NaN, 0f, 0f), 100f, 100f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.ScreenPointToRay(new Vector2(float.NaN, 0f), 100f, 100f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.ScreenPointToRay(new Vector2(50f, 50f), 100f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.WorldToScreenPoint(Vector3.Zero, 0f, 100f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.ScreenToWorldPoint(new Vector3(float.NaN, 0f, 0f), 100f, 100f)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.ScreenPointToRay(new Vector2(float.NaN, 0f), 100f, 100f)
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ScreenPointToRay(new Vector2(50f, 50f), 100f, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureEv100 = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureCompensation = float.PositiveInfinity);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ExposureMinEv100 = float.NegativeInfinity);
@@ -102,16 +104,15 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ShutterTime = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.Iso = -100f);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FocalLength = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Lens = CameraLens.Default with { SensorHeight = float.NaN });
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Lens = CameraLens.Default with { Aperture = 0f });
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Lens = CameraLens.Default with { FocusDistance = -1f });
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Lens = CameraLens.Default with { BladeCount = 2 });
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => camera.Lens = CameraLens.Default with { BladeRotation = float.PositiveInfinity });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Lens = CameraLens.Default with { SensorHeight = float.NaN }
+        );
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Lens = CameraLens.Default with { Aperture = 0f });
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Lens = CameraLens.Default with { FocusDistance = -1f });
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Lens = CameraLens.Default with { BladeCount = 2 });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            camera.Lens = CameraLens.Default with { BladeRotation = float.PositiveInfinity }
+        );
     }
 
     [Fact]

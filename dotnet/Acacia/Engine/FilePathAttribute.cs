@@ -4,5 +4,9 @@ namespace Acacia.Engine;
 public sealed class FilePathAttribute : Attribute
 {
     public string Filter { get; }
-    public FilePathAttribute(string filter = "") { Filter = filter; }
+
+    public FilePathAttribute(string filter = "")
+    {
+        Filter = filter;
+    }
 }

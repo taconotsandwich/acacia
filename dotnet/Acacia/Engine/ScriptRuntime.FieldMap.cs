@@ -7,8 +7,8 @@ public static partial class ScriptRuntime
 {
     private const string FieldMapPathEnvironmentVariable = "ACACIA_MANAGED_FIELD_MAP_PATH";
     private static bool _fieldMapLoaded;
-    private static readonly List<string> s_explicitFieldMapPaths = new();
-    private static string? s_hostFieldMapPath;
+    private static readonly List<string> ExplicitFieldMapPaths = new();
+    private static string? _hostFieldMapPath;
 
     internal static void ResetFieldMapLoadState()
     {
@@ -18,7 +18,7 @@ public static partial class ScriptRuntime
 
     internal static void ClearFieldMapCandidatePaths()
     {
-        s_explicitFieldMapPaths.Clear();
+        ExplicitFieldMapPaths.Clear();
         System.Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, null);
     }
 
@@ -31,9 +31,7 @@ public static partial class ScriptRuntime
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static unsafe void SetHostFieldMapPath(nint path, int length)
     {
-        s_hostFieldMapPath = path == 0 || length <= 0
-            ? null
-            : Encoding.UTF8.GetString((byte*)path, length);
+        _hostFieldMapPath = path == 0 || length <= 0 ? null : Encoding.UTF8.GetString((byte*)path, length);
     }
 
     internal static void AddFieldMapCandidatePath(string path)
@@ -42,13 +40,13 @@ public static partial class ScriptRuntime
 
         var fullPath = Path.GetFullPath(path);
         System.Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, fullPath);
-        if (!s_explicitFieldMapPaths.Contains(fullPath, StringComparer.Ordinal))
-            s_explicitFieldMapPaths.Insert(0, fullPath);
+        if (!ExplicitFieldMapPaths.Contains(fullPath, StringComparer.Ordinal))
+            ExplicitFieldMapPaths.Insert(0, fullPath);
     }
 
     public static void LoadFieldMapForRegisteredScripts()
     {
-        if (!_registrationBatchStarted && s_factoriesById.Count == 0)
+        if (!_registrationBatchStarted && FactoriesById.Count == 0)
             return;
 
         TryLoadFieldMap();
@@ -56,19 +54,20 @@ public static partial class ScriptRuntime
 
     public static void CommitScriptRegistration()
     {
-        if (!_registrationBatchStarted && s_factoriesById.Count == 0)
+        if (!_registrationBatchStarted && FactoriesById.Count == 0)
             return;
 
         var status = NativeMethods.acacia_script_registration_commit();
-        if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
-        else Zones.ZoneDeclarations.Abort();
+        if (status == StatusCode.Ok)
+            Zones.ZoneDeclarations.Complete(committedByHost: true);
+        else
+            Zones.ZoneDeclarations.Abort();
         _registrationBatchStarted = false;
         if (status != StatusCode.Ok)
         {
             throw new InvalidOperationException(
-                NativeErrors.Describe(
-                    "Failed to commit script registration against installed ECS metadata",
-                    status));
+                NativeErrors.Describe("Failed to commit script registration against installed ECS metadata", status)
+            );
         }
         _fieldMapLoaded = true;
     }
@@ -105,13 +104,14 @@ public static partial class ScriptRuntime
         _registrationBatchStarted = false;
         Zones.ZoneDeclarations.Abort();
         throw new FileNotFoundException(
-            "Paired ECS script metadata not found. Rebuild with the current Acacia Weaver and deploy field_map.bin with behavior_manifest.json next to the managed assembly.",
-            string.Join(Path.PathSeparator, candidates));
+            "Paired ECS script metadata not found. Rebuild with the current Acacia Weaver and deploy field_map.bin "
+                + "with behavior_manifest.json next to the managed assembly.",
+            string.Join(Path.PathSeparator, candidates)
+        );
 #endif
     }
 
-    public static bool LoadFieldMap(string path)
-        => LoadFieldMapStatus(path) == StatusCode.Ok;
+    public static bool LoadFieldMap(string path) => LoadFieldMapStatus(path) == StatusCode.Ok;
 
     private static void LoadFieldMapOrThrow(string path, string operation)
     {
@@ -123,15 +123,16 @@ public static partial class ScriptRuntime
     private static void CommitBrowserRegistrationOrThrow()
     {
         var status = NativeMethods.acacia_script_registration_commit();
-        if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
-        else Zones.ZoneDeclarations.Abort();
+        if (status == StatusCode.Ok)
+            Zones.ZoneDeclarations.Complete(committedByHost: true);
+        else
+            Zones.ZoneDeclarations.Abort();
         _registrationBatchStarted = false;
         if (status != StatusCode.Ok)
         {
             throw new InvalidOperationException(
-                NativeErrors.Describe(
-                    "Failed to commit browser ECS script registrations",
-                    status));
+                NativeErrors.Describe("Failed to commit browser ECS script registrations", status)
+            );
         }
     }
 
@@ -142,11 +143,11 @@ public static partial class ScriptRuntime
         {
             fixed (byte* ptr = bytes)
             {
-                var status = NativeMethods.acacia_script_field_map_load(
-                    (IntPtr)ptr,
-                    bytes.Length);
-                if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);
-                else Zones.ZoneDeclarations.Abort();
+                var status = NativeMethods.acacia_script_field_map_load((IntPtr)ptr, bytes.Length);
+                if (status == StatusCode.Ok)
+                    Zones.ZoneDeclarations.Complete(committedByHost: true);
+                else
+                    Zones.ZoneDeclarations.Abort();
                 _registrationBatchStarted = false;
                 return status;
             }
@@ -163,9 +164,9 @@ public static partial class ScriptRuntime
         // to find the field map when the managed library is not co-located with
         // it: the Android `.so` loads from the read-only nativeLibraryDir, and a
         // macOS .app stages scripts away from AppContext.BaseDirectory.
-        if (!string.IsNullOrWhiteSpace(s_hostFieldMapPath))
-            paths.Add(s_hostFieldMapPath);
-        paths.AddRange(s_explicitFieldMapPaths);
+        if (!string.IsNullOrWhiteSpace(_hostFieldMapPath))
+            paths.Add(_hostFieldMapPath);
+        paths.AddRange(ExplicitFieldMapPaths);
 
         if (!string.IsNullOrWhiteSpace(AppContext.BaseDirectory))
         {

@@ -7,21 +7,21 @@ namespace Acacia.Engine.Tests;
 
 public class AssetCatalogTypeIdentityTests
 {
-    private static readonly Regex CatalogId =
-        new("^acacia\\.[a-z0-9]+\\.[a-z0-9]+$", RegexOptions.CultureInvariant);
+    private static readonly Regex CatalogId = new("^acacia\\.[a-z0-9]+\\.[a-z0-9]+$", RegexOptions.CultureInvariant);
 
-    private static readonly MethodInfo CatalogTypeNameAccessor =
-        typeof(Assets).GetMethod(nameof(Assets.CatalogTypeName), BindingFlags.Static | BindingFlags.NonPublic)!;
+    private static readonly MethodInfo CatalogTypeNameAccessor = typeof(Assets).GetMethod(
+        nameof(Assets.CatalogTypeName),
+        BindingFlags.Static | BindingFlags.NonPublic
+    )!;
 
     private static IEnumerable<(Type Wrapper, string Key)> AnnotatedTypes()
     {
-        Assembly[] assemblies =
-        [
-            typeof(Asset).Assembly,
-            typeof(global::Acacia.Editor.Assets.EditorAssets).Assembly,
-        ];
-        foreach (Type type in assemblies.SelectMany(assembly => assembly.GetTypes())
-            .OrderBy(type => type.FullName, StringComparer.Ordinal))
+        Assembly[] assemblies = [typeof(Asset).Assembly, typeof(global::Acacia.Editor.Assets.EditorAssets).Assembly];
+        foreach (
+            Type type in assemblies
+                .SelectMany(assembly => assembly.GetTypes())
+                .OrderBy(type => type.FullName, StringComparer.Ordinal)
+        )
         {
             if (type.GetCustomAttribute<AssetCatalogTypeAttribute>(inherit: false) is { } attribute)
                 yield return (type, attribute.Key);
@@ -36,14 +36,23 @@ public class AssetCatalogTypeIdentityTests
 
         foreach (var (wrapper, key) in inventory)
         {
-            Assert.True(wrapper.IsClass && !wrapper.IsAbstract && !wrapper.ContainsGenericParameters
-                && typeof(Asset).IsAssignableFrom(wrapper), $"{wrapper.FullName} must be a concrete Asset.");
-            Assert.True(key == "Material" || CatalogId.IsMatch(key),
-                $"{wrapper.FullName} has an invalid catalog key '{key}'.");
+            Assert.True(
+                wrapper.IsClass
+                    && !wrapper.IsAbstract
+                    && !wrapper.ContainsGenericParameters
+                    && typeof(Asset).IsAssignableFrom(wrapper),
+                $"{wrapper.FullName} must be a concrete Asset."
+            );
+            Assert.True(
+                key == "Material" || CatalogId.IsMatch(key),
+                $"{wrapper.FullName} has an invalid catalog key '{key}'."
+            );
             string? registered = (string?)CatalogTypeNameAccessor.MakeGenericMethod(wrapper).Invoke(null, null);
-            Assert.True(key == registered,
+            Assert.True(
+                key == registered,
                 $"{wrapper.FullName} declares catalog key '{key}' but its Assets slot contains "
-                + $"'{registered ?? "<null>"}'.");
+                    + $"'{registered ?? "<null>"}'."
+            );
         }
     }
 
@@ -51,10 +60,16 @@ public class AssetCatalogTypeIdentityTests
     public void ConcreteEngineAssetWrappersDeclareTheirCatalogKeys()
     {
         var annotated = AnnotatedTypes().Select(entry => entry.Wrapper).ToHashSet();
-        var unannotated = typeof(Asset).Assembly.GetTypes().Where(type =>
-            type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters
-            && typeof(Asset).IsAssignableFrom(type) && !typeof(AcaciaDataAsset).IsAssignableFrom(type)
-            && !annotated.Contains(type));
+        var unannotated = typeof(Asset)
+            .Assembly.GetTypes()
+            .Where(type =>
+                type.IsClass
+                && !type.IsAbstract
+                && !type.ContainsGenericParameters
+                && typeof(Asset).IsAssignableFrom(type)
+                && !typeof(AcaciaDataAsset).IsAssignableFrom(type)
+                && !annotated.Contains(type)
+            );
         Assert.Empty(unannotated);
     }
 
@@ -69,8 +84,10 @@ public class AssetCatalogTypeIdentityTests
         foreach (var (wrapper, key) in AnnotatedTypes())
         {
             int result = RequestWithoutAsset(key);
-            Assert.True(result == int.MinValue,
-                $"{wrapper.FullName} catalog key '{key}' returned {result} for a null asset id.");
+            Assert.True(
+                result == int.MinValue,
+                $"{wrapper.FullName} catalog key '{key}' returned {result} for a null asset id."
+            );
         }
     }
 

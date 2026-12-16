@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Engine.Mathematics;
 
@@ -13,7 +12,8 @@ public static class GizmoDrawerFixture
         EditorGizmos.DrawLine(
             target.Position,
             target.Position + (type == GizmoType.Selected ? Vector3.UnitY : Vector3.UnitX),
-            Color.Green);
+            Color.Green
+        );
 
     [DrawGizmo(GizmoType.Selected)]
     public static void DrawRange(GizmoTarget<GizmoTurret> target, GizmoType type) =>

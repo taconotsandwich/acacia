@@ -52,7 +52,8 @@ namespace Acacia.Engine.Networking
             int length = ReadSeqLen();
             if (length != UuidBytes)
                 throw new InvalidOperationException(
-                    "PostcardReader: a UUID is " + UuidBytes + " bytes, not " + length + ".");
+                    "PostcardReader: a UUID is " + UuidBytes + " bytes, not " + length + "."
+                );
             RequireRemaining(UuidBytes);
             Guid uuid = UuidConvert.FromBigEndian(_buffer.Slice(_position, UuidBytes));
             _position += UuidBytes;

@@ -20,7 +20,8 @@ namespace Acacia.SourceGenerator
             "Project material binding in '{0}' is invalid: {1}",
             "Acacia.Materials",
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         private static readonly DiagnosticDescriptor DuplicateManagedType = new DiagnosticDescriptor(
             "ACACIA302",
@@ -28,22 +29,28 @@ namespace Acacia.SourceGenerator
             "Project material managed type '{0}' is declared by both '{1}' and '{2}'",
             "Acacia.Materials",
             DiagnosticSeverity.Error,
-            isEnabledByDefault: true);
+            isEnabledByDefault: true
+        );
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            IncrementalValuesProvider<ParseResult> descriptors = context.AdditionalTextsProvider
-                .Where(static file => file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase))
-                .Select(static (file, cancellationToken) =>
-                    Parse(file.Path, file.GetText(cancellationToken)?.ToString()));
+            IncrementalValuesProvider<ParseResult> descriptors = context
+                .AdditionalTextsProvider.Where(static file =>
+                    file.Path.EndsWith(".acaciadata", StringComparison.OrdinalIgnoreCase)
+                )
+                .Select(
+                    static (file, cancellationToken) => Parse(file.Path, file.GetText(cancellationToken)?.ToString())
+                );
 
             IncrementalValueProvider<bool> hasMaterialApi = context.CompilationProvider.Select(
                 static (compilation, _) =>
                     compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.ProjectMaterial") is not null
-                    && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.MaterialAsset") is not null);
+                    && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.MaterialAsset") is not null
+            );
             context.RegisterSourceOutput(
                 descriptors.Collect().Combine(hasMaterialApi).Combine(ServerBuild.Provider(context)),
-                static (production, input) => Emit(production, input.Left.Left, input.Left.Right, input.Right));
+                static (production, input) => Emit(production, input.Left.Left, input.Left.Right, input.Right)
+            );
         }
 
         private static ParseResult Parse(string path, string? text)
@@ -67,18 +74,19 @@ namespace Acacia.SourceGenerator
             var properties = new List<Property>();
             if (root.TryGetValue("properties", out object? propertiesValue))
             {
-                if (!(propertiesValue is List<object> propertyTables))
+                if (propertiesValue is not List<object> propertyTables)
                 {
                     return new ParseResult(path, null, "'properties' must be a list of [[properties]] tables");
                 }
                 foreach (object item in propertyTables)
                 {
-                    if (!(item is TomlTable table))
+                    if (item is not TomlTable table)
                     {
                         return new ParseResult(
                             path,
                             null,
-                            "every [[properties]] table requires string 'name' and 'kind' fields");
+                            "every [[properties]] table requires string 'name' and 'kind' fields"
+                        );
                     }
                     string? propertyName = table.OptionalString("name");
                     string? propertyKind = table.OptionalString("kind");
@@ -87,32 +95,44 @@ namespace Acacia.SourceGenerator
                         return new ParseResult(
                             path,
                             null,
-                            "every [[properties]] table requires string 'name' and 'kind' fields");
+                            "every [[properties]] table requires string 'name' and 'kind' fields"
+                        );
                     }
-                    if (!TryManagedType(
-                        propertyKind,
-                        out string? managedPropertyType,
-                        out string? getter,
-                        out string? setter))
+                    if (
+                        !TryManagedType(
+                            propertyKind,
+                            out string? managedPropertyType,
+                            out string? getter,
+                            out string? setter
+                        )
+                    )
                     {
                         return new ParseResult(
                             path,
                             null,
-                            $"property '{propertyName}' has unsupported kind '{propertyKind}'");
+                            $"property '{propertyName}' has unsupported kind '{propertyKind}'"
+                        );
                     }
-                    properties.Add(new Property(
-                        propertyName,
-                        propertyKind,
-                        GeneratorNaming.ManagedPropertyName(propertyName),
-                        managedPropertyType!,
-                        getter!,
-                        setter!));
+                    properties.Add(
+                        new Property(
+                            propertyName,
+                            propertyKind,
+                            GeneratorNaming.ManagedPropertyName(propertyName),
+                            managedPropertyType!,
+                            getter!,
+                            setter!
+                        )
+                    );
                 }
             }
 
             if (!GeneratorNaming.TrySplitManagedType(managedType, out string? managedNamespace, out string? className))
             {
-                return new ParseResult(path, null, $"managed_type '{managedType}' must be a fully qualified C# type name");
+                return new ParseResult(
+                    path,
+                    null,
+                    $"managed_type '{managedType}' must be a fully qualified C# type name"
+                );
             }
 
             string? duplicateProperty = properties
@@ -124,7 +144,8 @@ namespace Acacia.SourceGenerator
                 return new ParseResult(
                     path,
                     null,
-                    $"multiple shader properties generate the C# property name '{duplicateProperty}'");
+                    $"multiple shader properties generate the C# property name '{duplicateProperty}'"
+                );
             }
 
             var propertyHashes = new HashSet<ulong>();
@@ -139,14 +160,16 @@ namespace Acacia.SourceGenerator
             return new ParseResult(
                 path,
                 new Descriptor(path, managedNamespace!, className!, properties.ToImmutableArray()),
-                null);
+                null
+            );
         }
 
         private static void Emit(
             SourceProductionContext context,
             ImmutableArray<ParseResult> results,
             bool hasMaterialApi,
-            bool serverBuild)
+            bool serverBuild
+        )
         {
             // A server engine leaves out acacia-rendering3d, so its materials are client content.
             if (serverBuild && !hasMaterialApi)
@@ -159,11 +182,9 @@ namespace Acacia.SourceGenerator
             {
                 if (result.Error != null)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        InvalidDescriptor,
-                        Location.None,
-                        result.Path,
-                        result.Error));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(InvalidDescriptor, Location.None, result.Path, result.Error)
+                    );
                     continue;
                 }
                 if (result.Descriptor == null)
@@ -173,30 +194,36 @@ namespace Acacia.SourceGenerator
 
                 if (!hasMaterialApi)
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        InvalidDescriptor, Location.None, result.Path, "requires the acacia-rendering3d package"));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(
+                            InvalidDescriptor,
+                            Location.None,
+                            result.Path,
+                            "requires the acacia-rendering3d package"
+                        )
+                    );
                     continue;
                 }
 
                 string fullName = result.Descriptor.Namespace + "." + result.Descriptor.ClassName;
                 if (descriptors.TryGetValue(fullName, out Descriptor? previous))
                 {
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        DuplicateManagedType,
-                        Location.None,
-                        fullName,
-                        previous.Path,
-                        result.Path));
+                    context.ReportDiagnostic(
+                        Diagnostic.Create(DuplicateManagedType, Location.None, fullName, previous.Path, result.Path)
+                    );
                     continue;
                 }
                 descriptors.Add(fullName, result.Descriptor);
             }
 
-            foreach (KeyValuePair<string, Descriptor> item in descriptors.OrderBy(item => item.Key, StringComparer.Ordinal))
+            foreach (
+                KeyValuePair<string, Descriptor> item in descriptors.OrderBy(item => item.Key, StringComparer.Ordinal)
+            )
             {
                 context.AddSource(
                     GeneratorNaming.Mangle(item.Key) + ".Material.g.cs",
-                    SourceText.From(EmitDescriptor(item.Value), Encoding.UTF8));
+                    SourceText.From(EmitDescriptor(item.Value), Encoding.UTF8)
+                );
             }
         }
 
@@ -214,28 +241,45 @@ namespace Acacia.SourceGenerator
             source.AppendLine();
             source.Append("public sealed class ").Append(descriptor.ClassName).AppendLine(" : ProjectMaterial");
             source.AppendLine("{");
-            source.Append("    private const ulong BindingSignature = ")
-                .Append(bindingSignature).AppendLine("UL;");
+            source.Append("    private const ulong BindingSignature = ").Append(bindingSignature).AppendLine("UL;");
             foreach (Property property in descriptor.Properties)
             {
-                source.Append("    private const ulong ").Append(property.ManagedName)
-                    .Append("Key = ").Append(PropertyKey(property.Name)).AppendLine("UL;");
+                source
+                    .Append("    private const ulong ")
+                    .Append(property.ManagedName)
+                    .Append("Key = ")
+                    .Append(PropertyKey(property.Name))
+                    .AppendLine("UL;");
             }
             source.AppendLine();
-            source.Append("    public ").Append(descriptor.ClassName)
+            source
+                .Append("    public ")
+                .Append(descriptor.ClassName)
                 .AppendLine("(AssetRef<MaterialAsset> asset) : base(asset, BindingSignature)");
             source.AppendLine("    {");
             source.AppendLine("    }");
             foreach (Property property in descriptor.Properties)
             {
                 source.AppendLine();
-                source.Append("    public ").Append(property.ManagedType).Append(' ')
-                    .Append(property.ManagedName).AppendLine();
+                source
+                    .Append("    public ")
+                    .Append(property.ManagedType)
+                    .Append(' ')
+                    .Append(property.ManagedName)
+                    .AppendLine();
                 source.AppendLine("    {");
-                source.Append("        get => ").Append(property.Getter).Append('(')
-                    .Append(property.ManagedName).AppendLine("Key);");
-                source.Append("        set => ").Append(property.Setter).Append('(')
-                    .Append(property.ManagedName).AppendLine("Key, value);");
+                source
+                    .Append("        get => ")
+                    .Append(property.Getter)
+                    .Append('(')
+                    .Append(property.ManagedName)
+                    .AppendLine("Key);");
+                source
+                    .Append("        set => ")
+                    .Append(property.Setter)
+                    .Append('(')
+                    .Append(property.ManagedName)
+                    .AppendLine("Key, value);");
                 source.AppendLine("    }");
             }
             source.AppendLine("}");
@@ -255,14 +299,9 @@ namespace Acacia.SourceGenerator
             return XxHash64.Hash(schema.ToArray());
         }
 
-        private static ulong PropertyKey(string name) =>
-            XxHash64.Hash(Encoding.UTF8.GetBytes(name));
+        private static ulong PropertyKey(string name) => XxHash64.Hash(Encoding.UTF8.GetBytes(name));
 
-        private static bool TryManagedType(
-            string kind,
-            out string? managedType,
-            out string? getter,
-            out string? setter)
+        private static bool TryManagedType(string kind, out string? managedType, out string? getter, out string? setter)
         {
             (managedType, getter, setter) = kind switch
             {
@@ -300,7 +339,8 @@ namespace Acacia.SourceGenerator
                 string path,
                 string managedNamespace,
                 string className,
-                ImmutableArray<Property> properties)
+                ImmutableArray<Property> properties
+            )
             {
                 Path = path;
                 Namespace = managedNamespace;
@@ -322,7 +362,8 @@ namespace Acacia.SourceGenerator
                 string managedName,
                 string managedType,
                 string getter,
-                string setter)
+                string setter
+            )
             {
                 Name = name;
                 Kind = kind;

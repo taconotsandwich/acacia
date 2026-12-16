@@ -14,9 +14,7 @@ public class DataValueReaderAssetRefTests
     [Fact]
     public void ToAssetRef_ReadsAnAssetIdOrTheEmptyString()
     {
-        Assert.Equal(
-            AssetRef<TextureAsset>.From(AssetId.Parse(Icon)),
-            DataValueReader.ToAssetRef<TextureAsset>(Icon));
+        Assert.Equal(AssetRef<TextureAsset>.From(AssetId.Parse(Icon)), DataValueReader.ToAssetRef<TextureAsset>(Icon));
         Assert.Equal(AssetRef<TextureAsset>.Empty, DataValueReader.ToAssetRef<TextureAsset>(""));
     }
 
@@ -53,8 +51,9 @@ public class DataValueReaderAssetRefTests
         DataBridge.ClearCache();
         var toml = "type = \"AssetRefDataAsset\"\nicon = \"Textures/icon.png\"\n";
 
-        var error = Assert.Throws<TreeValueException>(
-            () => DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml)));
+        var error = Assert.Throws<TreeValueException>(() =>
+            DataBridge.CacheDataAsset(AssetId.New(), TestDataPayload.Encode(toml))
+        );
 
         Assert.Equal("icon: Expected an asset id, found the string 'Textures/icon.png'.", error.Message);
     }

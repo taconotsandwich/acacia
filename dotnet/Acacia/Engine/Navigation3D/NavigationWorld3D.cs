@@ -30,11 +30,9 @@ public static class NavigationWorld3D
                     fixed (uint* ptr = buffer)
                     {
                         NavigationGuards.ThrowIfFailed(
-                            NativeMethods.acacia_nav3d_loaded_agent_types(
-                                (IntPtr)ptr,
-                                capacity,
-                                (IntPtr)(&required)),
-                            "acacia_nav3d_loaded_agent_types failed");
+                            NativeMethods.acacia_nav3d_loaded_agent_types((IntPtr)ptr, capacity, (IntPtr)(&required)),
+                            "acacia_nav3d_loaded_agent_types failed"
+                        );
                     }
                     if (required > capacity)
                     {
@@ -59,9 +57,7 @@ public static class NavigationWorld3D
         unsafe
         {
             FfiNavMeshStats3D stats = default;
-            byte ok = NativeMethods.acacia_nav3d_get_stats(
-                agentTypeId,
-                (IntPtr)(&stats));
+            byte ok = NativeMethods.acacia_nav3d_get_stats(agentTypeId, (IntPtr)(&stats));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NavMeshStats)))
                 return null;
             return new NavMeshStats3D(
@@ -70,7 +66,8 @@ public static class NavigationWorld3D
                 stats.PolygonCount,
                 stats.OffMeshLinkCount,
                 new Vector3(stats.BoundsMin.X, stats.BoundsMin.Y, stats.BoundsMin.Z),
-                new Vector3(stats.BoundsMax.X, stats.BoundsMax.Y, stats.BoundsMax.Z));
+                new Vector3(stats.BoundsMax.X, stats.BoundsMax.Y, stats.BoundsMax.Z)
+            );
         }
     }
 
@@ -84,7 +81,8 @@ public static class NavigationWorld3D
         ArgumentNullException.ThrowIfNull(mesh);
         return NavigationGuards.ReadBoolByte(
             NativeMethods.acacia_nav3d_world_register_tiled(agentTypeId, mesh.Handle),
-            nameof(RegisterTiledNavMesh));
+            nameof(RegisterTiledNavMesh)
+        );
     }
 
     /// <summary>
@@ -95,7 +93,8 @@ public static class NavigationWorld3D
     {
         return NavigationGuards.ReadBoolByte(
             NativeMethods.acacia_nav3d_world_unregister_tiled(agentTypeId),
-            nameof(UnregisterTiledNavMesh));
+            nameof(UnregisterTiledNavMesh)
+        );
     }
 
     /// <summary>
@@ -110,19 +109,22 @@ public static class NavigationWorld3D
         Vec3 ffiStart = ToVec3(start);
         Vec3 ffiGoal = ToVec3(goal);
         return NavigationGuards.ReadPath<Vec3, NavPath3D>(
-            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav3d_find_path(
-                ffiStart,
-                ffiGoal,
-                agentTypeId,
-                ptr,
-                cap,
-                count,
-                complete,
-                totalLen),
+            (ptr, cap, count, complete, totalLen) =>
+                NativeMethods.acacia_nav3d_find_path(
+                    ffiStart,
+                    ffiGoal,
+                    agentTypeId,
+                    ptr,
+                    cap,
+                    count,
+                    complete,
+                    totalLen
+                ),
             NavPath3D.Empty,
             ToPath3D,
             "NavigationWorld3D.FindPath failed",
-            nameof(FindPath));
+            nameof(FindPath)
+        );
     }
 
     /// <summary>
@@ -133,20 +135,19 @@ public static class NavigationWorld3D
         Vector3 start,
         Vector3 goal,
         uint agentTypeId = 0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        ulong handle = NativeMethods.acacia_nav3d_find_path_async(
-            ToVec3(start),
-            ToVec3(goal),
-            agentTypeId);
+        ulong handle = NativeMethods.acacia_nav3d_find_path_async(ToVec3(start), ToVec3(goal), agentTypeId);
         return NavigationGuards.FindPathAsync(
             handle,
             static h => NativeMethods.acacia_nav3d_path_handle_is_complete(h),
             TakePathFromHandle,
             static h => NativeMethods.acacia_nav3d_path_handle_destroy(h),
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -157,7 +158,8 @@ public static class NavigationWorld3D
         Vector3 worldPos,
         float maxDistance,
         out NavMeshHit3D result,
-        uint agentTypeId = 0)
+        uint agentTypeId = 0
+    )
     {
         NavigationGuards.RequireFinite(worldPos, nameof(worldPos));
         NavigationGuards.RequireNonNegative(maxDistance, nameof(maxDistance));
@@ -168,7 +170,8 @@ public static class NavigationWorld3D
                 ToVec3(worldPos),
                 maxDistance,
                 agentTypeId,
-                (IntPtr)(&ffiHit));
+                (IntPtr)(&ffiHit)
+            );
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav3d_sample_position)))
             {
                 result = default;
@@ -188,11 +191,9 @@ public static class NavigationWorld3D
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav3d_is_reachable(
-                ToVec3(start),
-                ToVec3(goal),
-                agentTypeId),
-            nameof(NativeMethods.acacia_nav3d_is_reachable));
+            NativeMethods.acacia_nav3d_is_reachable(ToVec3(start), ToVec3(goal), agentTypeId),
+            nameof(NativeMethods.acacia_nav3d_is_reachable)
+        );
     }
 
     /// <summary>
@@ -211,7 +212,8 @@ public static class NavigationWorld3D
                 ToVec3(start),
                 ToVec3(end),
                 agentTypeId,
-                (IntPtr)(&ffiHit));
+                (IntPtr)(&ffiHit)
+            );
             if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav3d_raycast)))
             {
                 hit = default;
@@ -224,17 +226,13 @@ public static class NavigationWorld3D
 
     private static NavPath3D TakePathFromHandle(ulong handle) =>
         NavigationGuards.ReadPath<Vec3, NavPath3D>(
-            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav3d_path_handle_try_take(
-                handle,
-                ptr,
-                cap,
-                count,
-                complete,
-                totalLen),
+            (ptr, cap, count, complete, totalLen) =>
+                NativeMethods.acacia_nav3d_path_handle_try_take(handle, ptr, cap, count, complete, totalLen),
             NavPath3D.Empty,
             ToPath3D,
             "NavigationWorld3D async path read failed",
-            nameof(TakePathFromHandle));
+            nameof(TakePathFromHandle)
+        );
 
     internal static NavPath3D ToPath3D(Vec3[] buffer, int written, bool isComplete, float totalLength)
     {
@@ -244,7 +242,13 @@ public static class NavigationWorld3D
         return new NavPath3D(waypoints, isComplete, totalLength);
     }
 
-    private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
+    private static Vec3 ToVec3(Vector3 v) =>
+        new()
+        {
+            X = v.X,
+            Y = v.Y,
+            Z = v.Z,
+        };
 
     private static NavMeshHit3D ToNavMeshHit(FfiNavMeshHit3D hit) =>
         new(
@@ -252,5 +256,6 @@ public static class NavigationWorld3D
             new Vector3(hit.Normal.X, hit.Normal.Y, hit.Normal.Z),
             hit.Distance,
             hit.PolygonIndex,
-            (int)hit.Area);
+            (int)hit.Area
+        );
 }
