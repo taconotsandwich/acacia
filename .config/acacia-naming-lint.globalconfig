@@ -1,0 +1,12 @@
+is_global = true
+
+dotnet_diagnostic.ACAAPI001.severity = warning
+dotnet_diagnostic.ACAAPI002.severity = error
+dotnet_diagnostic.ACAAPI003.severity = error
+dotnet_diagnostic.ACAAPI004.severity = error
+dotnet_diagnostic.ACAAPI005.severity = error
+dotnet_diagnostic.ACAAPI006.severity = warning
+dotnet_diagnostic.ACAAPI007.severity = warning
+dotnet_diagnostic.ACAAPI008.severity = warning
+dotnet_diagnostic.ACAAPI010.severity = error
+dotnet_diagnostic.ACAAPI011.severity = error

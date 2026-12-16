@@ -1,4 +1,4 @@
-# Lint runtime, editor, dev or cli; fmt, caps, unsafe, taffy and dotnet check source policies; --quick skips dependencies.
+# Lint runtime, editor, dev or cli; fmt, caps, unsafe, taffy, dotnet and dotnet-naming check source policies; --quick skips dependencies.
 [group("quality")]
 lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
@@ -10,12 +10,12 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     quick=false
     engine_profile=
     engine_profile_given=false
-    case "${1-}" in runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet) scope=$1; shift ;; esac
+    case "${1-}" in runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet|dotnet-naming) scope=$1; shift ;; esac
     while [ "$#" -gt 0 ]; do
         case "$1" in
         --quick) quick=true ;;
         --engine-profile)
-            [ "$#" -ge 2 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet] [--quick] [--engine-profile <selector>]' >&2; exit 2; }
+            [ "$#" -ge 2 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet|dotnet-naming] [--quick] [--engine-profile <selector>]' >&2; exit 2; }
             engine_profile=$2
             engine_profile_given=true
             shift ;;
@@ -23,13 +23,13 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
             engine_profile=${1#--engine-profile=}
             engine_profile_given=true ;;
         *)
-            echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet] [--quick] [--engine-profile <selector>]' >&2
+            echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet|dotnet-naming] [--quick] [--engine-profile <selector>]' >&2
             exit 2 ;;
         esac
         shift
     done
     case "$scope" in
-    fmt|caps|unsafe|taffy|dotnet)
+    fmt|caps|unsafe|taffy|dotnet|dotnet-naming)
         [ "$quick" = false ] || { echo '--quick applies to package scopes' >&2; exit 2; }
         [ "$engine_profile_given" = false ] || { echo '--engine-profile applies to package scopes' >&2; exit 2; } ;;
     esac
@@ -55,6 +55,7 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     unsafe) exec just _lint-unsafe ;;
     taffy) exec just _lint-taffy ;;
     dotnet) exec just _lint-dotnet ;;
+    dotnet-naming) exec just _lint-dotnet-naming ;;
     all)
         just _lint-runtime "$@"
         just _lint-cli "$@"
@@ -608,3 +609,27 @@ _lint-taffy:
 [private]
 _lint-dotnet:
     dotnet csharpier check dotnet/
+
+[private]
+_lint-dotnet-naming: (local-ready "dotnet")
+    #!/bin/bash
+    set -euo pipefail
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
+    out_root="{{ justfile_directory() }}/target/acacia-dev/dotnet-lint"
+    # Build dependencies before linting their consumers so errors in a generator
+    # or the engine cannot hide diagnostics in downstream assemblies.
+    dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj -nologo \
+        -p:AcaciaEditor=true -p:AcaciaDotnetOutputRoot="$out_root"
+    projects=(
+        Editor Testing PackageContract Engine Weaver SourceGenerator
+    )
+    status=0
+    for name in "${projects[@]}"; do
+        project="dotnet/Acacia/$name/Acacia.$name.csproj"
+        echo "==> lint dotnet-naming: $project"
+        dotnet build "$project" --no-incremental --no-dependencies -nologo \
+            -p:AcaciaEditor=true -p:AcaciaNamingLint=true \
+            -p:AcaciaDotnetOutputRoot="$out_root" || status=1
+    done
+    exit "$status"
