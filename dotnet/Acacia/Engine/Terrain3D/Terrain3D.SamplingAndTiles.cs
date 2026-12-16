@@ -240,7 +240,7 @@ public sealed partial class Terrain3D
     /// tile's heightmap. <paramref name="heights"/> is row-major and
     /// must have length <c>region.Width * region.Height</c>.
     /// </summary>
-    public void WriteHeights(int x, int y, in TexelRect region, ReadOnlySpan<float> heights)
+    internal void WriteHeights(int x, int y, in TexelRect region, ReadOnlySpan<float> heights)
     {
         RequireNonNegativeTileCoord(x, y, nameof(WriteHeights));
         RequireRegionShape(in region, nameof(WriteHeights));
@@ -282,7 +282,7 @@ public sealed partial class Terrain3D
     /// destination span must have length
     /// <c>region.Width * region.Height</c>.
     /// </summary>
-    public void ReadHeights(int x, int y, in TexelRect region, Span<float> heights)
+    internal void ReadHeights(int x, int y, in TexelRect region, Span<float> heights)
     {
         RequireNonNegativeTileCoord(x, y, nameof(ReadHeights));
         RequireRegionShape(in region, nameof(ReadHeights));
@@ -341,7 +341,7 @@ public sealed partial class Terrain3D
     /// A cell with no spawned tile reports
     /// <see cref="TerrainTileState.Unloaded"/>.
     /// </summary>
-    public TerrainTileState GetTileState(int x, int y)
+    internal TerrainTileState GetTileState(int x, int y)
     {
         RequireNonNegativeTileCoord(x, y, nameof(GetTileState));
         ValidateAttachedTileCoord(x, y, nameof(GetTileState));

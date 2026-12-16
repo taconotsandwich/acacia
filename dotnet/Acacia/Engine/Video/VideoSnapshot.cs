@@ -117,7 +117,7 @@ public readonly struct VideoSnapshot
     /// The backend decoding this surface, chosen per device rather than per
     /// build. <see cref="VideoBackend.Unknown"/> when nothing is loaded.
     /// </summary>
-    public VideoBackend Backend { get; }
+    internal VideoBackend Backend { get; }
 
     /// <summary>
     /// How the picture is scaled into the box the layout gave it. Belongs to

@@ -146,4 +146,4 @@ Package: `acacia-navigation3d`. Zone: runtime.
 
 - `NavigationPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, `acacia::navigation3d`).
 - `bake_all_from_world` collects a world's off-mesh links and area modifiers and bakes every configured agent type.
-- `script`: opt-in script surface re-exporting 3D navigation components, bake, query and tiled streaming types.
+- `script`: opt-in script surface re-exporting 3D navigation components, bake, query and tiled navmesh types.

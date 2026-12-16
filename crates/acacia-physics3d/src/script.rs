@@ -3,7 +3,6 @@
 pub use crate::Collider3D;
 pub use crate::CollisionEvent3D;
 pub use crate::JointBrokenEvent3D;
-pub use crate::JointType3D;
 pub use crate::PhysicsDebugFlags;
 pub use crate::PhysicsHit3D;
 pub use crate::PhysicsOverlap3D;

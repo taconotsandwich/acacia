@@ -6,7 +6,7 @@ namespace Acacia.Engine.Navigation3D;
 /// Counters returned by <see cref="TiledNavMesh.TickStreaming"/>. Mirrors
 /// <c>acacia_navigation3d::StreamingTickResult</c>.
 /// </summary>
-public readonly struct StreamingTickResult
+internal readonly struct StreamingTickResult
 {
     public uint Loaded { get; }
     public uint Unloaded { get; }

@@ -18,7 +18,7 @@ public class TerrainSettingsProbe : AcaciaScript, IStart
 
     public const int SettingCount = 8;
 
-    public static readonly StreamingConfig WrittenStreaming = new()
+    internal static readonly StreamingConfig WrittenStreaming = new()
     {
         LoadDistance = 500.0f,
         HysteresisMargin = 16.0f,

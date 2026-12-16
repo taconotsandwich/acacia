@@ -9,7 +9,7 @@ namespace Acacia.Engine.Navigation;
 /// <c>|</c>.
 /// </summary>
 [Flags]
-public enum NavDebugFlags : uint
+internal enum NavDebugFlags : uint
 {
     None = 0,
     WalkablePolygons = 1 << 0,

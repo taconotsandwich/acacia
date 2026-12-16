@@ -16,7 +16,7 @@ namespace Acacia.Engine.Terrain3D;
 /// Distances are in world-space metres; the memory budget is in
 /// megabytes.
 /// </summary>
-public sealed record StreamingConfig
+internal sealed record StreamingConfig
 {
     private float _loadDistance = 1_000.0f;
     private float _hysteresisMargin = 128.0f;

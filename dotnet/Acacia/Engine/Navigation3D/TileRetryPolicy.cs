@@ -7,7 +7,7 @@ namespace Acacia.Engine.Navigation3D;
 /// <see cref="TileSource"/> failures. Mirrors
 /// <c>acacia_navigation3d::TileRetryPolicy</c>.
 /// </summary>
-public readonly struct TileRetryPolicy
+internal readonly struct TileRetryPolicy
 {
     public uint MaxRetries { get; }
     public uint InitialBackoffMs { get; }

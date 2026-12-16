@@ -319,7 +319,7 @@ public sealed partial class Terrain3D : Component3D
     /// Assigning a new value writes it back and takes effect on the
     /// next streaming tick.
     /// </summary>
-    public StreamingConfig StreamingConfig
+    internal StreamingConfig StreamingConfig
     {
         get
         {
