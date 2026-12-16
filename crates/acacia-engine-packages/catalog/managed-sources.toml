@@ -126,7 +126,6 @@ files = [
   "ContactPoint3D.cs",
   "JointBrokenEvent2D.cs",
   "JointBrokenEvent3D.cs",
-  "NodeLoadedEvent.cs",
   "PhysicsEventPhase.cs",
   "TriggerEvent2D.cs",
   "TriggerEvent3D.cs",
@@ -392,7 +391,6 @@ files = [
   "Serialization/DataValueReader.Values.cs",
   "Serialization/DataValueReader.cs",
   "Serialization/UnknownEnumNameException.cs",
-  "Serialization/DynamicFieldEncoding.cs",
   "Serialization/IgnoreUnknownKeysAttribute.cs",
   "Serialization/ScriptCollectionCodec.Comparers.cs",
   "Serialization/IScriptCollectionWireComparer.cs",
@@ -1073,8 +1071,6 @@ files = [
   "FadeShape.cs",
   "FfiAudioPlayOptionFlags.cs",
   "FfiAudioPlayOptions.cs",
-  "SelectionMode.cs",
-  "StealingMode.cs",
   "AudioVCA.cs",
   "AudioVoice.cs",
   "AudioEffectParameter.cs",
@@ -1116,7 +1112,6 @@ files = [
   "Behavior/BehaviorBindingProblemKind.cs",
   "Behavior/BehaviorContractException.cs",
   "Behavior/ActiveDelayTimer.cs",
-  "Behavior/BehaviorGraphDebug.cs",
   "Behavior/BehaviorGraphHistoryRecorder.cs",
   "Behavior/BehaviorSnapshot.cs",
   "Behavior/BehaviorStateChangeRecord.cs",
@@ -1509,7 +1504,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-navigation"]]
 files = [
-  "Navigation/NavDebugConfig.cs",
   "Navigation/NavDebugFlags.cs",
   "Navigation/NavAreaCosts.cs",
   "Navigation/NavigationErrorCodes.cs",
