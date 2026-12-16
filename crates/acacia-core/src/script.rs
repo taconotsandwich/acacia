@@ -13,6 +13,7 @@ pub use crate::Color;
 pub use crate::Color32;
 pub use crate::CombineMode;
 pub use crate::CursorLockMode;
+pub use crate::FilterMode;
 pub use crate::Frustum;
 pub use crate::NodePose2D;
 pub use crate::NodePose3D;
