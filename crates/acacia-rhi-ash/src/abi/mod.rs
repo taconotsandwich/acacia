@@ -1,33 +1,14 @@
 mod codec;
+mod error;
 mod reflection;
-pub use reflection::VulkanShaderReflection;
-
-use std::{error::Error, fmt};
 
 use acacia_rhi::{PipelineConstant, ShaderAbi};
 
 pub use codec::decode_ash_backend_abi;
 #[cfg(any(feature = "authoring", test))]
 pub use codec::encode_ash_backend_abi;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AshAbiError {
-    reason: String,
-}
-
-impl AshAbiError {
-    pub(crate) fn new(reason: impl Into<String>) -> Self {
-        Self { reason: reason.into() }
-    }
-}
-
-impl fmt::Display for AshAbiError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.reason)
-    }
-}
-
-impl Error for AshAbiError {}
+pub use error::AshAbiError;
+pub use reflection::VulkanShaderReflection;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VulkanTarget {

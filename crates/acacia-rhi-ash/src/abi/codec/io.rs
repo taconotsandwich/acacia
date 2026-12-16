@@ -32,15 +32,14 @@ impl Writer {
         self.bytes(&value.to_le_bytes());
     }
 
-    pub(super) fn count(&mut self, value: usize, field: &str) -> Result<(), AshAbiError> {
-        let value = u32::try_from(value).map_err(|_| AshAbiError::new(format!("Vulkan ABI {field} exceeds u32")))?;
+    pub(super) fn count(&mut self, value: usize, field: &'static str) -> Result<(), AshAbiError> {
+        let value = u32::try_from(value).map_err(|source| AshAbiError::FieldExceedsU32 { field, source })?;
         self.u32(value);
         Ok(())
     }
 
-    pub(super) fn string(&mut self, value: &str, field: &str) -> Result<(), AshAbiError> {
-        let length =
-            u16::try_from(value.len()).map_err(|_| AshAbiError::new(format!("Vulkan ABI {field} exceeds u16")))?;
+    pub(super) fn string(&mut self, value: &str, field: &'static str) -> Result<(), AshAbiError> {
+        let length = u16::try_from(value.len()).map_err(|source| AshAbiError::FieldExceedsU16 { field, source })?;
         self.u16(length);
         self.bytes(value.as_bytes());
         Ok(())
@@ -60,66 +59,76 @@ impl<'a> Reader<'a> {
         self.remaining.is_empty()
     }
 
-    pub(super) fn take(&mut self, count: usize, field: &str) -> Result<&'a [u8], AshAbiError> {
+    pub(super) const fn remaining_len(&self) -> usize {
+        self.remaining.len()
+    }
+
+    pub(super) fn take(&mut self, count: usize, field: &'static str) -> Result<&'a [u8], AshAbiError> {
         if count > self.remaining.len() {
-            return Err(AshAbiError::new(format!("truncated Vulkan ABI {field}")));
+            return Err(AshAbiError::TruncatedField {
+                field,
+                needed: count,
+                remaining: self.remaining.len(),
+            });
         }
         let (value, rest) = self.remaining.split_at(count);
         self.remaining = rest;
         Ok(value)
     }
 
-    pub(super) fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], AshAbiError> {
-        self.take(N, field)?
-            .try_into()
-            .map_err(|_| AshAbiError::new(format!("invalid Vulkan ABI {field}")))
+    pub(super) fn array<const N: usize>(&mut self, field: &'static str) -> Result<[u8; N], AshAbiError> {
+        Ok(self.take(N, field)?.try_into().expect("take returns exactly N bytes"))
     }
 
-    pub(super) fn u8(&mut self, field: &str) -> Result<u8, AshAbiError> {
+    pub(super) fn u8(&mut self, field: &'static str) -> Result<u8, AshAbiError> {
         Ok(self.take(1, field)?[0])
     }
 
-    pub(super) fn u16(&mut self, field: &str) -> Result<u16, AshAbiError> {
+    pub(super) fn u16(&mut self, field: &'static str) -> Result<u16, AshAbiError> {
         Ok(u16::from_le_bytes(self.array(field)?))
     }
 
-    pub(super) fn u32(&mut self, field: &str) -> Result<u32, AshAbiError> {
+    pub(super) fn u32(&mut self, field: &'static str) -> Result<u32, AshAbiError> {
         Ok(u32::from_le_bytes(self.array(field)?))
     }
 
-    pub(super) fn u64(&mut self, field: &str) -> Result<u64, AshAbiError> {
+    pub(super) fn u64(&mut self, field: &'static str) -> Result<u64, AshAbiError> {
         Ok(u64::from_le_bytes(self.array(field)?))
     }
 
-    pub(super) fn count(&mut self, field: &str) -> Result<usize, AshAbiError> {
-        usize::try_from(self.u32(field)?).map_err(|_| AshAbiError::new(format!("Vulkan ABI {field} exceeds usize")))
+    pub(super) fn count(&mut self, field: &'static str) -> Result<usize, AshAbiError> {
+        usize::try_from(self.u32(field)?).map_err(|source| AshAbiError::FieldExceedsUsize { field, source })
     }
 
-    pub(super) fn zero_u16(&mut self, field: &str) -> Result<(), AshAbiError> {
+    pub(super) fn zero_u16(&mut self, field: &'static str) -> Result<(), AshAbiError> {
         if self.u16(field)? == 0 {
             Ok(())
         } else {
-            Err(AshAbiError::new(format!("nonzero Vulkan ABI {field}")))
+            Err(AshAbiError::NonZeroReservedField { field })
         }
     }
 
-    pub(super) fn zero(&mut self, count: usize, field: &str) -> Result<(), AshAbiError> {
+    pub(super) fn zero(&mut self, count: usize, field: &'static str) -> Result<(), AshAbiError> {
         if self.take(count, field)?.iter().all(|byte| *byte == 0) {
             Ok(())
         } else {
-            Err(AshAbiError::new(format!("nonzero Vulkan ABI {field}")))
+            Err(AshAbiError::NonZeroReservedField { field })
         }
     }
 
-    pub(super) fn string(&mut self, field: &str) -> Result<String, AshAbiError> {
+    pub(super) fn string(&mut self, field: &'static str) -> Result<String, AshAbiError> {
         let length = usize::from(self.u16(field)?);
         let value = self.take(length, field)?;
-        String::from_utf8(value.to_vec()).map_err(|_| AshAbiError::new(format!("Vulkan ABI {field} is not UTF-8")))
+        String::from_utf8(value.to_vec()).map_err(|source| AshAbiError::InvalidUtf8 { field, source })
     }
 
     pub(super) fn bounded_capacity(&self, count: usize, minimum_bytes: usize) -> Result<usize, AshAbiError> {
         if count > self.remaining.len() / minimum_bytes {
-            Err(AshAbiError::new("Vulkan ABI collection count exceeds remaining bytes"))
+            Err(AshAbiError::CollectionCountExceedsRemainingBytes {
+                count,
+                minimum_entry_bytes: minimum_bytes,
+                remaining: self.remaining.len(),
+            })
         } else {
             Ok(count)
         }
