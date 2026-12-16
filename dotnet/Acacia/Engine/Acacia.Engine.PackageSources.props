@@ -109,7 +109,6 @@
     <Compile Include="ContactPoint3D.cs" />
     <Compile Include="JointBrokenEvent2D.cs" />
     <Compile Include="JointBrokenEvent3D.cs" />
-    <Compile Include="NodeLoadedEvent.cs" />
     <Compile Include="PhysicsEventPhase.cs" />
     <Compile Include="TriggerEvent2D.cs" />
     <Compile Include="TriggerEvent3D.cs" />
@@ -172,6 +171,8 @@
     <Compile Include="Mathematics/Aabb3D.cs" />
     <Compile Include="Mathematics/AcaciaMath.cs" />
     <Compile Include="Mathematics/BoundsInt.cs" />
+    <Compile Include="Mathematics/BVec2.cs" />
+    <Compile Include="Mathematics/BVec3.cs" />
     <Compile Include="Mathematics/Color.cs" />
     <Compile Include="Mathematics/Color32.cs" />
     <Compile Include="Mathematics/Frustum.cs" />
@@ -375,7 +376,6 @@
     <Compile Include="Serialization/DataValueReader.Values.cs" />
     <Compile Include="Serialization/DataValueReader.cs" />
     <Compile Include="Serialization/UnknownEnumNameException.cs" />
-    <Compile Include="Serialization/DynamicFieldEncoding.cs" />
     <Compile Include="Serialization/IgnoreUnknownKeysAttribute.cs" />
     <Compile Include="Serialization/ScriptCollectionCodec.Comparers.cs" />
     <Compile Include="Serialization/IScriptCollectionWireComparer.cs" />
@@ -1052,8 +1052,6 @@
     <Compile Include="FadeShape.cs" />
     <Compile Include="FfiAudioPlayOptionFlags.cs" />
     <Compile Include="FfiAudioPlayOptions.cs" />
-    <Compile Include="SelectionMode.cs" />
-    <Compile Include="StealingMode.cs" />
     <Compile Include="AudioVCA.cs" />
     <Compile Include="AudioVoice.cs" />
     <Compile Include="AudioEffectParameter.cs" />
@@ -1092,7 +1090,6 @@
     <Compile Include="Behavior/BehaviorBindingProblemKind.cs" />
     <Compile Include="Behavior/BehaviorContractException.cs" />
     <Compile Include="Behavior/ActiveDelayTimer.cs" />
-    <Compile Include="Behavior/BehaviorGraphDebug.cs" />
     <Compile Include="Behavior/BehaviorGraphHistoryRecorder.cs" />
     <Compile Include="Behavior/BehaviorSnapshot.cs" />
     <Compile Include="Behavior/BehaviorStateChangeRecord.cs" />
@@ -1442,7 +1439,6 @@
     <Compile Include="Navigation2D/NavPath2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION;'))))">
-    <Compile Include="Navigation/NavDebugConfig.cs" />
     <Compile Include="Navigation/NavDebugFlags.cs" />
     <Compile Include="Navigation/NavAreaCosts.cs" />
     <Compile Include="Navigation/NavigationErrorCodes.cs" />
@@ -1932,7 +1928,6 @@
     <Compile Include="Enablement/Terrain3D.g.cs" />
     <Compile Include="Terrain3D/TerrainDataAsset.cs" />
     <Compile Include="Terrain3D/TerrainTileDataAsset.cs" />
-    <Compile Include="Terrain3D/TerrainEditor.cs" />
     <Compile Include="Terrain3D/TerrainStreamingSource.cs" />
     <Compile Include="Enablement/TerrainStreamingSource.g.cs" />
   </ItemGroup>

@@ -4,7 +4,6 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 rust_module = "physics2d"
-public = true
 variants = ["Fixed", "Revolute", "Prismatic", "Distance", "Spring"]
 
 [[types]]

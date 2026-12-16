@@ -121,4 +121,4 @@ Package: `acacia-audio`. Zone: runtime.
 
 - `AudioEventLoader` and the `schema` loaders, registered with the
   `AssetServer` by `AudioPlugin` in `acacia-audio-event`.
-- `script`: opt-in script surface re-exporting audio event asset and mode types.
+- `script`: opt-in script surface re-exporting audio event asset types.

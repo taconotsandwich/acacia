@@ -383,12 +383,8 @@ fn write_usings(out: &mut String, all_usings: &BTreeMap<String, Option<BTreeSet<
     for (u, conditions) in all_usings {
         match conditions {
             Some(conditions) if !conditions.is_empty() => {
-                writeln!(
-                    out,
-                    "#if {}",
-                    conditions.iter().copied().collect::<Vec<_>>().join(" || ")
-                )
-                .unwrap();
+                let atoms: BTreeSet<&str> = conditions.iter().flat_map(|c| c.split(" || ")).collect();
+                writeln!(out, "#if {}", atoms.into_iter().collect::<Vec<_>>().join(" || ")).unwrap();
                 writeln!(out, "using {u};").unwrap();
                 out.push_str("#endif\n");
             }

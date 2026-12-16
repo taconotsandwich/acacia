@@ -200,7 +200,6 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiJoint"
         | "FfiPhysicsQuery"
         | "FfiRaycastHit"
-        | "BVec3"
         | "FfiRigidbody3D" => Some("acacia-physics3d"),
         "FfiColliderProps2D"
         | "FfiCircleCollider2D"
@@ -210,7 +209,6 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiJoint2D"
         | "FfiPhysicsQuery2D"
         | "FfiRaycastHit2D"
-        | "BVec2"
         | "FfiRigidbody2D" => Some("acacia-physics2d"),
         "BodyType" => Some("internal-physics"),
         "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => Some("acacia-input"),
@@ -252,6 +250,8 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "StatusCode"
         | "FfiColor"
         | "Color"
+        | "BVec2"
+        | "BVec3"
         | "ValueShape"
         | "FfiEngineEvent"
         | "FfiEngineEventBatchInfo"

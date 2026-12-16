@@ -384,6 +384,9 @@
     <Compile Include="Terrain2D/Terrain2DCreation.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DPointOverlay.cs" AcaciaEnginePackages="acacia-terrain2d" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
+    <Compile Include="Terrain3D/TerrainEditor.cs" AcaciaEnginePackages="acacia-terrain3d" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))))">
     <Compile Include="Tilemap3D/EditorTileData3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
   </ItemGroup>

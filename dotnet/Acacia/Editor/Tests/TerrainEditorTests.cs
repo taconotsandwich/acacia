@@ -1,18 +1,22 @@
-// Tests for `Acacia.Engine.Terrain3D.TerrainEditor`.
+// Tests for `Acacia.Editor.Terrain3D.TerrainEditor`.
 //
 // Invalid argument and detached-terrain checks are handled entirely
 // in managed code before the edit-mode probe or authoring FFI calls.
 // Live authoring calls are covered by the cross-crate integration
 // suite in a process that hosts the native FFI.
 using System.Numerics;
-using Acacia.Engine.Terrain3D;
+using System.Runtime.CompilerServices;
+using Acacia.Editor.Terrain3D;
+using Acacia.Engine;
 using Xunit;
+using Terrain3DComponent = Acacia.Engine.Terrain3D.Terrain3D;
 
-namespace Acacia.Engine.Tests;
+namespace Acacia.Editor.Tests;
 
 public class TerrainEditorTests
 {
-    private static Terrain3D.Terrain3D NewBareTerrain() => new(default);
+    private static Terrain3DComponent NewBareTerrain() =>
+        (Terrain3DComponent)RuntimeHelpers.GetUninitializedObject(typeof(Terrain3DComponent));
 
     // -----------------------------------------------------------------
     // Validation: argument-shape failures throw before any FFI call.
@@ -67,7 +71,7 @@ public class TerrainEditorTests
     }
 
     /// <summary>
-    /// Indices at or above <see cref="Terrain3D.Terrain3D.MaxLayers"/>
+    /// Indices at or above <see cref="Terrain3DComponent.MaxLayers"/>
     /// can never resolve to a real splat channel. The C# guard throws
     /// before the FFI call so a multi-layer paint loop fails loudly
     /// instead of silently no-op'ing.
@@ -79,17 +83,17 @@ public class TerrainEditorTests
         // out-of-range value (MaxLayers + 1) — neither index has a
         // backing splat channel.
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            TerrainEditor.Paint(NewBareTerrain(), Vector3.Zero, Terrain3D.Terrain3D.MaxLayers, 1.0f, 0.5f, 0.5f)
+            TerrainEditor.Paint(NewBareTerrain(), Vector3.Zero, Terrain3DComponent.MaxLayers, 1.0f, 0.5f, 0.5f)
         );
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            TerrainEditor.Paint(NewBareTerrain(), Vector3.Zero, Terrain3D.Terrain3D.MaxLayers + 1, 1.0f, 0.5f, 0.5f)
+            TerrainEditor.Paint(NewBareTerrain(), Vector3.Zero, Terrain3DComponent.MaxLayers + 1, 1.0f, 0.5f, 0.5f)
         );
     }
 
     /// <summary>
     /// The largest valid index (<c>MaxLayers - 1</c>) must pass the
     /// C# bounds check. The downstream FFI call still surfaces as
-    /// <see cref="InvalidOperationException"/> here because the bare
+    /// <see cref="InvalidEntityException"/> here because the bare
     /// terrain has a dangling entity — the point of this test is to
     /// prove the bounds guard does not reject a legal index.
     /// </summary>
@@ -101,7 +105,7 @@ public class TerrainEditorTests
         // is the expected outcome here because the bare terrain has
         // the dangling default entity and validation stops before FFI.
         Assert.Throws<InvalidEntityException>(() =>
-            TerrainEditor.Paint(NewBareTerrain(), Vector3.Zero, Terrain3D.Terrain3D.MaxLayers - 1, 1.0f, 0.5f, 0.5f)
+            TerrainEditor.Paint(NewBareTerrain(), Vector3.Zero, Terrain3DComponent.MaxLayers - 1, 1.0f, 0.5f, 0.5f)
         );
     }
 

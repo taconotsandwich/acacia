@@ -31,12 +31,33 @@ fn parses_typed_and_builtin_tracks() {
     assert_eq!(pos.value_type.as_deref(), Some("Vec3"));
     assert_eq!(pos.binder, "Transform3DPositionBinder");
     assert!(!pos.builtin);
+    assert!(pos.public);
 
     let act = &api.track_types[1];
     assert_eq!(act.name, "Activation");
     assert!(act.builtin);
+    assert!(act.public);
     assert!(act.target_component.is_none());
     assert!(act.value_type.is_none());
+}
+
+#[test]
+fn parses_internal_binder_visibility() {
+    let api = parse(
+        r#"
+        [[track_types]]
+        name = "Transform2DPosition"
+        target_component = "Transform2D"
+        target_property = "translation"
+        value_type = "Vec2"
+        binder = "Transform2DPositionBinder"
+        public = false
+        "#,
+        "test".into(),
+    )
+    .expect("parse ok");
+
+    assert!(!api.track_types[0].public);
 }
 
 #[test]

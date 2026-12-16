@@ -67,6 +67,14 @@ pub struct TrackTypeDef {
 
     /// C# binder class name. Required.
     pub binder: String,
+
+    /// Whether the generated C# binder class is `public` (default) or `internal`.
+    #[serde(default = "default_public")]
+    pub public: bool,
+}
+
+fn default_public() -> bool {
+    true
 }
 
 /// Load a timeline TOML file from disk.

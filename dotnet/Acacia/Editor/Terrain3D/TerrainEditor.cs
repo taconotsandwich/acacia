@@ -22,8 +22,10 @@
 // the brush, and updating the upload-system handshake.
 #nullable enable
 using System.Numerics;
+using Acacia.Engine;
+using Terrain3DComponent = Acacia.Engine.Terrain3D.Terrain3D;
 
-namespace Acacia.Engine.Terrain3D;
+namespace Acacia.Editor.Terrain3D;
 
 /// <summary>
 /// Static editor-only API for modifying terrain.
@@ -36,7 +38,7 @@ public static class TerrainEditor
     /// (default 1.0 m) with a constant falloff — the
     /// implicit shape for an absolute setter.
     /// </summary>
-    public static void SetHeight(Terrain3D terrain, Vector3 position, float height, float radius = 1.0f)
+    public static void SetHeight(Terrain3DComponent terrain, Vector3 position, float height, float radius = 1.0f)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -61,7 +63,7 @@ public static class TerrainEditor
     /// Add to the height at a position (positive
     /// <paramref name="delta"/> = raise, negative = lower).
     /// </summary>
-    public static void AddHeight(Terrain3D terrain, Vector3 position, float delta, float radius, float falloff)
+    public static void AddHeight(Terrain3DComponent terrain, Vector3 position, float delta, float radius, float falloff)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -87,7 +89,7 @@ public static class TerrainEditor
     /// toward the average of its 8 immediate neighbours; the
     /// strength is multiplied by per-vertex brush intensity.
     /// </summary>
-    public static void Smooth(Terrain3D terrain, Vector3 position, float radius, float strength)
+    public static void Smooth(Terrain3DComponent terrain, Vector3 position, float radius, float strength)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -111,7 +113,13 @@ public static class TerrainEditor
     /// <summary>
     /// Flatten terrain to a target height within a radius.
     /// </summary>
-    public static void Flatten(Terrain3D terrain, Vector3 position, float targetHeight, float radius, float strength)
+    public static void Flatten(
+        Terrain3DComponent terrain,
+        Vector3 position,
+        float targetHeight,
+        float radius,
+        float strength
+    )
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -145,13 +153,13 @@ public static class TerrainEditor
     /// <summary>
     /// Paint a splatmap layer at a position. <paramref name="layerIndex"/>
     /// must be in <c>[0, min(terrain.LayerCount, Terrain3D.MaxLayers))</c>.
-    /// Indices at or above <see cref="Terrain3D.MaxLayers"/> can never
+    /// Indices at or above <see cref="Terrain3DComponent.MaxLayers"/> can never
     /// resolve to a real splat channel (4 splatmap chunks x 4 RGBA
     /// channels = 16 slots), so rejecting them up front prevents the
     /// FFI from silently no-op'ing on a non-existent layer.
     /// </summary>
     public static void Paint(
-        Terrain3D terrain,
+        Terrain3DComponent terrain,
         Vector3 position,
         int layerIndex,
         float radius,
@@ -164,11 +172,11 @@ public static class TerrainEditor
         ValidateStrength(strength);
         if (layerIndex < 0)
             throw new ArgumentOutOfRangeException(nameof(layerIndex), "layerIndex must be non-negative");
-        if (layerIndex >= Terrain3D.MaxLayers)
+        if (layerIndex >= Terrain3DComponent.MaxLayers)
             throw new ArgumentOutOfRangeException(
                 nameof(layerIndex),
                 $"layerIndex {layerIndex} exceeds Terrain3D.MaxLayers "
-                    + $"({Terrain3D.MaxLayers}); the splatmap backing store "
+                    + $"({Terrain3DComponent.MaxLayers}); the splatmap backing store "
                     + "has only 16 channels (4 chunks x 4 RGBA)."
             );
         if (!float.IsFinite(falloff) || falloff < 0.0f)
@@ -199,7 +207,7 @@ public static class TerrainEditor
     /// hole vertices and the Rapier heightfield substitutes
     /// <c>f32::MIN</c>.
     /// </summary>
-    public static void SetHole(Terrain3D terrain, Vector3 position, float radius, bool isHole)
+    public static void SetHole(Terrain3DComponent terrain, Vector3 position, float radius, bool isHole)
     {
         Validate(terrain, position);
         ValidateRadius(radius);
@@ -234,7 +242,7 @@ public static class TerrainEditor
         }
     }
 
-    private static void Validate(Terrain3D terrain, Vector3 position)
+    private static void Validate(Terrain3DComponent terrain, Vector3 position)
     {
         ArgumentNullException.ThrowIfNull(terrain);
         if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))

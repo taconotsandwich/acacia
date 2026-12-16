@@ -129,6 +129,64 @@ fn manually_defined_mathematics_color_is_not_redeclared_and_imports_its_namespac
 }
 
 #[test]
+fn manually_defined_mathematics_bvecs_are_not_redeclared_and_import_their_namespace() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "BVec2"
+            kind = "struct"
+            namespace = "Acacia.Engine.Mathematics"
+            fields = [
+                { name = "x", type = "u8" },
+                { name = "y", type = "u8" },
+            ]
+
+            [[types]]
+            name = "BVec3"
+            kind = "struct"
+            namespace = "Acacia.Engine.Mathematics"
+            fields = [
+                { name = "x", type = "u8" },
+                { name = "y", type = "u8" },
+                { name = "z", type = "u8" },
+            ]
+
+            [[types]]
+            name = "Rigidbody2D"
+            csharp_name = "FfiRigidbody2D"
+            kind = "struct"
+            fields = [{ name = "freeze_position", type = "BVec2" }]
+
+            [[types]]
+            name = "Rigidbody3D"
+            csharp_name = "FfiRigidbody3D"
+            kind = "struct"
+            fields = [{ name = "freeze_position", type = "BVec3" }]
+        "#,
+    )
+    .unwrap();
+
+    let files = emit_csharp_ffi_types(&model);
+    let (_, content) = &files[0];
+
+    assert!(!content.contains("struct BVec2"));
+    assert!(!content.contains("struct BVec3"));
+    assert!(content.contains(concat!(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED",
+        " || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D",
+        " || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\n",
+        "using Acacia.Engine.Mathematics;\n",
+        "#endif\n",
+    )));
+    assert!(content.contains("    public BVec2 FreezePosition;\n"));
+    assert!(content.contains("    public BVec3 FreezePosition;\n"));
+}
+
+#[test]
 fn target_library_entry_point_and_nuint_are_emitted() {
     let model = ApiModel::load_str(
         r#"

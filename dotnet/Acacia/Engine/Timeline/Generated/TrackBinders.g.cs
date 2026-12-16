@@ -12,7 +12,7 @@ namespace Acacia.Engine.Timeline;
 /// Drives <c>Transform3D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class Transform3DPositionBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
+internal sealed class Transform3DPositionBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalPosition</c>
@@ -55,7 +55,7 @@ public sealed class Transform3DPositionBinder : ITrackBinder<Vector3>, ITimeline
 /// Drives <c>Transform3D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Quaternion&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder
+internal sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalRotation</c>
@@ -98,7 +98,7 @@ public sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITimel
 /// Drives <c>Transform3D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class Transform3DScaleBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
+internal sealed class Transform3DScaleBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalScale</c>
@@ -203,7 +203,7 @@ public sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpoint
 /// Drives <c>Transform2D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+internal sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalPosition</c>
@@ -246,7 +246,7 @@ public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimeline
 /// Drives <c>Transform2D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;float&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder
+internal sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalRotation</c>
@@ -289,7 +289,7 @@ public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCh
 /// Drives <c>Transform2D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector2&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class Transform2DScaleBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
+internal sealed class Transform2DScaleBinder : ITrackBinder<Vector2>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform2D.LocalScale</c>

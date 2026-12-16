@@ -211,6 +211,36 @@ fn register_entry_calls_register_for_every_track_type() {
     assert!(binders.contains("TimelineRegistry.Register<ActivationBinder>(BuiltinTrackTypeId.Activation.AsHandle())"));
 }
 
+#[test]
+fn binder_visibility_respects_public_flag() {
+    let api = parse(
+        r#"
+        [[track_types]]
+        name = "Transform3DRotation"
+        target_component = "Transform3D"
+        target_property = "rotation"
+        value_type = "Quat"
+        binder = "Transform3DRotationBinder"
+        public = false
+
+        [[track_types]]
+        name = "Activation"
+        builtin = true
+        binder = "ActivationBinder"
+        public = false
+        "#,
+        "test".into(),
+    )
+    .unwrap();
+    let binders = files_by_name(&emit(&api), "TrackBinders.g.cs");
+    assert!(binders.contains(
+        "internal sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder"
+    ));
+    assert!(
+        binders.contains("internal sealed partial class ActivationBinder : ITrackBinder, ITimelineCheckpointBinder")
+    );
+}
+
 fn files_by_name(files: &[(String, String)], name: &str) -> String {
     files.iter().find(|(p, _)| p == name).expect("expected file").1.clone()
 }

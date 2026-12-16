@@ -115,4 +115,4 @@ Package: `acacia-navigation`. Zone: runtime.
 
 - `install_navigation_runtime`, called from the plugins of
   `acacia-navigation2d` and `acacia-navigation3d`.
-- `script`: opt-in script surface re-exporting `NavAreaCosts`, `NavDebugConfig` and `NavDebugFlags`.
+- `script`: opt-in script surface re-exporting `NavAreaCosts` and `NavDebugFlags`.

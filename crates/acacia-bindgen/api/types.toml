@@ -60,7 +60,6 @@ fields = [
 [[types]]
 name = "Vec3"
 kind = "struct"
-public = true
 fields = [
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
