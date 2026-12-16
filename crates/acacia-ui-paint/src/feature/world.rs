@@ -216,7 +216,7 @@ impl AcaciaRenderFeature for AcaciaUIWorldSpaceFeature {
     }
 
     fn name(&self) -> &str {
-        "UI World-Space"
+        "UI World Space"
     }
 
     fn description(&self) -> &str {

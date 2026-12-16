@@ -82,7 +82,7 @@ impl AcaciaRenderFeature for AcaciaVolumetricFeature {
     }
 
     fn name(&self) -> &str {
-        "Volumetric Lighting"
+        "Volumetric Fog"
     }
 
     fn description(&self) -> &str {

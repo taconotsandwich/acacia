@@ -98,7 +98,7 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
     }
 
     fn name(&self) -> &str {
-        "Deferred Decals"
+        "Decals"
     }
 
     fn description(&self) -> &str {
