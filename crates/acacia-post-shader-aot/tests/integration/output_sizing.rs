@@ -4,9 +4,9 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    AcaciaRenderPipeline as GpuPipeline, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipelineDescriptor,
-    ShaderModuleDescriptor, TexelCopyTextureInfo, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{

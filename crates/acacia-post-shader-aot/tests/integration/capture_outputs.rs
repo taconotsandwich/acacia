@@ -5,7 +5,7 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::CompareFunction;
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    AcaciaRenderPipeline as GpuPipeline, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
     RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{

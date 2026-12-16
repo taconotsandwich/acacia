@@ -7,9 +7,9 @@ use acacia_core::CompareFunction;
 use acacia_ecs::Resource;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    AcaciaRenderPipeline as GpuPipeline, BindGroupLayout, Buffer, ComputePipeline, ComputePipelineDescriptor,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipelineDescriptor,
-    ShaderModuleDescriptor, VertexState,
+    BindGroupLayout, Buffer, ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    VertexState,
 };
 use acacia_render::RenderTargetSettings;
 use acacia_rhi::{

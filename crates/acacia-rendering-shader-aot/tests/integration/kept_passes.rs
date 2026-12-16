@@ -9,9 +9,9 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    AcaciaRenderPipeline as GpuPipeline, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer,
-    BufferBinding, ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding, ComputePipeline,
+    ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{

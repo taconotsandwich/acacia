@@ -10,8 +10,8 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::CompareFunction;
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    AcaciaRenderPipeline as GpuPipeline, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BufferInitDescriptor,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipelineDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BufferInitDescriptor, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
     ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, TextureStore};
