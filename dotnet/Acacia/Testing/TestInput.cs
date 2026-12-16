@@ -1,5 +1,7 @@
 using System.Text.Json;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
 using Acacia.Engine;
+#endif
 
 namespace Acacia.Testing;
 
