@@ -1596,7 +1596,7 @@ files = [
   "Networking/FfiNetworkInputAck.cs",
   "Networking/Network.InputAck.cs",
   "Networking/NetworkInputAck.cs",
-  "Networking/Network.Interest.cs",
+  "Networking/NetworkInterest.cs",
   "Networking/NetworkVisibility.cs",
   "Networking/ChannelKind.cs",
   "Networking/ClientId.cs",

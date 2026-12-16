@@ -1501,7 +1501,7 @@
     <Compile Include="Networking/FfiNetworkInputAck.cs" />
     <Compile Include="Networking/Network.InputAck.cs" />
     <Compile Include="Networking/NetworkInputAck.cs" />
-    <Compile Include="Networking/Network.Interest.cs" />
+    <Compile Include="Networking/NetworkInterest.cs" />
     <Compile Include="Networking/NetworkVisibility.cs" />
     <Compile Include="Networking/ChannelKind.cs" />
     <Compile Include="Networking/ClientId.cs" />

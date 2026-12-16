@@ -53,7 +53,7 @@ public sealed partial class ConformanceActor : AcaciaScript, IAwake, IOnDestroy
     }
 
     [ServerRpc]
-    private void SetHidden(bool hidden) => Network.Interest.Track(
+    private void SetHidden(bool hidden) => NetworkInterest.Track(
         Node, Vector3.Zero, hidden ? NetworkVisibility.OwnerOnly : NetworkVisibility.Always);
 
     [ServerRpc]
