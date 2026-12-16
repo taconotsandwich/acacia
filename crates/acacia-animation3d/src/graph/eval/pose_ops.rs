@@ -2,7 +2,8 @@ use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 
 use crate::clip_source::ClipSampleError;
 use crate::graph::node::{
-    FootPlacementConfig, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping, MotionMatchConfig,
+    AnimationFootPlacementSettings, LOOK_AT_BONE_STATE_BYTES, LookAtConfig, MirrorAxis, MirrorMapping,
+    MotionMatchConfig,
 };
 use crate::graph::parameter::AnimationParameters;
 #[cfg(feature = "physics")]
@@ -299,7 +300,7 @@ struct Leg {
 #[cfg(not(feature = "physics"))]
 pub(super) fn apply_foot_placement(
     _pose: &mut PoseBuffer,
-    _config: &FootPlacementConfig,
+    _config: &AnimationFootPlacementSettings,
     _state: &mut [u8],
     _state_offset: u32,
     ctx: &EvalContext<'_>,
@@ -317,7 +318,7 @@ pub(super) fn apply_foot_placement(
 #[cfg(feature = "physics")]
 pub(super) fn apply_foot_placement(
     pose: &mut PoseBuffer,
-    config: &FootPlacementConfig,
+    config: &AnimationFootPlacementSettings,
     state: &mut [u8],
     state_offset: u32,
     ctx: &EvalContext<'_>,

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::graph::descriptor::*;
-use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, PlaySync, StateTarget};
+use crate::graph::eval::{AnimationRestart, AnimationSync, FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 use acacia_curve::Ease;
 
@@ -55,7 +55,7 @@ fn a_fade_blends_by_its_curve() {
 #[test]
 fn restart_enters_the_state_again_and_continue_keeps_its_clock() {
     let continued = PlayStateOptions {
-        restart: PlayRestart::Continue,
+        restart: AnimationRestart::Continue,
         ..PlayStateOptions::default()
     };
     let mut scene = Scene::new();
@@ -83,7 +83,7 @@ fn continue_on_another_state_enters_it() {
     scene.animator.play_state(
         FALL,
         PlayStateOptions {
-            restart: PlayRestart::Continue,
+            restart: AnimationRestart::Continue,
             ..PlayStateOptions::default()
         },
     );
@@ -99,7 +99,7 @@ fn sync_starts_the_state_at_the_time_of_the_one_it_leaves() {
     scene.animator.play_state(
         FALL,
         PlayStateOptions {
-            sync: PlaySync::NormalizedTime,
+            sync: AnimationSync::NormalizedTime,
             ..PlayStateOptions::default()
         },
     );

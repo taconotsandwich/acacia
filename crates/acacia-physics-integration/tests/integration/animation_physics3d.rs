@@ -3,7 +3,7 @@
 
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
-use acacia_animation3d::ragdoll::{RagdollBone, RagdollMapping};
+use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollMapping};
 use acacia_animation3d::{
     AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton, SkinningData,
 };
@@ -119,7 +119,7 @@ fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
     app.world.insert(
         controller,
         RagdollMapping {
-            bones: vec![RagdollBone {
+            bones: vec![RagdollBoneBinding {
                 bone_index: 1,
                 body,
                 body_from_bone: BoneTransform {

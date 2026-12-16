@@ -1,6 +1,6 @@
 use super::*;
 use acacia_animation3d::AnimationClip;
-use acacia_animation3d::clip_source::ClipSource;
+use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::montage::{
     BlendParams, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
     MontageSource, SlotReplacement,
@@ -29,7 +29,7 @@ fn execute_import(request: &ImportExecuteRequest) -> Result<ImportResult, AssetR
 fn descriptor(clip: AssetId, second_end: f32) -> MontageDescriptor {
     let section = |name: &str, start, end, next: Option<&str>, events| MontageSectionDescriptor {
         name: name.into(),
-        clip: ClipSource {
+        clip: AnimationClipSource {
             clip_id: clip,
             retarget_map: None,
         },

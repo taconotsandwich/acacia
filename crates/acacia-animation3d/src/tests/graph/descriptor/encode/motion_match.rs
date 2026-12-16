@@ -3,7 +3,7 @@
 //! checked-in fixture byte for byte.
 
 use super::*;
-use crate::graph::descriptor::{DescriptorCompileError, ParameterKind, compile_descriptor};
+use crate::graph::descriptor::{AnimationParameterKind, DescriptorCompileError, compile_descriptor};
 use crate::graph::node::GraphNode;
 
 const FIXTURE: &[u8] = include_bytes!("../../../../../tests/fixtures/animation-graph-motion-match.bin");
@@ -17,16 +17,16 @@ fn steering_graph() -> AnimationGraphDescriptor {
             parameter(
                 1,
                 "desiredVelocity",
-                ParameterKind::Vec3,
+                AnimationParameterKind::Vec3,
                 Value::Vec3(Vec3::new(0.0, 0.0, 1.5)),
             ),
-            parameter(2, "desiredFacing", ParameterKind::Vec3, Value::Vec3(Vec3::X)),
+            parameter(2, "desiredFacing", AnimationParameterKind::Vec3, Value::Vec3(Vec3::X)),
         ],
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::MotionMatch {
             id: AnimationNodeId(1),
             database_id: asset("motion-db:steering"),
-            config: AnimationMotionMatchDescriptor {
+            config: AnimationMotionMatchNodeDescriptor {
                 pose_weight: 0.8,
                 trajectory_weight: 1.3,
                 query_rate: 4,
@@ -42,7 +42,7 @@ fn steering_graph() -> AnimationGraphDescriptor {
     }
 }
 
-fn motion_match(graph: &mut AnimationGraphDescriptor) -> &mut AnimationMotionMatchDescriptor {
+fn motion_match(graph: &mut AnimationGraphDescriptor) -> &mut AnimationMotionMatchNodeDescriptor {
     let AnimationNodeDescriptor::MotionMatch { config, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
@@ -100,7 +100,7 @@ fn compilation_rejects_invalid_steering() {
     }
 
     let mut graph = steering_graph();
-    graph.parameters[1].kind = ParameterKind::Float;
+    graph.parameters[1].kind = AnimationParameterKind::Float;
     graph.parameters[1].default_value = Value::from_f32(1.0);
     let error = compile_descriptor(&graph).unwrap_err();
     assert!(
@@ -108,8 +108,8 @@ fn compilation_rejects_invalid_steering() {
             error,
             DescriptorCompileError::ParameterKindMismatch {
                 id: 2,
-                expected: ParameterKind::Vec3,
-                actual: ParameterKind::Float,
+                expected: AnimationParameterKind::Vec3,
+                actual: AnimationParameterKind::Float,
             }
         ),
         "{error}"

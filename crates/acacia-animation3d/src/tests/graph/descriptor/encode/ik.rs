@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::graph::descriptor::decode::AnimationGraphDecodeError;
-use crate::graph::descriptor::{DescriptorCompileError, ParameterKind, compile_descriptor};
-use crate::graph::node::{FBIKRootBehavior, GraphNode};
+use crate::graph::descriptor::{AnimationParameterKind, DescriptorCompileError, compile_descriptor};
+use crate::graph::node::{FullBodyIKRootBehavior, GraphNode};
 
 const FIXTURE: &[u8] = include_bytes!("../../../../../tests/fixtures/animation-graph-ik.bin");
 
@@ -16,10 +16,25 @@ fn ik_graph() -> AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: asset("skeleton:ik"),
         parameters: vec![
-            parameter(1, "target", ParameterKind::Vec3, Value::Vec3(Vec3::new(0.5, 1.5, 0.25))),
-            parameter(2, "pole", ParameterKind::Vec3, Value::Vec3(Vec3::new(0.0, 1.0, 2.0))),
-            parameter(3, "weight", ParameterKind::Float, Value::from_f32(1.0)),
-            parameter(4, "targetRotation", ParameterKind::Vec3, Value::Vec3(Vec3::ZERO)),
+            parameter(
+                1,
+                "target",
+                AnimationParameterKind::Vec3,
+                Value::Vec3(Vec3::new(0.5, 1.5, 0.25)),
+            ),
+            parameter(
+                2,
+                "pole",
+                AnimationParameterKind::Vec3,
+                Value::Vec3(Vec3::new(0.0, 1.0, 2.0)),
+            ),
+            parameter(3, "weight", AnimationParameterKind::Float, Value::from_f32(1.0)),
+            parameter(
+                4,
+                "targetRotation",
+                AnimationParameterKind::Vec3,
+                Value::Vec3(Vec3::ZERO),
+            ),
         ],
         slots: Vec::new(),
         nodes: vec![
@@ -31,7 +46,7 @@ fn ik_graph() -> AnimationGraphDescriptor {
             AnimationNodeDescriptor::IKChain {
                 id: AnimationNodeId(2),
                 input: AnimationNodeId(1),
-                config: AnimationChainIKDescriptor {
+                config: AnimationIKChainNodeDescriptor {
                     bone_chain: vec![1, 2, 3, 4],
                     target_parameter: AnimationParameterId(1),
                     pole_parameter: Some(AnimationParameterId(2)),
@@ -45,7 +60,7 @@ fn ik_graph() -> AnimationGraphDescriptor {
             AnimationNodeDescriptor::FullBodyIK {
                 id: AnimationNodeId(3),
                 input: AnimationNodeId(2),
-                effectors: vec![AnimationFBIKEffectorDescriptor {
+                effectors: vec![AnimationFullBodyIKEffectorDescriptor {
                     bone_index: 4,
                     target_position_parameter: AnimationParameterId(1),
                     target_rotation_parameter: AnimationParameterId(4),
@@ -54,23 +69,23 @@ fn ik_graph() -> AnimationGraphDescriptor {
                     strength: 0.75,
                     chain_depth: 3,
                 }],
-                bone_settings: vec![FBIKBoneSetting {
+                bone_settings: vec![AnimationFullBodyIKBoneSetting {
                     bone_index: 2,
                     rotation_stiffness: 0.25,
                     position_stiffness: 0.1,
                     preferred_angles: Vec3::new(10.0, 0.0, -5.0),
                     use_preferred_angles: true,
-                    x_limit: AxisLimit::Free,
-                    y_limit: AxisLimit::Locked,
-                    z_limit: AxisLimit::Limited { min: -30.0, max: 45.0 },
+                    x_limit: AnimationAxisLimit::Free,
+                    y_limit: AnimationAxisLimit::Locked,
+                    z_limit: AnimationAxisLimit::Limited { min: -30.0, max: 45.0 },
                 }],
-                solver: FBIKSolverSettings {
+                solver: AnimationFullBodyIKSolverSettings {
                     iterations: 10,
                     mass_multiplier: 1.2,
                     allow_stretch: false,
                     max_angle: 60.0,
                     over_relaxation: 1.1,
-                    root_behavior: FBIKRootBehavior::Pinned,
+                    root_behavior: FullBodyIKRootBehavior::Pinned,
                 },
             },
         ],
@@ -78,7 +93,7 @@ fn ik_graph() -> AnimationGraphDescriptor {
     }
 }
 
-fn z_limit(graph: &mut AnimationGraphDescriptor) -> &mut AxisLimit {
+fn z_limit(graph: &mut AnimationGraphDescriptor) -> &mut AnimationAxisLimit {
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut graph.nodes[2] else {
         unreachable!();
     };
@@ -109,9 +124,9 @@ fn pole_and_axis_limits_reach_the_runtime_nodes() {
     assert_eq!(
         [setting.x_limit, setting.y_limit, setting.z_limit],
         [
-            AxisLimit::Free,
-            AxisLimit::Locked,
-            AxisLimit::Limited { min: -30.0, max: 45.0 },
+            AnimationAxisLimit::Free,
+            AnimationAxisLimit::Locked,
+            AnimationAxisLimit::Limited { min: -30.0, max: 45.0 },
         ]
     );
 }
@@ -125,7 +140,7 @@ fn compilation_rejects_invalid_axis_limits() {
         (f32::NEG_INFINITY, 0.0),
     ] {
         let mut graph = ik_graph();
-        *z_limit(&mut graph) = AxisLimit::Limited { min, max };
+        *z_limit(&mut graph) = AnimationAxisLimit::Limited { min, max };
 
         let error = compile_descriptor(&graph).unwrap_err();
 
@@ -151,8 +166,8 @@ fn compilation_rejects_a_pole_that_is_not_vec3() {
             error,
             DescriptorCompileError::ParameterKindMismatch {
                 id: 3,
-                expected: ParameterKind::Vec3,
-                actual: ParameterKind::Float,
+                expected: AnimationParameterKind::Vec3,
+                actual: AnimationParameterKind::Float,
             }
         ),
         "{error}"
@@ -181,7 +196,7 @@ fn unknown_axis_limit_tags_fail_to_decode() {
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut graph.nodes[2] else {
         unreachable!();
     };
-    bone_settings[0].y_limit = AxisLimit::Free;
+    bone_settings[0].y_limit = AnimationAxisLimit::Free;
     let free = encode_animation_graph_descriptor(&graph);
     let tag = locked
         .iter()

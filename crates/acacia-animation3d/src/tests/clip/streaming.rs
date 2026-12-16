@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode, RootMotionTrack};
-use crate::{BoneTransform, ClipSamplingScratch, ClipSource, MorphTrack, PoseBuffer, Skeleton};
+use crate::{AnimationClipSource, BoneTransform, ClipSamplingScratch, MorphTrack, PoseBuffer, Skeleton};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
@@ -109,7 +109,7 @@ fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
                 let segment = baked.segments.iter().find(|s| s.id == reference.id).unwrap();
                 drop(server.load_from_bytes::<ClipSegment>(segment.id, &segment.bytes));
                 scratch.streams.begin_frame();
-                let loaded = ClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
+                let loaded = AnimationClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
                 loaded.sample(&skeleton, time, &mut actual, &mut scratch).unwrap();
                 source.sample(time, &skeleton, &mut expected).unwrap();
                 assert_eq!(
@@ -203,7 +203,7 @@ fn sampling_refuses_a_different_payload_with_the_same_asset_id() {
     server.register_loader(ClipSegmentLoader);
     let _clip = crate::test_assets::load(&mut server, id, &baked.clip);
     let _wrong = server.load_from_bytes::<ClipSegment>(baked.segments[0].id, &baked.segments[1].bytes);
-    let loaded = ClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
+    let loaded = AnimationClipSource::from(id).resolve(&server, AssetId::NIL).unwrap();
     let mut pose = PoseBuffer::from_rest_pose(&skeleton);
     let error = loaded
         .sample(&skeleton, 0.5, &mut pose, &mut ClipSamplingScratch::default())

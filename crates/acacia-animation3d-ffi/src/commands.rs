@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_animation3d::graph::eval::{FollowOnOptions, PlayStateOptions, SeekEvents, StateTarget};
+use acacia_animation3d::graph::eval::{AnimationSeekEvents, FollowOnOptions, PlayStateOptions, StateTarget};
 use acacia_animation3d::montage::{Montage, MontagePlayOptions};
 use acacia_animation3d::root_motion::RootMotionMode;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
@@ -133,6 +133,6 @@ pub enum AnimationCommand {
         entity: Entity,
         target: StateTarget,
         normalized: f32,
-        events: SeekEvents,
+        events: AnimationSeekEvents,
     },
 }

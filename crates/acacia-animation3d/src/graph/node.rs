@@ -3,7 +3,7 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::graph::parameter::ParameterLayout;
 use crate::pose::BoneMask;
 use crate::sync::SyncGroupConfig;
@@ -30,7 +30,7 @@ pub const FOOT_PLACEMENT_STATE_BYTES: u32 = 4;
 #[derive(Debug, Clone, Serialize)]
 pub enum GraphNode {
     SampleClip {
-        clip: ClipSource,
+        clip: AnimationClipSource,
         cursor_offset: u32,
         speed_param: Option<u16>,
         out: u8,
@@ -117,7 +117,7 @@ pub enum GraphNode {
     },
     FootPlacement {
         input: u8,
-        config: FootPlacementConfig,
+        config: AnimationFootPlacementSettings,
         state_offset: u32,
         out: u8,
     },
@@ -207,7 +207,7 @@ pub struct State {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlendEntry1D {
     pub position: f32,
-    pub clip: ClipSource,
+    pub clip: AnimationClipSource,
     pub cursor_offset: u32,
 }
 
@@ -215,7 +215,7 @@ pub struct BlendEntry1D {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BlendEntry2D {
     pub position: [f32; 2],
-    pub clip: ClipSource,
+    pub clip: AnimationClipSource,
     pub cursor_offset: u32,
 }
 
@@ -308,7 +308,7 @@ pub struct LookAtConfig {
 
 /// Configuration for automatic foot placement via raycasts and IK.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FootPlacementConfig {
+pub struct AnimationFootPlacementSettings {
     pub left_foot_bone: u16,
     pub right_foot_bone: u16,
     pub left_ik_chain: [u16; 3],
@@ -328,14 +328,14 @@ pub struct FootPlacementConfig {
 /// Top-level configuration for a full-body IK solver.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FullBodyIKConfig {
-    pub effectors: Vec<FBIKEffector>,
-    pub bone_settings: Vec<FBIKBoneSetting>,
-    pub solver: FBIKSolverSettings,
+    pub effectors: Vec<AnimationFullBodyIKEffector>,
+    pub bone_settings: Vec<AnimationFullBodyIKBoneSetting>,
+    pub solver: AnimationFullBodyIKSolverSettings,
 }
 
 /// A single IK effector (target) in a full-body solve.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FBIKEffector {
+pub struct AnimationFullBodyIKEffector {
     pub bone_index: u16,
     pub target_position_param: u16,
     pub target_rotation_param: u16,
@@ -347,20 +347,20 @@ pub struct FBIKEffector {
 
 /// Per-bone constraints and stiffness for the FBIK solver.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FBIKBoneSetting {
+pub struct AnimationFullBodyIKBoneSetting {
     pub bone_index: u16,
     pub rotation_stiffness: f32,
     pub position_stiffness: f32,
     pub preferred_angles: Vec3,
     pub use_preferred_angles: bool,
-    pub x_limit: AxisLimit,
-    pub y_limit: AxisLimit,
-    pub z_limit: AxisLimit,
+    pub x_limit: AnimationAxisLimit,
+    pub y_limit: AnimationAxisLimit,
+    pub z_limit: AnimationAxisLimit,
 }
 
 /// Describes angular freedom on a single axis.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum AxisLimit {
+pub enum AnimationAxisLimit {
     Free,
     Limited { min: f32, max: f32 },
     Locked,
@@ -368,18 +368,18 @@ pub enum AxisLimit {
 
 /// Global settings for the FBIK iterative solver.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FBIKSolverSettings {
+pub struct AnimationFullBodyIKSolverSettings {
     pub iterations: u8,
     pub mass_multiplier: f32,
     pub allow_stretch: bool,
     pub max_angle: f32,
     pub over_relaxation: f32,
-    pub root_behavior: FBIKRootBehavior,
+    pub root_behavior: FullBodyIKRootBehavior,
 }
 
 /// How the solver handles the root bone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FBIKRootBehavior {
+pub enum FullBodyIKRootBehavior {
     PrePull,
     Pinned,
     Free,

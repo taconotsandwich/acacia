@@ -7,7 +7,8 @@ use acacia_graph::{
 use acacia_value::Value;
 
 use crate::graph::descriptor::{
-    AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId, ParameterKind,
+    AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind, AnimationSlotDescriptor,
+    AnimationSlotId,
 };
 
 use super::keys::AnimationGraphDescriptorKeys as Keys;
@@ -147,7 +148,7 @@ pub(super) fn lower_slots(
     Ok((slots, slot_by_node))
 }
 
-fn parameter_default(variable: &acacia_graph::GraphVariable) -> ValueResult<(ParameterKind, Value)> {
+fn parameter_default(variable: &acacia_graph::GraphVariable) -> ValueResult<(AnimationParameterKind, Value)> {
     let error = |reason: &str| {
         Box::new(
             GraphDiagnostic::error(
@@ -160,18 +161,18 @@ fn parameter_default(variable: &acacia_graph::GraphVariable) -> ValueResult<(Par
     let value = match variable.data_type.key.as_str() {
         Keys::TYPE_FLOAT => match variable.default_value.as_ref() {
             Some(GraphValue::F64(value)) if (*value as f32).is_finite() => {
-                (ParameterKind::Float, Value::from_f32(*value as f32))
+                (AnimationParameterKind::Float, Value::from_f32(*value as f32))
             }
             _ => return Err(error("requires a finite float default value")),
         },
         Keys::TYPE_BOOL => match variable.default_value.as_ref() {
-            Some(GraphValue::Bool(value)) => (ParameterKind::Bool, Value::Bool(*value)),
+            Some(GraphValue::Bool(value)) => (AnimationParameterKind::Bool, Value::Bool(*value)),
             _ => return Err(error("requires a bool default value")),
         },
         Keys::TYPE_INT => match variable.default_value.as_ref() {
             Some(GraphValue::I64(value)) => {
                 let value = i32::try_from(*value).map_err(|_| error("has a default outside i32 range"))?;
-                (ParameterKind::Int, Value::Int(i64::from(value)))
+                (AnimationParameterKind::Int, Value::Int(i64::from(value)))
             }
             _ => return Err(error("requires an integer default value")),
         },
@@ -179,7 +180,7 @@ fn parameter_default(variable: &acacia_graph::GraphVariable) -> ValueResult<(Par
             if variable.default_value.is_some() {
                 return Err(error("must not have a default value"));
             }
-            (ParameterKind::Trigger, Value::Bool(false))
+            (AnimationParameterKind::Trigger, Value::Bool(false))
         }
         Keys::TYPE_VEC3 => match variable.default_value.as_ref() {
             Some(GraphValue::Vec3(value)) => {
@@ -187,7 +188,7 @@ fn parameter_default(variable: &acacia_graph::GraphVariable) -> ValueResult<(Par
                 if !value.is_finite() {
                     return Err(error("has a vec3 default outside f32 range"));
                 }
-                (ParameterKind::Vec3, Value::Vec3(value))
+                (AnimationParameterKind::Vec3, Value::Vec3(value))
             }
             _ => return Err(error("requires a vec3 default value")),
         },

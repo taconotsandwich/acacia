@@ -247,7 +247,7 @@ pub(super) fn blend_sides(
 }
 
 pub(super) fn sample_clip_at_cursor(
-    source: ClipSource,
+    source: AnimationClipSource,
     sampler: ClipSampler,
     previous_cursor: f32,
     cursor: f32,
@@ -283,7 +283,7 @@ pub(super) fn sample_clip_at_cursor(
 }
 
 pub(super) fn sample_clip_pose(
-    source: ClipSource,
+    source: AnimationClipSource,
     cursor_offset: u32,
     state: &mut [u8],
     ctx: &EvalContext<'_>,
@@ -300,7 +300,7 @@ pub(super) fn sample_clip_pose(
 }
 
 pub(super) fn sample_clip_pose_with_speed(
-    source: ClipSource,
+    source: AnimationClipSource,
     cursor_offset: u32,
     speed: f32,
     state: &mut [u8],

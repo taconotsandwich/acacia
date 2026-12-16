@@ -4,12 +4,15 @@ use glam::Vec3;
 
 use super::*;
 use crate::graph::descriptor::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationChainIKDescriptor,
-    AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
-    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor, ParameterKind,
-    decode_animation_graph_descriptor,
+    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFullBodyIKEffectorDescriptor,
+    AnimationIKChainNodeDescriptor, AnimationIKTwoBoneNodeDescriptor, AnimationLookAtNodeDescriptor,
+    AnimationMotionMatchNodeDescriptor, AnimationParameterKind, AnimationSlotDescriptor, AnimationSlotId,
+    AnimationStateDescriptor, decode_animation_graph_descriptor,
 };
-use crate::graph::node::{AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig};
+use crate::graph::node::{
+    AnimationAxisLimit, AnimationFootPlacementSettings, AnimationFullBodyIKBoneSetting,
+    AnimationFullBodyIKSolverSettings,
+};
 
 mod ik;
 mod motion_match;
@@ -18,7 +21,7 @@ fn asset(name: &str) -> AssetId {
     AssetId::from_stable_name(name)
 }
 
-fn parameter(id: u32, name: &str, kind: ParameterKind, default_value: Value) -> AnimationParameterDescriptor {
+fn parameter(id: u32, name: &str, kind: AnimationParameterKind, default_value: Value) -> AnimationParameterDescriptor {
     AnimationParameterDescriptor {
         id: AnimationParameterId(id),
         name: name.to_string(),
@@ -29,11 +32,16 @@ fn parameter(id: u32, name: &str, kind: ParameterKind, default_value: Value) -> 
 
 fn parameters() -> Vec<AnimationParameterDescriptor> {
     vec![
-        parameter(1, "speed", ParameterKind::Float, Value::from_f32(1.25)),
-        parameter(2, "grounded", ParameterKind::Bool, Value::Bool(true)),
-        parameter(3, "stance", ParameterKind::Int, Value::Int(-2)),
-        parameter(4, "jump", ParameterKind::Trigger, Value::Bool(false)),
-        parameter(5, "target", ParameterKind::Vec3, Value::Vec3(Vec3::new(1.0, 2.0, 3.0))),
+        parameter(1, "speed", AnimationParameterKind::Float, Value::from_f32(1.25)),
+        parameter(2, "grounded", AnimationParameterKind::Bool, Value::Bool(true)),
+        parameter(3, "stance", AnimationParameterKind::Int, Value::Int(-2)),
+        parameter(4, "jump", AnimationParameterKind::Trigger, Value::Bool(false)),
+        parameter(
+            5,
+            "target",
+            AnimationParameterKind::Vec3,
+            Value::Vec3(Vec3::new(1.0, 2.0, 3.0)),
+        ),
     ]
 }
 
@@ -203,7 +211,7 @@ fn two_bone_ik_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::IKTwoBone {
         id: AnimationNodeId(11),
         input: AnimationNodeId(33),
-        config: AnimationTwoBoneIKDescriptor {
+        config: AnimationIKTwoBoneNodeDescriptor {
             root_bone: 2,
             mid_bone: 5,
             tip_bone: 8,
@@ -218,7 +226,7 @@ fn chain_ik_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::IKChain {
         id: AnimationNodeId(12),
         input: AnimationNodeId(34),
-        config: AnimationChainIKDescriptor {
+        config: AnimationIKChainNodeDescriptor {
             bone_chain: vec![1, 3, 6, 10],
             target_parameter: AnimationParameterId(5),
             pole_parameter: None,
@@ -235,7 +243,7 @@ fn look_at_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::LookAt {
         id: AnimationNodeId(13),
         input: AnimationNodeId(35),
-        config: AnimationLookAtDescriptor {
+        config: AnimationLookAtNodeDescriptor {
             bone_chain: vec![4, 7, 9],
             chain_weights: vec![0.2, 0.35, 0.8],
             target_parameter: AnimationParameterId(5),
@@ -250,7 +258,7 @@ fn foot_placement_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::FootPlacement {
         id: AnimationNodeId(14),
         input: AnimationNodeId(36),
-        config: FootPlacementConfig {
+        config: AnimationFootPlacementSettings {
             left_foot_bone: 12,
             right_foot_bone: 18,
             left_ik_chain: [10, 11, 12],
@@ -270,7 +278,7 @@ fn full_body_ik_node() -> AnimationNodeDescriptor {
         id: AnimationNodeId(15),
         input: AnimationNodeId(37),
         effectors: vec![
-            AnimationFBIKEffectorDescriptor {
+            AnimationFullBodyIKEffectorDescriptor {
                 bone_index: 8,
                 target_position_parameter: AnimationParameterId(5),
                 target_rotation_parameter: AnimationParameterId(5),
@@ -279,7 +287,7 @@ fn full_body_ik_node() -> AnimationNodeDescriptor {
                 strength: 0.8,
                 chain_depth: 4,
             },
-            AnimationFBIKEffectorDescriptor {
+            AnimationFullBodyIKEffectorDescriptor {
                 bone_index: 15,
                 target_position_parameter: AnimationParameterId(5),
                 target_rotation_parameter: AnimationParameterId(5),
@@ -290,34 +298,34 @@ fn full_body_ik_node() -> AnimationNodeDescriptor {
             },
         ],
         bone_settings: vec![
-            FBIKBoneSetting {
+            AnimationFullBodyIKBoneSetting {
                 bone_index: 2,
                 rotation_stiffness: 0.15,
                 position_stiffness: 0.25,
                 preferred_angles: Vec3::new(10.0, -5.0, 3.0),
                 use_preferred_angles: true,
-                x_limit: AxisLimit::Free,
-                y_limit: AxisLimit::Free,
-                z_limit: AxisLimit::Free,
+                x_limit: AnimationAxisLimit::Free,
+                y_limit: AnimationAxisLimit::Free,
+                z_limit: AnimationAxisLimit::Free,
             },
-            FBIKBoneSetting {
+            AnimationFullBodyIKBoneSetting {
                 bone_index: 11,
                 rotation_stiffness: 0.7,
                 position_stiffness: 0.45,
                 preferred_angles: Vec3::new(-8.0, 12.0, 1.5),
                 use_preferred_angles: false,
-                x_limit: AxisLimit::Free,
-                y_limit: AxisLimit::Free,
-                z_limit: AxisLimit::Free,
+                x_limit: AnimationAxisLimit::Free,
+                y_limit: AnimationAxisLimit::Free,
+                z_limit: AnimationAxisLimit::Free,
             },
         ],
-        solver: FBIKSolverSettings {
+        solver: AnimationFullBodyIKSolverSettings {
             iterations: 14,
             mass_multiplier: 1.4,
             allow_stretch: true,
             max_angle: 0.9,
             over_relaxation: 1.15,
-            root_behavior: FBIKRootBehavior::Pinned,
+            root_behavior: FullBodyIKRootBehavior::Pinned,
         },
     }
 }
@@ -326,7 +334,7 @@ fn motion_match_node() -> AnimationNodeDescriptor {
     AnimationNodeDescriptor::MotionMatch {
         id: AnimationNodeId(16),
         database_id: asset("motion-db:hero"),
-        config: AnimationMotionMatchDescriptor {
+        config: AnimationMotionMatchNodeDescriptor {
             pose_weight: 0.8,
             trajectory_weight: 1.3,
             query_rate: 4,
@@ -498,7 +506,7 @@ fn a_binary_of_an_unsupported_version_is_rejected() {
 
 #[test]
 fn retargeted_clip_reference_round_trips_and_declares_map_dependencies() {
-    let source = crate::ClipSource::retargeted(asset("clip:source"), asset("retarget:source-target"));
+    let source = crate::AnimationClipSource::retargeted(asset("clip:source"), asset("retarget:source-target"));
     let graph = descriptor(vec![AnimationNodeDescriptor::Clip {
         id: AnimationNodeId(1),
         clip: source,
@@ -517,7 +525,7 @@ fn retargeted_clip_reference_round_trips_and_declares_map_dependencies() {
 fn assigned_empty_retarget_maps_fail_graph_compilation() {
     let graph = descriptor(vec![AnimationNodeDescriptor::Clip {
         id: AnimationNodeId(1),
-        clip: crate::ClipSource::retargeted(asset("clip:source"), AssetId::NIL),
+        clip: crate::AnimationClipSource::retargeted(asset("clip:source"), AssetId::NIL),
         speed_parameter: None,
     }]);
     let error = crate::graph::descriptor::compile_descriptor(&graph).unwrap_err();
@@ -543,9 +551,9 @@ fn full_body_ik_axis_limits_survive_round_trip() {
     let AnimationNodeDescriptor::FullBodyIK { bone_settings, .. } = &mut graph.nodes[0] else {
         unreachable!();
     };
-    bone_settings[0].x_limit = AxisLimit::Limited { min: -35.0, max: 50.0 };
-    bone_settings[0].y_limit = AxisLimit::Locked;
-    bone_settings[0].z_limit = AxisLimit::Limited { min: -10.0, max: 15.0 };
+    bone_settings[0].x_limit = AnimationAxisLimit::Limited { min: -35.0, max: 50.0 };
+    bone_settings[0].y_limit = AnimationAxisLimit::Locked;
+    bone_settings[0].z_limit = AnimationAxisLimit::Limited { min: -10.0, max: 15.0 };
 
     let decoded = decode_animation_graph_descriptor(&encode_animation_graph_descriptor(&graph))
         .expect("decode encoded full-body IK");

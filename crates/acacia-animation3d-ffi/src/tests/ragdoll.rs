@@ -25,7 +25,7 @@ impl Drop for ContextGuard {
 }
 
 #[cfg(feature = "physics3d")]
-fn scene() -> (World, Entity, Entity, FfiRagdollBone) {
+fn scene() -> (World, Entity, Entity, FfiRagdollBoneBinding) {
     let mut world = World::new();
     let entity = world.spawn();
     let mut animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
@@ -48,7 +48,7 @@ fn scene() -> (World, Entity, Entity, FfiRagdollBone) {
             ..Rigidbody3D::default()
         },
     );
-    let binding = FfiRagdollBone {
+    let binding = FfiRagdollBoneBinding {
         bone_index: 0,
         body: body.into(),
         offset_position: Vec3 { x: 0.0, y: 0.0, z: 0.0 },
@@ -191,7 +191,7 @@ fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
     })
     .expect("no world is bound");
     assert!(world.get::<RagdollMapping>(entity).is_none());
-    let configure = |world: &mut World, binding: &FfiRagdollBone| {
+    let configure = |world: &mut World, binding: &FfiRagdollBoneBinding| {
         // SAFETY: `binding` is a live reference.
         enter_world(world, |_| unsafe {
             acacia_animator3d_configure_ragdoll(entity.into(), 0, binding, 1)
@@ -202,7 +202,7 @@ fn invalid_configuration_and_dead_deferred_bodies_publish_no_partial_mapping() {
     world.insert(
         other,
         RagdollMapping {
-            bones: vec![RagdollBone {
+            bones: vec![RagdollBoneBinding {
                 bone_index: 0,
                 body,
                 body_from_bone: BoneTransform::IDENTITY,
@@ -245,7 +245,7 @@ fn dead_entity_and_mapping_root_and_weight_rules_are_enforced_through_ffi() {
     world.insert(entity, SkeletonRef { skeleton });
 
     let body = world.spawn();
-    let mut binding = FfiRagdollBone {
+    let mut binding = FfiRagdollBoneBinding {
         bone_index: 1,
         body: body.into(),
         offset_position: glam::Vec3::ZERO,

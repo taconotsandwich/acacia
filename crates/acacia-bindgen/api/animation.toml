@@ -92,9 +92,9 @@ public = true
 variants = ["Animated", "Entering", "Simulated", "Recovering"]
 
 [[types]]
-name = "RagdollBone"
+name = "RagdollBoneBinding"
 namespace = "Acacia.Engine.Animation3D"
-csharp_name = "FfiRagdollBone"
+csharp_name = "FfiRagdollBoneBinding"
 kind = "struct"
 generate_ffi = true
 rust_module = "animation3d"
@@ -112,7 +112,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "root_bone", type = "u32" },
-    { name = "bones", type = "*const RagdollBone" },
+    { name = "bones", type = "*const RagdollBoneBinding" },
     { name = "count", type = "i32" },
 ]
 doc = "Configure rigid-body bindings and the recovery root on a fixed animator."

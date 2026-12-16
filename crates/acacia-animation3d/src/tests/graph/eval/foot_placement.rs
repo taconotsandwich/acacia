@@ -50,8 +50,8 @@ fn skeleton() -> Skeleton {
     )
 }
 
-fn config() -> FootPlacementConfig {
-    FootPlacementConfig {
+fn config() -> AnimationFootPlacementSettings {
+    AnimationFootPlacementSettings {
         left_foot_bone: 4,
         right_foot_bone: 7,
         left_ik_chain: [2, 3, 4],
@@ -87,7 +87,7 @@ fn descriptor() -> AnimationGraphDescriptor {
 
 /// Evaluates one frame of `input` through foot placement with `config`.
 fn place(
-    config: &FootPlacementConfig,
+    config: &AnimationFootPlacementSettings,
     input: &[BoneTransform],
     state: &mut [u8],
     ctx: &EvalContext<'_>,

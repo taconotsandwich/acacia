@@ -6,7 +6,7 @@ use super::*;
 fn section(name: &str, start: f32, end: f32) -> MontageSectionDescriptor {
     MontageSectionDescriptor {
         name: name.into(),
-        clip: ClipSource::from(AssetId::new()),
+        clip: AnimationClipSource::from(AssetId::new()),
         clip_start: start,
         clip_end: end,
         next_section: None,

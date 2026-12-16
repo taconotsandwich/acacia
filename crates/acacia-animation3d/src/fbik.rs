@@ -5,7 +5,7 @@
 
 use glam::{Mat4, Quat, Vec3};
 
-use crate::graph::node::{AxisLimit, FBIKRootBehavior, FullBodyIKConfig};
+use crate::graph::node::{AnimationAxisLimit, FullBodyIKConfig, FullBodyIKRootBehavior};
 use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -37,7 +37,7 @@ pub fn solve_full_body_ik(
     let mut model_space = compute_model_space(skeleton, pose);
 
     // Step 2: Pre-pull root if configured.
-    if config.solver.root_behavior == FBIKRootBehavior::PrePull {
+    if config.solver.root_behavior == FullBodyIKRootBehavior::PrePull {
         pre_pull_root(skeleton, &mut model_space, config, params);
     }
 
@@ -87,7 +87,7 @@ pub fn solve_full_body_ik(
                     effector.bone_index,
                     effector.chain_depth,
                     max_angle,
-                    config.solver.root_behavior == FBIKRootBehavior::Pinned,
+                    config.solver.root_behavior == FullBodyIKRootBehavior::Pinned,
                 );
             }
         }
@@ -278,7 +278,12 @@ fn clamp_rotation(q: Quat, max_angle: f32) -> Quat {
 
 /// Apply axis limits to a rotation by decomposing into Euler angles (XYZ order),
 /// clamping each axis, and reconstructing.
-fn apply_axis_limits(rotation: Quat, x_limit: &AxisLimit, y_limit: &AxisLimit, z_limit: &AxisLimit) -> Quat {
+fn apply_axis_limits(
+    rotation: Quat,
+    x_limit: &AnimationAxisLimit,
+    y_limit: &AnimationAxisLimit,
+    z_limit: &AnimationAxisLimit,
+) -> Quat {
     let (mut x, mut y, mut z) = euler_from_quat(rotation);
 
     x = clamp_axis(x, x_limit);
@@ -300,14 +305,14 @@ fn quat_from_euler(x: f32, y: f32, z: f32) -> Quat {
     Quat::from_euler(glam::EulerRot::XYZ, x, y, z)
 }
 
-/// Clamp an angle (radians) according to an AxisLimit.
-/// AxisLimit min/max values are specified in degrees and are
+/// Clamp an angle (radians) according to an AnimationAxisLimit.
+/// AnimationAxisLimit min/max values are specified in degrees and are
 /// converted to radians here before clamping.
-fn clamp_axis(angle: f32, limit: &AxisLimit) -> f32 {
+fn clamp_axis(angle: f32, limit: &AnimationAxisLimit) -> f32 {
     match limit {
-        AxisLimit::Free => angle,
-        AxisLimit::Locked => 0.0,
-        AxisLimit::Limited { min, max } => angle.clamp(min.to_radians(), max.to_radians()),
+        AnimationAxisLimit::Free => angle,
+        AnimationAxisLimit::Locked => 0.0,
+        AnimationAxisLimit::Limited { min, max } => angle.clamp(min.to_radians(), max.to_radians()),
     }
 }
 

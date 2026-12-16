@@ -1,7 +1,7 @@
 //! How played states end: stops, owners, graphs going away, and seeking.
 
 use super::*;
-use crate::graph::eval::SeekEvents;
+use crate::graph::eval::AnimationSeekEvents;
 use acacia_core::playback::{PlaybackOwner, PlaybackStatus, PlaybackStop};
 
 #[test]
@@ -272,7 +272,7 @@ fn entering_a_state_interrupts_what_played_on_its_nested_channel() {
 fn seek_moves_the_state_shown_before_it_advances() {
     let mut scene = Scene::new();
     scene.evaluate();
-    scene.animator.seek_state(IDLE, 0.5, SeekEvents::Silent);
+    scene.animator.seek_state(IDLE, 0.5, AnimationSeekEvents::Silent);
     near(scene.evaluate().x, 0.5 + DT);
     assert_eq!(scene.channels(), 0);
     near(scene.evaluate().x, 0.5 + 2.0 * DT);
@@ -283,15 +283,15 @@ fn seek_is_a_fraction_of_the_clip_and_stays_inside_it() {
     let mut scene = Scene::new();
     scene.play(FALL, 0.0);
     scene.evaluates(3);
-    scene.animator.seek_state(FALL, -1.0, SeekEvents::Silent);
+    scene.animator.seek_state(FALL, -1.0, AnimationSeekEvents::Silent);
     near(scene.evaluate().x, DT);
 
     let mut scene = Scene::new();
     let jump = scene.play(JUMP, 0.0);
     scene.evaluate();
-    scene.animator.seek_state(JUMP, 0.5, SeekEvents::Silent);
+    scene.animator.seek_state(JUMP, 0.5, AnimationSeekEvents::Silent);
     near(scene.evaluate().x, 0.25 + DT);
-    scene.animator.seek_state(JUMP, 7.0, SeekEvents::Silent);
+    scene.animator.seek_state(JUMP, 7.0, AnimationSeekEvents::Silent);
     near(scene.evaluate().x, 0.5);
     assert_eq!(scene.result(jump), PlaybackResult::Completed);
 }
@@ -300,8 +300,8 @@ fn seek_is_a_fraction_of_the_clip_and_stays_inside_it() {
 fn seek_on_a_state_not_shown_does_nothing() {
     let mut scene = Scene::new();
     scene.evaluate();
-    scene.animator.seek_state(FALL, 0.5, SeekEvents::Silent);
-    scene.animator.seek_state(MISSING, 0.5, SeekEvents::Silent);
+    scene.animator.seek_state(FALL, 0.5, AnimationSeekEvents::Silent);
+    scene.animator.seek_state(MISSING, 0.5, AnimationSeekEvents::Silent);
     near(scene.evaluate().x, 2.0 * DT);
     assert_eq!(scene.channels(), 0);
 }
@@ -311,7 +311,7 @@ fn seek_during_a_fade_moves_its_target() {
     let mut scene = Scene::new();
     scene.play(FALL, 0.5);
     scene.evaluate();
-    scene.animator.seek_state(FALL, 0.5, SeekEvents::Silent);
+    scene.animator.seek_state(FALL, 0.5, AnimationSeekEvents::Silent);
     let pose = scene.evaluate();
     // Idle has run two updates; Fall sits at the seek plus this update.
     near(pose.x, 2.0 * DT * 0.5 + (0.5 + DT) * 0.5);
@@ -320,7 +320,7 @@ fn seek_during_a_fade_moves_its_target() {
 #[test]
 fn a_non_finite_seek_is_ignored() {
     let mut scene = Scene::new();
-    scene.animator.seek_state(IDLE, f32::NAN, SeekEvents::Silent);
+    scene.animator.seek_state(IDLE, f32::NAN, AnimationSeekEvents::Silent);
     assert_eq!(scene.channels(), 0);
     near(scene.evaluate().x, DT);
 }
@@ -332,7 +332,7 @@ fn seek_to_the_end_of_a_clip_starts_what_follows_it() {
     let fall = scene.then(jump, FALL, 0.0);
     scene.evaluate();
 
-    scene.animator.seek_state(JUMP, 1.0, SeekEvents::Silent);
+    scene.animator.seek_state(JUMP, 1.0, AnimationSeekEvents::Silent);
     near(scene.evaluate().y, 2.0);
     assert_eq!(scene.result(jump), PlaybackResult::Completed);
     assert_eq!(scene.shown(fall), PlaybackContribution::Active);

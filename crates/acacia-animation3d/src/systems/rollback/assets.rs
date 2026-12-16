@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::clip::streaming::ClipSegment;
 use crate::clip::{AnimationClip, ClipTrackStorage};
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::components::{AnimationStateError, Animator3D};
 use crate::graph::node::{AnimationGraph, GraphNode, MirrorMapping};
 use crate::montage::Montage;
@@ -130,7 +130,7 @@ impl SnapshotAssets {
     fn clip(
         &mut self,
         server: Option<&AssetServer>,
-        source: ClipSource,
+        source: AnimationClipSource,
         segments: bool,
     ) -> Result<(), AnimationStateError> {
         let clip = self.asset::<AnimationClip>(server, source.clip_id, Kind::Clip)?;

@@ -1,5 +1,7 @@
 use super::*;
-use crate::graph::node::{FBIKBoneSetting, FBIKEffector, FBIKSolverSettings, FullBodyIKConfig};
+use crate::graph::node::{
+    AnimationFullBodyIKBoneSetting, AnimationFullBodyIKEffector, AnimationFullBodyIKSolverSettings, FullBodyIKConfig,
+};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
@@ -31,14 +33,14 @@ fn make_chain_skeleton() -> Skeleton {
     )
 }
 
-fn make_default_solver() -> FBIKSolverSettings {
-    FBIKSolverSettings {
+fn make_default_solver() -> AnimationFullBodyIKSolverSettings {
+    AnimationFullBodyIKSolverSettings {
         iterations: 20,
         mass_multiplier: 1.0,
         allow_stretch: false,
         max_angle: 180.0, // degrees — converted to radians by solver
         over_relaxation: 1.0,
-        root_behavior: FBIKRootBehavior::Free,
+        root_behavior: FullBodyIKRootBehavior::Free,
     }
 }
 
@@ -93,7 +95,7 @@ fn test_fbik_single_effector() {
     let (_layout, params) = make_params_with_target(target);
 
     let config = FullBodyIKConfig {
-        effectors: vec![FBIKEffector {
+        effectors: vec![AnimationFullBodyIKEffector {
             bone_index: 2,
             target_position_param: 0,
             target_rotation_param: 1,
@@ -134,10 +136,10 @@ fn test_fbik_pinned_root() {
     let (_layout, params) = make_params_with_target(target);
 
     let mut solver = make_default_solver();
-    solver.root_behavior = FBIKRootBehavior::Pinned;
+    solver.root_behavior = FullBodyIKRootBehavior::Pinned;
 
     let config = FullBodyIKConfig {
-        effectors: vec![FBIKEffector {
+        effectors: vec![AnimationFullBodyIKEffector {
             bone_index: 2,
             target_position_param: 0,
             target_rotation_param: 1,
@@ -185,7 +187,12 @@ fn test_clamp_rotation() {
 fn test_apply_axis_limits() {
     // A rotation with components on all axes, lock X and Z.
     let rot = Quat::from_euler(glam::EulerRot::XYZ, 0.5, 0.3, 0.4);
-    let limited = apply_axis_limits(rot, &AxisLimit::Locked, &AxisLimit::Free, &AxisLimit::Locked);
+    let limited = apply_axis_limits(
+        rot,
+        &AnimationAxisLimit::Locked,
+        &AnimationAxisLimit::Free,
+        &AnimationAxisLimit::Locked,
+    );
 
     // Decompose result: X and Z should be zero.
     let (x, y, z) = limited.to_euler(glam::EulerRot::XYZ);
@@ -228,7 +235,7 @@ fn pre_pull_moves_the_skeleton_by_the_strength_weighted_mean_displacement() {
     params.vec3s[0] = Vec3::new(1.0, 1.0, 0.0);
     params.vec3s[1] = Vec3::new(0.0, 2.0, 2.0);
     // No effector pulls a chain or its own bone, so only the pre-pull moves.
-    let effector = |bone_index, target_position_param, strength| FBIKEffector {
+    let effector = |bone_index, target_position_param, strength| AnimationFullBodyIKEffector {
         bone_index,
         target_position_param,
         target_rotation_param: 2,
@@ -240,9 +247,9 @@ fn pre_pull_moves_the_skeleton_by_the_strength_weighted_mean_displacement() {
     let config = FullBodyIKConfig {
         effectors: vec![effector(1, 0, 1.0), effector(2, 1, 3.0)],
         bone_settings: vec![],
-        solver: FBIKSolverSettings {
+        solver: AnimationFullBodyIKSolverSettings {
             allow_stretch: true,
-            root_behavior: FBIKRootBehavior::PrePull,
+            root_behavior: FullBodyIKRootBehavior::PrePull,
             ..make_default_solver()
         },
     };
@@ -270,7 +277,7 @@ fn a_bone_with_no_rotation_stiffness_is_not_pulled_toward_its_rest_rotation() {
         // The effector neither pulls its chain nor moves its bone, so only the
         // spine's constraint pass touches the pose.
         let config = FullBodyIKConfig {
-            effectors: vec![FBIKEffector {
+            effectors: vec![AnimationFullBodyIKEffector {
                 bone_index: 2,
                 target_position_param: 0,
                 target_rotation_param: 1,
@@ -279,15 +286,15 @@ fn a_bone_with_no_rotation_stiffness_is_not_pulled_toward_its_rest_rotation() {
                 strength: 1.0,
                 chain_depth: 0,
             }],
-            bone_settings: vec![FBIKBoneSetting {
+            bone_settings: vec![AnimationFullBodyIKBoneSetting {
                 bone_index: 1,
                 rotation_stiffness: 0.0,
                 position_stiffness: 0.0,
                 preferred_angles: Vec3::ZERO,
                 use_preferred_angles: false,
-                x_limit: AxisLimit::Free,
-                y_limit: AxisLimit::Free,
-                z_limit: AxisLimit::Free,
+                x_limit: AnimationAxisLimit::Free,
+                y_limit: AnimationAxisLimit::Free,
+                z_limit: AnimationAxisLimit::Free,
             }],
             solver: make_default_solver(),
         };

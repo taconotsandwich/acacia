@@ -25,7 +25,7 @@ fn a_structural_change_evaluates_at_once_off_the_interval() {
         let (mut app, entity) = cadenced(SceneIds::new(), 2);
         align(&mut app, entity, 4);
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-        let mut saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+        let mut saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
         tick(&mut app, 0.05, FrameExecution::UpdateOnly);
         close(cursor(&app, entity), 0.1);
         match change {

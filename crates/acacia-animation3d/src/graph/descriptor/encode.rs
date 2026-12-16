@@ -2,12 +2,12 @@ use acacia_core::AssetId;
 use acacia_value::Value;
 use glam::Vec3;
 
-use crate::graph::node::{AxisLimit, ChainIKSolver, FBIKRootBehavior};
+use crate::graph::node::{AnimationAxisLimit, ChainIKSolver, FullBodyIKRootBehavior};
 use crate::pose::BoneMask;
 
 use super::{
     ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationGraphDescriptor, AnimationNodeDescriptor,
-    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, ParameterKind,
+    AnimationNodeId, AnimationParameterDescriptor, AnimationParameterId, AnimationParameterKind,
 };
 
 struct GraphWriter {
@@ -94,38 +94,38 @@ fn write_parameter_descriptor(writer: &mut GraphWriter, parameter: &AnimationPar
     writer.write_u32(parameter.id.0);
     writer.write_string(&parameter.name);
     match (parameter.kind, &parameter.default_value) {
-        (ParameterKind::Float, Value::Float(value)) => {
+        (AnimationParameterKind::Float, Value::Float(value)) => {
             writer.write_u8(0);
             writer.write_f32(*value as f32);
         }
-        (ParameterKind::Bool, Value::Bool(value)) => {
+        (AnimationParameterKind::Bool, Value::Bool(value)) => {
             writer.write_u8(1);
             writer.write_bool(*value);
         }
-        (ParameterKind::Int, Value::Int(value)) => {
+        (AnimationParameterKind::Int, Value::Int(value)) => {
             writer.write_u8(2);
             writer.write_i32(*value as i32);
         }
-        (ParameterKind::Trigger, _) => writer.write_u8(3),
-        (ParameterKind::Vec3, Value::Vec3(value)) => {
+        (AnimationParameterKind::Trigger, _) => writer.write_u8(3),
+        (AnimationParameterKind::Vec3, Value::Vec3(value)) => {
             writer.write_u8(4);
             write_vec3(writer, *value);
         }
         (kind, _) => match kind {
-            ParameterKind::Float => {
+            AnimationParameterKind::Float => {
                 writer.write_u8(0);
                 writer.write_f32(0.0);
             }
-            ParameterKind::Bool => {
+            AnimationParameterKind::Bool => {
                 writer.write_u8(1);
                 writer.write_bool(false);
             }
-            ParameterKind::Int => {
+            AnimationParameterKind::Int => {
                 writer.write_u8(2);
                 writer.write_i32(0);
             }
-            ParameterKind::Trigger => writer.write_u8(3),
-            ParameterKind::Vec3 => {
+            AnimationParameterKind::Trigger => writer.write_u8(3),
+            AnimationParameterKind::Vec3 => {
                 writer.write_u8(4);
                 write_vec3(writer, Vec3::ZERO);
             }
@@ -376,7 +376,7 @@ fn write_parameter_id(writer: &mut GraphWriter, id: AnimationParameterId) {
     writer.write_u32(id.0);
 }
 
-fn write_clip_source(writer: &mut GraphWriter, clip: crate::ClipSource) {
+fn write_clip_source(writer: &mut GraphWriter, clip: crate::AnimationClipSource) {
     writer.write_asset_id(clip.clip_id);
     writer.write_bool(clip.retarget_map.is_some());
     if let Some(map) = clip.retarget_map {
@@ -420,23 +420,23 @@ fn write_chain_solver(writer: &mut GraphWriter, solver: ChainIKSolver) {
     });
 }
 
-fn write_root_behavior(writer: &mut GraphWriter, behavior: FBIKRootBehavior) {
+fn write_root_behavior(writer: &mut GraphWriter, behavior: FullBodyIKRootBehavior) {
     writer.write_u8(match behavior {
-        FBIKRootBehavior::PrePull => 0,
-        FBIKRootBehavior::Pinned => 1,
-        FBIKRootBehavior::Free => 2,
+        FullBodyIKRootBehavior::PrePull => 0,
+        FullBodyIKRootBehavior::Pinned => 1,
+        FullBodyIKRootBehavior::Free => 2,
     });
 }
 
-fn write_axis_limit(writer: &mut GraphWriter, limit: AxisLimit) {
+fn write_axis_limit(writer: &mut GraphWriter, limit: AnimationAxisLimit) {
     match limit {
-        AxisLimit::Free => writer.write_u8(0),
-        AxisLimit::Limited { min, max } => {
+        AnimationAxisLimit::Free => writer.write_u8(0),
+        AnimationAxisLimit::Limited { min, max } => {
             writer.write_u8(1);
             writer.write_f32(min);
             writer.write_f32(max);
         }
-        AxisLimit::Locked => writer.write_u8(2),
+        AnimationAxisLimit::Locked => writer.write_u8(2),
     }
 }
 

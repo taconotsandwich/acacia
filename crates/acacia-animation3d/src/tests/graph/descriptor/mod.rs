@@ -238,7 +238,7 @@ fn compile_descriptor_allocates_look_at_state_per_chain_bone() {
             AnimationNodeDescriptor::LookAt {
                 id: look_at,
                 input: rest_pose,
-                config: AnimationLookAtDescriptor {
+                config: AnimationLookAtNodeDescriptor {
                     bone_chain: vec![3, 5, 8],
                     chain_weights: vec![0.5, 0.75, 1.0],
                     target_parameter: target,

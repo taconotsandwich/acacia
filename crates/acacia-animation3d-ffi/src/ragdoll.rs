@@ -1,8 +1,8 @@
 use super::{FfiEntity, StatusCode, set_last_error, with_world, with_world_mut};
 use crate::commands::AnimationCommand;
-use crate::ffi_types::FfiRagdollBone;
+use crate::ffi_types::FfiRagdollBoneBinding;
 use acacia_animation3d::components::SkeletonRef;
-use acacia_animation3d::ragdoll::{RagdollBone, RagdollControl, RagdollMapping, RagdollPhase};
+use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMapping, RagdollPhase};
 use acacia_animation3d::{AnimationUpdateMode, Animator3D, BoneTransform};
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -143,7 +143,7 @@ pub(crate) fn transition(world: &mut World, entity: Entity, simulate: bool, seco
 pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
     entity: FfiEntity,
     root_bone: u32,
-    bones: *const FfiRagdollBone,
+    bones: *const FfiRagdollBoneBinding,
     count: i32,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
                     "ragdoll bone index exceeds skeleton capacity",
                 );
             };
-            mapping.bones.push(RagdollBone {
+            mapping.bones.push(RagdollBoneBinding {
                 bone_index,
                 body: bone.body.into(),
                 physics_weight: bone.physics_weight,

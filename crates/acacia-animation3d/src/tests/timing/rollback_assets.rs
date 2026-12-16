@@ -51,7 +51,9 @@ fn checkpoint_rejects_loading_segments_without_starting_loads_or_advancing_state
         .unwrap()
         .to_bytes()
         .unwrap();
-    let error = AnimationSnapshot::capture(&app.world, entity).unwrap_err().to_string();
+    let error = AnimationCheckpoint::capture(&app.world, entity)
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("must be loaded"), "{error}");
     assert!(
         app.world
@@ -76,10 +78,10 @@ fn restored_checkpoint_pins_future_segments_and_replays_across_the_boundary() {
     let (mut app, entity, baked) = segmented_scene();
     load_segments(&mut app, &baked);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
     let cloned = saved.clone();
     let bytes = saved.to_bytes().unwrap();
-    let mut decoded = AnimationSnapshot::from_bytes(&bytes).unwrap();
+    let mut decoded = AnimationCheckpoint::from_bytes(&bytes).unwrap();
     decoded.restore(&mut app.world).unwrap();
     drop(saved);
     drop(cloned);
@@ -92,14 +94,14 @@ fn restored_checkpoint_pins_future_segments_and_replays_across_the_boundary() {
         }
     }
     tick(&mut app, 0.6, FrameExecution::UpdateOnly);
-    let expected = AnimationSnapshot::capture(&app.world, entity)
+    let expected = AnimationCheckpoint::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap();
     decoded.restore(&mut app.world).unwrap();
     tick(&mut app, 0.6, FrameExecution::UpdateOnly);
     assert_eq!(
-        AnimationSnapshot::capture(&app.world, entity)
+        AnimationCheckpoint::capture(&app.world, entity)
             .unwrap()
             .to_bytes()
             .unwrap(),
@@ -111,7 +113,7 @@ fn restored_checkpoint_pins_future_segments_and_replays_across_the_boundary() {
 fn reloaded_clip_rejects_restore_before_any_world_mutation() {
     let (mut app, entity) = scene(AnimationUpdateMode::Frame);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let mut saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let mut saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     let before = app
         .world
@@ -168,12 +170,12 @@ fn uncoupled_checkpoint_needs_no_pose_segment_and_replays_across_a_pending_one()
     for _ in 0..2 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     }
-    let mut saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let mut saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
     let mut expected = Vec::new();
     for _ in 0..6 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         expected.push(
-            AnimationSnapshot::capture(&app.world, entity)
+            AnimationCheckpoint::capture(&app.world, entity)
                 .unwrap()
                 .to_bytes()
                 .unwrap(),
@@ -184,7 +186,7 @@ fn uncoupled_checkpoint_needs_no_pose_segment_and_replays_across_a_pending_one()
     for expected in expected {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         assert_eq!(
-            AnimationSnapshot::capture(&app.world, entity)
+            AnimationCheckpoint::capture(&app.world, entity)
                 .unwrap()
                 .to_bytes()
                 .unwrap(),
@@ -199,7 +201,9 @@ fn motion_matching_checkpoint_still_requires_its_pose_segments() {
     let (mut app, entity, _) = motion_replay::motion_scene();
     segment_clip(&mut app, entity);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let error = AnimationSnapshot::capture(&app.world, entity).unwrap_err().to_string();
+    let error = AnimationCheckpoint::capture(&app.world, entity)
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("must be loaded"), "{error}");
 }
 
@@ -209,7 +213,7 @@ fn dropping_checkpoint_releases_segment_residency_after_player_despawn() {
     let (mut app, entity, baked) = segmented_scene();
     load_segments(&mut app, &baked);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let saved = AnimationSnapshot::capture(&app.world, entity).unwrap();
+    let saved = AnimationCheckpoint::capture(&app.world, entity).unwrap();
     app.world.despawn(entity);
     // Advance both caches so the dead player's requests cannot mask a pin leak.
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);

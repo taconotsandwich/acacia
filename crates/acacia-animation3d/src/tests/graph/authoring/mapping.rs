@@ -4,7 +4,7 @@ use acacia_core::PortCapacity;
 use acacia_graph::{GraphDiagnostic, GraphElementId, GraphValue, VariableId};
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
-use crate::graph::descriptor::{DescriptorCompileError, ParameterKind};
+use crate::graph::descriptor::{AnimationParameterKind, DescriptorCompileError};
 
 use super::super::compiler::descriptor_failure;
 use super::super::lower::lower;
@@ -136,8 +136,8 @@ fn runtime_errors_point_at_the_elements_they_name() {
     assert_eq!(
         locate(DescriptorCompileError::ParameterKindMismatch {
             id: 1,
-            expected: ParameterKind::Int,
-            actual: ParameterKind::Float,
+            expected: AnimationParameterKind::Int,
+            actual: AnimationParameterKind::Float,
         }),
         variable
     );

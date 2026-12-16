@@ -305,7 +305,7 @@ fn losing_the_physics_backend_releases_root_motion_without_advancing_control() {
 
 #[test]
 fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
-    use acacia_animation3d::systems::AnimationSnapshot;
+    use acacia_animation3d::systems::AnimationCheckpoint;
     let mut app = app(true);
     let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
     app.world.get_component_mut::<RagdollMapping>(controller).unwrap().bones[0]
@@ -320,11 +320,11 @@ fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
         .enter(0.4)
         .unwrap();
     tick(&mut app);
-    let saved = AnimationSnapshot::capture(&app.world, controller).unwrap();
-    let mut saved = AnimationSnapshot::from_bytes(&saved.to_bytes().unwrap()).unwrap();
+    let saved = AnimationCheckpoint::capture(&app.world, controller).unwrap();
+    let mut saved = AnimationCheckpoint::from_bytes(&saved.to_bytes().unwrap()).unwrap();
     let body_at_capture = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     tick(&mut app);
-    let expected = AnimationSnapshot::capture(&app.world, controller)
+    let expected = AnimationCheckpoint::capture(&app.world, controller)
         .unwrap()
         .to_bytes()
         .unwrap();
@@ -338,7 +338,7 @@ fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
     saved.restore(&mut app.world).unwrap();
     tick(&mut app);
     assert_eq!(
-        AnimationSnapshot::capture(&app.world, controller)
+        AnimationCheckpoint::capture(&app.world, controller)
             .unwrap()
             .to_bytes()
             .unwrap(),

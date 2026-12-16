@@ -13,7 +13,7 @@ use acacia_inspection::{
 use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
-use crate::graph::descriptor::ParameterKind;
+use crate::graph::descriptor::AnimationParameterKind;
 use crate::graph::node::AnimationGraph;
 
 mod preview;
@@ -206,7 +206,7 @@ pub struct ChannelInspection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ParameterInspection {
     pub name: String,
-    pub kind: ParameterKind,
+    pub kind: AnimationParameterKind,
     pub value: Value,
 }
 

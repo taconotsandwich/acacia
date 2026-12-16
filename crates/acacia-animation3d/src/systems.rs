@@ -18,7 +18,7 @@ pub(crate) mod socket_attachments;
 
 #[path = "systems/rollback.rs"]
 mod rollback;
-pub use rollback::AnimationSnapshot;
+pub use rollback::AnimationCheckpoint;
 #[cfg(feature = "runtime-render")]
 #[path = "systems/view_lod.rs"]
 mod view_lod;

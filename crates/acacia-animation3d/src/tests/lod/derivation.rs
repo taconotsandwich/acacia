@@ -3,7 +3,7 @@ use super::motion_database::{database, motion_match};
 use super::retarget_goals::limbs;
 use super::scene::{Scene, loaded_graph};
 use super::*;
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::graph::node::{BlendEntry1D, BlendEntry2D, LookAtConfig};
 use crate::{LodAsset, LodDependency, derive_lod_bones, lod_dependencies};
 
@@ -53,7 +53,7 @@ fn level_zero_and_skeletons_without_levels_keep_every_bone() {
 #[test]
 fn dependencies_are_listed_once_in_node_order() {
     let [clip, map, other_map, database, mirror] = [(); 5].map(|()| AssetId::new());
-    let retargeted = |map| ClipSource::retargeted(clip, map);
+    let retargeted = |map| AnimationClipSource::retargeted(clip, map);
     let mut graph = graph(AssetId::new(), clip);
     graph.nodes = vec![
         GraphNode::Mirror {

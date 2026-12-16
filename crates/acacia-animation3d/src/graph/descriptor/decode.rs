@@ -8,10 +8,10 @@ use crate::pose::BoneMask;
 
 use super::{
     ANIMATION_GRAPH_BINARY_VERSION, ANIMATION_GRAPH_MAGIC, AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry,
-    AnimationChainIKDescriptor, AnimationFBIKEffectorDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor,
-    AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource,
-    AnimationParameterDescriptor, AnimationParameterId, AnimationSlotDescriptor, AnimationSlotId,
-    AnimationStateDescriptor, AnimationTwoBoneIKDescriptor, ParameterKind,
+    AnimationFullBodyIKEffectorDescriptor, AnimationGraphDescriptor, AnimationIKChainNodeDescriptor,
+    AnimationIKTwoBoneNodeDescriptor, AnimationLookAtNodeDescriptor, AnimationMotionMatchNodeDescriptor,
+    AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource, AnimationParameterDescriptor, AnimationParameterId,
+    AnimationParameterKind, AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor,
 };
 
 #[derive(Debug, Error)]
@@ -105,11 +105,11 @@ fn read_parameter_descriptor(
     let id = AnimationParameterId(reader.read_u32()?);
     let name = reader.read_string()?;
     let (kind, default_value) = match reader.read_u8()? {
-        0 => (ParameterKind::Float, Value::from_f32(reader.read_f32()?)),
-        1 => (ParameterKind::Bool, Value::Bool(reader.read_bool()?)),
-        2 => (ParameterKind::Int, Value::Int(i64::from(reader.read_i32()?))),
-        3 => (ParameterKind::Trigger, Value::Bool(false)),
-        4 => (ParameterKind::Vec3, Value::Vec3(read_vec3(reader)?)),
+        0 => (AnimationParameterKind::Float, Value::from_f32(reader.read_f32()?)),
+        1 => (AnimationParameterKind::Bool, Value::Bool(reader.read_bool()?)),
+        2 => (AnimationParameterKind::Int, Value::Int(i64::from(reader.read_i32()?))),
+        3 => (AnimationParameterKind::Trigger, Value::Bool(false)),
+        4 => (AnimationParameterKind::Vec3, Value::Vec3(read_vec3(reader)?)),
         value => return Err(AnimationGraphDecodeError::UnknownParameterKind(value)),
     };
     Ok(AnimationParameterDescriptor {
@@ -164,7 +164,7 @@ fn read_node_descriptor(reader: &mut GraphReader<'_>) -> Result<AnimationNodeDes
         15 => AnimationNodeDescriptor::MotionMatch {
             id,
             database_id: reader.read_asset_id()?,
-            config: AnimationMotionMatchDescriptor {
+            config: AnimationMotionMatchNodeDescriptor {
                 pose_weight: reader.read_f32()?,
                 trajectory_weight: reader.read_f32()?,
                 query_rate: reader.read_u8()?,
@@ -275,7 +275,7 @@ fn read_pose_constraint_node(
         10 => AnimationNodeDescriptor::IKTwoBone {
             id,
             input: read_node_id(reader)?,
-            config: AnimationTwoBoneIKDescriptor {
+            config: AnimationIKTwoBoneNodeDescriptor {
                 root_bone: reader.read_u16()?,
                 mid_bone: reader.read_u16()?,
                 tip_bone: reader.read_u16()?,
@@ -301,7 +301,7 @@ fn read_pose_constraint_node(
             AnimationNodeDescriptor::IKChain {
                 id,
                 input,
-                config: AnimationChainIKDescriptor {
+                config: AnimationIKChainNodeDescriptor {
                     bone_chain,
                     target_parameter,
                     pole_parameter,
@@ -328,7 +328,7 @@ fn read_pose_constraint_node(
             AnimationNodeDescriptor::LookAt {
                 id,
                 input,
-                config: AnimationLookAtDescriptor {
+                config: AnimationLookAtNodeDescriptor {
                     bone_chain,
                     chain_weights,
                     target_parameter: read_parameter_id(reader)?,
@@ -341,7 +341,7 @@ fn read_pose_constraint_node(
         13 => AnimationNodeDescriptor::FootPlacement {
             id,
             input: read_node_id(reader)?,
-            config: FootPlacementConfig {
+            config: AnimationFootPlacementSettings {
                 left_foot_bone: reader.read_u16()?,
                 right_foot_bone: reader.read_u16()?,
                 left_ik_chain: read_fixed_bone_chain(reader)?,
@@ -359,7 +359,7 @@ fn read_pose_constraint_node(
             let effector_count = reader.read_u32()?;
             let mut effectors = Vec::with_capacity(effector_count as usize);
             for _ in 0..effector_count {
-                effectors.push(AnimationFBIKEffectorDescriptor {
+                effectors.push(AnimationFullBodyIKEffectorDescriptor {
                     bone_index: reader.read_u16()?,
                     target_position_parameter: read_parameter_id(reader)?,
                     target_rotation_parameter: read_parameter_id(reader)?,
@@ -373,7 +373,7 @@ fn read_pose_constraint_node(
             let setting_count = reader.read_u32()?;
             let mut bone_settings = Vec::with_capacity(setting_count as usize);
             for _ in 0..setting_count {
-                bone_settings.push(FBIKBoneSetting {
+                bone_settings.push(AnimationFullBodyIKBoneSetting {
                     bone_index: reader.read_u16()?,
                     rotation_stiffness: reader.read_f32()?,
                     position_stiffness: reader.read_f32()?,
@@ -390,7 +390,7 @@ fn read_pose_constraint_node(
                 input,
                 effectors,
                 bone_settings,
-                solver: FBIKSolverSettings {
+                solver: AnimationFullBodyIKSolverSettings {
                     iterations: reader.read_u8()?,
                     mass_multiplier: reader.read_f32()?,
                     allow_stretch: reader.read_bool()?,
@@ -412,8 +412,8 @@ fn read_parameter_id(reader: &mut GraphReader<'_>) -> Result<AnimationParameterI
     Ok(AnimationParameterId(reader.read_u32()?))
 }
 
-fn read_clip_source(reader: &mut GraphReader<'_>) -> Result<crate::ClipSource, AnimationGraphDecodeError> {
-    Ok(crate::ClipSource {
+fn read_clip_source(reader: &mut GraphReader<'_>) -> Result<crate::AnimationClipSource, AnimationGraphDecodeError> {
+    Ok(crate::AnimationClipSource {
         clip_id: reader.read_asset_id()?,
         retarget_map: if reader.read_bool()? {
             Some(reader.read_asset_id()?)
@@ -461,23 +461,23 @@ fn read_chain_solver(value: u8) -> Result<ChainIKSolver, AnimationGraphDecodeErr
     }
 }
 
-fn read_root_behavior(value: u8) -> Result<FBIKRootBehavior, AnimationGraphDecodeError> {
+fn read_root_behavior(value: u8) -> Result<FullBodyIKRootBehavior, AnimationGraphDecodeError> {
     match value {
-        0 => Ok(FBIKRootBehavior::PrePull),
-        1 => Ok(FBIKRootBehavior::Pinned),
-        2 => Ok(FBIKRootBehavior::Free),
+        0 => Ok(FullBodyIKRootBehavior::PrePull),
+        1 => Ok(FullBodyIKRootBehavior::Pinned),
+        2 => Ok(FullBodyIKRootBehavior::Free),
         value => Err(AnimationGraphDecodeError::UnknownRootBehavior(value)),
     }
 }
 
-fn read_axis_limit(reader: &mut GraphReader<'_>) -> Result<AxisLimit, AnimationGraphDecodeError> {
+fn read_axis_limit(reader: &mut GraphReader<'_>) -> Result<AnimationAxisLimit, AnimationGraphDecodeError> {
     match reader.read_u8()? {
-        0 => Ok(AxisLimit::Free),
-        1 => Ok(AxisLimit::Limited {
+        0 => Ok(AnimationAxisLimit::Free),
+        1 => Ok(AnimationAxisLimit::Limited {
             min: reader.read_f32()?,
             max: reader.read_f32()?,
         }),
-        2 => Ok(AxisLimit::Locked),
+        2 => Ok(AnimationAxisLimit::Locked),
         value => Err(AnimationGraphDecodeError::UnknownAxisLimit(value)),
     }
 }

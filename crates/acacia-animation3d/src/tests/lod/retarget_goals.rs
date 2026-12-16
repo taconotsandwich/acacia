@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace,
     RetargetMapDescriptor, RetargetMapLoader, RetargetTranslation, UnmappedBonePolicy,
@@ -121,7 +121,7 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
     let clip = crate::test_assets::load(&mut server, AssetId::new(), &clip);
     let mut graph = graph(target_id, clip.id());
     graph.nodes[0] = GraphNode::SampleClip {
-        clip: ClipSource::retargeted(clip.id(), map.id()),
+        clip: AnimationClipSource::retargeted(clip.id(), map.id()),
         cursor_offset: 0,
         speed_param: None,
         out: 0,

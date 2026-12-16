@@ -4,7 +4,7 @@
 use super::*;
 use crate::debug::{AnimatorDebug3D, MotionMatchDebug, MotionQueryDebug};
 use crate::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationMotionMatchDescriptor, AnimationNodeDescriptor, AnimationNodeId,
+    AnimationGraphDescriptor, AnimationMotionMatchNodeDescriptor, AnimationNodeDescriptor, AnimationNodeId,
     AnimationStateDescriptor, compile_descriptor,
 };
 use crate::graph::eval::{ChannelCommand, PlayStateOptions};
@@ -250,7 +250,7 @@ fn leaving(database: AssetId) -> AnimationGraph {
         pose: id(pose),
         tags: Vec::new(),
     };
-    let config = AnimationMotionMatchDescriptor {
+    let config = AnimationMotionMatchNodeDescriptor {
         pose_weight: 1.0,
         trajectory_weight: 1.0,
         query_rate: 1,

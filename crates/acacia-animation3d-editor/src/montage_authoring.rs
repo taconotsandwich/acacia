@@ -1,4 +1,4 @@
-pub use acacia_animation3d::clip_source::ClipSource;
+pub use acacia_animation3d::clip_source::AnimationClipSource;
 pub use acacia_animation3d::montage::{
     BlendParams, InvalidMontage, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontagePhase,
     MontageSectionDescriptor, MontageSource, SlotReplacement,
@@ -112,7 +112,7 @@ impl MontageDocument {
     /// The runtime montage this draft compiles to.
     pub fn compile(
         &self,
-        clip_duration: impl Fn(&ClipSource) -> Option<f32>,
+        clip_duration: impl Fn(&AnimationClipSource) -> Option<f32>,
     ) -> Result<Montage, MontageAuthoringError> {
         Ok(self.source.montage.compile(clip_duration)?)
     }

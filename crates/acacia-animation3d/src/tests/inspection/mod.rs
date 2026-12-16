@@ -15,7 +15,7 @@ use super::*;
 use crate::clip::{AnimationClip, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::descriptor::*;
-use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
+use crate::graph::eval::{AnimationRestart, FollowOnOptions, PlayStateOptions, StateTarget};
 use crate::montage::{BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -366,7 +366,7 @@ fn a_state_restarting_itself_from_rest_is_no_interruption() {
         FALL,
         PlayStateOptions {
             fade: 0.5,
-            restart: PlayRestart::Restart,
+            restart: AnimationRestart::Restart,
             ..PlayStateOptions::default()
         },
     );
@@ -442,22 +442,22 @@ fn a_reading_carries_parameter_values_by_name() {
         [
             ParameterInspection {
                 name: "aim".into(),
-                kind: ParameterKind::Vec3,
+                kind: AnimationParameterKind::Vec3,
                 value: Value::Vec3(Vec3::Y),
             },
             ParameterInspection {
                 name: "armed".into(),
-                kind: ParameterKind::Bool,
+                kind: AnimationParameterKind::Bool,
                 value: Value::Bool(true),
             },
             ParameterInspection {
                 name: "mix".into(),
-                kind: ParameterKind::Float,
+                kind: AnimationParameterKind::Float,
                 value: Value::from_f32(0.75),
             },
             ParameterInspection {
                 name: "stance".into(),
-                kind: ParameterKind::Int,
+                kind: AnimationParameterKind::Int,
                 value: Value::Int(4),
             },
         ]

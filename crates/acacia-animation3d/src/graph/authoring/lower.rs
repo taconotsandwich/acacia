@@ -6,12 +6,13 @@ use acacia_graph::{
 };
 
 use crate::graph::descriptor::{
-    AnimationChainIKDescriptor, AnimationGraphDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
-    AnimationNodeDescriptor, AnimationNodeId, AnimationNodeSource, AnimationParameterId, AnimationSlotId,
-    AnimationTwoBoneIKDescriptor,
+    AnimationGraphDescriptor, AnimationIKChainNodeDescriptor, AnimationIKTwoBoneNodeDescriptor,
+    AnimationLookAtNodeDescriptor, AnimationMotionMatchNodeDescriptor, AnimationNodeDescriptor, AnimationNodeId,
+    AnimationNodeSource, AnimationParameterId, AnimationSlotId,
 };
 use crate::graph::node::{
-    ChainIKSolver, DEFAULT_STEERING_HALF_LIFE, FBIKRootBehavior, FBIKSolverSettings, FootPlacementConfig,
+    AnimationFootPlacementSettings, AnimationFullBodyIKSolverSettings, ChainIKSolver, DEFAULT_STEERING_HALF_LIFE,
+    FullBodyIKRootBehavior,
 };
 
 use super::complex;
@@ -145,7 +146,7 @@ fn lower_node(
     Ok(match node.kind.key.as_str() {
         Keys::NODE_PLAY_CLIP => AnimationNodeDescriptor::Clip {
             id,
-            clip: crate::ClipSource {
+            clip: crate::AnimationClipSource {
                 clip_id: required_asset(node, Keys::PROPERTY_CLIP)?,
                 retarget_map: optional_asset(node, Keys::PROPERTY_RETARGET_MAP)?,
             },
@@ -201,7 +202,7 @@ fn lower_node(
         Keys::NODE_IK_TWO_BONE => AnimationNodeDescriptor::IKTwoBone {
             id,
             input: context.single_input(node, Keys::PORT_IK_TWO_BONE_INPUT)?,
-            config: AnimationTwoBoneIKDescriptor {
+            config: AnimationIKTwoBoneNodeDescriptor {
                 root_bone: required_u16(node, Keys::PROPERTY_ROOT_BONE)?,
                 mid_bone: required_u16(node, Keys::PROPERTY_MID_BONE)?,
                 tip_bone: required_u16(node, Keys::PROPERTY_TIP_BONE)?,
@@ -266,7 +267,7 @@ fn lower_ik_chain(
     Ok(AnimationNodeDescriptor::IKChain {
         id,
         input: context.single_input(node, Keys::PORT_IK_CHAIN_INPUT)?,
-        config: AnimationChainIKDescriptor {
+        config: AnimationIKChainNodeDescriptor {
             bone_chain: u16_list(node, Keys::PROPERTY_BONE_CHAIN)?,
             target_parameter: required_parameter(node, Keys::PROPERTY_TARGET_PARAM, context.parameter_ids)?,
             pole_parameter: context.optional_vec3_parameter(node, Keys::PROPERTY_POLE_PARAM)?,
@@ -292,7 +293,7 @@ fn lower_look_at(
     Ok(AnimationNodeDescriptor::LookAt {
         id,
         input: context.single_input(node, Keys::PORT_LOOK_AT_INPUT)?,
-        config: AnimationLookAtDescriptor {
+        config: AnimationLookAtNodeDescriptor {
             bone_chain,
             chain_weights,
             target_parameter: required_parameter(node, Keys::PROPERTY_TARGET_PARAM, context.parameter_ids)?,
@@ -311,7 +312,7 @@ fn lower_foot_placement(
     Ok(AnimationNodeDescriptor::FootPlacement {
         id,
         input: context.single_input(node, Keys::PORT_FOOT_PLACEMENT_INPUT)?,
-        config: FootPlacementConfig {
+        config: AnimationFootPlacementSettings {
             left_foot_bone: required_u16(node, Keys::PROPERTY_LEFT_FOOT_BONE)?,
             right_foot_bone: required_u16(node, Keys::PROPERTY_RIGHT_FOOT_BONE)?,
             left_ik_chain: required_u16_3(node, Keys::PROPERTY_LEFT_IK_CHAIN)?,
@@ -332,9 +333,9 @@ fn lower_full_body_ik(
     context: &LoweringContext<'_>,
 ) -> ValueResult<AnimationNodeDescriptor> {
     let root_behavior = match string_or(node, Keys::PROPERTY_ROOT_BEHAVIOR, "PrePull")?.as_str() {
-        "PrePull" => FBIKRootBehavior::PrePull,
-        "Pinned" => FBIKRootBehavior::Pinned,
-        "Free" => FBIKRootBehavior::Free,
+        "PrePull" => FullBodyIKRootBehavior::PrePull,
+        "Pinned" => FullBodyIKRootBehavior::Pinned,
+        "Free" => FullBodyIKRootBehavior::Free,
         _ => {
             return Err(property_error(
                 node,
@@ -348,7 +349,7 @@ fn lower_full_body_ik(
         input: context.single_input(node, Keys::PORT_FULL_BODY_IK_INPUT)?,
         effectors: complex::effectors(node, context.parameter_ids)?,
         bone_settings: complex::bone_settings(node)?,
-        solver: FBIKSolverSettings {
+        solver: AnimationFullBodyIKSolverSettings {
             iterations: u8_or(node, Keys::PROPERTY_ITERATIONS, 8)?,
             mass_multiplier: f32_or(node, Keys::PROPERTY_MASS_MULTIPLIER, 1.0)?,
             allow_stretch: bool_or(node, Keys::PROPERTY_ALLOW_STRETCH, false)?,
@@ -375,7 +376,7 @@ fn lower_motion_match(
     Ok(AnimationNodeDescriptor::MotionMatch {
         id,
         database_id: required_asset(node, Keys::PROPERTY_DATABASE)?,
-        config: AnimationMotionMatchDescriptor {
+        config: AnimationMotionMatchNodeDescriptor {
             pose_weight: f32_or(node, Keys::PROPERTY_POSE_WEIGHT, 1.0)?,
             trajectory_weight: f32_or(node, Keys::PROPERTY_TRAJECTORY_WEIGHT, 1.0)?,
             query_rate: u8_or(node, Keys::PROPERTY_QUERY_RATE, 1)?,

@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip_source::{ClipSamplingScratch, ClipSource};
+use crate::clip_source::{AnimationClipSource, ClipSamplingScratch};
 use crate::pose::PoseBuffer;
 
 #[test]
@@ -23,7 +23,7 @@ fn compressed_segments_sample_only_retained_bones_at_boundaries_and_reverse_time
         assert!(handle.get().is_some(), "{:?}", handle.error());
     }
     let clip = crate::test_assets::load(&mut server, owner, &segmented.clip);
-    let loaded = ClipSource::from(clip.id()).resolve(&server, id).unwrap();
+    let loaded = AnimationClipSource::from(clip.id()).resolve(&server, id).unwrap();
     let lod = Arc::new(SkeletonLod::compile(&skeleton, [3]).unwrap());
     let mut scratch = ClipSamplingScratch::default();
     for time in [0.0, 0.4, 0.8, 1.999, 2.0, -0.1, 0.3, -4.0] {

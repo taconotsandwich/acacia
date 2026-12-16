@@ -3,7 +3,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_curve::Ease;
 
 use crate::montage_authoring::{
-    BlendParams, ClipSource, Montage, MontageDescriptor, MontageDocument, MontageEdit, MontageEditorSession,
+    AnimationClipSource, BlendParams, Montage, MontageDescriptor, MontageDocument, MontageEdit, MontageEditorSession,
     MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption, MontagePhase, MontagePreviewAction,
     MontagePreviewSnapshot, MontageSectionDescriptor, PlaybackContribution, PlaybackResult, PlaybackStop,
     SlotReplacement,
@@ -593,7 +593,7 @@ fn a_dirty_draft_outlives_entering_and_leaving_play() {
         interruption: MontageInterruption::default(),
         sections: vec![MontageSectionDescriptor {
             name: "Main".into(),
-            clip: ClipSource::from(AssetId::new()),
+            clip: AnimationClipSource::from(AssetId::new()),
             clip_start: 0.0,
             clip_end: 1.0,
             next_section: None,

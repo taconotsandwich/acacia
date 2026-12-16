@@ -79,7 +79,8 @@ pub use clip::{
 };
 #[cfg(feature = "runtime")]
 pub use clip_source::{
-    ClipSampleError, ClipSamplingScratch, ClipSource, ClipStreamingBudget, ClipStreamingStats, LoadedClipSource,
+    AnimationClipSource, ClipSampleError, ClipSamplingScratch, ClipStreamingBudget, ClipStreamingStats,
+    LoadedClipSource,
 };
 #[cfg(feature = "runtime")]
 pub use components::{AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D};

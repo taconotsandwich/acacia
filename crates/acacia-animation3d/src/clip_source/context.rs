@@ -5,7 +5,7 @@ use super::*;
 #[derive(Debug, Clone)]
 pub struct ClipSampleDiagnostic {
     /// The clip being sampled; `None` for a failure of another runtime asset.
-    pub clip: Option<ClipSource>,
+    pub clip: Option<AnimationClipSource>,
     pub error: ClipSampleError,
 }
 
@@ -113,7 +113,7 @@ impl ClipSamplingContext {
     pub fn sample(
         &self,
         sampler: ClipSampler,
-        source: ClipSource,
+        source: AnimationClipSource,
         server: Option<&AssetServer>,
         skeleton: &Skeleton,
         previous: f32,
@@ -142,7 +142,7 @@ impl ClipSamplingContext {
     /// pending.
     fn sample_pose(
         &self,
-        source: ClipSource,
+        source: AnimationClipSource,
         server: Option<&AssetServer>,
         skeleton: &Skeleton,
         previous: f32,

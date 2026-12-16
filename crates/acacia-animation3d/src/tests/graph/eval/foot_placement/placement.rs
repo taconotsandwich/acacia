@@ -211,7 +211,7 @@ fn feet_planted_at_a_height_other_than_the_foot_offset_stay_on_flat_ground() {
 
     // The animation plants both feet 0.1 above the root.
     for foot_offset in [0.07, 0.15] {
-        let config = FootPlacementConfig {
+        let config = AnimationFootPlacementSettings {
             foot_offset,
             ..config()
         };

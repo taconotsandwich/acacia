@@ -11,7 +11,7 @@ use std::fmt::Debug;
 type Frame<T> = (T, Vec<String>);
 
 fn snapshot(app: &App, entity: Entity) -> Vec<u8> {
-    AnimationSnapshot::capture(&app.world, entity)
+    AnimationCheckpoint::capture(&app.world, entity)
         .unwrap()
         .to_bytes()
         .unwrap()
@@ -43,7 +43,7 @@ fn assert_replays<T: PartialEq + Debug>(
     between: impl FnOnce(&mut App),
     record: impl Fn(&App, Entity) -> T,
 ) -> Vec<Frame<T>> {
-    let mut saved = AnimationSnapshot::from_bytes(&snapshot(app, entity)).unwrap();
+    let mut saved = AnimationCheckpoint::from_bytes(&snapshot(app, entity)).unwrap();
     let expected = run(app, entity, ticks, execution, &record);
     saved.restore(&mut app.world).unwrap();
     between(app);

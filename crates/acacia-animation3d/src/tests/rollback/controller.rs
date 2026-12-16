@@ -2,7 +2,7 @@ use super::*;
 use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, RootMotionTrack};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{
-    ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, SeekEvents, StateTarget,
+    AnimationSeekEvents, ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, StateTarget,
 };
 use crate::graph::node::GraphNode;
 use crate::montage::{BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection};
@@ -123,7 +123,7 @@ fn fixture() -> Fixture {
             AnimationNodeDescriptor::LookAt {
                 id: id(6),
                 input: id(5),
-                config: AnimationLookAtDescriptor {
+                config: AnimationLookAtNodeDescriptor {
                     bone_chain: vec![0],
                     chain_weights: vec![1.0],
                     target_parameter: AnimationParameterId(2),
@@ -298,7 +298,8 @@ fn restore_replays_a_played_fade_and_its_follow_on_exactly() {
         .animator
         .then_state(played, fixture_state(0), FollowOnOptions::default());
     advance(&mut f);
-    f.animator.seek_state(fixture_state(1), 0.5, SeekEvents::Silent);
+    f.animator
+        .seek_state(fixture_state(1), 0.5, AnimationSeekEvents::Silent);
 
     let checkpoint = f.animator.capture_state().unwrap();
     round_trips(&checkpoint);

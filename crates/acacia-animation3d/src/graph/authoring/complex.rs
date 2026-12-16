@@ -3,17 +3,21 @@ use std::collections::{BTreeMap, HashMap};
 use acacia_graph::{GraphNode, GraphValue, VariableId};
 
 use crate::graph::descriptor::{
-    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFBIKEffectorDescriptor, AnimationParameterId,
-    AnimationStateDescriptor,
+    AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationFullBodyIKEffectorDescriptor,
+    AnimationParameterId, AnimationStateDescriptor,
 };
-use crate::graph::node::{AxisLimit, FBIKBoneSetting};
+use crate::graph::node::{AnimationAxisLimit, AnimationFullBodyIKBoneSetting};
 
 use super::keys::AnimationGraphDescriptorKeys as Keys;
 use super::values::*;
 
 /// The clip of a blend entry. A nil retarget map means the entry has none.
-fn entry_clip(entry: &BTreeMap<String, GraphValue>, node: &GraphNode, path: &str) -> ValueResult<crate::ClipSource> {
-    Ok(crate::ClipSource {
+fn entry_clip(
+    entry: &BTreeMap<String, GraphValue>,
+    node: &GraphNode,
+    path: &str,
+) -> ValueResult<crate::AnimationClipSource> {
+    Ok(crate::AnimationClipSource {
         clip_id: map_asset(entry, "clip", node, path)?,
         retarget_map: entry
             .get("retarget_map")
@@ -105,7 +109,7 @@ pub(super) fn states(node: &GraphNode) -> ValueResult<Vec<AnimationStateDescript
 pub(super) fn effectors(
     node: &GraphNode,
     parameters: &HashMap<VariableId, AnimationParameterId>,
-) -> ValueResult<Vec<AnimationFBIKEffectorDescriptor>> {
+) -> ValueResult<Vec<AnimationFullBodyIKEffectorDescriptor>> {
     let Some(values) = optional_list(node, Keys::PROPERTY_EFFECTORS)? else {
         return Ok(Vec::new());
     };
@@ -115,7 +119,7 @@ pub(super) fn effectors(
         .map(|(index, value)| {
             let path = format!("{}[{index}]", Keys::PROPERTY_EFFECTORS);
             let effector = value_map(value, node, &path)?;
-            Ok(AnimationFBIKEffectorDescriptor {
+            Ok(AnimationFullBodyIKEffectorDescriptor {
                 bone_index: map_u16(effector, "bone_index", node, &path)?,
                 target_position_parameter: map_parameter(effector, "target_position_param", node, &path, parameters)?,
                 target_rotation_parameter: map_parameter(effector, "target_rotation_param", node, &path, parameters)?,
@@ -128,7 +132,7 @@ pub(super) fn effectors(
         .collect()
 }
 
-pub(super) fn bone_settings(node: &GraphNode) -> ValueResult<Vec<FBIKBoneSetting>> {
+pub(super) fn bone_settings(node: &GraphNode) -> ValueResult<Vec<AnimationFullBodyIKBoneSetting>> {
     let Some(values) = optional_list(node, Keys::PROPERTY_BONE_SETTINGS)? else {
         return Ok(Vec::new());
     };
@@ -138,7 +142,7 @@ pub(super) fn bone_settings(node: &GraphNode) -> ValueResult<Vec<FBIKBoneSetting
         .map(|(index, value)| {
             let path = format!("{}[{index}]", Keys::PROPERTY_BONE_SETTINGS);
             let setting = value_map(value, node, &path)?;
-            Ok(FBIKBoneSetting {
+            Ok(AnimationFullBodyIKBoneSetting {
                 bone_index: map_u16(setting, "bone_index", node, &path)?,
                 rotation_stiffness: map_f32(setting, "rotation_stiffness", node, &path)?,
                 position_stiffness: map_f32(setting, "position_stiffness", node, &path)?,
@@ -160,15 +164,15 @@ fn axis_limit(
     field: &str,
     node: &GraphNode,
     path: &str,
-) -> ValueResult<AxisLimit> {
+) -> ValueResult<AnimationAxisLimit> {
     let Some(value) = setting.get(field) else {
-        return Ok(AxisLimit::Free);
+        return Ok(AnimationAxisLimit::Free);
     };
     let path = format!("{path}.{field}");
     let limit = value_map(value, node, &path)?;
     match map_string(limit, "kind", node, &path)?.as_str() {
-        "free" => Ok(AxisLimit::Free),
-        "locked" => Ok(AxisLimit::Locked),
+        "free" => Ok(AnimationAxisLimit::Free),
+        "locked" => Ok(AnimationAxisLimit::Locked),
         "limited" => {
             let min = map_f32(limit, "min", node, &path)?;
             let max = map_f32(limit, "max", node, &path)?;
@@ -179,7 +183,7 @@ fn axis_limit(
                     format!("min {min} is greater than max {max}"),
                 ));
             }
-            Ok(AxisLimit::Limited { min, max })
+            Ok(AnimationAxisLimit::Limited { min, max })
         }
         kind => Err(property_error(
             node,

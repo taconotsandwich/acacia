@@ -2,7 +2,7 @@ use acacia_ecs::{Children, Parent, World};
 use glam::Vec3;
 
 use super::*;
-use crate::ragdoll::RagdollBone;
+use crate::ragdoll::RagdollBoneBinding;
 
 fn world() -> World {
     let mut world = World::new();
@@ -71,7 +71,7 @@ fn a_cloned_ragdoll_drives_the_copies_of_its_own_bodies() {
     let character = world.spawn();
     let body = world.spawn();
     world.set_parent(body, character);
-    let bone = |bone_index, body| RagdollBone {
+    let bone = |bone_index, body| RagdollBoneBinding {
         bone_index,
         body,
         body_from_bone: BoneTransform::IDENTITY,

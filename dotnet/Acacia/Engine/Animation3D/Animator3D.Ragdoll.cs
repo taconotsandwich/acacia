@@ -17,7 +17,7 @@ public sealed partial class Animator3D
             throw new ArgumentOutOfRangeException(nameof(recoveryRootBone));
         if (bones.IsEmpty || bones.Length > ushort.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(bones));
-        var native = new FfiRagdollBone[bones.Length];
+        var native = new FfiRagdollBoneBinding[bones.Length];
         for (int i = 0; i < bones.Length; i++)
         {
             var binding = bones[i];
@@ -30,7 +30,7 @@ public sealed partial class Animator3D
                 throw new ArgumentException($"Binding {i} needs a unit attachment rotation.", nameof(bones));
             if (!float.IsFinite(binding.PhysicsWeight) || binding.PhysicsWeight < 0f || binding.PhysicsWeight > 1f)
                 throw new ArgumentOutOfRangeException(nameof(bones), $"Binding {i} needs a weight in [0, 1].");
-            native[i] = new FfiRagdollBone
+            native[i] = new FfiRagdollBoneBinding
             {
                 BoneIndex = (uint)binding.BoneIndex,
                 Body = binding.Body.Entity.Inner,
@@ -52,7 +52,7 @@ public sealed partial class Animator3D
         }
         unsafe
         {
-            fixed (FfiRagdollBone* pointer = native)
+            fixed (FfiRagdollBoneBinding* pointer = native)
                 ThrowIfFailed(
                     NativeMethods.acacia_animator3d_configure_ragdoll(
                         Entity.Inner,

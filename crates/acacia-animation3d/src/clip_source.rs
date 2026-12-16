@@ -26,12 +26,12 @@ pub use streaming::ClipStreamCache;
 /// A clip reference and its explicit source-to-target conversion, if required.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ClipSource {
+pub struct AnimationClipSource {
     pub clip_id: AssetId,
     pub retarget_map: Option<AssetId>,
 }
 
-impl From<AssetId> for ClipSource {
+impl From<AssetId> for AnimationClipSource {
     fn from(clip_id: AssetId) -> Self {
         Self {
             clip_id,
@@ -40,7 +40,7 @@ impl From<AssetId> for ClipSource {
     }
 }
 
-impl ClipSource {
+impl AnimationClipSource {
     pub fn validate(self) -> Result<(), ClipSampleError> {
         if self.clip_id == AssetId::NIL || self.retarget_map == Some(AssetId::NIL) {
             return Err(ClipSampleError::InvalidAssetReference);

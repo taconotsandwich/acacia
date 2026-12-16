@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use super::descriptor::ParameterKind;
+use super::descriptor::AnimationParameterKind;
 
 /// Maps parameter names to compact indices for each parameter type.
 ///
@@ -34,17 +34,17 @@ impl acacia_core::Asset for ParameterLayout {
 
 impl ParameterLayout {
     /// How the graph declares a parameter of this name, if it does.
-    pub fn kind_of(&self, name: &str) -> Option<ParameterKind> {
+    pub fn kind_of(&self, name: &str) -> Option<AnimationParameterKind> {
         if self.float_names.contains_key(name) {
-            Some(ParameterKind::Float)
+            Some(AnimationParameterKind::Float)
         } else if self.bool_names.contains_key(name) {
-            Some(ParameterKind::Bool)
+            Some(AnimationParameterKind::Bool)
         } else if self.int_names.contains_key(name) {
-            Some(ParameterKind::Int)
+            Some(AnimationParameterKind::Int)
         } else if self.trigger_names.contains_key(name) {
-            Some(ParameterKind::Trigger)
+            Some(AnimationParameterKind::Trigger)
         } else if self.vec3_names.contains_key(name) {
-            Some(ParameterKind::Vec3)
+            Some(AnimationParameterKind::Vec3)
         } else {
             None
         }

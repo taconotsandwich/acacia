@@ -132,7 +132,7 @@ fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationCli
     server.register_loader(MotionDatabaseLoader);
     server.register_loader(SkeletonLoader);
     load(&mut server, skeleton_id, &skeleton);
-    let sources: Vec<ClipSource> = clips
+    let sources: Vec<AnimationClipSource> = clips
         .into_iter()
         .map(|clip| {
             let id = AssetId::new();

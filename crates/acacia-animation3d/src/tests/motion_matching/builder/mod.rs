@@ -44,12 +44,12 @@ fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip {
 }
 
 /// Clips bound to `skeleton_id`, each under a fresh clip id.
-fn bind(skeleton_id: AssetId, clips: Vec<AnimationClip>) -> Vec<(ClipSource, LoadedClipSource<'static>)> {
+fn bind(skeleton_id: AssetId, clips: Vec<AnimationClip>) -> Vec<(AnimationClipSource, LoadedClipSource<'static>)> {
     clips
         .into_iter()
         .map(|clip| {
             let loaded = LoadedClipSource::from_assets(Arc::new(clip), skeleton_id, None).unwrap();
-            (ClipSource::from(AssetId::new()), loaded)
+            (AnimationClipSource::from(AssetId::new()), loaded)
         })
         .collect()
 }

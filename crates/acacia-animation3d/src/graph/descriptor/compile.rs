@@ -103,25 +103,25 @@ fn build_parameter_layout(
         }
 
         let binding = match (parameter.kind, &parameter.default_value) {
-            (ParameterKind::Float, Value::Float(default)) => {
+            (AnimationParameterKind::Float, Value::Float(default)) => {
                 let index = layout.float_names.len() as u16;
                 layout.float_names.insert(parameter.name.clone(), index);
                 layout.float_defaults.push(*default as f32);
                 ParameterBinding {
-                    kind: ParameterKind::Float,
+                    kind: AnimationParameterKind::Float,
                     index,
                 }
             }
-            (ParameterKind::Bool, Value::Bool(default)) => {
+            (AnimationParameterKind::Bool, Value::Bool(default)) => {
                 let index = layout.bool_names.len() as u16;
                 layout.bool_names.insert(parameter.name.clone(), index);
                 layout.bool_defaults.push(*default);
                 ParameterBinding {
-                    kind: ParameterKind::Bool,
+                    kind: AnimationParameterKind::Bool,
                     index,
                 }
             }
-            (ParameterKind::Int, Value::Int(default)) => {
+            (AnimationParameterKind::Int, Value::Int(default)) => {
                 let default = i32::try_from(*default).map_err(|_| DescriptorCompileError::InvalidParameterDefault {
                     id: parameter.id.0,
                     kind: parameter.kind,
@@ -130,24 +130,24 @@ fn build_parameter_layout(
                 layout.int_names.insert(parameter.name.clone(), index);
                 layout.int_defaults.push(default);
                 ParameterBinding {
-                    kind: ParameterKind::Int,
+                    kind: AnimationParameterKind::Int,
                     index,
                 }
             }
-            (ParameterKind::Trigger, Value::Bool(_)) => {
+            (AnimationParameterKind::Trigger, Value::Bool(_)) => {
                 let index = layout.trigger_names.len() as u16;
                 layout.trigger_names.insert(parameter.name.clone(), index);
                 ParameterBinding {
-                    kind: ParameterKind::Trigger,
+                    kind: AnimationParameterKind::Trigger,
                     index,
                 }
             }
-            (ParameterKind::Vec3, Value::Vec3(default)) => {
+            (AnimationParameterKind::Vec3, Value::Vec3(default)) => {
                 let index = layout.vec3_names.len() as u16;
                 layout.vec3_names.insert(parameter.name.clone(), index);
                 layout.vec3_defaults.push(*default);
                 ParameterBinding {
-                    kind: ParameterKind::Vec3,
+                    kind: AnimationParameterKind::Vec3,
                     index,
                 }
             }

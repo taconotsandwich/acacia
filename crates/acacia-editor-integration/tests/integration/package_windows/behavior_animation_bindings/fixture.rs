@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use acacia_animation3d::SlotReplacement;
-use acacia_animation3d::clip_source::ClipSource;
+use acacia_animation3d::clip_source::AnimationClipSource;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{
     BlendParams, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
@@ -239,7 +239,7 @@ fn write_montage(root: &Path, clip: AssetId) {
         },
         sections: vec![MontageSectionDescriptor {
             name: "Swing".to_string(),
-            clip: ClipSource::from(clip),
+            clip: AnimationClipSource::from(clip),
             clip_start: 0.0,
             clip_end: 1.0,
             next_section: None,

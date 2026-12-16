@@ -3,7 +3,7 @@
 use acacia_core::{Asset, AssetId};
 use serde::{Deserialize, Serialize};
 
-use crate::clip_source::ClipSource;
+use crate::clip_source::AnimationClipSource;
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, MotionDatabaseBuildError};
 use crate::motion_matching::database::MotionDatabase;
 
@@ -71,8 +71,8 @@ impl MotionDatabaseSource {
 
 impl MotionDatabaseClip {
     /// The reference the baked database keeps for runtime sampling.
-    pub fn clip_source(self) -> ClipSource {
-        ClipSource {
+    pub fn clip_source(self) -> AnimationClipSource {
+        AnimationClipSource {
             clip_id: self.clip_id,
             retarget_map: self.retarget.map(|retarget| retarget.map),
         }
